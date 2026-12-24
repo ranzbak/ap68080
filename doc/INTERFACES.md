@@ -52,7 +52,8 @@ the window. `inv_v`, `inv_all`, `inv_addr` ask for an invalidation (CINV, CPUSH)
 ### Fetch unit: rules of its ports (`ap68080_fetch`)
 
 - **D1 to D2.** `d1_v`, `d1[]` are registers; D2 takes them in every clock in which `stall` (a register of D3) is 0
-  and neither `ex_v` nor `dec_v` is 1. With two pipes slot 1 is the next instruction in program order; it is never
+  and neither `ex_v` nor `dec_v` is 1. `d1_nop` is what `d1[0].opw[15:3]` will be after a clock without `stall`: the address
+  of D2's operation word table, so that the table's word comes with `d1`. With two pipes slot 1 is the next instruction in program order; it is never
   behind a taken branch, has at most 4 words, and the pair at most 9.
 - **Long instructions.** A slot holds 5 words. A longer instruction (up to 11: full-format index extensions, FPU
   immediates) comes in parts, alone in slot 0: every part but the last has `more`, every part but the first `cont`; a
@@ -64,7 +65,7 @@ the window. `inv_v`, `inv_all`, `inv_addr` ask for an invalidation (CINV, CPUSH)
   elsewhere is removed inside the unit. The target must still be checked in EX.
 - **EX to fetch.** `res` reports each branch of the right path once, in program order, with `known` and `way` as
   delivered; `last` is the address of its last word. `ex_v` with `ex_pc` (a register) redirects; if a branch causes it,
-  `res` comes in the same clock. A redirect reaches D1's output 6 clocks later. A fused or killed branch must not be reported
+  `res` comes in the same clock. A redirect reaches D1's output 5 clocks later. A fused or killed branch must not be reported
   twice.
 - **D2 to fetch.** `dec_v` for a branch that is always taken, has a target D2 can compute, and came without `pred.taken`:
   `dec_kind`, `dec_last`, `dec_target`. A return goes to `ras_top` (valid in the clock of `dec_v`), which D2 keeps as the
@@ -109,8 +110,8 @@ the unit's state and does not wait.
 | Unit | Start | Done | Clocks |
 |---|---|---|---|
 | `ap68040_muldiv` | `start`, operands | `done`, result | multiply 4 with `MPIPE` = 1 (a register inside the multiplier); divide up to 38 |
-| `ap68040_alu_slow` (shifts, BCD, PACK/UNPK) | registered operands | next clock; ROXL, ROXR 1 more | 1 to 2 |
+| `ap68080_slow` (shifts, BCD, PACK/UNPK) | `go` with operation, size and count in the clock before the registered operands | next clock; ROXL, ROXR 1 more | 1 to 2 |
 | FPU (`ap68080_fpu`) through `ap68040_fpif` | `fp_start` (on a clock where the FPU enable is high, if `FPU_DIV` = 2) | `fp_done` | FADD/FSUB/FMUL 5 to 6 for a dependent one, one accepted per clock; FDIV 67, FSQRT 66; others: T026 |
-| `ap68080_ammx` | with the uop | same clock, or `am_done` | 1 or 2 |
+| `ap68080_ammx` | `ex_v` with the uop, registered operands (T+1) | `res` in T+3 | 3, one accepted per clock |
 | `ap68080_biu`, instruction line | `fill_req` (level), `fill_addr[31:4]`, `fill_cach` | `fill_v` with `fill_data` per long word: the 16 bytes at `fill_addr` first, then on, round the line; `fill_last` with the 16th, or the 4th without `fill_cach`; `fill_keep`: the line may be kept | by the memory |
 | `ap68080_biu`, data | `dw_v` (store, taken when `dw_rdy`), `dr_v` (level until `dr_done`) | `dr_beat`, `dr_done` | by the memory |

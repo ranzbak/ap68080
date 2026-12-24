@@ -13,6 +13,8 @@ module tb_fetch import ap68080_pkg::*; #(
 );
 logic clk = 0;
 always #5 clk = ~clk;
+logic [15:3] d1_nop, nop_q;
+logic st_q = 1;
 logic rst_n = 0, stall = 0, ex_v = 0, dec_v = 0, fill_req, fill_v = 0, fill_last = 0, fill_keep = 0;
 logic inv_v = 0, inv_all = 0, inv_rdy, inv_done, inv_hit;
 logic [PIPES-1:0] d1_v; dslot_t d1 [PIPES];
@@ -76,6 +78,8 @@ always @(posedge clk) if (rst_n) begin : main
 	if (idle > 4000) fail("nothing executed for 4000 clocks");
 	ex_v <= 0; dec_v <= 0; res <= '0; inv_v <= 0; inv_all <= 0;
 	stall <= $urandom_range(99) < p_stall;
+	nop_q <= d1_nop; st_q <= stall;
+	if (!st_q && d1_v[0] && d1[0].opw[15:3] != nop_q) fail("d1_nop is not the next operation word");
 	if (dec_v && !ex_v && q.size() > 0 && q[$].nxt == 32'hffffffff) q[$].nxt = {ras_top, 1'b0};
 
 	// self-modifying code: memory changes, then the lines one by one (or all), then the redirect

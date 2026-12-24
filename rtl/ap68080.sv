@@ -117,6 +117,7 @@ module ap68080
 	logic        d1_v, stall, dec_v, redir, r_v, u_v, u_rdy, u_room, smode, master;
 	dslot_t      d1 [PIPES];
 	brk_t        dec_kind;
+	logic [15:3] d1_nop;
 	logic [31:1] dec_last, dec_target, ras_top;
 	logic [31:0] target, tg;
 	bres_t       res;
@@ -125,11 +126,11 @@ module ap68080
 	logic        fill_req, fill_v, fill_last, fill_keep, inv_hit;
 	logic [31:0] fill_data;
 	ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB), .BTC_N(BTC_N), .BTC_WAYS(BTC_WAYS), .BHT_N(BHT_N), .RAS_N(RAS_N)) fetch (
-		.clk, .rst_n(!rst_f), .d1_v, .d1, .stall, .ex_v(redir), .ex_pc(target[31:1]), .res,
+		.clk, .rst_n(!rst_f), .d1_v, .d1, .stall, .d1_nop, .ex_v(redir), .ex_pc(target[31:1]), .res,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .fill_req, .fill_addr, .fill_v, .fill_data, .fill_last, .fill_keep,
 		.inv_v(sn_v || iv_v), .inv_all(sn_v ? sn_all : iv_all), .inv_addr(sn_v ? sn_addr : iv_addr),
 		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit);
-	ap68080_decode #(.X080(X080)) decode (.clk, .rst(rst_d), .flush(redir), .d1_v, .d1(d1[0]), .stall, .smode,
+	ap68080_decode #(.X080(X080)) decode (.clk, .rst(rst_d), .flush(redir), .d1_v, .d1(d1[0]), .stall, .d1_nop, .smode,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .r_v, .r, .tg);
 	ap68080_issue issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .tg, .stall, .smode, .master, .room(u_room), .u_v, .u);
 `ifndef SYNTHESIS
@@ -141,6 +142,16 @@ module ap68080
 		         cmt[0].reg_we ? $sformatf(" r%0d=%08x", cmt[0].rnum, cmt[0].val[31:0]) : "",
 		         cmt[0].upd_we ? $sformatf(" r%0d=%08x", cmt[0].upd_reg, cmt[0].upd_val) : "",
 		         cmt[0].store ? $sformatf(" [%08x]=%08x.%0d", cmt[0].st_addr, cmt[0].st_data[31:0], cmt[0].st_size) : "", cmt[0].sr[4:0]);
+	// +wrong_cost=<n>: the clocks a wrong prediction costs at best, from its commit to the next one, less the one it would be
+	int cost_want, cost, cost_min = 1000;
+	logic cost_on;
+	initial if (!$value$plusargs("wrong_cost=%d", cost_want)) cost_want = 0;
+	always_ff @(posedge clk) begin
+		cost <= redir ? 0 : cost + 1;
+		if (redir || cmt[0].valid) cost_on <= redir;
+		if (cost_on && cmt[0].valid && !redir && cost < cost_min) cost_min <= cost;
+	end
+	final if (cost_want != 0 && cost_min != cost_want) $display("FAIL: a wrong prediction costs %0d clocks, expected %0d", cost_min, cost_want);
 	always_ff @(posedge clk) if (!rst && u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end
 `endif
 	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .FPU_ON(FPU)) backend (.clk, .rst,

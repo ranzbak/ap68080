@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // D2: from the words of an instruction to a record (drec_t) with its first micro-instruction and its two operand
-// addresses worked out.  Functions and exception rules: ap68040_decode.sv.  Four clocks, nothing in them ever waits
+// addresses worked out.  Functions and exception rules: ap68040_decode.sv.  Three clocks, nothing in them ever waits
 // (ap68080_issue.sv has room for what is on the way):
 //
-//   P   operation word table (block RAM); the parts of a long instruction are collected
-//   Q   table word -> decoder entry, lengths; attribute ROM addressed by the entry
+//   D1  operation word table (block RAM), addressed by the fetch unit's choice before it is registered (d1_nop)
+//   Q   table word -> decoder entry, lengths; attribute ROM addressed by the entry; the parts of a long instruction
+//       are collected
 //   R   words of both operand addresses and of the branch displacement; first micro-instruction
 //   S   operand addresses, branch target, exceptions; branches fetch did not know, or knew with a wrong target
 `default_nettype none
@@ -20,6 +21,7 @@ module ap68080_decode
 	input  wire logic        d1_v,                // taken unless stall, which is a register
 	input  wire dslot_t      d1,
 	input  wire logic        stall,
+	input  wire logic [15:3] d1_nop,              // what d1.opw[15:3] will be
 	input  wire logic        smode,
 	// to the fetch unit, registers
 	output logic             dec_v,
@@ -242,59 +244,45 @@ module ap68080_decode
 	wire logic die = rst || flush || dec_v;
 
 	//----------------------------------------------------------------------
-	// P
+	// Q.  The table is read in D1, so q_t belongs to d1.  The parts of a long instruction come together here
 	//----------------------------------------------------------------------
 	(* romstyle = "M10K", rom_style = "block" *) logic [31:0] pd_rom [8192];
 	initial begin
 		`include "gen/ap68040_pd_rom.svh"
 	end
 	logic [31:0]        q_t;
-	logic               q_v, q_p1;                    // q_p1: the next part is the third
-	logic [10:0][15:0]  q_w;
-	logic [31:1]        q_pc;
-	logic [3:0]         q_len;
-	pred_t              q_pr;
-	wire logic take = d1_v && !stall && !die;
-	always_ff @(posedge clk) begin
-		q_v <= take && !d1.more;
-		if (take) begin
-			q_p1 <= d1.cont;
-			if (!d1.cont)   q_w[4:0] <= {d1.ext, d1.opw};
-			else if (!q_p1) q_w[9:5] <= {d1.ext, d1.opw};
-			else            q_w[10]  <= d1.opw;
-			q_len <= (d1.cont ? q_len : 4'd0) + {1'b0, d1.len};
-			q_pc  <= d1.pc;
-			q_pr  <= d1.pred;
-			if (d1.pred.taken && d1.more) q_pr.taken <= 1'b0;
-		end
-	end
-	always_ff @(posedge clk) if (take && !d1.cont) q_t <= pd_rom[d1.opw[15:3]];
-
-	//----------------------------------------------------------------------
-	// Q
-	//----------------------------------------------------------------------
+	always_ff @(posedge clk) if (!stall) q_t <= pd_rom[d1_nop];
 	pd_t q_pd;
-	ap68040_predec predec (.op(q_w[0]), .w(pdw_t'(q_t)), .pd(q_pd));
+	ap68040_predec predec (.op(d1.opw), .w(pdw_t'(q_t)), .pd(q_pd));
 	(* romstyle = "M10K", rom_style = "block" *) logic [$bits(pla_t)-1:0] attr_rom [512];
 	initial begin
 		`include "gen/ap68040_attr_rom.svh"
 	end
 	logic [$bits(pla_t)-1:0] r_a;
-	always_ff @(posedge clk) r_a <= attr_rom[q_pd.ent];
-	logic              r_v0;
+	always_ff @(posedge clk) if (d1_v && !d1.cont) r_a <= attr_rom[q_pd.ent];
+	logic              r_v0, r_p1;                    // r_p1: the next part is the third
 	logic [10:0][15:0] w;
 	logic [31:1]       r_pc, r_pc2;
 	logic [3:0]        r_len;
 	pred_t             r_pr;
 	pd_t               r_pd;
+	wire logic take = d1_v && !stall && !die;
 	always_ff @(posedge clk) begin
-		r_v0  <= q_v && !die;
-		w     <= q_w;
-		r_pc  <= q_pc;
-		r_pc2 <= q_pc + 31'd1;
-		r_len <= q_len;
-		r_pr  <= q_pr;
-		r_pd  <= q_pd;
+		r_v0 <= take && !d1.more;
+		if (take) begin
+			r_p1 <= d1.cont;
+			if (!d1.cont) begin
+				w[4:0] <= {d1.ext, d1.opw};
+				r_pd   <= q_pd;
+			end
+			else if (!r_p1) w[9:5] <= {d1.ext, d1.opw};
+			else            w[10]  <= d1.opw;
+			r_len <= (d1.cont ? r_len : 4'd0) + {1'b0, d1.len};
+			r_pc  <= d1.pc;
+			r_pc2 <= d1.pc + 31'd1;
+			r_pr  <= d1.pred;
+			if (d1.pred.taken && d1.more) r_pr.taken <= 1'b0;
+		end
 	end
 
 	//----------------------------------------------------------------------

@@ -39,7 +39,7 @@ body:	bsr	block
 
 	move.l	d7,PRINT
 	moveq	#1,d0
-	cmp.l	#$717AA8CD,d7
+	cmp.l	#$E7DD7B0E,d7
 	bne	bad
 	move.w	#$600D,DONEREG
 stop:	bra.s	stop
@@ -138,6 +138,31 @@ block:	move.l	d5,-(sp)
 	move.l	line+60,d0
 	sum	d0
 	move.l	line+64,d0
+	sum	d0
+
+; instructions of 6, 7 and 11 words: they come from the fetch unit in two or three parts
+	lea	data,a0
+	lea	work+16,a1
+	moveq	#4,d1
+	move.l	#$C0DE1234,($10004.l,a1,d1.l)
+	move.l	($10004.l,a1,d1.l),d0
+	sum	d0
+	move.l	($10008.l,a0,d1.l),($10010.l,a1,d1.l)
+	move.l	($10010.l,a1,d1.l),d0
+	sum	d0
+	sum	d1
+	move.l	a0,($10020.l,a1)
+	move.l	a1,($10024.l,a1)
+	move.l	([$10020.l,a1],$00000006.l),([$10024.l,a1],$00010014.l)
+	move.l	($10014.l,a1),d0
+	sum	d0
+	move.l	#leaf1-6,($10020.l,a1)
+	jsr	([$10020.l,a1],$00000006.l)	; 6 words: the return address
+	sum	d0
+	fmove.x	#1.5,fp1
+	fmove.l	#100,fp0
+	fmul.x	fp0,fp1
+	fmove.l	fp1,d0
 	sum	d0
 
 ; branches

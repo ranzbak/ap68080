@@ -4,7 +4,7 @@
 //   F1  the address chosen in the clock before is in the branch cache and direction RAMs; their outputs are compared
 //   F2  the first branch predicted taken gives the next address; the instruction cache's tags are compared
 //   F3  way select: a block of 16 bytes with its predecode bits (register r)
-//   F4  into the window: rows a and b, or the queue (Q rows) behind them
+//   F4  into the window: rows a and b, or the queue (Q rows) behind them.  An empty window takes the block in F3 already
 //   D1  the instruction at word rp of row a (with PIPES = 2 also the next one) goes out; rp moves on
 //
 // The window is not a shifter: blocks stay aligned as they are in memory, and rp points into row a.  A block that
@@ -30,6 +30,7 @@ module ap68080_fetch import ap68080_pkg::*; #(
 	output logic [PIPES-1:0] d1_v,
 	output dslot_t           d1 [PIPES],
 	input  wire logic        stall,               // a register of D3
+	output logic [15:3]      d1_nop,              // what d1[0].opw[15:3] will be, if not stall: the address of D2's table
 	// redirects, all registers; ex_v is the older one
 	input  wire logic        ex_v,                // from EX or WB; res is the branch that causes it, if one does
 	input  wire logic [31:1] ex_pc,
@@ -314,8 +315,19 @@ end endgenerate
 ap68080_bram #(.AW(IW+2), .DW(72), .NP(4)) u_icx (.clk, .we(ic_ww), .wa(ic_wa), .wd({4{2'b00, ic_pd[7:4]}}), .ra(ic_ra), .q(ic_qx));
 
 assign miss = f3_v && !f3_hit;
-logic r_v;
-fq_t  r;
+logic r_v, byp;                                   // byp: into the empty window, not into r
+fq_t  r, rn;
+always_comb begin
+	rn.w           = ic_q[f3_way][127:0];
+	rn.pd          = {ic_qx[f3_way * 18 +: 16], ic_q[f3_way][143:128]};
+	rn.pc          = f3_pc[31:4];
+	rn.start       = f3_pc[3:1];
+	rn.pred_taken  = f3_pt;
+	rn.stop        = f3_stop;
+	rn.pred_target = f3_tgt;
+	rn.way         = f3_bway;
+	rn.known       = f3_kn;
+end
 always_ff @(posedge clk) begin
 	cmp   <= rp1 ? f3_pc[31 -: TW] : inv_go ? inv_a[31 -: TW] : f1_pc[31 -: TW];
 	f2_fb <= busy;
@@ -334,16 +346,8 @@ always_ff @(posedge clk) begin
 		for (int i = 0; i < BTC_WAYS; i++) if (f2_m[i]) f3_kn[3'(f2_e[i].pos + 3'd1)] <= 1'b1;
 	end
 	f3_v <= ((f2_v && !miss) || rp2) && !flush;
-	r_v  <= f3_v && f3_hit && !flush;
-	r.w           <= ic_q[f3_way][127:0];
-	r.pd          <= {ic_qx[f3_way * 18 +: 16], ic_q[f3_way][143:128]};
-	r.pc          <= f3_pc[31:4];
-	r.start       <= f3_pc[3:1];
-	r.pred_taken  <= f3_pt;
-	r.stop        <= f3_stop;
-	r.pred_target <= f3_tgt;
-	r.way         <= f3_bway;
-	r.known       <= f3_kn;
+	r_v  <= f3_v && f3_hit && !flush && !byp;
+	r    <= rn;
 	if (!rst_n) begin f3_v <= 1'b0; r_v <= 1'b0; end
 end
 
@@ -460,7 +464,8 @@ logic          exh;                               // row a is used up (its last 
 assign q_ne  = q_w != q_r;
 assign src   = q_ne ? qo : r;
 assign src_v = q_ne || r_v;
-assign nxt   = b_v ? b : src;
+assign byp   = !a_v && !b_v && !src_v && f3_v && f3_hit;      // (after a redirect: one clock less)
+assign nxt   = byp ? rn : b_v ? b : src;
 assign a_free = !a_v || adv;
 assign pop   = src_v && (a_free || !b_v);
 assign q_we  = r_v && (q_ne || !pop);
@@ -559,6 +564,8 @@ end else begin : g_l2
 	assign last_ep = iv[1] ? g_slot[1].ep : g_slot[0].ep;
 end endgenerate
 
+assign d1_nop = is[0].opw[15:3];
+
 logic last_crs;
 assign last_crs = last_e > 4'd8;
 assign adv = exh || (iv[0] && (last_e[3] || last_ep));
@@ -573,7 +580,7 @@ always_ff @(posedge clk) begin
 	end else if (iv[0]) rp <= last_e[2:0];
 	if (sl_patch) a.pd[rp] <= '{br: sl_br, len: sl_n};
 	if (a_free || !b_v) b <= src;
-	if (a_free) a_v <= b_v || src_v;
+	if (a_free) a_v <= b_v || src_v || byp;
 	b_v <= a_free ? b_v && src_v : b_v || src_v;
 	if (flush || !rst_n) begin a_v <= 1'b0; b_v <= 1'b0; exh <= 1'b0; end
 end
