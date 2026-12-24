@@ -121,7 +121,7 @@ module ap68080_backend
 `endif
 		);
 	generate if (PIPES == 1) begin : g_units
-		ap68080_units #(.FPU_ON) units (.clk, .rst, .go(ex_v[0] && ex_first && !ex_slow && !kill), .x(ux), .rd(ex_rd),
+		ap68080_units #(.FPU_ON(FPU_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !ex_slow && !kill), .x(ux), .rd(ex_rd),
 			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_v), .fin(u_fin), .fin_wait(u_wfin),
 			.u_res, .u_fl, .u_fm, .dk(u_dk), .tk(u_tk), .smode, .master, .cacr, .vbr, .halt(uhalt),
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done);
