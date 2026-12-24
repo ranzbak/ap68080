@@ -1,0 +1,135 @@
+# Resource and timing budget
+
+Marks: (M) measured, (P) published, (E) estimated with the range given.
+
+## 1. The device and what is left for the CPU
+
+XC7A100T-2: 63,400 LUTs (of which at most 19,000 as distributed RAM), 15,850 slices, 135 block RAM tiles, 240 DSP.
+
+| | Today's image `qs1` (M, `~/build_vm/qs1/util_hier.rpt`) | Of that the CPU | Rest of the design |
+|---|---:|---:|---:|
+| LUTs | 53,317 (84.1 %) | 34,600 | 18,700 |
+| Slices | 97.4 % | | |
+| Block RAM tiles | 103 | 34.5 | 68.5 |
+| DSP | 69 | 20 | 49 |
+
+Slices are the hard limit. An image with 56,349 LUTs used 99.7 % of the slices and still routed (M, project note
+`lutsave-branch`); nothing larger has been built. **Budget for the CPU: 37,000 LUTs at most, 66 block RAM
+tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is told before the merge.
+
+## 2. LUTs per module (E, from the measured modules named)
+
+| Module | `PIPES=1` | `PIPES=2` | Basis |
+|---|---:|---:|---|
+| FPU with `fpif` (80-bit) | 10,400 | 10,400 | M today 8,700 to 10,200 depending on the build |
+| `muldiv` | 950 | 950 | M today |
+| `alu_slow` | 800 | 800 | M today 818 |
+| `exec`: ALU per pipe, forwarding, flags, branch | 900 | 1,600 | M: ALU 609 each; forwarding and flag loop 304 / 756 (E3) |
+| `commit`: frames, control registers, interrupts, trace | 3,000 | 3,200 | E from today's backend (3,900) less what moves to `exec` |
+| register files | 1,200 | 2,700 | M E4: 573 / 2,036 low file, 332 wide file |
+| `fetch`: I-cache control, window, BTC, gshare, return stack, predecode | 2,900 | 3,400 | M E6 window 1,466 / 1,582; E7 BTC 153; today's fetch 3,400 to 3,700 |
+| `decode`, `useq`, `issue` | 3,300 | 4,500 | M today: decoder 1,300, microcode sequencer 1,800 |
+| `agen` | 300 | 300 | E |
+| `dcache`, store buffer, cache modes, `biu` | 3,400 | 3,800 | M today's `dmu` 5,600 with ATC and table walk (about 2,000) |
+| AMMX, complete 64-bit list | 2,500 | 2,500 | M today's subset 2,000 |
+| Bank prefix, B and E registers, 64-bit integer forms | 500 | 500 | E |
+| Snoop queue | 200 | 200 | M today |
+| Not accounted (5 %) | 1,600 | 1,800 | |
+| **Sum** | **32,000** | **36,700** | range 29,500 to 35,000 / 33,000 to 40,000 |
+| Image (rest 18,700) | 50,700 (80 %) | 55,400 (87 %) | today 53,317 |
+
+What the requested items cost on top of this, and why they are not in the sum:
+
+| Item | LUTs | Basis |
+|---|---:|---|
+| Third pipe: register file 2,036 to 7,226, third decoder, ALU, forwarding | +6,500 to +8,000 | M E3, E4, E6 |
+| 32 instruction bytes per clock instead of 16 | +2,300 | M E6: 2,329 to 4,662 |
+| MMU (not requested) | +2,000 | M today |
+| 80-bit FPU instead of a 64-bit one (kept: requirement) | 2,000 of the 10,400 | M superproject `findings/ap68060/evaluation.md` |
+
+With three pipes the CPU would be about 44,000 LUTs and the image about 62,700 of 63,400: it does not fit.
+
+## 3. Block RAM (tiles of 36 Kbit)
+
+| Use | Tiles | Basis |
+|---|---:|---|
+| Decoder attribute ROM, microcode, FPU constants, other (today's CPU without its caches) | 14.5 | M |
+| I-cache 32 KB with predecode bits and tags | 10 | E: 8 data + 1 predecode + 1 tags |
+| BTC 1024 x 4 | 4 | M E7 |
+| Direction table, return stack | 1 | E |
+| D-cache 64 KB with tags | 18 | M E5/E10 |
+| D-cache 128 KB with tags | 34 | M E5 |
+| **Sum with 64 KB** | **47.5** | 18.5 tiles free |
+| **Sum with 128 KB** | **63.5** | 2.5 tiles free of 66 |
+
+128 KB fits, with nothing left for anything else in the design. It removes under 3 % of the data misses of the
+64 KB cache on the traces (M, `study/results/cache.txt`). Default 64 KB; decision D2 in `FEASIBILITY.md`.
+
+DSP: 20 today (multiplier, FPU); AMMX multiplies add 8 to 16. 240 available. Not a limit.
+
+## 4. Timing
+
+Target clock `clk_114`: 113.44 MHz, 8.815 ns.
+
+What an out-of-context margin is worth: today's core has +2.0 to +2.4 ns out of context at 17.63 ns and +0.06 ns
+in the image (M, AP68040 `doc/XILINX.md`). The image costs 11 to 13 % of the period. At 8.815 ns that is 1.0 to
+1.2 ns.
+
+| Measured (out of context, 8.815 ns) | Margin |
+|---|---:|
+| Whole AP68040 as it is | fails; best 12.86 ns (77.8 MHz) (E9) |
+| AP68040's FPU alone | fails; best 10.28 ns (97 MHz) (E8) |
+| Joined trial, one pipe (E10) | +0.59 to +0.95 ns |
+| Joined trial, two pipes (E10) | +0.15 to +0.50 ns |
+| Joined trial, two pipes, device filled to 90 % LUTs, 96 % slices (E11) | +0.28 ns |
+| Joined trial, two pipes at 11.75 ns (E10 / E11) | +2.10 / +1.15 ns |
+| Instruction window with three decoders (E6) | -1.85 ns |
+
+The joined trial is a 5,800-LUT skeleton: fetch window, register file, address add, 64 KB cache, two ALUs with
+forwarding, no decoder ROM, no microcode, no exceptions. A real core is six times larger and its control paths
+are longer. So: **the trial shows that the loops can close at 8.815 ns; it does not show that the core will.**
+Its margins are below the 1.0 ns the image is known to cost. Task T012 decides with the real skeleton.
+
+Rules for every module (the gates of the task files use them):
+
+| Fit | Must reach |
+|---|---|
+| A module alone, out of context | +1.5 ns at 8.815 ns (it meets 7.3 ns) |
+| The whole core out of context | +1.0 ns at 8.815 ns |
+| The image | WNS >= 0 on every clock, and no path of the CPU among the 10 worst of another clock domain |
+| Logic levels on any path of the core | 9 at most (LUT + carry chain counted as the report counts them); the FPU island 2 x 9 |
+
+The loops that set the clock, in order of margin (M): window shift in D1 (76 % of the delay is routing),
+flags to branch redirect in EX, D-cache tag compare to load data, register file read. Every one of these ends
+in a register by design (`ARCHITECTURE.md` section 3).
+
+## 5. Clock choices
+
+The design's MMCM runs its VCO at 1134.375 MHz. Outputs that exist without changing any other clock:
+
+| Divide | MHz | Period | Relation to `clk_114` | Bus port |
+|---:|---:|---:|---|---|
+| 10 | 113.44 | 8.815 | same clock | synchronous, no extra logic |
+| 12 | 94.53 | 10.578 | 5 : 6 | request/acknowledge through synchronisers; +2 to 3 clocks per cache miss |
+| 13 | 87.26 | 11.460 | 10 : 13 | same |
+| 14 | 81.03 | 12.341 | 5 : 7 | same |
+| 20 | 56.72 | 17.630 | 1 : 2 | today's ratio logic (`cpu_r2.xdc`) |
+
+85.08 MHz (3 x 28.36) is not a divide of this VCO.
+
+Expected speed (model; 1.00 = today's core with single issue at 56.7 MHz; today's shipping core with dual issue
+is 1.13 on Dhrystone, M). Columns: Dhrystone / mpega / Ink C / Whetstone.
+
+| Configuration | Speed | |
+|---|---|---|
+| One pipe at 113.44 MHz, fusing | 1.94 / 2.76 / 2.20 / 1.30 | first target (row C2) |
+| Two pipes at 113.44 MHz, fusing | 2.21 / 2.89 / 2.34 / 1.32 | if T062 passes (row C3) |
+| Two pipes at 94.53 MHz, fusing | 1.84 / 2.4 / 1.95 / 1.10 | E: row C3 scaled by the clock |
+| One pipe at 94.53 MHz, fusing | 1.62 / 2.3 / 1.83 / 1.08 | E: row C2 scaled |
+
+One pipe at 113.44 MHz beats two pipes at 94.53 MHz everywhere and is 4,700 LUTs smaller. That fixes the order
+of the plan: the clock first, the second pipe after.
+
+mpega gains more than Dhrystone because of the caches (64-byte lines), not the pipeline. The model is within
+-7 to +11 % of the real core on Dhrystone, Whetstone and mpega, and 17 to 26 % too optimistic on Ink
+(`study/README.md`, E1), so read these as +-10 %.

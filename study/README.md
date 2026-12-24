@@ -1,0 +1,187 @@
+# Study: the experiments behind the plan
+
+Every claim in `doc/` that carries a number points here. Each experiment: what was asked, the pass mark set
+**before** the run, method, result, conclusion, how to run it again. Failed and useless ones are kept.
+
+Marks: (M) measured here, (P) published, (E) estimated.
+
+## How to run
+
+Model (local, seconds to minutes, Python 3 only):
+
+```
+cd study/model
+DM=10 python3 pipe.py  <trace> ...      # E1: validation against the AP68040's own clocks
+python3 sweep.py <trace> ...            # E2
+python3 pred.py  <trace> ...            # E2b
+python3 cache.py <trace> ...            # E2c
+```
+
+Traces are not in the repository (400 MB). To make them: take `rtl tb tools` of the AP68040 (branch queue12),
+append `study/trace/trace_hook.sv` before the `endmodule` of `tb/tb_ap68040.sv`, `mkdir tb/build`, build with
+`tb/build_sim.sh` and the defines `AP_DUAL=0 AP_BTIC=1 AP_SB=4 AP_SBLO=8'h00 AP_FPU_PIPE=0 AP_LOOP_PRED=0
+AP_EARLY_RES=0 AP_SKID=0 AP_DC1_ATC=1 AP_S1C=3'b011 AP_RSTINV=1`, run a program with
+`+utrace=<file> +utskip=<uops> +utmax=<uops>`. One line per committed micro-operation; the fields are listed at
+the top of `trace_hook.sv`. Traces used: Dhrystone (600k uops), Whetstone (139k), mpega.library decoding an MP3
+(1M after 6M skipped), the Ink demo in C (800k) and with AMMX (661k).
+
+Fits (Vivado 2023.2 on the rented VM only, never locally):
+
+```
+<superproject>/tools/cloud/hzsim.sh run <path to AP68080> study -- bash vm/run1.sh   # E3..E9, 26 fits, 10 min
+... -- bash vm/run2.sh                                                               # E10, 8 fits
+... -- bash vm/run3.sh                                                               # E11, 3 fits, 12 min
+```
+
+`vm/ooc.tcl <out> <top> <period> <threads> <files> [generics]` is one out-of-context fit; inputs and outputs of
+the module are registered in the module itself, so the margin is that of the loop inside. Results:
+`study/results/vm1.txt`, `vm2.txt`, `vm3.txt` (one line per fit: WNS, logic levels, LUTs, worst path). E9 needs
+a copy of the AP68040's `rtl` in `study/ext/ap68040/rtl` (not committed).
+
+## E1. Is the model good enough to compare designs?
+
+- Pass mark: within 10 % of the AP68040's real clock count on every trace.
+- Method: `pipe.py` replays a trace through a model of an in-order group pipeline with the AP68040's own
+  parameters and compares with the clock stamps in the trace.
+- Result (M, `results/validation.txt`): Dhrystone -3.2 %, Whetstone -7.2 %, mpega +10.6 %, Ink C -26.3 %,
+  Ink AMMX -17.5 %.
+- Conclusion: **passes for three traces, fails for Ink.** Ink's time is in multiplies, shifts and FPU steps
+  whose stalls the model only knows as averages. Model results for Ink are indicative only. Relative results
+  between two candidates are more reliable than absolute ones, because the same error is on both sides.
+- Two mistakes found on the way (kept as a warning): counting the instruction length on the first micro-operation
+  gave +184 %; leaving out the real cost of MUL, shifts and bit fields gave -27 % on Ink.
+
+## E2. What is each requested feature worth?
+
+- Pass mark for a feature: 5 % on at least two traces.
+- Result (M on the model, `results/sweep.txt`; 1.00 = today's core, single issue, 56.7 MHz; Dhrystone / mpega /
+  Ink C / Ink AMMX / Whetstone):
+
+| Step | Result | Verdict |
+|---|---|---|
+| Clock 56.7 to 113.5 MHz with the deeper pipeline, one pipe | 1.90 / 2.68 / 2.11 / 2.11 / 1.30 | the main lever |
+| + fused pairs | 0 to +4 % | small; behind a parameter |
+| + second pipe | +1.5 to +14 % (Dhrystone 14, mpega 5, Ink 6 to 8) | pass |
+| + third pipe (the request) | 0 to +3 % | **fail** |
+| + two memory addresses per clock | 0 to +2.4 % | **fail** |
+| + 32 instruction bytes per clock | 0.0 % | **useless** |
+| Branch resolved in the clock of its compare | +1 to +10 % | pass on Dhrystone only; ideas I206 |
+| Load data one clock later | -1 to -5 % | the price of a safer cache; taken |
+| 16 KB caches with 16-byte lines instead of 64/32 KB with 64-byte lines | -29 % mpega, -26 % Ink C | the caches matter as much as the second pipe |
+| FPU at the full clock | Whetstone 1.32 to 2.10, Ink +9 to +17 % | large; ideas I207 |
+
+- Group sizes with three slots allowed: 80 to 89 % of the clocks issue one instruction. Fused pairs are 1.7 to
+  19 % of the instructions. **Clocks with six instructions: none in 2.7 million instructions.**
+- Not covered: operating-system code, AIBB, games. The traces are five programs.
+
+## E2b. Predictors (`results/pred.txt`)
+
+Mispredicts found in execute per 1000 instructions (Dhrystone / mpega / Ink C / Ink AMMX / Whetstone):
+today 9.4 / 16.2 / 2.4 / 0.6 / 0.8, plus 9.3 redirects found in decode on Dhrystone. The requested branch cache
+(1024 x 4) with a 16-entry return stack removes the decode redirects. gshare with 4096 counters: 7.9 / 13.4 /
+2.5 / 0.5 / 0.9. No return stack: 35.8 on Dhrystone. Bimodal instead of gshare: 75.4 on Whetstone.
+Four ways against direct mapped: no difference on these small programs (the project measured 88 to 97 % hit rate
+for 256 to 1024 entries during a Kickstart boot, which is the case that needs it).
+Conclusion: the request is right; add gshare 4096.
+
+## E2c. Cache sizes (`results/cache.txt`)
+
+Data misses per 1000 instructions, 4 ways (Dhrystone / mpega / Ink C / Ink AMMX):
+
+| Size, line | |
+|---|---|
+| 16 KB, 16 bytes (today) | 0.05 / 16.08 / 14.13 / 8.03 |
+| 16 KB, 64 bytes | 0.02 / 4.95 / 3.69 / 2.56 |
+| 32 KB, 64 bytes | 0.02 / 2.14 / 1.22 / 1.96 |
+| 64 KB, 64 bytes | 0.02 / 1.36 / 0.92 / 1.92 |
+| 128 KB, 64 bytes (the request) | 0.02 / 1.33 / 0.92 / 1.92 |
+
+Instruction cache 32 KB with 64-byte lines: 0.04 / 0.28 / 0.19 / 0.09.
+Conclusion: the 64-byte line is worth 3.5 times; 128 KB over 64 KB is worth under 3 % of the misses and costs
+16 block RAM tiles. A miss costs more with a 64-byte line (estimated 700 ns against 458 ns); the sweep includes
+that.
+
+## E3. Execute loop: ALUs, forwarding, flags, branch (`rtl/x_ex.sv`)
+
+- Pass mark: +1.5 ns at 8.815 ns.
+- Result (M): one pipe +1.40 ns; two +0.35; three +0.08. With the branch taken from registered flags
+  (`CCSAME=0`): two +0.67, three +0.79.
+- Conclusion: one pipe passes almost; two and three fail the mark. Registered flags help; they are the rule.
+
+## E4. Register file from distributed RAM with a last-writer table (`rtl/x_rf.sv`)
+
+- Pass mark: +1.5 ns and under 2,500 LUTs.
+- Result (M, 32 bits wide): 2 writes 4 reads, 32 entries: +3.28 ns, 573 LUTs. 4W 8R 32 entries: +1.68, 2,036.
+  4W 8R 64 entries: +0.13, 3,180. **6W 12R 64 entries: +0.63, 7,226.** 1W 3R, 32 entries x 64 bits: +4.28, 332.
+- Conclusion: one and two pipes pass with 32 entries; the E registers go to a separate one-write file. Three
+  pipes fail on size.
+
+## E5. Data cache load path (`rtl/x_dc.sv`)
+
+- Pass mark: +1.0 ns for the size chosen.
+- Result (M): two clocks: 16 KB +0.85, 32 KB +0.71, 128 KB +0.50. Three clocks: 32 KB +1.54, 128 KB +1.08
+  (+1.45 with the address add moved). Direct mapped 128 KB in two clocks: +1.15. Block RAM: 18 tiles for 64 KB,
+  34 for 128 KB.
+- Conclusion: three clocks. Size is not a timing question.
+
+## E6. Instruction window (`rtl/x_ifq.sv`)
+
+- Pass mark: +1.0 ns.
+- Result (M): one decoder +1.76 ns, 1,466 LUTs. Two +0.37, 1,582. **Three -1.85, 2,329. Three with 32 bytes per
+  clock -2.48, 4,662.**
+- Conclusion: three decoders fail outright, with instruction lengths already predecoded. Two fail the mark and
+  are the tightest loop of a two-pipe core.
+
+## E7. Next-address loop with the branch cache (`rtl/x_btc.sv`)
+
+- Result (M): 1024 x 4 in one clock +1.22 ns, in two clocks +2.21, direct mapped in one +1.87. 4 block RAM tiles.
+- Conclusion: two clocks (one bubble per taken branch, in the model).
+
+## E8. The AP68040's FPU alone
+
+- Question: can the 80-bit FPU run at 113.44 MHz?
+- Result (M): at a 10.0 ns constraint -0.28 ns: 97 MHz, 44 logic levels from the loop counter to the upper
+  accumulator, 9,170 LUTs, 16 DSP.
+- Conclusion: no. It runs on every second clock (17.63 ns available, 10.28 needed). A faster FPU means cutting
+  its mantissa loop in two: ideas I207.
+
+## E9. The whole AP68040 pushed
+
+- Result (M): constraint 12.0 ns, -0.86 ns: 77.8 MHz. Worst path: decoder attribute RAM to the fetch queue
+  enable. (At the 16.667 ns constraint its own documentation reports 65.1 MHz.)
+- Conclusion: the existing pipeline cannot be tuned to 113 MHz; a new one is needed (`doc/ORIGIN.md`).
+
+## E10. Joined trial (`rtl/x_join.sv`)
+
+- Question (from the coordinator): do the loops still close when they are connected and packed densely?
+- Method: window, field registers, register file, address add, 64 KB three-clock cache, execute with hazard
+  compare, write back, registered stall. Fitted free and inside a region sized for 85 % and 95 % LUT use.
+- Pass mark: +1.0 ns.
+- Result (M, `results/vm2.txt`): one pipe +0.79 free, +0.95 / +0.59 dense (2,980 LUTs). Two pipes +0.50 free,
+  +0.15 / +0.37 dense (5,800 LUTs); worst path window to window, 76 % routing. Two pipes at 11.75 ns: +2.10.
+- Conclusion: **every 8.815 ns variant fails the mark.** The loops close, with less margin than the image is
+  known to cost (1.0 to 1.2 ns, `doc/BUDGET.md` section 4).
+
+## E11. The same in a full device (`rtl/x_full.sv`)
+
+- Method: the two-pipe trial on the fast clock, 15 or 17 one-pipe copies on an unrelated 17.63 ns clock as
+  filler, to 80 % and 89.5 % LUTs (96.2 % of the slices, as the real image).
+- Result (M, `results/vm3.txt`): +0.16 ns at 80 %, +0.28 ns at 89.5 %; at 11.75 ns +1.15 ns.
+- Conclusion: a full device costs this small design 0.2 to 0.35 ns at 8.815 ns and about 1 ns of the margin at
+  11.75 ns. Not a proof for a core of 32,000 LUTs. Task T012 repeats the measurement with the real skeleton.
+- First attempt, kept as a lesson: nine two-pipe copies failed in placement, 29,792 LUTs of distributed RAM
+  against 19,000 in the device. Register files in distributed RAM have their own ceiling.
+
+## What did not work
+
+- A calibration that forces a known path through the fit (`THROUGH` in `ooc.tcl`): the cell filter matched
+  nothing; not repeated, E10 and E11 answer the question better.
+- yosys 0.33 cannot read the trial modules (unpacked array ports); only Verilator lint and Vivado saw them.
+
+## What was not checked
+
+- No run on a real 68080: every 68080 behaviour comes from documents.
+- No trace of operating-system code, AIBB, or a game.
+- No timing of a whole new core in the real image: it does not exist yet. T012.
+- The half-rate FPU island was not fitted with its two-clock constraint.
+- Nothing was built for Intel devices.

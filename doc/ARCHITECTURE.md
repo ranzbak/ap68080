@@ -1,0 +1,209 @@
+# Architecture
+
+Marks: (M) measured in `study/`, (P) published, (E) estimated. Experiments are named E1..E11 as in
+`study/README.md`.
+
+## 1. Shape
+
+An in-order pipeline of 14 stages that issues **groups**: one instruction per clock with `PIPES=1`, up to two
+with `PIPES=2`, each of which may be a fused pair (`FUSE=1`). A group moves through the stages as one unit; there
+is no reordering, no renaming and no slot sliding. This is the structure of the real 68080 (15 stages, groups,
+two pipes in released cores: `ORIGIN.md`).
+
+The pipeline is written for a 8.815 ns clock. If the clock gate (task T012) picks a slower clock, the same RTL
+runs slower; no stage is removed.
+
+Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in `INTERFACES.md`):
+
+| Parameter | Values | Default | Meaning |
+|---|---|---|---|
+| `PIPES` | 1, 2 | 1 until task T062 passes | instructions issued per clock |
+| `FUSE` | 0, 1 | 0 until task T061 | fused pairs |
+| `X080` | 0, 1 | 1 | 68080 behaviour where it conflicts with the 68040 (`ISA.md` section 6) |
+| `FINT_HW` | 0, 1 | 1 | FINT/FINTRZ in hardware |
+| `DC_KB` | 16, 32, 64, 128 | 64 | data cache size |
+| `FPU_DIV` | 1, 2 | 2 | core clocks per FPU step |
+| `XC7` | 0, 1 | 0 | Artix-7 specific mapping (rule: vendor neutral by default) |
+
+## 2. Stages
+
+| # | Stage | Work in this clock | Registers at its end |
+|---|---|---|---|
+| 1 | F1 | Fetch address to the BTC RAM (1024 entries, 4 ways), the direction table (gshare, 4096 two-bit counters) and the I-cache tag and data RAMs. | RAM address registers (inside the block RAMs) |
+| 2 | F2 | BTC tag compare, direction, return-stack top; choose the next fetch address. I-cache tag compare. | next fetch address, hit way |
+| 3 | F3 | I-cache way select: 16 bytes of the 64-byte line plus their predecode bits. | 8 words + 8 x 4 predecode bits |
+| 4 | F4 | Write into the instruction window (16 words). | window |
+| 5 | D1 | Instruction lengths from the predecode bits; pick the first instruction (and the second with `PIPES=2`); shift the window. | operation word, extension words, PC per slot |
+| 6 | D2 | Pattern decoder: attribute ROM addressed by the operation word; fused-pair detection. | attributes per slot |
+| 7 | D3 | Micro-operation: either one direct uop or the microcode entry; issue check (section 4); register read addresses. | uop per slot |
+| 8 | RR | Register file read (registered outputs). | operands, base, index |
+| 9 | AG | Address add: base + index x scale + displacement. One address per group. | effective address |
+| 10 | DC1 | Address to the D-cache tag and data RAMs; store-buffer compare. | (RAM registers) |
+| 11 | DC2 | Tag compare, way select. | hit, way data |
+| 12 | DC3 | Byte alignment, sign/zero extension, store-buffer forward. | load data |
+| 13 | EX | ALU per slot, flags, branch resolution, start of multi-cycle units. | result, CCR, redirect |
+| 14 | WB | Commit: register file write, store into the store buffer, exception or interrupt taken. | architectural state |
+
+Why this depth (all M, E3..E10, at 8.815 ns, small modules alone on the device):
+
+- F1/F2 as two clocks: the one-clock next-address loop has +1.22 ns, the two-clock one +2.21 ns. Two clocks cost
+  one bubble on every taken branch (the model has it: `TB=1`).
+- D-cache in three clocks (DC1..DC3): +1.08 ns for 128 KB against +0.50 ns in two. A two-clock cache would give
+  1 to 5 % more speed in the model (`study/results/sweep.txt`, row C8 is the inverse step); it is not worth
+  half the margin.
+- The window shift in D1 is the tightest loop of the whole design: +1.76 ns with one decoder, +0.37 ns with two,
+  **-1.85 ns with three** (E6). This is why there is no third pipe.
+
+## 3. Forwarding, stalls and flushes
+
+Every path is listed here. A path not in this table does not exist; the implementer adds a row before adding a
+path.
+
+Forwarding into EX (operands of the ALUs):
+
+| From | To | Select computed in |
+|---|---|---|
+| EX result of slot 0, previous clock | EX operand a/b of slot 0 and 1 | DC3 (one-hot, registered) |
+| EX result of slot 1, previous clock | same | DC3 |
+| WB result, slot 0 and 1 | same | DC3 |
+| DC3 load data | EX operand of the same group | fixed (the instruction's own memory operand) |
+| CCR of the previous clock | condition of Bcc/Scc/DBcc/ADDX... | fixed |
+| CCR of slot 0, same clock | slot 1 **only** for a fused compare-and-branch | fixed; costs margin (E3: +0.35 ns with, +0.67 ns without), so it is part of `FUSE` |
+
+Forwarding into AG (base and index registers):
+
+| From | To | Rule |
+|---|---|---|
+| WB result | AG base/index | select computed in RR |
+| EX result | AG base/index | **not built at first.** The group waits in RR until the producer is in WB. |
+| Address register update of AG (postincrement, predecrement) of the previous group | AG base | built: the update is computed in AG itself and forwarded AG to AG |
+
+The wait "result of EX needed as an address" is 4 clocks (AG, DC1, DC2, DC3 lie between). The real 68080
+documents the same effect as a bubble of 2 or more. In the traces it is one of the three
+largest losses, with multi-cycle instructions and data-cache misses (`study/results/validation.txt`).
+
+Stalls (each holds the stages before it; a stall signal is always a register, never combinational across more
+than one stage: E10 was built this way and is the reason it closed):
+
+| Cause | Detected in | Holds |
+|---|---|---|
+| Window has no complete instruction | D1 | D1 issues nothing; later stages run on |
+| Address operand not ready | RR | F1..RR |
+| D-cache miss, store buffer full, device access (serialised) | DC2 | F1..DC3; the miss is taken at WB order (section 6) |
+| Multi-cycle unit busy (multiply 3, divide, bit field, FPU, AMMX multi-step) | EX | F1..EX |
+| Microcode sequence running | D3 | F1..D2 |
+
+Flushes (all take effect on a clock edge; the redirect address is a register):
+
+| Cause | From | Kills | Refetch at |
+|---|---|---|---|
+| Taken branch predicted in F2 | F2 | the F1 fetch behind it | target |
+| Decode finds a branch the BTC did not know (BRA, BSR, JSR/JMP absolute, RTS with a valid return stack) | D2 | F1..D1 | target |
+| Mispredicted direction or target | EX (registered: acts in WB) | F1..EX younger than the branch | correct address |
+| Exception, interrupt, RTE, STOP, MOVE to SR, CINV, MOVEC | WB | everything | handler, or next instruction |
+| Store into an instruction line that is in the I-cache (self-modifying code) | WB | everything younger | next instruction |
+
+A branch is resolved in EX from the **registered** flags. A compare and its branch in the same group are only
+possible as a fused pair. Resolving every branch in the clock of its compare would give +1 to +10 % (model row
+C7) and is ideas file I206.
+
+## 4. Issue rules (`PIPES=2`)
+
+Slot 1 goes with slot 0 only if all of these hold; otherwise it waits one clock and becomes slot 0:
+
+1. Both instructions are complete in the window and together at most 16 bytes.
+2. Slot 0 is not a taken-predicted branch, not microcoded, not an FPU, AMMX, multiply, divide or bit-field
+   instruction, not privileged. Slot 1 is a single-uop instruction.
+3. At most one of the two has a memory operand (one address per clock).
+4. Slot 1 reads no register and no flag that slot 0 writes (except in a fused pair).
+5. Slot 1 writes no address register that slot 0 uses in its address.
+6. No trace bit is set. No interrupt is pending.
+
+Measured on the traces (`study/results/sweep.txt`): 80 to 89 % of the clocks issue one instruction even with
+three slots allowed; the second pipe plus fusing gives 5 to 15 %.
+
+## 5. Fused pairs (`FUSE=1`)
+
+Detected in D2, turned into one uop that occupies one slot. Both instructions commit together; an exception
+reports the first one's PC and nothing of the pair has happened. Never fused: across a predicted-taken branch,
+with a trace bit set, when the second instruction is a branch target in the BTC.
+
+| Pair | Becomes | Share of instructions (M) |
+|---|---|---|
+| MOVE Dx,Dy + op Dz,Dy | three-operand op | 0.3 to 19 % |
+| MOVEQ #n,Dy + op Dz,Dy | op with immediate | up to 4 % |
+| MOVEQ #0,Dy + MOVE.B/W mem,Dy | zero-extending load | up to 3 % |
+| MOVE.B/W mem,Dy + EXT/EXTB Dy | sign-extending load | 0.1 to 0.5 % |
+| MOVE.L/CLR.L pairs on consecutive addresses | one 64-bit store | 0 to 2.6 % |
+| SUBQ/ADDQ/CMP/TST + Bcc | compare-and-branch | 0.2 to 0.4 % |
+
+## 6. Precise state
+
+Nothing changes architectural state before WB: registers, CCR/SR, memory (stores wait in the store buffer and
+leave it only after their instruction has committed), the address-register updates of predecrement and
+postincrement (carried with the uop, written in WB). Bus errors and write-protect faults are attached to the uop
+and taken in WB. This is what makes the 68040 format $7 frame simple here: the faulting instruction has changed
+nothing and is restarted; the frame's continuation fields are written as the 68040 writes them for a restart
+(`ISA.md` section 4, task T023).
+
+Interrupts are taken in WB between two instructions, never between the halves of a fused pair and never inside a
+microcode sequence that has committed a store, except at the documented points of MOVEM, MOVE16 and the bit
+field instructions (kept from the AP68040's microcode).
+
+## 7. Units
+
+| Module | Source | Change |
+|---|---|---|
+| `ap68080_pkg.sv` | new, with the uop struct of `ap68040_pkg.sv` | fields for the E and B registers, 64-bit size, fused forms |
+| `ap68080_fetch.sv` | new (trial: `study/rtl/x_ifq.sv`, `x_btc.sv`) | F1..F4, I-cache 32 KB, predecode at line fill, BTC, gshare, return stack 16, register-call prediction (the AP68040's `predict-fpu` findings) |
+| `ap68080_predec.sv` | `ap68040_predec.sv` | run at line fill, 4 bits per word: length (3) and "branch" (1) |
+| `ap68080_decode.sv` | `ap68040_decode.sv`, `tools/isa.py`, `tools/ucode.py` | attribute ROM registered at the end of D2 (the AP68040's worst path starts in this RAM: E9); 68080 rows added |
+| `ap68080_useq.sv` | `ap68040_useq.sv` | microcode kept; MMU sequences removed |
+| `ap68080_issue.sv` | new (trial: `study/rtl/x_join.sv`) | D1..D3 control, section 4 and 5 |
+| `ap68080_rf.sv` | new (trial: `study/rtl/x_rf.sv`) | section 8 |
+| `ap68080_agen.sv` | new | AG |
+| `ap68080_dcache.sv` | new (trial: `study/rtl/x_dc.sv`) | DC1..DC3, store buffer, cache modes: `MEMORY.md` |
+| `ap68080_exec.sv` | new (trial: `study/rtl/x_ex.sv`) around `ap68040_alu.sv` | one ALU per pipe; the barrel shifter, `ap68040_alu_slow.sv` and `ap68040_muldiv.sv` only in pipe 0 |
+| `ap68080_commit.sv` | new, exception sequencing taken from `ap68040_backend.sv` | WB, frames, interrupts, trace, control registers |
+| `ap68080_biu.sv` | `ap68040_biu.sv` | speaks the memory port of `MEMORY.md` directly; 64-byte fills |
+| `ap68080_snoop.sv` | `ap68040_snoop.sv` | the queue of `MEMORY.md` |
+| `rtl/fpu/*`, `ap68040_fpif.sv` | unchanged | section 9 |
+| `ap68080_ammx.sv` | `ap68040_ammx.sv` | the remaining 64-bit instructions of `ISA.md` section 2 |
+| `ap68080.sv` | new | top |
+
+`ap68040_atc.sv` and the table-walk part of `ap68040_dmu.sv` are not carried over.
+
+## 8. Register files
+
+- **Low file**: 32 entries x 32 bits (D0-D7, A0-A7 with the active stack pointer, B0-B7, 8 microcode
+  temporaries). Ports per pipe: 2 writes (result and address-register update), 4 reads (a, b, base, index).
+  Built from distributed RAM with a last-writer table. Measured (E4, 32 bits wide): 573 LUTs for one pipe, 2,036 for
+  two, and with 64 entries 3,180 for two and 7,226 for three.
+- **Wide file**: 32 entries x 64 bits: E0-E23 in full and the upper halves of D0-D7. 1 write and 3 reads.
+  Every instruction that touches it (BANK prefix, AMMX, the 64-bit integer forms) issues alone in slot 0, so the
+  second pipe adds no port here. 332 LUTs (E4). This split is what keeps the files small: one 64-entry file
+  with the ports of two pipes is 3,180 LUTs.
+- USP/ISP/MSP, VBR, SFC/DFC, CACR, ITT/DTT, PCR: plain registers in `ap68080_commit.sv`.
+
+Ordinary 68040 instructions never write the wide file (`ISA.md` C13).
+
+## 9. FPU
+
+The AP68040's 80-bit FPU is kept whole (requirement: 100 % 68040). Alone it reaches about 97 MHz (M, E8: -0.28 ns
+at 10 ns, 44 logic levels in the mantissa loop), so it cannot run at 113.44 MHz as it is. It runs as an island
+with a clock enable every `FPU_DIV` = 2 core clocks; every path inside it gets a two-clock constraint
+(`syn/ap68080.xdc`: `set_multicycle_path 2 -setup`, `1 -hold` on the cells of `u_fpu`, written so that the SDC
+subset also loads in Quartus). The hand-over registers on both sides run on the full clock.
+
+Effect (model): FPU steps cost twice the clocks at twice the clock rate, so FPU code runs at today's speed plus
+the gain of everything around it: Whetstone 1.3x. A re-pipelined FPU would give 2.1x on Whetstone and 9 to 17 %
+on Ink (row C10); ideas file I207.
+
+An FPU instruction issues alone in slot 0. Its exceptions are taken in WB as today (pre- and post-instruction
+frames as in `ap68040_fpif.sv`).
+
+## 10. AMMX unit
+
+Operands come from the low and wide files or from memory (64-bit load: two cache reads when the 8 bytes cross a
+line, else one read of the 64-bit lane). One AMMX instruction per clock, alone in slot 0. The multiply forms
+(PMULL, PMULH, PMADD) take two clocks. `ISA.md` section 2 is the list; nothing outside it is decoded.

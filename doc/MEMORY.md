@@ -26,7 +26,7 @@ A line is cached only if all three allow it. Data from chip RAM is never cached:
 | Ports | 1 read; 1 write (fill, invalidate) | 1 read (loads), 1 write (stores at commit, fills) |
 | Modes | on/off (CACR.IE), per region | write-through, copyback, off (CACR.DE, DTT), per region |
 
-Why these sizes (study E3, `study/results/cache.txt`, M on traces): 64-byte lines cut data misses about 3.5 times
+Why these sizes (study E2c, `study/results/cache.txt`, M on traces): 64-byte lines cut data misses about 3.5 times
 against 16-byte lines; 64 KB against 128 KB changes the miss count by under 3 % on mpega and Ink, and costs 16
 block RAM tiles. 128 KB fits (BUDGET.md) and is a parameter. 16 KB ways with 4 KB "pages" cannot alias here:
 there is no translation, the index is the address.
