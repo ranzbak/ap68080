@@ -1,3 +1,4 @@
+; AP68080: test 7 expects no stale line (doc/ISA.md C18); test 10 (translation) is cut
 ; AP68040: the fetch BTB's target words.  An entry keeps the long word its
 ; target starts in, as the instruction cache answered; a taken branch with
 ; them hands them to the decoder without fetching there.  They are a copy
@@ -127,14 +128,14 @@ start:
 	cpushl	dc,(a0)
 	move.l	#$00008040,d0	; user program space: noncachable, serialized
 	movec	d0,itt0
-	runk	CODE,$0A,7	; supervisor: the cache's line (and its words)
+	runk	CODE,$1A,7	; supervisor: the store dropped the line
 	lea	(USTK).l,a2
 	move.l	a2,usp
 	andi.w	#$DFFF,sr
 	runk	CODE,$1A,7	; user: the memory's
 	runk	CODE2,$42,7
 	trap	#0		; back to supervisor mode
-	runk	CODE,$0A,7
+	runk	CODE,$1A,7
 	moveq	#0,d0
 	movec	d0,itt0
 	cinva	ic
@@ -173,59 +174,7 @@ start:
 	beq.s	t10
 	failt	9
 
-;------------------------------ 10 the S bit: one address, two programs
-; supervisor and user roots map page 7 ($7000) to different physical
-; pages, each with its own target code; the branch to it, at $6FF8 in
-; page 6, is the same for both
-t10:	lea	($7000).l,a3
-	move.w	#$7031,(a3)		; supervisor's $7000: moveq #$31,d0
-	move.w	#$5280,2(a3)		;   addq.l #1,d0
-	move.w	#$4E75,4(a3)		;   rts
-	lea	($E000).l,a3
-	move.w	#$7041,(a3)		; user's $7000 (PA $E000): moveq #$41,d0
-	move.w	#$5280,2(a3)
-	move.w	#$4E75,4(a3)
-	lea	($6FF8).l,a3
-	move.w	#$6006,(a3)		; $6FF8: bra.s $7000
-	move.w	#$4AFC,2(a3)
-	move.w	#$4AFC,4(a3)
-	move.w	#$4AFC,6(a3)
-	; supervisor $4000 -> $4200 -> $4400, user $4800 -> $4A00 -> $4C00,
-	; 64 identity pages but the user's page 7
-	lea	($4400).l,a3
-	lea	($4C00).l,a4
-	moveq	#0,d0
-	moveq	#63,d1
-.pt:	move.l	d0,d2
-	moveq	#12,d3
-	lsl.l	d3,d2
-	addq.l	#3,d2			; resident
-	move.l	d2,(a3)+
-	move.l	d2,(a4)+
-	addq.l	#1,d0
-	dbra	d1,.pt
-	move.l	#$0000E003,($4C1C).l	; user page 7 -> PA $E000
-	move.l	#$00004203,($4000).l
-	move.l	#$00004403,($4200).l
-	move.l	#$00004A03,($4800).l
-	move.l	#$00004C03,($4A00).l
-	cpusha	bc
-	move.l	#$4000,d0
-	movec	d0,srp
-	move.l	#$4800,d0
-	movec	d0,urp
-	pflusha
-	move.l	#$8000,d0		; E, 4K pages
-	movec	d0,tc
-	runk	$6FF8,$32,10
-	andi.w	#$DFFF,sr
-	runk	$6FF8,$42,10
-	trap	#0			; back to supervisor mode
-	runk	$6FF8,$32,10
-	moveq	#0,d0
-	movec	d0,tc
-	pflusha
-
+t10:
 done:
 	move.w	#$600D,(DONEREG).l
 	bra.s	*

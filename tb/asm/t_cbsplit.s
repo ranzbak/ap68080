@@ -1,3 +1,4 @@
+; AP68080: tests 14-17 (page descriptors) are cut; 28-29 run without the snoop between the halves
 ; AP68040-60: misaligned and line-crossing accesses are served by the data
 ; cache, in copyback and in write-through mode
 ; assembled with vasmm68k_mot -Fbin -m68040
@@ -418,85 +419,6 @@ ucont:
 	chkl	d1,5,30
 	clr.l	(WLO).l
 	clr.l	(WHI).l
-
-;------------------------------------- 14-17 page-crossing, the MMU on
-	cinva	dc
-	moveq	#0,d0
-	movec	d0,dtt0
-	lea	(ROOT).l,a1		; clear the tables
-	move.w	#(PAGE+$100-ROOT)/4-1,d1
-.t0:	clr.l	(a1)+
-	dbra	d1,.t0
-	move.l	#PTR+2,(ROOT).l
-	move.l	#PAGE+2,(PTR+$41*4).l
-	move.l	#$B000+$21,(PAGE+$10*4).l	; resident, copyback (CM 01)
-	move.l	#$C000+$21,(PAGE+$11*4).l
-	lea	(PB).l,a1		; memory: $EE (supervisor, noncachable)
-	moveq	#7,d1
-.t1:	move.l	#$EEEEEEEE,(a1)+
-	dbra	d1,.t1
-	lea	(ROOT).l,a1
-	movec	a1,urp
-	movec	a1,srp
-	move.l	#$0000C000,d0		; ITT0: the program, untranslated
-	movec	d0,itt0
-	pflusha
-	move.l	#$8000,d0		; E, 4 KB pages
-	movec	d0,tc
-	lea	(LA).l,a2
-	moveq	#0,d0			; the cache: the pattern (copyback stores)
-.t2:	bsr	exp_l
-	moves.l	d2,(a2,d0.w)
-	addq.w	#4,d0
-	cmp.w	#32,d0
-	bne.s	.t2
-	move.l	#PB,(WLO).l
-	move.l	#PB+32,(WHI).l
-	clr.l	(WRD).l
-	clr.l	(WWR).l
-	moveq	#0,d0
-.t3:	moves.l	(a2,d0.w),d1
-	bsr	exp_l
-	cmp.l	d2,d1
-	beq.s	.t3ok
-	failt	14
-.t3ok:	addq.w	#1,d0
-	cmp.w	#29,d0
-	bne.s	.t3
-	moveq	#0,d0
-.t4:	moveq	#0,d1
-	moves.w	(a2,d0.w),d1
-	bsr	exp_w
-	cmp.l	d2,d1
-	beq.s	.t4ok
-	failt	15
-.t4ok:	addq.w	#1,d0
-	cmp.w	#31,d0
-	bne.s	.t4
-	move.l	#$A1B2C3D4,d1
-	moves.l	d1,14(a2)		; across the page boundary
-	moves.l	12(a2),d1
-	chkl	d1,$4C4DA1B2,16
-	moves.l	16(a2),d1
-	chkl	d1,$C3D45253,16
-	move.l	(WRD).l,d1
-	chkl	d1,0,16
-	move.l	(WWR).l,d1
-	chkl	d1,0,16
-	cpusha	dc
-	nop
-	move.l	(WWR).l,d1
-	chkl	d1,8,17
-	clr.l	(WLO).l
-	clr.l	(WHI).l
-	move.l	(PB+12).l,d1		; supervisor: noncachable, physical
-	chkl	d1,$4C4DA1B2,17
-	move.l	(PB+16).l,d1
-	chkl	d1,$C3D45253,17
-	moveq	#0,d0
-	movec	d0,tc
-	movec	d0,itt0
-	pflusha
 
 ;----------------------------------------------------------------- done
 	clr.l	(WLO).l

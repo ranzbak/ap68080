@@ -1,3 +1,4 @@
+; AP68080: cut: 8-9 (8 KB pages of the TC register), 19 and 26 (CDIS pin), 21-22 and 27 (TCI pin)
 ; AP68040 caches: line fill errors, locked accesses, no-allocate accesses,
 ; inhibited writes, a disabled cache, TCI lines (from the AP68060's
 ; t_cache060, under the MC68040UM's rules)
@@ -183,34 +184,6 @@ ifill_back:
 	move.l	($9000).l,d0
 	chkl	d0,$B3333333,7
 
-;------------------------------------------------ 8-9 CPUSHP with 8K pages
-	cinva	bc
-	move.l	#$00004000,d0	; TC: P (8K), translation off
-	movec	d0,tc
-	move.l	#$0000A020,d0	; supervisor data copyback
-	movec	d0,dtt0
-	move.l	#$80000000,d0
-	movec	d0,cacr
-	move.l	#$12345678,($A000).l	; a dirty line in the 8K page $A000
-	moveq	#0,d0		; (the counters through DTT1: noncachable --
-	movec	d0,dtt0		; the line stays dirty in the cache)
-	watch	$A000,$A010
-	move.l	#$0000A020,d0
-	movec	d0,dtt0
-	lea	($C000).l,a0
-	cpushp	dc,(a0)		; another 8K page
-	lea	($B000).l,a0
-	moveq	#0,d0
-	movec	d0,dtt0
-	move.l	(WWR).l,d2
-	cpushp	dc,(a0)		; the same 8K page
-	move.l	(WWR).l,d3
-	moveq	#0,d0
-	movec	d0,cacr
-	movec	d0,tc
-	chkl	d2,0,8		; nothing pushed for $C000
-	chkl	d3,4,9		; the line pushed for $B000 (four beats)
-
 ;------------------------------------------------ 10-11 RTE does not allocate
 	cinva	bc
 	move.w	#$2700,($D000).l	; the frame: SR
@@ -321,42 +294,11 @@ ma_back:
 	movec	d0,dtt0		; (the bench's registers noncachable again)
 	move.l	#$80000000,d0
 	movec	d0,cacr
-	move.w	#1,(PINS).l	; CDIS
-	nop
-	nop
-	nop
-	move.l	($A200).l,d1
-	clr.w	(PINS).l
-	nop
-	nop
-	nop
-	chkl	d1,$11112222,19
 	cpusha	dc		; the dirty line is still there
 	moveq	#0,d0
 	movec	d0,cacr
 	move.l	($A200).l,d1
 	chkl	d1,$AAAABBBB,20
-
-;------------------------------------------------ 21-22 a TCI instruction line
-	cinva	bc
-	move.l	#$00008000,d0	; instruction cache on
-	movec	d0,cacr
-	move.w	#$2100,(ITCI).l	; the line of tci_rt: TCI
-	moveq	#1,d5		; two rounds: the second with every other line
-.tc:	move.w	#$7001,(tci_rt).l	; moveq #1,d0 -- cached
-	nop
-	jsr	(tci_rt).l
-	move.l	d0,d2
-	move.w	#$7002,(tci_rt).l	; moveq #2,d0
-	nop
-	jsr	(tci_rt).l
-	move.l	d0,d3
-	dbra	d5,.tc
-	clr.w	(ITCI).l
-	moveq	#0,d0
-	movec	d0,cacr
-	chkl	d2,1,21
-	chkl	d3,2,22		; fetched again, not from the old line
 
 ;------------------------------------------------ 23-24 hits behind an invalidation
 	cinva	bc
@@ -406,42 +348,10 @@ ma_back:
 	movec	d0,cacr
 	moves.l	(a0),d1		; a miss: the MOVE16's data from memory
 	chkl	d1,$CCCCDDDD,25
-	move.l	#$AAAABBBB,d2
-	moves.l	d2,(a0)		; dirty again
-	move.w	#1,(PINS).l	; CDIS
-	nop
-	nop
-	nop
-	lea	($A500).l,a2
-	lea	($A400).l,a3
-	move16	(a2)+,(a3)+
-	clr.w	(PINS).l
-	nop
-	nop
-	nop
-	moves.l	(a0),d1
-	chkl	d1,$AAAABBBB,26
 	cpusha	dc
 	moveq	#0,d0
 	movec	d0,cacr
 	movec	d0,dtt0
-
-;------------------------------------------------ 27 a TCI line, sequentially
-	cinva	bc
-	move.l	#$00008000,d0	; instruction cache on
-	movec	d0,cacr
-	move.w	#$2140,(ITCI).l	; the line of tci_seq: TCI
-	move.w	#1,(ITCIMOD).l	; its second long word rewritten when fetched
-	moveq	#-1,d0
-	jsr	(tci_seq).l
-	clr.w	(ITCIMOD).l
-	clr.w	(ITCI).l
-	moveq	#0,d1
-	movec	d1,cacr
-	tst.l	d0
-	bgt.s	.t27		; MOVEQ #n with n > 0: fetched anew
-	failt	27
-.t27:
 
 ;------------------------------------------------ 28-29 MOVE16 from a cached line
 	cinva	bc

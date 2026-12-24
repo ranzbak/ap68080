@@ -1,3 +1,4 @@
+; AP68080: test 8 changes memory by a poke: a store would drop the line at once
 ; AP68040: the side-band instruction-cache invalidation (xinv) of a system
 ; with no bus snooping -- the Minimig bridge, rtl/soc/ap68040_minimig.sv,
 ; which keeps the 68040 the only bus master and lets code from chip RAM
@@ -223,7 +224,7 @@ start:
 	move.l	#$70014E75,(STUB8).l
 	cinva	ic
 	call	STUB8,1,8
-	move.l	#$70084E75,(STUB8).l	; memory changes under the line
+	poke	STUB8,$70084E75		; memory changes under the line
 	call	STUB8,1,8		; (the line is cached)
 	move.w	#40,(TRESET).l
 	bra.s	*

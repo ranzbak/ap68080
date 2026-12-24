@@ -41,12 +41,29 @@ tb/run_unit.sh selftest                 # one unit bench: tb/unit/tb_selftest.sv
 tb/run_unit.sh selfcpp N=3 +expect=30   # the same with a C++ main, a parameter and a plusarg
 tb/lint.sh                              # verilator -Wall on the tops in syn/tops.txt, prints LINT PASS
 syn/test/check_log_test.sh              # the synthesis log scan
-tb/run_unit.sh mem_port_model          # the memory behind the core's port, every mode
+tb/run_unit.sh mem_port_model           # the memory behind the core's port, every mode
 tb/build_decode.sh                      # imported decoder, every operation word: DECODE PASS
 tb/build_fpu_pipe.sh                    # imported FPU, pipelined against sequential: PASS
 ```
 
-Compile jobs: `VJ=<n>` (default 2).
+The core (needs `rtl/ap68080.sv`, task T012; `tb/ap68080.sv` stands in for it so that the bench builds):
+
+```
+tb/run_tests.sh                         # every program of tb/asm/ but tb/dropped.txt, four modes of the memory port: ALL PASSED
+tb/run_tests.sh t_cache 't_ammx*' +noburst
+DEFS="+define+X080=0 +define+FINT_HW=0" tb/run_cputest.py <corpus> --full --sample 300:24    # WinUAE cputest, 68040 data
+tb/run_bench.sh                         # Dhrystone, Whetstone
+```
+
+The same benches on the AP68040, which must be checked out beside this repository with the superproject; this is how the
+benches and the two lists were checked:
+
+```
+SIM=$(tb/ref040/build.sh) tb/run_tests.sh
+CPUTEST_SIM=$(DEFS="+define+X080=0" tb/ref040/build.sh tb_cputest) tb/run_cputest.py <corpus>
+```
+
+Compile jobs: `VJ=<n>`, simulations: `JOBS=<n>` or `--jobs <n>` (default 2).
 
 Fits need Vivado 2023.2 and run on the rented VM only:
 

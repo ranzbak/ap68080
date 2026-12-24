@@ -14,6 +14,8 @@ Nothing in the core decides what is RAM. Three sources, in this order:
 3. **CACR** DE and IE.
 
 A line is cached only if all three allow it. Data from chip RAM is never cached: the chipset changes it by DMA.
+An address inside both a fast RAM window and chip RAM counts as fast RAM, as in today's bridge: `tb/tb_ap68080.sv` maps
+its whole memory that way, so that the directed programs can use the data cache at address 0.
 
 ## 2. Caches
 
