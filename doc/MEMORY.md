@@ -23,7 +23,7 @@ its whole memory that way, so that the directed programs can use the data cache 
 |---|---|---|
 | Size | 32 KB, 4 ways of 8 KB | 64 KB, 4 ways of 16 KB (parameter `DC_KB`: 16, 32, 64, 128) |
 | Line | 64 bytes (parameter `LINE`: 16 or 64) | 64 bytes |
-| Tag | 19 bits + valid, block RAM | 18 bits + valid + dirty, block RAM |
+| Tag | 19 bits + valid, block RAM | 18 bits + valid + 4 dirty (one per 16 bytes), block RAM |
 | Extra per word | 4 bits: length in words of an instruction starting there, filled at line fill (ARCHITECTURE, "Predecode") | - |
 | Ports | 1 read; 1 write (fill, invalidate) | 1 read (loads), 1 write (stores at commit, fills) |
 | Modes | on/off (CACR.IE), per region | write-through, copyback, off (CACR.DE, DTT), per region |
@@ -33,8 +33,15 @@ against 16-byte lines; 64 KB against 128 KB changes the miss count by under 3 % 
 block RAM tiles. 128 KB fits (BUDGET.md) and is a parameter. 16 KB ways with 4 KB "pages" cannot alias here:
 there is no translation, the index is the address.
 
-68040 software sees 16-byte lines in three places, all kept: MOVE16 moves 16 bytes; CINVL/CPUSHL act on the
-64-byte line that holds the address (more than asked: allowed, a line may always be absent); CINVP/CPUSHP act on 4 KB.
+68040 software sees 16-byte lines in three places, all kept: MOVE16 moves 16 bytes; CINVL/CPUSHL name 16 bytes;
+CINVP/CPUSHP act on 4 KB. A line may always be absent, but dirty data may not be lost and clean data may not be
+written (T003). So the dirty bit is kept per 16 bytes:
+
+- Eviction, CPUSHL, CPUSHP and CPUSHA write only the dirty 16-byte blocks of a line.
+- CINVL drops the named 16 bytes without writing them, writes the other dirty blocks of the line, then makes the
+  line invalid. CINVP and CINVA cover whole lines and write nothing.
+- Without this, CINVL loses up to 48 bytes that a 68040 keeps, and a push writes stale clean bytes over a neighbour.
+  `t_ec040` tests 415-417 check the first.
 
 A miss fetches the 64-byte line as four 16-byte bursts on today's wrapper port, the one holding the address
 first. T011: the store buffer drains, then the line is filled, then the load is issued again; T024: it is answered

@@ -44,6 +44,14 @@ On the VM: `syn/ooc.sh core_fpu ap68080 <period>`: slack >= +1.0 ns, no path of 
 
 Timing: add a register at the hand-over between the pipeline and the FPU (one more clock per instruction).
 
+## Notes from other tasks
+
+From T013:
+- The commit port needs the FP register write; then the model compares FP registers on the core (planted fault `+corrupt=fp`).
+- Defect in `ap68080_fpu.sv` (and `ap040_fpu.v`): `frame_cmd1` turns command 4 into 5 for every opclass, not only FSQRT, so FMOVE.P with static k-factor 4 hands k = 5 to the FPSP. Test first, then fix.
+- Frame differences between unit and manual to settle: ETEMP exponent of a denormal S/D operand, normalised sources of unimplemented instructions, DTAG of a packed operand; FSGLMUL/FSGLDIV overflow value (24 or 53 one-bits, the manuals do not say).
+- cputest FINT: FMOVEM.X/0002 and /0010 differ from the model in FPIAR only (00000026 against FFFFFF26); the replay decoder is suspected.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

@@ -34,6 +34,11 @@ tb/run_lock.sh t_x080_* ; tb/run_lock.sh t_ammx*     # every difference is liste
 
 "Manual unclear" cases go to Paul as a list; the instruction stays as the RTL has it if it matches the AP68040 build that already runs real AMMX programs.
 
+## Notes from other tasks
+
+From T013:
+- The model has only PADDB on the low halves of the data registers from the 68080 part.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

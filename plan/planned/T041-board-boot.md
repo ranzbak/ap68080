@@ -31,6 +31,12 @@ boot to Workbench (3.1 and 3.2); `cpu` and `ShowConfig` report 68040 with FPU; 6
 
 A boot failure: capture the last 1,000 commits through the debug port and replay the same code in `tb/run_lock.sh` before any theory.
 
+## Notes from other tasks
+
+From T003:
+- exec 47.115 takes the FPU as present only if FSAVE after reset stores exactly 4 bytes (NULL frame).
+- With the Commodore 68040.library and no MMU, data in the first 16 MB (Zorro II and slow RAM included) stays uncached: compare the speed there with today's core.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

@@ -35,6 +35,11 @@ tb/run_kick.sh <rom> PCR_MODE=2 ; tb/run_kick.sh <rom> PCR_MODE=0   # AttnFlags 
 
 If Kickstart ignores PCR on a CPU whose other tests say 68040, `PCR_MODE=2` is safe and simpler: report to Paul, D4 changes.
 
+## Notes from other tasks
+
+From T003:
+- Read from disassembly in T003, not run: the A1200 ROMs with exec 40.68 and 47.115 have no MOVEC of PCR; SetPatch 45.15 and 47.10 find a 68060 through CACR bit 14; MMULib's 68040.library 40.2 does test PCR. `t_ec040` expects vector 4 for a PCR write that is not the key.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

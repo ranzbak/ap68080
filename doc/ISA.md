@@ -153,27 +153,57 @@ set real software uses (survey of released programs in the AP68040's `doc/AMMX.m
 
 ## 4. No MMU: what each instruction and register does
 
-The model is the real chip that is a 68040 without MMU: the MC68EC040 (MC68040UM appendix B), plus the FPU.
+The model is the real chip that is a 68040 without MMU: the MC68EC040, plus the FPU. Checked against the manuals in
+T003. **UM** = M68040 User's Manual (superproject `doc/MC68040RC25A.PDF`, which is the user's manual with appendix A
+MC68LC040, B MC68EC040 and C the V parts), **PRM-M** = M68000 Family Programmer's Reference Manual (page numbers;
+`doc/M68000PRM.pdf` in the AP68040 trees). "Our choice" = the EC040 leaves it undefined. The LC040 has the MMU and
+behaves as the 68040 in this table, except for the FPU rows. The test is `tb/asm/t_ec040.s` (its numbers in brackets).
 
-| Item | 68040 | 68EC040 | 68080 | This core |
-|---|---|---|---|---|
-| ITT0/1, DTT0/1 (MOVEC $004-$007) | transparent translation: enable, base/mask, S field, cache mode, write protect | the same registers under the names IACR0/1, DACR0/1; they still set cache mode and write protection | not documented | Fully implemented as on the 68040. They are the only source of the cache mode (cachable write-through, copyback, noncachable serialized, noncachable) and of write protection (access error, format $7). With no register matching: cachable, write-through, as the EC040 after reset. |
-| TC, URP, SRP, MMUSR (MOVEC $003, $806, $807, $805) | MMU registers | not implemented; the manual forbids their use | PMMU illegal (`core-at-a-glance.md`) | Supervisor: read as zero, writes ignored (TC.E can never be set, so software that tests for an MMU by enabling it sees none). User: privilege violation. |
-| PFLUSH, PFLUSHA, PFLUSHN, PFLUSHAN | flush ATC | not to be used | DS lists PFLUSH as decoded; `core-at-a-glance.md` says illegal | Supervisor: no operation. User: privilege violation. |
-| PTESTR, PTESTW | ATC search, result in MMUSR | not to be used | as PFLUSH | Supervisor: no operation, MMUSR stays 0. User: privilege violation. |
-| MOVES | moves with SFC/DFC function codes | same | DS lists MOVES.B/W/L | Implemented; the function code only reaches the bus signals. |
-| CINV, CPUSH (line, page, all) | cache maintenance | same | DS lists them | Implemented. "Page" uses 4 KB. |
-| MOVE16 | 16-byte line move | same | same, and at any address | Implemented, at any address (as the AP68040 does today). |
-| CACR | bit 31 DE, bit 15 IE | same | not documented | The 68040's two bits; other bits read as zero. |
-| Access errors | bus error, MMU faults | bus error, ACR write protect | 68060-style frames (`isa-notes-measured.md`) | Format $7 frames as the 68040, from bus errors and DTT/ITT write protection only. |
+### 4.1 Rows
 
-What software does with this:
+| Item | 68040 | 68EC040 | 68080 | This core | Source (test) |
+|---|---|---|---|---|---|
+| ITT0/1, DTT0/1 (MOVEC $004-$007) | transparent translation: base, mask, E, S field, cache mode, write protect | the same registers and bits under the names IACR0/1, DACR0/1 | not documented | As the 68040. Read back with mask $FFFFE364. They match on A31-A24 and on FC2 of the access (MOVES: of SFC/DFC). If both match, register 0 counts. They are the only source of the cache mode, below the wrapper's regions (`MEMORY.md` section 1), and DTT0/1 of write protection. **W in an ITT does nothing**: a fetch is no write. Reset clears the E bits only. | UM 3.1.3, 3.6.1, B.3.1-B.3.3 (10-17, 304, 330-388) |
+| No register matches | translation off: cachable, write-through, not protected | the same: no translation, no table search | not documented | Cachable, write-through. | UM 3.1.2, 3.6.1, 4.3, B.3.2 (410) |
+| TC (MOVEC $003) | bits 15 (E) and 14 (P), the rest reads zero | contradiction: UM B.6 has a "translation control register" of the access control unit, without a description; PRM-M lists $003 for the 68040 and LC040 only and calls other codes illegal | PMMU opcodes illegal (`core-at-a-glance.md`) | **Our choice:** reads zero, writes ignored, no exception. The bit must not read back: Commodore's 68040.library sets TC.E, reads it, and builds and switches on translation tables if it is set (4.3). WinUAE's source notes the same of the real EC040 ("at least 68EC040 always returns zero when TC is read"). | UM 3.1.2, B.1, B.6; PRM-M 6-23 (1, 2, 303) |
+| URP, SRP ($806, $807) | root pointers | MOVEC "not valid", "indeterminate results" | as TC | **Our choice:** read zero, writes ignored, no exception. Same reason, and no flip-flops. | UM B.6 (3-6) |
+| MMUSR ($805) | PTEST's result, readable and writable | a status register that MOVEC can write and that has no function | as TC | **Our choice:** reads zero, writes ignored. With no function there is nothing to keep; zero is "not resident". | UM 3.1.4, B.6 (7, 8, 64, 65) |
+| PFLUSH, PFLUSHN, PFLUSHA, PFLUSHAN | flush the ATCs | "should not be executed"; no operation, takes no exception; may hold the CPU for a while | DS lists it as decoded; `core-at-a-glance.md` says illegal | No operation. It keeps its place in the T0 trace. | UM 3.7.2, 8.2.6, B.1, B.6; PRM-M 6-35 to 6-37 (60-63, 66, 400) |
+| PTESTR, PTESTW | table search, result in MMUSR; a transparent hit gives T and R; undefined with TC.E clear | "must not be executed"; no operation, possibly stray bus cycles; takes no exception of its own | as PFLUSH | **Our choice** for the result: no operation, no bus cycle, MMUSR stays 0, also when a DTT matches. Only reached by software that found TC.E set. Traced as PFLUSH. | UM 3.1.2, 3.7.3, B.6; PRM-M 6-70 to 6-72 (64-66, 401) |
+| 68030/68851 MMU opcodes ($F000-$F03F), PLPA, LPSTOP, other words of line F that are no instruction | line F, vector 11, format $0, **in supervisor and in user mode** | same | illegal; LPSTOP exists | As the 68040. | UM 3.7.3, 9.6.1 (70-81, 123) |
+| MOVES | SFC/DFC 1, 2, 5, 6: a normal data access (2 counts as 1, 6 as 5), cached, with FC2 = user or supervisor for the DTTs and in the fault frame. 0, 3, 4, 7: alternate space, physical, never cached | same | DS lists MOVES.B/W/L | **As the 68040 for 1, 2, 5, 6: the function code also selects the DTT match and the TM field of the format $7 frame, and the bus shows 1 or 5.** 0, 3, 4, 7 (no Amiga software known): the access goes to memory, FC2 selects the DTT match, as in the AP68040 and WinUAE. The manual lets it bypass the DTTs. | UM 3.2.5 table 3-2, 7.4.1; PRM-M 6-24 to 6-26 (110, 111, 320, 350-373) |
+| CINV, CPUSH (line, page, all) | page of 4 or 8 KB from TC.P; no cache selected: no operation; scope 00: "illegal instruction trap" | the page is always 4 KB | DS lists them | 4 KB always. Scope 00 takes vector 11, as every line F word that is no instruction (UM 9.6.1). **A CINVL that hits a dirty 64-byte line may drop only the 16 bytes named: the other 48 must reach memory**, or data that a 68040 keeps is lost. | UM 4.2, B.1, B.6; PRM-M 6-3, 6-4 (90-102, 411-417) |
+| MOVE16 | not privileged; address bits 3-0 ignored: whole lines are moved. An (An)+ grows by 16 | same | no alignment restriction (`prm/integer/move16.md`) | With `X080`=1 at any address, as the 68080; with `X080`=0 the bits are ignored. A 68040 program with an unaligned pointer sees the difference. | PRM-M 4-126 (430-437) |
+| CACR ($002) | DE (31) and IE (15); the manual's figure calls the others undefined, unimplemented bits read as zero | same | not documented | Two bits, **the others must read zero**: Kickstart takes bit 0 or 9 as a 68020/030, SetPatch bit 14 as a 68060 (4.3). DE clear stops allocation; dirty lines must not be lost by it: programs push through copyback memory, clear DE, and return (AP68040 `rtl/ap68040_dmu.sv`, from cputest on boards). | UM 2.2.2.5, 4.2; PRM-M 6-22 (20-22, 301) |
+| Other MOVEC registers | SFC, DFC, USP, VBR, MSP, ISP exist. CAAR ($802), BUSCR ($008), PCR ($808) and all others: illegal instruction, vector 4 | same | PCR, counters, ACC0/1; reading in user mode allowed | As the 68040, plus ACC0/1 (section 3.1). PCR: C11. | UM 8.2.4; PRM-M 6-23 (30-40, 50-57, 302) |
+| FSAVE, FRESTORE | NULL frame (one long word 0) after reset or FRESTORE of one, also after FNOP, FBcc and the like; then IDLE $41000000 | all FPU instructions: line F, format $4 (LC040 too) | not documented | As the 68040. exec 47.115 finds the FPU only if FSAVE after reset stores exactly four bytes (4.3). | UM 9.8, A.5.1, B.5.1 (112, 113, 305-309) |
+| RTE with a format $4 frame | format error, vector 14 | accepted | 68060 frames | Format error: this core has the FPU. | UM 8.4.5, B.5.2 (310, 311) |
+| Access errors | bus errors and MMU faults | bus errors and ACR write protection | 68060-style frames (`isa-notes-measured.md`) | Format $7, from bus errors and DTT write protection only. Protection: SSW.ATC set, RW clear, TM of the access; TAS and CAS fault too. | UM 8.2.1, 8.4.6, B.3.1, B.3.2 (330-385) |
+
+### 4.2 Vector and frame in the two modes
+
+All these frames are format $0 and the stacked PC is that of the instruction itself (UM 8.2.4, 8.2.5, 9.6.1).
+
+| Instruction | Supervisor | User, `X080`=0 (68040) | User, `X080`=1 |
+|---|---|---|---|
+| MOVEC Rn,Rc, a register that exists or is in 4.1 | runs | vector 8 | vector 8 |
+| MOVEC Rc,Rn, the same registers | runs | vector 8 | **runs** (C10): TC, URP, SRP and MMUSR read zero here too |
+| MOVEC, a register that does not exist | vector 4 | vector 8: the privilege is checked first (WinUAE for the 68040; the manual gives no order) | vector 8, our choice: not documented |
+| PFLUSHx, PTESTx, CINV, CPUSH, MOVES, FSAVE, FRESTORE | runs | vector 8 | vector 8 |
+| Line F words that are no instruction, CINV/CPUSH scope 00 | vector 11 | vector 11 | vector 11 |
+| $4AFC and other illegal words; line A | vector 4; 10 | vector 4; 10 | vector 4; 10 |
+
+### 4.3 What software does with this
+
+The rows marked "read" are from the code of the file named (disassembled in T003, not run).
 
 | Software | Behaviour | Source or check |
 |---|---|---|
-| Kickstart 3.x exec | Uses no MMU. Detects the CPU and FPU by trying instructions; sets the 68040 flag. | to be confirmed on the board in task T041 |
-| 68040.library (Commodore, and the MuLib/Phase5 replacements) | Installs the FPSP for the unimplemented FPU instructions and patches CachePreDMA/CachePostDMA and CacheControl. Commodore's does not need translation. Libraries that build an MMU tree (mmu.library based) find no MMU and stay passive or refuse. | check on the board with Commodore's 40.x and the 3.2 one (T041) |
-| SetPatch | Loads 68040.library when AttnFlags says 68040. | same |
+| exec 40.68 and 47.115 (A1200 ROMs) | Uses no MMU register or instruction and never reads PCR. With its own handlers on vectors 4 and 11: writes VBR; writes $A09 to CACR and reads it: bit 9 back = 68030, bit 0 back = 68020/030, neither = 68040. Then CINVA, DTT0 = $0000C040 (the first 16 MB noncachable serialised, data), DTT1 = ITT0 = ITT1 = $00FFC000 (all the rest write-through). FPU of a 68040: FSAVE and FRESTORE run; 47.115 also wants the four-byte frame. | read; to be confirmed on the board (T041) |
+| SetPatch 45.15 and 47.10 | Flips CACR bit 14 and reads it back: a change means a 68060. No MMU register, no PCR. Loads 68040.library when AttnFlags says 68040. | read; the loading: T041 |
+| Commodore's 68040.library 37.30 | Sets DTT1 to copyback. Then the MMU test: sets TC.E, reads TC, writes TC back to 0. Not set: no translation tables, PTEST and MMUSR are never touched, and DTT0 stays as exec left it: **data in the first 16 MB (Zorro II and slow RAM too) is not cached**, as on a real EC040. Installs the FPSP. | read; check with the 3.2 one (T041) |
+| MMULib's 68040.library 40.2 | Has a routine that tests whether PCR can be read, with its own handlers on vectors 4 and 11 for "no": by all appearance its check for a 68060. A PCR that can be read at boot would answer it with yes (C11, T043). | read |
+| Libraries that build an MMU tree (mmu.library based) | Find no MMU and stay passive or refuse. | T041 |
 | Enforcer, MuForce, MuGuardianAngel, CyberGuard, VMM, GigaMem | Need the MMU. They stop working. **This is a loss against today's AP68040, which has the MMU.** | by design; FEASIBILITY, decision D3 |
 | Programs that set DTT/ITT for cache modes (CPU tools, some demos, our own boot code) | Work unchanged. | T020 tests |
 | Chip RAM and I/O regions | Today the superproject marks them through the wrapper; see `MEMORY.md`. | |
@@ -218,6 +248,7 @@ what the cputest corpus runs against).
 | C18 | Self-modifying code | needs CINV/CacheClearU | detected by the core (`prm/specs.md`) | Old games and crunchers that never flush | 68080: a store into a cached instruction line drops the line and refetches (the AP68040's `xinv` path, kept). A superset of the 68040's rule. |
 | C19 | Shift counts in registers | modulo 64 | modulo 64 (`isa-notes-measured.md`) | - | no conflict |
 | C20 | Misaligned and PC-relative destinations | PC-relative destinations illegal | some allowed (`prm/integer-unit.md`), with a known fault (`pitfalls/pc-relative-destination.md`) | 68080 code that writes PC-relative | trap as the 68040; ideas file I204. |
+| C21 | MOVE16 with address bits 3-0 not zero | bits ignored: the 16-byte line that holds the address (PRM 4-126) | moves 16 bytes at any address | 68080 copy loops; 68040 code that relies on the masking | 68080 under the switch. |
 
 ## 7. Not built, and why
 

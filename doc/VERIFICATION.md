@@ -26,11 +26,11 @@ Run with `X080=0` (ISA.md section 6), `FINT_HW=0`.
 |---|---|---|
 | cputest 68040 corpus, sampled (`tb/run_cputest.py data040.zip --full --sample 300:24`) | every slice | (a) The 23 slices the AP68040 fails and a real 68040 fails too: BasicFPU FADD.L/0001, FNEG.B/0002, FSNEG.S/0002, FSNEG.X/0007; ODD_EXC CHK/DIV*/TRAPV and ODD_IRQ EXT/SWAP (AP68040 `doc/STATUS.md`, "Known corpus failures"). (b) Slices whose expected result involves the MMU registers: Basic MOVEC2/0001 and Default MOVEC2/0001 (one test reads TC back), found by running the MOVEC and F-line slices on the AP68040 with its MMU registers forced to the EC040 behaviour of ISA.md section 4 (`tb/ref040/`); the corpus has no PFLUSH or PTEST. All names with their reasons: `tb/corpus_exceptions.txt`. No other exception is accepted. |
 | cputest, full (hours, on the VM) | same | same; at milestones M2 and M5 |
-| Directed programs | all that remain after T002 | 31 of 117 dropped, 86 kept (5 of them measurements, `bench_*`): `tb/dropped.txt` has the names and reasons (MMU faults and remapping; 68040 bus pins; another bus master). Six kept programs lost single tests, named in their first line: `t_exceptions`, `t_cache`, `t_cache2`, `t_cbsplit`, `t_btic`, `t_xinv`. The kept set passes on the AP68040 behind this port. |
+| Directed programs | all that remain after T002 | 31 of 117 dropped, 86 kept (5 of them measurements, `bench_*`): `tb/dropped.txt` has the names and reasons (MMU faults and remapping; 68040 bus pins; another bus master). Six kept programs lost single tests, named in their first line: `t_exceptions`, `t_cache`, `t_cache2`, `t_cbsplit`, `t_btic`, `t_xinv`. The kept set passes on the AP68040 behind this port. `t_ec040` (T003) is new: on the AP68040 it passes with `X080=0`; with `X080=1` its 15 rows with user-mode MOVEC reads fail there, because the AP68040 allows those only for ACC0/1. |
 | Decoder check | DECODE PASS | none |
 
 With `X080=1` the same suites run again; the only slices that may differ are those of ISA.md rows C7, C8, C9,
-C10, C15, listed by name in T031's result.
+C10, C15, C21, listed by name in T031's result.
 
 ## 2a. The FPU (53 mantissa bits, decision D6)
 
@@ -55,13 +55,12 @@ References for the arithmetic itself (T026), in order of rank; all must agree:
 
 The pipeline is new, so directed tests are not enough.
 
-- **Reference model** `ref/ap68080_ref` (C++): an instruction-level model of ISA.md, grown from
-  `tools/oracle/dump68k.cpp`, with the 68080 additions written from the PRM by someone who has **not** read the RTL
-  of that instruction (a separate task per group, T033). It executes one instruction per call and exposes
-  registers, CCR/SR, FP registers, and the list of memory writes.
-- **Lock-step compare** in the Verilator bench: at every commit the bench steps the model and compares PC, the
+- **Reference model** `ref/` (C++, T013): an instruction-level model of ISA.md, written from the manuals and the directed
+  programs and not from the RTL; keep it that way. It has the 68040 part; the 68080 additions come in T033, written from
+  the PRM by someone who has **not** read the RTL of that instruction. Subsection 3a.
+- **Lock-step compare** (`tb/run_lock.sh`): at every commit the bench steps the model and compares PC, the
   registers written, flags and stores. The first difference stops the run with both values. Interrupts and bus
-  errors are injected into the model at the commit where the RTL took them.
+  errors are injected into the model at the commit where the RTL took them. Subsection 3b.
 - **Random programs** `tools/rand/gen.py` (from `tools/dualrand/gen.py`): instruction mixes weighted by the
   traces in `study/` (40 to 50 % memory operands, 15 to 22 % branches), all addressing modes, self-modifying
   stores, interrupts at random commits, cache modes through DTT, misaligned accesses over line ends, fusable pairs
@@ -69,6 +68,59 @@ The pipeline is new, so directed tests are not enough.
   10,000 seeds per gate on the VM, 200 locally.
 - **Differentials**: `PIPES=1` against `PIPES=2`; fusing on against off; caches on against off; every pair must
   give identical commit streams.
+
+### 3a. The model
+
+| Command | What it shows | Run time |
+|---|---|---|
+| `ref/run_ref.sh all` | The directed programs on the model alone, 64 mantissa bits. The six programs that need 68080 extensions are named "tests nothing" and not counted. `TRACE=1 ref/run_ref.sh <program>` prints every instruction. | 3 s |
+| `python3 ref/check_decode.py` | Which of the 65,536 operation words are legal, against `tools/isa.py` | 1 s |
+| `CPUTEST_SIM=$PWD/build/ref/ref_cputest tb/run_cputest.py <data040> --full --sample 300:24 --work build/ref/cputest` | The cputest corpus on the model instead of the simulator | 40 min on 2 cores |
+| `tb/run_unit.sh fpu53 +seeds=40 +notiming +dump=$PWD/build/ref/fpu53.txt; build/ref/ref_fpu53 build/ref/fpu53.txt` | The model with 53 mantissa bits against the references of T026: result, FPSR, vector, stored data, state frame of every instruction | 1 min |
+
+`ref/ap68080_ref.h` is the interface: `Bus` is the memory, `step()` executes one instruction with the exception it causes
+(or one pending trace, or one interrupt) and returns PC, operation word, vector, stores and FP register writes.
+`inject_irq(level)` and `inject_berr(address, write)` count for the next step only. A store marked `undefined` has a value
+the manual does not define; `optional`: the 68040 may leave it out (CAS). A step that ends in a double bus fault has
+vector 2 and `halted`. T033 hooks in where `illegal()` and `fline()` are called; `Config::x080` has only PADDB on the low
+halves of data registers so far, for `t_skel`.
+
+**Not modelled:** the 68080 part (T033); time (cycles, `$F108` stamps, the order of bus cycles, prefetch: a fetch error is
+seen when the word is executed); MMU translation (ISA.md section 4); the replacement choice of the caches (a round robin
+of our own) and 64-byte lines: the model has the 68040's 4 x 64 x 16 bytes. A program that shows stale cached data
+depends on that and is no lock-step material (`t_cache2`, `t_cmodes`: they count 16-byte beats too).
+
+**Decided by evidence, not by the manual:** flags the PRM leaves undefined (CHK, DIV overflow, BCD) follow the corpus.
+Interrupt and trace at one boundary: interrupt first (`t_exceptions` 142, 143), against MC68040UM 8.2.6. An odd vector's
+address error frame has the vector offset without VBR (corpus, generated with VBR = 0).
+
+**Known differences between model and RTL in FPU state frames** (the model follows MC68040UM 9.8, `ref_fpu53` counts them
+apart): exponent of ETEMP for a denormal single or double (0 in figure 9-9, its value in ARCHITECTURE.md section 9);
+an unnormal or denormal source of an *unimplemented* instruction, which the unit normalises in ETEMP; FMOVE.P with static
+k-factor 4, where the unit changes CMDREG1B to 5 (its FSQRT rule, applied to every opclass: a defect); overflow of FSGLMUL
+and FSGLDIV toward zero (24 one bits in the model, all in the unit; the manuals do not say). DTAG of a packed operand
+is not compared (the unit gives 0, table 9-16 the destination's tag).
+
+### 3b. Lock step
+
+```
+tb/run_lock.sh <program> [+plusarg ...]     # last line: LOCK PASS ... or LOCK FAIL at commit <n> ...
+tb/run_lock.sh <program> +self              # the model against itself, without a simulator: tests the comparison
+tb/run_lock.sh <program> +corrupt=reg|sr|pc|stdata|staddr|fp [+corrupt_at=<commit>]     # must fail
+CORE=<directory> tb/run_lock.sh ...         # the rtl/ and tb/asm/ of another checkout
+```
+
+`tb/lockstep.cpp` has the comparison, `tb/lock_tap.sv` (bound into `tb_ap68080.sv`) the hookup to `dut.cmt`. An instruction
+is compared when it is over: the whole register file as the commits have written it (temporaries left out), PC and
+operation word, the SR bits of `SR_MASK`, the vector, and the stores as a set of bytes, so the core may split and order
+them inside the instruction. The commits of the reset routine have PC 0 and only their register writes count. The bench's
+registers `$F100` to `$F2FF` read in the model as the core's bus last showed them.
+
+What a task that extends the commit port must do is in INTERFACES.md section 3. Until `last` exists the harness ends an
+instruction at the next commit with another PC and guesses for instructions that jump to themselves.
+
+A program that fails its own checks "but in step" is a defect of neither side in the instructions, or one of both: look at
+what it reads from the bench first (counters, time).
 
 ## 4. Mutants
 

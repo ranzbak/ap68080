@@ -33,6 +33,11 @@ Every failing slice is in `tb/corpus_exceptions.txt`. Then, on the VM (hours): t
 
 A slice outside the list that fails is a defect, not an exception. If one cannot be fixed, it goes to Paul as a named exception (stop condition 3).
 
+## Notes from other tasks
+
+From T013:
+- The corpus runs on the model with `CPUTEST_SIM=$PWD/build/ref/ref_cputest`, about 40 minutes for the full sample. Result there: 6769 of 6792 integer slices, the other 23 are the listed ones.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
