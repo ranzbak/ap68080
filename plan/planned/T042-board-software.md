@@ -6,7 +6,7 @@ The programs of `doc/VERIFICATION.md` section 7 run, and the measured speed is c
 
 ## Needs
 
-T041, T032
+T041, T030, T032, T036 (FINT and FINTRZ: programs built for a 68060 use them)
 
 ## Reads
 

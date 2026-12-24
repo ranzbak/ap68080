@@ -70,6 +70,7 @@ Status: **build** = documented well enough, in the plan; **have** = already in t
 | DBcc.L (odd displacement word: 32-bit counter) | PRM `prm/integer/dbcc-l.md` | PRM | have |
 | ADDIW.L, CMPIW.L, MOVIW.L | PRM `prm/integer/addiw.md`, `cmpiw.md`, `moviw.md` | PRM | have (MOVIW: build) |
 | EXTUB.L, EXTUW.L | PRM `prm/integer/extub-extuw.md` | PRM | have |
+| MOVE16 `$F600`-`$F627` at any address (the 68040 ignores bits 3-0) | PRM `prm/integer/move16.md` | PRM; section 6, C21 | have |
 | MACL family (MAAC, MSAC, MASAC, MSSAC, MAAAC), ACC0/ACC1 through MOVEC $81C/$81D | PRM `prm/integer/mac.md`, DS `decoder/int-4.md` | PRM | have |
 | MOVE SR,<ea> and MOVEC Rc,Rn in user mode; ORI #$800,SR / ANDI #$F7FF,SR in user mode | PRM `prm/integer/move-sr.md`, `movec.md`, `prm/apollo-bit.md` | PRM | have for SR; section 6 |
 | BANK prefix `$71xx` (E registers on 68000-family instructions) | PRM `prm/integer/bank.md`, `bank-prefix.md` | PRM, with the list of instructions where banking is "not correct yet" (`prm/integer-unit.md`) | build, for the instructions the PRM lists as working; the others trap with the prefix |
