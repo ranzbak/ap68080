@@ -124,7 +124,7 @@ Missing or wrong, from comparing with `ap68040_decode.sv` and `ap68040_useq.sv` 
 
 ## Result
 
-(2026-12-24, in simulation, commits 5774d82 and 54b4c81; the VM's part is open: `syn/gate_t014.sh`)
+(2026-12-24, in simulation, commits 5774d82 and 54b4c81; the VM's part below)
 
 | Command | Result |
 |---|---|
@@ -145,3 +145,16 @@ reads 0). Runs, but with parts ignored: function codes of MOVES, bus lock, write
 FINT and FINTRZ go to the FPU as its operations 1 and 3 (T036).
 
 Microcode ROM: 836 of 1024 words (804 before; the growth is MOVE16 with `X080`=0). Predecoder table 24 bits wide instead of 32.
+
+**Timing (VM, `syn/gate_t014.sh`, 2026-12-24 23:55): GATE T014 PASS** once two log messages were waived (exception vector bits that
+are always 0, `syn/log_waivers.txt`; the script's own run said FAIL for these two only).
+
+| Fit | T012 | T014 | Reaches | Margin at 8.815 ns |
+|---|---:|---:|---:|---:|
+| Core alone at 8.815 ns | +0.589 | +0.903 | | |
+| Core alone at 7.315 ns | -0.074 | +0.261 | 7.05 ns | +1.76 |
+| Full device (42,241 LUTs) at 7.815 ns | +0.011 | +0.457 | 7.36 ns | +1.46 |
+
+`decode/q_t` -> `r_a` is no longer among the 400 worst end points of any fit. The worst now: `issue/uw_raw` -> `uw_raw` and `m`, `fetch/a` ->
+the queue's write enable (T062 has the remedies), the FPU's adder. Size: 18,285 LUTs (18,336), `decode` 1,466 (1,569), `issue` 1,675 (1,720), 43 block RAM
+tiles (45). Not measured: the real image with this decoder.
