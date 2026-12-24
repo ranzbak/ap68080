@@ -1,0 +1,1270 @@
+// AP68080 FPU arithmetic: 53 mantissa bits, 15 exponent bits, full clock (doc/ARCHITECTURE.md section 9, task T026).
+// Ports, operand classes, NaN rules, status and state frames are those of rtl/fpu/ap040_fpu.v (the reference; its
+// comments explain the 68040 behaviour).  The datapath is new: ONE pipeline does every add, multiply, normalise,
+// align and round.  Ordinary operands ("nice": zero, or an exponent within +-60 of the bias, with no exception
+// enabled) go through it one a clock; for everything else the state machine classifies the operands, sends them
+// through the same stages (marked x) and checks the range of the result.
+//   D   register file or memory operand into p1_*   (memory: conversion, extended rounded to 53 bits)
+//   P1  forwarding, compare, operand order, exponent difference; the multiplier's input registers
+//   P2  far: alignment shift with sticky   near: subtract (exponents at most one apart)     multiply: partial products
+//   P3  far: add or subtract               near: count leading zeros                       multiply: three partial sums
+//   P4  far: one place left or right       near: shift left                                multiply: last sum
+//   P5  round
+//   P6  write; forwarded into D (one instruction later into P1)
+// An operation may depend on the one issued 5 clocks earlier.
+// Format of a register: {sign, exponent[14:0], mantissa[52:0]}, mantissa[52] = the integer bit.
+`default_nettype none
+module ap68080_fpu
+#(
+	parameter PIPE = 1            // 0: every operation through the state machine (tests)
+)(
+	input  wire         clk,
+	input  wire         nreset,
+	input  wire         ce,
+
+	input  wire         req,         // pulse with the fields valid (held until taken by pdone or the state machine)
+	input  wire   [2:0] op_class,
+	input  wire   [6:0] opmode,
+	input  wire   [2:0] src_fmt,
+	input  wire   [2:0] src_r,
+	input  wire   [2:0] dst_r,
+	input  wire  [95:0] din,         // memory operand, left aligned
+	input  wire         din_nice,    // it is an ordinary operand for the pipeline
+	output logic        done,
+	output wire         accepted,    // past operand classification: only completion or an enabled exception follows
+	output wire         wb_ok,       // completes this clock without an enabled exception
+	output logic        unimp,       // vector 11
+	output logic        unsupp,      // vector 55
+	output logic        exc_req,
+	output logic  [7:0] exc_vec,
+	output logic [95:0] dout,        // store result, left aligned
+	output wire   [3:0] fpcc,        // {N,Z,I,NAN}
+
+	input  wire   [1:0] cr_sel,      // 0 FPIAR, 1 FPSR, 2 FPCR
+	input  wire         cr_we,
+	input  wire  [31:0] cr_wdata,
+	output wire  [31:0] cr_rdata,
+	input  wire         bsun_req,
+	output wire         bsun_enable,
+	input  wire         ia_we,
+	input  wire  [31:0] ia_wdata,
+
+	input  wire   [2:0] fm_sel,      // FMOVEM: write fm_sel; the read is register src_r
+	input  wire         fm_we,
+	/* verilator lint_off UNUSEDSIGNAL */
+	input  wire  [95:0] fm_wdata,    // (bits 79:64 of the image are zero)
+	/* verilator lint_on UNUSEDSIGNAL */
+	output wire  [95:0] fm_rdata,
+
+	output logic        fpu_used,
+	output wire         pdone,       // the request went into the pipeline (this clock)
+	output wire   [7:0] okv_next,    // register-ready flags, next clock
+	input  wire         sel_x,       // those of src_r and dst_r come from aok_x, bok_x
+	input  wire         aok_x,
+	input  wire         bok_x,
+	input  wire   [6:0] opmode_n,    // with sel_x: the command as it will be next clock
+	input  wire   [2:0] op_class_n,
+	input  wire   [2:0] src_fmt_n,
+	output wire         pbusy,
+	output logic        fstate_unimp,
+	output logic [15:0] fstate_cmd1,
+	output logic [15:0] fstate_cmd3,
+	output logic  [2:0] fstate_stag,
+	output logic  [2:0] fstate_dtag,
+	output logic  [2:0] fstate_flags, // {E1,E3,T}
+	output logic [95:0] fstate_fpt,
+	output logic [95:0] fstate_et,
+	input  wire         fsave_ack,
+	input  wire         frestore_idle,
+	input  wire         frestore_unimp,
+	input  wire         pend_capture,
+	output wire   [7:0] cur_vec,
+	output wire         frestore_e1_pend,
+	input  wire   [7:0] frestore_cusavepc,
+	input  wire         frestore_et15,
+	input  wire         frestore_fpt15,
+	output wire         frestore_resume,
+	output logic  [2:0] fstate_grs,
+	output logic        fstate_wbte15,
+	output logic        fstate_busy,
+	output logic [95:0] fstate_wbt,
+	output logic [31:0] fstate_fpiar_c,
+	input  wire         frestore_busy,
+	input  wire         frestore_we,
+	input  wire   [3:0] frestore_wf,
+	input  wire  [31:0] frestore_wd,
+	input  wire         fp_reset
+);
+
+localparam logic [68:0] DEFNAN = {1'b0, 15'h7FFF, {53{1'b1}}};   // the register image of the 68040's default NaN
+
+//------------------------------------------------------------------------------------------------ functions
+
+function automatic logic op_in_hw(input logic [6:0] op);
+	case (op)
+		7'h00, 7'h40, 7'h44, 7'h18, 7'h58, 7'h5C, 7'h1A, 7'h5A, 7'h5E, 7'h38, 7'h3A,
+		7'h22, 7'h62, 7'h66, 7'h28, 7'h68, 7'h6C, 7'h23, 7'h27, 7'h63, 7'h67,
+		7'h20, 7'h24, 7'h60, 7'h64, 7'h04, 7'h41, 7'h45: op_in_hw = 1'b1;
+		default: op_in_hw = 1'b0;
+	endcase
+endfunction
+
+localparam logic [2:0] K_MV = 3'd0, K_ADD = 3'd1, K_MUL = 3'd2, K_CMP = 3'd3, K_TST = 3'd4, K_DIV = 3'd5, K_SQ = 3'd6;
+function automatic logic [2:0] kind_of(input logic [6:0] op);
+	case (op)
+		7'h22, 7'h62, 7'h66, 7'h28, 7'h68, 7'h6C: kind_of = K_ADD;
+		7'h23, 7'h27, 7'h63, 7'h67:               kind_of = K_MUL;
+		7'h38:                                    kind_of = K_CMP;
+		7'h3A:                                    kind_of = K_TST;
+		7'h20, 7'h24, 7'h60, 7'h64:               kind_of = K_DIV;
+		7'h04, 7'h41, 7'h45:                      kind_of = K_SQ;
+		default:                                  kind_of = K_MV;
+	endcase
+endfunction
+
+// {operation (K_MV..K_CMP; FTST is a move), no register write, flip the source sign, clear it}
+function automatic logic [4:0] ctl_of(input logic [6:0] op);
+	logic [2:0] k;
+	k = kind_of(op);
+	ctl_of = {(k == K_TST) ? 2'd0 : k[1:0], k == K_CMP || k == K_TST,
+	          op == 7'h28 || op == 7'h68 || op == 7'h6C || op == 7'h1A || op == 7'h5A || op == 7'h5E,
+	          op == 7'h18 || op == 7'h58 || op == 7'h5C};
+endfunction
+
+// {the pipeline takes it when its operands are ordinary, source from memory, no destination operand}
+function automatic logic [2:0] q_static(input logic [6:0] op, input logic [2:0] cls, input logic [2:0] fmt);
+	logic [2:0] k;
+	logic       m, i, one;
+	k   = kind_of(op);
+	one = (k == K_MV) || (k == K_TST);
+	i   = (fmt == 3'd0) || (fmt == 3'd4) || (fmt == 3'd6);
+	m   = (cls == 3'b010) && (fmt == 3'd1 || fmt == 3'd5 || fmt == 3'd2 || (i && k == K_MV));
+	q_static = {op_in_hw(op) && op != 7'h27 && k != K_DIV && k != K_SQ && (cls == 3'b000 || m), m, one};
+endfunction
+
+// rounding precision: 0 extended, 1 single, 2 double (the FPCR's 3 rounds as double); FSGLMUL and FSGLDIV single
+function automatic logic [1:0] prec_of(input logic [6:0] op, input logic [1:0] pc);
+	if (op == 7'h24 || op == 7'h27) prec_of = 2'd1;
+	else if (op[6])                 prec_of = op[2] ? 2'd2 : 2'd1;
+	else                            prec_of = (pc == 2'd3) ? 2'd2 : pc;
+endfunction
+
+function automatic logic round_up(input logic [1:0] rm, input logic sign, input logic lsb, input logic g, input logic rs);
+	case (rm)
+		2'b00:   round_up = g && (rs || lsb);
+		2'b01:   round_up = 1'b0;
+		2'b10:   round_up = sign && (g || rs);
+		default: round_up = !sign && (g || rs);
+	endcase
+endfunction
+
+function automatic logic [7:0] fp_exception_vector(input logic [7:0] ex);
+	casez (ex)
+		8'b1???????: fp_exception_vector = 8'd48;   // BSUN
+		8'b01??????: fp_exception_vector = 8'd54;   // SNAN
+		8'b001?????: fp_exception_vector = 8'd52;   // OPERR
+		8'b0001????: fp_exception_vector = 8'd53;   // OVFL
+		8'b00001???: fp_exception_vector = 8'd51;   // UNFL
+		8'b000001??: fp_exception_vector = 8'd50;   // DZ
+		default:     fp_exception_vector = 8'd49;   // INEX
+	endcase
+endfunction
+
+// v >> n, every bit shifted out ORed into bit 0
+function automatic logic [55:0] shr_sticky(input logic [55:0] v, input logic [5:0] n);
+	logic [55:0] a, b, c;
+	logic        sa, sb, sc;
+	case (n[5:4])
+		2'd0:    begin a = v;                   sa = 1'b0;      end
+		2'd1:    begin a = {16'd0, v[55:16]};   sa = |v[15:0];  end
+		2'd2:    begin a = {32'd0, v[55:32]};   sa = |v[31:0];  end
+		default: begin a = {48'd0, v[55:48]};   sa = |v[47:0];  end
+	endcase
+	case (n[3:2])
+		2'd0:    begin b = a;                   sb = 1'b0;      end
+		2'd1:    begin b = {4'd0, a[55:4]};     sb = |a[3:0];   end
+		2'd2:    begin b = {8'd0, a[55:8]};     sb = |a[7:0];   end
+		default: begin b = {12'd0, a[55:12]};   sb = |a[11:0];  end
+	endcase
+	case (n[1:0])
+		2'd0:    begin c = b;                   sc = 1'b0;      end
+		2'd1:    begin c = {1'd0, b[55:1]};     sc = b[0];      end
+		2'd2:    begin c = {2'd0, b[55:2]};     sc = |b[1:0];   end
+		default: begin c = {3'd0, b[55:3]};     sc = |b[2:0];   end
+	endcase
+	shr_sticky = {c[55:1], c[0] | sa | sb | sc};
+endfunction
+
+// leading zeros of a 64-bit value; bit 6: it is zero
+function automatic logic [6:0] clz64(input logic [63:0] v);
+	logic [15:0] nz;           // nibble not zero
+	logic [31:0] lo;           // its count
+	logic  [3:0] nz2;
+	logic [15:0] l2;
+	for (int i = 0; i < 16; i++) begin
+		nz[i] = |v[4*i +: 4];
+		lo[2*i +: 2] = v[4*i+3] ? 2'd0 : v[4*i+2] ? 2'd1 : v[4*i+1] ? 2'd2 : 2'd3;
+	end
+	for (int i = 0; i < 4; i++) begin
+		nz2[i] = |nz[4*i +: 4];
+		l2[4*i +: 4] = nz[4*i+3] ? {2'd0, lo[8*i+6 +: 2]} : nz[4*i+2] ? {2'd1, lo[8*i+4 +: 2]} :
+		               nz[4*i+1] ? {2'd2, lo[8*i+2 +: 2]} : {2'd3, lo[8*i +: 2]};
+	end
+	clz64 = nz2[3] ? {3'd0, l2[15:12]} : nz2[2] ? {3'd1, l2[11:8]} :
+	        nz2[1] ? {3'd2, l2[7:4]}   : {!nz2[0], 2'd3, l2[3:0]};
+endfunction
+
+function automatic logic [2:0] frame_tag(input logic n, input logic i, input logic z, input logic u, input logic sd);
+	frame_tag = z ? 3'd1 : u ? (sd ? 3'd5 : 3'd4) : n ? 3'd3 : i ? 3'd2 : 3'd0;
+endfunction
+function automatic logic [15:0] frame_cmd1(input logic [15:0] cmd);   // the 040 stores FSQRT as 5, not 4
+	frame_cmd1 = (cmd[6:0] == 7'h04) ? (cmd | 16'h0001) : cmd;
+endfunction
+function automatic logic [15:0] frame_cmd3(input logic [15:0] c);
+	frame_cmd3 = (c & 16'h03C3) | ((c & 16'h0038) >> 1) | ((c & 16'h0004) << 3);
+endfunction
+function automatic logic arith5(input logic [6:0] op);
+	arith5 = (op[5:4] == 2'b10) || op == 7'h04 || op == 7'h05 || op == 7'h41 || op == 7'h45;
+endfunction
+function automatic logic [6:0] restore_shift(input logic esign, input logic [14:0] e);
+	restore_shift = !(esign && e[14]) ? 7'd0 : (e < 15'h7fc1) ? 7'd64 : (7'd0 - e[6:0]);
+endfunction
+// a register's (53-bit) value as the 96-bit memory image
+function automatic logic [95:0] ximg(input logic s, input logic [14:0] e, input logic [52:0] m);
+	ximg = {s, e, 16'd0, m, 11'd0};
+endfunction
+
+//------------------------------------------------------------------------------------------------ state
+
+logic [31:0] fpcr, fpsr, fpiar;
+logic        en0;                  // no exception enabled (kept with fpcr)
+logic  [7:0] fr_valid, fr_nice;
+wire   [1:0] rnd_mode = fpcr[5:4];
+
+localparam logic [4:0] S_IDLE = 5'd0, S_CLS = 5'd1, S_TAG = 5'd2, S_DEC = 5'd3, S_X = 5'd4, S_LD = 5'd5, S_WB = 5'd6,
+                       S_DIV = 5'd7, S_INJ = 5'd8, S_UNF = 5'd9, S_USH = 5'd10, S_CAP = 5'd11, S_UN = 5'd12,
+                       S_SD = 5'd13, S_PI1 = 5'd14, S_PI2 = 5'd15, S_STDONE = 5'd16, S_RS0 = 5'd17, S_RSH = 5'd18,
+                       S_RSB = 5'd19, S_RSA = 5'd20, S_RSL = 5'd21;
+logic  [4:0] fst;
+logic        idle_r, wb_r, acc_r;  // fst == S_IDLE, fst == S_WB, accepted: kept with the state
+
+// the operation of the state machine
+logic  [2:0] r_cls, r_fmt, r_dst;
+logic  [6:0] r_op;
+logic [95:0] r_din;
+logic  [2:0] r_k;
+logic        r_hw, r_dy, r_a5, r_int, r_nrm, r_res, r_un2;
+logic        r_st, r_mem, r_pk, r_cr, r_x, r_sd;     // store; memory source, a packed one, FMOVECR; format X, S or D
+logic  [2:0] r_xk;                 // what S_X does with the result
+localparam logic [2:0] X_OP = 3'd0, X_NRM = 3'd1, X_INT = 3'd2, X_SD = 3'd3, X_RSA = 3'd4, X_RSB = 3'd5;
+logic        a_n, a_i, a_z, a_u, a_sn, a_p2, b_n, b_i, b_z, b_u, b_sn;   // operand classes
+logic [15:0] sh_cmd;               // the operation's shadow, for the state frames
+logic [95:0] sh_src, sh_dst;
+logic  [2:0] sh_stag, sh_dtag;
+logic        cap_unimp, cap_t, cap_e1, cap_pk;
+logic        fstate_e1, pcap_q;
+logic  [7:0] pcap_v;
+
+// the result before it is rounded (the frames' WBTEMP; the operand of a denormalising or integer shift)
+logic        w_s, w_up;
+logic [17:0] w_e;
+logic [52:0] w_m;
+logic  [2:0] w_g;
+wire  [95:0] w_img = {w_s, w_e[14:0], 16'd0, w_m, w_g, 7'd0, w_up};
+
+// what S_INJ loads into P2
+logic        x_s, x_near, x_st, x_sgl, x_dv;
+logic  [1:0] x_pr;
+logic        x_sg;                 // FSGLMUL, FSGLDIV: single significand, extended exponent
+logic [17:0] x_e;
+logic  [5:0] x_sh;
+logic [17:0] x_d;                  // a shift count before it is limited
+logic [54:0] qv, mk;               // quotient or root; the position of its next bit
+logic [55:0] dr;                   // the remainder
+
+// the state machine's result
+logic        a_s, at_n, at_i, at_z;
+logic [14:0] a_e;
+logic [52:0] a_m;
+logic  [2:0] a_sel;
+localparam logic [2:0] A_P6 = 3'd0, A_A = 3'd1, A_B = 3'd2, A_MAX = 3'd3, A_ZERO = 3'd4, A_INF0 = 3'd5, A_DNAN = 3'd6;
+
+//------------------------------------------------------------------------------------------------ pipeline registers
+
+logic        p1_v, p2_v, p3_v, p4_v, p5_v, p6_v;        // an instruction of the pipeline
+logic        p1_x, p2_x, p3_x, p4_x, p5_x, p6_x;        // an operation of the state machine
+logic  [2:0] p1_d, p2_d, p3_d, p4_d, p5_d, p6_d;
+logic        p1_nw, p2_nw, p3_nw, p4_nw, p5_nw, p6_nw;  // no register write (FCMP, FTST)
+logic        p1_sgl, p2_sgl, p3_sgl, p4_sgl, p5_sgl;
+logic  [1:0] p1_k;
+logic        p1_neg, p1_abs, p1_ni, p1_af, p1_bf;
+logic        p1_as, p1_bs;
+logic [16:0] p1_ae, p1_be;
+logic [52:0] p1_am, p1_bm;
+logic        p2_near, p2_mul, p2_es, p2_st, p2_sx, p3_near, p3_mul, p3_es, p3_st, p3_sx, p4_near, p4_mul, p4_es, p4_st, p4_sx;
+logic        p2_s, p3_s, p4_s, p5_s, p6_s, p2_z, p3_z, p4_z, p5_z, p6_z;
+logic [17:0] p2_e, p3_e, p4_e, p5_e;
+logic [16:0] p6_e;
+logic [52:0] p2_bm, p2_sm, p3_bm, p5_m, p6_m;
+logic  [1:0] p2_bg;
+logic  [2:0] p2_sg;
+logic  [5:0] p2_sh, p4_lz;
+logic [55:0] p3_sv;
+logic [54:0] p3_nm, p4_nm;
+logic [56:0] p4_fs;
+logic        p4_none, p4_fok, p4_hok;
+logic  [9:0] p4_el;
+logic        p5_g, p5_r, p6_inx, p6_up, p6_c, p6_gt, p6_eq, p6_lt, p6_nice;
+logic  [9:0] p5_st;
+
+assign pbusy = p1_v | p2_v | p3_v | p4_v | p5_v | p6_v;
+
+//------------------------------------------------------------------------------------------------ register file
+
+logic        pend_we, cls_v;
+logic  [2:0] pend_wa;
+logic [68:0] pend_wd;
+logic [68:0] bank_a, bank_b;
+wire         p6_w = p6_v && !p6_nw;
+wire  [68:0] p6_val = {p6_s, p6_e[14:0], p6_m};
+wire         en_any = |(fpsr[15:8] & fpcr[15:8]);
+wire         wb_we  = wb_r && !en_any && r_k != K_CMP && r_k != K_TST;
+wire         rf_we  = p6_w || wb_we || fm_we;
+wire   [2:0] rf_wa  = p6_w ? p6_d : wb_r ? r_dst : fm_sel;
+
+// FMOVEM into a register: to nearest; a NaN is cut, its lost bits kept as a one in the last place (so it stays a NaN)
+wire         fr_sp = &fm_wdata[94:80];
+wire         fr_up = !fr_sp && fm_wdata[10] && (|fm_wdata[9:0] || fm_wdata[11]);
+wire  [53:0] fr_mi = {1'b0, fm_wdata[63:11]} + {53'd0, fr_up};
+wire  [68:0] fm_val = {fm_wdata[95], fr_mi[53] ? fm_wdata[94:80] + 15'd1 : fm_wdata[94:80],
+                       fr_mi[52] | fr_mi[53], fr_mi[51:1], fr_mi[0] | (fr_sp && |fm_wdata[10:0])};
+
+ap68080_fpu_rf rf (.clk(clk), .we(ce && pend_we), .wa(pend_wa), .wd(pend_wd),
+                   .ra(src_r), .rda(bank_a), .rb(dst_r), .rdb(bank_b));
+
+always_ff @(posedge clk)
+	if (!nreset) begin pend_we <= 1'b0; cls_v <= 1'b0; end
+	else if (ce) begin
+		pend_we <= rf_we;
+		cls_v   <= rf_we && !p6_w;     // its class is decided next clock, from the write register
+	end
+always_ff @(posedge clk) if (ce) begin
+	pend_wa <= rf_wa;
+	pend_wd <= p6_w ? p6_val : wb_r ? {a_s, a_e, a_m} : fm_val;
+end
+
+// the read ports, with what P6 and the write register hold; the state machine takes P6 back into P1 with rld_a, rld_b
+wire         rld_a, rld_b;
+wire         a6 = rld_a || (p6_w && p6_d == src_r);
+wire         b6 = rld_b || (p6_w && p6_d == dst_r);
+wire         ap = pend_we && pend_wa == src_r;
+wire         bp = pend_we && pend_wa == dst_r;
+wire  [68:0] rf_a = a6 ? p6_val : ap ? pend_wd : fr_valid[src_r] ? bank_a : DEFNAN;
+wire  [68:0] rf_b = b6 ? p6_val : bp ? pend_wd : fr_valid[dst_r] ? bank_b : DEFNAN;
+assign fm_rdata = ximg(rf_a[68], rf_a[67:53], rf_a[52:0]);
+
+//------------------------------------------------------------------------------------------------ issue
+
+logic        req_pend;
+wire         rq = req || req_pend;
+logic  [2:0] qs_q;
+always_ff @(posedge clk) qs_q <= q_static(opmode_n, op_class_n, src_fmt_n);
+wire   [2:0] qs = sel_x ? qs_q : q_static(opmode, op_class, src_fmt);
+logic  [7:0] okv, okv_n;           // register r may be read by an instruction issued now
+wire         q_aok = qs[1] ? din_nice : sel_x ? aok_x : okv[src_r];
+wire         q_bok = qs[0] || (sel_x ? bok_x : okv[dst_r]);
+wire         pipe_issue = (PIPE != 0) && ce && rq && idle_r && !frestore_unimp &&
+                          !fstate_unimp && !fstate_e1 && !fstate_busy && en0 && qs[2] && q_aok && q_bok;
+assign pdone    = pipe_issue;
+assign okv_next = okv_n;
+wire         go_res = frestore_unimp && frestore_resume;
+wire         fsm_acc = rq && idle_r && !pbusy && !pipe_issue && !cls_v && !go_res;
+
+// registers with a write in P1-P4, in P5, in P6 next clock (FCMP and FTST write none)
+logic  [7:0] pb5;                  // ... in P5 now
+wire         p1_w_n = pipe_issue && !(kind_of(opmode) == K_CMP || kind_of(opmode) == K_TST);
+wire   [7:0] pb14_n = ({7'd0, p1_w_n} << dst_r) | ({7'd0, p1_v && !p1_nw} << p1_d) |
+                      ({7'd0, p2_v && !p2_nw} << p2_d) | ({7'd0, p3_v && !p3_nw} << p3_d);
+wire   [7:0] pb5_n  = {7'd0, p4_v && !p4_nw} << p4_d;
+wire   [7:0] pb6_n  = {7'd0, p5_v && !p5_nw} << p5_d;
+
+// a result will be ordinary: exponent before rounding 16324..16442
+wire         p5_nice_n = p4_z || (p4_near ? p4_none || (p4_hok && !p4_el[9] && p4_el[8:0] >= {3'd0, p4_lz}) : p4_fok);
+wire         p6_nice_n = p5_z || (p5_e >= 18'd16324 && p5_e <= 18'd16442);
+wire         pend_nice = pend_wd[52] ? (pend_wd[67:53] >= 15'd16323 && pend_wd[67:53] <= 15'd16443)
+                                     : (pend_wd[51:0] == 52'd0 && pend_wd[67:53] != 15'h7FFF);
+always_comb
+	for (int r = 0; r < 8; r++)
+		okv_n[r] = pb14_n[r] ? 1'b0 : pb5_n[r] ? p5_nice_n : pb6_n[r] ? p6_nice_n : fp_reset ? 1'b0 :
+		           (rf_we && rf_wa == 3'(r)) ? (p6_w && p6_nice) :
+		           (cls_v && pend_wa == 3'(r)) ? pend_nice : fr_nice[r];
+
+always_ff @(posedge clk)
+	if (!nreset) begin
+		p1_v <= 1'b0; p2_v <= 1'b0; p3_v <= 1'b0; p4_v <= 1'b0; p5_v <= 1'b0; p6_v <= 1'b0;
+		pb5 <= 8'd0; okv <= 8'd0; fr_nice <= 8'd0; fr_valid <= 8'd0;
+		req_pend <= 1'b0;
+	end
+	else if (ce) begin
+		p1_v <= pipe_issue; p2_v <= p1_v; p3_v <= p2_v; p4_v <= p3_v; p5_v <= p4_v; p6_v <= p5_v;
+		pb5 <= pb5_n;
+		okv  <= okv_n;
+		req_pend <= rq && !pipe_issue && !fsm_acc;
+		if (cls_v) fr_nice[pend_wa] <= pend_nice;
+		if (rf_we) begin fr_nice[rf_wa] <= p6_w && p6_nice; fr_valid[rf_wa] <= 1'b1; end
+		if (fp_reset) begin fr_nice <= 8'd0; fr_valid <= 8'd0; end
+	end
+
+//------------------------------------------------------------------------------------------------ D: the operands
+
+// the memory operand in the working format; an extended one rounded by the FPCR's mode (no status)
+logic [16:0] q_e;
+logic [52:0] q_m;
+wire  [31:0] q_i  = (src_fmt == 3'd0) ? din[95:64] : (src_fmt == 3'd4) ? {din[95:80], 16'd0} : {din[95:88], 24'd0};
+wire  [31:0] q_in = (q_i ^ {32{din[95]}}) + {31'd0, din[95]};
+wire         q_xs = &din[94:80];
+wire         q_xu = !q_xs && round_up(rnd_mode, din[95], din[11], din[10], |din[9:0]);
+wire  [53:0] q_xm = {1'b0, din[63:11]} + {53'd0, q_xu};
+wire         q_int = (src_fmt == 3'd0) || (src_fmt == 3'd4) || (src_fmt == 3'd6);
+always_comb
+	case (src_fmt)
+		3'd1: begin                                   // single; a denormal keeps integer bit 0
+			q_e = (&din[94:87]) ? 17'h7FFF : {9'd0, din[94:88], din[87] | ~|din[94:87]} + 17'd16256;
+			q_m = {|din[94:87] && !(&din[94:87]), din[86:64], 29'd0};
+		end
+		3'd5: begin                                   // double
+			q_e = (&din[94:84]) ? 17'h7FFF : {6'd0, din[94:85], din[84] | ~|din[94:84]} + 17'd15360;
+			q_m = {|din[94:84] && !(&din[94:84]), din[83:32]};
+		end
+		3'd0, 3'd4, 3'd6: begin                       // integer: P4 normalises it
+			q_e = (src_fmt == 3'd0) ? 17'd16414 : (src_fmt == 3'd4) ? 17'd16398 : 17'd16390;
+			q_m = {q_in, 21'd0};
+		end
+		default: begin
+			q_e = {2'd0, din[94:80]} + (q_xm[53] ? 17'd1 : 17'd0);
+			q_m = {q_xm[52] | q_xm[53], q_xm[51:1], q_xm[0] | (q_xs && |din[10:0])};
+		end
+	endcase
+
+wire         chop = (fst == S_DEC) && x_sg && r_k == K_MUL && !(a_n || a_i || b_n || b_i);    // FSGLMUL: 24-bit factors
+always_ff @(posedge clk) if (ce) begin
+	if (idle_r || rld_a) begin
+		p1_as <= (!rld_a && op_class == 3'b010) ? din[95] : rf_a[68];
+		p1_ae <= (!rld_a && op_class == 3'b010) ? q_e : rld_a ? p6_e : {2'd0, rf_a[67:53]};
+		p1_am <= (!rld_a && op_class == 3'b010) ? q_m : rf_a[52:0];
+	end
+	if (idle_r || rld_b) begin
+		p1_bs <= rf_b[68];
+		p1_be <= rld_b ? p6_e : {2'd0, rf_b[67:53]};
+		p1_bm <= rf_b[52:0];
+	end
+	if (chop) begin p1_am[28:0] <= 29'd0; p1_bm[28:0] <= 29'd0; end
+	if (idle_r) begin
+		p1_d <= dst_r;
+		{p1_k, p1_nw, p1_neg, p1_abs} <= ctl_of(opmode);
+		p1_sgl <= prec_of(opmode, fpcr[7:6]) == 2'd1;
+		p1_ni  <= op_class == 3'b010 && q_int;
+		p1_af  <= pb5[src_r] && op_class != 3'b010;
+		p1_bf  <= pb5[dst_r];
+	end
+	else if (fst == S_CLS) begin
+		// the state machine's operation; first a source integer is normalised by a move of its own
+		{p1_k, p1_nw, p1_neg, p1_abs} <= (r_int && !r_nrm) ? 5'd0 : ctl_of(r_op);
+		p1_ni  <= r_int && !r_nrm;
+		p1_sgl <= !(r_int && !r_nrm) && prec_of(r_op, fpcr[7:6]) == 2'd1;
+	end
+end
+
+//------------------------------------------------------------------------------------------------ P1
+
+wire         s1_as = p1_af ? p6_s : p1_as;
+wire         s1_bs = p1_bf ? p6_s : p1_bs;
+wire  [16:0] s1_ae = p1_af ? p6_e : p1_ae;
+wire  [16:0] s1_be = p1_bf ? p6_e : p1_be;
+wire  [52:0] s1_am = p1_af ? p6_m : p1_am;
+wire  [52:0] s1_bm = p1_bf ? p6_m : p1_bm;
+wire         s1_az = p1_x ? a_z : !s1_am[52];
+wire         s1_bz = p1_x ? b_z : !s1_bm[52];
+wire         s1_sa = (s1_as && !p1_abs) ^ p1_neg;
+wire  [69:0] s1_ka = {!s1_ae[16], s1_ae[15:0], s1_am};      // signed exponent, mantissa: ordered as unsigned
+wire  [69:0] s1_kb = {!s1_be[16], s1_be[15:0], s1_bm};
+wire         s1_gt = s1_ka > s1_kb;
+wire         s1_eq = s1_ka == s1_kb;
+wire         s1_mv = (p1_k == 2'd0);
+wire         aswap = s1_mv || s1_bz || (!s1_az && s1_gt);     // the source is the larger operand
+wire  [16:0] s1_d1 = s1_ae - s1_be;
+wire  [16:0] s1_d2 = s1_be - s1_ae;
+wire         s1_es = (p1_k == 2'd1) && (s1_sa != s1_bs);
+wire         inj   = (fst == S_INJ);
+logic [52:0] mul_x, mul_y;
+
+always_ff @(posedge clk) if (ce) begin
+	mul_x   <= s1_am;
+	mul_y   <= s1_bm;
+	p2_d    <= p1_d;
+	p2_nw   <= p1_nw && !inj;
+	p2_sgl  <= inj ? x_sgl : p1_sgl;
+	p2_mul  <= !inj && p1_k == 2'd2;
+	p2_es   <= !inj && s1_es;
+	p2_near <= inj ? x_near : (p1_ni || (s1_es && (aswap ? s1_d1[16:1] == 16'd0 : s1_d2[16:1] == 16'd0)));
+	p2_sx   <= !inj && !p1_ni;                                  // a difference of zero takes the mode's sign
+	p2_st   <= inj && (x_st || (x_dv && |dr));
+	p2_bm   <= inj ? qv[54:2] : aswap ? s1_am : s1_bm;
+	p2_bg   <= inj ? qv[1:0] : 2'd0;
+	p2_sm   <= inj ? w_m : s1_mv ? 53'd0 : aswap ? s1_bm : s1_am;
+	p2_sg   <= inj ? w_g : 3'd0;
+	p2_sh   <= inj ? x_sh : aswap ? (|s1_d1[16:6] ? 6'd63 : s1_d1[5:0]) : (|s1_d2[16:6] ? 6'd63 : s1_d2[5:0]);
+	p2_e    <= inj ? x_e :
+	           (p1_k == 2'd2) ? {s1_ae[16], s1_ae} + {s1_be[16], s1_be} - 18'd16383 :
+	           aswap ? {s1_ae[16], s1_ae} : {s1_be[16], s1_be};
+	case (p1_k)
+		2'd0:    begin p2_s <= s1_sa; p2_z <= s1_az && !p1_ni; end
+		2'd1:    begin
+			p2_s <= (s1_az && s1_bz) ? ((s1_sa == s1_bs) ? s1_sa : rnd_mode == 2'b10) : aswap ? s1_sa : s1_bs;
+			p2_z <= s1_az && s1_bz;
+		end
+		2'd2:    begin p2_s <= s1_as ^ s1_bs; p2_z <= s1_az || s1_bz; end
+		default: begin                                       // FCMP: N and Z of destination - source
+			p2_z <= (s1_az && s1_bz) || (s1_as == s1_bs && (s1_eq || (p1_x && a_i && b_i)));
+			p2_s <= (s1_az && s1_bz) ? s1_bs : s1_bz ? !s1_as : s1_az ? s1_bs : (s1_as != s1_bs) ? s1_bs :
+			        (p1_x && a_i && b_i) ? s1_bs : s1_eq ? 1'b0 : (s1_gt ^ s1_bs);
+		end
+	endcase
+	if (inj) begin p2_s <= x_s; p2_z <= 1'b0; end
+end
+
+//------------------------------------------------------------------------------------------------ P2, P3: multiplier
+
+// 53 x 53 bits from 24 x 17 (one DSP block each) and the two top bits of mul_y as a row
+(* use_dsp = "yes" *) logic [40:0] m00, m01, m02, m10, m11, m12;
+(* use_dsp = "yes" *) logic [21:0] m20, m21, m22;
+logic [54:0]  m3;
+logic [105:0] ps1;
+logic [88:24] ps2;
+logic [105:48] ps3;
+wire  [105:0] ma = {2'd0, m22, m11, m00};
+wire  [105:0] mb = {7'd0, m12, m01, 17'd0};
+wire  [88:24] mc = {2'd0, m21, m10};
+wire  [88:24] md = {14'd0, m02, 10'd0};
+wire  [105:48] me = {36'd0, m20};
+wire  [105:48] mf = {m3, 3'd0};
+always_ff @(posedge clk) if (ce) begin
+	m00 <= mul_x[23:0]  * mul_y[16:0];
+	m01 <= mul_x[23:0]  * mul_y[33:17];
+	m02 <= mul_x[23:0]  * mul_y[50:34];
+	m10 <= mul_x[47:24] * mul_y[16:0];
+	m11 <= mul_x[47:24] * mul_y[33:17];
+	m12 <= mul_x[47:24] * mul_y[50:34];
+	m20 <= mul_x[52:48] * mul_y[16:0];
+	m21 <= mul_x[52:48] * mul_y[33:17];
+	m22 <= mul_x[52:48] * mul_y[50:34];
+	m3  <= {2'd0, mul_x & {53{mul_y[51]}}} + {1'b0, mul_x & {53{mul_y[52]}}, 1'b0};
+	ps1 <= ma + mb;
+	ps2 <= mc + md;
+	ps3 <= me + mf;
+end
+wire  [105:0] prod = ps1 + {17'd0, ps2, 24'd0} + {ps3, 48'd0};
+
+//------------------------------------------------------------------------------------------------ P2 to P4: add
+
+wire  [6:0]  n_lz = clz64({p3_nm, 9'd0});
+wire  [54:0] n_sh = p4_nm << p4_lz;
+always_ff @(posedge clk) if (ce) begin
+	// P2
+	p3_d <= p2_d; p3_nw <= p2_nw; p3_sgl <= p2_sgl; p3_near <= p2_near; p3_mul <= p2_mul; p3_es <= p2_es;
+	p3_s <= p2_s; p3_z <= p2_z; p3_e <= p2_e; p3_bm <= p2_bm; p3_st <= p2_st; p3_sx <= p2_sx;
+	p3_sv <= shr_sticky({p2_sm, p2_sg}, p2_sh);
+	p3_nm <= {p2_bm, p2_bg} - (p2_sh[0] ? {1'b0, p2_sm, 1'b0} : {p2_sm, 2'd0});
+	// P3
+	p4_d <= p3_d; p4_nw <= p3_nw; p4_sgl <= p3_sgl; p4_near <= p3_near; p4_mul <= p3_mul; p4_es <= p3_es;
+	p4_s <= p3_s; p4_z <= p3_z; p4_e <= p3_e; p4_st <= p3_st; p4_sx <= p3_sx;
+	p4_fs   <= {1'b0, p3_bm, 3'd0} + ({1'b0, p3_sv} ^ {57{p3_es}}) + {56'd0, p3_es};
+	p4_nm   <= p3_nm;
+	{p4_none, p4_lz} <= n_lz;
+	p4_el   <= p3_e[9:0] - 10'd964;                                // exponent - 16324, for exponents near the bias
+	p4_hok  <= p3_e <= 18'd16442;
+	p4_fok  <= p3_e >= 18'd16325 && p3_e <= 18'd16441;
+	// P4
+	p5_d <= p4_d; p5_nw <= p4_nw; p5_sgl <= p4_sgl;
+	p5_s <= (p4_near && p4_none && p4_sx) ? (rnd_mode == 2'b10) : p4_s;
+	p5_z <= p4_z || (p4_near && p4_none);
+	p5_st <= 10'd0;
+	if (p4_mul) begin
+		p5_e <= p4_e + {17'd0, prod[105]};
+		{p5_m, p5_g, p5_r} <= prod[105] ? prod[105:51] : prod[104:50];
+		p5_st[9] <= prod[105] && prod[50];
+		for (int i = 0; i < 9; i++) p5_st[i] <= |(6'({4'd0, prod[49:0]} >> (6 * i)));
+	end
+	else if (p4_near) begin
+		p5_e <= p4_e - {12'd0, p4_lz};
+		{p5_m, p5_g, p5_r} <= n_sh;
+		p5_st[0] <= p4_st;
+	end
+	else if (p4_fs[56]) begin
+		p5_e <= p4_e + 18'd1;
+		{p5_m, p5_g, p5_r} <= p4_fs[56:2];
+		p5_st[1:0] <= p4_fs[1:0];
+	end
+	else if (p4_es && !p4_fs[55]) begin
+		p5_e <= p4_e - 18'd1;
+		{p5_m, p5_g, p5_r} <= p4_fs[54:0];
+	end
+	else begin
+		p5_e <= p4_e;
+		{p5_m, p5_g, p5_r} <= p4_fs[55:1];
+		p5_st[0] <= p4_fs[0];
+	end
+end
+
+//------------------------------------------------------------------------------------------------ P5: round
+
+// one rounding position for 53 bits and one for single; the state machine's range limits
+wire  [17:0] x_emax = (x_sg || x_pr == 2'd0) ? 18'd32766 : (x_pr == 2'd1) ? 18'd16510 : 18'd17406;
+wire  [17:0] x_emin = (x_sg || x_pr == 2'd0) ? 18'd0     : (x_pr == 2'd1) ? 18'd16257 : 18'd15361;
+wire         p5_grs = p5_g || p5_r || |p5_st;
+wire         r_g  = p5_sgl ? p5_m[28] : p5_g;
+wire         r_rs = p5_sgl ? (|p5_m[27:0] || p5_grs) : (p5_r || |p5_st);
+wire         r_up = round_up(rnd_mode, p5_s, p5_sgl ? p5_m[29] : p5_m[0], r_g, r_rs);
+wire  [53:0] r_mi = {1'b0, p5_m | {24'd0, {29{p5_sgl}}}} + 54'd1;     // (single: the carry runs through the low bits)
+always_ff @(posedge clk) if (ce) begin
+	p6_d    <= p5_d;
+	p6_nw   <= p5_nw;
+	p6_s    <= p5_s;
+	p6_z    <= p5_z;
+	p6_nice <= p6_nice_n;
+	p6_inx  <= !p5_z && !p5_nw && (r_g || r_rs);
+	p6_up   <= r_up;
+	p6_c    <= r_up && r_mi[53];
+	p6_gt   <= !p5_z && $signed(p5_e) > $signed(x_emax);
+	p6_eq   <= !p5_z && p5_e == x_emax;
+	p6_lt   <= !p5_z && $signed(p5_e) < $signed(x_emin);
+	p6_m    <= r_up ? {r_mi[53] | r_mi[52], r_mi[51:0]} : {p5_m[52:29], p5_m[28:0] & {29{!p5_sgl}}};
+	p6_e    <= (r_up && r_mi[53]) ? p5_e[16:0] + 17'd1 : p5_e[16:0];
+	if (p5_z) begin p6_m <= 53'd0; p6_e <= 17'd0; end
+end
+
+// divide and square root, one bit a clock: the remainder doubles; the trial is the divisor, or twice the root so far
+// plus the new bit.  Weight of bit 53 of dr and of bit 54 of qv: 1.
+wire         dv_sq = (r_k == K_SQ);
+wire  [55:0] dv_t  = dv_sq ? {1'b0, qv} | {2'd0, mk[54:1]} : {2'd0, p1_am, 1'b0};
+/* verilator lint_off UNUSEDSIGNAL */      // (bit 55 is zero whenever the difference is taken)
+wire  [56:0] dv_d  = {1'b0, dr} - {1'b0, dv_t};
+/* verilator lint_on UNUSEDSIGNAL */
+wire         dv_ge = !dv_d[56];
+always_ff @(posedge clk) if (ce) begin
+	if (fst == S_DEC) begin
+		dr <= !dv_sq ? {2'd0, a_p2 ? 53'd0 : p1_bm, 1'b0} : p1_ae[0] ? {2'd0, p1_am, 1'b0} : {1'b0, p1_am, 2'd0};
+		mk <= {1'b1, 54'd0};
+		qv <= (r_k == K_DIV && a_p2) ? {p1_bm, 2'd0} : 55'd0;       // by a power of two: the dividend's mantissa
+	end
+	else if (fst == S_DIV) begin
+		dr <= {dv_ge ? dv_d[54:0] : dr[54:0], 1'b0};
+		mk <= {1'b0, mk[54:1]};
+		qv <= qv | (mk & {55{dv_ge}});
+	end
+	else if (fst == S_UNF || fst == S_RS0) qv <= 55'd0;
+	else if (fst == S_RSA) qv <= {sh_src[63:12], sh_src[11] | (&sh_src[94:80] && |sh_src[10:0]), sh_src[10:9] & {2{!(&sh_src[94:80])}}};
+	else if (fst == S_RSB) qv <= {sh_dst[63:12], sh_dst[11] | (&sh_dst[94:80] && |sh_dst[10:0]), sh_dst[10:9] & {2{!(&sh_dst[94:80])}}};
+end
+wire         dv_last = mk[0] || (dv_sq && mk[1]);
+
+always_ff @(posedge clk)
+	if (!nreset) begin p2_x <= 1'b0; p3_x <= 1'b0; p4_x <= 1'b0; p5_x <= 1'b0; p6_x <= 1'b0; end
+	else if (ce) begin p2_x <= p1_x || inj; p3_x <= p2_x; p4_x <= p3_x; p5_x <= p4_x; p6_x <= p5_x; end
+
+//------------------------------------------------------------------------------------------------ stores
+
+// single and double: rounded, its range and its exponent field, while the operand is classified
+wire         sd_isS = (r_fmt == 3'd1);
+wire         sd_up  = sd_isS && round_up(rnd_mode, p1_as, p1_am[29], p1_am[28], |p1_am[27:0]);
+wire  [24:0] sd_mi  = {1'b0, p1_am[52:29]} + 25'd1;
+logic [52:0] sd_m;
+logic [10:0] sd_E;
+logic        sd_c, sd_x, sd_gt, sd_eq, sd_den, sd_ov, i_big;
+always_ff @(posedge clk) if (ce) begin
+	if (fst == S_CLS) begin
+		sd_m   <= sd_isS ? {sd_up ? sd_mi[23:0] : p1_am[52:29], 29'd0} : p1_am;
+		sd_c   <= sd_up && sd_mi[24];
+		sd_x   <= sd_isS && |p1_am[28:0];
+		sd_gt  <= p1_ae > (sd_isS ? 17'd16510 : 17'd17406);
+		sd_eq  <= p1_ae == (sd_isS ? 17'd16510 : 17'd17406);
+		sd_den <= p1_ae < (sd_isS ? 17'd16257 : 17'd15361);
+		i_big  <= p1_ae > 17'd16414;
+	end
+	if (fst == S_TAG) begin
+		sd_ov <= sd_gt || (sd_eq && sd_c);
+		sd_E  <= p1_ae[10:0] + (sd_isS ? 11'd128 : 11'd1024) + {10'd0, sd_c};
+	end
+	if (fst == S_X && p6_x) begin        // a denormal, or an integer (in the low bits)
+		sd_m <= p6_m;
+		sd_E <= {10'd0, p6_m[52]};       // (rounded up to the smallest normal number: its exponent)
+		sd_x <= p6_inx;
+	end
+end
+wire         sd_tomax = (rnd_mode == 2'b01) || (rnd_mode == 2'b10 && !p1_as) || (rnd_mode == 2'b11 && p1_as);
+wire         sd_lim   = sd_ov && fst != S_SD;
+wire  [10:0] sd_Eo = a_z ? 11'd0 : (a_n || a_i) ? 11'h7FF : sd_lim ? (sd_tomax ? 11'h7FE : 11'h7FF) : sd_E;
+wire  [51:0] sd_F  = a_n ? {1'b1, p1_am[50:0]} : (a_z || a_i) ? 52'd0 : sd_lim ? {52{sd_tomax}} : sd_m[51:0];
+wire  [95:0] sd_out = sd_isS ? {p1_as, sd_Eo[7:0], sd_F[51:29], 64'd0} : {p1_as, sd_Eo, sd_F, 32'd0};
+// integers
+function automatic logic [95:0] iout(input logic [2:0] f, input logic [31:0] l);     // l left aligned
+	iout = {l[31:24], (f == 3'd6) ? 8'd0 : l[23:16], (f == 3'd0) ? l[15:0] : 16'd0, 64'd0};
+endfunction
+wire  [31:0] i_sat = p1_as ? 32'h8000_0000 : (r_fmt == 3'd0) ? 32'h7FFF_FFFF : (r_fmt == 3'd4) ? 32'h7FFF_0000 : 32'h7F00_0000;
+wire  [31:0] i_lo  = (sd_m[31:0] ^ {32{p1_as}}) + {31'd0, p1_as};
+logic        i_ov;
+wire         i_hi  = (r_fmt == 3'd0) ? (|sd_m[52:32] || (sd_m[31] && !(p1_as && sd_m[30:0] == 31'd0))) :
+                     (r_fmt == 3'd4) ? (|sd_m[52:16] || (sd_m[15] && !(p1_as && sd_m[14:0] == 15'd0))) :
+                                       (|sd_m[52:8]  || (sd_m[7]  && !(p1_as && sd_m[6:0]  == 7'd0)));
+
+//------------------------------------------------------------------------------------------------ state machine
+
+assign fpcc        = fpsr[27:24];
+assign cr_rdata    = (cr_sel == 2'd0) ? fpiar : (cr_sel == 2'd1) ? fpsr : fpcr;
+assign bsun_enable = fpcr[15];
+assign wb_ok       = wb_r && !en_any;
+assign accepted    = acc_r;
+assign cur_vec     = fp_exception_vector(fpsr[15:8] & fpcr[15:8]);
+wire   [6:0] fr_cmd_op  = (fstate_cmd1[6:0] == 7'h05) ? 7'h04 : fstate_cmd1[6:0];
+wire         fr_hw      = op_in_hw(fr_cmd_op);
+assign frestore_resume  = frestore_busy && frestore_cusavepc == 8'hfe && (fstate_cmd1[15:13] == 3'd0 || fstate_cmd1[15:13] == 3'd2) && fr_hw;
+assign frestore_e1_pend = (fstate_flags[2] || fstate_flags[1]) && fr_hw && en_any;
+
+assign rld_a = (fst == S_X) && p6_x && (r_xk == X_NRM || r_xk == X_RSA);
+assign rld_b = (fst == S_X) && p6_x && r_xk == X_RSB;
+
+wire         tomax = (rnd_mode == 2'b01) || (rnd_mode == 2'b10 && !p6_s) || (rnd_mode == 2'b11 && p6_s);
+wire         sxor  = p1_as ^ p1_bs;
+wire         sa    = (p1_as && !p1_abs) ^ p1_neg;
+wire  [6:0]  rs_na = restore_shift(frestore_et15, fstate_et[94:80]);
+wire  [6:0]  rs_nb = restore_shift(frestore_fpt15, fstate_fpt[94:80]);
+logic  [6:0] rs_ca, rs_cb;
+
+/* verilator lint_off BLKSEQ */    // nst, nacc and the local names of the named blocks are combinational inside
+logic  [4:0] nst;                 // the next state
+logic        nacc;
+always_ff @(posedge clk) begin : fsm
+	if (!nreset) begin
+		fst <= S_IDLE; idle_r <= 1'b1; wb_r <= 1'b0; acc_r <= 1'b0;
+		done <= 1'b0; unimp <= 1'b0; unsupp <= 1'b0; exc_req <= 1'b0; exc_vec <= 8'd0; dout <= 96'd0;
+		fpcr <= 32'd0; fpsr <= 32'd0; fpiar <= 32'd0; en0 <= 1'b1; fpu_used <= 1'b0;
+		fstate_unimp <= 1'b0; fstate_e1 <= 1'b0; fstate_busy <= 1'b0; fstate_wbte15 <= 1'b0;
+		fstate_cmd1 <= 16'd0; fstate_cmd3 <= 16'd0; fstate_stag <= 3'd0; fstate_dtag <= 3'd0;
+		fstate_flags <= 3'd0; fstate_fpt <= 96'd0; fstate_et <= 96'd0; fstate_grs <= 3'd0;
+		fstate_wbt <= 96'd0; fstate_fpiar_c <= 32'd0;
+		p1_x <= 1'b0; pcap_q <= 1'b0; r_res <= 1'b0;
+	end
+	else if (ce) begin
+		nst  = fst;
+		nacc = acc_r;
+		done <= 1'b0; unimp <= 1'b0; unsupp <= 1'b0; exc_req <= 1'b0;
+		p1_x <= 1'b0;
+
+		if (p6_v) begin
+			fpsr[27:24] <= {p6_s, p6_z, 2'b00};
+			fpsr[15:8]  <= p6_inx ? 8'h02 : 8'h00;
+			if (p6_inx) fpsr[3] <= 1'b1;
+		end
+		if (cr_we) begin
+			case (cr_sel)
+				2'd0:    fpiar <= cr_wdata;
+				2'd1:    fpsr  <= cr_wdata & 32'h0FFF_FFF8;
+				default: begin fpcr <= cr_wdata & 32'h0000_FFFF; en0 <= cr_wdata[15:8] == 8'd0; end
+			endcase
+			fpu_used <= 1'b1;
+		end
+		if (ia_we) fpiar <= ia_wdata;
+		if (bsun_req) begin fpsr[15] <= 1'b1; fpsr[7] <= 1'b1; fpu_used <= 1'b1; end
+		if (fm_we) fpu_used <= 1'b1;
+
+		// an enabled exception was deferred: its frame, from the operation's shadow (the exception chosen first,
+		// the frame filled the clock after)
+		pcap_q <= pend_capture;
+		if (pend_capture) begin
+			pcap_v <= cur_vec;
+			fstate_unimp <= 1'b1; fstate_e1 <= 1'b1;
+		end
+		if (pcap_q) begin : pcap
+			logic st, sn;
+			st = (sh_cmd[15:13] == 3'b011);
+			sn = (pcap_v == 8'd54) || (pcap_v == 8'd52) || (pcap_v == 8'd50);
+			fstate_cmd1 <= frame_cmd1(sh_cmd);
+			fstate_cmd3 <= frame_cmd3(frame_cmd1(sh_cmd));
+			fstate_stag <= sh_stag;
+			fstate_et   <= sh_src;
+			fstate_fpt  <= 96'd0;
+			fstate_dtag <= 3'd0;
+			if (st || sn || !arith5(sh_cmd[6:0])) begin
+				fstate_flags <= {1'b1, 1'b0, st};
+				if (st || (sn && (sh_cmd[5:4] == 2'b10 || sh_cmd[6:0] == 7'h38))) begin
+					fstate_fpt <= sh_dst; fstate_dtag <= sh_dtag;
+				end
+				else if (!sn) fstate_fpt <= w_img;
+				if (st && pcap_v == 8'd54) fstate_et[62] <= 1'b1;
+				fstate_grs    <= (pcap_v == 8'd54) ? 3'd7 : 3'd1;
+				fstate_wbte15 <= (pcap_v == 8'd54) || (st && pcap_v == 8'd51);
+				fstate_busy   <= 1'b0;
+			end
+			else begin
+				if (sh_cmd[5:4] == 2'b10) begin fstate_fpt <= sh_dst; fstate_dtag <= sh_dtag; end
+				fstate_flags   <= 3'b010;
+				fstate_grs     <= 3'd0;              // (WBTEMP's low bits hold guard, round and sticky)
+				fstate_wbte15  <= pcap_v == 8'd51;
+				fstate_wbt     <= w_img;
+				fstate_fpiar_c <= fpiar;
+				fstate_busy    <= 1'b1;
+			end
+		end
+		if (fp_reset) begin
+			fpcr <= 32'd0; fpsr <= 32'd0; fpiar <= 32'd0; en0 <= 1'b1;
+			fpu_used <= 1'b0; fstate_unimp <= 1'b0; fstate_e1 <= 1'b0; fstate_busy <= 1'b0;
+		end
+		if (fsave_ack) fstate_unimp <= 1'b0;
+		if (frestore_idle) begin fpu_used <= 1'b1; fstate_unimp <= 1'b0; end
+		if (frestore_we) case (frestore_wf)
+			4'd0:  fstate_wbt[95:64] <= frestore_wd;
+			4'd1:  fstate_wbt[63:32] <= frestore_wd;
+			4'd2:  fstate_wbt[31:0]  <= frestore_wd;
+			4'd3:  fstate_fpiar_c    <= frestore_wd;
+			4'd4:  fstate_cmd3       <= frestore_wd[31:16];
+			4'd5:  begin fstate_stag <= frestore_wd[31:29]; fstate_grs <= frestore_wd[25:23]; end
+			4'd6:  fstate_cmd1       <= frestore_wd[31:16];
+			4'd7:  begin fstate_dtag <= frestore_wd[31:29]; fstate_wbte15 <= frestore_wd[20]; end
+			4'd8:  fstate_flags      <= {frestore_wd[26], frestore_wd[25], frestore_wd[20]};
+			4'd9:  fstate_fpt[95:64] <= frestore_wd;
+			4'd10: fstate_fpt[63:32] <= frestore_wd;
+			4'd11: fstate_fpt[31:0]  <= frestore_wd;
+			4'd12: fstate_et[95:64]  <= frestore_wd;
+			4'd13: fstate_et[63:32]  <= frestore_wd;
+			4'd14: fstate_et[31:0]   <= frestore_wd;
+			default: ;
+		endcase
+		if (frestore_unimp) begin
+			fpu_used     <= 1'b1;
+			fstate_unimp <= 1'b1;
+			fstate_busy  <= frestore_busy;
+			fstate_e1    <= (fstate_flags[2] || fstate_flags[1]) && fr_hw;
+		end
+
+		if (idle_r) begin                    // (kept from the clock the command is taken in)
+			r_cls <= op_class; r_fmt <= src_fmt; r_op <= opmode; r_dst <= dst_r; r_din <= din;
+			r_nrm <= 1'b0; r_un2 <= 1'b0; r_res <= 1'b0;
+		end
+		r_int <= (idle_r ? op_class == 3'b010 && q_int : r_int);
+		if (p5_x && !r_un2) begin            // the result as it goes into the rounding
+			w_s <= p5_s; w_e <= p5_e; w_m <= p5_m; w_g <= {p5_g, p5_r, |p5_st}; w_up <= 1'b0;
+		end
+
+		case (fst)
+			S_IDLE:
+				if (go_res) begin
+					// the FPSP asks for the frame's command to run on the frame's operands
+					fpsr[15:8] <= 8'd0;
+					fstate_unimp <= 1'b0; fstate_e1 <= 1'b0; fstate_busy <= 1'b0;
+					r_res <= 1'b1; r_cls <= 3'b000; r_int <= 1'b0; r_fmt <= 3'd2;
+					r_op  <= fr_cmd_op;
+					r_dst <= fstate_cmd1[9:7];
+					sh_cmd <= fstate_cmd1;
+					nst = S_RS0;
+				end
+				else if (pipe_issue) fpu_used <= 1'b1;
+				else if (fsm_acc) begin
+					fstate_unimp <= 1'b0; fstate_e1 <= 1'b0; fstate_busy <= 1'b0;
+					if (!(op_class == 3'b010 && src_fmt == 3'd7)) fpsr[15:8] <= 8'd0;     // (not FMOVECR)
+					nst = S_CLS;
+				end
+
+			S_CLS: begin
+				r_k  <= kind_of(r_op);
+				r_hw <= op_in_hw(r_op);
+				r_dy <= kind_of(r_op) == K_ADD || kind_of(r_op) == K_MUL || kind_of(r_op) == K_DIV || kind_of(r_op) == K_CMP;
+				r_a5 <= arith5(r_op);
+				r_st  <= r_cls == 3'b011;
+				r_mem <= r_cls == 3'b010;
+				r_pk  <= r_cls == 3'b010 && r_fmt == 3'd3;
+				r_cr  <= r_cls == 3'b010 && r_fmt == 3'd7;
+				r_x   <= r_fmt == 3'd2;
+				r_sd  <= r_fmt == 3'd1 || r_fmt == 3'd5;
+				x_pr <= (r_cls == 3'b011) ? ((r_fmt == 3'd1) ? 2'd1 : 2'd2) : prec_of(r_op, fpcr[7:6]);
+				x_sg <= r_cls != 3'b011 && (r_op == 7'h24 || r_op == 7'h27);
+				if (r_int && !r_nrm) begin
+					r_xk <= X_NRM;
+					p1_x <= 1'b1;
+					a_z  <= 1'b0;                // (P4 finds a zero)
+					nst = S_X;
+				end
+				else begin
+					if (!r_res) begin
+						sh_cmd <= {r_cls, r_fmt, r_dst, r_op};
+						sh_src <= (r_cls != 3'b010) ? ximg(p1_as, p1_ae[14:0], p1_am) :
+						          (r_fmt == 3'd2) ? {r_din[95:80], 16'd0, r_din[63:0]} :
+						          (r_fmt == 3'd3) ? {32'd0, r_din[63:0]} :
+						          (r_fmt == 3'd7) ? 96'd0 : ximg(p1_as, p1_ae[14:0], p1_am);
+						sh_dst <= (r_cls == 3'b011) ? ximg(p1_as, p1_ae[14:0], p1_am) :
+						          (r_cls == 3'b010 && r_fmt == 3'd3) ? {32'd0, r_din[63:32], r_din[95:64]} :
+						          ximg(p1_bs, p1_be[14:0], p1_bm);
+					end
+					nst = S_TAG;
+				end
+			end
+
+			S_TAG: begin : tag
+				logic ea1, eb1, fa0, fb0;
+				ea1 = &sh_src[94:80]; fa0 = sh_src[62:0] == 63'd0;
+				eb1 = &sh_dst[94:80]; fb0 = sh_dst[62:0] == 63'd0;
+				a_n <= ea1 && !fa0; a_sn <= ea1 && !fa0 && !sh_src[62];
+				a_i <= ea1 && fa0;
+				a_z <= !ea1 && fa0 && !sh_src[63];
+				a_u <= !ea1 && !fa0 && !sh_src[63];
+				a_p2 <= fa0;
+				b_n <= eb1 && !fb0; b_sn <= eb1 && !fb0 && !sh_dst[62];
+				b_i <= eb1 && fb0;
+				b_z <= !eb1 && fb0 && !sh_dst[63];
+				b_u <= !eb1 && !fb0 && !sh_dst[63];
+				// the exponent of a quotient or root, the shift of a store
+				x_e <= dv_sq ? 18'($signed({p1_ae[16], p1_ae} + 18'd16383) >>> 1)
+				             : {p1_be[16], p1_be} - {p1_ae[16], p1_ae} + 18'd16383;
+				x_d <= (r_sd ? x_emin : 18'd16435) - {1'b0, p1_ae};
+				nst = S_DEC;
+			end
+
+			S_DEC: begin : dec
+				logic nan;
+				sh_stag <= r_pk ? 3'd7 : r_cr ? 3'd1 :
+				           frame_tag(a_n, a_i, a_z, a_u, r_mem && !r_x);
+				sh_dtag <= r_pk ? 3'd0 : frame_tag(b_n, b_i, b_z, b_u, 1'b0);
+				if (a_z && r_mem && !r_x) sh_src[94:80] <= 15'd0;
+				cap_unimp <= 1'b0; cap_t <= 1'b0; cap_e1 <= 1'b0; cap_pk <= 1'b0;
+				w_g <= 3'd0; w_s <= p1_as;
+				w_m <= r_st ? p1_am : 53'd0;
+				x_near <= !r_st; x_st <= 1'b0; x_dv <= !r_st; x_s <= r_st ? p1_as : dv_sq ? 1'b0 : sxor;
+				x_sgl <= (x_pr == 2'd1) && (!r_st || r_fmt == 3'd1);
+				x_sh  <= !r_st ? 6'd0 : |x_d[17:6] ? 6'd63 : x_d[5:0];
+				a_sel <= A_P6; at_n <= 1'b0; at_i <= 1'b0; at_z <= 1'b0;
+				a_s   <= sxor;
+				r_xk  <= X_OP;
+				nan   = a_n || (r_dy && b_n);
+				if (r_st) begin
+					if (r_fmt == 3'd3 || r_fmt == 3'd7)  begin cap_t <= 1'b1; cap_e1 <= 1'b1; nst = S_CAP; end
+					else if (a_u)                        begin cap_t <= 1'b1; nst = S_CAP; end
+					else if (r_x) begin
+						dout <= sh_src;                  // (no status, so no trap)
+						done <= 1'b1; nst = S_IDLE;
+					end
+					else if (r_sd) begin
+						dout <= sd_out;
+						if (a_n || a_i || a_z || !sd_den) begin
+							if (a_sn) begin fpsr[14] <= 1'b1; fpsr[7] <= 1'b1; end
+							if (!a_n && !a_i && !a_z) begin
+								if (sd_ov) begin fpsr[12] <= 1'b1; fpsr[6] <= 1'b1; fpsr[3] <= 1'b1; end
+								if (sd_x)  begin fpsr[9] <= 1'b1; fpsr[3] <= 1'b1; end
+							end
+							done <= en0;
+							nst = en0 ? S_IDLE : S_STDONE;
+						end
+						else begin r_xk <= X_SD; nst = S_INJ; end
+					end
+					else if (a_n) begin                  // the quieted NaN's top bits
+						dout <= iout(r_fmt, {p1_am[52], 1'b1, p1_am[50:21]});
+						fpsr[a_sn ? 14 : 13] <= 1'b1; fpsr[7] <= 1'b1;
+						done <= en0;
+						nst = en0 ? S_IDLE : S_STDONE;
+					end
+					else begin
+						r_xk <= X_INT;
+						i_ov <= a_i || (i_big && !a_z);
+						nst = (a_i || (i_big && !a_z)) ? S_PI2 : S_INJ;
+					end
+				end
+				else if (r_cr) begin cap_unimp <= 1'b1; nst = S_CAP; end    // FMOVECR
+				else if (!r_hw) begin
+					cap_unimp <= 1'b1;
+					cap_pk    <= r_pk;
+					nst = (r_mem && !r_pk && a_u) ? S_UN : S_CAP;
+				end
+				else if (r_pk) begin cap_e1 <= 1'b1; nst = S_CAP; end
+				else if (!r_res && (a_u || (r_dy && b_u))) nst = S_CAP;
+				else begin
+					if (a_sn || (r_dy && b_sn)) begin fpsr[14] <= 1'b1; fpsr[7] <= 1'b1; end
+					nst = S_LD;
+					if (nan) begin                       // the destination's NaN is preferred
+						at_n  <= 1'b1;
+						a_sel <= (r_dy && b_n) ? A_B : A_A;
+						a_s   <= (r_dy && b_n) ? p1_bs : p1_as;
+					end
+					else case (r_k)
+						K_MV, K_TST: begin
+							a_sel <= A_A; a_s <= sa; at_i <= a_i; at_z <= a_z;
+							if (r_k == K_MV && !a_i && !a_z) begin a_sel <= A_P6; p1_x <= 1'b1; nst = S_X; end
+						end
+						K_CMP: begin p1_x <= 1'b1; nst = S_X; end
+						K_SQ: begin
+							a_sel <= A_A; a_s <= p1_as; at_i <= a_i; at_z <= a_z;
+							if (!a_z && p1_as) begin
+								a_sel <= A_DNAN; a_s <= 1'b0; at_n <= 1'b1; at_i <= 1'b0;
+								fpsr[13] <= 1'b1; fpsr[7] <= 1'b1;
+							end
+							else if (!a_z && !a_i) begin a_sel <= A_P6; nst = S_DIV; end
+						end
+						K_ADD:
+							if (a_i && b_i && sa != p1_bs) begin
+								a_sel <= A_DNAN; a_s <= 1'b0; at_n <= 1'b1;
+								fpsr[13] <= 1'b1; fpsr[7] <= 1'b1;
+							end
+							else if (a_i || b_i) begin
+								at_i <= 1'b1; a_sel <= b_i ? A_B : A_A; a_s <= b_i ? p1_bs : sa;
+							end
+							else begin p1_x <= 1'b1; nst = S_X; end
+						K_MUL:
+							if ((a_i && b_z) || (a_z && b_i)) begin
+								a_sel <= A_DNAN; a_s <= 1'b0; at_n <= 1'b1;
+								fpsr[13] <= 1'b1; fpsr[7] <= 1'b1;
+							end
+							else if (a_i || b_i) begin at_i <= 1'b1; a_sel <= b_i ? A_B : A_A; end
+							else begin p1_x <= 1'b1; nst = S_X; end
+						default:                             // divide: b / a
+							if ((a_i && b_i) || (a_z && b_z)) begin
+								a_sel <= A_DNAN; a_s <= 1'b0; at_n <= 1'b1;
+								fpsr[13] <= 1'b1; fpsr[7] <= 1'b1;
+							end
+							else if (b_i) begin at_i <= 1'b1; a_sel <= A_B; end
+							else if (a_z) begin
+								at_i <= 1'b1; a_sel <= A_INF0;
+								fpsr[10] <= 1'b1; fpsr[4] <= 1'b1;
+							end
+							else if (b_z || a_i) begin at_z <= 1'b1; a_sel <= A_ZERO; end
+							else nst = a_p2 ? S_INJ : S_DIV;
+					endcase
+					nacc = (nst == S_X || nst == S_DIV || nst == S_INJ);
+				end
+			end
+
+			S_DIV: if (dv_last) nst = S_INJ;
+
+			S_INJ: nst = S_X;
+
+			S_X: if (p6_x) begin
+				case (r_xk)
+					X_NRM: begin r_nrm <= 1'b1; nst = S_CLS; end
+					X_RSB: nst = S_RSA;
+					X_RSA: begin r_nrm <= 1'b1; nst = S_RSH; end
+					X_INT: nst = S_PI1;
+					X_SD:  nst = S_SD;
+					default: begin
+						nst  = S_WB;
+						nacc = 1'b0;
+						a_s  <= p6_s;
+						at_z <= p6_z || (r_un2 && p6_m == 53'd0);
+						if (r_k != K_CMP && !r_un2 && (p6_gt || (p6_eq && p6_c))) begin
+							fpsr[12] <= 1'b1; fpsr[6] <= 1'b1; fpsr[3] <= 1'b1;
+							if (p6_inx) fpsr[9] <= 1'b1;
+							a_sel <= tomax ? A_MAX : A_INF0;
+							at_i  <= !tomax;
+							nacc = 1'b1;
+							nst  = S_LD;
+						end
+						else if (r_k != K_CMP && !r_un2 && p6_lt) begin
+							fpsr[11] <= 1'b1;
+							r_un2 <= 1'b1;
+							nacc = 1'b1;
+							nst  = S_UNF;
+						end
+						else if (r_k != K_CMP && p6_inx) begin
+							fpsr[9] <= 1'b1; fpsr[3] <= 1'b1;
+							if (r_un2) fpsr[5] <= 1'b1;
+						end
+						if (r_a5 && !r_un2 && !p6_lt) begin   // WBTEMP rounded, the bits below it as they were
+							w_e  <= {1'b0, p6_e};
+							w_m[52:29] <= p6_m[52:29];
+							if (x_pr != 2'd1) w_m[28:0] <= p6_m[28:0];   // (a single's low bits stay the unrounded ones)
+							w_up <= p6_up;
+						end
+					end
+				endcase
+			end
+
+			S_LD: begin nst = S_WB; nacc = 1'b0; end
+
+			// a result below the precision's range: its unrounded value shifted to the smallest exponent, rounded there
+			S_UNF: begin
+				x_d <= x_emin - w_e;
+				nst = S_USH;
+			end
+			S_USH: begin
+				x_sh <= |x_d[17:6] ? 6'd63 : x_d[5:0];
+				x_e  <= x_emin; x_near <= 1'b0; x_st <= 1'b0; x_dv <= 1'b0; x_s <= w_s;
+				nst = S_INJ;
+			end
+
+			S_WB: begin
+				if (en_any) begin exc_req <= 1'b1; exc_vec <= cur_vec; end
+				else done <= 1'b1;
+				fpsr[27:24] <= {a_s, at_z, at_i, at_n};
+				fpu_used <= 1'b1;
+				nst = S_IDLE;
+			end
+
+			S_SD: begin                                  // a denormal single or double
+				dout <= sd_out;
+				fpsr[11] <= 1'b1;
+				if (sd_x) begin fpsr[9] <= 1'b1; fpsr[3] <= 1'b1; fpsr[5] <= 1'b1; end
+				done <= en0;
+				nst = en0 ? S_IDLE : S_STDONE;
+			end
+			S_PI1: begin
+				dout <= iout(r_fmt, (r_fmt == 3'd0) ? i_lo : (r_fmt == 3'd4) ? {i_lo[15:0], 16'd0} : {i_lo[7:0], 24'd0});
+				i_ov <= i_hi;
+				nst = S_PI2;
+			end
+			S_PI2: begin
+				if (i_ov) begin
+					dout <= iout(r_fmt, i_sat);
+					fpsr[13] <= 1'b1; fpsr[7] <= 1'b1;
+				end
+				else if (sd_x) begin fpsr[9] <= 1'b1; fpsr[3] <= 1'b1; end
+				done <= en0;
+				nst = en0 ? S_IDLE : S_STDONE;
+			end
+			S_STDONE: begin
+				done <= 1'b1;
+				if (en_any) begin exc_req <= 1'b1; exc_vec <= cur_vec; end
+				nst = S_IDLE;
+			end
+
+			// an unimplemented instruction's denormal operand is normalised for the frame, a bit a clock
+			S_UN:
+				if (sh_src[63]) nst = S_CAP;
+				else begin sh_src[63:0] <= {sh_src[62:0], 1'b0}; sh_src[94:80] <= sh_src[94:80] - 15'd1; end
+
+			S_CAP: begin                                 // an unimplemented instruction or data type: its frame
+				fstate_cmd1  <= frame_cmd1(sh_cmd);
+				fstate_cmd3  <= frame_cmd3(frame_cmd1(sh_cmd));
+				fstate_stag  <= sh_stag;
+				fstate_dtag  <= sh_dtag;
+				fstate_fpt   <= sh_dst;
+				fstate_et    <= sh_src;
+				fstate_grs   <= 3'd0;
+				fstate_wbte15 <= 1'b0;
+				fstate_unimp <= 1'b1;
+				fpu_used     <= 1'b1;
+				if (cap_unimp) begin
+					fstate_flags <= {cap_pk, 2'b00};
+					fstate_e1    <= 1'b0;
+					fstate_busy  <= 1'b0;
+					unimp        <= 1'b1;
+				end
+				else begin
+					fstate_flags   <= {cap_e1, 1'b0, cap_t};
+					fstate_e1      <= cap_e1;
+					fstate_wbt     <= 96'd0;
+					fstate_fpiar_c <= ia_we ? ia_wdata : fpiar;
+					fstate_busy    <= 1'b1;
+					unsupp         <= 1'b1;
+				end
+				nst = S_IDLE;
+			end
+
+			// FRESTORE of a normalised BUSY frame: both operands denormalised (cut, a bit a clock) as the frames show
+			// them, normalised and rounded into P1, and shifted back
+			S_RS0: begin
+				r_nrm <= 1'b0;
+				sh_src <= {fstate_et[95], (rs_na != 7'd0) ? 15'd0 : fstate_et[94:80], 16'd0, fstate_et[63:0]};
+				sh_dst <= {fstate_fpt[95], (rs_nb != 7'd0) ? 15'd0 : fstate_fpt[94:80], 16'd0, fstate_fpt[63:0]};
+				rs_ca <= rs_na; rs_cb <= rs_nb;
+				w_m <= 53'd0; w_g <= 3'd0; x_sh <= 6'd0; x_dv <= 1'b0; x_sgl <= 1'b0;
+				nst = S_RSH;
+			end
+			S_RSH: begin
+				if (rs_ca != 7'd0) begin sh_src[63:0] <= {1'b0, sh_src[63:1]}; rs_ca <= rs_ca - 7'd1; end
+				if (rs_cb != 7'd0) begin sh_dst[63:0] <= {1'b0, sh_dst[63:1]}; rs_cb <= rs_cb - 7'd1; end
+				if (rs_ca == 7'd0 && rs_cb == 7'd0) nst = r_nrm ? S_CLS : S_RSL;
+			end
+			S_RSL: begin : rsl
+				logic la, lb;
+				la = !sh_src[63] && !rs_ca[6] && !(&sh_src[94:80]);
+				lb = !sh_dst[63] && !rs_cb[6] && !(&sh_dst[94:80]);
+				if (la) begin sh_src[63:0] <= {sh_src[62:0], 1'b0}; rs_ca <= rs_ca + 7'd1; end
+				if (lb) begin sh_dst[63:0] <= {sh_dst[62:0], 1'b0}; rs_cb <= rs_cb + 7'd1; end
+				if (!la && !lb) nst = S_RSB;
+			end
+			S_RSB: begin
+				r_xk <= X_RSB; x_e <= {3'd0, sh_dst[94:80]} - {11'd0, rs_cb}; x_s <= sh_dst[95];
+				x_near <= !(&sh_dst[94:80]); x_st <= !(&sh_dst[94:80]) && |sh_dst[8:0];
+				nst = S_INJ;
+			end
+			S_RSA: begin
+				r_xk <= X_RSA; x_e <= {3'd0, sh_src[94:80]} - {11'd0, rs_ca}; x_s <= sh_src[95];
+				x_near <= !(&sh_src[94:80]); x_st <= !(&sh_src[94:80]) && |sh_src[8:0];
+				w_m <= 53'd0; w_g <= 3'd0;
+				nst = S_INJ;
+			end
+			default: nst = S_IDLE;
+		endcase
+
+		// the result register: by a_sel as it was decided in S_DEC, or in S_X for a result out of range
+		if ((fst == S_X && p6_x) || fst == S_LD) begin
+			case (a_sel)
+				A_A:     begin a_e <= p1_ae[14:0]; a_m <= p1_am; end
+				A_B:     begin a_e <= p1_be[14:0]; a_m <= p1_bm; end
+				A_MAX:   begin
+					a_e <= x_emax[14:0];
+					a_m <= (x_pr == 2'd1 && !x_sg) ? {{24{1'b1}}, 29'd0} : {53{1'b1}};
+				end
+				A_ZERO:  begin a_e <= 15'd0;       a_m <= 53'd0; end
+				A_INF0:  begin a_e <= 15'h7FFF;    a_m <= 53'd0; end
+				A_DNAN:  begin a_e <= 15'h7FFF;    a_m <= {53{1'b1}}; end
+				default: begin a_e <= p6_e[14:0];  a_m <= p6_m; end
+			endcase
+			if (at_n) a_m[51] <= 1'b1;
+			if (at_i) a_e <= 15'h7FFF;
+			if (at_z || (r_un2 && p6_m == 53'd0)) a_e <= 15'd0;
+		end
+
+		fst    <= nst;
+		idle_r <= nst == S_IDLE;
+		wb_r   <= nst == S_WB;
+		acc_r  <= nacc;
+	end
+end
+
+/* verilator lint_on BLKSEQ */
+
+//------------------------------------------------------------------------------------------------ simulation only
+
+// synthesis translate_off
+/* verilator lint_off UNUSEDSIGNAL */
+logic        fr_s [0:7];          // the registers, for the benches
+logic [14:0] fr_e [0:7];
+logic [63:0] fr_m [0:7];
+/* verilator lint_on UNUSEDSIGNAL */
+always_ff @(posedge clk)
+	if (!nreset || (ce && fp_reset))
+		for (int k = 0; k < 8; k++) begin fr_s[k] <= 1'b0; fr_e[k] <= 15'h7FFF; fr_m[k] <= 64'hFFFF_FFFF_FFFF_F800; end
+	else if (ce && pend_we) begin
+		fr_s[pend_wa] <= pend_wd[68]; fr_e[pend_wa] <= pend_wd[67:53]; fr_m[pend_wa] <= {pend_wd[52:0], 11'd0};
+	end
+always_ff @(posedge clk) if (nreset && ce) begin
+	if (sel_x && rq && (qs != q_static(opmode, op_class, src_fmt) || aok_x != okv[src_r] || bok_x != okv[dst_r])) begin
+		$display("FAIL: ap68080_fpu: the outside selection disagrees (%b, %b%b)", qs, aok_x, bok_x); $finish;
+	end
+	if (p6_w && (fm_we || wb_we)) begin $display("FAIL: ap68080_fpu: two register writes"); $finish; end
+	if (pbusy && !idle_r) begin $display("FAIL: ap68080_fpu: the state machine runs beside the pipeline"); $finish; end
+end
+// synthesis translate_on
+endmodule
+
+/* verilator lint_off DECLFILENAME */
+// 8 x 69 bits, one write port, two asynchronous read ports (two LUT RAM copies)
+module ap68080_fpu_rf (
+	input  wire         clk, we,
+	input  wire   [2:0] wa, ra, rb,
+	input  wire  [68:0] wd,
+	output wire  [68:0] rda, rdb
+);
+(* ram_style = "distributed" *) logic [68:0] bank_a [0:7];
+(* ram_style = "distributed" *) logic [68:0] bank_b [0:7];
+assign rda = bank_a[ra];
+assign rdb = bank_b[rb];
+always_ff @(posedge clk) if (we) begin bank_a[wa] <= wd; bank_b[wa] <= wd; end
+endmodule
+`default_nettype wire
