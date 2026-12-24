@@ -1,0 +1,43 @@
+# T045 64-byte bursts from the memory controllers
+
+## Goal
+
+Measure, then if worth it build: one request for a whole 64-byte line from SDRAM and DDR3.
+
+## Needs
+
+T042
+
+## Reads
+
+- `doc/MEMORY.md` sections 2, 5
+- superproject `rtl/` SDRAM and DDR3 controllers and their benches (`sim/ddr3_cpu`)
+- `study/model/sweep.py` (miss time is a parameter)
+
+## Files to create or change
+
+- first only a measurement in Result; RTL in the superproject after the main session agrees
+
+## Tests to write first
+
+- the controllers' own benches, unchanged, must pass before and after
+
+## Acceptance
+
+Step 1 (no RTL): miss time today in ns for both memories from simulation, and the model's gain for a 64-byte burst on mpega and Ink. Gate to go on: >= 5 % on one of them.
+
+## If the gate fails
+
+Under 5 %: the task moves to `plan/wont-fix/` with the numbers.
+
+## Plan
+
+(the implementer writes the plan here before starting)
+
+## Progress
+
+(dated lines, only added to)
+
+## Result
+
+(test command, result, commit hash)

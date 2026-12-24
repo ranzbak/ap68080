@@ -1,0 +1,46 @@
+# T019 The 68040 yardstick: sampled cputest corpus and all directed programs
+
+## Goal
+
+Milestone M2 in simulation: with `X080=0`, `FINT_HW=0` the core passes everything the AP68040 passes, MMU aside.
+
+## Needs
+
+T018, T020, T021, T023
+
+## Reads
+
+- `doc/VERIFICATION.md` section 2
+- `tb/corpus_exceptions.txt`, `tb/dropped.txt`
+
+## Files to create or change
+
+- only fixes; `tb/corpus_exceptions.txt` may only shrink
+
+## Tests to write first
+
+- None new. Before the run, apply two planted faults by hand (a store that commits on a flushed path; a stale flag for a Bcc right after a compare) and confirm that the directed set or the corpus fails for each. A suite that passes with a planted fault is not a gate.
+
+## Acceptance
+
+```
+DEFS="+define+X080=0 +define+FINT_HW=0" tb/run_tests.sh                      # ALL PASSED
+DEFS="+define+X080=0 +define+FINT_HW=0" tb/run_cputest.py data040.zip --full --sample 300:24
+```
+Every failing slice is in `tb/corpus_exceptions.txt`. Then, on the VM (hours): the same without `--sample`.
+
+## If the gate fails
+
+A slice outside the list that fails is a defect, not an exception. If one cannot be fixed, it goes to Paul as a named exception (stop condition 3).
+
+## Plan
+
+(the implementer writes the plan here before starting)
+
+## Progress
+
+(dated lines, only added to)
+
+## Result
+
+(test command, result, commit hash)

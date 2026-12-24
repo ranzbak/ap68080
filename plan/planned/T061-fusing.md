@@ -1,0 +1,49 @@
+# T061 Fused pairs
+
+## Goal
+
+The pairs of `doc/ARCHITECTURE.md` section 5 become one micro-operation, with `FUSE=1`.
+
+## Needs
+
+T035
+
+## Reads
+
+- `doc/ARCHITECTURE.md` sections 3, 5, 6
+- `study/model/pipe.py` function `fusable`
+- `doc/VERIFICATION.md` sections 3, 4
+
+## Files to create or change
+
+- `rtl/ap68080_issue.sv`, `ap68080_exec.sv`, `ap68080_commit.sv`
+- `tools/rand/gen.py` (pairs and near-pairs)
+
+## Tests to write first
+
+- Random programs with fusable pairs and with pairs that look fusable (other register, trace bit set, a branch target between them, an interrupt between them) fail first with a deliberately wrong fuse rule, then pass
+- Differential `FUSE=0` against `FUSE=1`: identical commit streams except the `commit_fused` mark
+
+## Acceptance
+
+```
+tb/run_rand.sh 1 200 FUSE=1
+tb/run_tests.sh ; tb/run_bench.sh           # Dhrystone clock count: at least 2 % fewer clocks than FUSE=0
+```
+On the VM: core fit: WNS not more than 0.2 ns below the last recorded fit.
+
+## If the gate fails
+
+If the compare-and-branch pair costs the margin (it needs the flags in the same clock): leave that pair out, keep the others.
+
+## Plan
+
+(the implementer writes the plan here before starting)
+
+## Progress
+
+(dated lines, only added to)
+
+## Result
+
+(test command, result, commit hash)

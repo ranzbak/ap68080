@@ -1,0 +1,49 @@
+# T022 Memory port in the wrapper bench, snoop queue
+
+## Goal
+
+The core works behind the superproject's wrapper port in the superproject's own benches, and chipset writes to chip RAM remove stale instruction lines without the stop-the-CPU behaviour of today.
+
+## Needs
+
+T021
+
+## Reads
+
+- `doc/MEMORY.md` sections 4, 5
+- `doc/INTERFACES.md` section 1
+- Superproject worktree `/home/paul/work/fpga/Xilinx/artix7/MinimigAGA_TC64-080` (branch `openaars-080-114MHz`; work in your own worktree of that branch): `rtl/soc/ap68040_minimig.sv`, `sim/ap040_bridge/` (bench `SNGAP`), `doc/backlog.md` ("CPU stop during chipset writes")
+- `doc/TRAPS.md` B8
+
+## Files to create or change
+
+- `rtl/ap68080_snoop.sv` (16-entry queue, overflow clears the I-cache once)
+- Superproject: `rtl/soc/ap68080_minimig.sv` (from T025; the snoop input connected), `sim/ap080_bridge/` (copy of `sim/ap040_bridge` for the new wrapper)
+
+## Tests to write first
+
+- `sim/ap080_bridge` with `SNGAP`: a steady stream of chipset writes; first with the queue disabled (must show stale code executed or the CPU stopped), then enabled
+- Unit: `tb/unit/tb_snoop.sv`: bursts longer than the queue; after the overflow clear, no stale line
+
+## Acceptance
+
+```
+tb/run_unit.sh snoop
+cd <superproject worktree>/sim/ap080_bridge && make SNGAP=1     # PASS; the log's "cpu stalled clocks" below 1 % of the run
+```
+
+## If the gate fails
+
+If the wrapper needs a signal the core does not have, add it to `doc/INTERFACES.md` section 1 first.
+
+## Plan
+
+(the implementer writes the plan here before starting)
+
+## Progress
+
+(dated lines, only added to)
+
+## Result
+
+(test command, result, commit hash)

@@ -1,0 +1,49 @@
+# T021 Store buffer complete, cache maintenance, self-modifying code
+
+## Goal
+
+CINV and CPUSH in all forms, MOVE16, MOVES, copyback pushes, and the rule that a store into cached code takes effect on the very next instruction.
+
+## Needs
+
+T020
+
+## Reads
+
+- `doc/MEMORY.md` sections 2 to 4
+- `doc/ISA.md` C18
+- `doc/ARCHITECTURE.md` section 3 (flush on a store into the I-cache)
+- `doc/TRAPS.md` B5, B8, S3
+
+## Files to create or change
+
+- `rtl/ap68080_dcache.sv`, `ap68080_fetch.sv` (store address compare against the I-cache tags and against the instructions already in F1..EX), `ap68080_useq.sv`
+
+## Tests to write first
+
+- `tb/asm/t_xinv*.s`, `t_sbuf*.s`, `t_cinv*.s`, `t_move16*.s`, `t_moves*.s` of the import fail first
+- New `tb/asm/t_smc_near.s`: a store that changes the instruction 2, 4, 6 ... 30 bytes ahead, in the same and in the next cache line, with and without a taken branch between; the changed instruction must execute every time
+- Planted fault: the compare against instructions already fetched removed: `t_smc_near` must FAIL
+
+## Acceptance
+
+```
+tb/run_tests.sh $(cat tb/sets/mem.txt)
+tb/run_lock.sh t_smc_near +wait=rand
+```
+
+## If the gate fails
+
+If the compare against the pipeline costs timing: compare line addresses only (26 bits) and flush more often than needed; correctness first, the flush is rare.
+
+## Plan
+
+(the implementer writes the plan here before starting)
+
+## Progress
+
+(dated lines, only added to)
+
+## Result
+
+(test command, result, commit hash)
