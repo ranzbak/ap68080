@@ -1,0 +1,5 @@
+# Extended regular expressions, one per line, with the reason above each. syn/check_log.sh skips the lines they match.
+# The AP68040 units, used unchanged, drop unused bits and registers; the same units run on the board.
+Synth 8-7129\] .* in module ap(68)?040_
+Synth 8-3332\] .* from module ap(68)?040_
+Synth 8-6014\] .*/rtl/(fpu/)?ap(68)?040_

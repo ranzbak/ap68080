@@ -8,3 +8,46 @@ A 68080-compatible CPU core for FPGAs (Artix-7 first, kept vendor-neutral), in t
 - Trial designs and measurements behind the plan: `study/`
 
 Rule: AMMX code written for this core must run unmodified on a real 68080. Differences are fixed here.
+
+## Build and test
+
+Debian or Ubuntu, 64 bit. Commands run from the root of this repository.
+
+```
+sudo apt install git make g++ python3 verilator     # Verilator 5.032 is used here; at least 5.0
+verilator --version
+```
+
+The 68k programs need the assembler `vasm` (Motorola syntax) and, for the C benchmarks only, the compiler `vbcc`.
+vasm from source (http://sun.hasenbraten.de/vasm/):
+
+```
+mkdir -p ~/src ~/bin && cd ~/src
+wget http://sun.hasenbraten.de/vasm/release/vasm.tar.gz && tar xf vasm.tar.gz
+make -C vasm CPU=m68k SYNTAX=mot && cp vasm/vasmm68k_mot ~/bin/
+```
+
+The scripts imported from the AP68040 look in `/opt/amiga-cc/vbcc`; point them at your own copies:
+
+```
+export VASM=$HOME/bin/vasmm68k_mot      # tb/build_asm.sh
+export VBCC=/opt/vbcc                   # tb/build_c.sh, the root of a vbcc installation (bin/vbccm68k, bin/vlink)
+```
+
+Checks:
+
+```
+tb/run_unit.sh selftest                 # one unit bench: tb/unit/tb_selftest.sv, prints PASS selftest
+tb/run_unit.sh selfcpp N=3 +expect=30   # the same with a C++ main, a parameter and a plusarg
+tb/lint.sh                              # verilator -Wall on the tops in syn/tops.txt, prints LINT PASS
+syn/test/check_log_test.sh              # the synthesis log scan
+```
+
+Compile jobs: `VJ=<n>` (default 2).
+
+Fits need Vivado 2023.2 and run on the rented VM only:
+
+```
+syn/ooc.sh <name> <top> <period ns> [NAME=value ...]     # results in build/syn/<name>/
+syn/check_log.sh build/syn/<name>/vivado.log             # exit 1 on the messages of doc/TRAPS.md V1 to V4
+```

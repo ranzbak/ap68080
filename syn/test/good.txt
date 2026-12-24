@@ -1,0 +1,4 @@
+INFO: [Synth 8-6157] synthesizing module 'ap68080_exec' [/x/rtl/ap68080_exec.sv:3]
+WARNING: [Synth 8-7129] Port rq1[pc][9] in module ap68040_useq is either unconnected or has no load
+WARNING: [Synth 8-3332] Sequential element (prod_reg[47]) is unused and will be removed from module ap68040_muldiv.
+WARNING: [Synth 8-6014] Unused sequential element w_reg was removed.  [/x/rtl/ap68040_biu.sv:400]

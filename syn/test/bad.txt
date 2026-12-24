@@ -1,0 +1,10 @@
+WARNING: [Synth 8-3848] Net we in module/entity implicit_net does not have driver. [/x/syn/test/implicit_net.sv:5]
+INFO: [Synth 8-11241] undeclared symbol 'we', assumed default net type 'wire' [/x/syn/test/implicit_net.sv:5]
+WARNING: [Synth 8-3331] design implicit_net has unconnected port d
+WARNING: [Synth 8-7129] Port rq1[pc][9] in module ap68080_issue is either unconnected or has no load
+WARNING: [Synth 8-3332] Sequential element (prod_reg[47]) is unused and will be removed from module ap68080_exec.
+INFO: [Synth 8-3333] propagating constant 0 across sequential element (p2_z_reg)
+WARNING: [Synth 8-6014] Unused sequential element w_reg was removed.  [/x/rtl/ap68080_biu.sv:400]
+WARNING: [Synth 8-327] inferring latch for variable 'x_reg' [/x/rtl/ap68080_exec.sv:10]
+INFO: [Synth 8-223] decloning instance 'dc/g_way[2].ram' (ap68080_sdp__parameterized0) to 'dc/g_way[3].ram'
+WARNING: [Synth 8-7257] Removed RAM (g_way[2].ram/mem_reg) due to inactive write enable.

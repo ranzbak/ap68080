@@ -3,3 +3,8 @@ obj_dir/
 .Xil/
 *.jou
 *.log
+__pycache__/
+obj/
+*.hex
+*.bin
+*.vvp

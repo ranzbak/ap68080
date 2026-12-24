@@ -1,0 +1,5 @@
+`verilator_config
+// Every waiver names a file or a signal and says why.
+// The AP68040 files are used unchanged; their warnings are not ours to fix.
+lint_off -file "*/ap68040_*"
+lint_off -file "*/ap040_*"
