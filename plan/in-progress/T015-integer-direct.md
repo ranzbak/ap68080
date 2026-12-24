@@ -60,7 +60,44 @@ unit. So no instruction class fails by decoding, and the list of work is what sh
 - 2026-12-24: base line in lock step on T014's RTL: no program stops or differs at an instruction of this task. `t_integer` stops at its first bit field,
   `t_stld` (133,614 instructions), `t_loops`, `t_gshare` and `t_early` at a TRAP. The LOCK FAILs are exceptions, self-modifying code, cache modes, 68080
   parts the model does not have, and `t_sbuf` (a load by a mirror address overtakes the store: T021).
+- 2026-12-25: `t_ea.s` (2,204 cases, 128 of them forms of the full extension word) and `t_ea_line.s` run: the core, the model and the AP68040 end
+  with the same checksum at the first complete run, and every commit agrees. Corpus with `--noexc`: no slice has failed so far. So no RTL change.
+- 2026-12-25: planted faults, each alone in a copy of the RTL:
+
+| Fault | Where | Found by |
+|---|---|---|
+| Scale 8 taken for 4 | agen | t_ea |
+| Second line of a crossing store with the first line's way | dcache | t_ea_line (t_ea passes) |
+| Second line of a crossing load: only two bytes noted | dcache | t_ea, t_ea_line |
+| No crossing at a 4 KB boundary, only at other lines | dcache | t_ea, t_ea_line |
+| A load forwarded from a store in EX that has only a part of it | dcache | not by the first t_ea_line; with its LATER cases it is |
+| -(A7).B moves by one | issue | t_ea, t_ea_line |
+| Length of a long instruction read before its second row is there | fetch | t_ea, t_ea_line |
+| Full extension word of the second address not counted | fetch | t_ea, t_ea_line |
+| A branch predicted taken and not taken goes on one word early | agen | t_btb, t_ea (program stops) |
+| ADDX does not keep Z | alu | corpus --noexc, Basic ADDX.L 0001: flags |
+| Word store at an odd address: wrong byte | dcache | corpus --noexc, Basic MOVE.W 0008: memory |
+| DBcc's target one long word off | issue | corpus --noexc, Basic DBcc.W 0002: end PC, registers (slice 0001 is DBT, which never branches) |
+
+- 2026-12-25, beside the acceptance: 74 random programs of `tools/dualrand/gen.py` (60,000 instructions each, the four port modes in turn) in lock
+  step: all LOCK PASS. The kept programs in lock step before and after the bench change: `audit_fpu_ea`, `audit_negx_0`, `audit_roxl_0`, `audit_push_0`,
+  `audit_push_frame` and `bench_loop` pass now (they STOP after success); `t_fpexc` shows its missing exception one commit further on (T017).
 
 ## Result
 
-(test command, result, commit hash)
+(2026-12-25, in simulation; no RTL change, so no path is longer and there is nothing to measure in Vivado)
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh $(cat tb/sets/int_direct.txt)` | ALL PASSED: 7 programs, 4 port modes |
+| `tb/run_lock.sh`, each of the 7 | LOCK PASS; `t_ea` 380,167 instructions, `t_ea_line` 765,989 |
+| `tb/cov_check.py $(cat tb/sets/int_direct.txt)` | 162 of 162 points hit |
+| `tb/build_decode.sh` | DECODE PASS (`tools/isa.py` changed) |
+| @CORPUS@ |
+
+Differences to the text above:
+- The corpus ran as `--noexc` on the extracted data040 with `DEFS="+define+X080=0 +define+FINT_HW=0"` (VERIFICATION.md section 2): without exceptions the bench cannot enter or end a
+  round. Not checked by it: SR's high byte, frames, traces, odd addresses, interrupts. T017 runs the same names without `--noexc`.
+- `tb/sets/int_direct.txt` has the programs that end by themselves with these instructions (and MOVEC to CACR, CINV, CPUSH). `t_stld`, `t_loops`,
+  `t_gshare` and `t_early` agree at every commit up to their TRAP and belong in T017's set.
+- A program that reports success and then STOPs passes: the bench waits until a halted core's stores are out. The STOP itself is T017's.
