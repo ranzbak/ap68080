@@ -381,7 +381,7 @@ void Ref::fp_general() {
 	int type = op >> 6 & 7;
 	if (type == 4) { fsave(); return; }
 	if (type == 5) { frestore(); return; }
-	if (type > 5) fline();
+	if (type > 5 || (type == 0 && (op & 0x3F) > 0x3C)) fline();
 	// a bus error in the middle: as if the instruction had not begun
 	FpReg fp0[8];
 	std::copy_n(fp, 8, fp0);
@@ -425,7 +425,7 @@ void Ref::fp_command() {
 	int n = size[fmt];
 	// not a place for this operand: a data register for more than a long word, an address register, an unknown mode
 	bool bad = cls == 2 && !constant && (m == 1 || (m == 0 && n > 4) || (m == 7 && ry > 4));
-	if (bad && !soft) fline();
+	if (bad && (!soft || (fmt == 3 && !m))) { fpiar = ipc; fline(); }                 // (cputest corpus, FILLG and FPACK)
 	fp_pending();
 	fp_used = true;
 	FpReg src, dst = fp[dn];
@@ -461,15 +461,15 @@ void Ref::fp_command() {
 void Ref::fp_store(u16 x) {
 	static const int size[8] = {4, 4, 12, 12, 2, 8, 1, 12};
 	int fmt = x >> 10 & 7, n = size[fmt], m = op >> 3 & 7, ry = op & 7;
-	if (m == 1 || (m == 0 && n > 4) || (m == 7 && ry > 1)) fline();
+	bool pack = fmt == 3 || fmt == 7, reg = pack && !m;      // packed to a register: the data type comes first (corpus)
+	if (!reg && (m == 1 || (m == 0 && n > 4) || (m == 7 && ry > 1))) fline();
 	fp_pending();
 	fp_used = true;
 	FpReg v = fp[x >> 7 & 7];
 	int tag = tag_of(v);
-	Ea e = ea(n, 0x1FD);
+	Ea e = reg ? Ea{Ea::Reg, ry, 0, 0} : ea(n, 0x1FD);
 	u32 addr = e.k == Ea::Mem ? e.a : 0;
 	fpiar = ipc;
-	bool pack = fmt == 3 || fmt == 7;
 	if (pack || tag == DENORM) fp_datatype(x, v, tag, v, tag, pack ? E1 | TB : TB, addr);
 	fpsr &= ~0xFF00u;
 	ff = {};
@@ -521,6 +521,7 @@ void Ref::fp_store(u16 x) {
 }
 
 // FMOVE and FMOVEM of FPCR, FPSR, FPIAR.  No register selected means FPIAR (t_fpu).
+// Only a store to memory is a T0 trace point, here and in FMOVEM of FP registers (cputest corpus).
 void Ref::fp_ctrl(u16 x) {
 	int list = x >> 10 & 7, m = op >> 3 & 7, ry = op & 7;
 	bool out = x & 0x2000;
@@ -541,7 +542,7 @@ void Ref::fp_ctrl(u16 x) {
 		a += 4;
 	}
 	if (!out) for (int i = 0; i < 3; i++) if (list & 4 >> i) *reg[i] = v[i] & keep[i];
-	flow = true;
+	flow = out && m > 1;
 }
 
 void Ref::fp_movem(u16 x) {
@@ -555,7 +556,7 @@ void Ref::fp_movem(u16 x) {
 	int list = (dyn ? r[x >> 4 & 7] : x) & 0xFF, n = __builtin_popcount(list);
 	bool down = m == 4;
 	u32 a = down || m == 3 ? r[8 + ry] : ea(12, 0x7E4).a;
-	flow = true;
+	flow = out;
 	if (!out) {
 		FpReg v[8];
 		for (int i = 0; i < 8; i++) if (list & 0x80 >> i) {
@@ -613,26 +614,23 @@ bool Ref::fp_cond(int p) {
 	return t;
 }
 
+// (a conditional leaves the FPU in the null state: MC68040UM 9.8, t_ec040 113)
 void Ref::fp_cond_insn() {
 	int type = op >> 6 & 7, m = op >> 3 & 7, ry = op & 7;
 	if (type >= 2) {                                          // FBcc
-		if (op & 0x20) fline();
 		u32 b = pc, d = type == 3 ? fetch32() : u32(int16_t(fetch()));
 		fp_pending();
-		fp_used = true;
 		if ((b + d) & 1) throw Trap{3, 2, ipc, (b + d) & ~1u};
-		if (fp_cond(op & 0x3F)) jump(b + d, ipc);
+		if (fp_cond(op & 0x1F)) jump(b + d, ipc);
 		return;
 	}
 	int k = m < 7 ? m : 7 + ry;
 	bool trap = m == 7 && ry >= 2 && ry <= 4;
 	if (!trap && m != 1 && k > 8) fline();
 	u16 p = fetch();
-	if (p & 0x20) fline();
 	if (trap) { if (ry == 2) fetch(); else if (ry == 3) fetch32(); }
 	u32 b = pc, d = m == 1 ? u32(int16_t(fetch())) : 0;
 	fp_pending();
-	fp_used = true;
 	if (m == 1) {                                             // FDBcc
 		flow = true;
 		if ((b + d) & 1) throw Trap{3, 2, ipc, (b + d) & ~1u};

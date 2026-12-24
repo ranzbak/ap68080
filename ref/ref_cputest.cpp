@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // The WinUAE cputest corpus on the reference model alone: takes the place of the simulator in tb/run_cputest.py
-// (CPUTEST_SIM, see ref/run_cputest.sh), with the plusargs, the records and the checks of tb/tb_cputest.sv.
+// (CPUTEST_SIM=$PWD/build/ref/ref_cputest), with the plusargs, the records and the checks of tb/tb_cputest.sv.
 // The monitor program is not needed: the round's registers go straight into the model.
 #include "ap68080_ref.h"
 #include <algorithm>
@@ -175,7 +175,7 @@ int main(int argc, char **argv) {
 			if (jr == trace_round) printf("%08x %04x vec=%d sr=%04x a7=%08x -> %08x\n", s.pc, s.opw, s.vec, cpu->sr, cpu->r[15], cpu->pc);
 			if (t == 0) for (int i = 0; i < 8; i++) wr8(frm + i, save[i]);
 			if (bus.ack) cpu->set_ipl(0);
-			if (!s.insn || s.pc - STUBS >= 0x1000) continue;
+			if (!s.insn || s.pc - STUBS >= 0x1000 || (s.pc & 15)) continue;     // a stub's NOP: a handler entered
 			vec = (s.pc - STUBS) >> 4;
 			if (vec != 9) { done = true; break; }
 			u32 sp = cpu->r[15], at = rdn(sp + 2, 4);

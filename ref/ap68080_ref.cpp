@@ -84,7 +84,7 @@ void Ref::raise(int vec, int fmt, u32 fpc, u32 addr, const Fault *f) {
 		new_vec = vec;
 		if (h & 1) {
 			if (vec == 2 || vec == 3) throw Halt{};
-			raise(3, 2, vbr + 4 * vec, h & ~1u);
+			raise(3, 2, 4 * vec, h & ~1u);           // PC: the vector offset (cputest corpus, ODD groups)
 			return;
 		}
 		pc = h;
@@ -122,7 +122,7 @@ void Ref::interrupt(int level) {
 		sr = (sr & ~0x700) | level << 8;
 		u32 h = load({vbr + 4 * vec, 4, 5, true, false, true, 0});
 		new_vec = vec;
-		if (h & 1) raise(3, 2, vbr + 4 * vec, h & ~1u);
+		if (h & 1) raise(3, 2, 4 * vec, h & ~1u);
 		else pc = h;
 	} catch (const Fault &g) { raise(2, 7, at, 0, &g); }
 	// a trace pending at the same boundary comes next, before the handler's first instruction (t_exceptions 142)
@@ -367,10 +367,10 @@ void Ref::move16(u32 from, u32 to) {
 
 // CINV and CPUSH (UM 4.7): line, 4 KB page (doc/ISA.md section 4), all
 void Ref::cache_op() {
-	super();
 	int scope = op >> 3 & 3, which = op >> 6 & 3;
 	bool pushes = op & 0x20;
 	if (!scope) fline();
+	super();
 	flow = true;
 	u32 a = r[8 + (op & 7)];
 	auto match = [&](const Line &x) {
@@ -718,15 +718,17 @@ void Ref::op4() {
 		Ea e = ea(n, DATA);
 		u32 hi = sext(get(e, n), n), v = sext(r[op >> 9 & 7], n);
 		bool low = int(v) < 0, high = int(v) > int(hi);
-		// N, Z, V are undefined by the PRM; the values are the 68040's as the corpus has them
-		flags(N | Z | V | C, (low ? N : 0) | (v ? 0 : Z));
+		// undefined in the PRM except N; from the cputest corpus: Z and V stay, C is the unsigned comparison
+		flags(N | C, (low ? N : 0) | (v > hi ? C : 0));
 		if (low || high) throw Trap{6, 2, pc, ipc};
 		return;
 	}
 	if ((op & 0xC0) == 0xC0) switch (kind) {
 	case 0x0: {                                      // MOVE from SR
-		Ea e = ea(2, DATA_ALT);                      // (decoded before the privilege check: t_exceptions 127)
+		int m = op >> 3 & 7, k = m < 7 ? m : 7 + reg;
+		if (k > 11 || !(DATA_ALT >> k & 1)) illegal();         // (before the privilege check: t_exceptions 127)
 		super();
+		Ea e = ea(2, DATA_ALT);
 		put(e, 2, sr);
 		return;
 	}
@@ -803,7 +805,7 @@ void Ref::op4() {
 		return;
 	}
 	case 0x0C: super(); sp[0] = r[8 + reg]; flow = true; return;
-	case 0x0D: super(); r[8 + reg] = sp[0]; flow = true; return;
+	case 0x0D: super(); r[8 + reg] = sp[0]; return;            // (no T0 trace: cputest corpus)
 	case 0x0E: break;
 	case 0x0F:
 		if (reg == 2 || reg == 3) { super(); movec(reg == 3); return; }
@@ -812,7 +814,8 @@ void Ref::op4() {
 		if (!(op & 0x80)) illegal();
 		bool jsr = !(op & 0x40);
 		u32 a = ea(4, CTRL).a;
-		if (!jsr) { jump(a, ipc + 2); return; }
+				// the frame's PC is 2 on, with an index register 6 on (cputest corpus, AE group)
+		if (!jsr) { jump(a, ipc + ((op & 0x38) == 0x30 || (op & 0x3F) == 0x3B ? 6 : 2)); return; }
 		if (a & 1) throw Trap{3, 2, a, a & ~1u};
 		pushl(pc);
 		jump(a, a);
@@ -954,8 +957,8 @@ void Ref::mul_div_l() {
 	if (!(op & 0x40)) {
 		u64 p = sgn ? u64(int64_t(int(r[dq])) * int(s)) : u64(r[dq]) * s;
 		if (wide) {
-			r[dq] = u32(p);
 			r[dr] = p >> 32;
+			r[dq] = u32(p);                          // (one register for both: the low half stays, t_integer 171)
 			flags(N | Z | V | C, (p >> 63 ? N : 0) | (p ? 0 : Z));
 		} else {
 			bool o = sgn ? int64_t(p) != int(p) : p >> 32 != 0;
@@ -1256,7 +1259,7 @@ void Ref::opf() {
 	if (id == 1) { fp_general(); return; }
 	if (id == 2) {
 		if (!(op & 0x100)) { cache_op(); return; }
-		if (t == 4) { super(); flow = true; return; }                        // PFLUSH: nothing to flush
+		if (t == 4 && !(op & 0x20)) { super(); flow = true; return; }        // PFLUSH: nothing to flush
 		if (t == 5 && !(op & 0x10) && (op & 0x18) == 0x08) { super(); flow = true; return; }   // PTEST
 		fline();
 	}
