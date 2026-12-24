@@ -34,6 +34,11 @@ The FPSP to run is the one in the 68040.library Paul uses. The main session supp
 
 The functions that fail are listed for Paul with the errors. Then I201 (the functions inside the core, as Apollo did) becomes a planned task for those.
 
+## Notes from other tasks
+
+From T013:
+- The model has a precision parameter (64 or 53 bits) and runs FPU programs without a simulator: `ref/run_ref.sh`.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

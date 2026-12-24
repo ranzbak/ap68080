@@ -46,6 +46,10 @@ If the microcode ROM address path sets the clock: the entry address is registere
 From T003:
 - Reads of the MMU registers in user mode depend on `X080` (ISA.md section 4 and C10). PFLUSH and PTEST take no exception in supervisor mode, vector 8 in user mode.
 
+From T013:
+- Lock step: `tb/run_lock.sh` (VERIFICATION.md 3a, 3b). Without the commit port field `last`, an instruction of several micro-operations that jumps to itself can give a false LOCK FAIL. Whoever adds a field connects it in `tb/lock_tap.sv`.
+- `t_sbuf`: a read of $7030 overtakes a buffered store to its mirror $01007030 in the bench memory. Decide with T021 whether that is allowed.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

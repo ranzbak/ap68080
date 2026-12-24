@@ -44,6 +44,11 @@ The open item of the project notes (interrupt taken late, `irq-boundary fuzz see
 From T003:
 - MOVEC reads in user mode depend on `X080`; writes always take vector 8. PFLUSH and PTEST still take the T0 trace. CINV/CPUSH with scope 00 takes vector 11.
 
+From T013:
+- The commit port needs the full SR (then `SR_MASK` = FFFF) and `exc`/`vec`.
+- `t_exceptions` 142/143 want the interrupt before the trace, UM 8.2.6 says the reverse: settle this with the manual and the corpus before the RTL; do not just follow the test.
+- The odd-vector address error frame: the corpus only used VBR = 0.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

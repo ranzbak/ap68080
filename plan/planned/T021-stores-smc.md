@@ -41,6 +41,10 @@ If the compare against the pipeline costs timing: compare line addresses only (2
 From T003:
 - Dirty bits are per 16 bytes; CINVL writes the dirty neighbours of the block it drops (MEMORY.md section 2). `t_ec040` tests 415-417. Planted fault: CINVL drops the whole line: must FAIL. Also test that a push does not write clean blocks.
 
+From T013:
+- MEMORY.md section 4 says both caches are empty after reset; `t_halt` test 5 and the UM say a 68040's data cache survives a reset. Decide which reset (pin, RESET instruction) clears what; no dirty line may be lost on a keyboard reset.
+- See T014: a load that overtakes a store to a mirror of the same memory.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
