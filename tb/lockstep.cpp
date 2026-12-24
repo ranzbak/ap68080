@@ -1,0 +1,335 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Lock step (doc/VERIFICATION.md section 3): every instruction the core commits is executed by the reference model
+// (ref/) too, and registers, SR, PC, stores, FP registers and exceptions are compared.  The first difference ends the
+// run.  Sources of commits:
+//   - the core, through tb/lock_tap.sv, which calls lock_* below from tb_ap68080.sv;
+//   - LOCK_SELF: a second instance of the model (tb/run_lock.sh +self), to test the comparison itself.
+// +corrupt=reg|sr|pc|stdata|staddr|fp flips one bit in what the source reported, at the first commit that has such a
+// value from commit +corrupt_at=<n> on (default 100): the run must end in LOCK FAIL there.
+#include "../ref/ref_bench.h"
+#include <algorithm>
+#include <cstdarg>
+#include <map>
+#ifndef LOCK_SELF
+#include "svdpi.h"
+#endif
+
+namespace ap68080 {
+// One commit: commit_t of ap68080_pkg.sv, sizes in bytes.  An instruction may have several.
+struct Commit {
+	u32  pc = 0;
+	u16  opw = 0, sr = 0;
+	bool reg_we = false, upd_we = false, store = false, exc = false, fp_we = false;
+	int  rnum = 0, upd_reg = 0, st_size = 0, vec = 0, fp_reg = 0;
+	u64  val = 0, st_data = 0;
+	u32  upd_val = 0, st_addr = 0;
+	FpReg fp;
+	int  last = -1;                 // 1: ends its instruction, 0: does not, -1: the source does not say
+};
+
+// The memory of tb_ap68080.sv for the model.  What the bench's registers answer comes from the core's bus.
+struct LockMem : Bus {
+	std::vector<u8> m = std::vector<u8>(1 << 20);
+	Ref *cpu = nullptr;
+	u32 pk_data = 0;
+	int pk_n = 1;
+	bool pk_snoop = false;
+
+	static bool map(u32 a, u32 &p) { p = a & 0xFFFFF; return a < 1 << 20 || a >> 16 == 0x100; }
+	bool read(u32 a, int n, int, u32 &d) override {
+		u32 p;
+		if (!map(a, p)) return false;
+		d = 0;
+		for (int i = 0; i < n; i++) d = d << 8 | m[p + i];
+		return true;
+	}
+	bool write(u32 a, int n, int, u32 d) override {
+		u32 p;
+		if (!map(a, p)) return false;
+		for (int i = 0; i < n; i++) m[p + i] = d >> 8 * (n - 1 - i);
+		// the bench's writes into the memory behind the core (shortcut: at once; $F2FC's delay is ignored)
+		u16 v = n == 4 ? d >> 16 : d;
+		switch (a & 0xFFFE) {
+		case 0xF130: m[0x3500] = v >> 8; m[0x3501] = v; m[0x3502] = m[0x3503] = 0; break;
+		case 0xF2F4: pk_data = d; break;
+		case 0xF2FC: pk_n = v & 8 ? 64 : v & 4 ? 4 : 1; pk_snoop = v & 2; break;
+		case 0xF2F0:
+			for (int k = 0; k < pk_n; k++, d += 16) {
+				for (int i = 0; i < 4; i++) m[(d & 0xFFFFC) + i] = pk_data >> (24 - 8 * i);
+				if (pk_snoop) cpu->snoop(d);
+			}
+			break;
+		}
+		return true;
+	}
+};
+
+class Lock {
+public:
+	Lock(Config c, u16 sr_mask_) : cpu(mem, c), sr_mask(sr_mask_) { mem.cpu = &cpu; }
+	LockMem mem;
+	Ref  cpu;
+	std::string corrupt;            // +corrupt=
+	u64  corrupt_at = 100, commits = 0, insns = 0;
+	bool failed = false, corrupted = false;
+	std::vector<std::pair<u32, bool>> berrs;   // where the core got bus errors since the last access error
+
+	bool load(const char *hex) {
+		FILE *f = fopen(hex, "r");
+		if (!f) return false;
+		unsigned w;
+		for (u32 a = 0; a + 1 < mem.m.size() && fscanf(f, "%x", &w) == 1; a += 2) { mem.m[a] = w >> 8; mem.m[a + 1] = w; }
+		fclose(f);
+		return true;
+	}
+	void reset() {
+		open = false;
+		boot = true;
+		cpu.reset();
+		sync();
+	}
+	// The core's bus read a long word, or got a bus error.  A register of the bench ($F100 to $F2FF) reads the same in
+	// the model from now on (shortcut: two reads of one counting register in flight at once would need a queue).
+	void bus(u32 a, u32 d, bool rd, bool err) {
+		u32 p;
+		if (err) berrs.push_back({a, !rd});
+		else if (LockMem::map(a & ~3u, p) && p % 0x10000 >= 0xF100 && p % 0x10000 < 0xF300)
+			for (int i = 0; i < 4; i++) mem.m[p + i] = d >> (24 - 8 * i);
+	}
+	// false: a difference, the run is over
+	bool commit(Commit c) {
+		if (failed) return false;
+		// without `last`: an instruction is over when a commit of another address follows, or when it jumps to itself
+		if (open && cur.last == -1 && (c.pc != cur.pc || self)) if (!check()) return false;
+		commits++;
+		boot &= c.pc == 0;
+		if (boot) {                     // the reset routine: its register writes are compared with the first instruction
+			if (c.reg_we) put(c.rnum, u32(c.val));
+			return true;
+		}
+		spoil(c);
+		if (!open) {
+			stores.clear();
+			open = true;
+			self = false;
+			exc = false;
+			fps.clear();
+			cur = c;
+			first_commit = commits;
+			// a branch to itself: every commit is an instruction
+			self = (c.opw >> 8 == 0x60 && (c.opw & 0xFF) == 0xFE) || ((c.opw & 0xF0F8) == 0x50C8 && dbf_self(c.pc));
+		}
+		else if (c.pc != cur.pc) bad("  %-14s %18x inside this instruction\n", "pc", c.pc);
+		cur.sr = c.sr;
+		cur.last = c.last;
+		if (c.upd_we) put(c.upd_reg, c.upd_val);
+		if (c.reg_we) put(c.rnum, u32(c.val));
+		if (c.store) for (int i = 0; i < c.st_size; i++) stores[c.st_addr + i] = c.st_data >> 8 * (c.st_size - 1 - i);
+		if (c.fp_we) fps.push_back({c.fp_reg, c.fp});
+		if (c.exc) { exc = true; cur.vec = c.vec; }
+		return c.last == 1 ? check() : true;
+	}
+	bool end() {
+		if (open && cur.last == -1) check();
+		if (!failed && !corrupt.empty() && !corrupted) { printf("LOCK FAIL: nothing to corrupt from commit %llu on\n", (unsigned long long)corrupt_at); failed = true; }
+		if (!failed && !insns) { puts("LOCK FAIL: no commit seen"); failed = true; }
+		if (!failed) printf("LOCK PASS %llu instructions, %llu commits\n", (unsigned long long)insns, (unsigned long long)commits);
+		return !failed;
+	}
+	void sync() { for (int i = 0; i < 18; i++) shadow[i] = model(i); }
+
+private:
+	u16  sr_mask;
+	u32  shadow[18] = {};           // the core's registers: D0-D7, A0-A6, USP, ISP, MSP (numbers of ap68040_pkg.sv)
+	Commit cur;
+	bool open = false, self = false, exc = false, boot = true;
+	u64  first_commit = 0;
+	std::map<u32, u8> stores;
+	std::vector<Step::FpWrite> fps;
+
+	u32 model(int i) const { return i < 15 ? cpu.r[i] : i == 15 ? cpu.usp() : i == 16 ? cpu.isp() : cpu.msp(); }
+	void put(int n, u32 v) { if (n < 18) shadow[n] = v; }          // 18 to 31: the microcode's temporaries; 32 on: T033
+	bool dbf_self(u32 pc) const { u32 p; return LockMem::map(pc + 2, p) && mem.m[p] == 0xFF && mem.m[p + 1] == 0xFE; }
+
+	bool spoil_now(const char *what) const { return corrupt == what && !corrupted && commits >= corrupt_at; }
+	void spoiled() {
+		corrupted = true;
+		printf("corrupt: %s at commit %llu\n", corrupt.c_str(), (unsigned long long)commits);
+	}
+	void spoil(Commit &c) {
+		if (spoil_now("reg") && c.reg_we && c.rnum < 18) c.val ^= 1 << 7;
+		else if (spoil_now("pc")) c.pc ^= 2;
+		else if (spoil_now("stdata") && c.store) c.st_data ^= 1;
+		else if (spoil_now("staddr") && c.store) c.st_addr ^= 4;
+		else if (spoil_now("fp") && c.fp_we) c.fp.m ^= 1 << 11;
+		else return;
+		spoiled();
+	}
+
+	void bad(const char *fmt, ...) {
+		if (!failed) {
+			printf("LOCK FAIL at commit %llu (instruction %llu), pc %08x, operation word %04x\n",
+			       (unsigned long long)first_commit, (unsigned long long)insns, cur.pc, cur.opw);
+			printf("  %-14s %18s %18s\n", "", "core", "model");
+		}
+		failed = true;
+		va_list ap;
+		va_start(ap, fmt);
+		vprintf(fmt, ap);
+		va_end(ap);
+	}
+
+	bool check() {
+		open = false;
+		insns++;
+		if (spoil_now("sr")) { cur.sr ^= 0x10; spoiled(); }     // here: only the last commit's SR counts
+		if (exc && cur.vec == 2) {
+			for (auto [a, wr] : berrs) cpu.inject_berr(a, wr);
+			berrs.clear();
+		}
+		if (exc && cur.vec > 24 && cur.vec < 32 && !cpu.inject_irq(cur.vec - 24))
+			bad("  interrupt      level %d: not allowed here, the model's SR is %04x\n", cur.vec - 24, cpu.sr);
+		const Step &s = cpu.step();
+		if (cur.pc != s.pc) bad("  %-14s %18x %18x\n", "pc", cur.pc, s.pc);
+		else if (s.insn && cur.opw != s.opw && s.vec < 0) bad("  %-14s %18x %18x\n", "operation word", cur.opw, s.opw);
+		if ((exc ? cur.vec : -1) != s.vec) bad("  %-14s %18d %18d\n", "exception", exc ? cur.vec : -1, s.vec);
+		if ((cur.sr ^ cpu.sr) & sr_mask) bad("  %-14s %18x %18x\n", "sr", cur.sr & sr_mask, cpu.sr & sr_mask);
+		for (int i = 0; i < 18; i++) if (shadow[i] != model(i)) {
+			static const char *const n[18] = {"d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "usp", "isp", "msp"};
+			bad("  %-14s %18x %18x\n", n[i], shadow[i], model(i));
+		}
+		// stores as bytes: the core may split and order them as it likes inside an instruction
+		std::map<u32, std::pair<u8, bool>> want;
+		for (auto &w : s.stores) for (int i = 0; i < w.size; i++) {
+			if (w.optional && !stores.count(w.addr + i)) continue;
+			want[w.addr + i] = {u8(w.data >> 8 * (w.size - 1 - i)), w.undefined};
+		}
+		for (auto &[a, v] : stores) {
+			auto it = want.find(a);
+			if (it == want.end()) bad("  store %08x %18x %18s\n", a, v, "none");
+			else if (!it->second.second && it->second.first != v) bad("  store %08x %18x %18x\n", a, v, it->second.first);
+			else if (it->second.second) { u32 p; if (LockMem::map(a, p)) mem.m[p] = v; }     // undefined: the core's value counts
+		}
+		for (auto &[a, v] : want) if (!stores.count(a) && !v.second) bad("  store %08x %18s %18x\n", a, "none", v.first);
+		if (fp_seen |= !fps.empty()) {
+			for (size_t i = 0; i < std::max(fps.size(), s.fps.size()); i++) {
+				if (i < fps.size() && i < s.fps.size() && fps[i].reg == s.fps[i].reg && fps[i].val == s.fps[i].val) continue;
+				auto show = [&](const std::vector<Step::FpWrite> &v) {
+					char b[40] = "none";
+					if (i < v.size()) snprintf(b, sizeof b, "fp%d %04x.%016llx", v[i].reg, v[i].val.se, (unsigned long long)v[i].val.m);
+					return std::string(b);
+				};
+				bad("  FP register    core %s, model %s\n", show(fps).c_str(), show(s.fps).c_str());
+			}
+		}
+		return !failed;
+	}
+	bool fp_seen = false;           // the source reports FP register writes
+};
+}  // namespace ap68080
+
+using namespace ap68080;
+
+#ifdef LOCK_SELF
+//------------------------------------------------------------------------------------------ the model against itself
+struct Source : Bench {                 // tb_ap68080.sv with the model as the core
+	using Bench::Bench;
+	Lock *lock = nullptr;
+	bool read(u32 a, int n, int fc, u32 &d) override {
+		u32 w = getl(a & 0xFFFFC);
+		bool ok = Bench::read(a, n, fc, d);
+		if (!ok || (fc != 2 && fc != 6)) lock->bus(a, w, true, !ok);
+		return ok;
+	}
+	bool write(u32 a, int n, int fc, u32 d) override {
+		bool ok = Bench::write(a, n, fc, d);
+		if (!ok) lock->bus(a, 0, false, true);
+		return ok;
+	}
+};
+
+int main(int argc, char **argv) {
+	std::string corrupt, image;
+	u64 at = 100;
+	Config c{.fp_bits = 64, .fint_hw = false, .x080 = true};        // what the imported programs expect
+	for (int i = 1; i < argc; i++) {
+		if (!strncmp(argv[i], "+corrupt=", 9)) corrupt = argv[i] + 9;
+		else if (!strncmp(argv[i], "+corrupt_at=", 12)) at = strtoull(argv[i] + 12, nullptr, 0);
+		else if (!strncmp(argv[i], "+prog=", 6)) image = argv[i] + 6;
+		else if (!strncmp(argv[i], "+fp_bits=", 9)) c.fp_bits = atoi(argv[i] + 9);
+	}
+	static Source src(c);
+	static Lock lock(c, 0xFFFF);
+	src.lock = &lock;
+	lock.corrupt = corrupt;
+	lock.corrupt_at = at;
+	if (!src.load(image.c_str()) || !lock.load(image.c_str())) { puts("LOCK FAIL: no image"); return 1; }
+	bool go = true;
+	src.on_reset = [&] { lock.reset(); };
+	src.reset();
+	src.on_step = [&](const Step &s) {
+		if (!s.insn && s.vec < 0) return;                       // stopped
+		Commit k;
+		k.pc = s.pc;
+		k.opw = s.opw;
+		k.last = 0;
+		for (auto &w : s.stores) {
+			if (w.optional) continue;
+			k.store = true, k.st_addr = w.addr, k.st_size = w.size, k.st_data = w.data;
+			go &= lock.commit(k);
+		}
+		k.store = false;
+		for (auto &w : s.fps) {
+			k.fp_we = true, k.fp_reg = w.reg, k.fp = w.val;
+			go &= lock.commit(k);
+		}
+		k.fp_we = false;
+		static u32 old[18];
+		u32 now[18];
+		std::copy_n(src.cpu.r, 15, now);
+		now[15] = src.cpu.usp(), now[16] = src.cpu.isp(), now[17] = src.cpu.msp();
+		for (int i = 0; i < 18; i++) if (now[i] != old[i]) {
+			k.reg_we = true, k.rnum = i, k.val = old[i] = now[i];
+			go &= lock.commit(k);
+		}
+		k.reg_we = false;
+		k.exc = s.vec >= 0;
+		k.vec = s.vec;
+		k.sr = src.cpu.sr;
+		k.last = 1;
+		go &= lock.commit(k);
+	};
+	while (go && src.steps < 20000000 && src.step()) ;
+	if (!lock.failed) printf("%s %s\n", src.result == 1 && !src.errors ? "PASS" : "FAIL", image.c_str());
+	return lock.end() && src.result == 1 ? 0 : 1;
+}
+#else
+//------------------------------------------------------------------------------------------ the core: tb/lock_tap.sv
+static Lock *lock;
+extern "C" {
+void lock_init(const char *image, const char *corrupt, int corrupt_at, int sr_mask) {
+	Config c;
+	c.x080 = true;
+	lock = new Lock(c, u16(sr_mask));
+	lock->corrupt = corrupt;
+	lock->corrupt_at = corrupt_at;
+	if (!lock->load(image)) { puts("LOCK FAIL: no image"); lock->failed = true; }
+}
+void lock_reset() { lock->reset(); }
+void lock_bus(int a, int d, svBit rd, svBit err) { lock->bus(a, d, rd, err); }
+void lock_end() { lock->end(); }
+svBit lock_commit(int pc, int opw, int sr, svBit last_v, svBit last,
+                  svBit reg_we, int rnum, long long val, svBit upd_we, int upd_reg, int upd_val,
+                  svBit store, int st_addr, int st_size, long long st_data,
+                  svBit fp_we, int fp_reg, int fp_se, long long fp_m, svBit exc, int vec) {
+	Commit k;
+	k.pc = pc, k.opw = opw, k.sr = sr, k.last = last_v ? last : -1;
+	k.reg_we = reg_we, k.rnum = rnum, k.val = val;
+	k.upd_we = upd_we, k.upd_reg = upd_reg, k.upd_val = upd_val;
+	k.store = store, k.st_addr = st_addr, k.st_size = 1 << st_size, k.st_data = st_data;
+	k.fp_we = fp_we, k.fp_reg = fp_reg, k.fp = {u16(fp_se), u64(fp_m)};
+	k.exc = exc, k.vec = vec;
+	return lock->commit(k);
+}
+}
+#endif

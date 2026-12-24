@@ -26,6 +26,7 @@ struct Bus {
 struct Config {
 	int  fp_bits = 53;      // mantissa bits of the FPU: 53 (the core, decision D6) or 64 (a 68040, the imported programs)
 	bool fint_hw = true;    // FINT and FINTRZ in hardware (doc/ISA.md section 5)
+	bool x080 = false;      // 68080 instructions: PADDB on data registers for t_skel, the rest is T033
 };
 
 struct FpReg {
@@ -45,7 +46,7 @@ struct Step {
 	struct FpWrite { int reg; FpReg val; };
 	u32  pc  = 0;           // of the instruction; for a trace or an interrupt the stacked one
 	u16  opw = 0;
-	int  vec = -1;          // the last exception processed in this step
+	int  vec = -1;          // the last exception processed in this step; 2 when it ends halted (double bus fault)
 	bool insn = false;      // an instruction was started (not: a trace, an interrupt, stopped, halted)
 	std::vector<Store>   stores;
 	std::vector<FpWrite> fps;
@@ -61,8 +62,8 @@ public:
 	void set_ipl(int level);
 	// Lock-step: the next step processes an interrupt of this level.  false: it may not be taken here.
 	bool inject_irq(int level);
-	// The next access that touches this byte ends in a bus error (once).
-	void inject_berr(u32 addr) { berr_v = true; berr_a = addr; }
+	// In the next step the first read (or write) that touches this byte ends in a bus error.
+	void inject_berr(u32 addr, bool write = false) { berrs.push_back({addr, write}); }
 	// Another master wrote here: the instruction cache drops the line.
 	void snoop(u32 addr);
 
@@ -101,8 +102,9 @@ private:
 	int    ipl = 0, irq_force = 0;
 	bool   nmi = false;
 	int    mask_before = 7; // the interrupt mask at the boundary before
-	bool   berr_v = false;
-	u32    berr_a = 0;
+	struct Berr { u32 a; bool wr; };
+	std::vector<Berr> berrs;
+	bool   berr_hit(u32 a, int n, bool wr);
 
 	// exceptions, thrown
 	struct Trap  { int vec, fmt; u32 pc, addr; };

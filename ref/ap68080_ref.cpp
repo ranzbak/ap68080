@@ -194,7 +194,8 @@ const Step &Ref::step() {
 		} catch (const Trap &t) {
 			raise(t.vec, t.fmt, t.pc, t.addr);
 		}
-	} catch (const Halt &) { halted = true; }
+	} catch (const Halt &) { halted = true; st.vec = 2; }
+	berrs.clear();
 	return st;
 }
 
@@ -204,12 +205,15 @@ Ref::Line *Ref::Cache::find(u32 a) {
 	return nullptr;
 }
 
+bool Ref::berr_hit(u32 a, int n, bool wr) {
+	return std::erase_if(berrs, [&](Berr e) { return e.a - a < u32(n) && e.wr == wr; });
+}
 bool Ref::brd(u32 a, int n, int fc, u32 &d) {
-	if (berr_v && berr_a - a < u32(n)) { berr_v = false; return false; }
+	if (berr_hit(a, n, false)) return false;
 	return bus.read(a, n, fc, d);
 }
 bool Ref::bwr(u32 a, int n, int fc, u32 d) {
-	if (berr_v && berr_a - a < u32(n)) { berr_v = false; return false; }
+	if (berr_hit(a, n, true)) return false;
 	return bus.write(a, n, fc, d);
 }
 
@@ -1278,6 +1282,14 @@ void Ref::opf() {
 		u32 abs = fetch32();
 		move16(op & 8 ? abs : r[ay], op & 8 ? r[ay] : abs);
 		if (!(op & 0x10)) r[ay] += 16;
+		return;
+	}
+	if (cfg.x080 && (op & 0x3FF8) == 0x3E00) {               // PADDB Da,Db,Dd
+		// shortcut: the low halves of data registers only, T033 brings AMMX and the wide registers
+		u16 x = fetch();
+		if ((x & 0x88FF) != 0x10) fline();
+		u32 a = r[op & 7], b = r[x >> 12];
+		r[x >> 8 & 7] = ((a & 0x7F7F7F7F) + (b & 0x7F7F7F7F)) ^ ((a ^ b) & 0x80808080);
 		return;
 	}
 	fline();

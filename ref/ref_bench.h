@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <string>
 
 namespace ap68080 {
@@ -19,6 +20,8 @@ public:
 	bool trace = false;
 	u32  wtea_a = 0x8000;
 	std::string msg;
+	std::function<void()> on_reset;                 // tb/lockstep.cpp
+	std::function<void(const Step &)> on_step;
 
 	bool load(const char *hex) {    // one 16-bit word per line, from address 0 (tb/bin2hex.py)
 		FILE *f = fopen(hex, "r");
@@ -36,6 +39,7 @@ public:
 		fberr = dtea = snoop = four = many = false;
 		pk_dly = pk_wait = pk_cnt = 0;
 		cpu.set_ipl(0);
+		if (on_reset) on_reset();
 		cpu.reset();
 	}
 	// false: the program is over
@@ -68,6 +72,7 @@ public:
 			for (auto &w : s.fps) printf(" fp%d=%04x.%016llx", w.reg, w.val.se, (unsigned long long)w.val.m);
 			puts("");
 		}
+		if (on_step) on_step(s);
 		return !result;
 	}
 	u32 getl(u32 a) const { return u32(m[a]) << 24 | m[a + 1] << 16 | m[a + 2] << 8 | m[a + 3]; }
