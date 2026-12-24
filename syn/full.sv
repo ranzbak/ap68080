@@ -63,10 +63,13 @@ module full #(parameter int PIPES = 1, parameter int NF = 12, parameter int NB =
 		.cacr_out(o.cacr), .vbr_out(o.vbr), .nresetout(o.nro), .cache_maint(o.cm), .debug_halted(o.halted), .debug_pc(o.pc), .debug_fe(o.fe));
 
 	logic        rst2;
-	logic [31:0] s [NF+1];
-	always_ff @(posedge clk2) begin rst2 <= !rst_n; s[0] <= mem_rdata; fill_q <= s[NF]; end
+	logic [31:0] s0;
+	wire  [31:0] s [NF+1];
+	assign s[0] = s0;
+	always_ff @(posedge clk2) begin rst2 <= !rst_n; s0 <= mem_rdata; fill_q <= s[NF]; end
 	genvar g;
 	generate for (g = 0; g < NF; g++) begin : g_f
+		(* dont_touch = "yes" *)           // without it synthesis removes the whole chain, without a message
 		filler #(.BR(g < NB ? 5 : 0)) f (.clk(clk2), .rst(rst2), .d(s[g]), .q(s[g+1]));
 	end endgenerate
 endmodule

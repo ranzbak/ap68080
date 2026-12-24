@@ -25,6 +25,9 @@ if [ -z "$SKEL" ] && [ -n "$s" ] && [ -n "$f" ]; then
 	syn/ooc.sh dense_113 full 8.815  PIPES=1 NF=$d &
 fi
 wait
+for t in full_113:$IMG full_120:$IMG full_094:$IMG dense_113:$DEN; do      # a device that is not full proves nothing
+	l=$(num ${t%:*} LUT); [ -n "$l" ] && [ "$l" -lt $((${t#*:} * 9 / 10)) ] && { echo "NOT FULL: ${t%:*} has $l LUTs, wanted ${t#*:}"; rm build/syn/${t%:*}/result.txt; }
+done
 syn/check_log.sh build/syn/skel_113/vivado.log
 echo "== the core's modules"
 sed -n '/^| *Instance/,$p' build/syn/skel_113/hier.rpt | cut -c1-170
