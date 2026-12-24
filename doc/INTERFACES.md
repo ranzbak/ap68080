@@ -29,21 +29,57 @@ to them.
 
 | Struct | Boundary | Main fields |
 |---|---|---|
-| `fq_t` | F4 to D1 | `word[16]`, `pd[16]` (length 3 bits, branch 1 bit), `pc`, `valid[16]`, `pred_taken`, `pred_target` |
-| `dslot_t` | D1 to D2 | `opw`, `ext[4]`, `pc`, `len`, `pred` |
+| `fq_t` | F4 to D1, one row of the window | `w[8]` (an aligned block of 16 bytes), `pd[8]` (length 3 bits, branch 1 bit), `pc` of the block, `start` (first word used), `pred_taken` with `stop` (the branch's last word is `stop`-1), `pred_target`, `way`, `known` |
+| `dslot_t` | D1 to D2 | `opw`, `ext[4]`, `pc`, `len`, `more`, `cont`, `pred` (`taken`, `target`, `known`, `way`) |
+| `bres_t` | EX to fetch | a resolved branch: `v`, `kind`, `taken`, `known` and `way` from `pred`, `retarget`, `last`, `target` |
 | `attr_t` | D2 to D3 | the attribute word of `tools/isa.py` (kept from the AP68040, with new bits `bank`, `sz64`, `fused`) |
-| `uop_t` | D3 to WB | the AP68040's `uop_t` plus `rb_hi` (reads the wide file), `fuse_kind`, `slot`. Field list: `ap68040_pkg.sv` of the imported tree |
-| `ag_t` | AG to DC1 | `ea`, `size`, `rd`, `wr`, `wdata_sel`, `upd_reg`, `upd_val` |
-| `ld_t` | DC3 to EX | `data[63:0]`, `fault`, `fault_kind` |
-| `res_t` | EX to WB | per slot: `val[63:0]`, `we_lo`, `we_hi`, `reg`, `ccr`, `ccr_we`, `exc`, `redirect`, `target` |
+| `uop_t` | D3 to RR | `u`: the AP68040's `uop_t` (field list: `ap68040_pkg.sv`), beside it `rb_hi` (reads the wide file), `fuse_kind`, `slot`, and for the commit port `opw`. The back end does not build `upd2_*`, `dmv`/`dma` and `dyn` yet (T015, T016) |
+| `ex_t` | AG to WB | per slot: the fields of `uop_t` that operand read, ALU, branch and write back use |
+| `ag_t` | AG to DC1 | `ea`, `size`, `rd`, `wr`, `upd_reg`, `upd_val`, and how the pass was issued (`part`, `hold`) |
+| `acc_t` | DC1 to the bus unit | one access inside a line: line, double words, byte lanes |
 
-Stall and flush wires: `stall_rr`, `stall_dc`, `stall_ex`, `stall_d3`, `flush_f2`, `flush_d2`, `flush_wb`, each
-driven by a register (`ARCHITECTURE.md` section 3).
+Load data (32 bits; T032 widens it to 64) and results are plain registers in `ap68080_exec.sv`.
+
+Stall and flush wires: `stall_d3`, `flush_f2`, `flush_d2`, each driven by a register (`ARCHITECTURE.md` section 3).
+
+D3 to the back end (`ap68080_backend.sv`): `in_v[slot]`, `in_uop[slot]`, taken at the clock edge where `in_rdy` (a register)
+is high; slot 0 is always filled first. `redir` with `target`, both registers: the front end continues at `target`; uops
+offered in the clock of `redir` are dropped, so from the next clock on only the right path may be offered.
+`dc_addr` is the data address in DC1; the region logic answers one clock later with `dc_cach`.
+
+### Fetch unit: rules of its ports (`ap68080_fetch`)
+
+- **D1 to D2.** `d1_v`, `d1[]` are registers; D2 takes them in every clock in which `stall` (a register of D3) is 0
+  and neither `ex_v` nor `dec_v` is 1. With two pipes slot 1 is the next instruction in program order; it is never
+  behind a taken branch, has at most 4 words, and the pair at most 9.
+- **Long instructions.** A slot holds 5 words. A longer instruction (up to 11: full-format index extensions, FPU
+  immediates) comes in parts, alone in slot 0: every part but the last has `more`, every part but the first `cont`; a
+  later part's words are `opw`, `ext[0]`, ...; `pc` is always the instruction's own; `pred` belongs to the last part. A
+  slot without `cont` replaces an unfinished instruction (D1 found a wrong prediction and fetched it again).
+- **Lengths** are the AP68040 decoder's: an illegal operation word has one word, FPm to FPn no EA words. A 68080
+  form gets its length with its row in `tools/isa.py` (T030).
+- **`pred.taken`** is only ever set on something that looks like a branch (`pd.br`) and at its last word; a stale entry
+  elsewhere is removed inside the unit. The target must still be checked in EX.
+- **EX to fetch.** `res` reports each branch of the right path once, in program order, with `known` and `way` as
+  delivered; `last` is the address of its last word. `ex_v` with `ex_pc` (a register) redirects; if a branch causes it,
+  `res` comes in the same clock. A redirect reaches D1's output 6 clocks later. A fused or killed branch must not be reported
+  twice.
+- **D2 to fetch.** `dec_v` for a branch that is always taken, has a target D2 can compute, and came without `pred.taken`:
+  `dec_kind`, `dec_last`, `dec_target`. A return goes to `ras_top` (valid in the clock of `dec_v`), which D2 keeps as the
+  predicted target. EX still reports the branch.
+- **Line fill** (bus unit). `fill_req` holds until `fill_last`; `fill_addr` is the 16-byte block that missed. Long
+  words come with `fill_v`, gaps allowed, that block first, then on round the 64-byte line: 16 of them with
+  `fill_keep` = 1 on the last, or, if the address may not be cached (region, ITT, CACR.IE), only the first 4 with
+  `fill_keep` = 0: they are used once.
+- **Invalidation.** `inv_v` with `inv_addr` (a line) or `inv_all`, taken when `inv_rdy`; `inv_done` ends it, `inv_hit`
+  says whether the line was there. What was fetched before stays in the pipeline: for self-modifying code the back end
+  redirects after `inv_done`.
 
 ## 3. Commit port (bench only)
 
-`commit_valid[1:0]`, and per slot: `commit_pc`, `commit_opw`, `commit_fused`, `commit_reg_we`, `commit_reg`,
-`commit_val[63:0]`, `commit_sr`, `commit_store` with address, size and data, `commit_exc` with the vector.
+`cmt[1:0]`, one `commit_t` (`ap68080_pkg.sv`) per slot: `valid`, `pc`, `opw`, `fused`, `reg_we`, `rnum`, `val[63:0]`, `sr`,
+`store` with `st_addr`, `st_size` and `st_data`, `exc` with `vec`, and `upd_we`, `upd_reg`, `upd_val`: a uop with (An)+ or
+-(An) changes a second register. Register numbers have 6 bits; bit 5 is the wide file. `val` is the whole register.
 The reference model compares against exactly these (`VERIFICATION.md` section 3). The port is under
 `` `ifndef SYNTHESIS `` so that it costs nothing in an image.
 
@@ -55,4 +91,5 @@ The reference model compares against exactly these (`VERIFICATION.md` section 3)
 | `ap68040_alu_slow` (bit fields, BCD, PACK/UNPK) | with the uop | 1 extra | 2 to 3 |
 | FPU (`ap68080_fpu`) through `ap68040_fpif` | `fp_start` (on a clock where the FPU enable is high, if `FPU_DIV` = 2) | `fp_done` | FADD/FSUB/FMUL 5 to 6 for a dependent one, one accepted per clock; FDIV 67, FSQRT 66; others: T026 |
 | `ap68080_ammx` | with the uop | same clock, or `am_done` | 1 or 2 |
-| `ap68080_biu` | `fill_req`, `fill_addr`, `fill_ic` | `fill_beat`, `fill_done` | by the memory |
+| `ap68080_biu`, instruction line | `fill_req` (level), `fill_addr[31:4]`, `fill_cach` | `fill_v` with `fill_data` per long word: the 16 bytes at `fill_addr` first, then on, round the line; `fill_last` with the 16th, or the 4th without `fill_cach`; `fill_keep`: the line may be kept | by the memory |
+| `ap68080_biu`, data | `dw_v` (store, taken when `dw_rdy`), `dr_v` (level until `dr_done`) | `dr_beat`, `dr_done` | by the memory |

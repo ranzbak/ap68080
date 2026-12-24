@@ -1,0 +1,638 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// The fetch unit: stages F1 to F4 and D1 (doc/ARCHITECTURE.md sections 2, 3 and 7).
+//
+//   F1  the address chosen in the clock before is in the branch cache and direction RAMs; their outputs are compared
+//   F2  the first branch predicted taken gives the next address; the instruction cache's tags are compared
+//   F3  way select: a block of 16 bytes with its predecode bits (register r)
+//   F4  into the window: rows a and b, or the queue (Q rows) behind them
+//   D1  the instruction at word rp of row a (with PIPES = 2 also the next one) goes out; rp moves on
+//
+// The window is not a shifter: blocks stay aligned as they are in memory, and rp points into row a.  A block that
+// ends with a branch predicted taken says so (pred_taken, stop); the next row then starts at the target.
+//
+// Prediction: BTC_N entries in BTC_WAYS ways, indexed by block, each a branch that was taken (its last word's place in
+// the block, kind, target).  Direction: two-bit counters, eight per row, the row the block's address against the
+// history of taken branches.  The history a block uses leaves out the last taken branch before it, so that it is
+// known in time.  Return stack: one that follows the fetch and one that follows the resolved branches (res); a
+// redirect from EX copies pointer, top and history from the second.
+//
+// A miss holds its block in the F3 registers until the line is in, reads it again, and fetch goes on behind it.
+// An address that may not be cached is filled as 16 bytes, used once and not made valid.
+`default_nettype none
+module ap68080_fetch import ap68080_pkg::*; #(
+	parameter int PIPES = ap68080_pkg::PIPES,
+	parameter int IC_KB = ap68080_pkg::IC_KB,
+	parameter int BTC_N = ap68080_pkg::BTC_N, parameter int BTC_WAYS = ap68080_pkg::BTC_WAYS,
+	parameter int BHT_N = ap68080_pkg::BHT_N, parameter int RAS_N = ap68080_pkg::RAS_N
+) (
+	input  wire logic        clk, rst_n,          // after a reset nothing is fetched before the first ex_v
+	// D1 to D2: taken in every clock without stall; in order, slot 0 first
+	output logic [PIPES-1:0] d1_v,
+	output dslot_t           d1 [PIPES],
+	input  wire logic        stall,               // a register of D3
+	// redirects, all registers; ex_v is the older one
+	input  wire logic        ex_v,                // from EX or WB; res is the branch that causes it, if one does
+	input  wire logic [31:1] ex_pc,
+	input  wire bres_t       res,
+	input  wire logic        dec_v,               // D2 found a branch that fetch did not know
+	input  wire brk_t        dec_kind,            // ... not BR_COND
+	input  wire logic [31:1] dec_last,            // ... address of its last word
+	input  wire logic [31:1] dec_target,          // ... not used for BR_RET: that goes to ras_top
+	output logic [31:1]      ras_top,
+	// line fill: fill_req holds until fill_last
+	output logic             fill_req,
+	output logic [31:4]      fill_addr,
+	input  wire logic        fill_v,              // a long word: the 16 bytes at fill_addr first, then on, round the line
+	input  wire logic [31:0] fill_data,
+	input  wire logic        fill_last,           // the 16th, or the 4th if the address may not be cached
+	input  wire logic        fill_keep,           // with fill_last: a whole line that may be kept
+	// invalidation: one at a time, taken with inv_rdy.  A redirect after inv_done never sees the old words.
+	input  wire logic        inv_v, inv_all,
+	input  wire logic [31:6] inv_addr,
+	output logic             inv_rdy, inv_done,
+	output logic             inv_hit              // with inv_done: the line was in the cache
+);
+localparam int QW  = 3;                              // log2 of the queue's rows
+localparam int IW  = $clog2(IC_KB * 1024 / 4 / 64);  // log2 of the sets; four ways
+localparam int TW  = 32 - 6 - IW;
+localparam int BW  = $clog2(BTC_N / BTC_WAYS);
+localparam int PT  = 14;                             // tag bits of the branch cache
+localparam int HW  = $clog2(BHT_N / 8);
+localparam int RW  = $clog2(RAS_N);
+localparam int SWW = (HW > BW) ? HW : BW;            // the sweep after a reset (IW is less than both)
+
+typedef struct packed { brk_t kind; logic [2:0] pos; logic [31:1] tgt; } bent_t;     // pos: the branch's last word
+typedef struct packed { logic v; logic [PT-1:0] tag; bent_t b; } btc_t;
+
+function automatic logic [HW-1:0] push(input logic [HW-3:0] h, input logic [HW:1] last);
+	push = {h, 2'b00} ^ last;
+endfunction
+
+logic        flush;                               // everything in F1 to D1 goes
+logic        bad_r;                               // D1 found a prediction that cannot be
+logic [31:1] bad_pc;
+logic [BW-1:0] bad_set;
+logic [1:0]  bad_way;
+logic        miss;
+assign flush = ex_v || dec_v || bad_r;
+
+// ---------------------------------------------------------------- sweep: reset clears all RAMs, inv_all the tags
+logic             sweep, sweep_all;
+logic [SWW-1:0]   sw;
+logic             inv_pend, inv_c1, inv_c2;       // an invalidation: waiting for the tag port, compare, write
+logic [31:6]      inv_a;
+always_ff @(posedge clk) begin
+	if (!rst_n) begin
+		sweep <= 1'b1; sweep_all <= 1'b1; sw <= '0;
+	end else if (sweep) begin
+		sw <= sw + 1'b1;
+		if (&sw) begin sweep <= 1'b0; sweep_all <= 1'b0; end
+	end else if (inv_v && inv_rdy && inv_all) begin
+		sweep <= 1'b1; sw <= '1 << IW;            // only as many rows as there are sets
+	end
+end
+
+// ---------------------------------------------------------------- resolved branches: state that follows the program
+logic [HW-1:0] c_gh, c_ghp, c_gh_n, c_ghp_n;      // history, and the same without the last taken branch
+logic [RW-1:0] c_tp, c_tp_n;
+logic [31:1]   c_top, res_seq;
+assign res_seq = res.last + 31'd1;
+always_comb begin
+	c_gh_n = c_gh; c_ghp_n = c_ghp; c_tp_n = c_tp;
+	if (res.v && res.taken) begin
+		c_gh_n = push(c_gh[HW-3:0], res.last[HW:1]); c_ghp_n = c_gh;
+		if (res.kind == BR_CALL) c_tp_n = c_tp + 1'b1;
+		if (res.kind == BR_RET)  c_tp_n = c_tp - 1'b1;
+	end
+end
+always_ff @(posedge clk)
+	if (!rst_n) begin c_gh <= '0; c_ghp <= '0; c_tp <= '0; end
+	else begin c_gh <= c_gh_n; c_ghp <= c_ghp_n; c_tp <= c_tp_n; end
+ap68080_lutram #(.AW(RW), .DW(31)) u_cras (.clk, .we(res.v && res.taken && res.kind == BR_CALL),
+	.wa(c_tp_n), .wd(res_seq), .ra(c_tp), .q(c_top));
+
+// ---------------------------------------------------------------- fetch state
+logic [HW-1:0] gh, ghp;
+logic [RW-1:0] tp;
+logic          psh_v, rep_v;                      // write the return stack's top: a new entry, or the repaired one
+logic [31:1]   psh_last, ras_q, ras_d;
+assign ras_d   = psh_v ? psh_last + 31'd1 : c_top;
+assign ras_top = (psh_v || rep_v) ? ras_d : ras_q;
+ap68080_lutram #(.AW(RW), .DW(31)) u_ras (.clk, .we(psh_v || rep_v), .wa(tp), .wd(ras_d), .ra(tp), .q(ras_q));
+
+logic          run, go_r;
+logic          redir_r;                           // a redirect that came through a register: D2, D1, end of a miss
+logic          redir_f;                           // ... from D2 or D1: the queue is empty, go_r may not know yet
+logic [31:1]   rpc_r;
+logic [31:1]   f1_pc;                             // F1, or the address that waits if f1_v is 0
+logic          f1_v;                              // F1 holds a block: f1_pc was issued
+logic          f2_v;
+logic [31:1]   f2_pc;
+logic [BTC_WAYS-1:0]       f2_t, f2_m;            // F2: an entry that is taken; an entry of this block
+bent_t                     f2_e [BTC_WAYS];       // tgt: for a return the return stack's top
+logic [HW-1:0]             f2_h [BTC_WAYS];       // the target's direction row
+logic [BTC_WAYS-1:0]       f2_lt [BTC_WAYS];      // f2_lt[i][j]: entry i lies before entry j
+logic          x_wait;                            // F3 holds a block that missed
+
+// F2: the first taken branch
+logic [BTC_WAYS-1:0] sel;
+logic                tkn, s_call, s_ret;
+logic [31:1]         s_tgt, s_last;
+logic [HW-1:0]       s_h;
+logic [1:0]          s_way;
+always_comb begin
+	logic [2:0] pos;
+	tkn = |f2_t; s_tgt = '0; s_h = '0; s_way = '0; pos = '0; s_call = 1'b0; s_ret = 1'b0;
+	for (int j = 0; j < BTC_WAYS; j++) begin
+		sel[j] = f2_t[j];
+		for (int i = 0; i < BTC_WAYS; i++) if (i != j && f2_t[i] && f2_lt[i][j]) sel[j] = 1'b0;
+	end
+	for (int j = 0; j < BTC_WAYS; j++) if (sel[j]) begin
+		s_tgt |= f2_e[j].tgt; s_h |= f2_h[j]; s_way |= 2'(j); pos |= f2_e[j].pos;
+		s_call |= f2_e[j].kind == BR_CALL; s_ret |= f2_e[j].kind == BR_RET;
+	end
+	s_last = {f2_pc[31:4], pos};
+end
+
+// the next address
+logic [31:1]   early, addr;
+logic [HW-1:0] early_h, addr_h;
+logic          issue;
+always_comb begin
+	logic [31:1] seq;
+	seq     = {f1_pc[31:4] + 28'(f1_v), f1_v ? 3'd0 : f1_pc[3:1]};
+	early   = ex_v ? ex_pc : redir_r ? rpc_r : seq;
+	early_h = ex_v ? ex_pc[4 +: HW] ^ c_ghp_n : (redir_r ? rpc_r[4 +: HW] : seq[4 +: HW]) ^ ghp;
+	addr    = (tkn && !ex_v) ? s_tgt : early;
+	addr_h  = (tkn && !ex_v) ? s_h : early_h;
+	issue   = !sweep && (ex_v || (!dec_v && !bad_r && !miss && (redir_f || (go_r && !x_wait))));
+end
+
+// ---------------------------------------------------------------- F1: branch cache and direction table
+logic [BTC_WAYS-1:0]    btc_we;
+logic [BW-1:0]          btc_wa;
+btc_t                   btc_wd;
+btc_t                   f1_e [BTC_WAYS];
+logic [HW-1:0]          bht_a;
+logic                   bht_we;
+logic [15:0]            bht_q, bht_d, bht_qa;
+genvar g;
+generate for (g = 0; g < BTC_WAYS; g++) begin : g_btc
+	ap68080_bram #(.AW(BW), .DW($bits(btc_t)), .OREG(0)) u_btc (.clk, .we(btc_we[g]), .wa(btc_wa), .wd(btc_wd),
+		.ra(addr[4 +: BW]), .q(f1_e[g]));
+end endgenerate
+ap68080_tdp #(.AW(HW), .DW(16)) u_bht (.clk, .ra(addr_h), .q(bht_q), .we(bht_we), .a(bht_a), .d(bht_d), .qa(bht_qa));
+
+always_ff @(posedge clk) begin
+	f1_pc <= addr;
+	f1_v  <= issue;
+	f2_v  <= f1_v && !tkn && !flush && !miss;
+	f2_pc <= f1_pc;
+	for (int i = 0; i < BTC_WAYS; i++) begin
+		logic m;
+		m = f1_e[i].v && f1_e[i].tag == f1_pc[4+BW +: PT] && f1_e[i].b.pos >= f1_pc[3:1] && f1_v && !tkn && !flush && !miss;
+		f2_m[i] <= m;
+		f2_t[i] <= m && (f1_e[i].b.kind != BR_COND || bht_q[{f1_e[i].b.pos, 1'b1}]);
+		f2_e[i] <= f1_e[i].b;
+		f2_e[i].tgt <= (f1_e[i].b.kind == BR_RET) ? ras_top : f1_e[i].b.tgt;
+		f2_h[i] <= ((f1_e[i].b.kind == BR_RET) ? ras_top[4 +: HW] : f1_e[i].b.tgt[4 +: HW]) ^ gh;
+		for (int j = 0; j < BTC_WAYS; j++)
+			f2_lt[i][j] <= f1_e[i].b.pos < f1_e[j].b.pos || (f1_e[i].b.pos == f1_e[j].b.pos && i < j);
+	end
+	if (!rst_n) begin f1_v <= 1'b0; f2_v <= 1'b0; f2_m <= '0; f2_t <= '0; end
+end
+
+always_ff @(posedge clk) begin                    // history and return stack behind the fetch
+	psh_v <= 1'b0; rep_v <= 1'b0;
+	if (ex_v) begin
+		gh <= c_gh_n; ghp <= c_ghp_n; tp <= c_tp_n; rep_v <= 1'b1;
+	end else if (dec_v) begin
+		gh <= push(gh[HW-3:0], dec_last[HW:1]); ghp <= gh; psh_last <= dec_last;
+		if (dec_kind == BR_CALL) begin tp <= tp + 1'b1; psh_v <= 1'b1; end
+		if (dec_kind == BR_RET)  tp <= tp - 1'b1;
+	end else if (tkn && !bad_r && !miss) begin
+		gh <= push(gh[HW-3:0], s_last[HW:1]); ghp <= gh; psh_last <= s_last;
+		if (s_call) begin tp <= tp + 1'b1; psh_v <= 1'b1; end
+		if (s_ret)  tp <= tp - 1'b1;
+	end
+	if (!rst_n) begin gh <= '0; ghp <= '0; tp <= '0; end
+end
+
+// ---------------------------------------------------------------- update of the branch cache and the direction table
+logic [1:0]  rr, u_way;
+logic        u_we;
+logic [BW-1:0] u_set;
+struct packed { logic [PT-1:0] tag; bent_t b; } u_e;
+always_ff @(posedge clk) begin
+	// a taken branch that is not there gets the next way in turn; a new target goes into its own way
+	u_we  <= res.v && res.taken && (!res.known || (res.retarget && res.kind != BR_RET));
+	u_way <= res.known ? res.way : rr;
+	u_set <= res.last[4 +: BW];
+	u_e   <= '{tag: res.last[4+BW +: PT], b: '{kind: res.kind, pos: res.last[3:1], tgt: res.target}};
+	if (!rst_n) rr <= '0;
+	else if (res.v && res.taken && !res.known) rr <= (rr == 2'(BTC_WAYS - 1)) ? 2'd0 : rr + 1'b1;
+end
+always_comb begin                                 // (bad_r wins: the entry must be gone before the block is fetched again)
+	btc_wa = sweep ? sw[BW-1:0] : bad_r ? bad_set : u_set;
+	btc_wd = {!sweep && !bad_r, u_e};
+	for (int i = 0; i < BTC_WAYS; i++)
+		btc_we[i] = sweep ? sweep_all : bad_r ? bad_way == 2'(i) : (u_we && u_way == 2'(i));
+end
+// read, wait, write.  shortcut: a branch resolved in the two clocks behind another one does not train the table;
+// needs a queue if the predictor is worse than the model of study E2b
+logic [1:0]    h_st;
+logic [HW-1:0] h_a;
+logic [2:0]    h_pos;
+logic          h_tk;
+always_ff @(posedge clk) begin
+	h_st <= {h_st[0], 1'b0};
+	if (h_st == 2'b00 && res.v && res.kind == BR_COND && (res.known || res.taken)) begin
+		h_st  <= 2'b01;
+		h_a   <= res.last[4 +: HW] ^ c_ghp;
+		h_pos <= res.last[3:1];
+		h_tk  <= res.taken;
+	end
+	if (!rst_n) h_st <= 2'b00;
+end
+always_comb begin
+	logic [1:0] c;
+	c = bht_qa[{h_pos, 1'b0} +: 2];
+	c = h_tk ? (c == 2'd3 ? c : c + 2'd1) : (c == 2'd0 ? c : c - 2'd1);
+	bht_d = bht_qa;
+	bht_d[{h_pos, 1'b0} +: 2] = c;
+	bht_we = h_st[1];
+	bht_a  = h_a;
+	if (sweep) begin bht_we = sweep_all; bht_a = sw[HW-1:0]; bht_d = 16'h5555; end    // weakly not taken
+end
+
+// ---------------------------------------------------------------- instruction cache: tags in F2, data in F3
+logic [31:1]     f3_pc;                           // F3, or the block that missed
+logic            f3_v, f3_hit;
+logic [1:0]      f3_way;
+logic            f3_fb;                           // a fill ended or ran since the tags were read
+logic            f3_pt;
+logic [3:0]      f3_stop;
+logic [31:1]     f3_tgt;
+logic [1:0]      f3_bway;
+logic [7:0]      f3_kn;
+logic            rp1, rp2;                        // the held block's second read: address, compare
+logic            f2_fb, inv_go;
+logic            busy;                            // a fill is running
+logic [31:4]     fl_a;                            // ... its address, first block first
+logic [1:0]      fl_way;
+logic            force_x;                         // the held block is in fl_way, but not valid (may not be cached)
+logic [TW-1:0]   cmp;
+logic [3:0]      tag_we;
+logic [IW-1:0]   tag_wa, tag_ra;
+logic            tag_wv;
+logic [TW-1:0]   tag_wt;
+typedef struct packed { logic [25-TW:0] z; logic v; logic [TW-1:0] t; } tag_t;    // three times nine bits (V4)
+tag_t [3:0]      tag_q;
+logic [3:0]      hw;
+always_comb begin
+	inv_go = inv_pend && !f1_v && !rp1 && !sweep;
+	tag_ra = rp1 ? f3_pc[6 +: IW] : inv_go ? inv_a[6 +: IW] : f1_pc[6 +: IW];
+	for (int i = 0; i < 4; i++) hw[i] = tag_q[i].v && tag_q[i].t == cmp;
+end
+tag_t tag_wd;
+assign tag_wd = '{z: '0, v: tag_wv, t: tag_wt};
+ap68080_bram #(.AW(IW), .DW(4 * 27), .NP(4), .OREG(0)) u_tag (.clk, .we(tag_we), .wa(tag_wa), .wd({4{tag_wd}}),
+	.ra(tag_ra), .q(tag_q));
+
+// data: 144 bits of each way (8 words and 16 predecode bits) in its own RAM, the other 16 predecode bits of all in one
+logic [IW+1:0]   ic_ra, ic_wa;
+logic            ic_we;
+logic [3:0]      ic_ww;
+logic [7:0][15:0] ic_w;
+pd_t  [7:0]      ic_pd;
+logic [143:0]    ic_q [4];
+logic [71:0]     ic_qx;
+assign ic_ra = rp1 ? f3_pc[4 +: IW+2] : f1_pc[4 +: IW+2];
+generate for (g = 0; g < 4; g++) begin : g_ic
+	ap68080_bram #(.AW(IW+2), .DW(144)) u_ic (.clk, .we(ic_ww[g]), .wa(ic_wa), .wd({ic_pd[3:0], ic_w}), .ra(ic_ra), .q(ic_q[g]));
+end endgenerate
+ap68080_bram #(.AW(IW+2), .DW(72), .NP(4)) u_icx (.clk, .we(ic_ww), .wa(ic_wa), .wd({4{2'b00, ic_pd[7:4]}}), .ra(ic_ra), .q(ic_qx));
+
+assign miss = f3_v && !f3_hit;
+logic r_v;
+fq_t  r;
+always_ff @(posedge clk) begin
+	cmp   <= rp1 ? f3_pc[31 -: TW] : inv_go ? inv_a[31 -: TW] : f1_pc[31 -: TW];
+	f2_fb <= busy;
+	if (f2_v || rp2) begin
+		f3_hit <= |hw || (rp2 && force_x);
+		f3_way <= (rp2 && force_x) ? fl_way : {hw[3] | hw[2], hw[3] | hw[1]};
+		f3_fb  <= f2_fb || busy;
+	end
+	if (f2_v && !miss) begin
+		f3_pc   <= f2_pc;
+		f3_pt   <= tkn;
+		f3_stop <= {1'b0, s_last[3:1]} + 4'd1;
+		f3_tgt  <= s_tgt;
+		f3_bway <= s_way;
+		f3_kn   <= '0;
+		for (int i = 0; i < BTC_WAYS; i++) if (f2_m[i]) f3_kn[3'(f2_e[i].pos + 3'd1)] <= 1'b1;
+	end
+	f3_v <= ((f2_v && !miss) || rp2) && !flush;
+	r_v  <= f3_v && f3_hit && !flush;
+	r.w           <= ic_q[f3_way][127:0];
+	r.pd          <= {ic_qx[f3_way * 18 +: 16], ic_q[f3_way][143:128]};
+	r.pc          <= f3_pc[31:4];
+	r.start       <= f3_pc[3:1];
+	r.pred_taken  <= f3_pt;
+	r.stop        <= f3_stop;
+	r.pred_target <= f3_tgt;
+	r.way         <= f3_bway;
+	r.known       <= f3_kn;
+	if (!rst_n) begin f3_v <= 1'b0; r_v <= 1'b0; end
+end
+
+// ---------------------------------------------------------------- misses and fills
+typedef enum logic [1:0] { X_IDLE, X_START, X_WAIT } xst_t;
+xst_t        xs;
+logic [3:0]  sl;                                  // D1's steps for a long instruction (below); 0 idle
+logic        sl_act, sl_go;                       // ... it uses the predecoder
+logic        fl_kill, fl_own, fl_inv, fl_val;     // drop the line; it is the held block's; tag writes that wait
+logic        fl_keep, fl_drain, fl_end;
+logic [1:0]  fl_rr;
+logic        inv_same;
+logic [3:0]  hw_r;
+assign x_wait   = xs != X_IDLE;
+assign inv_same = (inv_pend || inv_c1 || inv_c2) && inv_a == fl_a[31:6];
+always_comb begin
+	tag_wa = sweep ? sw[IW-1:0] : inv_c2 ? inv_a[6 +: IW] : fl_a[6 +: IW];
+	tag_wt = fl_a[31 -: TW];
+	tag_wv = !sweep && !inv_c2 && !fl_inv;
+	for (int i = 0; i < 4; i++)
+		tag_we[i] = sweep || (inv_c2 ? hw_r[i] : (fl_way == 2'(i) && (fl_inv || (fl_val && !fl_kill && !inv_same))));
+end
+always_ff @(posedge clk) begin
+	rp1 <= 1'b0; rp2 <= rp1 && !flush;
+	if (miss) xs <= (busy || f3_fb) ? X_WAIT : X_START;
+	else if (xs == X_START && !busy && !sl_act && !sweep) begin
+		xs <= X_WAIT; busy <= 1'b1; fl_a <= f3_pc[31:4]; fl_way <= fl_rr; fl_rr <= fl_rr + 1'b1;
+		fl_own <= 1'b1; fl_inv <= 1'b1; fl_kill <= 1'b0;
+	end else if (xs == X_WAIT && !busy && !sweep) begin
+		xs <= X_IDLE; rp1 <= !flush;
+	end
+	// the victim's tag goes before the first word is asked for
+	if (fl_inv && !inv_c2 && !sweep) begin fl_inv <= 1'b0; fill_req <= 1'b1; end
+	if (fill_v && fill_last) begin fill_req <= 1'b0; fl_keep <= fill_keep; end
+	if (busy && (inv_same || sweep)) fl_kill <= 1'b1;
+	if (fl_end) fl_val <= fl_keep;
+	if (fl_end && !fl_keep) begin busy <= 1'b0; force_x <= fl_own && !fl_kill && !inv_same && !sweep; end
+	if (fl_val && !inv_c2 && !sweep) begin fl_val <= 1'b0; busy <= 1'b0; end
+	if (rp2) begin force_x <= 1'b0; fl_own <= 1'b0; end
+	if (flush) begin xs <= X_IDLE; fl_own <= 1'b0; force_x <= 1'b0; end
+	if (!rst_n) begin
+		xs <= X_IDLE; rp1 <= 1'b0; rp2 <= 1'b0; busy <= 1'b0; fl_inv <= 1'b0; fl_val <= 1'b0; fill_req <= 1'b0;
+		fl_rr <= '0; force_x <= 1'b0; fl_own <= 1'b0; fl_kill <= 1'b0;
+	end
+end
+assign fill_addr = fl_a;
+
+always_ff @(posedge clk) begin                    // invalidation
+	inv_done <= 1'b0;
+	if (inv_v && inv_rdy) begin inv_a <= inv_addr; inv_pend <= !inv_all; inv_rdy <= 1'b0; end
+	if (inv_go) inv_pend <= 1'b0;
+	inv_c1 <= inv_go;
+	inv_c2 <= inv_c1;
+	hw_r   <= hw;
+	if (inv_c2 || (sweep && &sw)) begin
+		inv_done <= !sweep_all; inv_rdy <= 1'b1; inv_hit <= sweep || |hw_r || (busy && inv_same);
+	end
+	if (!rst_n) begin inv_rdy <= 1'b0; inv_pend <= 1'b0; inv_c1 <= 1'b0; inv_c2 <= 1'b0; end
+end
+
+// predecode: long words move through s[0], s[1], s[2] and into the row buffer; a word sees the three behind it
+typedef struct packed { logic v; logic [3:0] ix; logic [31:0] d; } fl_t;
+fl_t         s [3];
+logic        sh;
+logic [3:0]  fl_ix;
+logic [31:0] sl_op;                               // the long instruction's operation word, for the predecoder
+pdl_t        s_pd [2];
+pd_t         s_len [2];
+assign sh = fill_v || fl_drain || sl == 4'd1 || sl == 4'd2;
+always_ff @(posedge clk) begin
+	fl_end <= 1'b0;
+	if (fl_inv) fl_ix <= {fl_a[5:4], 2'b00};
+	else if (fill_v) fl_ix <= fl_ix + 1'b1;
+	if (fill_v && fill_last) fl_drain <= 1'b1;
+	if (sl_go) s[0] <= '{v: 1'b0, ix: '0, d: sl_op};
+	else if (sh) s[0] <= '{v: fill_v, ix: fl_ix, d: fill_data};
+	if (sh) begin s[1] <= s[0]; s[2] <= s[1]; end
+	ic_we <= 1'b0;
+	if (sh && s[2].v) begin
+		{ic_w[{s[2].ix[1:0], 1'b0}], ic_w[{s[2].ix[1:0], 1'b1}]}   <= s[2].d;
+		{ic_pd[{s[2].ix[1:0], 1'b0}], ic_pd[{s[2].ix[1:0], 1'b1}]} <= {s_len[0], s_len[1]};
+		ic_wa <= {fl_a[6 +: IW], s[2].ix[3:2]};
+		ic_we <= &s[2].ix[1:0];
+		if (fl_drain && !s[1].v && !s[0].v) begin fl_drain <= 1'b0; fl_end <= 1'b1; end
+	end
+	if (!rst_n) begin fl_drain <= 1'b0; ic_we <= 1'b0; fl_end <= 1'b0; s[0].v <= 1'b0; s[1].v <= 1'b0; s[2].v <= 1'b0; end
+end
+always_comb for (int i = 0; i < 4; i++) ic_ww[i] = ic_we && fl_way == 2'(i);
+ap68080_predec u_pd0 (.clk, .en(sh), .iw(s[0].d[31:16]), .q(s_pd[0]));
+ap68080_predec u_pd1 (.clk, .en(sh), .iw(s[0].d[15:0]),  .q(s_pd[1]));
+// the words behind s[2]: known unless they lie in another line or have not come
+logic k1, k0;
+assign k1 = s[1].v && s[2].ix != 4'd15;
+assign k0 = k1 && s[0].v && s[1].ix != 4'd15;
+ap68080_pdlen u_len0 (.d(s_pd[0]), .w({s[1].d[15:0], s[1].d[31:16], s[2].d[15:0]}),  .wv({k1, k1, 1'b1}), .pd(s_len[0]));
+ap68080_pdlen u_len1 (.d(s_pd[1]), .w({s[0].d[31:16], s[1].d[15:0], s[1].d[31:16]}), .wv({k0, k1, k1}),   .pd(s_len[1]));
+
+// ---------------------------------------------------------------- redirects that come through a register
+always_ff @(posedge clk) begin
+	run     <= rst_n && (run || ex_v);
+	redir_f <= rst_n && !ex_v && (dec_v || bad_r);
+	redir_r <= rst_n && !ex_v && (dec_v || bad_r || (xs == X_WAIT && !busy && !sweep));
+	if (dec_v) rpc_r <= (dec_kind == BR_RET) ? ras_top : dec_target;
+	else if (bad_r) rpc_r <= bad_pc;
+	else rpc_r <= f3_pt ? f3_tgt : {f3_pc[31:4] + 28'd1, 3'd0};     // behind the held block
+end
+
+// ---------------------------------------------------------------- F4: queue and window
+fq_t           a, b, qo, src, nxt;
+logic          a_v, b_v, src_v, a_free, adv, pop, q_ne, q_we;
+logic [QW:0]   q_w, q_r;
+logic [2:0]    rp;
+logic          exh;                               // row a is used up (its last instruction ended in the next row's branch)
+assign q_ne  = q_w != q_r;
+assign src   = q_ne ? qo : r;
+assign src_v = q_ne || r_v;
+assign nxt   = b_v ? b : src;
+assign a_free = !a_v || adv;
+assign pop   = src_v && (a_free || !b_v);
+assign q_we  = r_v && (q_ne || !pop);
+ap68080_lutram #(.AW(QW), .DW($bits(fq_t))) u_q (.clk, .we(q_we), .wa(q_w[QW-1:0]), .wd(r), .ra(q_r[QW-1:0]), .q(qo));
+always_ff @(posedge clk) begin
+	// up to six blocks are on the way when go_r falls: F1, F2, F3, r, and two more addresses
+	go_r <= run && !inv_pend && !(inv_v && inv_rdy) && (q_w - q_r) <= (QW+1)'((1 << QW) - 6);
+	if (q_we) q_w <= q_w + 1'b1;
+	if (pop && q_ne) q_r <= q_r + 1'b1;
+	if (flush || !rst_n) begin q_w <= '0; q_r <= '0; end
+end
+
+// ---------------------------------------------------------------- D1
+// One instruction: from word p, ending before word e (of 16; 8 and up are row b).  In the shift loop: v, e, ep.
+logic [15:0]      win [32];
+logic [2:0]       wl [16];
+logic [15:0]      wbr;
+always_comb begin
+	for (int i = 0; i < 8; i++) begin
+		win[i] = a.w[i]; win[i+8] = b.w[i]; win[i+16] = '0; win[i+24] = '0;
+		wl[i] = a.pd[i].len; wl[i+8] = b.pd[i].len; wbr[i] = a.pd[i].br; wbr[i+8] = b.pd[i].br;
+	end
+end
+logic             hold;                           // the next part of a long instruction has no length yet
+logic             sl_more, sl_cont;
+logic [31:1]      sl_pc;
+logic [PIPES-1:0] iv, ibad;                       // issued; its prediction cannot be
+dslot_t           is [PIPES];
+logic [3:0]       last_e;
+logic             last_ep;
+generate for (g = 0; g < PIPES; g++) begin : g_slot
+	logic [3:0]  p;
+	logic [2:0]  len;
+	logic [4:0]  e5;
+	logic [3:0]  e;
+	logic        crs, ep, over, br, ok, v;
+	logic [15:0] w [5];
+	if (g == 0) begin : g_first
+		assign p = {1'b0, rp};
+		always_comb begin
+			len = wl[{1'b0, rp}];
+			br  = wbr[{1'b0, rp}];
+			for (int k = 0; k < 5; k++) begin
+				logic [15:0] c [8];
+				for (int i = 0; i < 8; i++) c[i] = win[i+k];
+				w[k] = c[rp];
+			end
+			ok = a_v && !exh && !hold && !stall && len != 3'd0;
+		end
+	end else begin : g_second
+		assign p = g_slot[0].e;
+		always_comb begin
+			logic [2:0] cl [8];
+			len = '0;
+			for (int n = 1; n < 6; n++) begin     // slot 0's length only picks one of five
+				for (int i = 0; i < 8; i++) cl[i] = wl[i+n];
+				if (g_slot[0].len == 3'(n)) len |= cl[rp];
+			end
+			br = wbr[p];
+			for (int k = 0; k < 5; k++) begin
+				logic [15:0] c [16];
+				for (int i = 0; i < 16; i++) c[i] = win[i+k];
+				w[k] = c[p];
+			end
+			ok = g_slot[0].v && !g_slot[0].ep && !sl_more && len != 3'd0 && len <= 3'd4;
+		end
+	end
+	assign e5  = {1'b0, p} + {2'b0, len};
+	assign e   = e5[3:0];
+	assign crs = e5 > 5'd8;
+	assign v   = ok && !e5[4] && !(crs && !b_v);
+	assign iv[g] = v;
+	always_comb begin
+		logic [3:0] st;
+		logic       pt, eq;
+		st = crs ? b.stop : a.stop;
+		pt = crs ? b.pred_taken : a.pred_taken;
+		eq = (crs ? {1'b0, e[2:0]} : e) == st;
+		ep   = pt && eq;
+		over = (crs && a.pred_taken) || (pt && (crs ? {1'b0, e[2:0]} : e) > st) || (ep && !br);
+		ibad[g] = v && over;
+		is[g].opw  = w[0];
+		is[g].ext  = {w[4], w[3], w[2], w[1]};
+		is[g].pc   = (g == 0 && sl_cont) ? sl_pc : {p[3] ? b.pc : a.pc, p[2:0]};
+		is[g].len  = len;
+		is[g].more = g == 0 && sl_more;
+		is[g].cont = g == 0 && sl_cont;
+		is[g].pred = '{taken: ep, target: crs ? b.pred_target : a.pred_target,
+		               known: crs ? b.known[e[2:0]] : a.known[e[2:0]], way: crs ? b.way : a.way};
+	end
+end endgenerate
+generate if (PIPES == 1) begin : g_l1
+	assign last_e = g_slot[0].e; assign last_ep = g_slot[0].ep;
+end else begin : g_l2
+	assign last_e  = iv[1] ? g_slot[1].e  : g_slot[0].e;
+	assign last_ep = iv[1] ? g_slot[1].ep : g_slot[0].ep;
+end endgenerate
+
+logic last_crs;
+assign last_crs = last_e > 4'd8;
+assign adv = exh || (iv[0] && (last_e[3] || last_ep));
+
+logic [2:0] sl_n;                                 // the length D1 writes into the window
+logic       sl_patch, sl_br;
+always_ff @(posedge clk) begin
+	if (a_free) begin
+		a   <= nxt;
+		rp  <= (iv[0] && last_crs) ? last_e[2:0] : nxt.start;
+		exh <= iv[0] && last_crs && last_ep;
+	end else if (iv[0]) rp <= last_e[2:0];
+	if (sl_patch) a.pd[rp] <= '{br: sl_br, len: sl_n};
+	if (a_free || !b_v) b <= src;
+	if (a_free) a_v <= b_v || src_v;
+	b_v <= a_free ? b_v && src_v : b_v || src_v;
+	if (flush || !rst_n) begin a_v <= 1'b0; b_v <= 1'b0; exh <= 1'b0; end
+end
+
+always_ff @(posedge clk) begin
+	bad_r <= |ibad && !flush && rst_n;
+	if (!stall) begin
+		for (int i = 0; i < PIPES; i++) d1[i] <= is[i];
+		d1_v <= iv;
+		if (ibad[0] || bad_r) d1_v <= '0;
+		else if (|ibad) d1_v <= PIPES'(1);
+	end
+	if (ex_v || dec_v || !rst_n) d1_v <= '0;      // (what D1 gave out before bad_r stays, under a stall too)
+	bad_pc <= ibad[0] ? is[0].pc : is[PIPES-1].pc;
+	{bad_set, bad_way} <= a.pred_taken ? {a.pc[4 +: BW], a.way} : {b.pc[4 +: BW], b.way};
+end
+
+// ---------------------------------------------------------------- D1: instructions of more than 5 words, or of unknown length
+// One predecoder does the operation word again; then the words that decide are read one after the other.
+// sl: 1..8 the steps, 9 the length is known, 10 issue, 11 the next part
+logic [3:0]  sl_ix, sl_tot;                       // sl_tot: words so far, then words that remain
+logic [15:0] sl_w;
+logic [2:0]  sl_ea0;
+logic        sl_brr;
+assign sl_act   = sl != 4'd0 && sl < 4'd9;
+assign sl_go    = sl == 4'd0 && a_v && b_v && !exh && wl[{1'b0, rp}] == 3'd0 && !busy && !sh && xs != X_START;
+assign sl_op    = {win[{2'b0, rp}], 16'd0};
+assign sl_n     = (sl_tot > 4'd5) ? 3'd5 : sl_tot[2:0];
+assign sl_br    = sl_brr && sl_tot <= 4'd5;
+assign sl_patch = (sl == 4'd9 || sl == 4'd11) && a_v && !exh;
+assign hold     = sl == 4'd11;
+always_ff @(posedge clk) begin
+	sl_w <= win[{1'b0, sl_ix}];
+	case (sl)
+		4'd0: if (sl_go) begin sl <= 4'd1; sl_pc <= {a.pc, rp}; end
+		4'd1: sl <= 4'd2;
+		4'd2: begin sl <= 4'd3; sl_ix <= {1'b0, rp} + 4'd1; end                           // the command word
+		4'd3: begin sl <= 4'd4; sl_ix <= {1'b0, rp} + {1'b0, s_pd[0].b}; end              // EA0's extension
+		4'd4: begin sl <= 4'd5; sl_ea0 <= pd_ea0(s_pd[0], sl_w); end
+		4'd5: begin
+			sl     <= 4'd6;
+			sl_tot <= {1'b0, s_pd[0].b} + {1'b0, sl_ea0} + ((s_pd[0].x0 && sl_ea0 != 3'd0) ? {1'b0, pd_full(sl_w)} : 4'd0);
+		end
+		4'd6: begin sl <= 4'd7; sl_ix <= {1'b0, rp} + sl_tot; end                         // EA1's extension
+		4'd7: sl <= 4'd8;
+		4'd8: begin
+			sl     <= 4'd9;
+			sl_tot <= sl_tot + {2'b0, s_pd[0].l1} + (s_pd[0].x1 ? {1'b0, pd_full(sl_w)} : 4'd0);
+			sl_brr <= s_pd[0].br;
+		end
+		4'd9, 4'd11: if (sl_patch) begin
+			sl <= 4'd10; sl_more <= sl_tot > 4'd5; sl_tot <= sl_tot - {1'b0, sl_n};
+		end
+		4'd10: if (iv[0]) begin
+			sl <= sl_more ? 4'd11 : 4'd0; sl_cont <= sl_more; sl_more <= 1'b0;
+		end
+		default: sl <= 4'd0;
+	endcase
+	if (flush || !rst_n) begin sl <= 4'd0; sl_more <= 1'b0; sl_cont <= 1'b0; end
+end
+endmodule
+`default_nettype wire

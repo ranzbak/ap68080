@@ -16,5 +16,162 @@ package ap68080_pkg;
 	parameter int RAS_N    = 16;     // return stack entries
 	parameter int SB_N     = 4;      // store buffer entries
 	parameter bit XC7      = 1'b0;   // Artix-7 primitives
+
+	// Fetch unit (ap68080_fetch), doc/INTERFACES.md section 2
+	typedef enum logic [1:0] { BR_COND, BR_JUMP, BR_CALL, BR_RET } brk_t;   // kinds of branch
+	typedef struct packed {
+		logic       br;            // the instruction starting here is a branch (or call, return)
+		logic [2:0] len;           // its length in words, 1 to 5; 0: longer or not known, D1 works it out
+	} pd_t;
+	typedef struct packed {        // one aligned block of 16 bytes, F4 to D1; words outside start..stop-1 are not part of it
+		logic [7:0][15:0] w;
+		pd_t  [7:0]       pd;
+		logic [31:4]      pc;
+		logic [2:0]       start;       // first word
+		logic             pred_taken;  // the block ends with a branch predicted taken
+		logic [3:0]       stop;        // ... whose last word is stop-1 (1 to 8)
+		logic [31:1]      pred_target;
+		logic [1:0]       way;         // ... and its way in the branch cache
+		logic [7:0]       known;       // bit n: the branch cache has a branch whose last word is n-1 (bit 0: word 7)
+	} fq_t;
+	typedef struct packed {
+		logic        taken;        // fetch goes on at target
+		logic [31:1] target;
+		logic        known;        // the branch cache has this branch
+		logic [1:0]  way;          // valid with taken
+	} pred_t;
+	typedef struct packed {        // D1 to D2: an instruction, or 5 words of a longer one
+		logic [15:0]      opw;
+		logic [3:0][15:0] ext;     // ext[0] is the word after opw
+		logic [31:1]      pc;      // of the instruction, also in its later parts
+		logic [2:0]       len;     // words here
+		logic             more;    // the instruction goes on in the next slot
+		logic             cont;    // this is a later part: the words are opw, ext[0], ...
+		pred_t            pred;    // in the last part
+	} dslot_t;
+	typedef struct packed {        // a branch resolved in EX, in program order, right path only
+		logic        v;
+		brk_t        kind;
+		logic        taken;
+		logic        known;        // from pred
+		logic [1:0]  way;          // from pred
+		logic        retarget;     // predicted taken, to a wrong address
+		logic [31:1] last;         // address of the branch's last word
+		logic [31:1] target;
+	} bres_t;
+
+	// Predecoder: what the operation word says about the length (brief index extensions assumed)
+	typedef struct packed {
+		logic       br;      // may be in the branch cache
+		logic       fpg;     // FPU general instruction: the command word may drop the EA's words
+		logic       imm;     // ... or EA0 is an immediate whose length depends on more than the size: fpg, or ammx
+		logic       amw;     // AMMX immediate of one word (else four)
+		logic       x0, x1;  // EA0, EA1 have an index extension
+		logic [2:0] b;       // operation word, fixed words, immediate field
+		logic [1:0] l0, l1;  // extension words of EA0, EA1
+	} pdl_t;
+	// extra words of a full-format index extension
+	function automatic logic [2:0] pd_full(input logic [15:0] w);
+		pd_full = !w[8] ? 3'd0 : {1'b0, w[5] & w[4], w[5] & !w[4]} + {1'b0, w[1] & w[0], w[1] & !w[0]};
+	endfunction
+	// words of an FPU immediate, from the command word
+	function automatic logic [2:0] pd_fpimm(input logic [15:0] c);
+		logic [2:0] r;
+		r = (c[12:10] == 3'd0) ? 3'b001 : c[12:10];
+		if (c[15:13] == 3'b100) pd_fpimm = {2'(r[0]) + 2'(r[1]) + 2'(r[2]), 1'b0};   // to control registers
+		else if (c[15:13] != 3'b010) pd_fpimm = 3'd0;
+		else case (c[12:10])
+			3'd0, 3'd1: pd_fpimm = 3'd2;
+			3'd2, 3'd3: pd_fpimm = 3'd6;
+			3'd4, 3'd6: pd_fpimm = 3'd1;
+			3'd5:       pd_fpimm = 3'd4;
+			default:    pd_fpimm = 3'd0;
+		endcase
+	endfunction
+	// words of EA0, a full-format extension's extra words not counted; c is the command word
+	function automatic logic [2:0] pd_ea0(input pdl_t d, input logic [15:0] c);
+		pd_ea0 = (d.fpg && c[15:13] == 3'b000) ? 3'd0 :          // FPm to FPn: the EA field is ignored
+		         !d.imm ? {1'b0, d.l0} : d.fpg ? pd_fpimm(c) : d.amw ? 3'd1 : 3'd4;
+	endfunction
+
+	// One micro-operation (D3 to WB, doc/INTERFACES.md section 2).  u: the AP68040's fields and their meaning.
+	typedef struct packed {
+		ap68040_pkg::uop_t u;
+		logic        rb_hi;      // operand B also reads the wide file
+		logic  [2:0] fuse_kind;  // 0: not a fused pair
+		logic        slot;       // the slot it was issued in
+`ifndef SYNTHESIS
+		logic [15:0] opw;        // the operation word, for the commit port
+`endif
+	} uop_t;
+
+	// The part of a uop that ALU and write back use, one per slot, inside the back end
+	typedef struct packed {
+		logic  [6:0] op;
+		logic  [1:0] sz;
+		logic  [3:0] cond;
+		logic  [4:0] ccr_we;
+		logic  [1:0] a_src;
+		logic  [4:0] a_reg;
+		logic        a_sxw, a_upd;
+		logic  [1:0] b_src;
+		logic  [4:0] b_reg;
+		logic        b_upd;
+		logic [31:0] imm;
+		logic [16:0] imm_b;
+		logic        d_v;
+		logic  [4:0] d_reg;
+		logic  [2:0] br;
+		logic        pred;
+		logic [31:0] alt;        // where a wrong prediction of a Bcc continues; else the predicted target
+	} ex_t;
+
+	// AG to DC1, one per group: address, access and address-register update
+	typedef struct packed {
+		logic [31:0] ea;
+		logic  [2:0] ie;         // bits 5:3 of ea + 4: the double word whose bytes 0 to 3 the access uses
+		logic  [1:0] size;
+		logic        rd, wr;
+		logic        sxw;        // sign-extend a word load
+		logic        nofw;       // its load cannot take a store's data in EX
+		logic        slot;       // the slot that owns the access
+		logic        part;       // the pass over the second line of an access that crosses lines
+		logic        hold;       // first group after a replay: the hold register counts
+		logic        upd_v;
+		logic  [4:0] upd_reg;
+		logic [31:0] upd_val;
+	} ag_t;
+
+	// One access as cache, store buffer and bus unit see it: at most 8 bytes inside one line.  Byte lane l holds the
+	// byte at address offset l of a double word; lanes 0-3 lie in double word ie of the line, lanes 4-7 in io.
+	typedef struct packed {
+		logic [31:6] ln;
+		logic  [2:0] ie, io;
+		logic  [0:7] be;
+		logic        cach;       // the memory port may cache it
+	} acc_t;
+
+`ifndef SYNTHESIS
+	// The commit port, one per slot (doc/INTERFACES.md section 3).  Register numbers: bit 5 is the wide file.
+	typedef struct packed {
+		logic        valid;
+		logic [31:0] pc;
+		logic [15:0] opw;
+		logic        fused;
+		logic        reg_we;
+		logic  [5:0] rnum;
+		logic [63:0] val;
+		logic        upd_we;     // the address register that (An)+, -(An) or LEA changed
+		logic  [5:0] upd_reg;
+		logic [31:0] upd_val;
+		logic [15:0] sr;
+		logic        store;
+		logic [31:0] st_addr;
+		logic  [1:0] st_size;
+		logic [63:0] st_data;
+		logic        exc;
+		logic  [7:0] vec;
+	} commit_t;
+`endif
 endpackage
 `default_nettype wire
