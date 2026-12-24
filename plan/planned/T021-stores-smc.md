@@ -36,6 +36,11 @@ tb/run_lock.sh t_smc_near +wait=rand
 
 If the compare against the pipeline costs timing: compare line addresses only (26 bits) and flush more often than needed; correctness first, the flush is rare.
 
+## Notes from other tasks
+
+From T003:
+- Dirty bits are per 16 bytes; CINVL writes the dirty neighbours of the block it drops (MEMORY.md section 2). `t_ec040` tests 415-417. Planted fault: CINVL drops the whole line: must FAIL. Also test that a push does not write clean blocks.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

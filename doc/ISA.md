@@ -248,6 +248,7 @@ what the cputest corpus runs against).
 | C18 | Self-modifying code | needs CINV/CacheClearU | detected by the core (`prm/specs.md`) | Old games and crunchers that never flush | 68080: a store into a cached instruction line drops the line and refetches (the AP68040's `xinv` path, kept). A superset of the 68040's rule. |
 | C19 | Shift counts in registers | modulo 64 | modulo 64 (`isa-notes-measured.md`) | - | no conflict |
 | C20 | Misaligned and PC-relative destinations | PC-relative destinations illegal | some allowed (`prm/integer-unit.md`), with a known fault (`pitfalls/pc-relative-destination.md`) | 68080 code that writes PC-relative | trap as the 68040; ideas file I204. |
+| C21 | MOVE16 with address bits 3-0 not zero | bits ignored: the 16-byte line that holds the address (PRM 4-126) | moves 16 bytes at any address | 68080 copy loops; 68040 code that relies on the masking | 68080 under the switch. |
 
 ## 7. Not built, and why
 

@@ -41,6 +41,11 @@ On the VM: `syn/ooc.sh skel_dec ap68080 <period chosen in T012> PIPES=1` : WNS n
 
 If the microcode ROM address path sets the clock: the entry address is registered in D3 and the first micro-operation comes one clock later (a bubble per microcoded instruction; they are 5 to 15 % of the instructions).
 
+## Notes from other tasks
+
+From T003:
+- Reads of the MMU registers in user mode depend on `X080` (ISA.md section 4 and C10). PFLUSH and PTEST take no exception in supervisor mode, vector 8 in user mode.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

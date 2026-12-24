@@ -36,6 +36,11 @@ tb/run_cputest.py data040.zip --full --sample 300:24 --jobs 2 $(sed 's/^/--instr
 
 CAS2 and MOVEM with a bus error in the middle belong to T023; if they block here, mark the programs in `tb/sets/` with the task number and go on.
 
+## Notes from other tasks
+
+From T003:
+- MOVE16 at an address that is not a multiple of 16 depends on `X080` (ISA.md C21): test both values.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

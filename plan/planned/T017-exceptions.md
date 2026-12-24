@@ -39,6 +39,11 @@ tb/run_cputest.py data040.zip --full --sample 300:24 --jobs 2 --group ODD_EXC --
 
 The open item of the project notes (interrupt taken late, `irq-boundary fuzz seeds`) may show up again: an interrupt is recognised in WB only; record the latency in clocks in Result.
 
+## Notes from other tasks
+
+From T003:
+- MOVEC reads in user mode depend on `X080`; writes always take vector 8. PFLUSH and PTEST still take the T0 trace. CINV/CPUSH with scope 00 takes vector 11.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
