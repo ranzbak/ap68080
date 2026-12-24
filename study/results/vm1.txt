@@ -1,0 +1,26 @@
+btc_loop1_dm: x_btc {LOOP=1 WAYS=1} period 8.815 WNS 1.865 levels 4 LUT 71 FF 188 BRAM 1.5 DSP 0 from g_way[0].m_reg_0/CLKBWRCLK to g_way[0].m_reg_0/ADDRBWRADDR[10]
+btc_loop1: x_btc {LOOP=1} period 8.815 WNS 1.223 levels 5 LUT 153 FF 186 BRAM 4 DSP 0 from g_way[1].m_reg/CLKARDCLK to g_way[2].m_reg/ADDRARDADDR[10]
+btc_loop2: x_btc {LOOP=2} period 8.815 WNS 2.212 levels 5 LUT 157 FF 187 BRAM 4 DSP 0 from g_way[2].m_reg/CLKARDCLK to g_way[1].m_reg/ADDRARDADDR[7]
+core_12p0: ap68040 {} period 12.0 WNS -0.857 levels 16 LUT 33759 FF 13118 BRAM 34.5 DSP 20 from dec/attr_q_reg/CLKBWRCLK to fetch/qw_reg[2][11]/CE
+dc_128k_2st: x_dc {SIZE=131072 WAYS=4 AGDC=0 DOREG=0} period 8.815 WNS 0.498 levels 7 LUT 263 FF 264 BRAM 34 DSP 0 from g_way[0].tm_reg/CLKBWRCLK to ld_q_reg[27]/D
+dc_128k_3st_agdc: x_dc {SIZE=131072 WAYS=4 AGDC=1 DOREG=1} period 8.815 WNS 1.453 levels 7 LUT 261 FF 255 BRAM 34 DSP 0 from g_way[0].tm_reg/CLKBWRCLK to ld_q_reg[15]/D
+dc_128k_3st: x_dc {SIZE=131072 WAYS=4 AGDC=0 DOREG=1} period 8.815 WNS 1.082 levels 7 LUT 276 FF 287 BRAM 34 DSP 0 from g_way[2].tm_reg/CLKBWRCLK to ld_q_reg[27]/D
+dc_128k_dm_2st: x_dc {SIZE=131072 WAYS=1 AGDC=0 DOREG=0} period 8.815 WNS 1.145 levels 6 LUT 166 FF 285 BRAM 33 DSP 0 from g_way[0].tm_reg/CLKBWRCLK to ld_q_reg[25]/S
+dc_16k_2st: x_dc {SIZE=16384 WAYS=4 AGDC=0 DOREG=0} period 8.815 WNS 0.851 levels 7 LUT 265 FF 267 BRAM 18 DSP 0 from g_way[2].tm_reg/CLKARDCLK to ld_q_reg[17]/D
+dc_32k_2st: x_dc {SIZE=32768 WAYS=4 AGDC=0 DOREG=0} period 8.815 WNS 0.711 levels 7 LUT 265 FF 266 BRAM 18 DSP 0 from g_way[3].tm_reg/CLKARDCLK to ld_q_reg[15]/D
+dc_32k_3st: x_dc {SIZE=32768 WAYS=4 AGDC=0 DOREG=1} period 8.815 WNS 1.540 levels 7 LUT 278 FF 291 BRAM 18 DSP 0 from g_way[2].tm_reg/CLKARDCLK to ld_q_reg[17]/D
+ex_np1: x_ex {NP=1} period 8.815 WNS 1.404 levels 12 LUT 304 FF 185 BRAM 0 DSP 0 from sa_r_reg[0][0]/C to ccr_q_reg[2]/D
+ex_np2_ccreg: x_ex {NP=2 CCSAME=0} period 8.815 WNS 0.674 levels 9 LUT 739 FF 371 BRAM 0 DSP 0 from sb_r_reg[0][3]/C to ccr_q_reg[2]/D
+ex_np2: x_ex {NP=2} period 8.815 WNS 0.346 levels 16 LUT 756 FF 371 BRAM 0 DSP 0 from sb_r_reg[0][3]/C to mispred_q_reg/D
+ex_np3_ccreg: x_ex {NP=3 CCSAME=0} period 8.815 WNS 0.789 levels 10 LUT 1051 FF 565 BRAM 0 DSP 0 from sb_r_reg[0][0]/C to ccr_q_reg[2]/D
+ex_np3: x_ex {NP=3} period 8.815 WNS 0.076 levels 12 LUT 1076 FF 565 BRAM 0 DSP 0 from sb_r_reg[0][0]/C to mispred_q_reg/D
+fpu_10p0: ap040_fpu {} period 10.0 WNS -0.277 levels 44 LUT 9170 FF 3279 BRAM 0 DSP 16 from loop_n_reg[0]/C to acc_hi_reg[8]/D
+ifq_w1: x_ifq {W=1} period 8.815 WNS 1.763 levels 5 LUT 1466 FF 573 BRAM 0 DSP 0 from wl_reg[0][3]/C to win_reg[2][5]/CE
+ifq_w2: x_ifq {W=2} period 8.815 WNS 0.368 levels 9 LUT 1582 FF 662 BRAM 0 DSP 0 from wl_reg[9][1]/C to win_reg[0][8]/CE
+ifq_w3_32b: x_ifq {W=3 WN=32 GW=16} period 8.815 WNS -2.476 levels 15 LUT 4662 FF 1069 BRAM 0 DSP 0 from wl_reg[13][0]/C to win_reg[1][15]/CE
+ifq_w3: x_ifq {W=3} period 8.815 WNS -1.853 levels 16 LUT 2329 FF 749 BRAM 0 DSP 0 from wl_reg[0][1]_replica/C to wl_reg[3][0]/CE
+rf_1w3r_64x64: x_rf {NW=1 NR=3 DEPTH=32 DW=64} period 8.815 WNS 4.276 levels 2 LUT 332 FF 277 BRAM 0 DSP 0 from wa_r_reg[0][2]/C to rd_q_reg[0][47]/D
+rf_2w4r_32: x_rf {NW=2 NR=4 DEPTH=32} period 8.815 WNS 3.279 levels 3 LUT 573 FF 256 BRAM 0 DSP 0 from wa_r_reg[1][1]/C to rd_q_reg[0][13]/D
+rf_4w8r_32: x_rf {NW=4 NR=8 DEPTH=32} period 8.815 WNS 1.679 levels 0 LUT 2036 FF 512 BRAM 0 DSP 0 from wa_r_reg[1][3]/C to g_w[1].g_r[4].m_reg_0_31_12_17/RAMA/WADR3
+rf_4w8r_64: x_rf {NW=4 NR=8 DEPTH=64} period 8.815 WNS 0.132 levels 0 LUT 3180 FF 606 BRAM 0 DSP 0 from wa_r_reg[3][4]/C to g_w[3].g_r[1].m_reg_0_63_15_17/RAMA/WADR4
+rf_6w12r_64: x_rf {NW=6 NR=12 DEPTH=64} period 8.815 WNS 0.627 levels 0 LUT 7226 FF 1122 BRAM 0 DSP 0 from wa_r_reg[2][0]_rep/C to g_w[2].g_r[6].m_reg_0_63_24_26/RAMA/WADR0

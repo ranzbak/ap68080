@@ -1,0 +1,8 @@
+join1_d85: x_join {NP=1} period 8.815 WNS 0.953 levels 8 LUT 2980 FF 1407 BRAM 18 DSP 0 from dc/g_way[2].tm_reg/CLKARDCLK to dc/ld_q_reg[19]/D
+join1_d95: x_join {NP=1} period 8.815 WNS 0.585 levels 8 LUT 2979 FF 1407 BRAM 18 DSP 0 from dc/g_way[2].tm_reg/CLKARDCLK to dc/ld_q_reg[15]/D
+join1_free: x_join {NP=1} period 8.815 WNS 0.791 levels 8 LUT 2978 FF 1407 BRAM 18 DSP 0 from dc/g_way[2].tm_reg/CLKARDCLK to dc/ld_q_reg[11]/D
+join2_d85_85mhz: x_join {NP=2} period 11.75 WNS 2.098 levels 6 LUT 5795 FF 2008 BRAM 18 DSP 0 from rf/ra_r_reg[1][1]/C to rf/rd_q_reg[1][4]/D
+join2_d85: x_join {NP=2} period 8.815 WNS 0.153 levels 10 LUT 5800 FF 2008 BRAM 18 DSP 0 from ifq/wl_reg[9][0]/C to ifq/win_reg[5][2]/CE
+join2_d95_85mhz: x_join {NP=2} period 11.75 WNS 2.096 levels 7 LUT 5795 FF 2008 BRAM 18 DSP 0 from a1_reg[0][1]/C to rf/rd_q_reg[2][0]/D
+join2_d95: x_join {NP=2} period 8.815 WNS 0.366 levels 10 LUT 5800 FF 2008 BRAM 18 DSP 0 from ifq/wl_reg[14][1]/C to ifq/win_reg[15][0]/CE
+join2_free: x_join {NP=2} period 8.815 WNS 0.499 levels 16 LUT 5803 FF 2008 BRAM 18 DSP 0 from ex/sa_r_reg[0][4]/C to ex/ccr_q_reg[2]/D

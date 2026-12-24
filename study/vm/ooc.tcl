@@ -10,7 +10,18 @@ set incs {}; foreach f $FILES { lappend incs [file dirname $f] }
 if {[llength $gen]} { synth_design -top $TOP -part xc7a100tfgg676-2 -mode out_of_context -include_dirs [lsort -unique $incs] -generic $gen
 } else { synth_design -top $TOP -part xc7a100tfgg676-2 -mode out_of_context -include_dirs [lsort -unique $incs] }
 create_clock -name clk -period $PER [get_ports clk]
+if {[llength [get_ports -quiet clk2]]} { create_clock -name clk2 -period 17.630 [get_ports clk2]; set_clock_groups -asynchronous -group clk -group clk2 }
 opt_design
+if {[info exists ::env(DENSE)]} {    ;# squeeze the logic into a region filled to DENSE of its LUTs, as in a full device
+  set luts [llength [get_cells -hier -filter {IS_PRIMITIVE && (REF_NAME =~ LUT* || REF_NAME =~ RAM*)}]]
+  for {set h 8} {$h < 150} {incr h 2} {
+    set r "SLICE_X24Y40:SLICE_X59Y[expr {40 + $h}]"
+    if {[llength [get_sites -range $r]] * 4 * $::env(DENSE) >= $luts} break
+  }
+  create_pblock pb; resize_pblock pb -add $r
+  add_cells_to_pblock pb [get_cells -hier -filter {IS_PRIMITIVE && REF_NAME !~ RAMB* && REF_NAME !~ DSP*}]
+  puts "DENSE: $luts LUT cells in $r"
+}
 place_design
 phys_opt_design
 route_design

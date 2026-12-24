@@ -1,0 +1,3 @@
+full_nf15_113: x_full {NF=15} period 8.815 WNS 0.155 levels 10 LUT 50719 FF 23296 BRAM 85.5 DSP 0 from dut/ifq/wl_reg[14][0]/C to dut/ifq/win_reg[7][5]/CE slices 13851/15850=87.39%
+full_nf17_113: x_full {NF=17} period 8.815 WNS 0.279 levels 10 LUT 56719 FF 26095 BRAM 94.5 DSP 0 from dut/ifq/wl_reg[0][1]_rep/C to dut/ifq/wl_reg[1][2]/CE slices 15254/15850=96.24%
+full_nf17_85: x_full {NF=17} period 11.75 WNS 1.149 levels 10 LUT 56710 FF 26095 BRAM 94.5 DSP 0 from dut/ifq/wl_reg[0][1]_rep/C to dut/ifq/win_reg[6][14]/CE slices 15219/15850=96.02%

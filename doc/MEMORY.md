@@ -75,10 +75,11 @@ pulse with the data, `mem_burst` marks the four beats of a 16-byte line read. Th
 (`ap68080_biu`) speaks this port directly; the 68040 pin bus (TS/TA/TBI/TCI, arbitration, snooping) is not built,
 and the bridge module disappears.
 
-Clock: the core runs on the design's `clk_114` (113.5 MHz) or, if the gate of T012 says so, on 85.1 MHz
-(MMCM output at VCO/13.33 is not available: 85.1 MHz = 3 x 28.375 needs VCO 1134.375 / 13.33; the usable
-choices are in BUDGET.md). On `clk_114` the port is synchronous with the SDRAM and DDR3 controllers and the
-ratio logic of the wrapper (`cpu_r2.xdc`, the phase marker) is not needed.
+Clock: the core runs on the design's `clk_114` (113.44 MHz), or on a slower output of the same MMCM if the
+gate of T012 says so (the choices and their bus consequences: `BUDGET.md`, section "Clock choices"). On
+`clk_114` the port is synchronous with the SDRAM and DDR3 controllers and the ratio logic of today's wrapper
+(`cpu_r2.xdc`, the phase marker) is not needed. On any other clock the port gets a request/acknowledge
+handshake through two-flop synchronisers; it costs two to three clocks per cache miss and nothing on a hit.
 
 What may have to change in the Amiga design, and only on branch `openaars-080-114MHz`:
 
