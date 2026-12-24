@@ -89,6 +89,9 @@ syn/check_log.sh build/syn/fetch_p1/vivado.log
 - 2026-12-24: gate run on the VM at 2c17536 (numbers under Result). 25 messages in each log: 24 waived in
   `syn/log_waivers.txt`, one register removed from the RTL (`f1_is`, a copy of `f1_v`).
 - 2026-12-24: `main` merged (T001, T002). Bench: inputs change away from the clock edge (trap B11).
+- 2026-12-24: all 11 planted faults repeated on the changed bench (2b9370f, new copies of the tree, 20 seeds each): all
+  caught, each at the same seed and clock and with the same message as in the table above. The bench needed no change;
+  without a plant it passes the same seeds.
 
 ## Result
 
