@@ -210,9 +210,18 @@ range that 68040.library's FPSP works with. The 68080 has 11 exponent bits.
   what the program gave it.
 - FDIV and FSQRT are correctly rounded to 53 bits (the 68080: about 40). It costs clocks, not logic.
 
-**Speed.** FADD, FSUB, FCMP, FMUL: a pipeline that takes one instruction per clock, result after 6 clocks at most
-(68080: 6 and 5). FDIV and FSQRT: one bit per clock, about 56 clocks, not pipelined (68080: 10 and 22, pipelined);
-ideas I210. The 80-bit unit's critical path, two divide steps in one clock, is gone with that.
+- A NaN with ones below the 53 bits keeps one of them (bit 11 set), so it stays a NaN. The 68040's default NaN is
+  all ones in 53 bits.
+- WBTEMP of a frame: 53 bits, then guard, round, sticky in bits 10..8, bit 0 = the result was rounded up; the
+  frame's GRS field is 0 for it. ETEMP of a denormal single or double from memory: its value in extended format
+  (exponent $3F81 or $3C01, integer bit 0); the 80-bit unit loses 16 bits of the operand there.
+
+**Speed.** One pipeline: D reads the registers, P1 forwards, compares and swaps, P2 aligns or subtracts (nine 24 x 17
+products), P3 adds or counts leading zeros, P4 normalises, P5 rounds, P6 writes and forwards. FADD, FSUB, FCMP, FMUL,
+FMOVE: one per clock, a dependent one 5 clocks later (68080: 6 and 5), for operands that are zero or have an exponent
+within +-60 of the bias, and with no exception enabled. Everything else goes through the same stages under a state
+machine: 12 clocks, one at a time. FDIV and FSQRT: one bit per clock, 67 and 66 clocks from start to start, not
+pipelined (68080: 10 and 22, pipelined); ideas I210. The 80-bit unit's critical path, two divide steps in one clock, is gone with that.
 
 `FPU_DIV` = 2 (half clock, two-clock constraint on the cells of `u_fpu`) remains only as the fallback when T026
 misses the full clock.
