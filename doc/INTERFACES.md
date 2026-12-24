@@ -32,15 +32,15 @@ to them.
 | `fq_t` | F4 to D1, one row of the window | `w[8]` (an aligned block of 16 bytes), `pd[8]` (length 3 bits, branch 1 bit), `pc` of the block, `start` (first word used), `pred_taken` with `stop` (the branch's last word is `stop`-1), `pred_target`, `way`, `known` |
 | `dslot_t` | D1 to D2 | `opw`, `ext[4]`, `pc`, `len`, `more`, `cont`, `pred` (`taken`, `target`, `known`, `way`) |
 | `bres_t` | EX to fetch | a resolved branch: `v`, `kind`, `taken`, `known` and `way` from `pred`, `retarget`, `last`, `target` |
-| `attr_t` | D2 to D3 | the attribute word of `tools/isa.py` (kept from the AP68040, with new bits `bank`, `sz64`, `fused`) |
-| `uop_t` | D3 to RR | `u`: the AP68040's `uop_t` (field list: `ap68040_pkg.sv`), beside it `rb_hi` (reads the wide file), `fuse_kind`, `slot`, and for the commit port `opw`. The back end does not build `upd2_*`, `dmv`/`dma` and `dyn` yet (T015, T016) |
+| `drec_t` | D2 to D3 | an instruction: first micro-address `rt`, operation, size, `exc`, immediate, both operand addresses worked out, `t0` (on the 68040's T0 trace list), the branch's prediction. An exception routine enters as a record with `rt` = its address and zeros else (the reset does; T017). The branch target `tg` comes one clock later; its bit 0 is 1 for a direct branch to an odd address |
+| `uop_t` | D3 to RR | `u`: the AP68040's `uop_t` (field list: `ap68040_pkg.sv`), beside it `rb_hi` (reads the wide file), `fuse_kind`, `slot`, and for the commit port `opw`. `u` means what it means in the AP68040, with these differences: `ser` (which includes writes of SR) comes with `br` = BR_IMM to the next instruction; `upd2_*`, `dmv`/`dma`, `ras`, `bst`, `first`, `exr` are always 0. D3 builds `mfc`, `mprog`, `mlock`, `mlocke`, `mwi`, `dyn`/`dynk`, `t0cof`, but the back end does not use them yet (T016, T017, T018, T020). An operation the core has no unit for leaves D3 with `exc` = 4 and no effects: `miss` in `ap68080_issue.sv` has the list |
 | `ex_t` | AG to WB | per slot: the fields of `uop_t` that operand read, ALU, branch and write back use |
 | `ag_t` | AG to DC1 | `ea`, `size`, `rd`, `wr`, `upd_reg`, `upd_val`, and how the pass was issued (`part`, `hold`) |
 | `acc_t` | DC1 to the bus unit | one access inside a line: line, double words, byte lanes |
 
 Load data (32 bits; T032 widens it to 64) and results are plain registers in `ap68080_exec.sv`.
 
-Stall and flush wires: `stall_d3`, `flush_f2`, `flush_d2`, each driven by a register (`ARCHITECTURE.md` section 3).
+Stall and flush wires, each a register (`ARCHITECTURE.md` section 3): `stall` (D3 to D1 and the fetch unit), `dec_v` (D2 to the fetch unit), `redir` (back end to all in front of it).
 
 D3 to the back end (`ap68080_backend.sv`): `in_v[slot]`, `in_uop[slot]`, taken at the clock edge where `in_rdy` (a register)
 is high; slot 0 is always filled first. `in_room` says that the uops of the next two clocks will fit too. `redir` with `target`, both registers: the front end continues at `target`; uops

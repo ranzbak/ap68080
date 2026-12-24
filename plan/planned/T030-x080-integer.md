@@ -37,6 +37,11 @@ DEFS="+define+X080=0" tb/run_tests.sh t_x080_off
 
 A manual page that leaves a result undefined (flags, upper halves): do not guess. Mark the row "trap" in `doc/ISA.md` and list it in Result for Paul.
 
+## Notes from other tasks
+
+From T014:
+- All "have" rows of ISA.md section 3 decode, with `X080`=0 as on the 68040: the list at the top of `tb/unit/tb_useq.sv`; new rows get a line there. `t_bccsx` runs to its end, `t_x080` stops at the first MACL: OP_MUL with `cond[2]` needs the accumulators (`u.target` has the extension word), and MOVEC from ACC0/ACC1 reads 0 until then.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

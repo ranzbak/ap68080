@@ -46,6 +46,10 @@ Timing: add a register at the hand-over between the pipeline and the FPU (one mo
 
 ## Notes from other tasks
 
+From T014:
+- `u.dyn`/`u.dynk` are there: 1 to 3 are the transfers that depend on a register list in Dn or on the frame (FMOVEM dynamic, FSAVE, FRESTORE). They are held back by `miss` in `ap68080_issue.sv` until the back end cancels the unwanted ones. The static lists are cancelled in D3 (`dyn` 4 never leaves it).
+- FSAVE and FRESTORE have one word: the upper half of `u.target` (the command word) is what follows them in memory.
+
 From T013:
 - The commit port needs the FP register write; then the model compares FP registers on the core (planted fault `+corrupt=fp`).
 - Defect in `ap68080_fpu.sv` (and `ap040_fpu.v`): `frame_cmd1` turns command 4 into 5 for every opclass, not only FSQRT, so FMOVE.P with static k-factor 4 hands k = 5 to the FPSP. Test first, then fix.

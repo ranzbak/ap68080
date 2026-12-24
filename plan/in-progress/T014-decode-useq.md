@@ -18,7 +18,7 @@ T012
 
 ## Files to create or change
 
-- `rtl/ap68080_decode.sv`, `rtl/ap68080_useq.sv` (from the imported file; MMU entries removed), `rtl/ap68080_issue.sv`
+- `rtl/ap68080_decode.sv`, `rtl/ap68080_issue.sv` (with the sequencer: T012 put it there, there is no `ap68080_useq.sv`)
 - `tools/isa.py`: rows for PFLUSH/PTEST/MOVEC of the MMU registers changed to the behaviour of `doc/ISA.md` section 4
 - `tb/tb_decode.sv` pointed at the new decoder
 
@@ -86,8 +86,62 @@ Missing or wrong, from comparing with `ap68040_decode.sv` and `ap68040_useq.sv` 
 
 ## Progress
 
-(dated lines, only added to)
+- 2026-12-24: plan written (list above). `tb/unit/tb_useq.sv` fails on T012's RTL: the attributes of every exception routine's accesses, then
+  a MOVEM that ends twice.
+- 2026-12-24: all points of the list done. Found by the new bench beside them: CAS2.L with 010101 atop its first extension word was
+  taken for the 68080's MOVE16 (T012's decoder); a direct branch to an odd address lost bit 0, so nothing could take the address error.
+- 2026-12-24: reminder of Paul: what today's core has of the 68080 must not get lost. The bench starts with a list of 237 instructions with
+  their vectors by mode and `X080`: every row "have" of ISA.md section 3, section 4.2, FINT and FINTRZ.
+- 2026-12-24: differences to the text above. No golden lists: the imported decoder and sequencer run live, and effects are compared, because
+  the micro-operations differ on purpose. No `ap68080_useq.sv`. BKPT, ILLEGAL's row and the PFLUSH/PTEST microcode are gone from `tools/isa.py`
+  and `tools/ucode.py`; every other routine is the same as before (compared field by field with commit b996c4d).
+- 2026-12-24, from T025's first full image: the ten worst paths of the core are the operation word table (block RAM) to the attribute ROM's address,
+  7 levels, +0.182 ns. Shortened without a stage and without another table layout for the RAM's rows: behind the RAM there is one multiplexer; the
+  words that need another entry are found beside the RAM, from the operation word's flip-flops (yosys: 4 LUTs in a row, before 7 levels behind the
+  RAM's 2.1 ns). Still from a block RAM to a block RAM's address, each with no register between: this one (1 level), and the microcode word to the next
+  microcode address in `ap68080_issue.sv` (`uw_raw` to `na`, not changed here). Not measured in Vivado yet.
+- 2026-12-24, planted faults, each alone, all found:
+
+| Fault | Bench | Result |
+|---|---|---|
+| The address copy of a MOVEM may carry `last` | useq | FAIL, stuck |
+| ORI #$800,SR privileged again | useq | FAIL |
+| MOVEC Rn,ACC0 runs | useq | FAIL |
+| MOVEC Rc,Rn privileged | useq | FAIL |
+| FMOVE(M) of control registers does not leave out what is not in the list | useq | FAIL |
+| The load of a pointer keeps the function code of MOVES | useq | FAIL |
+| CAS2.L taken for MOVE16 | useq | FAIL |
+| T0 mark on FMOVEM from memory instead of to | useq | FAIL |
+| Second address: one word off behind a first address of three words | useq | FAIL, 134 |
+| Program space although the base is suppressed | useq | FAIL |
+| -(A7).B moves by one | useq | FAIL |
+| Bit 0 of an odd branch target lost | useq X080=0 | FAIL |
+| Absolute MOVE16 not masked | useq X080=0 | FAIL, 94 |
+| AMMX legal with X080=0 | useq X080=0, build_decode | FAIL, FAIL (496) |
+| The words beside the table not used | build_decode | FAIL, 144 |
+| Attribute ROM one entry off | build_decode | FAIL |
+| Immediate's length by the wrong size | build_decode | FAIL, 1,208 |
 
 ## Result
 
-(test command, result, commit hash)
+(2026-12-24, in simulation; the VM's part is open: `syn/gate_t014.sh`)
+
+| Command | Result |
+|---|---|
+| `tb/build_decode.sh` | DECODE PASS: 65536 operation words |
+| `tb/run_unit.sh useq` | PASS useq: X080=1, 597106 instructions, 223097 of them exceptions, 1907595 uops |
+| `tb/run_unit.sh useq X080=0` | PASS useq: X080=0, 597106 instructions, 236412 of them exceptions, 1898027 uops |
+| `tb/run_tests.sh t_skel`, the same with `+wrong_cost=15` | ALL PASSED, ALL PASSED |
+| `tb/lint.sh` | LINT PASS |
+| `tb/run_lock.sh t_skel` | LOCK PASS 4474 instructions, 4656 commits; 22,055 clocks, as before |
+| Every kept program in lock step, before and after | `t_integer` and `t_fpmove` no longer fail, `audit_cpusha_raw` passes, five programs get further; none got worse. The other LOCK FAILs are the same as before: exceptions, self-modifying code, cache modes, and the model has no 68080 part (T033) |
+
+68080 programs without lock step: `t_bccsx` runs to its end ($600D, then the STOP that T017 brings); `t_ammx2` to number 422, a bus error;
+`t_m16u` to its first interrupt; `t_x080` to its first MACL; `t_ammx` to the first instruction that must trap; `t_ammxi` to a TRAP.
+
+Decodes, but the core cannot run it yet (it stops with `exc` = 4, no effects): bit fields, CAS, CAS2, CHK2, CMP2 (T016),
+STOP, RESET, RTE, the interrupt acknowledge (T017); FMOVEM with a list in Dn, FSAVE, FRESTORE (T018); MACL (T030; MOVEC from ACC0 and ACC1 runs but
+reads 0). Runs, but with parts ignored: function codes of MOVES, bus lock, write intent, T0 trace mark, program space.
+FINT and FINTRZ go to the FPU as its operations 1 and 3 (T036).
+
+Microcode ROM: 836 of 1024 words (804 before; the growth is MOVE16 with `X080`=0). Predecoder table 24 bits wide instead of 32.

@@ -36,6 +36,11 @@ tb/run_cputest.py data040.zip --full --sample 300:24 --jobs 2 $(sed 's/^/--instr
 
 The 68040 completes some writes in the handler through the frame's write-back slots. Here no store has left the store buffer at the fault, so the frame reports no pending write-backs. If a corpus slice requires a write-back slot, list it with the reason; it is a real difference and goes to `doc/ISA.md` section 6 as a new row.
 
+## Notes from other tasks
+
+From T014:
+- Address registers move with the uop that uses them, never later (the AP68040 delays them): if the second access of MOVE (A0)+,<ea>, ADDX, SBCD, CMPM, PACK or UNPK faults, one register, that of the first uop, must be put back for the restart. MOVEM loads in order; a restart in its middle needs the stacked address (SSW CM), as on the 68040.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
