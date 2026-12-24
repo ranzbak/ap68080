@@ -146,7 +146,7 @@ for step in range(STEPS):
     else:
         r = R.random()
         if r < .004: nx = R.choice([j.a for j in funcs[running[-1]] if j.a >= pc])     # an exception, or so
-        elif r < .006: smc = R.randint(1, NF - 1)
+        elif r < .008: smc = R.randint(1, NF - 1)
     rec(4, pc, len(i.w), i.kind + 8 * taken, nx)
     if smc and smc not in running:
         for j in funcs[smc]: at.pop(j.a)

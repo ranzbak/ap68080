@@ -49,11 +49,43 @@ syn/check_log.sh build/syn/fetch_p1/vivado.log
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+- One module, `rtl/ap68080_fetch.sv`, with the predecoder in `ap68080_predec.sv` and the RAM wrappers of trap V4 in
+  `ap68080_ram.sv` (new; T011 needs them too).
+- Next-address loop as in `x_btc.sv` with `LOOP=2`: the RAM output is compared and registered, the target is chosen
+  in the next clock. Only the branch cache and the direction table hang on the late address; tags and data are
+  read one register later.
+- Window: not the shifter of `x_ifq.sv`. Blocks stay aligned, a read pointer moves, two rows of registers with a queue
+  of 8 rows in distributed RAM behind them. The only feedback is pointer, length multiplexer, add, row enable.
+- Lengths over 5 words, and those that need a word of another line, are marked 0; D1 works them out in 9 clocks with
+  the same predecoder.
+- Fits through a wrapper with a register at every port (`syn/fetch_fit.sv`), or the stall and redirect paths would
+  not be timed.
 
 ## Progress
 
-(dated lines, only added to)
+- 2026-12-24: RTL, bench, lint, documents. Faults the bench found in the RTL: the block after a miss was fetched even
+  with the queue full (overflow); an instruction D1 had given out before it refused a prediction was lost under a stall
+  (found by reading).
+- 2026-12-24: planted faults, each in a copy of the tree, 20 seeds of 5000 instructions. All caught:
+
+  | Planted fault | Caught |
+  |---|---|
+  | predecode bits kept on refill (written only the first time) | PIPES=1 seed 1 clock 1587: pc 00016fcc (f248): 1 words, should be 3 |
+  | window moves 4 words for a 10-byte instruction | PIPES=1 seed 1 clock 639: instruction 4: pc 00010ff4, should be 00010ff6 |
+  | return stack not repaired after a flush | PIPES=1 seed 21 clock 42539: too many returns mispredicted |
+  | invalidation does not clear the tag | PIPES=1 seed 8 clock 5950: pc 00017172: word at 00017172 is 4ef8, memory has 2f6c |
+  | a line invalidated during its fill is kept | PIPES=1 seed 5 clock 15746: pc 00015d7c: word at 00015d80 is d141, memory has 81b4 |
+  | after a miss fetch goes on behind the block, not at its predicted target | PIPES=1 seed 1 clock 6305: instruction 1109: pc 04014010, should be 0001006e |
+  | impossible predictions not refused in D1 | PIPES=1 seed 1 clock 15236: instruction 3447: pc 000134b6, should be 00012fb0 |
+  | index extension in the next line taken as known | PIPES=1 seed 2 clock 7580: pc 00018c9e (21b0): 5 words, should be 3 |
+  | one block more in flight than the queue holds | PIPES=1 seed 3 clock 9747: instruction 829: pc 00017d50, should be 00017cd0 |
+  | second slot issued behind a taken branch | PIPES=2 seed 1 clock 2181: instruction 261: pc 04016b74, should be 04016b5e |
+  | stale entry not removed from the branch cache (refused again and again) | PIPES=1 seed 1 clock 19235: nothing executed for 4000 clocks |
+
+  The first two forms of the bench missed two of them: the plant for the predecode bits left zeros (length unknown,
+  which D1 repairs) and was replaced by one that keeps old bits; a line invalidated during its own fill
+  never happened until the bench sent a wrong path into the function it is about to change.
+- 2026-12-24: `syn/gate_t010.sh` written, not run yet.
 
 ## Result
 

@@ -39,7 +39,7 @@ typedef struct { logic [31:0] pc; int len; logic [31:0] nxt; pred_t pred; int t;
 ex_t q [$], cur; logic part;                       // instructions on their way to EX; the one being put together
 
 typedef enum { M_IDLE, M_WAIT, M_SEND } m_t; m_t ms; int mt, mn; logic [31:0] line [16]; logic [31:0] ma;
-int smc_n; logic [31:0] smc_a; logic [31:0] smc_next; logic smc, smc_all, inv_busy;
+int smc_n; logic [31:0] smc_a; logic [31:0] smc_next; logic smc, smc_all, smc_sent, inv_busy; int smc_wait;
 
 task automatic d2(input dslot_t s, output logic redirected);
 	st_t st;
@@ -77,14 +77,29 @@ always @(posedge clk) if (rst_n) begin : main
 	stall <= $urandom_range(99) < p_stall;
 	if (dec_v && !ex_v && q.size() > 0 && q[$].nxt == 32'hffffffff) q[$].nxt = {ras_top, 1'b0};
 
-	// self-modifying code: the lines one by one (or all), then the redirect
+	// self-modifying code: memory changes, then the lines one by one (or all), then the redirect
+	if (smc && smc_wait > 0) begin
+		smc_wait--;
+		if (smc_wait == 0) begin
+			while (op != 5) begin
+				case (op)
+					0: mem[ix(ra)] = rb[15:0];
+					1: stat[ix(ra)] = '{1'b1, rb[3:0], rc[2:0], rd};
+					default: for (int k = 0; k < rb; k++) stat[ix(ra) + k].v = 0;
+				endcase
+				next();
+			end
+			smc_a = ra; smc_n = rb; smc_all = $urandom_range(3) == 0;
+			next();
+		end
+	end
 	if (inv_done) begin
 		inv_busy = 0;
-		if (smc && (smc_all || smc_n == 0)) begin smc = 0; ex_v <= 1; ex_pc <= smc_next[31:1]; mis = 1; end
+		if (smc && smc_wait == 0 && smc_sent && (smc_all || smc_n == 0)) begin smc = 0; ex_v <= 1; ex_pc <= smc_next[31:1]; mis = 1; smc_sent = 0; end
 	end
 	if (inv_rdy && !inv_busy && !inv_v) begin
-		if (smc) begin
-			inv_v <= 1; inv_all <= smc_all; inv_addr <= smc_a[31:6]; inv_busy = 1;
+		if (smc && smc_wait == 0) begin
+			inv_v <= 1; inv_all <= smc_all; inv_addr <= smc_a[31:6]; inv_busy = 1; smc_sent = 1;
 			smc_a += 64; smc_n--;
 		end else if ($urandom_range(999) < p_inv) begin   // (a line that did not change)
 			inv_v <= 1; inv_busy = 1; inv_all <= $urandom_range(99) == 0;
@@ -111,18 +126,9 @@ always @(posedge clk) if (rst_n) begin : main
 		if (mis) begin ex_v <= 1; ex_pc <= rd[31:1]; end
 		smc_next = rd;
 		next();
-		if (op inside {0, 1, 2}) begin
-			while (op != 5) begin
-				case (op)
-					0: mem[ix(ra)] = rb[15:0];
-					1: stat[ix(ra)] = '{1'b1, rb[3:0], rc[2:0], rd};
-					default: for (int k = 0; k < rb; k++) stat[ix(ra) + k].v = 0;
-				endcase
-				next();
-			end
-			smc = 1; smc_a = ra; smc_n = rb; smc_all = $urandom_range(3) == 0; mis = 1; n_smc++;
-			ex_v <= 0;
-			next();
+		if (op == 2) begin                         // self-modifying code: first a wrong path into it, so that a fill may be under way
+			smc = 1; smc_wait = $urandom_range(40, 1); mis = 1; n_smc++;
+			ex_v <= 1; ex_pc <= 31'((ra >> 1) + $urandom_range(rb - 1));
 		end
 		if (isbr) break;
 	end
@@ -168,10 +174,10 @@ initial begin
 	if (!$value$plusargs("seed0=%d", seed0)) seed0 = 1;
 	if (!$value$plusargs("steps=%d", steps)) steps = 5000;
 	for (seed = seed0; seed < seed0 + seeds; seed++) begin
-		rst_n = 0; stall = 0; part = 0; smc = 0; inv_busy = 0; ms = M_IDLE; q.delete(); idle = 0; now = 0;
+		rst_n = 0; stall = 0; part = 0; smc = 0; smc_sent = 0; smc_wait = 0; inv_busy = 0; ms = M_IDLE; q.delete(); idle = 0; now = 0;
 		ex_v = 0; dec_v = 0; res = '0; inv_v = 0; inv_all = 0; fill_v = 0; fill_last = 0;
 		n_i = 0; n_clk = 0; n_ret = 0; n_retmis = 0; n_mis = 0; n_br = 0; n_long = 0; n_smc = 0; n_dec = 0; n_bad = 0;
-		fn = $sformatf("/tmp/tb_fetch_%0d_%0d_%0d_%0d_%0d.txt", PIPES, IC_KB, BTC_N, seed, $urandom_range(32'h7fffffff));
+		fn = $sformatf("build/unit/fetch_%0d_%0d_%0d_%0d_%0d.txt", PIPES, IC_KB, BTC_N, seed, $urandom_range(32'h7fffffff));
 		if ($system($sformatf("python3 tb/unit/fetch_model.py %0d %0d %s", seed, steps, fn)) != 0) fail("fetch_model.py");
 		f = $fopen(fn, "r");
 		void'($urandom(seed));
@@ -191,7 +197,7 @@ initial begin
 		repeat ($urandom_range(600)) @(negedge clk);
 		ex_v <= 1;
 		@(posedge clk);
-		while (op == 4) @(posedge clk);
+		while (op != 6) @(posedge clk);
 		$fclose(f); void'($system({"rm -f ", fn}));
 		if ($test$plusargs("v")) $display("seed %0d: %0d instructions, %0d clocks, %0d branches, %0d wrong, %0d returns, %0d wrong, D2 %0d, D1 %0d, parts %0d, smc %0d; stall %0d ex %0d mem %0d",
 			seed, n_i, n_clk, n_br, n_mis, n_ret, n_retmis, n_dec, n_bad, n_long, n_smc, p_stall, lat_ex, lat_mem);

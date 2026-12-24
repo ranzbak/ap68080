@@ -39,6 +39,7 @@ Checks:
 ```
 tb/run_unit.sh selftest                 # one unit bench: tb/unit/tb_selftest.sv, prints PASS selftest
 tb/run_unit.sh selfcpp N=3 +expect=30   # the same with a C++ main, a parameter and a plusarg
+tb/run_unit.sh fetch +seeds=20 PIPES=2  # the fetch unit against golden streams, prints PASS fetch
 tb/lint.sh                              # verilator -Wall on the tops in syn/tops.txt, prints LINT PASS
 syn/test/check_log_test.sh              # the synthesis log scan
 tb/build_decode.sh                      # imported decoder, every operation word: DECODE PASS
