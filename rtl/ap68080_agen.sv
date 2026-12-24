@@ -201,12 +201,12 @@ module ap68080_agen
 	logic             ag_idx_l;
 	ag_t              ag;                    // all but the sums
 	function automatic logic [31:0] fwd(input logic [1:0] s, input logic [31:0] own, input logic [31:0] upd,
-	                                    input logic [PIPES-1:0][31:0] res);
+	                                    input logic [PIPES-1:0][31:0] wb);
 		case (s)
 			F_OWN:   fwd = own;
 			F_UPD:   fwd = upd;
-			F_WB0:   fwd = res[0];
-			default: fwd = res[PIPES-1];
+			F_WB0:   fwd = wb[0];
+			default: fwd = wb[PIPES-1];
 		endcase
 	endfunction
 	logic [31:0] b, i, si, ea, upd;

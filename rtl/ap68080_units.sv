@@ -167,7 +167,7 @@ module ap68080_units
 	assign inv_v    = ms == M_REQ;
 	assign inv_all  = u.imm_b[4];                   // all, or a page
 	assign inv_addr = ua[31:6];
-	assign m_fin    = (ms == M_ST && !st_busy && !(u.cond == 4'd3 && u.w[7])) || (ms == M_INV && inv_done);
+	assign m_fin    = (ms == M_ST && !st_busy && !(u.cond == 4'd3 && u.imm_b[7])) || (ms == M_INV && inv_done);
 	always_comb begin
 		case (u.cond[1:0])
 			2'd0:    sr_n = {sr, 3'd0, ccr} & ua[15:0];
@@ -190,7 +190,7 @@ module ap68080_units
 	always_ff @(posedge clk) begin
 		case (ms)
 			M_IDLE:  if (u1 && ct_v && u.op == OP_MISC) ms <= M_ST;
-			M_ST:    if (!st_busy) ms <= u.cond == 4'd3 && u.w[7] ? M_REQ : M_IDLE;
+			M_ST:    if (!st_busy) ms <= u.cond == 4'd3 && u.imm_b[7] ? M_REQ : M_IDLE;
 			M_REQ:   if (inv_rdy) ms <= M_INV;
 			default: if (inv_done) ms <= M_IDLE;
 		endcase

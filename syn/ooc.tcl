@@ -31,9 +31,14 @@ phys_opt_design
 route_design
 phys_opt_design
 report_utilization -file $O/util.rpt
-report_utilization -hierarchical -hierarchical_depth 3 -file $O/hier.rpt
+report_utilization -hierarchical -hierarchical_depth 5 -file $O/hier.rpt
 report_timing_summary -max_paths 5 -file $O/timing.rpt
 report_timing -max_paths 20 -nworst 1 -unique_pins -file $O/top20.rpt
+set fh [open $O/paths.txt w]             ;# the worst path to each of 400 end points: slack, levels, share of routing, from, to
+foreach p [get_timing_paths -max_paths 400 -nworst 1 -setup] {
+  puts $fh "[get_property SLACK $p] [get_property LOGIC_LEVELS $p] [get_property DATAPATH_NET_DELAY $p]/[get_property DATAPATH_DELAY $p] [get_property STARTPOINT_PIN $p] [get_property ENDPOINT_PIN $p]"
+}
+close $fh
 set p [lindex [get_timing_paths -max_paths 1 -setup] 0]
 set u [report_utilization -return_string]
 proc pick {u key} { if {[regexp -line "^\\| $key\\s*\\|\\s*(\[0-9.\]+)" $u -> v]} { return $v } ; return ? }

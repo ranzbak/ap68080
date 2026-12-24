@@ -7,7 +7,7 @@ module ap68080_backend
 	parameter int PIPES = ap68080_pkg::PIPES,
 	parameter int DC_KB = ap68080_pkg::DC_KB,
 	parameter int SB_N  = ap68080_pkg::SB_N,
-	parameter bit FPU   = ap68080_pkg::FPU
+	parameter bit FPU_ON = ap68080_pkg::FPU
 )(
 	input  wire logic                clk, rst,
 	// D3
@@ -121,7 +121,7 @@ module ap68080_backend
 `endif
 		);
 	generate if (PIPES == 1) begin : g_units
-		ap68080_units #(.FPU_ON(FPU)) units (.clk, .rst, .go(ex_v[0] && ex_first && !ex_slow && !kill), .x(ux), .rd(ex_rd),
+		ap68080_units #(.FPU_ON) units (.clk, .rst, .go(ex_v[0] && ex_first && !ex_slow && !kill), .x(ux), .rd(ex_rd),
 			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_v), .fin(u_fin), .fin_wait(u_wfin),
 			.u_res, .u_fl, .u_fm, .dk(u_dk), .tk(u_tk), .smode, .master, .cacr, .vbr, .halt(uhalt),
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done);

@@ -5,7 +5,7 @@ Marks: (M) measured in `study/`, (P) published, (E) estimated. Experiments are n
 
 ## 1. Shape
 
-An in-order pipeline of 14 stages that issues **groups**: one instruction per clock with `PIPES=1`, up to two
+An in-order pipeline of 18 stages that issues **groups**: one instruction per clock with `PIPES=1`, up to two
 with `PIPES=2`, each of which may be a fused pair (`FUSE=1`). A group moves through the stages as one unit; there
 is no reordering, no renaming and no slot sliding. This is the structure of the real 68080 (15 stages, groups,
 two pipes in released cores: `ORIGIN.md`).
@@ -34,18 +34,22 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 | 3 | F3 | I-cache way select: 16 bytes of the 64-byte line plus their predecode bits. | 8 words + 8 x 4 predecode bits |
 | 4 | F4 | Into the instruction window (two rows of 8 words) or the queue behind it (8 rows). | window |
 | 5 | D1 | Instruction lengths from the predecode bits; pick the first instruction (and the second with `PIPES=2`); move the read pointer. | operation word, extension words, PC per slot |
-| 6 | D2 | Pattern decoder: attribute ROM addressed by the operation word; fused-pair detection. | attributes per slot |
-| 7 | D3 | Micro-operation: either one direct uop or the microcode entry; issue check (section 4); register read addresses. | uop per slot |
-| 8 | RR | Base and index read; the wait for address operands. Behind it nothing waits (section 3). | base, index |
-| 9 | AG | Address add: base + index x scale + displacement. One address per group. | effective address |
-| 10 | DC1 | Address to the D-cache tag and data RAMs; compare with every older store. | (RAM registers) |
-| 11 | DC2 | Tag compare; the store to forward from is chosen and read. | hit per way, forwarded bytes; data RAM output registers |
-| 12 | DC3 | Way select, byte alignment, sign/zero extension. ALU operands read from the register file. | load data, operands |
-| 13 | EX | ALU per slot, flags, branch resolution, start of multi-cycle units. | result, CCR, redirect |
-| 14 | WB | Commit: register file write, store into the store buffer, exception or interrupt taken. | architectural state |
+| 6-9 | D2 P Q R S | P: operation word table (block RAM), the parts of a long instruction collected. Q: decoder entry, lengths; attribute ROM (block RAM). R: words of both operand addresses, first micro-instruction. S: operand addresses, branch target, exceptions; redirect for a branch fetch did not know. Nothing here waits. | record per instruction (`drec_t`) into a queue of 16 |
+| 10-11 | D3 I1 I2 | I1: record and microcode word (block RAM) together: operand selectors, next word. I2: the uop: base, index, displacement, update, immediates, unit and its clocks. | uop into the window of 16 |
+| 12 | RR | Base and index read; the wait for address operands. Behind it nothing waits (section 3). | base, index |
+| 13 | AG | Address add: base + index x scale + displacement. One address per group. | effective address |
+| 14 | DC1 | Address to the D-cache tag and data RAMs; compare with every older store. | (RAM registers) |
+| 15 | DC2 | Tag compare; the store to forward from is chosen and read. | hit per way, forwarded bytes; data RAM output registers |
+| 16 | DC3 | Way select, byte alignment, sign/zero extension. ALU operands read from the register file. | load data, operands |
+| 17 | EX | ALU per slot, flags, branch resolution, start of multi-cycle units. | result, CCR, redirect |
+| 18 | WB | Commit: register file write, store into the store buffer, exception or interrupt taken. | architectural state |
 
 Why this depth (all M, E3..E10, at 8.815 ns, small modules alone on the device):
 
+- D2 and D3 as six clocks (T012; planned as two): three block RAMs in a row (operation word table, attributes,
+  microcode), each with a register behind it, then the operand addresses. A wrong prediction costs 17 clocks (M, `t_btb`), four
+  more than with the 14 stages planned; a branch that only D2 knows costs three more. Joining Q with R, or S with the queue, is
+  possible where the fits show room.
 - F1/F2 as two clocks: the one-clock next-address loop has +1.22 ns, the two-clock one +2.21 ns. Two clocks cost
   one bubble on every taken branch (the model has it: `TB=1`).
 - D-cache in three clocks (DC1..DC3): +1.08 ns for 128 KB against +0.50 ns in two. A two-clock cache would give
@@ -103,13 +107,32 @@ enables, no way back. D3's groups enter a window of 16 (`ap68080_agen.sv`) and s
 | Window has no complete instruction | D1 | D1 issues nothing; later stages run on |
 | Address operand not ready | RR | RR waits |
 | D-cache miss, noncachable load, access over a line end, overlap with a store that cannot be forwarded, store buffer full | DC2, EX | **replay**: the group is killed in WB with everything younger, the cache does what is missing, the window issues it again |
-| Multi-cycle unit busy (multiply 3, divide, bit field, FPU, AMMX multi-step) | RR (T012, T015) | RR waits: the length is known at issue, or the unit's done releases RR |
-| Microcode sequence running | D3 | F1..D2 are held |
+| Unit beside the ALU (shift, BCD, multiply, divide, FPU, AMMX, control registers) | RR | RR waits: for the clocks the uop says (`n`), or until the unit's last clock (`N_WAIT`) |
+| Microcode sequence running, window without room | D3 | the queue of 16 records behind D2 fills; at 8 it holds D1 |
 
 A replay costs 8 clocks beside the wait for the memory (kill in WB, then the window's read, RR .. EX). It keeps the order rules for
 nothing: only the oldest group ever reaches the bus. The accesses that need it, and what follows, are listed at the
 top of `ap68080_dcache.sv`; the frequent ones (a load behind a store, a long word at an address that is 2 modulo 4)
 do not. An access over the end of a 64-byte line takes two replays.
+
+**Units** (`ap68080_units.sv`). Their uop stays in EX (`ex_w`) from its first clock T until the unit's result is there; in
+its last clock the result stands in for both operands and the uop passes the ALU as a MOVE (or as a Bcc whose condition the FPU
+gave). So the units add nothing to the paths of EX but one input of the operand multiplexer. Nothing is behind the uop, because RR
+has waited: no stage needs a clock enable for it except EX itself. From T+1 on the uop is the oldest one and commits, so the units
+write their own state (FPU registers, AMMX registers, SR, latches) directly.
+
+| Uop | Clocks added | |
+|---|---:|---|
+| Shift, rotate, BCD, PACK; read or write of SR, CCR, control registers | 2 | |
+| ROXL, ROXR | 3 | |
+| AMMX | 4 | operands and result registered |
+| Multiply | 6 | operands, two for the product, sign, result |
+| Divide | 36 + 5 | 5: RR restarts when it is done |
+| FPU | its own + 5 | not overlapped yet; `ap68040_fpif` accepts one a clock (T015) |
+| a unit's uop that stores | its own + 5 | |
+
+Other costs of D3 in clocks: a microcode jump 2 instead of 0, MOVEM one more at its start, a memory-indirect address one more per
+uop.
 
 Flushes (all take effect on a clock edge; the redirect address is a register):
 

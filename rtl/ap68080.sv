@@ -48,7 +48,9 @@ module ap68080
 	output logic [31:0]       debug_pc,
 	output logic [383:0]      debug_fe
 );
+`ifndef SYNTHESIS
 	initial if (PIPES != 1 || FUSE || FPU_DIV != 1 || XC7) $error("ap68080: not implemented yet");
+`endif
 
 	logic rst;
 	always_ff @(posedge clk) rst <= !rst_n;
@@ -73,8 +75,10 @@ module ap68080
 	logic        dc_cach, fill_cach;
 	logic [31:0] cacr;
 	cach_t       dr, cr;
-	assign dr = region(dc_addr[31:16]);
-	assign cr = region(fill_addr[31:16]);
+	always_comb begin
+		dr = region(dc_addr[31:16]);
+		cr = region(fill_addr[31:16]);
+	end
 	always_ff @(posedge clk) dc_cach <= dr.data && cacr[31];
 	assign fill_cach = cr.code && cacr[15];
 
@@ -122,12 +126,19 @@ module ap68080
 		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit);
 	ap68080_decode #(.X080(X080)) decode (.clk, .rst, .flush(redir), .d1_v, .d1(d1[0]), .stall, .smode,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .r_v, .r, .tg);
-	ap68080_issue #(.X080(X080)) issue (.clk, .rst, .flush(redir), .r_v, .r, .tg, .stall, .smode, .master, .room(u_room), .u_v, .u);
+	ap68080_issue issue (.clk, .rst, .flush(redir), .r_v, .r, .tg, .stall, .smode, .master, .room(u_room), .u_v, .u);
 `ifndef SYNTHESIS
 	ap68080_pkg::commit_t [1:0] cmt;               // for the benches
+	logic trace;                                   // +cmt: every uop that commits
+	initial trace = $test$plusargs("cmt") != 0;
+	always_ff @(posedge clk) if (trace && cmt[0].valid)
+		$display("%8t CMT %08x %04x%s%s%s %02x", $time, cmt[0].pc, cmt[0].opw,
+		         cmt[0].reg_we ? $sformatf(" r%0d=%08x", cmt[0].rnum, cmt[0].val[31:0]) : "",
+		         cmt[0].upd_we ? $sformatf(" r%0d=%08x", cmt[0].upd_reg, cmt[0].upd_val) : "",
+		         cmt[0].store ? $sformatf(" [%08x]=%08x.%0d", cmt[0].st_addr, cmt[0].st_data[31:0], cmt[0].st_size) : "", cmt[0].sr[4:0]);
 	always_ff @(posedge clk) if (!rst && u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end
 `endif
-	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .FPU(FPU)) backend (.clk, .rst,
+	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .FPU_ON(FPU)) backend (.clk, .rst,
 		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .redir, .target, .res, .dc_addr, .dc_cach,
 		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
 		.fill_req, .fill_cach, .fill_addr, .fill_v, .fill_last, .fill_keep, .fill_data,

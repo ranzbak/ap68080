@@ -39,7 +39,7 @@ body:	bsr	block
 
 	move.l	d7,PRINT
 	moveq	#1,d0
-	cmp.l	#$6DA35881,d7
+	cmp.l	#$D3D9CE81,d7
 	bne	bad
 	move.w	#$600D,DONEREG
 stop:	bra.s	stop
@@ -195,6 +195,19 @@ block:	move.l	d5,-(sp)
 	flg
 	divu	#123,d1
 	sum	d1
+; ... and their results as an address, at once
+	moveq	#3,d1
+	mulu	#4,d1
+	move.l	(a0,d1.w),d0
+	sum	d0
+	moveq	#64,d1
+	lsr.l	#4,d1
+	add.l	-4(a0,d1.l),d0
+	sum	d0
+	moveq	#17,d1
+	divu	#2,d1			; remainder 1, quotient 8
+	move.l	(a0,d1.w),d0
+	sum	d0
 	movem.l	d0-d2/a0,-(sp)
 	movem.l	(sp)+,d3-d4/a2-a3
 	sum	d3

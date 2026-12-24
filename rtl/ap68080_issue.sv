@@ -16,9 +16,7 @@ module ap68080_issue
 	import ap68040_pkg::*, ap68040_upkg::*;
 	import ap68080_pkg::drec_t, ap68080_pkg::unit_t, ap68080_pkg::N_WAIT;
 	import ap68080_pkg::U_NONE, ap68080_pkg::U_SH, ap68080_pkg::U_MD, ap68080_pkg::U_FP, ap68080_pkg::U_AM, ap68080_pkg::U_CT;
-#(
-	parameter bit X080 = ap68080_pkg::X080
-)(
+(
 	input  wire logic       clk, rst, flush,
 	input  wire logic       r_v,
 	input  wire drec_t      r,
@@ -403,6 +401,7 @@ module ap68080_issue
 		nu.a_src = m.oa.v ? m.oa.src : OS_ZERO; nu.a_reg = m.oa.r; nu.a_sxw = m.sxw;
 		nu.b_src = m.ob.v ? m.ob.src : OS_ZERO; nu.b_reg = m.ob.r;
 		nu.imm   = (m.ia == I_SM) ? sx17(m.sa) : m.ival;
+		if (m.sxw) nu.imm[31:16] = {16{nu.imm[15]}};
 		nu.imm_b = m.sb;
 		nu.d_v   = m.od.v && m.od.src == OS_REG; nu.d_reg = m.od.r;
 		if (m.op == OP_AM && ((m.cnd == AM_STR) ? (m.opw[8] || m.opw[3]) : (m.opw[6] || m.ext1[11]))) nu.d_v = 1'b0;

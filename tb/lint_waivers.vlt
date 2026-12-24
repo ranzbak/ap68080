@@ -37,6 +37,29 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'in_uop'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'e4'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_dcache.sv"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_exec.sv" -match "*'d1'*"
-// The list of the core's parameters: a unit alone does not use all of them.
-// The commit port is for the bench.
-lint_off -rule PINCONNECTEMPTY -file "*/ap68080_backend_top.sv"
+// T012.  Functions of the decoder take whole words and records and read the bits they need.
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_decode.sv" -match "Bits of signal are not used*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_issue.sv" -match "Bits of signal are not used*"
+lint_off -rule VARHIDDEN -file "*/ap68080_decode.sv" -match "*'r'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_ram.sv" -match "*'q'*"
+// The FPU's exceptions and FMOVEM's slots, for T017 and T016; the shifter's check carry.
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_units.sv" -match "*'x*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_units.sv" -match "*'st_kill'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_units.sv" -match "*_slots'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_units.sv" -match "*_words'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_units.sv" -match "*'sim_c'*"
+// The top: addresses by region or line; interrupts and FINT to come (T017, T026's rounding is always in hardware).
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "Bits of signal are not used*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "*'ipl_n'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "*'z3ram_rtg'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "*'inv_hit'*"
+lint_off -rule UNUSEDPARAM -file "*/ap68080.sv" -match "*'FINT_HW'*"
+lint_off -rule PINCONNECTEMPTY -file "*/ap68080.sv" -match "*'w_rd'*"
+// Two slots: no units yet (T060).
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'ua'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'ub'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'ux'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'ex_rd'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'ex_first'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'inv_*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_exec.sv" -match "*'tr'*"

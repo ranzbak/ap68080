@@ -95,8 +95,6 @@ module ap68080_exec
 		if (!ex_w) begin ex_em <= em3; ue.r <= u3.r; ue.d <= u3.d; end
 	end
 	assign ux = ex_x[0];
-	assign ua = a[0];
-	assign ub = b[0];
 	always_comb for (int p = 0; p < PIPES; p++) begin ex_d_v[p] = ex_x[p].d_v; ex_d_reg[p] = ex_x[p].d_reg; end
 	assign {ex_upd_v, ex_upd_reg, ex_upd_val} = ue;
 
@@ -142,10 +140,9 @@ module ap68080_exec
 	//----------------------------------------------------------------------
 	logic [PIPES-1:0][31:0] a, b, res;
 	logic [PIPES-1:0][4:0]  fl;
-	logic [PIPES-1:0]       cc, taken;
+	logic [PIPES-1:0]       cc, taken, tr;
 	genvar g;
 	generate for (g = 0; g < PIPES; g++) begin : g_slot
-		logic trap;
 		always_comb begin
 			case (sel_q[g][0])
 				S_OWN:   a[g] = own_q[g][0];
@@ -168,12 +165,12 @@ module ap68080_exec
 		logic [31:0] r;
 		assign res[g] = ex_x[g].op == OP_DBCC && cc[g] ? b[g] : r;
 		ap68040_alu alu (.op(ex_x[g].op), .sz(ex_x[g].sz), .cond(ex_x[g].cond), .a(a[g]), .b(b[g]), .ea(ex_ea),
-			.flags_in(ccr), .res(r), .flags_out(fl[g]), .cc_true(cc[g]), .trap);
-		if (g == 0) begin : g_trap
-			assign ex_trap = trap;
-		end
+			.flags_in(ccr), .res(r), .flags_out(fl[g]), .cc_true(cc[g]), .trap(tr[g]));
 	end endgenerate
 	assign ex_taken = taken[0];
+	assign ua = a[0];
+	assign ub = b[0];
+	assign ex_trap  = tr[0];
 	always_ff @(posedge clk) begin
 		wb_res <= res;
 		if (ccr_load) ccr <= ccr_arch;           // the clock after a kill: nothing is in EX

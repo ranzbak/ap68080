@@ -43,8 +43,10 @@ Load data (32 bits; T032 widens it to 64) and results are plain registers in `ap
 Stall and flush wires: `stall_d3`, `flush_f2`, `flush_d2`, each driven by a register (`ARCHITECTURE.md` section 3).
 
 D3 to the back end (`ap68080_backend.sv`): `in_v[slot]`, `in_uop[slot]`, taken at the clock edge where `in_rdy` (a register)
-is high; slot 0 is always filled first. `redir` with `target`, both registers: the front end continues at `target`; uops
+is high; slot 0 is always filled first. `in_room` says that the uops of the next two clocks will fit too. `redir` with `target`, both registers: the front end continues at `target`; uops
 offered in the clock of `redir` are dropped, so from the next clock on only the right path may be offered.
+`res` (`bres_t`) reports every branch as it commits; a uop brings what it needs for that in `bs` (`bside_t`), which waits beside
+the window. `inv_v`, `inv_all`, `inv_addr` ask for an invalidation (CINV, CPUSH). `halted`: an exception the core cannot take yet.
 `dc_addr` is the data address in DC1; the region logic answers one clock later with `dc_cach`.
 
 ### Fetch unit: rules of its ports (`ap68080_fetch`)
@@ -85,10 +87,17 @@ The reference model compares against exactly these (`VERIFICATION.md` section 3)
 
 ## 4. Units with a start/done hand-over
 
+All of them sit in `ap68080_units.sv`; towards EX there is one hand-over. `go` in the uop's first clock in EX (T), with its
+operands `a`, `b`, load data and address: the uop will commit. `fin` in its last clock but one, with `dk` (no register write)
+and `tk` (branch taken); `u_res`, `u_fl` and `u_fm` (which flags come from the unit) are registers, valid in the clock
+after. A uop carries its unit `un` and the number of clocks `n`: `fin` comes in T + `n` - 1. `n` = `N_WAIT` if the length is not
+known, if the uop may leave its register alone, or if it stores: then RR waits for `fin_wait`. `n` = 0: the uop only writes
+the unit's state and does not wait.
+
 | Unit | Start | Done | Clocks |
 |---|---|---|---|
-| `ap68040_muldiv` | `md_start`, operands | `md_done`, result, flags | multiply 3; divide up to 38 |
-| `ap68040_alu_slow` (bit fields, BCD, PACK/UNPK) | with the uop | 1 extra | 2 to 3 |
+| `ap68040_muldiv` | `start`, operands | `done`, result | multiply 4 with `MPIPE` = 1 (a register inside the multiplier); divide up to 38 |
+| `ap68040_alu_slow` (shifts, BCD, PACK/UNPK) | registered operands | next clock; ROXL, ROXR 1 more | 1 to 2 |
 | FPU (`ap68080_fpu`) through `ap68040_fpif` | `fp_start` (on a clock where the FPU enable is high, if `FPU_DIV` = 2) | `fp_done` | FADD/FSUB/FMUL 5 to 6 for a dependent one, one accepted per clock; FDIV 67, FSQRT 66; others: T026 |
 | `ap68080_ammx` | with the uop | same clock, or `am_done` | 1 or 2 |
 | `ap68080_biu`, instruction line | `fill_req` (level), `fill_addr[31:4]`, `fill_cach` | `fill_v` with `fill_data` per long word: the 16 bytes at `fill_addr` first, then on, round the line; `fill_last` with the 16th, or the 4th without `fill_cach`; `fill_keep`: the line may be kept | by the memory |
