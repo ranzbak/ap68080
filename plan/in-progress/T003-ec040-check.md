@@ -87,3 +87,5 @@ SIM=$(tb/ref040/build.sh | tail -1) tb/run_tests.sh t_ec040                     
 The last one, `X080`=1: only the 15 rows with MOVEC Rc,Rn in user mode fail (502 to 540: vector 8 where C10 says it
 runs). The AP68040 allows it for ACC0 and ACC1 only. So a run of all programs on `ref040` with `X080`=1 now has this
 one failure.
+
+Commit: 344afc7.
