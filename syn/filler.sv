@@ -20,6 +20,6 @@ module filler #(parameter int BR = 4) (
 	generate for (g = 0; g < BR; g++) begin : g_br
 		ap68080_bram #(.AW(10), .DW(32), .NP(4), .OREG(1)) br (.clk, .we(b[3:0]), .wa(a[9:0]), .wd(m[g]), .ra(c[9:0]), .q(m[g+1]));
 	end endgenerate
-	always_ff @(posedge clk) q <= m[BR] ^ r;
+	always_ff @(posedge clk) q <= {m[BR][0], m[BR][31:1]} ^ r;     // rotated: with BR=0 m[BR] is r, and r ^ r removes the whole chain
 endmodule
 `default_nettype wire
