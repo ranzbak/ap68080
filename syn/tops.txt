@@ -1,3 +1,6 @@
 # Tops that tb/lint.sh checks, one per line: <module> [NAME=value ...]. Every new module that is a unit's top goes here.
 tb_selftest
 mem_port_model
+ap68080_backend PIPES=1
+ap68080_backend PIPES=2
+ap68080_backend_top PIPES=1

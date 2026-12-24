@@ -35,7 +35,8 @@ there is no translation, the index is the address.
 64-byte line that holds the address (more than asked: allowed, a line may always be absent); CINVP/CPUSHP act on 4 KB.
 
 A miss fetches the 64-byte line as four 16-byte bursts on today's wrapper port, the one holding the address
-first; the load is answered after that first burst, the line becomes valid after the fourth (T024). A sequential
+first. T011: the store buffer drains, then the line is filled, then the load is issued again; T024: it is answered
+after the first burst, the line becomes valid after the fourth. A sequential
 prefetcher is an ideas file (I202), not in the plan.
 
 ## 3. Stores
@@ -43,8 +44,9 @@ prefetcher is an ideas file (I202), not in the plan.
 - A store changes nothing before its instruction commits (trap B5). At commit it goes into the store buffer
   (4 entries, as the AP68040's `STORE_BUF`), which writes the data cache (write port) and, for write-through and
   uncached memory, the bus, in order.
-- A load checks the store buffer by address: full overlap of the same or a larger store forwards; partial
-  overlap waits until the buffer is empty.
+- A load is compared with every older store, in the pipeline and in the buffer; the youngest that shares a byte counts.
+  If it holds every byte of the load it is forwarded (one and two groups ahead only with the same address and size),
+  else the load is replayed until that store is in the cache or, when it holds the bytes, in the buffer.
 - Stores to noncachable regions and all device accesses are serialised: the store buffer drains first, and the
   access goes to the bus only when its instruction is the oldest.
 - Copyback lines are pushed on eviction, CPUSH, and on a change of DTT or CACR.
