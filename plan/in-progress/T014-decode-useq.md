@@ -124,7 +124,7 @@ Missing or wrong, from comparing with `ap68040_decode.sv` and `ap68040_useq.sv` 
 
 ## Result
 
-(2026-12-24, in simulation; the VM's part is open: `syn/gate_t014.sh`)
+(2026-12-24, in simulation, commits 5774d82 and 54b4c81; the VM's part is open: `syn/gate_t014.sh`)
 
 | Command | Result |
 |---|---|
