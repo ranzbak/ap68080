@@ -7,10 +7,13 @@
 //
 // Base and index are read here; an address register changed by an update ((An)+, -(An), LEA) that has not committed is
 // in the front file, marked in `spec`.  A kill clears the marks: the register file has the committed values.
+//
+// A uop of a unit beside the ALU stays in EX for more than one clock (ap68080_units.sv).  RR lets nothing follow it for
+// that long, so nothing has to stop behind it: for uop.n clocks, or until u_fin if the number is not known.
 `default_nettype none
 module ap68080_agen
 	import ap68040_pkg::*;
-	import ap68080_pkg::ex_t, ap68080_pkg::ag_t;
+	import ap68080_pkg::ex_t, ap68080_pkg::ag_t, ap68080_pkg::U_FP, ap68080_pkg::N_WAIT;
 #(
 	parameter int PIPES = ap68080_pkg::PIPES,
 	parameter int QD    = 16
@@ -19,6 +22,7 @@ module ap68080_agen
 	input  wire logic              [PIPES-1:0] in_v,        // slot 0 first
 	input  wire ap68080_pkg::uop_t [PIPES-1:0] in_uop,
 	output logic                               in_rdy,
+	output logic                               in_room,     // ... and for the uops of the next two clocks as well
 	// register file, base and index
 	output logic      [1:0][4:0]               ra,
 	input  wire logic [1:0][31:0]              rd,
@@ -30,6 +34,11 @@ module ap68080_agen
 	input  wire logic                          go,          // RR may issue
 	input  wire logic                          part_next,   // the replayed group's first pass: its second line
 	input  wire logic                          solo,        // the replayed group runs alone until it has committed
+	input  wire logic                          u_fin, u_dk, // a unit's last clock; its uop does not write its register
+	// the oldest group: in the clock it is in WB
+	output ap68080_pkg::bside_t                cp_bs,
+	output logic      [31:0]                   cp_pc,
+	output logic                               bad,         // the oldest uop has an exception, or the core cannot do it
 	// AG: to EX's pipeline; DC1: address
 	output logic      [PIPES-1:0]              ag_v,
 	output ex_t       [PIPES-1:0]              ag_x,
@@ -37,7 +46,7 @@ module ap68080_agen
 	output ag_t                                d1
 `ifndef SYNTHESIS
 	,
-	output logic      [PIPES-1:0][31:0]        cp_pc,       // the oldest group's, for the commit port
+	output logic      [PIPES-1:0][31:0]        cp_pcs,      // the oldest group's, for the commit port
 	output logic      [PIPES-1:0][15:0]        cp_opw,
 	output logic      [PIPES-1:0]              cp_fused
 `endif
@@ -54,6 +63,7 @@ module ap68080_agen
 	} adr_t;
 	typedef struct packed {
 		logic [PIPES-1:0]       v;
+		logic                   bad;
 		adr_t                   a;
 		ex_t  [PIPES-1:0]       x;
 		logic [PIPES-1:0][31:0] pc;
@@ -72,17 +82,19 @@ module ap68080_agen
 		islot = PIPES > 1 && in_v[PIPES-1] && (iu[PIPES-1].ag || iu[PIPES-1].upd_v);
 		im    = islot ? iu[PIPES-1] : iu[0];
 		in_g.v = in_v;
+		in_g.bad = iu[0].exc != 8'd0;
 		in_g.a = '{base_v: im.base_v, idx_v: im.idx_v, idx_l: im.idx_l, pinc: im.pinc, upd_v: im.upd_v,
 		           rd: im.mem[0], wr: im.mem[1], sxw: im.a_sxw && im.a_src == OS_MEM, slot: islot,
-		           nofw: !(im.msz == SZ_L || im.msz == im.sz || (im.a_sxw && im.a_src == OS_MEM)),
+		           nofw: !(im.msz == SZ_L || im.msz == im.sz || (im.a_sxw && im.a_src == OS_MEM)) ||
+		                 (in_uop[0].un == U_FP && im.a_src != OS_MEM && im.b_src != OS_MEM),
 		           base: im.base, idx: im.idx, upd_reg: im.upd_reg, scale: im.scale, msz: im.msz,
-		           disp: im.pinc ? 32'd0 : im.disp, amt: im.upd_amt};
+		           disp: im.disp, amt: im.upd_amt};
 		for (int p = 0; p < PIPES; p++) begin
 			in_g.x[p] = '{op: iu[p].op, sz: iu[p].sz, cond: iu[p].cond, ccr_we: iu[p].ccr_we,
 			              a_src: iu[p].a_src, a_reg: iu[p].a_reg, a_sxw: iu[p].a_sxw, a_upd: iu[p].a_upd,
 			              b_src: iu[p].b_src, b_reg: iu[p].b_reg, b_upd: iu[p].b_upd,
 			              imm: iu[p].imm, imm_b: iu[p].imm_b, d_v: iu[p].d_v, d_reg: iu[p].d_reg,
-			              br: iu[p].br, pred: iu[p].pred, alt: iu[p].target};
+			              br: iu[p].br, pred: iu[p].pred, alt: iu[p].target, un: in_uop[p].un, n: in_uop[p].n};
 			in_g.pc[p]   = iu[p].pc;
 			in_g.ilen[p] = iu[p].ilen;
 		end
@@ -96,8 +108,10 @@ module ap68080_agen
 	logic        rr_v;
 	grp_t        rr, win_q;
 	logic        first, alone;               // the next group to leave RR was replayed; it runs alone
+	logic        blk;                        // the last group is in a unit, or on the way there
+	logic  [2:0] bn;
 	assign in_fire = in_v[0] && in_rdy && !(kill && redir);
-	assign rr_go   = rr_v && go && !rr_hold && !alone && !kill;
+	assign rr_go   = rr_v && go && !rr_hold && !alone && !blk && !kill;
 	assign rr_take = !rr_v || rr_go;
 	ap68080_lutram #(.AW(QA), .DW($bits(grp_t))) win (.clk, .we(in_fire), .wa(wp[QA-1:0]), .wd(in_g),
 		.ra(rp[QA-1:0]), .q(win_q));
@@ -106,12 +120,13 @@ module ap68080_agen
 	always_ff @(posedge clk) begin
 		if (rst) begin
 			wp <= '0; rp <= '0; cp <= '0;
-			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; in_rdy <= 1'b0;
+			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; blk <= 1'b0; bad <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
 		end
 		else begin
 			wp <= wp_n;
 			cp <= cp_n;
-			in_rdy <= (QA+1)'(wp_n - cp_n) != (QA+1)'(QD);
+			in_rdy  <= (QA+1)'(wp_n - cp_n) != (QA+1)'(QD);
+			in_room <= (QA+1)'(wp_n - cp_n) <= (QA+1)'(QD - 3);
 			if (kill) begin
 				rr_v <= 1'b0;
 				rp   <= redir ? wp : cp;
@@ -124,7 +139,14 @@ module ap68080_agen
 			else if (rr_go) first <= 1'b0;
 			if (kill || commit) alone <= 1'b0;
 			else if (rr_go && first) alone <= solo;
+			if (kill || u_fin) blk <= 1'b0;
+			else if (rr_go) blk <= rr.x[0].n != 3'd0;
+			else if (bn == 3'd1) blk <= 1'b0;
+			// an exception: T017.  For now the core stops
+			bad <= rr_v && rr.bad && !kill && (QA+1)'(rp - cp) == (QA+1)'(1);
 		end
+		if (rr_go) bn <= rr.x[0].n;
+		else if (bn != N_WAIT) bn <= bn - 3'd1;
 		if (rr_take) rr <= rp != wp ? win_q : in_g;
 	end
 
@@ -150,7 +172,7 @@ module ap68080_agen
 			.ra(rrn[g]), .q(front[g]));
 	end endgenerate
 	always_comb begin
-		rr_hold = 1'b0;
+		rr_hold = rr.bad;
 		for (int k = 0; k < 2; k++) begin
 			for (int s = 0; s < 4; s++) for (int p = 0; p < PIPES; p++)
 				if (rrv[k] && pv[s][p] && pr[s][p] == rrn[k]) rr_hold = 1'b1;
@@ -205,15 +227,19 @@ module ap68080_agen
 			ag_v     <= rr_go ? rr.v : '0;
 			ag_upd_v <= rr_go && rr.a.upd_v;
 			d1_v     <= ag_v[0];
+			// (behind a unit's uop nothing moves up: its entry waits here, not in EX)
 			pv       <= {pv[3:0], {PIPES{1'b0}}};
-			for (int p = 0; p < PIPES; p++) pv[0][p] <= rr_go && rr.v[p] && rr.x[p].d_v;
+			if (u_fin)    pv <= {pv[0] & {PIPES{!u_dk}}, {(4*PIPES){1'b0}}};
+			else if (blk) pv <= {pv[3:1], {PIPES{1'b0}}, pv[0]};
+			for (int p = 0; p < PIPES; p++) if (rr_go) pv[0][p] <= rr.v[p] && rr.x[p].d_v;
 			if (rr_go) begin
 				if (rr.a.upd_v) spec[rr.a.upd_reg] <= 1'b1;
 				for (int p = 0; p < PIPES; p++) if (rr.v[p] && rr.x[p].d_v) spec[rr.x[p].d_reg] <= 1'b0;
 			end
 		end
-		pr <= {pr[3:0], {(5*PIPES){1'b0}}};
-		for (int p = 0; p < PIPES; p++) pr[0][p] <= rr.x[p].d_reg;
+		pr <= {pr[3:0], pr[0]};
+		if (u_fin) pr[4] <= pr[0];
+		for (int p = 0; p < PIPES; p++) if (rr_go) pr[0][p] <= rr.x[p].d_reg;
 		ag_x <= rr.x;
 		for (int p = 0; p < PIPES; p++)
 			if (rr.x[p].br == BR_COND && rr.x[p].pred) ag_x[p].alt <= rr.pc[p] + {27'd0, rr.ilen[p], 1'b0};
@@ -228,11 +254,19 @@ module ap68080_agen
 		d1 <= ag; d1.ea <= ea; d1.ie <= e4[5:3]; d1.upd_val <= upd;
 	end
 
+	//----------------------------------------------------------------------
+	// beside the window: what the oldest group's branch tells the fetch unit, and its address
+	//----------------------------------------------------------------------
+	logic [$bits(cp_bs)+31:0] sq;
+	ap68080_lutram #(.AW(QA), .DW($bits(cp_bs) + 32)) side (.clk, .we(in_fire), .wa(wp[QA-1:0]), .wd({in_uop[0].bs, iu[0].pc}),
+		.ra(cp_n[QA-1:0]), .q(sq));
+	always_ff @(posedge clk) {cp_bs, cp_pc} <= sq;
+
 `ifndef SYNTHESIS
 	logic [PIPES-1:0][48:0] sim [QD];
 	always_ff @(posedge clk) if (in_fire) for (int p = 0; p < PIPES; p++)
 		sim[wp[QA-1:0]][p] <= {|in_uop[p].fuse_kind, in_uop[p].opw, iu[p].pc};
-	always_comb for (int p = 0; p < PIPES; p++) {cp_fused[p], cp_opw[p], cp_pc[p]} = sim[cp[QA-1:0]][p];
+	always_comb for (int p = 0; p < PIPES; p++) {cp_fused[p], cp_opw[p], cp_pcs[p]} = sim[cp[QA-1:0]][p];
 `endif
 endmodule
 `default_nettype wire

@@ -18,6 +18,8 @@ module ap68080_commit
 	input  wire logic [31:0]                   ex_upd_val,
 	input  wire logic      [PIPES-1:0]         ex_mis,
 	input  wire logic      [PIPES-1:0][31:0]   ex_tgt,
+	input  wire logic                          ex_w,        // not the last clock of the group in EX
+	input  wire logic                          ex_taken, ex_trap,
 	input  wire logic                          ex_slow,     // the memory access cannot complete now
 	input  wire logic                          ex_st, ex_slot,
 	input  wire logic      [PIPES-1:0][31:0]   wb_res,
@@ -25,6 +27,9 @@ module ap68080_commit
 	// WB
 	output logic                               kill, redir,
 	output logic      [31:0]                   target,
+	input  wire ap68080_pkg::bside_t           cp_bs,       // of the group in WB
+	output ap68080_pkg::bres_t                 res,         // to the fetch unit
+	output logic                               trap,        // CHK, TRAPcc: T017
 	output logic                               commit,
 	output logic                               st_push,     // the group's store goes into the store buffer
 	output logic                               ccr_load,
@@ -46,30 +51,35 @@ module ap68080_commit
 );
 	logic [PIPES-1:0] v, d_v;
 	logic [PIPES-1:0][4:0] d_reg;
-	logic upd_v, st, redir0;
+	logic upd_v, st, redir0, taken;
 	logic [4:0]  upd_reg;
 	logic [31:0] upd_val;
 	wire logic mis0   = ex_mis[0];
 	wire logic replay = ex_slow && !(PIPES > 1 && ex_slot && mis0);
 	always_ff @(posedge clk) begin
-		kill   <= !rst && !kill && ex_v[0] && (ex_slow || |(ex_v & ex_mis));
+		kill   <= !rst && !kill && ex_v[0] && (ex_slow || (!ex_w && |(ex_v & ex_mis)));
 		redir  <= !replay;
 		redir0 <= mis0;
+		taken  <= ex_taken;
+		trap   <= !rst && !kill && ex_v[0] && !ex_slow && !ex_w && ex_trap;
 		target <= mis0 ? ex_tgt[0] : ex_tgt[PIPES-1];
 		for (int p = 0; p < PIPES; p++) begin
-			v[p]     <= !rst && !kill && ex_v[p] && !replay && !(p > 0 && mis0);
+			v[p]     <= !rst && !kill && ex_v[p] && !ex_w && !replay && !(p > 0 && mis0);
 			d_v[p]   <= ex_d_v[p];
 			d_reg[p] <= ex_d_reg[p];
 		end
 		// the access belongs to ex_slot
-		st    <= !rst && !kill && ex_v[0] && !ex_slow && ex_st    && !(PIPES > 1 && ex_slot && mis0);
-		upd_v <= !rst && !kill && ex_v[0] && !ex_slow && ex_upd_v && !(PIPES > 1 && ex_slot && mis0);
+		st    <= !rst && !kill && ex_v[0] && !ex_w && !ex_slow && ex_st    && !(PIPES > 1 && ex_slot && mis0);
+		upd_v <= !rst && !kill && ex_v[0] && !ex_w && !ex_slow && ex_upd_v && !(PIPES > 1 && ex_slot && mis0);
 		upd_reg <= ex_upd_reg; upd_val <= ex_upd_val;
 		ccr_load <= kill || rst;
 		if (rst) ccr_arch <= '0;
 		else if (v[0] && !(kill && redir0)) ccr_arch <= ccr;     // a branch writes no flags
 	end
 	assign commit  = v[0];
+	assign res     = '{v: v[0] && cp_bs.v, kind: cp_bs.kind, taken: taken, known: cp_bs.known, way: cp_bs.way,
+	                   retarget: cp_bs.wrong || (kill && cp_bs.pred && taken), last: cp_bs.last,
+	                   target: kill ? target[31:1] : cp_bs.target};
 	assign st_push = st;
 	always_comb begin
 		rf_we[0] = upd_v; rf_wa[0] = upd_reg; rf_wd[0] = upd_val;

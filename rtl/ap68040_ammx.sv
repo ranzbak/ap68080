@@ -33,7 +33,9 @@
 
 module ap68040_ammx
 	import ap68040_pkg::*;
-(
+#(
+	parameter bit OPR = 0           // the operands are registered: adv_ex a cycle later
+)(
 	input  logic        clk,
 	input  logic        nreset,
 	// the uop in EX
@@ -78,14 +80,21 @@ wire fwb = wb_v && wq_we && (wq_d == rb);
 logic [63:0] q;                     // latch
 logic [31:0] p [4];                 // PMUL: the products
 logic  [7:0] m;                     // byte mask, bit 7 the first byte in memory
-logic [63:0] a, b;
+logic [63:0] an, bn, a, b;
+generate if (OPR) begin : g_opr
+	always_ff @(posedge clk) begin a <= an; b <= bn; end
+end
+else begin : g_noopr
+	assign a = an;
+	assign b = bn;
+end endgenerate
 always_comb begin
-	a = fwa ? wq_r : fa;
-	if (ra[4:3] == 2'd0) a[31:0] = av;
-	if (a_imm) a = {4{av[15:0]}};
-	if (a_mem) a = {q[63:32], av};
-	b = fwb ? wq_r : fb;
-	if (rb[4:3] == 2'd0) b[31:0] = bv;
+	an = fwa ? wq_r : fa;
+	if (ra[4:3] == 2'd0) an[31:0] = av;
+	if (a_imm) an = {4{av[15:0]}};
+	if (a_mem) an = {q[63:32], av};
+	bn = fwb ? wq_r : fb;
+	if (rb[4:3] == 2'd0) bn[31:0] = bv;
 end
 
 //--------------------------------------------------------------------------

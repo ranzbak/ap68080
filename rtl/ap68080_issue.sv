@@ -1,0 +1,581 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// D3: records to micro-operations.  From ap68040_useq.sv: the meaning of every field of the microcode word is the same.
+//
+//   queue   records of D2 (16); `stall`, a register, holds fetch when it is half full: D2 never waits
+//   I1      the record h and the microcode word at upc are there together: operand selectors, registers' numbers,
+//           which of the two addresses; the next word's address
+//   I2      base, index, displacement, update; immediates; the unit and its clocks.  The uop goes to the back end's window
+//
+// I1 goes on only when the window has room for what is on the way (`room`, a register), so I2 needs no enable.
+// A word with a jump takes two clocks and gives no uop; a record with a memory-indirect address takes two clocks a word.
+//
+// Other than in the AP68040: an update of the first address is made at once, never deferred into a later uop, and MOVEM
+// loads its registers in order from a copy of the address: without an MMU no instruction is restarted in its middle.
+`default_nettype none
+module ap68080_issue
+	import ap68040_pkg::*, ap68040_upkg::*;
+	import ap68080_pkg::drec_t, ap68080_pkg::unit_t, ap68080_pkg::N_WAIT;
+	import ap68080_pkg::U_NONE, ap68080_pkg::U_SH, ap68080_pkg::U_MD, ap68080_pkg::U_FP, ap68080_pkg::U_AM, ap68080_pkg::U_CT;
+#(
+	parameter bit X080 = ap68080_pkg::X080
+)(
+	input  wire logic       clk, rst, flush,
+	input  wire logic       r_v,
+	input  wire drec_t      r,
+	input  wire logic [31:0] tg,                  // of the record before
+	output logic            stall,
+	input  wire logic       smode, master,
+	input  wire logic       room,
+	output logic            u_v,
+	output ap68080_pkg::uop_t u
+);
+	//----------------------------------------------------------------------
+	// the queue
+	//----------------------------------------------------------------------
+	localparam int QA = 4;
+	drec_t       qo, h;
+	logic [31:0] tr_q, h_tg;
+	logic [QA:0] qw, qr;
+	logic [QA-1:0] h_ix, tix;
+	logic        tv, h_v, h_free, have;
+	wire logic   q_ne = qw != qr;
+	ap68080_lutram #(.AW(QA), .DW($bits(drec_t))) q (.clk, .we(r_v), .wa(qw[QA-1:0]), .wd(r), .ra(qr[QA-1:0]), .q(qo));
+	ap68080_lutram #(.AW(QA), .DW(32)) t (.clk, .we(tv), .wa(tix), .wd(tg), .ra(h_ix), .q(tr_q));
+	assign h_tg = (tv && tix == h_ix) ? tg : tr_q;
+	assign have = q_ne || r_v;
+	always_ff @(posedge clk) begin
+		tv <= r_v; tix <= qw[QA-1:0];
+		if (r_v) qw <= qw + 1'b1;
+		if (h_free && have) qr <= qr + 1'b1;
+		stall <= (QA+1)'(qw - qr) >= (QA+1)'(8);
+		if (rst || flush) begin qw <= '0; qr <= '0; tv <= 1'b0; stall <= 1'b0; end
+	end
+
+	//----------------------------------------------------------------------
+	// I1: the word
+	//----------------------------------------------------------------------
+	(* romstyle = "M10K", rom_style = "block" *) logic [$bits(uword_t)-1:0] urom [1024];
+	initial begin
+		`include "gen/ap68040_ucode_init.svh"
+	end
+	logic [$bits(uword_t)-1:0] uw_raw;
+	uword_t      uw;
+	logic [9:0]  upc, na;
+	always_ff @(posedge clk) uw_raw <= urom[na];
+	assign uw = uword_t'(uw_raw);
+
+	function automatic logic is_mem(input logic [3:0] m);
+		is_mem = (m >= EM_AI) && (m != EM_IMM) && (m != EM_NONE);
+	endfunction
+	wire logic [4:0] sp_reg = !smode ? R_USP : master ? R_MSP : R_ISP;
+	function automatic logic [4:0] areg(input logic [2:0] n, input logic [4:0] sp);
+		areg = (n == 3'd7) ? sp : (R_A0 + {2'b00, n});
+	endfunction
+	function automatic logic [4:0] xreg(input logic [15:0] x, input logic [4:0] sp);     // extension word, bits 15 to 12
+		xreg = x[15] ? areg(x[14:12], sp) : {2'b00, x[14:12]};
+	endfunction
+
+	// the word uses EA0 or EA1 as a memory address
+	logic        h0m, h1m, use1, use0;
+	always_comb begin
+		h0m  = is_mem(h.ea0.m); h1m = is_mem(h.ea1.m);
+		use1 = h1m && (uw.a == S_EA1 || uw.b == S_EA1 || uw.d == S_EA1 || uw.ag == AGM_EA1);
+		use0 = h0m && (uw.a == S_EA0 || uw.b == S_EA0 || uw.d == S_EA0 ||
+		               uw.ag == AGM_EA0 || uw.ag == AGM_LEA0 || uw.ag == AGM_FEA);
+	end
+
+	// sequencing
+	logic        j_v, s_v, s_use0, s_use1;        // a jump's second clock; ... of a word of a record with mi
+	logic [5:0]  j_c;
+	logic [9:0]  j_t;
+	logic        ind0, ind1, ptr, ptr1;           // the pointer of EA0 / EA1 is loaded; this uop loads one
+	logic        emit, done, jc;
+	logic        mv_act, mv_copy, mv_t11, mv_one, mv_an;  // MOVEM (below)
+	always_comb begin
+		logic [15:0] x;
+		x = h.ext1;
+		case (j_c)
+			JC_ALWAYS:   jc = 1'b1;
+			JC_EXT10:    jc = x[10];
+			JC_EXT11:    jc = x[11];
+			JC_EXT13:    jc = x[13];
+			JC_X1A:      jc = x[15];
+			JC_EA0_MEM:  jc = h0m;
+			JC_EA0_DN:   jc = h.ea0.m == EM_DN;
+			JC_EA0_AN:   jc = h.ea0.m == EM_AN;
+			JC_EA0_IMM:  jc = h.ea0.m == EM_IMM;
+			JC_EA0_APD:  jc = h.ea0.m == EM_APD;
+			JC_EA0_AIP:  jc = h.ea0.m == EM_AIP;
+			JC_SZ_L:     jc = h.sz == SZ_L;
+			JC_SZ_B:     jc = h.sz == SZ_B;
+			JC_AY7:      jc = h.opw[2:0] == 3'd7;
+			JC_SUPER:    jc = smode;
+			JC_MASK0:    jc = x == 16'd0;
+			JC_FP_OC0:   jc = x[15:13] == 3'b000;
+			JC_FP_OC2:   jc = x[15:13] == 3'b010;
+			JC_FP_OC3:   jc = x[15:13] == 3'b011;
+			JC_FP_OC45:  jc = x[15:14] == 2'b10;
+			JC_FP_OC67:  jc = x[15:14] == 2'b11;
+			JC_FMT_1:    jc = x[12:10] == 3'd6;
+			JC_FMT_2:    jc = x[12:10] == 3'd4;
+			JC_FMT_8:    jc = x[12:10] == 3'd5;
+			JC_FMT_12:   jc = x[12:11] == 2'd1;
+			JC_FMT_7:    jc = x[12:10] == 3'd7;
+			JC_CREG_RF:  jc = x[11:0] == 12'h800 || x[11:0] == 12'h803 || x[11:0] == 12'h804;
+			default:     jc = 1'b0;
+		endcase
+	end
+	logic is_j, step;
+	always_comb begin
+		is_j = uw.jc != JC_NEVER;
+		step = h_v && room && !flush;
+		emit = 1'b0; done = 1'b0; na = upc; ptr = 1'b0;
+		ptr1 = s_use1 && h.ea1.mi != 2'd0 && !ind1;
+		if (step) begin
+			if (j_v) na = jc ? j_t : upc + 10'd1;
+			else if (is_j) ;
+			else if (h.mi && !s_v) ;
+			else if (h.mi && (ptr1 || (s_use0 && h.ea0.mi != 2'd0 && !ind0))) begin emit = 1'b1; ptr = 1'b1; end
+			else if (uw.loop && !mv_act) emit = mv_copy;                        // MOVEM's first clock
+			else begin
+				emit = 1'b1;
+				done = uw.last && !(uw.loop && !mv_one);
+				if (!uw.loop && !uw.last) na = upc + 10'd1;
+			end
+		end
+		h_free = !h_v || done;
+		if (h_free) na = q_ne ? qo.rt : r.rt;
+		if (rst)    na = UA_EXC_RESET;
+	end
+	always_ff @(posedge clk) begin
+		upc <= na;
+		if (h_free) begin
+			h_v  <= have;
+			h    <= q_ne ? qo : r;
+			h_ix <= qr[QA-1:0];
+		end
+		if (step) begin
+			j_v  <= !j_v && is_j;
+			s_v  <= !j_v && !is_j && h.mi && (!s_v || ptr);
+			if (ptr && ptr1)  ind1 <= 1'b1;
+			if (ptr && !ptr1) ind0 <= 1'b1;
+		end
+		j_c <= uw.jc; j_t <= uw.jt;
+		if (!s_v) begin s_use0 <= use0; s_use1 <= use1; end
+		if (h_free || flush || rst) begin j_v <= 1'b0; s_v <= 1'b0; ind0 <= 1'b0; ind1 <= 1'b0; end
+		if (flush) h_v <= 1'b0;
+		if (rst) begin h_v <= 1'b1; h <= '0; end   // the reset routine is the first "record"
+	end
+
+	//----------------------------------------------------------------------
+	// MOVEM: the first clock takes the mask and, where the transfers cannot use the address register itself, copies the
+	// address into T11; then one transfer a clock.  -(An): mask bit 0 is A7, addresses go down
+	//----------------------------------------------------------------------
+	logic [15:0] mv_mask, mv_low, mv_rest;
+	logic  [3:0] mv_n;
+	logic  [6:0] mv_off, mv_add;
+	logic        mv_pd, mv_pi, mv_ld;
+	always_comb begin
+		logic [3:0] bi;
+		mv_pd = h.ea0.m == EM_APD; mv_pi = h.ea0.m == EM_AIP;
+		mv_ld = h.opw[10];
+		bi = 4'd0;
+		for (int i = 15; i >= 0; i--) if (mv_mask[i]) bi = 4'(i);
+		mv_n    = bi ^ {4{mv_pd}};
+		mv_low  = mv_mask & (~mv_mask + 16'd1);
+		mv_rest = mv_mask & ~mv_low;
+		mv_one  = mv_rest == 16'd0;
+		mv_an   = mv_n == {1'b1, h.ea0.r};
+		mv_add  = (h.sz == SZ_L) ? 7'd4 : 7'd2;
+		mv_copy = !mv_pd && !mv_pi && !(h.ea0.m == EM_AI && !(mv_ld && h.ext1[{1'b1, h.ea0.r}]));
+	end
+	always_ff @(posedge clk) begin
+		if (step && uw.loop && !j_v && !(h.mi && !s_v) && !ptr) begin
+			mv_act  <= 1'b1;
+			mv_mask <= mv_act ? mv_rest : h.ext1;
+			mv_off  <= mv_act ? mv_off + (mv_pd ? -mv_add : mv_add) : mv_pd ? -mv_add : 7'd0;
+			mv_t11  <= mv_copy;
+		end
+		if (h_free || flush || rst) mv_act <= 1'b0;
+	end
+
+	//----------------------------------------------------------------------
+	// I1: selectors
+	//----------------------------------------------------------------------
+	typedef enum logic [2:0] {I_SM, I_BD, I_OD, I_IMM, I_NPC, I_PC} isel_t;
+	typedef struct packed {
+		logic       v;
+		logic [1:0] src;
+		logic [4:0] r;
+		logic       mem;
+	} opsel_t;
+	function automatic opsel_t opsel(input logic [5:0] s, input drec_t d, input logic [4:0] sp, input logic [3:0] mvn);
+		opsel_t o;
+		ea_t    e;
+		o = '{v: s != S_NONE, src: OS_REG, r: 5'd0, mem: 1'b0};
+		e = (s == S_EA1 || s == S_EA1R) ? d.ea1 : d.ea0;
+		if (s >= 6'd40) o.r = 5'(s - 6'd25);
+		else case (s)
+			S_EA0, S_EA0R, S_EA1, S_EA1R:
+				if (e.m == EM_DN || e.m == EM_AN) o.r = (e.m == EM_AN) ? areg(e.r, sp) : {2'b00, e.r};
+				else if (e.m == EM_IMM) o.src = OS_IMM;
+				else if (s == S_EA0R || s == S_EA1R) o.v = 1'b0;
+				else begin o.src = OS_MEM; o.mem = 1'b1; end
+			S_DX:    o.r = {2'b00, d.opw[11:9]};
+			S_DY:    o.r = {2'b00, d.opw[2:0]};
+			S_AX:    o.r = areg(d.opw[11:9], sp);
+			S_AY:    o.r = areg(d.opw[2:0], sp);
+			S_SP:    o.r = sp;
+			S_X1R:   o.r = xreg(d.ext1, sp);
+			S_X2R:   o.r = xreg(d.ext2, sp);
+			S_X1DL:  o.r = {2'b00, d.ext1[14:12]};
+			S_X1D:   o.r = {2'b00, d.ext1[10:8]};
+			S_X1D1:  o.r = {2'b00, d.ext1[10:9], 1'b1};
+			S_TS1, S_TS2, S_TS3: o.r = {2'b00, d.opw[2], (s == S_TS1) ? 2'd1 : (s == S_TS2) ? 2'd2 : 2'd3};
+			S_X1DH:  o.r = {2'b00, d.ext1[2:0]};
+			S_X1DU:  o.r = {2'b00, d.ext1[8:6]};
+			S_X2DC:  o.r = {2'b00, d.ext2[2:0]};
+			S_X2DU:  o.r = {2'b00, d.ext2[8:6]};
+			S_MVR:   o.r = mvn[3] ? areg(mvn[2:0], sp) : {2'b00, mvn[2:0]};
+			S_FPDL:  o.r = {2'b00, d.ext1[6:4]};
+			S_CREGR: o.r = (d.ext1[2:0] == 3'd0) ? R_USP : (d.ext1[2:0] == 3'd3) ? R_MSP : R_ISP;
+			S_ZERO:  o.src = OS_ZERO;
+			S_LD:    o.src = OS_MEM;
+			S_SHCNT: if (d.opw[5]) o.r = {2'b00, d.opw[11:9]}; else o.src = OS_IMM;
+			S_BFO:   if (d.ext1[11]) o.r = {2'b00, d.ext1[8:6]}; else o.src = OS_IMM;
+			S_BFW:   if (d.ext1[5])  o.r = {2'b00, d.ext1[2:0]}; else o.src = OS_IMM;
+			S_IMM, S_QUICK, S_MOVEQ, S_NPC, S_PC, S_CONST, S_CREG, S_OPW, S_IMM2: o.src = OS_IMM;
+			default: o.v = 1'b0;
+		endcase
+		return o;
+	endfunction
+	// constants of at most 16 bits, with their sign
+	function automatic logic [16:0] small_(input logic [5:0] s, input drec_t d, input logic [15:0] c);
+		case (s)
+			S_QUICK, S_SHCNT: small_ = {13'd0, d.opw[11:9] == 3'd0, d.opw[11:9]};
+			S_MOVEQ: small_ = {{9{d.opw[7]}}, d.opw[7:0]};
+			S_CREG:  small_ = {12'd0, d.ext1[11], d.ext1[3:0]};
+			S_BFO:   small_ = {12'd0, d.ext1[10:6]};
+			S_BFW:   small_ = {12'd0, d.ext1[4:0]};
+			S_OPW:   small_ = {1'b0, d.opw};
+			S_EA0:   small_ = {d.ea0.bd[31], d.ea0.bd[15:0]};
+			default: small_ = {c[15], c};
+		endcase
+	endfunction
+	typedef struct packed {
+		logic        [31:0] pc, npc;
+		logic         [3:0] ilen;
+		logic         [7:0] exc;
+		uword_t             uw;                   // (not all of it is used)
+		logic         [6:0] op;
+		logic         [3:0] cnd;
+		logic         [4:0] ccr;
+		logic         [1:0] sz, msz, isz;         // isz: the instruction's
+		opsel_t             oa, ob, od;
+		isel_t              ia;
+		logic        [16:0] sa, sb;
+		logic        [31:0] ival;                 // ia's
+		logic        [31:0] imm;
+		logic        [15:0] opw, ext1;
+		logic               sxw;
+		ea_t                me;
+		logic               me1, use_me, ptr, ind;
+		logic         [4:0] bre, xr, rb, rw;
+		logic               rb_v;
+		logic               mv, mv1, mvl, mv_t11, mv_an, mv_ld;   // MOVEM: its first clock; the last transfer
+		logic         [6:0] mv_off, mv_add;
+		logic         [4:0] sp;
+		logic        [31:0] tg;
+		logic               br_v, pred, known, wrong;
+		ap68080_pkg::brk_t  kind;
+		logic         [1:0] way;
+	} m_t;
+	m_t   m, mn;
+	logic m_v;
+	always_comb begin
+		mn = '0;
+		mn.pc = h.pc; mn.npc = h.npc; mn.ilen = h.ilen; mn.exc = h.exc; mn.uw = uw;
+		mn.op = uw.op_inst ? h.eop : uw.op;
+		case (uw.cond_inst)
+			3'd1:    mn.cnd = h.opw[11:8];
+			3'd2:    mn.cnd = h.econd;
+			3'd3:    mn.cnd = {2'b00, h.ext1[10], h.ext1[11]};
+			3'd4:    mn.cnd = {1'b0, h.opw[10:8]};
+			3'd5:    mn.cnd = {1'b1, h.opw[10:8]};
+			3'd6:    mn.cnd = {2'b00, !h.ext1[15], h.ext1[11]};
+			default: mn.cnd = uw.cond;
+		endcase
+		mn.ccr = uw.ccr_inst ? h.ccr : uw.ccr;
+		mn.isz = h.sz;
+		mn.sz  = (uw.sz  == 2'd0) ? h.sz : uw.sz - 2'd1;
+		mn.msz = (uw.msz == 3'd0) ? h.sz : 2'(uw.msz - 3'd1);
+		mn.oa  = opsel(uw.a, h, sp_reg, mv_n);
+		mn.ob  = opsel(uw.b, h, sp_reg, mv_n);
+		mn.od  = opsel(uw.d, h, sp_reg, mv_n);
+		mn.ia  = (uw.a == S_EA0) ? I_BD : (uw.a == S_IMM2) ? I_OD : (uw.a == S_IMM) ? I_IMM :
+		         (uw.a == S_NPC) ? I_NPC : (uw.a == S_PC) ? I_PC : I_SM;
+		case (mn.ia)
+			I_BD:    mn.ival = h.ea0.bd;
+			I_OD:    mn.ival = h.ea0.od;
+			I_NPC:   mn.ival = h.npc;
+			I_PC:    mn.ival = h.pc;
+			default: mn.ival = h.imm;
+		endcase
+		mn.sa  = small_(uw.a, h, uw.cval);
+		mn.sb  = small_(uw.b, h, uw.cval);
+		mn.imm = h.imm; mn.opw = h.opw; mn.ext1 = h.ext1;
+		mn.sxw = uw.sxw == 2'd1 || (uw.sxw == 2'd2 && h.sz == SZ_W);
+		mn.me1 = h.mi ? s_use1 && !(ptr && !ptr1) : use1;
+		mn.me  = mn.me1 ? h.ea1 : h.ea0;
+		mn.use_me = mn.me1 || use0;
+		mn.ptr = ptr;
+		mn.ind = mn.me1 ? ind1 : ind0;
+		mn.bre = areg(mn.me.r, sp_reg);
+		mn.xr  = mn.me.xa ? areg(mn.me.xr, sp_reg) : {2'b00, mn.me.xr};
+		mn.rb_v = uw.agb != S_NONE && uw.agb != S_ZERO;
+		case (uw.agb)
+			S_X1R:   mn.rb = xreg(h.ext1, sp_reg);
+			S_X2R:   mn.rb = xreg(h.ext2, sp_reg);
+			S_AX:    mn.rb = areg(h.opw[11:9], sp_reg);
+			S_AY:    mn.rb = areg(h.opw[2:0], sp_reg);
+			S_SP, S_SSP: mn.rb = sp_reg;           // (a supervisor stack of its own for frames: T017)
+			default: mn.rb = 5'(uw.agb - 6'd25);
+		endcase
+		case (uw.agw)
+			S_AX:    mn.rw = areg(h.opw[11:9], sp_reg);
+			S_AY:    mn.rw = areg(h.opw[2:0], sp_reg);
+			S_SP, S_SSP: mn.rw = sp_reg;
+			S_NONE:  mn.rw = mn.rb;
+			default: mn.rw = 5'(uw.agw - 6'd25);
+		endcase
+		mn.mv = uw.loop; mn.mv1 = uw.loop && !mv_act; mn.mvl = mv_one; mn.mv_t11 = mv_t11; mn.mv_an = mv_an; mn.mv_ld = mv_ld;
+		mn.mv_off = mv_off; mn.mv_add = mv_add;
+		mn.sp  = sp_reg;
+		mn.tg  = h_tg;
+		mn.br_v = h.br_v; mn.pred = h.pred; mn.known = h.known; mn.wrong = h.wrong; mn.kind = h.kind; mn.way = h.way;
+	end
+	always_ff @(posedge clk) begin
+		m_v <= emit && !rst;
+		m   <= mn;
+	end
+
+	//----------------------------------------------------------------------
+	// I2
+	//----------------------------------------------------------------------
+	function automatic logic [31:0] sx17(input logic [16:0] x);
+		sx17 = {{15{x[16]}}, x};
+	endfunction
+	function automatic logic [7:0] bytes(input logic [1:0] s, input logic is_sp);
+		bytes = (s == SZ_L) ? 8'd4 : (s == SZ_W || is_sp) ? 8'd2 : 8'd1;
+	endfunction
+	uop_t        nu;
+	logic [7:0]  fsz;                             // bytes of an FPU or AMMX operand
+	logic        miss;                            // the core cannot do this yet
+	unit_t       un;
+	logic  [2:0] n;
+	always_comb begin
+		logic [2:0]  crl;
+		logic [3:0]  c;
+		crl = (m.ext1[12:10] == 3'd0) ? 3'b001 : m.ext1[12:10];
+		c   = 4'd0;
+		for (int i = 0; i < 8; i++) c = c + {3'd0, m.ext1[i]};
+		case (m.ext1[15:13])
+			3'b010, 3'b011: case (m.ext1[12:10])
+				3'd0, 3'd1: fsz = 8'd4;
+				3'd4:       fsz = 8'd2;
+				3'd6:       fsz = (m.opw[2:0] == 3'd7) ? 8'd2 : 8'd1;
+				3'd5:       fsz = 8'd8;
+				default:    fsz = 8'd12;
+			endcase
+			3'b100, 3'b101: fsz = {4'd0, 2'(crl[0]) + 2'(crl[1]) + 2'(crl[2]), 2'b00};
+			3'b110, 3'b111: fsz = {2'b00, c, 2'b00} + {1'b0, c, 3'b000};
+			default:        fsz = 8'd0;
+		endcase
+		if (m.opw[11:9] == 3'b111) fsz = 8'd8;
+	end
+	always_comb begin
+		logic [31:0] dsv, x, y;
+		logic  [7:0] amt;
+		logic        ci, pd, pi;
+		nu = '0;
+		nu.pc = m.pc; nu.ilen = m.ilen; nu.exc = m.exc; nu.last = m.uw.last;
+		nu.op = m.op; nu.sz = m.sz; nu.msz = m.msz; nu.cond = m.cnd; nu.ccr_we = m.ccr;
+		nu.a_src = m.oa.v ? m.oa.src : OS_ZERO; nu.a_reg = m.oa.r; nu.a_sxw = m.sxw;
+		nu.b_src = m.ob.v ? m.ob.src : OS_ZERO; nu.b_reg = m.ob.r;
+		nu.imm   = (m.ia == I_SM) ? sx17(m.sa) : m.ival;
+		nu.imm_b = m.sb;
+		nu.d_v   = m.od.v && m.od.src == OS_REG; nu.d_reg = m.od.r;
+		if (m.op == OP_AM && ((m.cnd == AM_STR) ? (m.opw[8] || m.opw[3]) : (m.opw[6] || m.ext1[11]))) nu.d_v = 1'b0;
+		nu.ser   = m.uw.ser || m.op == OP_SRLOG;
+		nu.br    = nu.ser ? BR_IMM : m.uw.br;
+		nu.pred  = m.pred && m.uw.br != BR_NONE && !nu.ser;
+		nu.target = nu.ser ? m.npc : (m.op == OP_FPU && m.uw.br == BR_NONE || m.op == OP_AM) ? {m.ext1, m.opw} : m.tg;
+		nu.mem   = m.uw.mem != 2'd0 ? m.uw.mem :
+		           (m.uw.a == S_LD || m.uw.b == S_LD) ? M_LD :
+		           {m.od.mem, m.oa.mem || m.ob.mem};
+		// displacements
+		case (m.uw.dsel)
+			DS_NIMM: x = (m.isz == SZ_W) ? ~{{16{m.me.bd[15]}}, m.me.bd[15:0]} : ~m.me.bd;
+			default: x = m.imm;
+		endcase
+		y   = m.uw.dsel == DS_IMMC ? {{16{m.uw.cval[15]}}, m.uw.cval} : 32'd0;
+		ci  = m.uw.dsel == DS_NIMM;
+		case (m.uw.dsel)
+			DS_IMM, DS_NIMM, DS_IMMC: dsv = x + y + {31'd0, ci};
+			DS_QUICK:  dsv = {28'd0, m.opw[11:9] == 3'd0, m.opw[11:9]};
+			DS_NQUICK: dsv = {{29{1'b1}}, 3'd0 - m.opw[11:9]};
+			DS_SZB:    dsv = {24'd0, bytes(m.isz, 1'b0)};
+			default:   dsv = {{16{m.uw.cval[15]}}, m.uw.cval};
+		endcase
+		amt = bytes(m.msz, m.me.r == 3'd7);
+		pd  = m.me.m == EM_APD; pi = m.me.m == EM_AIP;
+		// an operand's address
+		if (m.use_me) begin
+			nu.ag = 1'b1;
+			nu.base = m.bre; nu.idx = m.xr; nu.idx_l = m.me.xl; nu.scale = m.me.sc;
+			case (m.me.m)
+				EM_AI:   nu.base_v = 1'b1;
+				EM_AIP: begin
+					nu.base_v = 1'b1; nu.pinc = 1'b1; nu.upd_v = 1'b1; nu.upd_reg = m.bre; nu.upd_amt = amt;
+				end
+				EM_APD: begin
+					nu.base_v = 1'b1; nu.disp = {24'hFFFFFF, 8'd0 - amt}; nu.upd_v = 1'b1; nu.upd_reg = m.bre;
+				end
+				EM_AX, EM_PCX:
+					if (m.me.mi != 2'd0 && m.ind) begin    // through the pointer in T13 or T12
+						nu.base_v = 1'b1; nu.base = m.me1 ? R_T0 + 5'd12 : R_T0 + 5'd13;
+						nu.disp   = m.me.od;
+						nu.idx_v  = !m.me.is && m.me.mi == 2'd2;
+					end
+					else begin
+						nu.base_v = m.me.m == EM_AX && !m.me.bs;
+						nu.disp   = m.me.bd;
+						nu.idx_v  = !m.me.is && m.me.mi != 2'd2;
+					end
+				default: begin nu.base_v = m.me.m == EM_AD16; nu.disp = m.me.bd; end
+			endcase
+		end
+		// the destination register read after the operand's update: ADDA.L (A0)+,A0; MOVES A6,-(A6)
+		nu.b_upd = m.use_me && !m.me1 && (pd || pi) && nu.b_src == OS_REG && nu.b_reg == m.bre;
+		nu.a_upd = m.use_me && (pd || pi) && m.opw[15:8] == 8'h0E && nu.a_src == OS_REG && nu.a_reg == m.bre;
+		case (m.uw.ag)
+			AGM_PUSH: begin
+				nu.ag = 1'b1; nu.base_v = 1'b1; nu.base = m.sp; nu.disp = {24'hFFFFFF, 8'd0 - bytes(m.msz, 1'b1)};
+				nu.upd_v = 1'b1; nu.upd_reg = m.sp;
+			end
+			AGM_POP: begin
+				nu.ag = 1'b1; nu.base_v = 1'b1; nu.base = m.sp; nu.pinc = 1'b1;
+				nu.upd_v = 1'b1; nu.upd_reg = m.sp; nu.upd_amt = bytes(m.msz, 1'b1);
+			end
+			AGM_POPR: begin
+				nu.ag = 1'b1; nu.base_v = 1'b1; nu.base = m.rb; nu.pinc = 1'b1;
+				nu.upd_v = 1'b1; nu.upd_reg = m.rw; nu.upd_amt = bytes(m.msz, 1'b0);
+			end
+			AGM_BASED, AGM_BASEDU, AGM_ADDC: begin
+				nu.ag = 1'b1; nu.base_v = m.rb_v; nu.base = m.rb; nu.disp = dsv;
+				nu.upd_v = m.uw.ag != AGM_BASED || m.uw.agw != S_NONE; nu.upd_reg = m.rw;
+			end
+			AGM_VAL0, AGM_ADDV: begin
+				nu.ag = 1'b1; nu.base_v = m.uw.ag == AGM_ADDV; nu.base = m.rb;
+				if (m.me.m == EM_IMM) nu.disp = (m.isz == SZ_W) ? {{16{m.me.bd[15]}}, m.me.bd[15:0]} : m.me.bd;
+				else begin
+					nu.idx_v = 1'b1; nu.idx = (m.me.m == EM_AN) ? m.bre : {2'b00, m.me.r}; nu.idx_l = m.isz == SZ_L;
+				end
+				nu.upd_v = 1'b1; nu.upd_reg = m.rw;
+			end
+			AGM_ADDT0: begin
+				nu.ag = 1'b1; nu.base_v = 1'b1; nu.base = m.rb; nu.idx_v = 1'b1; nu.idx = R_T0; nu.idx_l = 1'b1;
+				nu.upd_v = 1'b1; nu.upd_reg = m.rw;
+			end
+			AGM_LEA0: begin
+				if (m.uw.agw != S_NONE) begin nu.upd_v = 1'b1; nu.upd_reg = m.rw; nu.pinc = 1'b0; end
+				nu.mem = M_NONE;
+			end
+			AGM_FEA: begin
+				// the operand's address into agw, the register moves with FUPD
+				nu.ag = 1'b1; nu.mem = m.uw.mem;
+				if (pi) begin nu.pinc = 1'b0; nu.disp = 32'd0; end
+				if (pd) nu.disp = {{24{fsz != 8'd0}}, 8'd0 - fsz};
+				if (m.me.m == EM_IMM) nu.disp = {m.me.bd[31:1], m.ext1[15:10] == 6'b010_110};
+				nu.upd_v = 1'b1; nu.upd_reg = m.rw;
+			end
+			AGM_FUPD: begin
+				nu.base_v = 1'b1; nu.base = m.bre;
+				nu.ag = m.uw.mem != 2'd0 || pd || pi;
+				nu.upd_v = pd || pi; nu.upd_reg = m.bre;
+				if (m.uw.mem != 2'd0) begin       // the operand's last long word
+					nu.pinc = pd || pi;
+					nu.disp = pd ? -32'd4 : dsv;
+					if (!(pd || pi)) nu.base = m.rb;
+					nu.upd_amt = pd ? 8'd0 - fsz : fsz;
+				end
+				else nu.disp = pd ? {{24{fsz != 8'd0}}, 8'd0 - fsz} : {24'd0, fsz};
+			end
+			default: ;
+		endcase
+		if (m.mv) begin
+			nu.pinc = 1'b0; nu.upd_v = 1'b0; nu.b_upd = 1'b0;
+			if (m.mv1) begin                      // T11 = the address
+				nu.op = OP_MOV; nu.a_src = OS_ZERO; nu.d_v = 1'b0; nu.mem = M_NONE;
+				nu.upd_v = 1'b1; nu.upd_reg = R_T0 + 5'd11;
+			end
+			else begin
+				nu.base_v = 1'b1; nu.idx_v = 1'b0; nu.disp = {{25{m.mv_off[6]}}, m.mv_off};
+				if (m.mv_t11) nu.base = R_T0 + 5'd11;
+				if (m.mvl && (pd || pi)) begin
+					nu.upd_v = 1'b1; nu.upd_reg = m.bre; nu.pinc = pi; nu.upd_amt = {m.mv_off[6], m.mv_off} + {1'b0, m.mv_add};
+				end
+				if (m.mv_ld && pi && m.mv_an) nu.d_v = 1'b0;         // (An)+ wins over a loaded An
+				if (pd && m.mv_an) begin          // -(An) stores An - size
+					nu.op = OP_SUB; nu.sz = SZ_L;
+					nu.a_src = OS_IMM; nu.imm = {25'd0, m.mv_add};
+					nu.b_src = OS_REG; nu.b_reg = m.bre;
+				end
+			end
+		end
+		if (m.ptr) begin                          // load the pointer of a memory-indirect address
+			nu.op = OP_MOV; nu.sz = SZ_L; nu.msz = SZ_L; nu.ccr_we = 5'd0; nu.mem = M_LD;
+			nu.a_src = OS_MEM; nu.a_sxw = 1'b0; nu.b_src = OS_ZERO; nu.a_upd = 1'b0; nu.b_upd = 1'b0;
+			nu.br = BR_NONE; nu.pred = 1'b0; nu.last = 1'b0; nu.ser = 1'b0;
+			nu.upd_v = 1'b0; nu.pinc = 1'b0;
+			nu.base_v = m.me.m == EM_AX && !m.me.bs; nu.base = m.bre; nu.disp = m.me.bd;
+			nu.idx_v  = !m.me.is && m.me.mi != 2'd2; nu.idx = m.xr; nu.idx_l = m.me.xl; nu.scale = m.me.sc;
+			nu.d_v = 1'b1; nu.d_reg = m.me1 ? R_T0 + 5'd12 : R_T0 + 5'd13;
+		end
+	end
+	// the unit
+	always_comb begin
+		un = U_NONE; n = 3'd0; miss = 1'b0;
+		case (nu.op)
+			OP_ASL, OP_ASR, OP_LSL, OP_LSR, OP_ROL, OP_ROR, OP_ABCD, OP_SBCD, OP_NBCD, OP_PACK, OP_UNPK:
+				begin un = U_SH; n = 3'd2; end
+			OP_ROXL, OP_ROXR: begin un = U_SH; n = 3'd3; end
+			OP_MUL: begin un = U_MD; n = 3'd6; miss = nu.cond[2]; end
+			OP_DIV: begin un = U_MD; n = N_WAIT; end
+			OP_FPU: begin un = U_FP; n = N_WAIT; miss = m.uw.dyn != 3'd0; end
+			OP_AM:  begin un = U_AM; n = 3'd4; end
+			OP_SPR, OP_SRLOG: begin un = U_CT; n = 3'd2; end
+			OP_MDRES: begin un = U_CT; n = N_WAIT; end      // it may leave its register alone
+			OP_SPW, OP_LATCH, OP_MDHI: un = U_CT;
+			OP_MISC: begin un = U_CT; n = N_WAIT; miss = nu.cond != 4'd0 && nu.cond != 4'd3; end
+			OP_CHK2A, OP_CHK2B, OP_CAS, OP_BF, OP_BFSET, OP_CHKSR, OP_CAS2C, OP_CAS2W, OP_CAS2R, OP_RTEF, OP_RTE, OP_IACKV: miss = 1'b1;
+			default: ;
+		endcase
+		if (nu.mem[1] && un != U_NONE) n = N_WAIT;        // RR must not compare a load with a store that is still in EX
+		if (nu.mem != M_NONE && nu.msz == SZ_Q) miss = 1'b1;
+	end
+	always_comb begin
+		u = '0;
+		u.u = nu;
+		if (m.exc == 8'd0 && miss) u.u.exc = 8'd4;
+		if (u.u.exc != 8'd0) begin u.u.mem = M_NONE; u.u.upd_v = 1'b0; u.u.d_v = 1'b0; u.u.br = BR_NONE; u.u.ccr_we = 5'd0; end
+		else begin u.un = un; u.n = n; end
+		u.bs = '{v: m.br_v && m.uw.br != BR_NONE, kind: m.kind, pred: m.pred, known: m.known, way: m.way, wrong: m.wrong,
+		         last: m.npc[31:1] - 31'd1, target: m.tg[31:1]};
+`ifndef SYNTHESIS
+		u.opw = m.opw;
+`endif
+	end
+	assign u_v = m_v && !flush;
+endmodule
+`default_nettype wire

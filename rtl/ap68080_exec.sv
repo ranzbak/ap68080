@@ -5,10 +5,13 @@
 // older result is then in the register file, on its write ports, or in EX.  So EX has one forwarding source per slot,
 // the result of the clock before, beside the operand register and the load data.
 // An address-register update of the group in EX is known since AG and goes into the operand register in DC3.
+//
+// A uop of a unit (one slot only) stays in EX while `ex_w`: nothing is behind it (ap68080_agen.sv).  In its last clock
+// the unit's result stands in for both operands and the uop is a MOVE, or a Bcc whose condition is the unit's.
 `default_nettype none
 module ap68080_exec
 	import ap68040_pkg::*;
-	import ap68080_pkg::ex_t, ap68080_pkg::ag_t;
+	import ap68080_pkg::ex_t, ap68080_pkg::ee_t, ap68080_pkg::ag_t;
 #(
 	parameter int PIPES = ap68080_pkg::PIPES
 )(
@@ -23,6 +26,14 @@ module ap68080_exec
 	input  wire logic [31:0]                   ld_q,
 	input  wire logic                          ld_ex, ld_wb, st_ex_slot, st_wb_slot,
 	input  wire logic [31:0]                   ex_ea,
+	// units
+	output logic                               ex_w,        // EX holds a unit's uop, and this is not its last clock
+	output logic                               ex_first,    // the first clock of the uop in EX
+	output ee_t                                ux,
+	output logic      [31:0]                   ua, ub,
+	input  wire logic                          u_fin, u_dk, u_tk,
+	input  wire logic [31:0]                   u_res,
+	input  wire logic [4:0]                    u_fl, u_fm,
 	// EX
 	output logic      [PIPES-1:0]              ex_v,
 	output logic      [PIPES-1:0]              ex_d_v,
@@ -32,6 +43,8 @@ module ap68080_exec
 	output logic      [31:0]                   ex_upd_val,
 	output logic      [PIPES-1:0]              ex_mis,      // the prediction was wrong
 	output logic      [PIPES-1:0][31:0]        ex_tgt,      // ... continue here
+	output logic                               ex_taken,    // slot 0
+	output logic                               ex_trap,     // CHK, TRAPcc (T017)
 	// WB
 	output logic      [PIPES-1:0][31:0]        wb_res,
 	output logic      [4:0]                    ccr,         // after the group in WB
@@ -43,33 +56,54 @@ module ap68080_exec
 `endif
 );
 	logic [PIPES-1:0] v1, v2, v3;
-	ex_t  [PIPES-1:0] x1, x2, x3, ex_x;
+	ex_t  [PIPES-1:0] x1, x2, x3;
+	ee_t  [PIPES-1:0] ex_x;
+	logic             ex_u;                      // the last clock of a unit's uop
 	logic [PIPES-1:0] em2, em3, ex_em;           // jump to the effective address, and it is not the predicted one
 	typedef struct packed { logic v; logic [4:0] r; logic [31:0] d; } upd_t;
 	upd_t u2, u3, ue;
 	always_ff @(posedge clk) begin
 		if (rst || kill) begin
-			v1 <= '0; v2 <= '0; v3 <= '0; ex_v <= '0; ue.v <= 1'b0;
+			v1 <= '0; v2 <= '0; v3 <= '0; ex_v <= '0; ue.v <= 1'b0; ex_w <= 1'b0; ex_first <= 1'b0; ex_u <= 1'b0;
 		end
 		else begin
-			v1 <= ag_v; v2 <= v1; v3 <= v2; ex_v <= v3; ue.v <= u3.v && v3[0];
+			v1 <= ag_v; v2 <= v1; v3 <= v2;
+			ex_first <= v3[0]; ex_u <= u_fin;
+			if (u_fin) ex_w <= 1'b0;
+			else if (!ex_w) begin
+				ex_v <= v3; ue.v <= u3.v && v3[0];
+				ex_w <= PIPES == 1 && v3[0] && x3[0].n != 3'd0;
+			end
 		end
-		x1 <= ag_x; x2 <= x1; x3 <= x2; ex_x <= x3;
+		x1 <= ag_x; x2 <= x1; x3 <= x2;
+		if (!ex_w) for (int p = 0; p < PIPES; p++)
+			ex_x[p] <= '{op: x3[p].op, sz: x3[p].sz, cond: x3[p].cond, ccr_we: x3[p].ccr_we, imm: x3[p].imm[7:0], imm_b: x3[p].imm_b[7:0],
+			             d_v: x3[p].d_v, d_reg: x3[p].d_reg, br: x3[p].br, pred: x3[p].pred, alt: x3[p].alt, un: x3[p].un, n: x3[p].n};
+		else if (u_fin) begin
+			if (ex_x[0].br == BR_COND) begin ex_x[0].op <= OP_BCC; ex_x[0].cond <= {3'd0, !u_tk}; end
+			else ex_x[0].op <= OP_MOV;
+			if (ex_x[0].op == OP_MUL) ex_x[0].sz <= SZ_L;
+			if (u_dk) ex_x[0].d_v <= 1'b0;
+		end
 		for (int p = 0; p < PIPES; p++) begin
 			if (x1[p].br == BR_EA) x2[p].alt <= d1.ea;
 			em2[p] <= x1[p].br == BR_EA && d1.ea != x1[p].alt;
 		end
-		em3 <= em2; ex_em <= em3;
+		em3 <= em2;
 		u2 <= '{v: d1.upd_v, r: d1.upd_reg, d: d1.upd_val};
-		u3 <= u2; ue.r <= u3.r; ue.d <= u3.d;
+		u3 <= u2;
+		if (!ex_w) begin ex_em <= em3; ue.r <= u3.r; ue.d <= u3.d; end
 	end
+	assign ux = ex_x[0];
+	assign ua = a[0];
+	assign ub = b[0];
 	always_comb for (int p = 0; p < PIPES; p++) begin ex_d_v[p] = ex_x[p].d_v; ex_d_reg[p] = ex_x[p].d_reg; end
 	assign {ex_upd_v, ex_upd_reg, ex_upd_val} = ue;
 
 	//----------------------------------------------------------------------
 	// DC3: operand registers and the selects of EX
 	//----------------------------------------------------------------------
-	localparam logic [1:0] S_OWN = 2'd0, S_LD = 2'd1, S_R0 = 2'd2, S_R1 = 2'd3;
+	localparam logic [1:0] S_OWN = 2'd0, S_LD = 2'd1, S_R0 = 2'd2, S_R1 = 2'd3;   // S_R1 with one slot: the unit's result
 	logic [PIPES-1:0][1:0][31:0] own, own_q;
 	logic [PIPES-1:0][1:0][1:0]  sel, sel_q;
 	logic [PIPES-1:0]            sxw_q;
@@ -99,7 +133,7 @@ module ap68080_exec
 			end
 		end
 	always_ff @(posedge clk) begin
-		own_q <= own; sel_q <= sel;
+		own_q <= own; sel_q <= u_fin ? {(2*PIPES){S_R1}} : sel;
 		for (int p = 0; p < PIPES; p++) sxw_q[p] <= x3[p].a_sxw;
 	end
 
@@ -111,37 +145,43 @@ module ap68080_exec
 	logic [PIPES-1:0]       cc, taken;
 	genvar g;
 	generate for (g = 0; g < PIPES; g++) begin : g_slot
-		logic unused_trap;                       // CHK, TRAPcc: T017
+		logic trap;
 		always_comb begin
 			case (sel_q[g][0])
 				S_OWN:   a[g] = own_q[g][0];
 				S_LD:    a[g] = ld_q;
 				S_R0:    a[g] = {sxw_q[g] ? {16{wb_res[0][15]}} : wb_res[0][31:16], wb_res[0][15:0]};
-				default: a[g] = {sxw_q[g] ? {16{wb_res[PIPES-1][15]}} : wb_res[PIPES-1][31:16], wb_res[PIPES-1][15:0]};
+				default: a[g] = PIPES == 1 ? u_res : {sxw_q[g] ? {16{wb_res[PIPES-1][15]}} : wb_res[PIPES-1][31:16], wb_res[PIPES-1][15:0]};
 			endcase
 			case (sel_q[g][1])
 				S_OWN:   b[g] = own_q[g][1];
 				S_LD:    b[g] = ld_q;
 				S_R0:    b[g] = wb_res[0];
-				default: b[g] = wb_res[PIPES-1];
+				default: b[g] = PIPES == 1 ? u_res : wb_res[PIPES-1];
 			endcase
 			taken[g] = ex_x[g].br != BR_COND || (ex_x[g].op == OP_DBCC ? !cc[g] && b[g][15:0] != 16'd0 : cc[g]);
 			ex_mis[g] = ex_x[g].br != BR_NONE && (taken[g] != ex_x[g].pred || ex_em[g] ||
 				(ex_x[g].br == BR_A && a[g] != ex_x[g].alt) || (ex_x[g].br == BR_B && b[g] != ex_x[g].alt));
 			ex_tgt[g] = ex_x[g].br == BR_A ? a[g] : ex_x[g].br == BR_B ? b[g] : ex_x[g].alt;
 		end
-		// a DBcc whose condition holds leaves its register alone: OP_BCC returns operand b
-		ap68040_alu alu (.op(ex_x[g].op == OP_DBCC && cc[g] ? OP_BCC : ex_x[g].op), .sz(ex_x[g].sz), .cond(ex_x[g].cond), .a(a[g]), .b(b[g]), .ea(ex_ea),
-			.flags_in(ccr), .res(res[g]), .flags_out(fl[g]), .cc_true(cc[g]), .trap(unused_trap));
+		// a DBcc whose condition holds leaves its register alone
+		logic [31:0] r;
+		assign res[g] = ex_x[g].op == OP_DBCC && cc[g] ? b[g] : r;
+		ap68040_alu alu (.op(ex_x[g].op), .sz(ex_x[g].sz), .cond(ex_x[g].cond), .a(a[g]), .b(b[g]), .ea(ex_ea),
+			.flags_in(ccr), .res(r), .flags_out(fl[g]), .cc_true(cc[g]), .trap);
+		if (g == 0) begin : g_trap
+			assign ex_trap = trap;
+		end
 	end endgenerate
+	assign ex_taken = taken[0];
 	always_ff @(posedge clk) begin
 		wb_res <= res;
 		if (ccr_load) ccr <= ccr_arch;           // the clock after a kill: nothing is in EX
 		else for (int p = 0; p < PIPES; p++) for (int f = 0; f < 5; f++)
-			if (ex_v[p] && ex_x[p].ccr_we[f]) ccr[f] <= fl[p][f];
+			if (ex_v[p] && !ex_w && ex_x[p].ccr_we[f]) ccr[f] <= ex_u && u_fm[f] ? u_fl[f] : fl[p][f];
 	end
 `ifndef SYNTHESIS
-	always_ff @(posedge clk) ccr_s0 <= (fl[0] & ex_x[0].ccr_we) | (ccr & ~ex_x[0].ccr_we);
+	always_ff @(posedge clk) ccr_s0 <= ((ex_u ? (u_fl & u_fm) | (fl[0] & ~u_fm) : fl[0]) & ex_x[0].ccr_we) | (ccr & ~ex_x[0].ccr_we);
 `endif
 endmodule
 `default_nettype wire

@@ -1,0 +1,228 @@
+; SPDX-License-Identifier: GPL-2.0-only
+; T012: the instruction forms of the skeleton core, with every result in one checksum (d7).
+;
+; The body runs six times: twice with the caches off, then with them on, so that it also comes from the instruction cache
+; and with its branches predicted.  The checksum was taken from the AP68040 (tb/ref040) and is compared at the end;
+; the branches are also checked where they are, so that a wrong path cannot pass by luck.
+FAILREG	equ	$F100
+DONEREG	equ	$F102
+PRINT	equ	$F104
+
+sum	macro
+	add.l	\1,d7
+	rol.l	#3,d7
+	endm
+; the flags N Z V C X as a number: Scc changes none of them
+flg	macro
+	scs	d6
+	add.b	d6,d6
+	smi	d6
+	sum	d6
+	endm
+
+	org	0
+	dc.l	$3400
+	dc.l	start
+	rept	254
+	dc.l	unexp
+	endr
+
+	org	$400
+start:	moveq	#0,d7
+	moveq	#5,d5
+again:	cmp.w	#3,d5
+	bne.s	body
+	move.l	#$80008000,d0
+	movec	d0,cacr
+body:	bsr	block
+	dbf	d5,again
+
+	move.l	d7,PRINT
+	moveq	#1,d0
+	cmp.l	#$6DA35881,d7
+	bne	bad
+	move.w	#$600D,DONEREG
+stop:	bra.s	stop
+
+unexp:	moveq	#99,d0
+bad:	move.w	d0,FAILREG
+fail:	move.w	#$BAD0,DONEREG
+	bra.s	fail
+
+;---------------------------------------------------------------------------
+block:	move.l	d5,-(sp)
+; MOVE, MOVEQ, ADD, SUB, CMP, AND in three sizes; a result used by the next instruction
+	moveq	#-7,d0
+	move.l	#$12345678,d1
+	add.l	d0,d1
+	sum	d1
+	add.w	d1,d1
+	sum	d1
+	add.b	d0,d1
+	sum	d1
+	flg
+	move.l	d1,d2
+	sub.l	d0,d2
+	sub.w	#$7001,d2
+	sub.b	d1,d2
+	sum	d2
+	flg
+	and.l	#$0FF0FF0F,d2
+	and.w	d1,d2
+	sum	d2
+	cmp.l	d1,d2
+	flg
+	cmp.b	#$48,d2
+	flg
+	moveq	#0,d3
+	move.b	d2,d3
+	move.w	d3,d4
+	sum	d3
+
+; every way to address memory
+	lea	data,a0
+	lea	work,a1
+	move.l	(a0)+,d0
+	sum	d0
+	move.w	(a0)+,d0
+	sum	d0
+	move.b	(a0)+,d0
+	sum	d0
+	move.b	(a0)+,d0
+	sum	d0
+	move.l	d0,(a1)+
+	move.l	-4(a1),d1		; the store in front
+	sum	d1
+	move.w	d7,(a1)
+	move.w	(a1)+,d1
+	sum	d1
+	move.l	a1,d2
+	sum	d2
+	move.l	-(a0),d0
+	sum	d0
+	move.b	-(a0),-(a1)
+	move.w	-1(a1),d0		; two stores in one word
+	and.l	#$FFFF,d0
+	sum	d0
+	moveq	#4,d1
+	move.l	2(a0,d1.w),d0
+	sum	d0
+	move.l	#$0001FFFC,d1
+	move.w	2(a0,d1.w*1),d0		; negative index
+	sum	d0
+	moveq	#2,d1
+	move.l	1(a0,d1.l*4),d0
+	sum	d0
+	move.l	data+6,d0
+	sum	d0
+	move.w	($1000+data-$1000).w,d0
+	sum	d0
+	move.l	d0,work+8
+	add.l	d1,work+8		; read, change, write
+	sub.w	#5,work+10
+	add.l	work+8,d0
+	sum	d0
+	move.l	data(pc),d0
+	sum	d0
+	lea	12(a0),a2
+	lea	0(a0,d1.l),a3
+	lea	table(pc),a4
+	sub.l	a0,a2
+	move.l	a2,d0
+	sum	d0
+	move.l	a3,d0
+	sum	d0
+	move.l	line-2,d0		; across two cache lines
+	sum	d0
+	move.l	d0,line+62
+	move.l	line+60,d0
+	sum	d0
+	move.l	line+64,d0
+	sum	d0
+
+; branches
+	moveq	#10,d2
+	moveq	#0,d0
+.l1	add.l	d2,d0
+	btst	#0,d2
+	beq.s	.even
+	add.l	#$100,d0
+.even	subq.l	#1,d2
+	bne.s	.l1
+	sum	d0
+	moveq	#2,d0
+	bcs	bad			; (C is clear)
+	bmi	bad
+	bpl.s	.ok1
+	bra	bad
+.ok1	moveq	#3,d0
+	cmp.l	#4,d0
+	bge	bad
+	bhi	bad
+	blt.w	.ok2
+	bra	bad
+.ok2	sum	d0
+
+; calls: BSR, JSR (An), nested, RTS
+	bsr	leaf1
+	sum	d0
+	lea	leaf2,a2
+	jsr	(a2)
+	sum	d0
+	moveq	#3,d3
+.l2	move.l	(a4,d3.w*4),a2
+	jsr	(a2)
+	sum	d0
+	dbf	d3,.l2
+	move.l	sp,d0
+	sum	d0
+
+; one of each unit
+	move.l	#$1234FEDC,d0
+	mulu	#$8765,d0
+	sum	d0
+	flg
+	fmove.l	#1234567,fp0
+	fadd.l	d0,fp0
+	fmove.l	fp0,d1
+	sum	d1
+	move.l	#$01FF7F80,d0
+	move.l	#$02027F81,d1
+	dc.w	$FE00,$1210		; PADDB D0,D1,D2 (upper halves: 0)
+	sum	d2
+	lsl.l	#5,d0
+	sum	d0
+	flg
+	divu	#123,d1
+	sum	d1
+	movem.l	d0-d2/a0,-(sp)
+	movem.l	(sp)+,d3-d4/a2-a3
+	sum	d3
+	sum	d4
+	move.l	a3,d0
+	sum	d0
+
+	move.l	(sp)+,d5
+	rts
+
+leaf1:	moveq	#17,d0
+	bsr.s	leaf2
+	add.l	d0,d0
+	rts
+leaf2:	add.l	#$1010,d0
+	rts
+leaf3:	sub.l	#$33,d0
+	bra.s	leaf2
+leaf4:	and.l	#$FFFF,d0
+	jsr	(leaf2,pc)
+	rts
+
+	cnop	0,4
+table:	dc.l	leaf1,leaf2,leaf3,leaf4
+data:	dc.l	$8091A2B3,$C4D5E6F7,$08192A3B,$4C5D6E7F,$0F1E2D3C,$4B5A6978
+	cnop	0,64
+	dc.l	$11223344,$55667788
+	ds.b	56
+line:	dc.l	$99AABBCC
+	ds.b	124
+work:	ds.b	64

@@ -12,7 +12,8 @@
 //--------------------------------------------------------------------------//
 
 module ap68040_muldiv #(
-	parameter int DSTEPS = 4          // divide steps (quotient bits) per cycle: 4 or 2
+	parameter int DSTEPS = 4,         // divide steps (quotient bits) per cycle: 4 or 2
+	parameter bit MPIPE  = 0          // the product takes two cycles (a register inside the multiplier)
 ) (
 	input             clk,
 	input             nreset,
@@ -40,6 +41,7 @@ reg  [6:0] count;
 reg [31:0] den;                   // divisor / multiplier (absolute)
 reg [31:0] mcand;                 // multiplicand (absolute)
 reg [63:0] prod;                  // registered DSP product
+reg [63:0] prod_m;                // ... MPIPE: the one before
 reg [96:0] acc;
 
 // absolute values for signed operations
@@ -108,7 +110,7 @@ always @(posedge clk) begin
 			else begin
 				den   <= abs_a;
 				mcand <= abs_m;
-				count <= 7'd1;
+				count <= MPIPE ? 7'd2 : 7'd1;
 				neg_q <= sign_op && (op_a[31] ^ op_lo[31]) && (op_a != 0) && (op_lo != 0);
 				neg_r <= 0;
 			end
@@ -122,7 +124,8 @@ always @(posedge clk) begin
 				else begin
 					// one registered 32x32 DSP-tree product, exactly the
 					// value the former 32-cycle shift-add loop accumulated
-					prod <= mcand * den;
+					prod_m <= mcand * den;
+					prod   <= MPIPE ? prod_m : mcand * den;
 				end
 			end
 			else begin
