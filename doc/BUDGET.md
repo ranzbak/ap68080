@@ -78,7 +78,7 @@ In the image (M, T025) the CPU has 45 tiles and the rest 68.5: 113.5 of 135, 21.
 | The whole budget above, 128 KB | 63.5 | 132 | 3 |
 
 So 128 KB fits by count and leaves 3 to 5.5 tiles, too few for an ILA with wide probes (T041) or a chipset extension; whether it
-places in time at 96 to 98 % block RAM is not measured. No other planned task asks for block RAM.
+places in time at 96 to 98 % block RAM is not measured. No other task file names a need for block RAM (two pipes: not checked).
 
 DSP: 20 today (multiplier, FPU); AMMX multiplies add 8 to 16. 240 available. Not a limit.
 
