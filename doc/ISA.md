@@ -18,6 +18,16 @@ PRM as generated in `ApolloKnowledgeBase/core/cpu-68080/prm/`), **DS** (the deco
 12900, `.../decoder/`), **G** (statements of the core developer recorded in that knowledge base), **UM** (Motorola).
 Paths below are relative to `~/work/amiga/ApolloKnowledgeBase/core/cpu-68080/`.
 
+## 0. Editions of the 68080 documentation
+
+| Edition | Where | Used for |
+|---|---|---|
+| Official manual, December 2024 (`ac68080.pdf`, docs.alexrp.com/m68k/ac68080.pdf) | cited as **PDF**, chapter names | The older text. Chapter "The 080 Integer Unit": a second pipe (two instructions in parallel), 16 instruction bytes per clock, registers 64 bits with 32-bit integer operations, bit fields reaching the upper half "for now", the list of instructions that take E registers. Chapter "The 080 Floating Point Unit": 64-bit format, fewer mantissa bits on older cores, the microcoded functions and E23. Chapter "Apollo bit": the Line A instructions become valid with SR bit 11. |
+| PRM as generated in the knowledge base (`prm/`) | **PRM** | The newer text; same content for everything this file builds. Where the two differ (Line A valid under the Apollo bit against "in no released core"; three pipes named against two in the PDF), the knowledge base records the core developer's statement, which this file follows. |
+| Decoder sheet, development Core 12900 (`decoder/`) | **DS** | Encodings and "implemented / planned / discontinued", no semantics. |
+
+No decision in this file depends on a difference between the PDF and the PRM pages.
+
 ## 1. Registers
 
 | Registers | Width | Notes |

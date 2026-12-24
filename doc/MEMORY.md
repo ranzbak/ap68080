@@ -1,0 +1,90 @@
+# Memory: caches, coherency, and the port to the Amiga design
+
+Marks: **M** measured, **P** published, **E** estimated.
+
+## 1. What replaces the MMU
+
+Nothing in the core decides what is RAM. Three sources, in this order:
+
+1. **The wrapper's region inputs** (as today's `rtl/soc/ap68040_minimig.sv` in the superproject): per access
+   the wrapper says "may be cached" (`mem_cach`), from the configured fast RAM boards, and for instruction
+   fetches also chip RAM, slow RAM and the ROM (ICHIP). Everything else is never cached and never read
+   speculatively: chipset and CIA registers, autoconfig, the RTG registers, undecoded space.
+2. **DTT0/1 and ITT0/1** (ISA.md section 4): cache mode and write protection per region, set by software.
+3. **CACR** DE and IE.
+
+A line is cached only if all three allow it. Data from chip RAM is never cached: the chipset changes it by DMA.
+
+## 2. Caches
+
+| | Instruction | Data |
+|---|---|---|
+| Size | 32 KB, 4 ways of 8 KB | 64 KB, 4 ways of 16 KB (parameter `DC_KB`: 16, 32, 64, 128) |
+| Line | 64 bytes (parameter `LINE`: 16 or 64) | 64 bytes |
+| Tag | 19 bits + valid, block RAM | 18 bits + valid + dirty, block RAM |
+| Extra per word | 4 bits: length in words of an instruction starting there, filled at line fill (ARCHITECTURE, "Predecode") | - |
+| Ports | 1 read; 1 write (fill, invalidate) | 1 read (loads), 1 write (stores at commit, fills) |
+| Modes | on/off (CACR.IE), per region | write-through, copyback, off (CACR.DE, DTT), per region |
+
+Why these sizes (study E3, `study/results/cache.txt`, M on traces): 64-byte lines cut data misses about 3.5 times
+against 16-byte lines; 64 KB against 128 KB changes the miss count by under 3 % on mpega and Ink, and costs 16
+block RAM tiles. 128 KB fits (BUDGET.md) and is a parameter. 16 KB ways with 4 KB "pages" cannot alias here:
+there is no translation, the index is the address.
+
+68040 software sees 16-byte lines in three places, all kept: MOVE16 moves 16 bytes; CINVL/CPUSHL act on the
+64-byte line that holds the address (more than asked: allowed, a line may always be absent); CINVP/CPUSHP act on 4 KB.
+
+A miss fetches the 64-byte line as four 16-byte bursts on today's wrapper port, the one holding the address
+first; the load is answered after that first burst, the line becomes valid after the fourth (T024). A sequential
+prefetcher is an ideas file (I202), not in the plan.
+
+## 3. Stores
+
+- A store changes nothing before its instruction commits (trap B5). At commit it goes into the store buffer
+  (4 entries, as the AP68040's `STORE_BUF`), which writes the data cache (write port) and, for write-through and
+  uncached memory, the bus, in order.
+- A load checks the store buffer by address: full overlap of the same or a larger store forwards; partial
+  overlap waits until the buffer is empty.
+- Stores to noncachable regions and all device accesses are serialised: the store buffer drains first, and the
+  access goes to the bus only when its instruction is the oldest.
+- Copyback lines are pushed on eviction, CPUSH, and on a change of DTT or CACR.
+
+## 4. Coherency
+
+| Event | Rule | Mechanism (kept from the AP68040) |
+|---|---|---|
+| The CPU stores into cached code (self-modifying code, loaders, crunchers) | The instruction line is dropped; instructions already fetched from it are flushed and fetched again after the store. Works without CINV/CacheClearU (ISA.md C18). | Every store address is compared with the instruction cache tags at commit (`xinv` path). The compare uses a filter of 4 KB pages that hold cached code, so most stores cost nothing. |
+| The chipset writes chip RAM by DMA (blitter, disk) | Instruction lines of that address are dropped. Data lines cannot exist. | The wrapper's `snoop_stb/snoop_addr`, through a 16-entry queue; on overflow the whole instruction cache is cleared **once** and the queue restarts (trap B8; bench `SNGAP` in T022). |
+| The host (OSD CPU) loads ROM or RAM while the CPU is held in reset | Both caches are empty after reset (`RST_ICINV` behaviour, always on here). | reset sweep |
+| RTG video memory on the SDRAM board | Cached write-through only, the display reads it behind the cache. | wrapper input `z3ram_rtg`, as today |
+| DMA into fast RAM (a SCSI or IDE driver using CachePreDMA) | Software's job, as on every 68040: CachePreDMA/CachePostDMA of 68040.library. In this design nothing but the CPU writes fast RAM. | - |
+
+## 5. The port to the superproject
+
+Stage 1 of the plan keeps today's port so that the wrapper `TG68K.vhd` does not change:
+
+```
+mem_req, mem_write, mem_instr, mem_size[1:0], mem_line, mem_addr[31:0], mem_wdata[31:0], mem_fc[2:0], mem_cach   (out)
+mem_ack, mem_burst, mem_rdata[31:0], mem_berr                                                                    (in)
+ipl_n[2:0], snoop_stb, snoop_addr[31:0], region inputs (z2ram_ena, z3ram_*, ichip_ena, slow_cfg, z3ram_rtg)       (in)
+nresetout, cacr_out, vbr_out, cache_maint, debug_*                                                               (out)
+```
+
+Handshake as documented at the top of `rtl/soc/ap68040_minimig.sv`: `mem_req` is a level, `mem_ack` one clock
+pulse with the data, `mem_burst` marks the four beats of a 16-byte line read. The new core's bus unit
+(`ap68080_biu`) speaks this port directly; the 68040 pin bus (TS/TA/TBI/TCI, arbitration, snooping) is not built,
+and the bridge module disappears.
+
+Clock: the core runs on the design's `clk_114` (113.5 MHz) or, if the gate of T012 says so, on 85.1 MHz
+(MMCM output at VCO/13.33 is not available: 85.1 MHz = 3 x 28.375 needs VCO 1134.375 / 13.33; the usable
+choices are in BUDGET.md). On `clk_114` the port is synchronous with the SDRAM and DDR3 controllers and the
+ratio logic of the wrapper (`cpu_r2.xdc`, the phase marker) is not needed.
+
+What may have to change in the Amiga design, and only on branch `openaars-080-114MHz`:
+
+| Change | Why | Task |
+|---|---|---|
+| Wrapper generic for the new core, clock mux to `clk_114` | integration | T040 |
+| 64-byte bursts from the DDR3 and SDRAM controllers (one request, 16 beats) | miss time; today four requests | T045, after measurements |
+| The SDRAM controller's second-level CPU cache (1,048 LUTs) | the 64 KB data cache makes it redundant for reads; it also does write combining and coherency for chip RAM (project note `lutsave-branch`), so it stays until measured | ideas I205 |
+| No Agnus change | rule: verification first | - |
