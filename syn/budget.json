@@ -1,0 +1,29 @@
+{
+	"_": "Ceilings for syn/check_util.py from doc/BUDGET.md: section 1 (core, image), section 2 for one pipe + 10 % (modules), section 3 as built (rams). Instance names are regular expressions; Vivado's __<n> suffix is ignored. Change the document and this file together.",
+	"core":  { "luts": 37000, "bram": 66 },
+	"image": { "luts": 56349, "bram": 135 },
+	"modules": [
+		{ "name": "fetch",              "inst": ["fetch"],                  "luts": 2970 },
+		{ "name": "decode + issue",     "inst": ["decode", "issue"],        "luts": 3630 },
+		{ "name": "agen",               "inst": ["backend/agen"],           "luts": 1067 },
+		{ "name": "exec",               "inst": ["backend/exec"],           "luts": 1243 },
+		{ "name": "commit",             "inst": ["backend/wb"],             "luts": 3300 },
+		{ "name": "dcache + biu",       "inst": ["backend/dcache", "backend/biu"], "luts": 3740 },
+		{ "name": "register file, low", "inst": ["backend/low"],            "luts": 374 },
+		{ "name": "FPU with fpif",      "inst": ["backend/g_units.units/g_fpu.fpif"], "luts": 5720 },
+		{ "name": "muldiv",             "inst": ["backend/g_units.units/md"],   "luts": 1045 },
+		{ "name": "slow",               "inst": ["backend/g_units.units/slow"], "luts": 880 },
+		{ "name": "AMMX",               "inst": ["backend/g_units.units/ammx"], "luts": 2750 }
+	],
+	"rams": [
+		{ "name": "D-cache data, 4 ways x 2 banks", "inst": "backend/dcache/g_way\\[\\d\\]\\.g_bank\\[\\d\\]\\.data", "count": 8, "ramb36": 2, "ramb18": 0 },
+		{ "name": "D-cache tags, 4 ways",           "inst": "backend/dcache/g_way\\[\\d\\]\\.tag",                    "count": 4, "ramb36": 0, "ramb18": 1 },
+		{ "name": "I-cache data, 4 ways",           "inst": "fetch/g_ic\\[\\d\\]\\.u_ic",                             "count": 4, "ramb36": 2, "ramb18": 0 },
+		{ "name": "I-cache predecode bits",         "inst": "fetch/u_icx",                                            "count": 1, "ramb36": 1, "ramb18": 0 },
+		{ "name": "I-cache tags",                   "inst": "fetch/u_tag",                                            "count": 1, "ramb36": 1, "ramb18": 1 },
+		{ "name": "BTC, 4 ways",                    "inst": "fetch/g_btc\\[\\d\\]\\.u_btc",                           "count": 4, "ramb36": 1, "ramb18": 0 },
+		{ "name": "direction table",                "inst": "fetch/u_bht",                                            "count": 1, "ramb36": 0, "ramb18": 1 },
+		{ "name": "decoder attribute ROM",          "inst": "decode",                                                 "count": 1, "ramb36": 6, "ramb18": 1 },
+		{ "name": "microcode ROM",                  "inst": "issue",                                                  "count": 1, "ramb36": 3, "ramb18": 1 }
+	]
+}

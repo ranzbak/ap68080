@@ -2,7 +2,7 @@
 
 ## Goal
 
-For rows C7, C8, C9, C10, C15 of `doc/ISA.md` section 6: 68040 behaviour with `X080=0`, 68080 behaviour with `X080=1`, and nothing else differs.
+For rows C7, C8, C9, C10, C15, C21 of `doc/ISA.md` section 6: 68040 behaviour with `X080=0`, 68080 behaviour with `X080=1`, and nothing else differs.
 
 ## Needs
 
@@ -15,7 +15,7 @@ T030
 
 ## Files to create or change
 
-- `tb/asm/t_conf_c7.s` ... `t_conf_c15.s`
+- `tb/asm/t_conf_c7.s` ... `t_conf_c15.s`, `t_conf_c21.s`
 - `tb/x080_slices.txt`: the cputest slices that differ with `X080=1`, by name
 
 ## Tests to write first

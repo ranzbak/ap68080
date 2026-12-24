@@ -1,0 +1,104 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2023 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2023.2 (lin64) Build 4029153 Fri Oct 13 20:13:54 MDT 2023
+| Date         : Thu Dec 24 21:54:07 2026
+| Host         : minimig-sim-1798148869 running 64-bit Ubuntu 26.04.1 LTS
+| Command      : report_utilization -hierarchical -hierarchical_depth 5 -file ./hier.rpt
+| Design       : ap68080
+| Device       : xc7a100tfgg676-2
+| Speed File   : -2
+| Design State : Physopt postRoute
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++-------------------------------+-----------------------------------+------------+------------+---------+------+-------+--------+--------+------------+
+|            Instance           |               Module              | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs  | RAMB36 | RAMB18 | DSP Blocks |
++-------------------------------+-----------------------------------+------------+------------+---------+------+-------+--------+--------+------------+
+| ap68080                       |                             (top) |      18336 |      17132 |    1129 |   75 | 10588 |     41 |      8 |         17 |
+|   (ap68080)                   |                             (top) |          8 |          8 |       0 |    0 |    17 |      0 |      0 |          0 |
+|   backend                     |                   ap68080_backend |      12229 |      11522 |     632 |   75 |  6749 |     16 |      4 |         17 |
+|     (backend)                 |                   ap68080_backend |          0 |          0 |       0 |    0 |     1 |      0 |      0 |          0 |
+|     agen                      |                      ap68080_agen |       1055 |        782 |     272 |    1 |   696 |      0 |      0 |          0 |
+|       (agen)                  |                      ap68080_agen |        541 |        540 |       0 |    1 |   594 |      0 |      0 |          0 |
+|       g_front[0].ff           | ap68080_lutram__parameterized4_26 |         71 |         49 |      22 |    0 |     0 |      0 |      0 |          0 |
+|       g_front[1].ff           | ap68080_lutram__parameterized4_27 |         70 |         48 |      22 |    0 |     0 |      0 |      0 |          0 |
+|       side                    |    ap68080_lutram__parameterized7 |        111 |         43 |      68 |    0 |   102 |      0 |      0 |          0 |
+|       win                     |    ap68080_lutram__parameterized6 |        262 |        102 |     160 |    0 |     0 |      0 |      0 |          0 |
+|     biu                       |                       ap68080_biu |        143 |        143 |       0 |    0 |   223 |      0 |      0 |          0 |
+|     dcache                    |                    ap68080_dcache |        833 |        832 |       0 |    1 |   911 |     16 |      4 |          0 |
+|       (dcache)                |                    ap68080_dcache |        424 |        423 |       0 |    1 |   911 |      0 |      0 |          0 |
+|       g_way[0].g_bank[0].data |      ap68080_bram__parameterized3 |          7 |          7 |       0 |    0 |     0 |      2 |      0 |          0 |
+|       g_way[0].g_bank[1].data |   ap68080_bram__parameterized3_16 |          6 |          6 |       0 |    0 |     0 |      2 |      0 |          0 |
+|       g_way[0].tag            |      ap68080_bram__parameterized4 |          8 |          8 |       0 |    0 |     0 |      0 |      1 |          0 |
+|       g_way[1].g_bank[0].data |   ap68080_bram__parameterized3_17 |          7 |          7 |       0 |    0 |     0 |      2 |      0 |          0 |
+|       g_way[1].g_bank[1].data |   ap68080_bram__parameterized3_18 |          6 |          6 |       0 |    0 |     0 |      2 |      0 |          0 |
+|       g_way[1].tag            |   ap68080_bram__parameterized4_19 |          8 |          8 |       0 |    0 |     0 |      0 |      1 |          0 |
+|       g_way[2].g_bank[0].data |   ap68080_bram__parameterized3_20 |          7 |          7 |       0 |    0 |     0 |      2 |      0 |          0 |
+|       g_way[2].g_bank[1].data |   ap68080_bram__parameterized3_21 |          5 |          5 |       0 |    0 |     0 |      2 |      0 |          0 |
+|       g_way[2].tag            |   ap68080_bram__parameterized4_22 |          8 |          8 |       0 |    0 |     0 |      0 |      1 |          0 |
+|       g_way[3].g_bank[0].data |   ap68080_bram__parameterized3_23 |        167 |        167 |       0 |    0 |     0 |      2 |      0 |          0 |
+|       g_way[3].g_bank[1].data |   ap68080_bram__parameterized3_24 |        173 |        173 |       0 |    0 |     0 |      2 |      0 |          0 |
+|       g_way[3].tag            |   ap68080_bram__parameterized4_25 |         14 |         14 |       0 |    0 |     0 |      0 |      1 |          0 |
+|     exec                      |                      ap68080_exec |        985 |        923 |       0 |   62 |   534 |      0 |      0 |          0 |
+|       (exec)                  |                      ap68080_exec |        903 |        841 |       0 |   62 |   534 |      0 |      0 |          0 |
+|       g_slot[0].alu           |                       ap68080_alu |         99 |         99 |       0 |    0 |     0 |      0 |      0 |          0 |
+|     g_units.units             |                     ap68080_units |       8758 |       8563 |     184 |   11 |  4265 |      0 |      0 |         17 |
+|       (g_units.units)         |                     ap68080_units |        239 |        239 |       0 |    0 |   365 |      0 |      0 |          0 |
+|       ammx                    |                      ap68080_ammx |       1706 |       1614 |      88 |    4 |   499 |      0 |      0 |          4 |
+|         (ammx)                |                      ap68080_ammx |       1525 |       1521 |       0 |    4 |   499 |      0 |      0 |          4 |
+|         rfa                   |                    ap68040_lutram |        115 |         71 |      44 |    0 |     0 |      0 |      0 |          0 |
+|         rfb                   |                 ap68040_lutram_15 |         68 |         24 |      44 |    0 |     0 |      0 |      0 |          0 |
+|       g_fpu.fpif              |                      ap68040_fpif |       5569 |       5466 |      96 |    7 |  3000 |      0 |      0 |          9 |
+|         (g_fpu.fpif)          |                      ap68040_fpif |        355 |        355 |       0 |    0 |   398 |      0 |      0 |          0 |
+|         fpu                   |                       ap68080_fpu |       5218 |       5115 |      96 |    7 |  2602 |      0 |      0 |          9 |
+|           (fpu)               |                       ap68080_fpu |       4843 |       4836 |       0 |    7 |  2602 |      0 |      0 |          9 |
+|           rf                  |                    ap68080_fpu_rf |        375 |        279 |      96 |    0 |     0 |      0 |      0 |          0 |
+|       md                      |                    ap68040_muldiv |        781 |        781 |       0 |    0 |   303 |      0 |      0 |          4 |
+|       slow                    |                      ap68080_slow |        475 |        475 |       0 |    0 |    98 |      0 |      0 |          0 |
+|     low                       |                        ap68080_rf |        340 |        164 |     176 |    0 |    32 |      0 |      0 |          0 |
+|       (low)                   |                        ap68080_rf |         36 |         36 |       0 |    0 |    32 |      0 |      0 |          0 |
+|       g_w[0].g_r[0].m         |    ap68080_lutram__parameterized4 |         22 |          0 |      22 |    0 |     0 |      0 |      0 |          0 |
+|       g_w[0].g_r[1].m         |  ap68080_lutram__parameterized4_8 |         22 |          0 |      22 |    0 |     0 |      0 |      0 |          0 |
+|       g_w[0].g_r[2].m         |  ap68080_lutram__parameterized4_9 |         22 |          0 |      22 |    0 |     0 |      0 |      0 |          0 |
+|       g_w[0].g_r[3].m         | ap68080_lutram__parameterized4_10 |         22 |          0 |      22 |    0 |     0 |      0 |      0 |          0 |
+|       g_w[1].g_r[0].m         | ap68080_lutram__parameterized4_11 |         54 |         32 |      22 |    0 |     0 |      0 |      0 |          0 |
+|       g_w[1].g_r[1].m         | ap68080_lutram__parameterized4_12 |         54 |         32 |      22 |    0 |     0 |      0 |      0 |          0 |
+|       g_w[1].g_r[2].m         | ap68080_lutram__parameterized4_13 |         54 |         32 |      22 |    0 |     0 |      0 |      0 |          0 |
+|       g_w[1].g_r[3].m         | ap68080_lutram__parameterized4_14 |         54 |         32 |      22 |    0 |     0 |      0 |      0 |          0 |
+|     wb                        |                    ap68080_commit |        119 |        119 |       0 |    0 |    87 |      0 |      0 |          0 |
+|   decode                      |                    ap68080_decode |       1527 |       1527 |       0 |    0 |   943 |      6 |      1 |          0 |
+|   fetch                       |                     ap68080_fetch |       2842 |       2629 |     213 |    0 |  1996 |     14 |      2 |          0 |
+|     (fetch)                   |                     ap68080_fetch |        695 |        695 |       0 |    0 |  1915 |      0 |      0 |          0 |
+|     g_btc[0].u_btc            |                      ap68080_bram |         41 |         41 |       0 |    0 |     0 |      1 |      0 |          0 |
+|     g_btc[1].u_btc            |                    ap68080_bram_0 |         45 |         45 |       0 |    0 |     0 |      1 |      0 |          0 |
+|     g_btc[2].u_btc            |                    ap68080_bram_1 |         45 |         45 |       0 |    0 |     0 |      1 |      0 |          0 |
+|     g_btc[3].u_btc            |                    ap68080_bram_2 |         77 |         77 |       0 |    0 |     0 |      1 |      0 |          0 |
+|     g_ic[0].u_ic              |      ap68080_bram__parameterized0 |          4 |          4 |       0 |    0 |     0 |      2 |      0 |          0 |
+|     g_ic[1].u_ic              |    ap68080_bram__parameterized0_3 |          5 |          5 |       0 |    0 |     0 |      2 |      0 |          0 |
+|     g_ic[2].u_ic              |    ap68080_bram__parameterized0_4 |        144 |        144 |       0 |    0 |     0 |      2 |      0 |          0 |
+|     g_ic[3].u_ic              |    ap68080_bram__parameterized0_5 |        156 |        156 |       0 |    0 |     0 |      2 |      0 |          0 |
+|     u_bht                     |                       ap68080_tdp |         86 |         86 |       0 |    0 |     0 |      0 |      1 |          0 |
+|     u_cras                    |    ap68080_lutram__parameterized0 |         54 |         32 |      22 |    0 |     0 |      0 |      0 |          0 |
+|     u_icx                     |      ap68080_bram__parameterized2 |         29 |         29 |       0 |    0 |     0 |      1 |      0 |          0 |
+|     u_pd0                     |                    ap68080_predec |        507 |        507 |       0 |    0 |    43 |      0 |      0 |          0 |
+|     u_pd1                     |                  ap68080_predec_6 |        472 |        472 |       0 |    0 |    38 |      0 |      0 |          0 |
+|     u_q                       |    ap68080_lutram__parameterized1 |        409 |        249 |     160 |    0 |     0 |      0 |      0 |          0 |
+|     u_ras                     |  ap68080_lutram__parameterized0_7 |         62 |         31 |      31 |    0 |     0 |      0 |      0 |          0 |
+|     u_tag                     |      ap68080_bram__parameterized1 |         67 |         67 |       0 |    0 |     0 |      1 |      1 |          0 |
+|   issue                       |                     ap68080_issue |       1688 |       1422 |     266 |    0 |   883 |      3 |      1 |          0 |
+|     (issue)                   |                     ap68080_issue |       1298 |       1298 |       0 |    0 |   883 |      3 |      1 |          0 |
+|     q__0                      |    ap68080_lutram__parameterized2 |        367 |        123 |     244 |    0 |     0 |      0 |      0 |          0 |
+|     t                         |    ap68080_lutram__parameterized3 |         23 |          1 |      22 |    0 |     0 |      0 |      0 |          0 |
+|   snq                         |                    ap68080_lutram |         45 |         27 |      18 |    0 |     0 |      0 |      0 |          0 |
++-------------------------------+-----------------------------------+------------+------------+---------+------+-------+--------+--------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+

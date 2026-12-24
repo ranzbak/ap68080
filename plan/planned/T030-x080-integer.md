@@ -29,13 +29,32 @@ T019
 
 ```
 tb/build_decode.sh                                  # DECODE PASS with the new rows
-tb/run_tests.sh t_x080_*
+tb/run_tests.sh t_x080_* t_x080 t_bccsx t_m16u      # the last three: what the AP68040 has already
 DEFS="+define+X080=0" tb/run_tests.sh t_x080_off
 ```
 
 ## If the gate fails
 
 A manual page that leaves a result undefined (flags, upper halves): do not guess. Mark the row "trap" in `doc/ISA.md` and list it in Result for Paul.
+
+## What must not get lost (Paul, 2026-12-24)
+
+Today's AP68040 already runs 68080 programs. Everything it has beyond a 68040 must work here at least as well; its tests are imported:
+
+| Instructions | Test |
+|---|---|
+| AMMX subset (`doc/ISA.md` 3.2, "have") | `t_ammx`, `t_ammx2`, `t_ammxi`, `t_ammxirq`, `sw/ammxtest` |
+| MACL with ACC0/ACC1, DBcc.L, ADDIW.L, CMPIW.L, EXTUB.L, EXTUW.L | `t_x080`, `t_ammxi` |
+| Bcc.S+, BRA.S+, BSR.S+ | `t_bccsx` |
+| MOVE16 at any address and (Ay)+,(Ax)+ | `t_m16u`, `t_ammxi` |
+| SR and ACC access in user mode, SR bit 11 | `t_ammxi` |
+
+From the 68060 only FINT and FINTRZ are used by such programs (built with `-m68060`); today they trap to 68040.library, here
+they become hardware (T036). A 68040 has all other user-mode instructions those programs use.
+
+Before building the rows marked "build": count (static, nothing executed) which of them the current programs in
+github.com/ApolloTeam-dev/ApolloSoftware use (DOpusUltimate, iGame 68080 build, RiVA 0.63, ApolloMon, processor.resource), as the survey of
+2026-12-23 did for AMMX. Rows in use come first; this also shows whether they use core 12900 forms that `doc/ISA.md` leaves as traps.
 
 ## Notes from other tasks
 
