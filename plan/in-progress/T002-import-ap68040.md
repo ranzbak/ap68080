@@ -106,6 +106,7 @@ SIM=$(tb/ref040/build.sh) tb/run_tests.sh        ALL PASSED (86 programs, 4 port
 
 The corpus on `tb/ref040/` (`X080=0`, `--sample 300:24`): ODD_EXC and ODD_IRQ: 41 slices, 21 fail, all with "missing
 trace" and the frame offset $10 for $24, the generator defect described in the AP68040's
-`doc/CPUTEST_UPSTREAM_REPORT.md`. MOVEC2 and MMUOP030: 10 slices, 2 fail, all on the value read back from TC. The five
+`doc/CPUTEST_UPSTREAM_REPORT.md`. MOVEC2 and MMUOP030: 10 slices, 2 fail, all on the value read back from TC (the same two with
+`--sample 300:5`). The five
 smoke slices pass. The four BasicFPU names are from that report: the corpus on this PC has no FADD, FNEG or FSNEG slices,
 and `data040.zip` is not on this PC (the extracted `data040/` was generated here from the same data version).
