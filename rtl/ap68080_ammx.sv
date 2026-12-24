@@ -51,8 +51,12 @@ module ap68080_ammx
 	logic        ar2, sel2, ar3, sel3;             // the result is ar, sel; else lo
 	ap68040_lutram #(.AW(5), .DW(64)) rfa (.clk, .we(wq_we), .waddr(wq_d), .wdata(wq_r), .raddr(ra), .q(fa));
 	ap68040_lutram #(.AW(5), .DW(64)) rfb (.clk, .we(wq_we), .waddr(wq_d), .wdata(wq_r), .raddr(rb), .q(fb));
+	logic        part, ex, sum, mm;                // a step with a result of its own; an operation; one with the adder; a minimum or compare
+	assign part = sub inside {AM_VPM, AM_BS2, AM_STR, AM_TR2, AM_SEC, AM_STH, AM_STL, AM_MRH, AM_MRL};
+	assign ex   = !part && opn != 6'h1E;
+	assign mm   = ex && (cmpn || mnxn) && opn != 6'h28;
+	assign sum  = ex && !cmpn && !mnxn && (opn[4] || avgn);
 	always_ff @(posedge clk) begin
-		logic ex, sum, mm;
 		a <= fa;
 		if (ra[4:3] == 2'd0) a[31:0] <= av;
 		if (a_imm) a <= {4{av[15:0]}};
@@ -66,9 +70,6 @@ module ap68080_ammx
 		lnk  <= opn[0];
 		sgn  <= cmpn ? opn[3] : !opn[1];           // PCMPGE PCMPGT, PMINS PMAXS
 		// the result: SEC, TR2, BS2, VPM, STR and the parts for memory by sub, all others by the operation
-		ex  = !(sub inside {AM_VPM, AM_BS2, AM_STR, AM_TR2, AM_SEC, AM_STH, AM_STL, AM_MRH, AM_MRL}) && opn != 6'h1E;
-		mm  = ex && (cmpn || mnxn) && opn != 6'h28;
-		sum = ex && !cmpn && !mnxn && (opn[4] || avgn);
 		sel2 <= mm; ar2 <= sum;
 		ls[0] <= ex && opn == 6'h28;                                        // C2P
 		ls[1] <= ex && !mm && !sum && opn != 6'h28;                         // logic, LOAD
@@ -78,7 +79,7 @@ module ap68080_ammx
 		ls[5] <= sub == AM_TR2;
 		ls[6] <= sub == AM_SEC || (sub == AM_STR && pk);
 		ls[7] <= sub == AM_STR && !pk || sub == AM_STL && !pk;
-		ls[8] <= opn == 6'h1E && !(sub inside {AM_VPM, AM_BS2, AM_STR, AM_TR2, AM_SEC, AM_STH, AM_STL, AM_MRH, AM_MRL});
+		ls[8] <= opn == 6'h1E && !part;
 		ls[9] <= b_mem;
 		v2  <= ex_v && !rst;
 		we2 <= sub inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_VPM, AM_TR2, AM_SEC};
