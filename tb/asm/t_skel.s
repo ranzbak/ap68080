@@ -39,7 +39,7 @@ body:	bsr	block
 
 	move.l	d7,PRINT
 	moveq	#1,d0
-	cmp.l	#$7BBDAB07,d7
+	cmp.l	#$717AA8CD,d7
 	bne	bad
 	move.w	#$600D,DONEREG
 stop:	bra.s	stop
@@ -213,6 +213,122 @@ block:	move.l	d5,-(sp)
 	sum	d3
 	sum	d4
 	move.l	a3,d0
+	sum	d0
+
+; the flags of the units, N and Z too, in every size; and the register
+	move.l	#$8001FF01,d0
+	moveq	#0,d1
+	lsl.b	#1,d0
+	bsr	flags
+	sum	d0
+	lsl.b	#7,d0
+	bsr	flags
+	sum	d0
+	asr.w	#3,d0
+	bsr	flags
+	sum	d0
+	lsr.w	#8,d0
+	bsr	flags
+	sum	d0
+	lsr.w	#8,d0
+	bsr	flags
+	sum	d0
+	asl.l	#4,d0
+	bsr	flags
+	sum	d0
+	ror.l	#5,d0
+	bsr	flags
+	sum	d0
+	rol.b	#3,d0
+	bsr	flags
+	sum	d0
+	roxr.w	#2,d0
+	bsr	flags
+	sum	d0
+	roxl.l	#7,d0
+	bsr	flags
+	sum	d0
+	lsl.l	d1,d0
+	bsr	flags
+	sum	d0
+	roxr.b	d1,d0
+	bsr	flags
+	sum	d0
+	moveq	#40,d1
+	asr.l	d1,d0
+	bsr	flags
+	sum	d0
+	moveq	#-3,d0
+	asl.w	d1,d0
+	bsr	flags
+	sum	d0
+	moveq	#-3,d0
+	lsr.l	d1,d0
+	bsr	flags
+	sum	d0
+	move.l	#$00018765,d0
+	move.l	#$00020003,d1
+	mulu.w	d1,d0
+	bsr	flags
+	sum	d0
+	muls.w	#$8000,d0
+	bsr	flags
+	sum	d0
+	mulu.w	#0,d0
+	bsr	flags
+	sum	d0
+	move.l	#$87654321,d0
+	mulu.l	#3,d0
+	bsr	flags
+	sum	d0
+	muls.l	#-7,d0
+	bsr	flags
+	sum	d0
+	divs.w	#$7000,d0
+	bsr	flags
+	sum	d0
+	divu.l	#10,d0
+	bsr	flags
+	sum	d0
+	moveq	#-100,d0
+	divs.w	#7,d0
+	bsr	flags
+	sum	d0
+	divs.l	#1000,d0
+	bsr	flags
+	sum	d0
+	move.w	#4,ccr
+	move.l	#$45,d0
+	move.l	#$55,d1
+	abcd	d1,d0
+	bsr	flags
+	sum	d0
+	sbcd	d1,d0
+	bsr	flags
+	sum	d0
+	nbcd	d0
+	bsr	flags
+	sum	d0
+; DBcc whose condition holds: no count, no branch; and one that ends
+	move.l	#$00050000,d0
+	move.w	#4,ccr
+	dbeq	d0,bad
+	bsr	flags
+	sum	d0
+	move.w	#0,ccr
+	dbeq	d0,bad
+	bsr	flags
+	sum	d0
+	move.w	#3,d0
+	move.w	#4,ccr
+	dbeq	d0,bad
+	bsr	flags
+	sum	d0
+	move.w	#0,ccr
+	dbmi	d0,.l3
+	bra	bad
+.l3:
+	bsr	flags
 	sum	d0
 
 ; the status register: every instruction that writes it refetches, and the flags must survive that

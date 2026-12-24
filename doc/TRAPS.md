@@ -14,6 +14,8 @@ Each one cost days on the AP68040. Sources: the superproject's project notes and
 | V5 | Simulation of the RTL proves nothing about V1-V3. | - | A post-synthesis netlist of the core (`write_verilog -mode funcsim`) runs the directed programs under Verilator with the unisim models (or under iverilog), on the VM, before every image. | `syn/netlist_regress.sh`, task T050. |
 | V6 | xsim starts unreset core registers and RAMs at X and reported two bugs that did not exist (`sim-ddr3-cpu-bench-traps`, items 19-20). | Days of chasing. | Verilator is the simulator; iverilog is the X reference for small benches. Every register that matters after reset has a reset; every RAM is swept or its valid bits are. | - |
 | V7 | Whole-design area synthesis broke timing (WNS -1.756); area synthesis per block worked (-1,803 LUTs). | lutsave branch. | Area directives per block through `area_blocks.xdc`, never globally; none on the modules of the CPU's critical loops. | - |
+| V8 | Filler for a full-device fit disappeared without a message: a block whose output reduces to a constant (`m[0] ^ r` with `m[0] = r`) is removed, and with it every block in front of it; without `dont_touch` the rest went too. The "full" fits were the core alone. | T012, `syn/filler.sv`. | Filler must not reduce to a constant and has `dont_touch`; look at `hier.rpt` block by block, not only at the total. | `syn/gate_t012.sh` fails when the device is not full |
+| V9 | Verilator takes the short form `#(.NAME)` for a parameter, Vivado 2023.2 refuses it. | T012, `FPU_ON`. | Parameters by name and value: `#(.NAME(NAME))`. | - |
 
 ## Timing
 

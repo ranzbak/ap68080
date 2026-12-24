@@ -42,15 +42,12 @@ module ap68080_units
 	logic        u_rd, w;
 	logic  [2:0] c;
 	logic [31:0] ua, ub, uld, uea;
-	logic  [7:0] shk;
 	always_ff @(posedge clk) begin
 		u1 <= go && !rst;
 		if (go) begin
 			u.un <= x.un; u.op <= x.op; u.sz <= x.sz; u.cond <= x.cond; u.imm <= x.imm; u.imm_b <= x.imm_b; u.w <= x.alt;
 			u_rd <= rd;
 			ua <= a; ub <= b; uld <= ld; uea <= ea;
-			shk <= {x.op == OP_ROXR, x.op == OP_ROXL, x.op == OP_ROR, x.op == OP_ROL,
-			        x.op == OP_LSR, x.op == OP_ASR, x.op == OP_LSL, x.op == OP_ASL};
 		end
 		u.ea_we <= go && x.op == OP_MOV && x.cond == 4'hA && rd;
 		if (go) begin
@@ -70,14 +67,11 @@ module ap68080_units
 	//----------------------------------------------------------------------
 	// shifts, rotates, BCD, PACK
 	//----------------------------------------------------------------------
-	logic [31:0] sl_res;
+	logic [31:0] sh_res, bcd_res;
 	logic  [4:0] sl_fl;
-	logic  [5:0] nx, nx_q;
-	logic  [6:0] nxl, nxl_q;
-	logic        sim_c;
-	always_ff @(posedge clk) begin nx_q <= nx; nxl_q <= nxl; end
-	ap68040_alu_slow alu_s (.op(u.op), .shk, .sz(u.sz), .a(ua), .b(ub), .cnt(ua[5:0]), .nx_q, .nx, .nxl_q, .nxl,
-		.flags_in(ccr), .res(sl_res), .flags_out(sl_fl), .sim_c);
+	logic        shift;
+	ap68080_slow slow (.clk, .go, .op_n(x.op), .sz_n(x.sz), .cnt_n(a[5:0]), .op(u.op), .a(ua[15:0]), .b(ub), .ccr,
+		.shift, .sh_res, .bcd_res, .fl(sl_fl));
 
 	//----------------------------------------------------------------------
 	// multiply, divide
@@ -144,13 +138,10 @@ module ap68080_units
 	end endgenerate
 
 	//----------------------------------------------------------------------
-	// AMMX: T+1 operands, T+2 operation, T+3 its registers are written
+	// AMMX
 	//----------------------------------------------------------------------
-	wire logic   am_v = u.un == U_AM;
-	logic [31:0] am_r, am_res;
-	ap68040_ammx #(.OPR(1)) ammx (.clk, .nreset(!rst), .ex_v(am_v), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]),
-		.av(ua), .bv(ub), .adv_ex(am_v && c == 3'd2), .res(am_r), .wb_v(am_v && c == 3'd1), .wb_commit(am_v && c == 3'd1));
-	always_ff @(posedge clk) am_res <= am_r;
+	logic [31:0] am_res;                            // in T+3
+	ap68080_ammx ammx (.clk, .rst, .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
 
 	//----------------------------------------------------------------------
 	// control registers; NOP; cache maintenance
@@ -214,15 +205,13 @@ module ap68080_units
 	always_ff @(posedge clk) begin
 		halt <= !rst && (div0 || fp_x);
 		case (u.un)
-			U_SH: begin
-				u_res <= sl_res; u_fl <= sl_fl;
-				u_fm  <= shk != 8'd0 ? 5'b10011 : 5'b11111;
-			end
+			U_SH:    begin u_res <= bcd_res; u_fl <= sl_fl; u_fm <= shift ? 5'b10011 : 5'b11111; end
 			U_MD:    begin u_res <= md_res; u_fl <= md_fl; u_fm <= md_fm; end
 			U_FP:    begin u_res <= fp_res; u_fl <= '0;    u_fm <= '0; end
 			U_AM:    begin u_res <= am_res; u_fl <= '0;    u_fm <= '0; end
 			default: begin u_res <= spr;    u_fl <= sr_n[4:0]; u_fm <= {5{u.op == OP_SRLOG}}; end
 		endcase
+		if (shift) u_res <= sh_res;                 // the last multiplexer: a shift is the longest way here
 	end
 `ifndef SYNTHESIS
 	always_ff @(posedge clk) if (!rst) begin

@@ -58,6 +58,7 @@ module ap68080_exec
 	logic [PIPES-1:0] v1, v2, v3;
 	ex_t  [PIPES-1:0] x1, x2, x3;
 	ee_t  [PIPES-1:0] ex_x;
+	ap68080_alu_pkg::actl_t [PIPES-1:0] ex_c;    // what the ALU has to do, decoded in DC3
 	logic             ex_u;                      // the last clock of a unit's uop
 	logic [PIPES-1:0] em2, em3, ex_em;           // jump to the effective address, and it is not the predicted one
 	typedef struct packed { logic v; logic [4:0] r; logic [31:0] d; } upd_t;
@@ -76,13 +77,16 @@ module ap68080_exec
 			end
 		end
 		x1 <= ag_x; x2 <= x1; x3 <= x2;
-		if (!ex_w) for (int p = 0; p < PIPES; p++)
+		if (!ex_w) for (int p = 0; p < PIPES; p++) begin
+			ex_c[p] <= ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz);
 			ex_x[p] <= '{op: x3[p].op, sz: x3[p].sz, cond: x3[p].cond, ccr_we: x3[p].ccr_we, imm: x3[p].imm[7:0], imm_b: x3[p].imm_b[7:0],
 			             d_v: x3[p].d_v, d_reg: x3[p].d_reg, br: x3[p].br, pred: x3[p].pred, alt: x3[p].alt, un: x3[p].un, n: x3[p].n};
+		end
 		else if (u_fin) begin
 			if (ex_x[0].br == BR_COND) begin ex_x[0].op <= OP_BCC; ex_x[0].cond <= {3'd0, !u_tk}; end
 			else ex_x[0].op <= OP_MOV;
 			if (ex_x[0].op == OP_MUL) ex_x[0].sz <= SZ_L;
+			ex_c[0] <= ap68080_alu_pkg::alu_ctl(ex_x[0].br == BR_COND ? OP_BCC : OP_MOV, ex_x[0].op == OP_MUL ? SZ_L : ex_x[0].sz);
 			if (u_dk) ex_x[0].d_v <= 1'b0;
 		end
 		for (int p = 0; p < PIPES; p++) begin
@@ -156,15 +160,15 @@ module ap68080_exec
 				S_R0:    b[g] = wb_res[0];
 				default: b[g] = PIPES == 1 ? u_res : wb_res[PIPES-1];
 			endcase
-			taken[g] = ex_x[g].br != BR_COND || (ex_x[g].op == OP_DBCC ? !cc[g] && b[g][15:0] != 16'd0 : cc[g]);
+			taken[g] = ex_x[g].br != BR_COND || (ex_c[g].dec ? !cc[g] && b[g][15:0] != 16'd0 : cc[g]);
 			ex_mis[g] = ex_x[g].br != BR_NONE && (taken[g] != ex_x[g].pred || ex_em[g] ||
 				(ex_x[g].br == BR_A && a[g] != ex_x[g].alt) || (ex_x[g].br == BR_B && b[g] != ex_x[g].alt));
 			ex_tgt[g] = ex_x[g].br == BR_A ? a[g] : ex_x[g].br == BR_B ? b[g] : ex_x[g].alt;
 		end
 		// a DBcc whose condition holds leaves its register alone
 		logic [31:0] r;
-		assign res[g] = ex_x[g].op == OP_DBCC && cc[g] ? b[g] : r;
-		ap68040_alu alu (.op(ex_x[g].op), .sz(ex_x[g].sz), .cond(ex_x[g].cond), .a(a[g]), .b(b[g]), .ea(ex_ea),
+		assign res[g] = ex_c[g].dec && cc[g] ? b[g] : r;
+		ap68080_alu alu (.ac(ex_c[g]), .cond(ex_x[g].cond), .a(a[g]), .b(b[g]), .ea(ex_ea),
 			.flags_in(ccr), .res(r), .flags_out(fl[g]), .cc_true(cc[g]), .trap(tr[g]));
 	end endgenerate
 	assign ex_taken = taken[0];

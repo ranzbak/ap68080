@@ -315,7 +315,7 @@ module ap68080_decode
 		logic               abs, direct, uncond, ret, br_v, dbl;
 		brk_t               kind;
 		pred_t              pr;
-		logic               m16, m16u, movec, trap, amg, ampm, mull, srl;
+		logic               m16, m16u, movec, trap, amg, ampm, mull;
 	} s_t;
 	s_t          s, sn;
 	logic        s_v;

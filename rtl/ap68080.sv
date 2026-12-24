@@ -52,8 +52,13 @@ module ap68080
 	initial if (PIPES != 1 || FUSE || FPU_DIV != 1 || XC7) $error("ap68080: not implemented yet");
 `endif
 
-	logic rst;
-	always_ff @(posedge clk) rst <= !rst_n;
+	// reset: one register per part of the core, so that no net crosses the whole of it.  Not to be merged into one
+	logic rst_q;
+	(* keep = "true", preserve *) logic rst_f, rst_d, rst;     // fetch; decode and issue; the rest
+	always_ff @(posedge clk) begin
+		rst_q <= !rst_n;
+		rst_f <= rst_q; rst_d <= rst_q; rst <= rst_q;
+	end
 
 	//----------------------------------------------------------------------
 	// what may be cached
@@ -120,13 +125,13 @@ module ap68080
 	logic        fill_req, fill_v, fill_last, fill_keep, inv_hit;
 	logic [31:0] fill_data;
 	ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB), .BTC_N(BTC_N), .BTC_WAYS(BTC_WAYS), .BHT_N(BHT_N), .RAS_N(RAS_N)) fetch (
-		.clk, .rst_n(!rst), .d1_v, .d1, .stall, .ex_v(redir), .ex_pc(target[31:1]), .res,
+		.clk, .rst_n(!rst_f), .d1_v, .d1, .stall, .ex_v(redir), .ex_pc(target[31:1]), .res,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .fill_req, .fill_addr, .fill_v, .fill_data, .fill_last, .fill_keep,
 		.inv_v(sn_v || iv_v), .inv_all(sn_v ? sn_all : iv_all), .inv_addr(sn_v ? sn_addr : iv_addr),
 		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit);
-	ap68080_decode #(.X080(X080)) decode (.clk, .rst, .flush(redir), .d1_v, .d1(d1[0]), .stall, .smode,
+	ap68080_decode #(.X080(X080)) decode (.clk, .rst(rst_d), .flush(redir), .d1_v, .d1(d1[0]), .stall, .smode,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .r_v, .r, .tg);
-	ap68080_issue issue (.clk, .rst, .flush(redir), .r_v, .r, .tg, .stall, .smode, .master, .room(u_room), .u_v, .u);
+	ap68080_issue issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .tg, .stall, .smode, .master, .room(u_room), .u_v, .u);
 `ifndef SYNTHESIS
 	ap68080_pkg::commit_t [1:0] cmt;               // for the benches
 	logic trace;                                   // +cmt: every uop that commits
