@@ -138,6 +138,17 @@ is 1.13 on Dhrystone, M). Columns: Dhrystone / mpega / Ink C / Whetstone.
 One pipe at 113.44 MHz beats two pipes at 94.53 MHz everywhere and is 4,600 LUTs smaller. That fixes the order
 of the plan: the clock first, the second pipe after.
 
+**Speed of the skeleton** (E13, `study/model/skeleton.py`, 64 KB D-cache, the clocks of ARCHITECTURE.md section 3; same reference):
+
+| | Dhrystone | mpega | Ink C | Ink AMMX | Whetstone |
+|---|---:|---:|---:|---:|---:|
+| Planned pipeline (14 stages, 64 KB) | 1.85 | 2.63 | 2.41 | 2.16 | 2.02 |
+| As built in T012: every unit holds the pipeline | 1.79 | 1.64 | 1.81 | 1.69 | 1.45 |
+| Units overlapped (T028), FPU as planned | 1.80 | 3.13 | 2.03 | 1.94 | 2.00 |
+
+The two clocks more per wrong prediction and the later decoder redirect cost at most 1 %. The waiting for units is the loss.
+Not in the model: replays other than cache misses, microcode jumps, MOVEM.
+
 mpega gains more than Dhrystone because of the caches (64-byte lines), not the pipeline. The model is within
 -7 to +11 % of the real core on Dhrystone, Whetstone and mpega, and 17 to 26 % too optimistic on Ink
 (`study/README.md`, E1), so read these as +-10 %.
