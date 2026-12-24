@@ -68,7 +68,7 @@ built, whose 56,349 LUTs filled 99.7 % of the slices. The clock rules it out bef
 128 KB fits, with nothing left for anything else in the design. It removes under 3 % of the data misses of the
 64 KB cache on the traces (M, `study/results/cache.txt`). Default 64 KB; decision D2 in `FEASIBILITY.md`.
 
-In the image (M, T025) the CPU has 45 tiles and the rest 68.5: 113.5 of 135, 21.5 free.
+In the image (M, T025) the CPU has 45 tiles and the rest 68.5: 113.5 of 135, 21.5 free. With T014's decoder 43: 111.5, 23.5 free; the table below is two tiles too high since then.
 
 | Then | CPU | Image | Free of 135 |
 |---|---:|---:|---:|

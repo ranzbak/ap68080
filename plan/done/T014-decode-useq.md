@@ -157,4 +157,8 @@ are always 0, `syn/log_waivers.txt`; the script's own run said FAIL for these tw
 
 `decode/q_t` -> `r_a` is no longer among the 400 worst end points of any fit. The worst now: `issue/uw_raw` -> `uw_raw` and `m`, `fetch/a` ->
 the queue's write enable (T062 has the remedies), the FPU's adder. Size: 18,285 LUTs (18,336), `decode` 1,466 (1,569), `issue` 1,675 (1,720), 43 block RAM
-tiles (45). Not measured: the real image with this decoder.
+tiles (45). 
+**The real image with it** (2026-12-25, as T025, reports in the superproject worktree's `build/t014`): routes, no clock fails. WNS +0.038 ns
+(`clk_148`, HDMI), worst in `clk_114` +0.047 (floppy FIFO to the SDRAM, an old two-cycle path), worst of the core **+0.258 ns** (`issue/uw_raw` ->
+`issue/m`; T025: +0.182, `q_t` -> `r_a`, which is gone from the list). Vivado stops when the constraint is met, so these are no reach figures.
+37,038 LUTs, 111.5 block RAM tiles (113.5), core 18,295 LUTs. `check_log` on the core's lines and `check_util` clean (attribute ROM now 6 RAMB36).

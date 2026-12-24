@@ -23,7 +23,7 @@
 		{ "name": "I-cache tags",                   "inst": "fetch/u_tag",                                            "count": 1, "ramb36": 1, "ramb18": 1 },
 		{ "name": "BTC, 4 ways",                    "inst": "fetch/g_btc\\[\\d\\]\\.u_btc",                           "count": 4, "ramb36": 1, "ramb18": 0 },
 		{ "name": "direction table",                "inst": "fetch/u_bht",                                            "count": 1, "ramb36": 0, "ramb18": 1 },
-		{ "name": "decoder attribute ROM",          "inst": "decode",                                                 "count": 1, "ramb36": 8, "ramb18": 1 },
+		{ "name": "decoder attribute ROM",          "inst": "decode",                                                 "count": 1, "ramb36": 6, "ramb18": 1 },
 		{ "name": "microcode ROM",                  "inst": "issue",                                                  "count": 1, "ramb36": 3, "ramb18": 1 }
 	]
 }
