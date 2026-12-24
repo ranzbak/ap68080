@@ -149,3 +149,16 @@ device filler blocks stand in for them:
 
 The filler runs on the slow clock, the missing parts will run on the fast one: the full-device fits show what the crowding costs, not what these
 parts' own paths will need.
+
+**The gate again on the final RTL (18de070, wrong prediction 15 clocks; VM, 2026-12-24 22:57):**
+
+| Fit | LUTs | WNS at 8.815 | tightest constraint: WNS | Reach | Margin | Gate |
+|---|---:|---:|---|---:|---:|---:|
+| `skel` | 18,336 | +0.589 | 7.315: -0.074 | 7.39 ns | **+1.43** | +1.0 |
+| `full`, 13 blocks | 42,276 | +0.412 | 7.815: +0.011 | 7.80 ns | **+1.01** | +0.5 |
+| `dense`, 19 blocks, 84 % of the LUTs | 53,313 | - | 7.815: +0.152 | 7.66 ns | **+1.15** | - |
+
+All filler blocks present (`hier.rpt`). Worst path everywhere: operation word table to attribute ROM (`decode/q_t` -> `r_a`), then `issue/m` ->
+`agen/rr`. Units are no longer among the worst. `check_log`: 4 new messages (`wb/drop1`, and `ex`, `mm`, `sum` of `ap68080_ammx.sv`), for T014.
+Main after the merge (with `ref/run_ref.sh` giving t_skel its PADDB): LINT PASS, LOCK PASS 4474 instructions, REF PASS 82.
+

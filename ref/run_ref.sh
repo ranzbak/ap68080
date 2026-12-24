@@ -15,7 +15,8 @@ make -s -f ref/Makefile
 export TRACE
 fail=0 pass=0 empty=0
 out=$(printf '%s\n' "${progs[@]}" | xargs -P 2 -I{} bash -c '
-	build/ref/ref_main tb/build/$1.hex ${TRACE:+trace} > build/ref/$1.log 2>&1
+	[ $1 = t_skel ] && x=x080      # it has one PADDB
+	build/ref/ref_main tb/build/$1.hex $x ${TRACE:+trace} > build/ref/$1.log 2>&1
 	echo "$1 $(tail -1 build/ref/$1.log)"' _ {} | sort)
 [ -n "$TRACE" ] && for p in "${progs[@]}"; do cat "build/ref/$p.log"; done
 while read -r p res; do

@@ -89,8 +89,8 @@ in the image (M, AP68040 `doc/XILINX.md`). The image costs 11 to 13 % of the per
 | Back end RR to WB, one pipe (T011) | +0.62 ns; at a constraint of 7.315 ns +0.32, so it reaches 6.99 ns (+1.82 ns) |
 | Back end, one pipe, in a region filled to 90 % (T011) | +0.38 ns |
 | Back end, two pipes (T011) | +0.18 ns; at a constraint of 7.315 ns -0.44, so it reaches 7.76 ns (+1.06 ns) |
-| **Skeleton core, one pipe** (T012, 19,056 LUTs) | +0.25 ns; fitted for 7.315 ns it reaches 7.38 ns (**+1.44 ns**; the gate asks +1.0) |
-| **... in a full device**, 13 filler blocks (45,046 LUTs) | +0.37 ns; fitted for 7.815 ns it reaches 7.92 ns (**+0.90 ns**; the gate asks +0.5) |
+| **Skeleton core, one pipe** (T012 final, 18,336 LUTs) | +0.59 ns; fitted for 7.315 ns it reaches 7.39 ns (**+1.43 ns**; the gate asks +1.0) |
+| **... in a full device**, 13 filler blocks (42,276 LUTs) | +0.41 ns; fitted for 7.815 ns it reaches 7.80 ns (**+1.01 ns**; the gate asks +0.5) |
 | **... in a dense device**, 19 filler blocks (56,779 LUTs, 90 %) | +0.42 ns; fitted for 7.815 ns it reaches 7.83 ns (**+0.99 ns**) |
 | Instruction window with three decoders (E6) | -1.85 ns |
 | Fetch unit, one pipe (T010) | +1.39 ns; fitted for 7.315 ns it reaches 6.52 ns (+2.29 ns) |

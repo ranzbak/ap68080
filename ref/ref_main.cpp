@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Runs an assembled self-checking program (tb/build/<name>.hex) on the reference model alone.
-// ref_main <image.hex> [fp_bits=64] [trace]
+// ref_main <image.hex> [fp_bits=64] [x080] [trace]
 #include "ref_bench.h"
 
 int main(int argc, char **argv) {
@@ -10,6 +10,7 @@ int main(int argc, char **argv) {
 	bool trace = false;
 	for (int i = 2; i < argc; i++) {
 		if (!strcmp(argv[i], "trace")) trace = true;
+		else if (!strcmp(argv[i], "x080")) c.x080 = true;
 		else if (!strncmp(argv[i], "fp_bits=", 8)) c.fp_bits = atoi(argv[i] + 8);
 		else { fprintf(stderr, "ref_main: unknown argument %s\n", argv[i]); return 2; }
 	}
