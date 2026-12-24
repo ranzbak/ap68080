@@ -5,14 +5,15 @@
 # on).  Each runs at two counts; two stamps bracket the timed loop, and the
 # difference of the two counts gives the steady-state cost without start-up
 # or cold caches.  Whetstone's reference results come from the same source
-# compiled on the host (cc -DHOST).  Scores at MHZ (default 60).
-# Usage: run_bench.sh [plusargs...]     SIM=<simulator>, or WORK as for
-# build_sim.sh (default ../obj)
+# compiled on the host (cc -DHOST).  Scores at MHZ (default 113.44).
+# Usage: run_bench.sh [+plusarg ...] [NAME=value ...]    NAME: an option of
+# the core (build_sim.sh DEFS).  SIM=<simulator>: no build
 set -e
 cd "$(dirname "$0")"
-WORK=${WORK:-$(cd .. && pwd)/obj}
-SIM=${SIM:-$WORK/obj_prog/tb_ap68040}
-MHZ=${MHZ:-60}
+plus=()
+for a; do case $a in +*) plus+=("$a");; *) export DEFS="$DEFS +define+$a";; esac; done
+SIM=${SIM:-$(./build_sim.sh)}
+MHZ=${MHZ:-113.44}
 export ASFLAGS=-DCOPYBACK
 for n in 2000 4000; do
 	CDEFS=-DNUMBER_OF_RUNS=$n SUFFIX=_$n ./build_c.sh dhry > /dev/null
@@ -28,8 +29,8 @@ cyc() {   # image -> the timed loop's cycles (the second stamp); fails on a bad 
 	echo "$out" | grep -q "^PASS" || { echo "$1: $(echo "$out" | grep FAIL | head -2)" >&2; exit 1; }
 	echo "$out" | grep "^STAMP" | sed -n 2p | sed 's/.*cycles=\([0-9]*\).*/\1/'
 }
-d1=$(cyc dhry_2000 "$@"); d2=$(cyc dhry_4000 "$@")
-w1=$(cyc whet_2 "$@");    w2=$(cyc whet_4 "$@")
+d1=$(cyc dhry_2000 "${plus[@]}"); d2=$(cyc dhry_4000 "${plus[@]}")
+w1=$(cyc whet_2 "${plus[@]}");    w2=$(cyc whet_4 "${plus[@]}")
 python3 - "$d1" "$d2" "$w1" "$w2" "$MHZ" <<'EOF'
 import sys
 d1, d2, w1, w2, mhz = map(float, sys.argv[1:])

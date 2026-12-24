@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
 // The fetch unit against golden streams of tb/unit/fetch_model.py.
 //   +seeds=<n> (10) +seed0=<n> (1) +steps=<n> instructions a seed (5000)
 // The bench plays the memory, D2 (redirects for direct branches and returns that fetch did not know) and EX (resolves
@@ -190,14 +191,13 @@ initial begin
 		void'($urandom(rd));                       // (the first numbers after small seeds are much the same)
 		p_stall = $urandom_range(3) * 20; lat_ex = $urandom_range(9, 1); lat_mem = $urandom_range(30); p_gap = $urandom_range(2) * 30;
 		p_inv = $urandom_range(3) * 30;
-		repeat (20) @(posedge clk);
-		ex_pc <= ra[31:1];
+		repeat (20) @(negedge clk);                // (inputs change away from the clock edge: trap B11)
+		ex_pc = ra[31:1];
 		next();
-		rst_n <= 1;
+		rst_n = 1;
 		repeat ($urandom_range(600)) @(negedge clk);
-		ex_v <= 1;
-		@(posedge clk);
-		while (op != 6) @(posedge clk);
+		ex_v = 1;
+		while (op != 6) @(negedge clk);
 		$fclose(f); void'($system({"rm -f ", fn}));
 		if ($test$plusargs("v")) $display("seed %0d: %0d instructions, %0d clocks, %0d branches, %0d wrong, %0d returns, %0d wrong, D2 %0d, D1 %0d, parts %0d, smc %0d; stall %0d ex %0d mem %0d",
 			seed, n_i, n_clk, n_br, n_mis, n_ret, n_retmis, n_dec, n_bad, n_long, n_smc, p_stall, lat_ex, lat_mem);

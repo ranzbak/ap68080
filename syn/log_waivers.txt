@@ -3,3 +3,15 @@
 Synth 8-7129\] .* in module ap(68)?040_
 Synth 8-3332\] .* from module ap(68)?040_
 Synth 8-6014\] .*/rtl/(fpu/)?ap(68)?040_
+
+# Used before the declaration, at module level, where Vivado connects them (trap V1 is the same inside a generate block):
+# the image qs1 has the same messages, no 8-3848 for these names, and runs on the board. Declare them first when the file is next changed.
+Synth 8-11241\] undeclared symbol '(bw_we|bw_wa|bw_wd|push)'.*/ap68040_decode\.sv:
+Synth 8-11241\] undeclared symbol 'ex_latch'.*/ap68040_backend\.sv:
+Synth 8-11241\] undeclared symbol 'n_(class|fmt|opm)'.*/ap68040_fpif\.sv:
+
+# T010, by bit: a new name still fails.
+# The words behind an operation word come in whole; bits 15 to 9 matter only in the first (FPU command word, without bit 9).
+Synth 8-7129\] Port w\[(1\]\[9|[23]\]\[(9|1[0-5]))\] in module ap68080_pdlen
+# The window's front row is an fq_t; its first word has gone to the read pointer already.
+Synth 8-6014\] .* a_reg\[start\] .*/ap68080_fetch\.sv

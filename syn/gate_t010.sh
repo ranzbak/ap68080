@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
 # T010 on the VM: fits of the fetch unit (syn/fetch_fit.sv: ap68080_fetch with a register at every port), then the
 # long seed runs.  Results in build/syn/<name>/ and build/gate_t010.txt.
 cd "$(dirname "$0")/.." || exit 1

@@ -14,6 +14,8 @@ Nothing in the core decides what is RAM. Three sources, in this order:
 3. **CACR** DE and IE.
 
 A line is cached only if all three allow it. Data from chip RAM is never cached: the chipset changes it by DMA.
+An address inside both a fast RAM window and chip RAM counts as fast RAM, as in today's bridge: `tb/tb_ap68080.sv` maps
+its whole memory that way, so that the directed programs can use the data cache at address 0.
 
 ## 2. Caches
 
@@ -74,6 +76,19 @@ Handshake as documented at the top of `rtl/soc/ap68040_minimig.sv`: `mem_req` is
 pulse with the data, `mem_burst` marks the four beats of a 16-byte line read. The new core's bus unit
 (`ap68080_biu`) speaks this port directly; the 68040 pin bus (TS/TA/TBI/TCI, arbitration, snooping) is not built,
 and the bridge module disappears.
+
+The rules, as today's bridge and `TG68K.vhd` keep them. `tb/mem_port_model.sv` answers by them and reports a core that
+breaks one:
+
+- `mem_req` rises with all fields valid; they do not change until the last answer. The core drops `mem_req` on the clock
+  edge at which it takes that answer, so it is low for at least one clock between two requests.
+- `mem_size`: 0 byte, 1 word, 2 long. Words are on even addresses, long words on multiples of 4: the core splits
+  misaligned accesses. Write data and read data are right-aligned; read bits above the operand are not defined.
+- `mem_line` comes only with a long-word read. Answered as a burst: four `mem_ack` with `mem_burst` high, the addressed
+  long word first, then upwards, wrapping inside the 16 bytes; there may be clocks between them. Answered with one
+  `mem_ack` and `mem_burst` low: only the addressed long word was read, and the core asks for the other three.
+- `mem_berr` for one clock in place of a `mem_ack` ends the request, in a burst at any beat. (The design ties it low today.)
+- Lines are written as four long-word requests.
 
 Clock: the core runs on the design's `clk_114` (113.44 MHz), or on a slower output of the same MMCM if the
 gate of T012 says so (the choices and their bus consequences: `BUDGET.md`, section "Clock choices"). On

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
 // The fetch unit: stages F1 to F4 and D1 (doc/ARCHITECTURE.md sections 2, 3 and 7).
 //
 //   F1  the address chosen in the clock before is in the branch cache and direction RAMs; their outputs are compared
@@ -124,7 +125,7 @@ logic          redir_r;                           // a redirect that came throug
 logic          redir_f;                           // ... from D2 or D1: the queue is empty, go_r may not know yet
 logic [31:1]   rpc_r;
 logic [31:1]   f1_pc;                             // F1, or the address that waits if f1_v is 0
-logic          f1_v, f1_is;                       // f1_is: issued (f1_v before a flush)
+logic          f1_v;                              // F1 holds a block: f1_pc was issued
 logic          f2_v;
 logic [31:1]   f2_pc;
 logic [BTC_WAYS-1:0]       f2_t, f2_m;            // F2: an entry that is taken; an entry of this block
@@ -159,7 +160,7 @@ logic [HW-1:0] early_h, addr_h;
 logic          issue;
 always_comb begin
 	logic [31:1] seq;
-	seq     = {f1_pc[31:4] + 28'(f1_is), f1_is ? 3'd0 : f1_pc[3:1]};
+	seq     = {f1_pc[31:4] + 28'(f1_v), f1_v ? 3'd0 : f1_pc[3:1]};
 	early   = ex_v ? ex_pc : redir_r ? rpc_r : seq;
 	early_h = ex_v ? ex_pc[4 +: HW] ^ c_ghp_n : (redir_r ? rpc_r[4 +: HW] : seq[4 +: HW]) ^ ghp;
 	addr    = (tkn && !ex_v) ? s_tgt : early;
@@ -184,7 +185,7 @@ ap68080_tdp #(.AW(HW), .DW(16)) u_bht (.clk, .ra(addr_h), .q(bht_q), .we(bht_we)
 
 always_ff @(posedge clk) begin
 	f1_pc <= addr;
-	f1_v  <= issue; f1_is <= issue;
+	f1_v  <= issue;
 	f2_v  <= f1_v && !tkn && !flush && !miss;
 	f2_pc <= f1_pc;
 	for (int i = 0; i < BTC_WAYS; i++) begin
@@ -198,7 +199,7 @@ always_ff @(posedge clk) begin
 		for (int j = 0; j < BTC_WAYS; j++)
 			f2_lt[i][j] <= f1_e[i].b.pos < f1_e[j].b.pos || (f1_e[i].b.pos == f1_e[j].b.pos && i < j);
 	end
-	if (!rst_n) begin f1_v <= 1'b0; f1_is <= 1'b0; f2_v <= 1'b0; f2_m <= '0; f2_t <= '0; end
+	if (!rst_n) begin f1_v <= 1'b0; f2_v <= 1'b0; f2_m <= '0; f2_t <= '0; end
 end
 
 always_ff @(posedge clk) begin                    // history and return stack behind the fetch

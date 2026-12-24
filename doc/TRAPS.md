@@ -39,6 +39,7 @@ Each one cost days on the AP68040. Sources: the superproject's project notes and
 | B8 | The instruction-cache invalidation queue overflowed under a stream of chipset writes and stopped the CPU. | The queue's overflow action and its bench (`SNGAP`) are part of the interface task T022. |
 | B9 | Two runs of `hzsim.sh run` on one directory: the second wipes the first. | One run per directory; parallel legs inside one script. |
 | B10 | Verilator 5.032 frees a process that runs into a `fork` in the same clock in which its last `join` ended (a `fork ... join` in a loop): the bench dies with "Illegal instruction", or by luck runs on. The imported FPU bench did. | Wait for a clock edge between a `join` and the next `fork` of the same process. |
+| B11 | Verilator turns `<=` in an `initial` block (and in tasks called from it) into `=`: a bench that drives inputs that way after `@(posedge clk)` is seen by the design one clock early, or not, by luck. | Drive from `always_ff`, or read right after `@(posedge clk)`, then `#1`, then assign with `=` (the `tick` task of `tb/unit/tb_mem_port_model.sv`). |
 
 ## Software facts that surprised us
 

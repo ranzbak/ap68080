@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
 // Instruction lengths, computed while a line is filled (from ap68040_predec.sv: the table is the AP68040's
 // rtl/gen/ap68040_dec_pla.svh; pdl_t and its functions are in ap68080_pkg.sv).  Three clocks, each output a register enabled by en:
 //   ap68080_predec   operation word -> decoder attributes -> lengths assuming brief index extensions (pdl_t)

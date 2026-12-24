@@ -1,3 +1,4 @@
+; AP68080: test 3 expects new code without CINV (doc/ISA.md C18); the AP68040 kept the stale line
 ; AP040 milestone G cache self test
 ; assembled with vasmm68k_mot -Fbin -m68040
 ;
@@ -72,7 +73,7 @@ start:
 
 	move.w	#$7002,($2000).l	; memory now says moveq #2
 	jsr	($2000).l
-	chkl	d0,1,3			; stale I-cache line still serves 1
+	chkl	d0,2,3			; the store dropped the line (doc/MEMORY.md section 4)
 
 	cinva	ic
 	jsr	($2000).l

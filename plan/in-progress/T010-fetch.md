@@ -85,8 +85,40 @@ syn/check_log.sh build/syn/fetch_p1/vivado.log
   The first two forms of the bench missed two of them: the plant for the predecode bits left zeros (length unknown,
   which D1 repairs) and was replaced by one that keeps old bits; a line invalidated during its own fill
   never happened until the bench sent a wrong path into the function it is about to change.
-- 2026-12-24: `syn/gate_t010.sh` written, not run yet.
+- 2026-12-24: `syn/gate_t010.sh` written.
+- 2026-12-24: gate run on the VM at 2c17536 (numbers under Result). 25 messages in each log: 24 waived in
+  `syn/log_waivers.txt`, one register removed from the RTL (`f1_is`, a copy of `f1_v`).
+- 2026-12-24: `main` merged (T001, T002). Bench: inputs change away from the clock edge (trap B11).
 
 ## Result
 
-(test command, result, commit hash)
+Commits 4813d85 (RTL, bench), 332eced (fit wrapper, gate, documents), 2c17536 (faults), and the merge of `main` with
+the clean-up after the gate. The fits are of 2c17536; since then only `f1_is` left the RTL, which Vivado had removed
+itself.
+
+```
+tb/run_unit.sh fetch +seeds=20                              PASS (after the merge)
+tb/run_unit.sh fetch PIPES=2 +seeds=20                      PASS (after the merge)
+tb/run_unit.sh fetch PIPES=2 IC_KB=8 BTC_N=64 +seeds=20     PASS (after the merge)
+the same three and PIPES=1 IC_KB=8 BTC_N=64, VM, 402 seeds each (1-2, 1000-1399)    PASS (2c17536)
+tb/lint.sh                                                  LINT PASS
+```
+
+Fits on the VM (`syn/gate_t010.sh`, top `fetch_fit`: a register at every port), 15 block RAM tiles each:
+
+| Fit | Period | WNS | Reaches | LUTs | Levels |
+|---|---:|---:|---:|---:|---:|
+| `fetch_p1` | 8.815 | +1.394 | 7.42 | 2,731 | 7 |
+| `fetch_p1_73` | 7.315 | +0.794 | 6.52 | 2,738 | 7 |
+| `fetch_p1_d85` | 8.815 | +1.729 | 7.09 | 2,731 | 7 |
+| `fetch_p2` | 8.815 | +0.200 | 8.62 | 3,103 | 9 |
+| `fetch_p2_d85` | 8.815 | +0.095 | 8.72 | 3,102 | 10 |
+
+- One pipe: the fit at 8.815 is 0.1 ns under the +1.5 written above. Fitted for 7.315 ns the same RTL reaches 6.52 ns,
+  +2.29 ns against 8.815, and "it meets 7.3 ns" is what the mark means (`doc/BUDGET.md` section 4). The main session
+  passed the gate on that. The worst path at 8.815 is in the predecoder at line fill, not a loop.
+- Two pipes: +0.200, under +0.3: recorded for T062, with what would shorten it. Worst path: read pointer to the write
+  enable of the window queue, 8.1 ns, 78 % of it routing. `fetch_p2_d85` has 10 levels, one over the rule of 9.
+- `syn/check_log.sh` on the logs of 2c17536: one message left, `f1_is_reg`, whose register is gone from the RTL now.
+
+Not checked: the log of a fit without `f1_is`; the unit inside a core (T012).

@@ -1,0 +1,33 @@
+# Programs of tb/asm/ that tb/run_tests.sh does not run, with the reason read from the program (T002).
+# <name> <reason>.  "Checked": on tb/ref040/ it passes with the MMU and fails without.
+audit_bf3_1 MMU: the page at $8000 is write protected by its descriptor; audit_bf3_0 is the same without the fault
+audit_bf3_cache_1 MMU: the same with a copyback page; audit_bf3_cache_0 runs
+audit_bf5_1 MMU: the page at $8000 is write protected by its descriptor; audit_bf5_0 runs
+audit_bf5_cache_1 MMU: the same with a copyback page; audit_bf5_cache_0 runs
+audit_cas2_1 MMU: the page at $8000 is write protected by its descriptor; audit_cas2_0 runs
+audit_cas2_cache_1 MMU: the same with a copyback page; audit_cas2_cache_0 runs
+audit_fpu_boundary_complete MMU: extension words across a page boundary, the second page invalid. Checked
+audit_fpu_boundary_missing_cmd MMU: as above, the FPU command word on the invalid page. Checked
+audit_iack_spurious 68040 pins: an interrupt acknowledge that ends in TEA; the port has autovectors only
+audit_iack_vector 68040 pins: a vector supplied in the interrupt acknowledge; the port has autovectors only
+audit_negx_mmufault MMU: a write protected page; audit_negx_0 and _1 (bus error) run
+audit_roxl_mmufault MMU: a write protected page; audit_roxl_0 and _1 (bus error) run
+audit_rte_mmu MMU: RTE's frame crosses into an invalid page. Checked
+audit_rte_mmu_prefetch_control MMU: the same frame, its second page read before the RTE. Checked
+cputest_mon not a test: the monitor program of tb/tb_cputest.sv
+t_atcprobe MMU: nonresident entries of the address translation cache
+t_bitfield_mmu MMU: a bit field at the end of an 8 KB page. Checked
+t_dcwt pins: needs the write-through window (z3ram_rtg) over address 0; on the port it is fixed at $40000000 (T022)
+t_dualmmu MMU: dual issue with remapped pages. Checked
+t_fpstflt MMU: an FPU store that crosses into an invalid page. Checked
+t_mmu MMU: the translation tables' own test
+t_movem_restart MMU: MOVEM restarted after page faults. Checked
+t_moves_fc MMU: a supervisor-only page tells the function codes apart. Checked
+t_nx8k MMU: 8 KB pages, three-level tables. Checked
+t_pins 68040 pins: CDIS, MDIS, IPEND, PST
+t_pioread region: $F178 must be non-cachable by the wrapper's map, which is all fast RAM in tb_ap68080 (T022)
+t_ptestu MMU: PTEST updates the descriptors. Checked
+t_snirq other-master snoop: $F200 alternate bus master
+t_snkill other-master snoop: $F2C4 random traffic of the alternate bus master
+t_snoop other-master snoop: $F200 alternate bus master, SC1/SC0 pins
+t_snstress other-master snoop: $F2C4 random traffic of the alternate bus master

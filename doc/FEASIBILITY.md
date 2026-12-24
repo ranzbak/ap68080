@@ -10,7 +10,7 @@ than today's can.**
 
 - **Three pipes and "6 instructions per clock": no.** The instruction window for three decoders misses 8.815 ns
   by 1.85 ns standing alone on an empty device (M). The register file for three pipes is 7,226 LUTs alone (M);
-  the image would need about 61,400 of 63,400 LUTs (E). And it would gain 0 to 3 % (M on the model). The real
+  the image would need about 61,100 of 63,400 LUTs (E). And it would gain 0 to 3 % (M on the model). The real
   68080 does not have it either: its released cores have two pipes.
 - **114 MHz: possible for one pipe, not shown; doubtful for two.** A trial of the critical loops joined together
   closes at 8.815 ns with +0.6 to +0.95 ns for one pipe and +0.15 to +0.5 ns for two (M). The real image is
@@ -23,7 +23,7 @@ than today's can.**
 - **Full AMMX: yes for the 64-bit AMMX**, every documented instruction (`ISA.md` section 2). The 128-bit AMMX is
   not in any released 68080 and is not documented well enough to build.
 - **Size:** one pipe is about 3,900 LUTs smaller than today's CPU, two pipes about 800 larger (E, +-3,000).
-  Two pipes put the image (54,100 LUTs) close to the largest one ever built (56,349, 99.7 % of the slices).
+  Two pipes put the image (53,800 LUTs) close to the largest one ever built (56,349, 99.7 % of the slices).
 - **Speed to expect** (model, +-10 %; against today's shipping core): one pipe at 113.44 MHz about 1.7x on
   Dhrystone and more on code that misses the caches today (MP3 decoding 2.4 to 2.8x with the larger caches);
   two pipes about 1.95x on Dhrystone. Floating point: about 1.8x on Whetstone with
@@ -103,7 +103,7 @@ Kinds of reason: **fit** (physically does not fit), **clock** (misses the clock)
 
 | # | Feature | Who notices | Why not here (kind, evidence) | Did Apollo ship it, and how | What it would take |
 |---|---|---|---|---|---|
-| N1 | Third pipe, 6 instructions per clock | nobody: speed only, 0 to 3 % | **Not possible: clock and fit.** Window -1.85 ns (M, E6); register file 7,226 LUTs (M, E4); image about 61,400 of 63,400 LUTs (E). | **Not shipped.** Released cores have two pipes (documented). | A device twice the size and faster (Kintex-7 class). Wont-fix W301. |
+| N1 | Third pipe, 6 instructions per clock | nobody: speed only, 0 to 3 % | **Not possible: clock and fit.** Window -1.85 ns (M, E6); register file 7,226 LUTs (M, E4); image about 61,100 of 63,400 LUTs (E). | **Not shipped.** Released cores have two pipes (documented). | A device twice the size and faster (Kintex-7 class). Wont-fix W301. |
 | N2 | Two pipes at the full 113.44 MHz | speed only: +1.5 to +14 % over one pipe | **Clock, not shown.** Trial margin +0.15 to +0.5 ns, the image costs about 1 ns (M, E10, E11). Fit is at the edge. | Shipped, at 99.3 MHz, not 113 (documented). At 85 MHz our two-pipe trial has +1.1 to +2.1 ns (M); 94.5 and 99 MHz were not fitted. How they reach 99 MHz with two pipes: no MMU, a 64-bit FPU, no trace logic (documented); a pipeline written for this from the start and tuned over more than ten years on one FPGA family; a chipset written by the same team around the CPU (inferred). | Tasks T060 to T062 try it. Fallback: one pipe. |
 | N3 | 128 KB data cache | speed only, under 3 % of the misses | **Value.** Fits with 2.5 tiles left (E). | Shipped (documented). Their device has about the same block RAM, and their design leaves more of it to the CPU (inferred: ours spends 68.5 of 135 tiles outside the CPU). | Set `DC_KB=128`. Blocked task T047, decision D2. |
 | N4 | 128-bit AMMX, registers V0-V31 | nothing released | **Undocumented.** Encodings exist in a decoder sheet without semantics. | **Not shipped**: beta cores only (documented). | Their documentation. Wont-fix W302. |

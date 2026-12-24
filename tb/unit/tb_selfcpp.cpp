@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
 // The C++ form of a unit bench (tb/run_unit.sh): one Verilated top, plusargs, generics, a PASS or FAIL line.
 // top: selfcpp
 #include "Vselfcpp.h"

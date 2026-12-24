@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
 `verilator_config
 // Every waiver names a file or a signal and says why.
 // The AP68040 files are used unchanged; their warnings are not ours to fix.

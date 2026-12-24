@@ -1,0 +1,381 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//--------------------------------------------------------------------------//
+// tb_ap68080.sv - runs an assembled self-checking program on the core      //
+//                                                                          //
+// From the AP68040's tb_ap68040.sv.  The memory is mem_port_model.sv on    //
+// the core's port (doc/INTERFACES.md section 1) in place of the 68040 bus  //
+// slave; what needed the pin bus (alternate master, CDIS/MDIS, TCI, PST)   //
+// or looked into the AP68040 (profiling, event counters, interrupt         //
+// invariants) is gone.  The bench reads nothing but the core's ports.      //
+//                                                                          //
+// Program image: +prog=<hex> (one 16-bit word per line, from bin2hex.py),  //
+// loaded at address 0.  All memory is "fast RAM" (z3ram_base0 = 0) and,    //
+// for code, chip RAM (ichip_ena): caches follow CACR and the TTRs.         //
+// The programs report through memory-mapped registers:                     //
+//   $F100 word  failing test number                                        //
+//   $F102 word  $600D = all passed, anything else = failed                 //
+//   $F104 long  printed                                                    //
+//   $F108 word  cycle stamp (prints cycles since the previous stamp)       //
+//   $F110 word  interrupt level for IPL (0 releases)                       //
+//   $F120       writes must carry FC=1 (MOVES/DFC check)                   //
+//   $F130 word  DMA-style poke: memory $3500 = data, $3502 = 0             //
+//   $F142       arm a one-shot bus error on the next access to $F140       //
+//               (armed at reset: the first access to $F140 is rejected)    //
+//   $F144 word  1: IPL 2 at the first supervisor data write after this one //
+//               (TRAP #0 starts stacking); 2: IPL 2 when TRAP #0's vector  //
+//               has been read, the handler's first fetch held 5 clocks     //
+//   $F148 word  raise IPL 2 after the written number of clocks             //
+//   $F14C word  IPL = bits 2:0, withdrawn after bits 15:8 clocks           //
+//   $F150 word  IPL = bits 2:0, falls to bits 6:4 after bits 15:8 clocks   //
+//   $F154 word  arm a one-shot bus error on an instruction fetch at the    //
+//               written address (0 disarms)                                //
+//   $F156 word  every instruction fetch of the long word at the written    //
+//               address ends in a bus error (0 turns it off; kept through  //
+//               the timed reset, dropped by the reset of a halted core)    //
+//   $F158 word  the number of times the bench answers a halted core        //
+//               (double bus fault) with a reset, once a line in progress  //
+//               is done and 64 clocks went by without a request: the run   //
+//               ends at the next halt; $F15A (read) counts the resets      //
+//   $F15E word  arm a one-shot bus error on the next data read of the long //
+//               word at the written address (low 16 bits)                  //
+//   $F160 word  (read) bench capability word, +cap=<n> (default 7)         //
+//   $F168 word  reset the core this many clocks later, counted in $F15A    //
+//   $F16E word  IPL skew: bits 2:0 the IPL bits that change one clock      //
+//               after the others (from now on), bits 6:4 a level raised    //
+//               after bits 15:8 clocks; +iplskew=<mask> sets the lagging   //
+//               bits for a whole run                                       //
+//   $F178 long  a read counter: each read returns the reads so far         //
+//   $F17C       arm a one-shot bus error on the next write to +wtea=<hex>  //
+//               (default $8000)                                            //
+//   $F294 long  copied to $F2A8 when written                               //
+//   $F298 long  a write copies $F2DC into $F29C                            //
+//   $F2AC long  (read) the clock                                           //
+//   $F2B0 long  (read) counts its own bus reads into $F2B4                 //
+//   $F2D0 long  watch window start, $F2D4 its end (exclusive): data reads  //
+//               in it are counted into $F2D8, writes into $F2DC (beats)    //
+//   $F2E8 long  (read) options: bit 1 reset empties the instruction cache, //
+//               bit 2 two pipes, bit 3 AMMX                                //
+//   $F2F4 long  poke data;  $F2F0 long  poke: memory at the written        //
+//               address = the data, behind the core's back (DMA)           //
+//   $F2FC word  bit 1: a poke drives snoop_stb a clock after it lands;     //
+//               bit 2 a poke writes four lines $10 apart, bit 3 64 lines;  //
+//               bits 15:8 the clocks a poke waits before it lands          //
+//                                                                          //
+// The run also fails on a broken port handshake (mem_port_model.sv), a     //
+// request of a halted core, and a request while RESET holds nresetout low. //
+//                                                                          //
+// Plusargs: those of mem_port_model.sv, +timeout=<cycles>, +trace,         //
+// +slowlo=<n> (memory below $1000 waits n clocks more), +iplskew, +cap,    //
+// +wtea.                                                                   //
+//--------------------------------------------------------------------------//
+
+`timescale 1ns/1ps
+
+// the core's options: DEFS="+define+X080=0 ..." for the build script
+`ifndef PIPES
+`define PIPES 1
+`endif
+`ifndef FUSE
+`define FUSE 0
+`endif
+`ifndef X080
+`define X080 1
+`endif
+`ifndef FINT_HW
+`define FINT_HW 1
+`endif
+`ifndef FPU_DIV
+`define FPU_DIV 1
+`endif
+
+module tb_ap68080;
+
+logic clk = 1'b0;
+always #5 clk = ~clk;
+logic rst_n = 1'b0;
+
+logic        mem_req, mem_write, mem_line, mem_ack, mem_burst, mem_berr;
+logic  [1:0] mem_size;
+logic [31:0] mem_addr, mem_wdata, mem_rdata;
+logic  [2:0] mem_fc;
+logic        snoop_stb, mem_snoop_stb;
+logic [31:0] snoop_addr, mem_snoop_addr;
+logic [31:0] debug_pc, vbr;
+logic        halted, nresetout;
+
+// (the bits in ipl_lagm a clock late: ipl_old is the level a clock ago)
+logic  [2:0] ipl_lvl, ipl_lagm, ipl_old;
+wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
+
+ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FPU_DIV(`FPU_DIV)) dut (
+	.clk(clk), .rst_n(rst_n),
+	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
+	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
+	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
+	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(1'b1), .z3ram_blk(16'd0), .z3ram_base2(8'd0),
+	.z3ram_ena2(1'b0), .ichip_ena(1'b1), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
+	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr),
+	.ipl_n(~ipl_sk),
+	.cacr_out(), .vbr_out(vbr), .nresetout(nresetout), .cache_maint(),
+	.debug_halted(halted), .debug_pc(debug_pc), .debug_fe()
+);
+
+logic        tea_req, hold;
+logic        xfer_v, xfer_rd;
+logic [31:0] xfer_addr;
+logic  [2:0] xfer_fc;
+logic        ev, ev_rd, ev_err;
+logic [31:0] ev_addr, ev_data;
+logic  [3:0] ev_be;
+logic  [2:0] ev_fc;
+mem_port_model #(.AW(20), .MIRROR01(1)) mem (
+	.clk(clk), .nreset(rst_n),
+	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_size(mem_size),
+	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
+	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_berr(mem_berr), .mem_rdata(mem_rdata),
+	.snoop_stb(mem_snoop_stb), .snoop_addr(mem_snoop_addr),
+	.hold(hold), .tea_req(tea_req), .ext_rdata(32'd0),
+	.xfer_v(xfer_v), .xfer_rd(xfer_rd), .xfer_addr(xfer_addr), .xfer_fc(xfer_fc),
+	.ev(ev), .ev_rd(ev_rd), .ev_err(ev_err), .ev_addr(ev_addr), .ev_data(ev_data), .ev_be(ev_be), .ev_fc(ev_fc)
+);
+
+wire        xfer_code = xfer_fc == 3'd2 || xfer_fc == 3'd6;
+wire        ev_code   = ev_fc == 3'd2 || ev_fc == 3'd6;
+wire        wr        = ev && !ev_rd && !ev_err;              // a write reached the memory:
+wire [15:0] wa        = ev_addr[15:0];                        // to this address (a byte: its own),
+wire [15:0] ww        = ev_addr[1] ? ev_data[15:0] : ev_data[31:16];  // this word
+
+int          result /*verilator public_flat_rw*/;             // 0 running, 1 pass, 2 fail (public: doc/TRAPS.md S3)
+int          errors, cycles, stamp_prev;
+
+//--------------------------------------------------------------------------
+// bus errors and wait clocks
+//--------------------------------------------------------------------------
+logic        berr_arm, fberr_arm, dtea_arm;
+logic [15:0] fberr_a, dtea_a;
+logic        wtea_arm = 1'b0;
+logic [31:0] wtea_a;
+logic        fbk_on = 1'b0;             // $F156 (kept through resets)
+logic [15:0] fbk_a = '0;
+logic        was_halted = 1'b0;
+logic  [2:0] fetch_stall;               // hold the next instruction fetch this many clocks
+initial if (!$value$plusargs("wtea=%h", wtea_a)) wtea_a = 32'h8000;
+
+always_comb begin
+	tea_req = 1'b0;
+	if (xfer_v) begin
+		if (wtea_arm && !xfer_rd && xfer_addr == wtea_a)                          tea_req = 1'b1;
+		if (berr_arm && !xfer_code && xfer_addr[15:0] == 16'hF140)                tea_req = 1'b1;
+		if (fberr_arm && xfer_code && xfer_addr[15:2] == fberr_a[15:2])           tea_req = 1'b1;
+		if (fbk_on && xfer_code && xfer_addr[31:2] == {16'd0, fbk_a[15:2]})       tea_req = 1'b1;
+		if (dtea_arm && xfer_rd && !xfer_code && xfer_addr[15:2] == dtea_a[15:2]) tea_req = 1'b1;
+	end
+end
+
+always_ff @(posedge clk) begin
+	if (rst_n) was_halted <= halted;
+	if (!rst_n && was_halted) fbk_on <= 1'b0;
+	else if (wr && wa[15:1] == 15'(16'hF156 >> 1)) begin fbk_on <= ww != 16'd0; fbk_a <= ww; end
+	if (wr && wa == 16'hF17C) wtea_arm <= 1'b1;
+	if (ev && !ev_rd && ev_err && ev_addr == wtea_a) wtea_arm <= 1'b0;
+end
+
+int          slowlo;
+initial if (!$value$plusargs("slowlo=%d", slowlo)) slowlo = 0;
+int          lo_cnt = 0;                // clocks left of this beat's wait
+logic        lo_run = 1'b0;             // it has begun
+wire         lo_sel = slowlo != 0 && xfer_v && xfer_addr < 32'h1000;
+always_ff @(posedge clk)
+	if (!lo_sel || ev) lo_run <= 1'b0;
+	else begin
+		lo_run <= 1'b1;
+		lo_cnt <= !lo_run ? slowlo : lo_cnt == 0 ? 0 : lo_cnt - 1;
+	end
+wire         fetch_hold = fetch_stall != 0 && xfer_v && xfer_code;
+assign       hold = fetch_hold || (lo_sel && (!lo_run || lo_cnt != 0));
+
+//--------------------------------------------------------------------------
+// DMA behind the core's back ($F2F0-$F2FC)
+//--------------------------------------------------------------------------
+logic        pk_snoop, pk_four, pk_many, pk_stb;
+logic [31:0] pk_data, pk_addr, pk_sa;
+logic  [6:0] pk_cnt;
+logic  [7:0] pk_dly, pk_wait;
+assign snoop_stb  = pk_stb || mem_snoop_stb;   // (a random snoop that meets a poke's is dropped)
+assign snoop_addr = pk_stb ? pk_sa : mem_snoop_addr;
+always_ff @(posedge clk) begin
+	pk_stb <= 1'b0;
+	if (!rst_n) begin
+		pk_snoop <= 1'b0; pk_four <= 1'b0; pk_many <= 1'b0;
+		pk_cnt <= '0; pk_dly <= '0; pk_wait <= '0;
+	end
+	else begin
+		if (wr && wa == 16'hF2FC) {pk_dly, pk_many, pk_four, pk_snoop} <= {ww[15:8], ww[3:1]};
+		if (wr && wa == 16'hF2F4) pk_data <= ev_data;
+		if (pk_wait != 0) pk_wait <= pk_wait - 1'd1;
+		else if (pk_cnt != 0) begin
+			mem.mem[pk_addr[19:2]] <= pk_data;
+			pk_stb  <= pk_snoop;
+			pk_sa   <= pk_addr;
+			pk_addr <= pk_addr + 32'h10;
+			pk_cnt  <= pk_cnt - 1'd1;
+		end
+		if (wr && wa == 16'hF2F0) begin
+			pk_addr <= ev_data;
+			pk_cnt  <= pk_many ? 7'd64 : pk_four ? 7'd4 : 7'd1;
+			pk_wait <= pk_dly;
+		end
+	end
+end
+
+//--------------------------------------------------------------------------
+// the registers
+//--------------------------------------------------------------------------
+logic [15:0] halt_arm = '0;             // $F158 (kept through resets)
+logic [15:0] trst_cnt;                  // $F168 countdown
+logic [15:0] ipl_delay;
+logic  [7:0] ipl_pulse, ipl_step, ipl_skw;
+logic  [2:0] ipl_next, ipl_skw_lvl;
+logic  [1:0] irq_exc;                   // $F144
+int          iplskew;
+
+always_ff @(posedge clk) begin
+	cycles <= cycles + 1;
+	mem.mem[16'hF2AC >> 2] <= cycles;
+	ipl_old <= ipl_lvl;
+	if (!rst_n) begin
+		ipl_lvl <= '0; ipl_lagm <= iplskew[2:0]; ipl_delay <= '0;
+		ipl_pulse <= '0; ipl_step <= '0; ipl_skw <= '0; irq_exc <= '0;
+		berr_arm <= 1'b1; fberr_arm <= 1'b0; dtea_arm <= 1'b0;
+		fetch_stall <= '0; trst_cnt <= '0;
+	end
+	else begin
+		if (!nresetout && mem_req) begin
+			errors <= errors + 1;
+			$display("FAIL: a request while nresetout is low (cycle %0d, a=%h)", cycles, mem_addr);
+		end
+		if (fetch_hold)     fetch_stall <= fetch_stall - 1'd1;
+		if (trst_cnt != 0)  trst_cnt <= trst_cnt - 1'd1;
+		if (ipl_delay != 0) begin ipl_delay <= ipl_delay - 1'd1; if (ipl_delay == 1) ipl_lvl <= 3'd2; end
+		if (ipl_pulse != 0) begin ipl_pulse <= ipl_pulse - 1'd1; if (ipl_pulse == 1) ipl_lvl <= 3'd0; end
+		if (ipl_step != 0)  begin ipl_step  <= ipl_step - 1'd1;  if (ipl_step == 1)  ipl_lvl <= ipl_next; end
+		if (ipl_skw != 0)   begin ipl_skw   <= ipl_skw - 1'd1;   if (ipl_skw == 1)   ipl_lvl <= ipl_skw_lvl; end
+		if (irq_exc == 2'd1 && wr && ev_fc == 3'd5) begin ipl_lvl <= 3'd2; irq_exc <= '0; end
+		if (irq_exc == 2'd2 && ev && ev_rd && ev_fc == 3'd5 && ev_addr == vbr + 32'h80) begin
+			ipl_lvl <= 3'd2; irq_exc <= '0; fetch_stall <= 3'd5;
+		end
+		if (ev && ev_err) begin         // one-shot injections clear themselves
+			if (wa == 16'hF140)                                berr_arm  <= 1'b0;
+			if (ev_code)                                       fberr_arm <= 1'b0;
+			if (ev_rd && !ev_code && wa[15:2] == dtea_a[15:2]) dtea_arm  <= 1'b0;
+		end
+		if (ev && !ev_err && !ev_code) begin
+			if (ev_rd && wa[15:2] == 14'(16'hF178 >> 2)) mem.mem[16'hF178 >> 2] <= mem.mem[16'hF178 >> 2] + 1;
+			if (ev_rd && wa == 16'hF2B0)                 mem.mem[16'hF2B4 >> 2] <= mem.mem[16'hF2B4 >> 2] + 1;
+			if ((ev_fc == 3'd0 || ev_fc == 3'd1 || ev_fc == 3'd5) &&
+			    ev_addr >= mem.mem[16'hF2D0 >> 2] && ev_addr < mem.mem[16'hF2D4 >> 2]) begin
+				if (ev_rd) mem.mem[16'hF2D8 >> 2] <= mem.mem[16'hF2D8 >> 2] + 1;
+				else       mem.mem[16'hF2DC >> 2] <= mem.mem[16'hF2DC >> 2] + 1;
+			end
+		end
+		if (wr) begin
+			if (wa == 16'hF294 && ev_be == 4'b1111) mem.mem[16'hF2A8 >> 2] <= ev_data;
+			if (wa == 16'hF298)                     mem.mem[16'hF29C >> 2] <= mem.mem[16'hF2DC >> 2];
+			case (wa & 16'hFFFE)
+				16'hF102: begin
+					result <= ww == 16'h600D ? 1 : 2;
+					if (ww != 16'h600D)
+						$display("FAIL: program reports failure, test %0d (pc=%h)", mem.mem[16'hF100 >> 2][31:16], debug_pc);
+				end
+				16'hF104: $display("  log %08x", ev_data);
+				16'hF108: begin
+					$display("STAMP tag=%04x cycles=%0d", ww, cycles - stamp_prev);
+					stamp_prev <= cycles;
+				end
+				16'hF110: ipl_lvl <= ww[2:0];
+				16'hF130: mem.mem[16'h3500 >> 2] <= {ww, 16'h0000};
+				16'hF142: berr_arm <= 1'b1;
+				16'hF144: irq_exc <= ww[1:0];
+				16'hF148: ipl_delay <= ww;
+				16'hF14C: begin ipl_lvl <= ww[2:0]; ipl_pulse <= ww[15:8]; end
+				16'hF150: begin ipl_lvl <= ww[2:0]; ipl_next <= ww[6:4]; ipl_step <= ww[15:8]; end
+				16'hF154: begin fberr_arm <= ww != 16'd0; fberr_a <= ww; end
+				16'hF158: halt_arm <= ww;
+				16'hF15E: begin dtea_arm <= 1'b1; dtea_a <= ww; end
+				16'hF168: trst_cnt <= ww;
+				16'hF16E: begin ipl_lagm <= ww[2:0]; ipl_skw_lvl <= ww[6:4]; ipl_skw <= ww[15:8]; end
+				default: ;
+			endcase
+			if (wa[15:2] == 14'(16'hF120 >> 2) && ev_fc != 3'd1) begin
+				errors <= errors + 1;
+				$display("FAIL: write to F120 with FC=%0d, expected 1", ev_fc);
+			end
+		end
+	end
+end
+
+logic trace;
+always_ff @(posedge clk)
+	if (trace && ev)
+		$display("%8d BUS %s a=%08x d=%08x be=%b fc=%0d%s", cycles, ev_rd ? "RD" : "WR", ev_addr, ev_data, ev_be, ev_fc,
+		         ev_err ? " BERR" : "");
+
+//--------------------------------------------------------------------------
+// run
+//--------------------------------------------------------------------------
+logic [15:0] img [0:(1 << 19) - 1];
+string       prog;
+int          timeout, cap, resets, quiet;
+
+// counted in $F15A
+task automatic reset_core();
+	rst_n = 1'b0;
+	repeat (16) @(posedge clk);
+	resets++;
+	mem.mem[16'hF158 >> 2][15:0] = 16'(resets);
+	rst_n = 1'b1;
+endtask
+
+initial begin
+	if (!$value$plusargs("prog=%s", prog)) begin
+		$display("FAIL: usage: +prog=<image.hex>");
+		$finish;
+	end
+	if (!$value$plusargs("timeout=%d", timeout)) timeout = 2000000;
+	if (!$value$plusargs("iplskew=%d", iplskew)) iplskew = 0;
+	if (!$value$plusargs("cap=%d", cap)) cap = 7;
+	trace = $test$plusargs("trace") != 0;
+	result = 0; errors = 0; cycles = 0; stamp_prev = 0; resets = 0;
+	for (int i = 0; i < (1 << 19); i++) img[i] = 16'h0000;
+	$readmemh(prog, img);
+	for (int i = 0; i < (1 << 18); i++) mem.mem[i] = {img[2 * i], img[2 * i + 1]};
+	mem.mem[16'hF160 >> 2] = {cap[15:0], 16'h0000};
+	mem.mem[16'hF2E8 >> 2] = {28'd0, 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
+	repeat (16) @(posedge clk);
+	rst_n = 1'b1;
+	while (result == 0 && cycles < timeout) begin
+		if (trst_cnt == 16'd1) reset_core();
+		if (halted) begin
+			if (resets >= int'(halt_arm)) break;
+			quiet = 0;
+			for (int i = 0; i < 400 && quiet < 64; i++) begin
+				@(posedge clk);
+				quiet = mem_req ? 0 : quiet + 1;
+			end
+			if (quiet < 64 || !halted) begin
+				errors++;
+				$display("FAIL: a halted core %s (cycle %0d)", halted ? "asks for memory" : "goes on", cycles);
+			end
+			reset_core();
+		end
+		@(posedge clk);
+	end
+	if (result == 1 && errors == 0 && mem.bad == 0) $display("PASS %s cycles=%0d", prog, cycles);
+	else if (result == 0)
+		$display("FAIL %s: %s at pc=%h, last test %0d", prog, halted ? "halted" : "timeout", debug_pc,
+		         mem.mem[16'hF100 >> 2][31:16]);
+	else $display("FAIL %s", prog);
+	$finish;
+end
+
+endmodule

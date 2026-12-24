@@ -2,3 +2,4 @@
 tb_selftest
 fetch_fit PIPES=1
 fetch_fit PIPES=2
+mem_port_model
