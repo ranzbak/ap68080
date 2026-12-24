@@ -24,19 +24,19 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 | FPU with `fpif` (53-bit mantissa) | 9,100 | 9,100 | E: 10,400 for the 80-bit unit (M 8,700 to 10,200 by build) less 1,311 (M with yosys, area only, superproject `findings/ap68060/evaluation.md`) |
 | `muldiv` | 950 | 950 | M today |
 | `alu_slow` | 800 | 800 | M today 818 |
-| `exec`: ALU per pipe, forwarding, flags, branch | 900 | 1,600 | M: ALU 609 each; forwarding and flag loop 304 / 756 (E3) |
-| `commit`: frames, control registers, interrupts, trace | 3,000 | 3,200 | E from today's backend (3,900) less what moves to `exec` |
-| register files | 1,200 | 2,700 | M E4: 573 / 2,036 low file, 332 wide file |
+| `exec`: ALU per pipe, forwarding, flags, branch | 1,130 | 2,350 | M T011: 1,130 / 2,346 (one ALU 353) |
+| `commit`: frames, control registers, interrupts, trace | 3,000 | 3,200 | E from today's backend (3,900) less what moves to `exec`. So far 98 (M T011, one pipe): register write and redirect only |
+| register files | 580 | 1,100 | M T011: 340 / 858 low file, 237 wide file |
 | `fetch`: I-cache control, window, BTC, gshare, return stack, predecode | 2,700 | 3,100 | **M T010, placed and routed alone: 2,731 / 3,103** (estimate was 2,900 / 3,400) |
 | `decode`, `useq`, `issue` | 3,300 | 4,500 | M today: decoder 1,300, microcode sequencer 1,800 |
-| `agen` | 300 | 300 | E |
-| `dcache`, store buffer, cache modes, `biu` | 3,400 | 3,800 | M today's `dmu` 5,600 with ATC and table walk (about 2,000) |
+| `agen` with the window of 16 groups | 970 | 1,290 | M T011: 968 / 1,294, of that the window 306 / 566 |
+| `dcache`, store buffer, cache modes, `biu` | 3,400 | 3,800 | M today's `dmu` 5,600 with ATC and table walk (about 2,000). So far 968 / 966 (M T011: write-through, no cache modes, no snoop); the estimate stays until T020 |
 | AMMX, complete 64-bit list | 2,500 | 2,500 | M today's subset 2,000 |
 | Bank prefix, B and E registers, 64-bit integer forms | 500 | 500 | E |
 | Snoop queue | 200 | 200 | M today |
 | Not accounted (5 %) | 1,600 | 1,800 | |
-| **Sum** | **30,500** | **35,100** | range 28,000 to 34,000 / 32,000 to 39,000 |
-| Image (rest 18,700) | 49,200 (78 %) | 53,800 (85 %) | today 53,317 |
+| **Sum** | **30,700** | **35,200** | range 28,000 to 34,000 / 32,000 to 39,000 |
+| Image (rest 18,700) | 49,400 (78 %) | 53,900 (85 %) | today 53,317 |
 
 What the requested items cost on top of this, and why they are not in the sum:
 
@@ -83,9 +83,12 @@ in the image (M, AP68040 `doc/XILINX.md`). The image costs 11 to 13 % of the per
 | Joined trial, two pipes (E10) | +0.15 to +0.50 ns |
 | Joined trial, two pipes, device filled to 90 % LUTs, 96 % slices (E11) | +0.28 ns |
 | Joined trial, two pipes at 11.75 ns (E10 / E11) | +2.10 / +1.15 ns |
+| Back end RR to WB, one pipe (T011) | +0.62 ns; at a constraint of 7.315 ns +0.32, so it reaches 6.99 ns (+1.82 ns) |
+| Back end, one pipe, in a region filled to 90 % (T011) | +0.38 ns |
+| Back end, two pipes (T011) | +0.18 ns; at a constraint of 7.315 ns -0.44, so it reaches 7.76 ns (+1.06 ns) |
 | Instruction window with three decoders (E6) | -1.85 ns |
 | Fetch unit, one pipe (T010) | +1.39 ns; fitted for 7.315 ns it reaches 6.52 ns (+2.29 ns) |
-| Fetch unit, two pipes (T010) | +0.20 ns |
+| Fetch unit, two pipes (T010) | +0.20 ns; at a constraint of 7.315 ns -0.40, so it reaches 7.72 ns (+1.10 ns) |
 
 The joined trial is a 5,800-LUT skeleton: fetch window, register file, address add, 64 KB cache, two ALUs with
 forwarding, no decoder ROM, no microcode, no exceptions. A real core is six times larger and its control paths

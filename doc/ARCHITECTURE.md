@@ -36,11 +36,11 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 | 5 | D1 | Instruction lengths from the predecode bits; pick the first instruction (and the second with `PIPES=2`); move the read pointer. | operation word, extension words, PC per slot |
 | 6 | D2 | Pattern decoder: attribute ROM addressed by the operation word; fused-pair detection. | attributes per slot |
 | 7 | D3 | Micro-operation: either one direct uop or the microcode entry; issue check (section 4); register read addresses. | uop per slot |
-| 8 | RR | Register file read (registered outputs). | operands, base, index |
+| 8 | RR | Base and index read; the wait for address operands. Behind it nothing waits (section 3). | base, index |
 | 9 | AG | Address add: base + index x scale + displacement. One address per group. | effective address |
-| 10 | DC1 | Address to the D-cache tag and data RAMs; store-buffer compare. | (RAM registers) |
-| 11 | DC2 | Tag compare, way select. | hit, way data |
-| 12 | DC3 | Byte alignment, sign/zero extension, store-buffer forward. | load data |
+| 10 | DC1 | Address to the D-cache tag and data RAMs; compare with every older store. | (RAM registers) |
+| 11 | DC2 | Tag compare; the store to forward from is chosen and read. | hit per way, forwarded bytes; data RAM output registers |
+| 12 | DC3 | Way select, byte alignment, sign/zero extension. ALU operands read from the register file. | load data, operands |
 | 13 | EX | ALU per slot, flags, branch resolution, start of multi-cycle units. | result, CCR, redirect |
 | 14 | WB | Commit: register file write, store into the store buffer, exception or interrupt taken. | architectural state |
 
@@ -66,10 +66,18 @@ Forwarding into EX (operands of the ALUs):
 
 | From | To | Select computed in |
 |---|---|---|
-| EX result of slot 0, previous clock | EX operand a/b of slot 0 and 1 | DC3 (one-hot, registered) |
+| EX result of slot 0, previous clock (it is in WB now) | EX operand a/b of slot 0 and 1 | DC3 (encoded, registered) |
 | EX result of slot 1, previous clock | same | DC3 |
-| WB result, slot 0 and 1 | same | DC3 |
+| WB result and WB address update | operand register, in DC3 | the register file's write bypass |
+| Address update of the group in EX | operand register, in DC3 | DC3 |
+| The uop's own address update (`a_upd`, `b_upd`) | operand register, in DC3 | fixed |
 | DC3 load data | EX operand of the same group | fixed (the instruction's own memory operand) |
+| Store data one group ahead: its EX result | load operand of EX | DC2: same bytes, same address |
+| Store data two groups ahead: its WB result | operand register, in DC3 | DC2: same bytes, same address |
+| Store data three groups ahead or more (WB, store buffer) | bytes into the way select of DC3 | DC2: every byte of the load is there |
+
+The ALU operands are read in DC3, not in RR: read in RR they would miss the results of the four groups in between. So
+EX needs one forwarding source per slot, not two.
 | CCR of the previous clock | condition of Bcc/Scc/DBcc/ADDX... | fixed |
 | CCR of slot 0, same clock | slot 1 **only** for a fused compare-and-branch | fixed; costs margin (E3: +0.35 ns with, +0.67 ns without), so it is part of `FUSE` |
 
@@ -78,6 +86,7 @@ Forwarding into AG (base and index registers):
 | From | To | Rule |
 |---|---|---|
 | WB result | AG base/index | select computed in RR |
+| Address update of an uncommitted group further ahead | RR base/index | from the front file: a second copy of the registers that AG writes, valid where the newest writer is an address update; a kill clears the marks |
 | EX result | AG base/index | **not built at first.** The group waits in RR until the producer is in WB. |
 | Address register update of AG (postincrement, predecrement) of the previous group | AG base | built: the update is computed in AG itself and forwarded AG to AG |
 
@@ -85,16 +94,22 @@ The wait "result of EX needed as an address" is 4 clocks (AG, DC1, DC2, DC3 lie 
 documents the same effect as a bubble of 2 or more. In the traces it is one of the three
 largest losses, with multi-cycle instructions and data-cache misses (`study/results/validation.txt`).
 
-Stalls (each holds the stages before it; a stall signal is always a register, never combinational across more
-than one stage: E10 was built this way and is the reason it closed):
+Stalls (no stall signal is combinational across more than one stage). Behind RR **nothing is ever held**: no clock
+enables, no way back. D3's groups enter a window of 16 (`ap68080_agen.sv`) and stay in it until they have committed;
+`in_rdy`, the only stall towards the front end, is a register that says the window has room.
 
-| Cause | Detected in | Holds |
+| Cause | Detected in | What happens |
 |---|---|---|
 | Window has no complete instruction | D1 | D1 issues nothing; later stages run on |
-| Address operand not ready | RR | F1..RR |
-| D-cache miss, store buffer full, device access (serialised) | DC2 | F1..DC3; the miss is taken at WB order (section 6) |
-| Multi-cycle unit busy (multiply 3, divide, bit field, FPU, AMMX multi-step) | EX | F1..EX |
-| Microcode sequence running | D3 | F1..D2 |
+| Address operand not ready | RR | RR waits |
+| D-cache miss, noncachable load, access over a line end, overlap with a store that cannot be forwarded, store buffer full | DC2, EX | **replay**: the group is killed in WB with everything younger, the cache does what is missing, the window issues it again |
+| Multi-cycle unit busy (multiply 3, divide, bit field, FPU, AMMX multi-step) | RR (T012, T015) | RR waits: the length is known at issue, or the unit's done releases RR |
+| Microcode sequence running | D3 | F1..D2 are held |
+
+A replay costs 8 clocks beside the wait for the memory (kill in WB, then the window's read, RR .. EX). It keeps the order rules for
+nothing: only the oldest group ever reaches the bus. The accesses that need it, and what follows, are listed at the
+top of `ap68080_dcache.sv`; the frequent ones (a load behind a store, a long word at an address that is 2 modulo 4)
+do not. An access over the end of a 64-byte line takes two replays.
 
 Flushes (all take effect on a clock edge; the redirect address is a register):
 
@@ -120,7 +135,8 @@ Slot 1 goes with slot 0 only if all of these hold; otherwise it waits one clock 
 2. Slot 0 is not a taken-predicted branch, not microcoded, not an FPU, AMMX, multiply, divide or bit-field
    instruction, not privileged. Slot 1 is a single-uop instruction.
 3. At most one of the two has a memory operand (one address per clock).
-4. Slot 1 reads no register and no flag that slot 0 writes (except in a fused pair).
+4. Slot 1 reads no register and no flag that slot 0 writes (except in a fused pair), and writes no register that
+   slot 0 writes.
 5. Slot 1 writes no address register that slot 0 uses in its address.
 6. No trace bit is set. No interrupt is pending.
 
@@ -191,7 +207,8 @@ repairs nothing: what wrong-path blocks did to them stays until the next redirec
 ## 8. Register files
 
 - **Low file**: 32 entries x 32 bits (D0-D7, A0-A7 with the active stack pointer, B0-B7, 8 microcode
-  temporaries). Ports per pipe: 2 writes (result and address-register update), 4 reads (a, b, base, index).
+  temporaries). Ports: a result per pipe and one address-register update (there is
+  one address per group) to write; a and b per pipe, base and index to read: 2W 4R, or 3W 6R with two pipes.
   Built from distributed RAM with a last-writer table. Measured (E4, 32 bits wide): 573 LUTs for one pipe, 2,036 for
   two, and with 64 entries 3,180 for two and 7,226 for three.
 - **Wide file**: 32 entries x 64 bits: E0-E23 in full and the upper halves of D0-D7. 1 write and 3 reads.

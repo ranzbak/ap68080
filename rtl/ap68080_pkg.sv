@@ -93,5 +93,85 @@ package ap68080_pkg;
 		pd_ea0 = (d.fpg && c[15:13] == 3'b000) ? 3'd0 :          // FPm to FPn: the EA field is ignored
 		         !d.imm ? {1'b0, d.l0} : d.fpg ? pd_fpimm(c) : d.amw ? 3'd1 : 3'd4;
 	endfunction
+
+	// One micro-operation (D3 to WB, doc/INTERFACES.md section 2).  u: the AP68040's fields and their meaning.
+	typedef struct packed {
+		ap68040_pkg::uop_t u;
+		logic        rb_hi;      // operand B also reads the wide file
+		logic  [2:0] fuse_kind;  // 0: not a fused pair
+		logic        slot;       // the slot it was issued in
+`ifndef SYNTHESIS
+		logic [15:0] opw;        // the operation word, for the commit port
+`endif
+	} uop_t;
+
+	// The part of a uop that ALU and write back use, one per slot, inside the back end
+	typedef struct packed {
+		logic  [6:0] op;
+		logic  [1:0] sz;
+		logic  [3:0] cond;
+		logic  [4:0] ccr_we;
+		logic  [1:0] a_src;
+		logic  [4:0] a_reg;
+		logic        a_sxw, a_upd;
+		logic  [1:0] b_src;
+		logic  [4:0] b_reg;
+		logic        b_upd;
+		logic [31:0] imm;
+		logic [16:0] imm_b;
+		logic        d_v;
+		logic  [4:0] d_reg;
+		logic  [2:0] br;
+		logic        pred;
+		logic [31:0] alt;        // where a wrong prediction of a Bcc continues; else the predicted target
+	} ex_t;
+
+	// AG to DC1, one per group: address, access and address-register update
+	typedef struct packed {
+		logic [31:0] ea;
+		logic  [2:0] ie;         // bits 5:3 of ea + 4: the double word whose bytes 0 to 3 the access uses
+		logic  [1:0] size;
+		logic        rd, wr;
+		logic        sxw;        // sign-extend a word load
+		logic        nofw;       // its load cannot take a store's data in EX
+		logic        slot;       // the slot that owns the access
+		logic        part;       // the pass over the second line of an access that crosses lines
+		logic        hold;       // first group after a replay: the hold register counts
+		logic        upd_v;
+		logic  [4:0] upd_reg;
+		logic [31:0] upd_val;
+	} ag_t;
+
+	// One access as cache, store buffer and bus unit see it: at most 8 bytes inside one line.  Byte lane l holds the
+	// byte at address offset l of a double word; lanes 0-3 lie in double word ie of the line, lanes 4-7 in io.
+	typedef struct packed {
+		logic [31:6] ln;
+		logic  [2:0] ie, io;
+		logic  [0:7] be;
+		logic        cach;       // the memory port may cache it
+	} acc_t;
+
+`ifndef SYNTHESIS
+	// The commit port, one per slot (doc/INTERFACES.md section 3).  Register numbers: bit 5 is the wide file.
+	typedef struct packed {
+		logic        valid;
+		logic [31:0] pc;
+		logic [15:0] opw;
+		logic        fused;
+		logic        reg_we;
+		logic  [5:0] rnum;
+		logic [63:0] val;
+		logic        upd_we;     // the address register that (An)+, -(An) or LEA changed
+		logic  [5:0] upd_reg;
+		logic [31:0] upd_val;
+		logic [15:0] sr;
+		logic        store;
+		logic [31:0] st_addr;
+		logic  [1:0] st_size;
+		logic [63:0] st_data;
+		logic        exc;
+		logic  [7:0] vec;
+	} commit_t;
+`endif
 endpackage
 `default_nettype wire

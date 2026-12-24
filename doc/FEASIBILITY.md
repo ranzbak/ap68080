@@ -23,7 +23,7 @@ than today's can.**
 - **Full AMMX: yes for the 64-bit AMMX**, every documented instruction (`ISA.md` section 2). The 128-bit AMMX is
   not in any released 68080 and is not documented well enough to build.
 - **Size:** one pipe is about 3,900 LUTs smaller than today's CPU, two pipes about 800 larger (E, +-3,000).
-  Two pipes put the image (53,800 LUTs) close to the largest one ever built (56,349, 99.7 % of the slices).
+  Two pipes put the image (53,900 LUTs) close to the largest one ever built (56,349, 99.7 % of the slices).
 - **Speed to expect** (model, +-10 %; against today's shipping core): one pipe at 113.44 MHz about 1.7x on
   Dhrystone and more on code that misses the caches today (MP3 decoding 2.4 to 2.8x with the larger caches);
   two pipes about 1.95x on Dhrystone. Floating point: about 1.8x on Whetstone with

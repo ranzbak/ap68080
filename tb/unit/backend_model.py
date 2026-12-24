@@ -1,0 +1,485 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Programs for tb_backend.sv with what every micro-operation must commit: backend_model.py <seed> <pipes> <file>
+
+Seed 0 is the directed program, every other seed a random one.  The model executes the program itself (registers, flags,
+memory); it shares nothing with the RTL but the field meanings of uop_t (rtl/ap68040_pkg.sv).  File, numbers in hex:
+  G <kind> <slots> <committed> <redirect> <target> <dt>   a group; kind 1: wrong path, offered until the redirect;
+                                                          dt: its commit comes dt clocks after the one before (0: any)
+  then per slot the fields of FIELDS and EXPECT
+  M <addr> <long>    memory at the end, where it changed
+  N <addr> <n>       a byte of the noncachable region that is read n times; no other byte of it is read
+"""
+import random
+import sys
+
+M32 = 0xFFFFFFFF
+OP = dict(MOV=0, ADD=1, ADDX=2, SUB=3, SUBX=4, CMP=5, AND=6, OR=7, EOR=8, NOT=9, NEG=10, NEGX=11, CLR=12, EXT=13, EXTB=14,
+          SWAP=15, BTST=30, BCHG=31, BCLR=32, BSET=33, SCC=34, EA=35, BCC=36, DBCC=37)
+REG, IMM, MEM, ZERO = range(4)
+BR_NONE, BR_COND, BR_IMM, BR_EA, BR_A, BR_B = range(6)
+FIELDS = ('pc ilen op sz cond ccr_we a_src a_reg a_sxw b_src b_reg imm imm_b ag base_v base idx_v idx idx_l scale disp pinc '
+          'upd_v upd_reg upd_amt mem msz d_v d_reg br target pred b_upd a_upd opw').split()
+EXPECT = 'x_we x_reg x_val x_uwe x_ureg x_uval x_ccr x_st x_sa x_ss x_sd'.split()
+NC = 0x80000                         # from here on noncachable
+TOP = 0xF0000                        # programs stay below; above: instruction fills
+
+
+def init_long(a):
+    return ((a * 0x9E3779B1) ^ (a >> 3)) & M32
+
+
+def sx(v, bits):
+    v &= (1 << bits) - 1
+    return (v - (1 << bits) if v >> (bits - 1) else v) & M32
+
+
+class Cpu:
+    def __init__(self):
+        self.r = [0] * 32
+        self.ccr = 0
+        self.mem = {}
+        self.nc = {}                                        # reads per noncachable byte
+
+    def rb(self, a):
+        if a not in self.mem:
+            return init_long(a & ~3) >> (8 * (3 - (a & 3))) & 0xFF
+        return self.mem[a]
+
+    def load(self, a, n):
+        return int.from_bytes(bytes(self.rb(a + i) for i in range(n)), 'big')
+
+    def cond(self, c):
+        x, n, z, v, cf = [self.ccr >> i & 1 for i in (4, 3, 2, 1, 0)]
+        t = [1, not cf and not z, not cf, not z, not v, not n, n == v, not z and n == v][c >> 1]
+        return bool(t) != bool(c & 1)
+
+    def alu(self, u, a, b, ea):
+        """result (32 bits, merged into b) and new flags, before ccr_we"""
+        op, bits = u['op'], 8 << u['sz']
+        mask, x, z0 = (1 << bits) - 1, self.ccr >> 4 & 1, self.ccr >> 2 & 1
+        old, am, bm = self.ccr, a & mask, b & mask
+        nm = {v: k for k, v in OP.items()}[op]
+        merge = lambda v: (v & mask) | (b & ~mask & M32)
+        nz = lambda v, w=bits: ((v >> (w - 1) & 1) << 3) | ((v & ((1 << w) - 1)) == 0) << 2
+        if nm in ('ADD', 'ADDX'):
+            t = am + bm + (x if nm == 'ADDX' else 0)
+            s = lambda v: v >> (bits - 1) & 1
+            v, c = s(am) == s(bm) and s(t) != s(am), t >> bits & 1
+            f = nz(t) | v << 1 | c | c << 4
+            return merge(t), f & ~4 | (f & 4 if nm == 'ADD' else (f & 4 and z0 << 2))
+        if nm in ('SUB', 'SUBX', 'CMP', 'NEG', 'NEGX'):
+            l, r = (0, bm) if nm in ('NEG', 'NEGX') else (bm, am)
+            t = l - r - (x if nm in ('SUBX', 'NEGX') else 0)
+            s = lambda v: v >> (bits - 1) & 1
+            v, c = s(l) != s(r) and s(t) != s(l), int(t < 0)
+            f = nz(t) | v << 1 | c | (x if nm == 'CMP' else c) << 4
+            if nm in ('SUBX', 'NEGX') and not z0:
+                f &= ~4
+            return (b if nm == 'CMP' else merge(t)), f
+        if nm in ('MOV', 'AND', 'OR', 'EOR', 'NOT', 'CLR'):
+            t = dict(MOV=am, AND=am & bm, OR=am | bm, EOR=am ^ bm, NOT=~bm & mask, CLR=0)[nm]
+            return merge(t), nz(t) | x << 4
+        if nm == 'EXT':
+            if u['sz'] == 1:
+                return b & 0xFFFF0000 | sx(b, 8) & 0xFFFF, nz(b, 8) | x << 4
+            return sx(b, 16), nz(b, 16) | x << 4
+        if nm == 'EXTB':
+            return sx(b, 8), nz(b, 8) | x << 4
+        if nm == 'SWAP':
+            t = (b << 16 | b >> 16) & M32
+            return t, nz(t, 32) | x << 4
+        if nm in ('BTST', 'BCHG', 'BCLR', 'BSET'):
+            m = 1 << (a & (7 if u['sz'] == 0 else 31))
+            return dict(BTST=b, BCHG=b ^ m, BCLR=b & ~m, BSET=b | m)[nm], old & ~4 | (0 if b & m else 4)
+        if nm == 'SCC':
+            return b & 0xFFFFFF00 | (0xFF if self.cond(u['cond']) else 0), old
+        if nm == 'EA':
+            return ea, old
+        if nm == 'DBCC':
+            return (b if self.cond(u['cond']) else b & 0xFFFF0000 | (b - 1) & 0xFFFF), old
+        return b, old                                       # BCC
+
+    def address(self, u):
+        i = 0
+        if u['idx_v']:
+            i = self.r[u['idx']]
+            i = (i if u['idx_l'] else sx(i, 16)) << u['scale']
+        base = self.r[u['base']] if u['base_v'] else 0
+        ea = base if u['pinc'] else (base + i + u['disp']) & M32
+        return ea, ((base + sx(u['upd_amt'], 8)) & M32 if u['pinc'] else ea)
+
+    def execute(self, u):
+        """commit u; returns (taken, address if taken)"""
+        ea, upd = self.address(u)
+        n, ld = 1 << u['msz'], 0
+        if u['mem'] & 1:
+            assert ea + n <= TOP
+            ld = self.load(ea, n)
+            for i in range(max(ea, NC), ea + n):            # an access may begin in the cachable region
+                self.nc[i] = self.nc.get(i, 0) + 1
+        def operand(src, reg, imm, own):
+            return {REG: upd if own else self.r[reg], IMM: imm, MEM: ld, ZERO: 0}[src]
+        a = operand(u['a_src'], u['a_reg'], u['imm'], u['a_upd'])
+        if u['a_sxw'] and u['a_src'] in (REG, MEM):
+            a = sx(a, 16)
+        b = operand(u['b_src'], u['b_reg'], sx(u['imm_b'], 17), u['b_upd'])
+        res, fl = self.alu(u, a, b, ea)
+        taken = u['br'] != BR_NONE
+        if u['br'] == BR_COND:
+            c = self.cond(u['cond'])
+            taken = (not c and b & 0xFFFF != 0) if u['op'] == OP['DBCC'] else c
+        tgt = {BR_EA: ea, BR_A: a, BR_B: b}.get(u['br'], u['target'])
+        self.ccr = self.ccr & ~u['ccr_we'] | fl & u['ccr_we']
+        if u['upd_v']:
+            self.r[u['upd_reg']] = upd
+        if u['d_v']:
+            self.r[u['d_reg']] = res
+        st = u['mem'] >> 1
+        if st:
+            assert ea + n <= TOP
+            for i in range(n):
+                self.mem[ea + i] = res >> (8 * (n - 1 - i)) & 0xFF
+        u.update(x_we=u['d_v'], x_reg=u['d_reg'], x_val=res, x_uwe=u['upd_v'], x_ureg=u['upd_reg'], x_uval=upd, x_ccr=self.ccr,
+                 x_st=st, x_sa=ea if st else 0, x_ss=u['msz'] if st else 0, x_sd=res & ((1 << 8 * n) - 1) if st else 0)
+        return taken, tgt
+
+
+def uop(**k):
+    u = dict.fromkeys(FIELDS + EXPECT, 0)
+    u.update(ilen=1, sz=2, msz=2, a_src=ZERO, b_src=ZERO)
+    u.update(k)
+    if isinstance(u['op'], str):
+        u['op'] = OP[u['op']]
+    if u['mem'] or u['upd_v']:
+        u['ag'] = 1
+    return u
+
+
+CCR = dict(MOV=15, ADD=31, ADDX=31, SUB=31, SUBX=31, CMP=15, AND=15, OR=15, EOR=15, NOT=15, NEG=31, NEGX=31, CLR=15, EXT=15,
+           EXTB=15, SWAP=15, BTST=4, BCHG=4, BCLR=4, BSET=4, SCC=0)
+
+
+def reads(u):
+    s = set()
+    if u['a_src'] == REG and not u['a_upd']:
+        s.add(u['a_reg'])
+    if u['b_src'] == REG and not u['b_upd']:
+        s.add(u['b_reg'])
+    return s | adr_regs(u)
+
+
+def adr_regs(u):
+    return ({u['base']} if u['base_v'] else set()) | ({u['idx']} if u['idx_v'] else set())
+
+
+def writes(u):
+    return ({u['d_reg']} if u['d_v'] else set()) | ({u['upd_reg']} if u['upd_v'] else set())
+
+
+def reads_flags(u):
+    return u['br'] == BR_COND or u['op'] in (OP['SCC'], OP['ADDX'], OP['SUBX'], OP['NEGX'])
+
+
+def pairs(a, b):
+    """doc/ARCHITECTURE.md section 4, rules 2 to 5"""
+    return not (a['br'] and a['pred']) and not (a['ag'] and b['ag']) and not (writes(a) & (reads(b) | writes(b))) and \
+        not (writes(b) & adr_regs(a)) and not (a['ccr_we'] and reads_flags(b))
+
+
+class Gen:
+    def __init__(self, seed, pipes, out):
+        self.rnd, self.pipes, self.out = random.Random(seed), pipes, out
+        self.c, self.pc = Cpu(), 0x1000
+        self.dregs = self.rnd.sample(range(8), 5)
+        self.pool = [self.rnd.randrange(0x4000) & ~63 for _ in range(3)]
+        self.bias = self.rnd.random()
+
+    # ------------------------------------------------------------ one micro-operation
+    def target(self):
+        """an address to access: a few hot bytes, one cache set with six tags, anywhere, or noncachable"""
+        r, x = self.rnd, self.rnd.random()
+        if x < 0.55:
+            return self.pool[0] + r.randrange(64) // r.choice((1, 4)) * r.choice((1, 1, 4)) % 96
+        if x < 0.75:
+            return self.pool[1] + 0x4000 * r.randrange(6) + r.randrange(80)
+        if x < 0.92:
+            return r.randrange(0x40000)
+        return NC + r.randrange(0x200)
+
+    def pointer(self, n):
+        c = [i for i in range(8, 16) if 0x100 <= self.c.r[i] < TOP - 0x100]
+        return self.rnd.choice(c) if c else None
+
+    def ea(self, u, n, wrong=False):
+        r = self.rnd
+        x = r.random()
+        p = self.pointer(n)
+        u['ag'] = 1
+        if x < 0.4 and p is not None:
+            if x < 0.25:                                    # (An)+
+                u.update(base_v=1, base=p, pinc=1, upd_v=1, upd_reg=p, upd_amt=n)
+            else:                                           # -(An)
+                u.update(base_v=1, base=p, disp=-n & M32, upd_v=1, upd_reg=p, upd_amt=-n & 0xFF)
+            return
+        t = self.target() if not wrong or x < 0.9 else r.getrandbits(32)
+        v = 0
+        if r.random() < 0.8:
+            b = r.choice(self.dregs + list(range(8, 16)))
+            u.update(base_v=1, base=b)
+            v += self.c.r[b]
+        if r.random() < 0.4:
+            i, l, s = r.choice(self.dregs + list(range(8, 16))), r.randrange(2), r.randrange(4)
+            u.update(idx_v=1, idx=i, idx_l=l, scale=s)
+            v += (self.c.r[i] if l else sx(self.c.r[i], 16)) << s
+        u['disp'] = (t - v) & M32
+
+    def one(self, wrong=False):
+        r, D, A = self.rnd, self.rnd.choice(self.dregs), self.rnd.randrange(8, 16)
+        src = r.choice(self.dregs + [A])
+        sz = r.choice((0, 1, 2, 2))
+        x = r.random()
+        arith = r.choice(('MOV', 'ADD', 'SUB', 'CMP', 'AND', 'OR', 'EOR', 'ADD', 'SUB', 'MOV'))
+        k = dict(pc=self.pc, opw=r.getrandbits(16), ilen=r.randrange(1, 6))
+        if x < 0.24:                                        # register, immediate
+            s = r.choice((REG, REG, IMM))
+            return uop(op=arith, sz=sz, ccr_we=CCR[arith], a_src=s, a_reg=src, imm=r.getrandbits(32) >> r.choice((0, 24)),
+                       b_src=REG, b_reg=D, d_v=arith != 'CMP', d_reg=D, **k)
+        if x < 0.32:                                        # one operand, bits
+            o = r.choice(('NOT', 'NEG', 'NEGX', 'ADDX', 'SUBX', 'CLR', 'EXT', 'EXTB', 'SWAP', 'BTST', 'BCHG', 'BCLR', 'BSET', 'SCC'))
+            sz = 2 if o[0] == 'B' or o in ('SWAP', 'EXTB') else r.choice((1, 2)) if o == 'EXT' else 0 if o == 'SCC' else sz
+            return uop(op=o, sz=sz, ccr_we=CCR[o], cond=r.randrange(16), a_src=REG, a_reg=src, b_src=REG, b_reg=D, d_v=o != 'BTST',
+                       d_reg=D, **k)
+        if x < 0.38:                                        # MOVEA, ADDA register
+            w = r.randrange(2)
+            return uop(op=r.choice(('MOV', 'ADD', 'SUB')), a_src=REG, a_reg=src, a_sxw=w, b_src=REG, b_reg=A, d_v=1, d_reg=A, **k)
+        if x < 0.44:                                        # LEA as an address-register update, or as a result
+            u = uop(op='EA', d_v=1, d_reg=A, **k)
+            if r.random() < 0.6:
+                u = uop(op='BCC', upd_v=1, upd_reg=A, **k)
+            t = uop(op=0)
+            while True:
+                self.ea(t, 4)
+                if not t['upd_v']:
+                    break
+                t = uop(op=0)
+            for f in 'ag base_v base idx_v idx idx_l scale disp'.split():
+                u[f] = t[f]
+            return u
+        if x < 0.62:                                        # load, load and operate
+            if r.random() < 0.25:
+                w = r.randrange(2)
+                u = uop(op=r.choice(('MOV', 'ADD')), a_src=MEM, a_sxw=w, msz=1 if w else 2, b_src=REG, b_reg=A, d_v=1, d_reg=A,
+                        mem=1, **k)
+            else:
+                u = uop(op=arith, sz=sz, msz=sz, ccr_we=CCR[arith], a_src=MEM, b_src=REG, b_reg=D, d_v=arith != 'CMP', d_reg=D,
+                        mem=1, **k)
+            self.ea(u, 1 << u['msz'], wrong)
+            if u['upd_v'] and u['d_v'] and u['d_reg'] == u['base'] or u['upd_v'] and u['b_reg'] == u['base']:
+                u['b_upd'] = 1                              # ADDA.L (A0)+,A0
+                u['b_reg'] = u['base']
+            return u
+        if x < 0.78:                                        # store
+            s = r.choice((REG, REG, REG, IMM))
+            u = uop(op='MOV', sz=sz, msz=sz, ccr_we=r.choice((15, 0)), a_src=s, a_reg=src, imm=r.getrandbits(32), mem=2, **k)
+            self.ea(u, 1 << sz, wrong)
+            if u['upd_v'] and s == REG and r.random() < 0.3:
+                u.update(a_reg=u['base'], a_upd=1)
+            return u
+        if x < 0.88:                                        # load, operate, store
+            o = r.choice(('ADD', 'SUB', 'AND', 'OR', 'EOR', 'NOT', 'NEG', 'CLR', 'BCHG', 'BSET', 'ADDX'))
+            sz = 0 if o[0] == 'B' else sz
+            u = uop(op=o, sz=sz, msz=sz, ccr_we=CCR[o], a_src=r.choice((REG, IMM)), a_reg=src, imm=r.getrandbits(32), b_src=MEM,
+                    mem=3, **k)
+            self.ea(u, 1 << sz, wrong)
+            return u
+        return self.branch(k, D, wrong)
+
+    def branch(self, k, D, wrong):
+        r, x = self.rnd, self.rnd.random()
+        t = r.getrandbits(20) & ~1
+        u = uop(op='BCC', br=BR_COND, cond=r.randrange(16), target=t, pred=r.randrange(2), **k)
+        if x < 0.15:
+            u.update(op=OP['DBCC'], b_src=REG, b_reg=D, d_v=1, d_reg=D)
+        elif x < 0.25:                                      # BSR
+            u.update(br=BR_IMM, op=OP['MOV'], a_src=IMM, imm=(k['pc'] + 4) & M32, mem=2)
+            self.ea(u, 4, wrong)
+        elif x < 0.35:                                      # JMP
+            u.update(br=BR_EA)
+            t = uop(op=0)
+            self.ea(t, 4)
+            for f in 'ag base_v base idx_v idx idx_l scale disp'.split():
+                u[f] = t[f]
+        elif x < 0.45:                                      # RTS
+            u.update(br=BR_A, op=OP['MOV'], a_src=MEM, mem=1)
+            self.ea(u, 4, wrong)
+        elif x < 0.5:
+            u.update(br=BR_B, b_src=REG, b_reg=r.randrange(8, 16))
+        return u
+
+    # ------------------------------------------------------------ groups
+    def emit(self, us, kind=0, committed=None, redirect=0, target=0, dt=0):
+        self.out.append('G %x %x %x %x %x %x' % (kind, len(us), len(us) if committed is None else committed, redirect, target, dt))
+        for u in us:
+            self.out.append(' '.join('%x' % (int(u[f]) & M32) for f in FIELDS + EXPECT))
+
+    def run(self, u):
+        """execute u on the right path; returns the redirect address, or None if the prediction was right"""
+        c = self.c
+        if u['br'] in (BR_EA, BR_A, BR_B) and self.rnd.random() < 0.7:     # a good prediction
+            ea = c.address(u)[0]
+            u['target'] = {BR_EA: ea, BR_A: c.load(ea, 4) if u['mem'] else 0, BR_B: c.r[u['b_reg']]}[u['br']]
+            u['pred'] = 1
+        elif u['br'] == BR_COND and self.rnd.random() < 0.6:
+            t = c.cond(u['cond'])
+            u['pred'] = int(not t and c.r[u['b_reg']] & 0xFFFF != 0) if u['op'] == OP['DBCC'] else int(t)
+        taken, tgt = c.execute(u)
+        nxt = (u['pc'] + 2 * u['ilen']) & M32
+        self.pc = tgt if taken else nxt
+        if u['br'] and (taken != bool(u['pred']) or (taken and tgt != u['target'])):
+            return self.pc
+        return None
+
+    def ok(self, u):
+        if not u['mem']:
+            return True
+        ea = self.c.address(u)[0]
+        return ea + 8 <= TOP
+
+    def group(self, us, dt=0):
+        """the uops of one group in program order; what follows a wrong prediction does not commit"""
+        red, n = None, 0
+        for u in us:
+            red, n = self.run(u), n + 1
+            if red is not None:
+                break
+        self.emit(us, committed=n, redirect=red is not None, target=red or 0, dt=dt)
+        if red is not None:
+            for _ in range(self.rnd.randrange(12)):
+                self.emit([self.one(wrong=True)], kind=1)
+
+    def pick(self):
+        while True:
+            u = self.one()
+            if self.ok(u):
+                return u
+
+    def random_program(self, n):
+        for i in range(32):
+            v = self.rnd.getrandbits(32) if i < 8 else self.target() if i < 16 else self.rnd.getrandbits(12)
+            self.group([uop(op='MOV', ccr_we=31 if i == 31 else 0, a_src=IMM, imm=v, d_v=1, d_reg=i, pc=self.pc)])
+        # flags: X is defined by a first ADD
+        self.group([uop(op='ADD', ccr_we=31, a_src=IMM, imm=1, b_src=REG, b_reg=self.dregs[0], d_v=1, d_reg=self.dregs[0], pc=self.pc)])
+        while n > 0:
+            us = [self.pick()]
+            if self.pipes > 1 and self.rnd.random() < 0.7:
+                # the second as decoded behind the first, with registers as they are now (it depends on none that change)
+                pc = self.pc
+                self.pc += 2 * us[0]['ilen']
+                b = self.pick()
+                self.pc = pc
+                if pairs(us[0], b):
+                    us.append(b)
+            self.group(us)
+            n -= len(us)
+
+    # ------------------------------------------------------------ directed cases
+    def directed(self):
+        g, D0, D1, D2, A0, A1, A7 = self.group, 0, 1, 2, 8, 9, 15
+        P = lambda **k: uop(pc=self.pc, **k)
+        def reg(r, v, dt=0): g([P(op='MOV', a_src=IMM, imm=v, d_v=1, d_reg=r)], dt)
+        def nop(n=1):
+            for _ in range(n): g([P(op='BCC')])
+        def st(r, a, sz=2, dt=0, **k): g([P(op='MOV', sz=sz, msz=sz, ccr_we=15, a_src=REG, a_reg=r, mem=2, disp=a, **k)], dt)
+        def ld(r, a, sz=2, dt=0, **k): g([P(op='MOV', sz=sz, msz=sz, ccr_we=15, a_src=MEM, b_src=REG, b_reg=r, d_v=1, d_reg=r, mem=1, disp=a, **k)], dt)
+        def add(s, d, dt=0): g([P(op='ADD', ccr_we=31, a_src=REG, a_reg=s, b_src=REG, b_reg=d, d_v=1, d_reg=d)], dt)
+        for i in range(32): reg(i, 0x01010101 * i)
+        add(D0, D1)
+        L = 0x2000
+        for a in range(L, L + 0x100, 64): ld(D0, a)          # these lines are in the cache from here on
+        # loads after a store: every distance, every pair of sizes and offsets that meets
+        nop(12)
+        for dist in range(0, 7):
+            for ss in (2, 1, 0):
+                for ls in (2, 1, 0):
+                    for off in (0, 1, 2, 3, 4, 8, -1):
+                        reg(D1, self.rnd.getrandbits(32))
+                        st(D1, L + 0x44, ss)
+                        nop(dist)
+                        ld(D2, L + 0x44 + off, ls, dt=1 if off == 0 and ss == ls else 0)
+                        add(D2, D0, dt=1)
+        # the same through load, operate, store on one place
+        for _ in range(6):
+            g([P(op='ADD', ccr_we=31, a_src=IMM, imm=3, b_src=MEM, mem=3, disp=L + 0x10)], dt=0)
+        nop(12)
+        # two stores to one place, then a load over both
+        for d in range(5):
+            st(D1, L + 0x20); st(D2, L + 0x22, 1); nop(d); ld(D0, L + 0x20)
+            st(D1, L + 0x24, 1); st(D2, L + 0x24); nop(d); ld(D0, L + 0x26, 1)
+        # a sign-extended word taken from a store that has not left EX
+        for d in range(4):
+            reg(D1, 0x1234ABCD); st(D1, L + 0x30, 1); nop(d)
+            g([P(op='MOV', a_src=MEM, a_sxw=1, msz=1, mem=1, disp=L + 0x30, d_v=1, d_reg=A1)], dt=1); add(A1, D0, dt=1)
+        # a result as an address: four clocks wait
+        nop(12); reg(A0, L); nop(6)
+        reg(A0, L + 8); ld(D0, 4, base_v=1, base=A0, dt=5)
+        reg(D1, 4); ld(D0, L, idx_v=1, idx=D1, scale=1, idx_l=1, dt=5)
+        reg(D1, 0x8004); nop(1); ld(D0, L + 0x7FFC, idx_v=1, idx=D1, dt=4)
+        # address updates: none, at every distance, also into an operand
+        for d in range(7):
+            ld(D0, 0, base_v=1, base=A0, pinc=1, upd_v=1, upd_reg=A0, upd_amt=4); nop(d)
+            ld(D1, 0, base_v=1, base=A0, pinc=1, upd_v=1, upd_reg=A0, upd_amt=4, dt=1); nop(d)
+            add(A0, D0, dt=1)
+            ld(D1, -4 & M32, base_v=1, base=A0, upd_v=1, upd_reg=A0, upd_amt=0xFC, dt=1); nop(d)
+            ld(D1, -4 & M32, base_v=1, base=A0, upd_v=1, upd_reg=A0, upd_amt=0xFC, dt=1)
+        # MOVEA.L (A0)+,A0: result and update meet in one register; the result wins
+        reg(D1, L + 0x50); st(D1, L + 0x40); reg(A0, L + 0x40); nop(8)
+        g([P(op='MOV', a_src=MEM, mem=1, base_v=1, base=A0, pinc=1, upd_v=1, upd_reg=A0, upd_amt=4, d_v=1, d_reg=A0)])
+        ld(D0, 0, base_v=1, base=A0, dt=5); nop(8); add(A0, D0)
+        # LEA behind an unfinished result for the same register, then its use
+        reg(A0, 5); g([P(op='BCC', upd_v=1, upd_reg=A0, disp=L + 0x60)]); add(A0, D0, dt=1); nop(6); ld(D0, 0, base_v=1, base=A0)
+        # flags to a branch in the next clock; a store behind a wrong prediction never reaches memory
+        for v in (0, 1):
+            for pr in (0, 1):
+                g([P(op='CMP', ccr_we=15, a_src=IMM, imm=v, b_src=ZERO)])
+                b = P(op='BCC', br=BR_COND, cond=7, target=self.pc + 0x100, pred=pr)
+                t, tg = self.c.execute(b)
+                red = bool(pr) != t
+                self.pc = tg if t else self.pc + 2
+                self.emit([b], redirect=red, target=self.pc if red else 0, dt=1)
+                if red:
+                    for k in range(8):
+                        self.emit([P(op='MOV', a_src=REG, a_reg=D1, mem=2 + (k & 1), msz=2, b_src=MEM if k & 1 else ZERO, disp=L + 4 * k)], kind=1)
+                    self.emit([P(op='MOV', a_src=MEM, mem=1, disp=NC + 0x40)], kind=1)
+                for k in range(8): ld(D0, L + 4 * k)
+        # over the end of a line, cached and not; the buffer full
+        for base in (L + 0x40, 0x3040, NC + 0x40):
+            for off in (-3, -2, -1):
+                for sz in (2, 1):
+                    ld(D0, base + off, sz); st(D1, base + off, sz); ld(D2, base + off, sz); ld(D2, base - 4); ld(D2, base)
+                    g([P(op='ADD', sz=sz, msz=sz, ccr_we=31, a_src=IMM, imm=0x01020304, b_src=MEM, mem=3, disp=base + off)]); add(D2, D0)
+                    ld(D2, base + off, sz)
+        # from the cachable into the noncachable region: every noncachable byte is read once
+        for off in (-3, -2, -1):
+            ld(D0, NC + off); st(D1, NC + off); ld(D2, NC + off)
+            g([P(op='ADD', ccr_we=31, a_src=IMM, imm=0x01020304, b_src=MEM, mem=3, disp=NC + off)]); ld(D2, NC + off)
+        for k in range(16): st(D2, L + 4 * k)
+        for k in range(16): ld(D0, L + 4 * k)
+        for k in range(4): st(D2, NC + k, 0); ld(D0, NC + k, 0); ld(D1, NC, 2)
+        nop(4)
+
+
+def main():
+    seed, pipes, path = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+    g = Gen(seed, pipes, [])
+    if seed == 0:
+        g.directed()
+    else:
+        g.random_program(1500)
+    longs = {a & ~3 for a in g.c.mem}
+    g.out += ['M %x %x' % (a, g.c.load(a, 4)) for a in sorted(longs)] + ['N %x %x' % x for x in sorted(g.c.nc.items())]
+    with open(path, 'w') as f:
+        f.write('\n'.join(g.out) + '\n')
+
+
+main()

@@ -21,3 +21,22 @@ lint_off -rule DECLFILENAME -file "*/ap68080_predec.sv"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_predec.sv" -match "*'a'*"
 // the row in front does not need its first word any more: rp has it
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fetch.sv" -match "*'a'*"
+// The parameters repeat the package's names on purpose: a module's default is the package's value.
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'DC_KB'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'SB_N'*"
+// Byte lanes count upwards from the lowest address, as the 68000 family's do.
+lint_off -rule ASCRANGE -file "*/ap68080_pkg.sv"
+lint_off -rule ASCRANGE -file "*/ap68080_dcache.sv"
+lint_off -rule ASCRANGE -file "*/ap68080_biu.sv"
+lint_off -rule ASCRANGE -file "*/ap68080_backend.sv"
+// Several memories in one file.
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'DW'*"
+// Structs handed on whole: every unit uses its part of them; uop_t also has the fields of T015 to T017 and T060.
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'im'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'in_uop'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'e4'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_dcache.sv"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_exec.sv" -match "*'d1'*"
+// The list of the core's parameters: a unit alone does not use all of them.
+// The commit port is for the bench.
+lint_off -rule PINCONNECTEMPTY -file "*/ap68080_backend_top.sv"

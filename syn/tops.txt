@@ -3,3 +3,6 @@ tb_selftest
 fetch_fit PIPES=1
 fetch_fit PIPES=2
 mem_port_model
+ap68080_backend PIPES=1
+ap68080_backend PIPES=2
+ap68080_backend_top PIPES=1
