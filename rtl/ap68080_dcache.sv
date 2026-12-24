@@ -36,6 +36,8 @@ module ap68080_dcache
 	output logic                       wb_slot,
 	output logic [31:0]                ld_q,       // EX
 	// EX
+	input  wire logic                  ex_w,       // the group stays in EX
+	output logic                       ex_rd,
 	output logic                       ex_slow, ex_st, ex_slot,
 	output logic [31:0]                ex_ea,
 	output logic  [1:0]                ex_size,
@@ -237,9 +239,11 @@ module ap68080_dcache
 			v2 <= 1'b0; v3 <= 1'b0; ve <= 1'b0;
 		end
 		else begin
-			v2 <= d1_v && (d1.rd || d1.wr); v3 <= v2; ve <= v3;
+			v2 <= d1_v && (d1.rd || d1.wr); v3 <= v2;
+			if (!ex_w) ve <= v3;
 		end
-		m2 <= m1; m3 <= m2; me <= m3; mw <= me;
+		m2 <= m1; m3 <= m2; mw <= me;
+		if (!ex_w) me <= m3;
 		m3.a.cach <= d1_cach;
 		sw2 <= sw + SW'(push);                // the free entry after the ones compared in DC1
 		// DC2 -> DC3
@@ -256,8 +260,10 @@ module ap68080_dcache
 		      conf                             ? C_CONF  : C_NONE;
 		// DC3 -> EX
 		ld_q <= r;
-		waye <= way3;
-		ce   <= c3 == C_NONE && miss3 ? C_MISS : c3;
+		if (!ex_w) begin
+			waye <= way3;
+			ce   <= c3 == C_NONE && miss3 ? C_MISS : c3;
+		end
 		// EX -> WB
 		wayw <= waye;
 		cw   <= ce == C_NONE && full ? C_FULL : ce;
@@ -269,6 +275,7 @@ module ap68080_dcache
 	assign full    = me.wr && !me.part && scnt + (SW+1)'(push) >= (SW+1)'(me.xline ? SB_N - 1 : SB_N);
 	assign ex_slow = ve && (me.part || ce != C_NONE || full);
 	assign ex_st   = ve && me.wr;
+	assign ex_rd   = ve && me.rd;
 	assign ex_slot = me.slot;
 	assign ex_ea   = me.ea;
 	assign ex_size = me.size;

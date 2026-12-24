@@ -6,15 +6,17 @@ module ap68080_backend
 #(
 	parameter int PIPES = ap68080_pkg::PIPES,
 	parameter int DC_KB = ap68080_pkg::DC_KB,
-	parameter int SB_N  = ap68080_pkg::SB_N
+	parameter int SB_N  = ap68080_pkg::SB_N,
+	parameter bit FPU_ON = ap68080_pkg::FPU
 )(
 	input  wire logic                clk, rst,
 	// D3
 	input  wire logic    [PIPES-1:0] in_v,         // slot 0 first; taken when in_rdy
 	input  wire uop_t    [PIPES-1:0] in_uop,
-	output logic                     in_rdy,
+	output logic                     in_rdy, in_room,
 	output logic                     redir,        // continue at target; uops offered in this clock are dropped
 	output logic [31:0]              target,
+	output bres_t                    res,          // a branch has been resolved; the one that redirects: with redir
 	// regions: the address in DC1, and in the clock after it whether it may be cached
 	output logic [31:0]              dc_addr,
 	input  wire logic                dc_cach,
@@ -29,8 +31,15 @@ module ap68080_backend
 	input  wire logic [31:4]         fill_addr,
 	output logic                     fill_v, fill_last, fill_keep,
 	output logic [31:0]              fill_data,
+	// control registers; instruction cache invalidation (ap68080_units.sv)
+	output logic                     smode, master,
+	output logic [31:0]              cacr, vbr,
+	output logic                     inv_v, inv_all,
+	output logic [31:6]              inv_addr,
+	input  wire logic                inv_rdy, inv_done,
+	output logic                     halted,       // an exception: T017
+	output logic [31:0]              cp_pc,        // the oldest instruction
 	// memory port
-	input  wire logic                sup,
 	output logic                     mem_req, mem_write, mem_instr, mem_line, mem_cach,
 	output logic  [1:0]              mem_size,
 	output logic [31:0]              mem_addr, mem_wdata,
@@ -69,42 +78,59 @@ module ap68080_backend
 	logic  [3:0]                 rd_word;
 	logic                        rd_err;
 `ifndef SYNTHESIS
-	logic [PIPES-1:0][31:0]      cp_pc;
+	logic [PIPES-1:0][31:0]      cp_pcs;
 	logic [PIPES-1:0][15:0]      cp_opw;
-	logic [PIPES-1:0]            cp_fused;
+	logic [PIPES-1:0]            cp_fused, cp_last;
 	logic  [4:0]                 ccr_s0;
 `endif
+	bside_t                      cp_bs;
+	ee_t                         ux;
+	logic                        ex_w, ex_first, ex_rd, ex_taken, ex_trap, u_fin, u_wfin, u_dk, u_tk, bad, trap, uhalt;
+	logic [31:0]                 ua, ub, u_res;
+	logic  [4:0]                 u_fl, u_fm;
 	assign redir   = kill && kredir;
+	always_ff @(posedge clk) halted <= !rst && (halted || bad || trap || uhalt);
 	assign dc_addr = d1.ea;
 
 	ap68080_rf #(.NW(PIPES + 1), .NR(2 * PIPES + 2), .DW(32)) low (.clk, .we(rf_we), .wa(rf_wa), .wd(rf_wd),
 		.ra({ra_ex, ra_ag}), .rd({rd_ex, rd_ag}));
 	ap68080_rf #(.NW(1), .NR(3), .DW(64)) wide (.clk, .we(w_we), .wa(w_wa), .wd(w_wd), .ra(w_ra), .rd(w_rd));
-	ap68080_agen #(.PIPES(PIPES)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .ra(ra_ag), .rd(rd_ag),
-		.commit, .kill, .redir(kredir), .wb_res, .go, .part_next, .solo, .ag_v, .ag_x, .d1_v, .d1
+	ap68080_agen #(.PIPES(PIPES)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .ra(ra_ag), .rd(rd_ag),
+		.commit, .kill, .redir(kredir), .wb_res, .go, .part_next, .solo, .u_fin(u_wfin), .u_dk, .cp_bs, .cp_pc, .bad, .ag_v, .ag_x, .d1_v, .d1
 `ifndef SYNTHESIS
-		, .cp_pc, .cp_opw, .cp_fused
+		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
 	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N)) dcache (.clk, .rst, .d1_v, .d1, .d1_cach(dc_cach),
-		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
+		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
 		.go, .part_next, .solo, .dw_v, .dw, .dw_data, .dw_rdy, .dr_v, .dr_fill, .dr,
 		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err));
 	ap68080_exec #(.PIPES(PIPES)) exec (.clk, .rst, .kill, .ag_v, .ag_x, .d1, .ra(ra_ex), .rd(rd_ex),
 		.ld_q, .ld_ex, .ld_wb, .st_ex_slot(ex_slot), .st_wb_slot(wb_slot), .ex_ea,
+		.ex_w, .ex_first, .ux, .ua, .ub, .u_fin, .u_dk, .u_tk, .u_res, .u_fl, .u_fm, .ex_taken, .ex_trap,
 		.ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt, .wb_res, .ccr, .ccr_load, .ccr_arch
 `ifndef SYNTHESIS
 		, .ccr_s0
 `endif
 		);
 	ap68080_commit #(.PIPES(PIPES)) wb (.clk, .rst, .ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt,
-		.ex_slow, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .target, .commit, .st_push, .ccr_load, .ccr_arch,
+		.ex_w, .ex_taken, .ex_trap, .cp_bs, .res, .trap, .ex_slow, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .target, .commit, .st_push, .ccr_load, .ccr_arch,
 		.rf_we, .rf_wa, .rf_wd
 `ifndef SYNTHESIS
-		, .ccr_s0, .ex_ea, .ex_size, .cp_pc, .cp_opw, .cp_fused, .cmt
+		, .ccr_s0, .ex_ea, .ex_size, .cp_pc(cp_pcs), .cp_opw, .cp_fused, .cp_last, .cmt
 `endif
 		);
-	ap68080_biu biu (.clk, .rst, .sup, .dw_v, .dw, .dw_data, .dw_rdy, .dr_v, .dr_fill, .dr,
+	generate if (PIPES == 1) begin : g_units
+		ap68080_units #(.FPU_ON(FPU_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !ex_slow && !kill), .x(ux), .rd(ex_rd),
+			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_v), .fin(u_fin), .fin_wait(u_wfin),
+			.u_res, .u_fl, .u_fm, .dk(u_dk), .tk(u_tk), .smode, .master, .cacr, .vbr, .halt(uhalt),
+			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done);
+	end
+	else begin : g_nounits                       // two slots: their uops go through the ALU, without a meaning
+		assign {u_fin, u_wfin, u_dk, u_tk, u_res, u_fl, u_fm, master, cacr, vbr, uhalt, inv_v, inv_all, inv_addr} = '0;
+		assign smode = 1'b1;
+	end endgenerate
+	ap68080_biu biu (.clk, .rst, .sup(smode), .dw_v, .dw, .dw_data, .dw_rdy, .dr_v, .dr_fill, .dr,
 		.if_v(fill_req), .if_addr(fill_addr), .if_cach(fill_cach), .dr_beat, .if_beat(fill_v), .if_last(fill_last), .if_keep(fill_keep), .rd_word, .rd_be,
 		.rd_data(fill_data), .dr_done, .rd_err,
 		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_size, .mem_addr, .mem_wdata, .mem_fc,

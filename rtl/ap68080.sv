@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// AP68080: the core (doc/INTERFACES.md section 1, doc/ARCHITECTURE.md).
+//
+//   fetch  F1-F4, D1     decode  D2     issue  D3 (microcode, micro-operations)     backend  RR to WB, units, bus unit
+//
+// Not here yet: exceptions, interrupts and trace (T017: the core stops with debug_halted), two issue slots, cache modes
+// and copyback (T020), 64-bit accesses (T030).
+`default_nettype none
+module ap68080
+	import ap68080_pkg::uop_t, ap68080_pkg::dslot_t, ap68080_pkg::drec_t, ap68080_pkg::bres_t, ap68080_pkg::brk_t;
+#(
+	parameter int PIPES    = ap68080_pkg::PIPES,
+	parameter bit FUSE     = ap68080_pkg::FUSE,
+	parameter bit X080     = ap68080_pkg::X080,
+	parameter bit FINT_HW  = ap68080_pkg::FINT_HW,
+	parameter int DC_KB    = ap68080_pkg::DC_KB,
+	parameter int IC_KB    = ap68080_pkg::IC_KB,
+	parameter int FPU_DIV  = ap68080_pkg::FPU_DIV,
+	parameter bit FPU      = ap68080_pkg::FPU,
+	parameter int BTC_N    = ap68080_pkg::BTC_N,
+	parameter int BTC_WAYS = ap68080_pkg::BTC_WAYS,
+	parameter int BHT_N    = ap68080_pkg::BHT_N,
+	parameter int RAS_N    = ap68080_pkg::RAS_N,
+	parameter int SB_N     = ap68080_pkg::SB_N,
+	parameter bit XC7      = ap68080_pkg::XC7
+)(
+	input  wire logic         clk, rst_n,
+	// memory port
+	output logic              mem_req, mem_write, mem_instr, mem_line, mem_cach,
+	output logic  [1:0]       mem_size,
+	output logic [31:0]       mem_addr, mem_wdata,
+	output logic  [2:0]       mem_fc,
+	input  wire logic         mem_ack, mem_burst, mem_berr,
+	input  wire logic [31:0]  mem_rdata,
+	// regions
+	input  wire logic         z2ram_ena, z3ram_ena0, z3ram_ena2, z3ram_rtg, ichip_ena,
+	input  wire logic  [4:0]  z3ram_base0,
+	input  wire logic [15:0]  z3ram_blk,
+	input  wire logic  [7:0]  z3ram_base2,
+	input  wire logic  [1:0]  slow_cfg,
+	// chipset writes
+	input  wire logic         snoop_stb,
+	input  wire logic [31:0]  snoop_addr,
+	input  wire logic  [2:0]  ipl_n,
+	output logic [31:0]       cacr_out, vbr_out,
+	output logic              nresetout, cache_maint,
+	output logic              debug_halted,
+	output logic [31:0]       debug_pc,
+	output logic [383:0]      debug_fe
+);
+`ifndef SYNTHESIS
+	initial if (PIPES != 1 || FUSE || FPU_DIV != 1 || XC7) $error("ap68080: not implemented yet");
+`endif
+
+	// reset: one register per part of the core, so that no net crosses the whole of it.  Not to be merged into one
+	logic rst_q;
+	(* keep = "true", preserve *) logic rst_f, rst_d, rst;     // fetch; decode and issue; the rest
+	always_ff @(posedge clk) begin
+		rst_q <= !rst_n;
+		rst_f <= rst_q; rst_d <= rst_q; rst <= rst_q;
+	end
+
+	//----------------------------------------------------------------------
+	// what may be cached
+	//----------------------------------------------------------------------
+	typedef struct packed { logic data, code; } cach_t;
+	function automatic cach_t region(input logic [31:16] a);
+		logic lo, fast, chip, slow, rom;
+		lo   = a[31:24] == 8'd0;
+		fast = (z3ram_ena0 && a[31:27] == z3ram_base0) || z3ram_blk[a[31:28]] || (z3ram_ena2 && a[31:24] == z3ram_base2) ||
+		       (z2ram_ena && lo && (a[23] ^ |a[22:21]));
+		chip = lo && a[23:21] == 3'd0 && ichip_ena;
+		slow = lo && ((a[23:20] == 4'hC && (a[19] ? slow_cfg[1] : slow_cfg != 2'd0)) || (a[23:19] == 5'b11010 && slow_cfg == 2'b11));
+		rom  = lo && (a[23:20] == 4'hF || a[23:19] == 5'b11100);
+		region.data = fast;
+		region.code = fast || chip || slow || rom;
+	endfunction
+	logic [31:0] dc_addr;
+	logic [31:4] fill_addr;
+	logic        dc_cach, fill_cach;
+	logic [31:0] cacr;
+	cach_t       dr, cr;
+	always_comb begin
+		dr = region(dc_addr[31:16]);
+		cr = region(fill_addr[31:16]);
+	end
+	always_ff @(posedge clk) dc_cach <= dr.data && cacr[31];
+	assign fill_cach = cr.code && cacr[15];
+
+	//----------------------------------------------------------------------
+	// instruction cache invalidation: chipset writes (16 may wait; one more, and the whole cache is emptied), CINV and CPUSH
+	//----------------------------------------------------------------------
+	logic        sn_v, sn_all, own_sn, iv_v, iv_all, iv_rdy, iv_done, in_rdy, in_done;
+	logic  [4:0] sn_w, sn_r;
+	logic [31:6] sn_addr, iv_addr;
+	wire logic   sn_full = (sn_w ^ sn_r) == 5'h10;
+	ap68080_lutram #(.AW(4), .DW(26)) snq (.clk, .we(snoop_stb && !sn_full), .wa(sn_w[3:0]), .wd(snoop_addr[31:6]),
+		.ra(sn_r[3:0]), .q(sn_addr));
+	assign sn_v    = sn_all || sn_w != sn_r;
+	assign iv_rdy  = in_rdy && !sn_v;
+	assign iv_done = in_done && !own_sn;
+	always_ff @(posedge clk) begin
+		if (snoop_stb && !sn_full) sn_w <= sn_w + 1'b1;
+		if (in_rdy) begin
+			own_sn <= sn_v;
+			sn_all <= 1'b0;
+			if (sn_all) sn_r <= sn_w;              // they go with the rest
+			else if (sn_v) sn_r <= sn_r + 1'b1;
+		end
+		if (snoop_stb && sn_full) sn_all <= 1'b1;
+		if (rst) begin sn_w <= '0; sn_r <= '0; sn_all <= 1'b0; end
+	end
+
+	//----------------------------------------------------------------------
+	// the pipeline
+	//----------------------------------------------------------------------
+	logic        d1_v, stall, dec_v, redir, r_v, u_v, u_rdy, u_room, smode, master;
+	dslot_t      d1 [PIPES];
+	brk_t        dec_kind;
+	logic [15:3] d1_nop;
+	logic [31:1] dec_last, dec_target, ras_top;
+	logic [31:0] target, tg;
+	bres_t       res;
+	drec_t       r;
+	uop_t        u;
+	logic        fill_req, fill_v, fill_last, fill_keep, inv_hit;
+	logic [31:0] fill_data;
+	ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB), .BTC_N(BTC_N), .BTC_WAYS(BTC_WAYS), .BHT_N(BHT_N), .RAS_N(RAS_N)) fetch (
+		.clk, .rst_n(!rst_f), .d1_v, .d1, .stall, .d1_nop, .ex_v(redir), .ex_pc(target[31:1]), .res,
+		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .fill_req, .fill_addr, .fill_v, .fill_data, .fill_last, .fill_keep,
+		.inv_v(sn_v || iv_v), .inv_all(sn_v ? sn_all : iv_all), .inv_addr(sn_v ? sn_addr : iv_addr),
+		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit);
+	ap68080_decode #(.X080(X080)) decode (.clk, .rst(rst_d), .flush(redir), .d1_v, .d1(d1[0]), .stall, .d1_nop, .smode,
+		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .r_v, .r, .tg);
+	ap68080_issue issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .tg, .stall, .smode, .master, .room(u_room), .u_v, .u);
+`ifndef SYNTHESIS
+	ap68080_pkg::commit_t [1:0] cmt;               // for the benches
+	logic trace;                                   // +cmt: every uop that commits
+	initial trace = $test$plusargs("cmt") != 0;
+	always_ff @(posedge clk) if (trace && cmt[0].valid)
+		$display("%8t CMT %08x %04x%s%s%s %02x", $time, cmt[0].pc, cmt[0].opw,
+		         cmt[0].reg_we ? $sformatf(" r%0d=%08x", cmt[0].rnum, cmt[0].val[31:0]) : "",
+		         cmt[0].upd_we ? $sformatf(" r%0d=%08x", cmt[0].upd_reg, cmt[0].upd_val) : "",
+		         cmt[0].store ? $sformatf(" [%08x]=%08x.%0d", cmt[0].st_addr, cmt[0].st_data[31:0], cmt[0].st_size) : "", cmt[0].sr[4:0]);
+	// +wrong_cost=<n>: the clocks a wrong prediction costs at best, from its commit to the next one, less the one it would be
+	int cost_want, cost, cost_min = 1000;
+	logic cost_on;
+	initial if (!$value$plusargs("wrong_cost=%d", cost_want)) cost_want = 0;
+	always_ff @(posedge clk) begin
+		cost <= redir ? 0 : cost + 1;
+		if (redir || cmt[0].valid) cost_on <= redir;
+		if (cost_on && cmt[0].valid && !redir && cost < cost_min) cost_min <= cost;
+	end
+	final if (cost_want != 0 && cost_min != cost_want) $display("FAIL: a wrong prediction costs %0d clocks, expected %0d", cost_min, cost_want);
+	always_ff @(posedge clk) if (!rst && u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end
+`endif
+	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .FPU_ON(FPU)) backend (.clk, .rst,
+		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .redir, .target, .res, .dc_addr, .dc_cach,
+		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
+		.fill_req, .fill_cach, .fill_addr, .fill_v, .fill_last, .fill_keep, .fill_data,
+		.smode, .master, .cacr, .vbr(vbr_out), .inv_v(iv_v), .inv_all(iv_all), .inv_addr(iv_addr), .inv_rdy(iv_rdy), .inv_done(iv_done),
+		.halted(debug_halted), .cp_pc(debug_pc),
+		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_size, .mem_addr, .mem_wdata, .mem_fc,
+		.mem_ack, .mem_burst, .mem_berr, .mem_rdata
+`ifndef SYNTHESIS
+		, .cmt
+`endif
+		);
+	assign cacr_out    = cacr;
+	assign nresetout   = 1'b1;                     // RESET: T017
+	assign cache_maint = iv_v;
+	assign debug_fe    = '0;
+endmodule
+`default_nettype wire

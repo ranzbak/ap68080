@@ -37,7 +37,7 @@ What you lose against today's core: the MMU (Enforcer, MuForce, virtual memory),
 |---|---|---|---|
 | 128 KB data cache | 64 KB, 64-byte lines; 128 KB is a build parameter | changed (D2) | 128 KB fits with 2.5 block RAM tiles left in the whole design. It removes under 3 % of the misses of 64 KB (M, `study/README.md` E2c). The 64-byte line is what matters: 3.5 times fewer misses. |
 | 32 KB instruction cache | 32 KB, 64-byte lines, lengths predecoded | as asked | |
-| Pipeline as long as needed | 14 stages | as asked | `ARCHITECTURE.md` section 2 |
+| Pipeline as long as needed | 17 stages | as asked | `ARCHITECTURE.md` section 2 |
 | Full AMMX | all documented 64-bit AMMX | as asked | `ISA.md` section 2 |
 | 128-bit AMMX (part of "full") | not built | dropped | section 4, row N4 |
 | No MMU | none; behaves as a 68EC040 | as asked | `ISA.md` section 4. Decision D3. |

@@ -5,6 +5,7 @@ fetch_fit PIPES=2
 mem_port_model
 ap68080_backend PIPES=1
 ap68080_backend PIPES=2
-ap68080_backend_top PIPES=1
+ap68080 PIPES=1
+full PIPES=1
 ap68080_fpu
 fpu53_sh

@@ -88,7 +88,8 @@ module tb_backend
 	logic [31:0] mem_addr, mem_wdata, mem_rdata;
 	logic [2:0] mem_fc;
 	commit_t [1:0] cmt;
-	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB)) dut (.dc_cach(cach), .sup(1'b1), .*);
+	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB)) dut (.dc_cach(cach), .in_room(), .res(), .smode(), .master(), .cacr(), .vbr(),
+		.inv_v(), .inv_all(), .inv_addr(), .inv_rdy(1'b1), .inv_done(1'b1), .halted(), .cp_pc(), .*);
 	always_ff @(posedge clk) cach <= !dc_addr[AW-1];
 
 	logic snoop_stb, xfer_v, xfer_rd, ev, ev_rd, ev_err;

@@ -94,9 +94,48 @@ package ap68080_pkg;
 		         !d.imm ? {1'b0, d.l0} : d.fpg ? pd_fpimm(c) : d.amw ? 3'd1 : 3'd4;
 	endfunction
 
+	// What the fetch unit is told about a branch when it has been resolved (bres_t) and does not change on the way
+	typedef struct packed {
+		logic        v;            // the fetch unit knows this kind of instruction as a branch (pd_t.br)
+		brk_t        kind;
+		logic        pred;         // the front end continued at target
+		logic        known;        // from pred_t
+		logic  [1:0] way;
+		logic        wrong;        // fetch had another target; D2 corrected it
+		logic [31:1] last;         // address of the last word
+		logic [31:1] target;       // the one the front end continued at
+	} bside_t;
+
+	// D2 to D3: an instruction, its address fields worked out
+	typedef struct packed {
+		logic [31:0] pc, npc;
+		logic  [3:0] ilen;
+		logic [15:0] opw, ext1, ext2;
+		logic  [9:0] rt;           // first micro-instruction
+		logic  [6:0] eop;
+		logic  [3:0] econd;
+		logic  [4:0] ccr;
+		logic  [1:0] sz;
+		logic  [7:0] exc;          // exception vector, 0: none
+		logic [31:0] imm;
+		ap68040_pkg::ea_t ea0, ea1;
+		logic        mi;           // one of them goes through memory
+		logic        br_v, pred, known, wrong;
+		brk_t        kind;
+		logic  [1:0] way;
+	} drec_t;
+
+	// Units beside the ALU (ap68080_units.sv).  Their uops stay in EX until the result is there; n is the number of
+	// clocks, N_WAIT if it is not known at issue: then RR waits for the unit.
+	typedef enum logic [2:0] {U_NONE, U_SH, U_MD, U_FP, U_AM, U_CT} unit_t;
+	localparam logic [2:0] N_WAIT = 3'd7;
+
 	// One micro-operation (D3 to WB, doc/INTERFACES.md section 2).  u: the AP68040's fields and their meaning.
 	typedef struct packed {
 		ap68040_pkg::uop_t u;
+		unit_t       un;
+		logic  [2:0] n;
+		bside_t      bs;
 		logic        rb_hi;      // operand B also reads the wide file
 		logic  [2:0] fuse_kind;  // 0: not a fused pair
 		logic        slot;       // the slot it was issued in
@@ -123,8 +162,37 @@ package ap68080_pkg;
 		logic  [4:0] d_reg;
 		logic  [2:0] br;
 		logic        pred;
-		logic [31:0] alt;        // where a wrong prediction of a Bcc continues; else the predicted target
+		logic [31:0] alt;        // where a wrong prediction of a Bcc continues; else the predicted target; FPU, AMMX: {ext1, opw}
+		unit_t       un;
+		logic  [2:0] n;
 	} ex_t;
+
+	// ... and what of it is left in EX
+	typedef struct packed {
+		logic  [6:0] op;
+		logic  [1:0] sz;
+		logic  [3:0] cond;
+		logic  [4:0] ccr_we;
+		logic  [7:0] imm, imm_b;
+		logic        d_v;
+		logic  [4:0] d_reg;
+		logic  [2:0] br;
+		logic        pred;
+		logic [31:0] alt;
+		unit_t       un;
+		logic  [2:0] n;
+	} ee_t;
+
+	// A uop at a unit: from the clock after its first one in EX until the unit has finished
+	typedef struct packed {
+		unit_t       un;
+		logic  [6:0] op;
+		logic  [1:0] sz;
+		logic  [3:0] cond;
+		logic  [7:0] imm, imm_b;
+		logic [31:0] w;          // {ext1, opw}
+		logic        ea_we;      // an FPU operand's first load
+	} ux_t;
 
 	// AG to DC1, one per group: address, access and address-register update
 	typedef struct packed {
@@ -158,6 +226,7 @@ package ap68080_pkg;
 		logic [31:0] pc;
 		logic [15:0] opw;
 		logic        fused;
+		logic        last;       // the last micro-operation of its instruction
 		logic        reg_we;
 		logic  [5:0] rnum;
 		logic [63:0] val;

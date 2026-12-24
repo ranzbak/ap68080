@@ -43,14 +43,17 @@ Load data (32 bits; T032 widens it to 64) and results are plain registers in `ap
 Stall and flush wires: `stall_d3`, `flush_f2`, `flush_d2`, each driven by a register (`ARCHITECTURE.md` section 3).
 
 D3 to the back end (`ap68080_backend.sv`): `in_v[slot]`, `in_uop[slot]`, taken at the clock edge where `in_rdy` (a register)
-is high; slot 0 is always filled first. `redir` with `target`, both registers: the front end continues at `target`; uops
+is high; slot 0 is always filled first. `in_room` says that the uops of the next two clocks will fit too. `redir` with `target`, both registers: the front end continues at `target`; uops
 offered in the clock of `redir` are dropped, so from the next clock on only the right path may be offered.
+`res` (`bres_t`) reports every branch as it commits; a uop brings what it needs for that in `bs` (`bside_t`), which waits beside
+the window. `inv_v`, `inv_all`, `inv_addr` ask for an invalidation (CINV, CPUSH). `halted`: an exception the core cannot take yet.
 `dc_addr` is the data address in DC1; the region logic answers one clock later with `dc_cach`.
 
 ### Fetch unit: rules of its ports (`ap68080_fetch`)
 
 - **D1 to D2.** `d1_v`, `d1[]` are registers; D2 takes them in every clock in which `stall` (a register of D3) is 0
-  and neither `ex_v` nor `dec_v` is 1. With two pipes slot 1 is the next instruction in program order; it is never
+  and neither `ex_v` nor `dec_v` is 1. `d1_nop` is what `d1[0].opw[15:3]` will be after a clock without `stall`: the address
+  of D2's operation word table, so that the table's word comes with `d1`. With two pipes slot 1 is the next instruction in program order; it is never
   behind a taken branch, has at most 4 words, and the pair at most 9.
 - **Long instructions.** A slot holds 5 words. A longer instruction (up to 11: full-format index extensions, FPU
   immediates) comes in parts, alone in slot 0: every part but the last has `more`, every part but the first `cont`; a
@@ -62,7 +65,7 @@ offered in the clock of `redir` are dropped, so from the next clock on only the 
   elsewhere is removed inside the unit. The target must still be checked in EX.
 - **EX to fetch.** `res` reports each branch of the right path once, in program order, with `known` and `way` as
   delivered; `last` is the address of its last word. `ex_v` with `ex_pc` (a register) redirects; if a branch causes it,
-  `res` comes in the same clock. A redirect reaches D1's output 6 clocks later. A fused or killed branch must not be reported
+  `res` comes in the same clock. A redirect reaches D1's output 5 clocks later. A fused or killed branch must not be reported
   twice.
 - **D2 to fetch.** `dec_v` for a branch that is always taken, has a target D2 can compute, and came without `pred.taken`:
   `dec_kind`, `dec_last`, `dec_target`. A return goes to `ras_top` (valid in the clock of `dec_v`), which D2 keeps as the
@@ -77,7 +80,7 @@ offered in the clock of `redir` are dropped, so from the next clock on only the 
 
 ## 3. Commit port (bench only)
 
-`cmt[1:0]`, one `commit_t` (`ap68080_pkg.sv`) per slot: `valid`, `pc`, `opw`, `fused`, `reg_we`, `rnum`, `val[63:0]`, `sr`,
+`cmt[1:0]`, one `commit_t` (`ap68080_pkg.sv`) per slot: `valid`, `pc`, `opw`, `fused`, `last`, `reg_we`, `rnum`, `val[63:0]`, `sr`,
 `store` with `st_addr`, `st_size` and `st_data`, `exc` with `vec`, and `upd_we`, `upd_reg`, `upd_val`: a uop with (An)+ or
 -(An) changes a second register. Register numbers have 6 bits; bit 5 is the wide file. `val` is the whole register.
 The reference model compares against exactly these (`VERIFICATION.md` section 3). The port is under
@@ -90,18 +93,25 @@ connects it in the tap:
 |---|---|---|
 | `sr` | the SR after this uop; only the instruction's last commit counts | CCR only (T012); all 16 bits: T017, then `SR_MASK = 16'hFFFF` |
 | `exc`, `vec` | an exception was processed in this instruction: its commits are the instruction's own, then those of the exception routine, all with the instruction's `pc` and one `last`. An interrupt: one instruction of its own, `pc` = the stacked PC, `vec` 25 to 31. A trace: the same with `vec` 9. A double bus fault: `vec` 2, then the core halts | not driven: T017 |
-| `last` | this commit ends its instruction | proposed: `u.last` of the uop; without it an instruction that jumps to itself is guessed |
+| `last` | this commit ends its instruction | `u.last` of the uop (T012) |
 | `fpw_v`, `fpw_reg`, `fpw_val[79:0]` | an FP register write (extended format, the low 11 mantissa bits 0) in the commits of its instruction | proposed for T018; without it FP registers are compared only when a program stores them |
 | `fused` | two instructions in one commit | the harness does not know it yet: with `FUSE=1` it must step the model twice and compare once |
 | reset routine | commits with `pc` 0 before the first instruction | as T012 does |
 
 ## 4. Units with a start/done hand-over
 
+All of them sit in `ap68080_units.sv`; towards EX there is one hand-over. `go` in the uop's first clock in EX (T), with its
+operands `a`, `b`, load data and address: the uop will commit. `fin` in its last clock but one, with `dk` (no register write)
+and `tk` (branch taken); `u_res`, `u_fl` and `u_fm` (which flags come from the unit) are registers, valid in the clock
+after. A uop carries its unit `un` and the number of clocks `n`: `fin` comes in T + `n` - 1. `n` = `N_WAIT` if the length is not
+known, if the uop may leave its register alone, or if it stores: then RR waits for `fin_wait`. `n` = 0: the uop only writes
+the unit's state and does not wait.
+
 | Unit | Start | Done | Clocks |
 |---|---|---|---|
-| `ap68040_muldiv` | `md_start`, operands | `md_done`, result, flags | multiply 3; divide up to 38 |
-| `ap68040_alu_slow` (bit fields, BCD, PACK/UNPK) | with the uop | 1 extra | 2 to 3 |
+| `ap68040_muldiv` | `start`, operands | `done`, result | multiply 4 with `MPIPE` = 1 (a register inside the multiplier); divide up to 38 |
+| `ap68080_slow` (shifts, BCD, PACK/UNPK) | `go` with operation, size and count in the clock before the registered operands | next clock; ROXL, ROXR 1 more | 1 to 2 |
 | FPU (`ap68080_fpu`) through `ap68040_fpif` | `fp_start` (on a clock where the FPU enable is high, if `FPU_DIV` = 2) | `fp_done` | FADD/FSUB/FMUL 5 to 6 for a dependent one, one accepted per clock; FDIV 67, FSQRT 66; others: T026 |
-| `ap68080_ammx` | with the uop | same clock, or `am_done` | 1 or 2 |
+| `ap68080_ammx` | `ex_v` with the uop, registered operands (T+1) | `res` in T+3 | 3, one accepted per clock |
 | `ap68080_biu`, instruction line | `fill_req` (level), `fill_addr[31:4]`, `fill_cach` | `fill_v` with `fill_data` per long word: the 16 bytes at `fill_addr` first, then on, round the line; `fill_last` with the 16th, or the 4th without `fill_cach`; `fill_keep`: the line may be kept | by the memory |
 | `ap68080_biu`, data | `dw_v` (store, taken when `dw_rdy`), `dr_v` (level until `dr_done`) | `dr_beat`, `dr_done` | by the memory |

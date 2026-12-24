@@ -40,9 +40,9 @@ module lock_tap;
 				lock_bus(tb_ap68080.ev_addr, tb_ap68080.ev_data, tb_ap68080.ev_rd, tb_ap68080.ev_err);
 			for (int i = 0; i < 2; i++)
 				if (tb_ap68080.dut.cmt[i].valid && ok) begin
-					// last_v/last and fp_*: 0 until the port has them (doc/INTERFACES.md section 3)
+					// fp_*: 0 until the port has them (doc/INTERFACES.md section 3)
 					ok = lock_commit(tb_ap68080.dut.cmt[i].pc, 32'(tb_ap68080.dut.cmt[i].opw), 32'(tb_ap68080.dut.cmt[i].sr),
-						1'b0, 1'b0,
+						1'b1, tb_ap68080.dut.cmt[i].last,
 						tb_ap68080.dut.cmt[i].reg_we, 32'(tb_ap68080.dut.cmt[i].rnum), tb_ap68080.dut.cmt[i].val,
 						tb_ap68080.dut.cmt[i].upd_we, 32'(tb_ap68080.dut.cmt[i].upd_reg), tb_ap68080.dut.cmt[i].upd_val,
 						tb_ap68080.dut.cmt[i].store, tb_ap68080.dut.cmt[i].st_addr, 32'(tb_ap68080.dut.cmt[i].st_size),
