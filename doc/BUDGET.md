@@ -6,12 +6,14 @@ Marks: (M) measured, (P) published, (E) estimated with the range given.
 
 XC7A100T-2: 63,400 LUTs (of which at most 19,000 as distributed RAM), 15,850 slices, 135 block RAM tiles, 240 DSP.
 
-| | Today's image `qs1` (M, `~/build_vm/qs1/util_hier.rpt`) | Of that the CPU | Rest of the design |
-|---|---:|---:|---:|
-| LUTs | 53,317 (84.1 %) | 34,600 | 18,700 |
-| Slices | 97.4 % | | |
-| Block RAM tiles | 103 | 34.5 | 68.5 |
-| DSP | 69 | 20 | 49 |
+| | Today's image `qs1` (M, `~/build_vm/qs1/util_hier.rpt`) | Of that the CPU | Rest of the design | Image with the skeleton core (M, T025) | Of that the CPU |
+|---|---:|---:|---:|---:|---:|
+| LUTs | 53,317 (84.1 %) | 34,600 | 18,700 | 37,054 (58.4 %) | 18,328 |
+| Slices | 97.4 % | | | 13,406 (84.6 %) | |
+| Block RAM tiles | 103 | 34.5 | 68.5 | 113.5 (84.1 %) | 45 |
+| DSP | 69 | 20 | 49 | 62 | 17 |
+
+The skeleton lacks about 7,100 LUTs (task T012 lists them), so its image is emptier than the final one.
 
 Slices are the hard limit. An image with 56,349 LUTs used 99.7 % of the slices and still routed (M, project note
 `lutsave-branch`); nothing larger has been built. **Budget for the CPU: 37,000 LUTs at most, 66 block RAM
@@ -66,6 +68,18 @@ built, whose 56,349 LUTs filled 99.7 % of the slices. The clock rules it out bef
 128 KB fits, with nothing left for anything else in the design. It removes under 3 % of the data misses of the
 64 KB cache on the traces (M, `study/results/cache.txt`). Default 64 KB; decision D2 in `FEASIBILITY.md`.
 
+In the image (M, T025) the CPU has 45 tiles and the rest 68.5: 113.5 of 135, 21.5 free.
+
+| Then | CPU | Image | Free of 135 |
+|---|---:|---:|---:|
+| Skeleton as built, 64 KB D-cache | 45 | 113.5 | 21.5 |
+| The whole budget above, 64 KB | 47.5 | 116 | 19 |
+| Skeleton with 128 KB (T047, +16) | 61 | 129.5 | 5.5 |
+| The whole budget above, 128 KB | 63.5 | 132 | 3 |
+
+So 128 KB fits by count and leaves 3 to 5.5 tiles, too few for an ILA with wide probes (T041) or a chipset extension; whether it
+places in time at 96 to 98 % block RAM is not measured. No other task file names a need for block RAM (two pipes: not checked).
+
 DSP: 20 today (multiplier, FPU); AMMX multiplies add 8 to 16. 240 available. Not a limit.
 
 ## 4. Timing
@@ -92,6 +106,7 @@ in the image (M, AP68040 `doc/XILINX.md`). The image costs 11 to 13 % of the per
 | **Skeleton core, one pipe** (T012 final, 18,336 LUTs) | +0.59 ns; fitted for 7.315 ns it reaches 7.39 ns (**+1.43 ns**; the gate asks +1.0) |
 | **... in a full device**, 13 filler blocks (42,276 LUTs) | +0.41 ns; fitted for 7.815 ns it reaches 7.80 ns (**+1.01 ns**; the gate asks +0.5) |
 | **... in a dense device**, 19 filler blocks (56,779 LUTs, 90 %) | +0.42 ns; fitted for 7.815 ns it reaches 7.83 ns (**+0.99 ns**) |
+| **Skeleton in the real image** (T025, 37,054 LUTs, 84.6 % slices) | **+0.18 ns** at the real constraint of 8.815 ns, not a reach figure; worst path in `decode` |
 | Instruction window with three decoders (E6) | -1.85 ns |
 | Fetch unit, one pipe (T010) | +1.39 ns; fitted for 7.315 ns it reaches 6.52 ns (+2.29 ns) |
 | Fetch unit, two pipes (T010) | +0.20 ns; at a constraint of 7.315 ns -0.40, so it reaches 7.72 ns (+1.10 ns) |

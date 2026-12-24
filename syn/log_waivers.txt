@@ -57,3 +57,14 @@ Synth 8-6014\] .* m_reg\[uw\]\[(agb|ccr|ccr_inst|cond|cond_inst|d|dynk|jc|jt|loc
 # bit; the top bit of a partial product.
 Synth 8-3333\] propagating constant 0 across .*\((issue/)?\\(ar_reg\[ea1m\]\[1\]|cacr_reg\[30\]|m_reg\[mv_(add|off)\]\[0\]|fp[cs]r_reg\[31\]|pcap_v_reg\[[37]\]|sh_src_reg\[79\]|dr_reg\[0\]|ps2_reg\[88\]) \)
 Synth 8-3333\] propagating constant 1 across .*\(\\pcap_v_reg\[5\] \)
+
+# T025, by name: a new name still fails.
+# Variables of one clock's calculation in the AMMX unit: written before they are read, so no register is wanted.
+Synth 8-6014\] .* element (ex|mm|sum)_reg was removed.*/ap68080_ammx\.sv
+# The superproject's TG68K.vhd around the core, ap080 = 1: the Ethernet ports it marks as unused; the regions of the pipelined AP68040;
+# the phase marker of a slower CPU clock and the AP68040's table walk.
+Synth 8-7129\] Port (eth_en|ethready|frometh\[[0-9]+\]) in module TG68K is
+Synth 8-6014\] .* element (cz3_(base|ena)1|g_ap040\.(cpu_(ph2|tgl|tgl_d)|ph_sr|wk_(ack|berr|data)))_reg was removed.*/TG68K\.vhd
+# The snoop input is tied off until T022, which deletes these two lines.
+Synth 8-7129\] Port snoop_(stb|addr\[[0-9]+\]) in module TG68K is
+Synth 8-6014\] .* element g_ap040\.snp_(stb|addr)_held_reg was removed.*/TG68K\.vhd
