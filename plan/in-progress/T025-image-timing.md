@@ -72,24 +72,62 @@ WNS between -0.3 and 0: one retry with the three worst CPU paths fixed in RTL. W
 - 2026-12-24: `tools/vivado/test/hostcpu_mock_test.tcl` (the build script without Vivado): 12 new checks for the mode pass; the
   same 11 of the other 494 fail as before the change (it compares with an old revision of the script).
 
+- 2026-12-24: the build on the VM ended with exit 0 and passes the gate; reports read, waivers added by name (a changed name still
+  fails), `doc/BUDGET.md` sections 1, 3 and 4 have the measured image.
+
 ## Result
 
-**Waiting for the build on the VM.** Test commands so far:
+**Gate passed (2026-12-24).** The image routes, no clock fails: WNS +0.154 ns (`clk_148`, HDMI, not the core), `clk_114`
+**+0.182 ns** (in the core), hold +0.040 ns, pulse width +0.122 ns. The +0.18 ns is the slack at the real constraint of
+8.815 ns; Vivado stops when a path meets it, so this is no figure for how fast the core can go. **The core is still
+incomplete** (no exceptions, cache modes, 64-bit accesses, snoop: about 7,100 LUTs) and the image cannot boot. It shows that
+the clock holds in the real design with this much logic, not that the final core will.
+
+| | Image | Core (`ap68080_minimig`) | Limit |
+|---|---:|---:|---|
+| LUTs | 37,054 (58.4 %) | 18,328 | 56,349 / 37,000 |
+| Slices | 13,406 (84.6 %) | | |
+| Registers | 32,025 | 10,568 | |
+| Block RAM tiles | 113.5 (84.1 %) | 45 | 135 / 66 |
+| DSP | 62 | 17 | |
+
+The core's ten worst paths are all the same one, `decode/q_t` (operation word table) to the address of `decode/r_a` (attribute
+ROM): 0.182, 0.201, 0.217, 0.279, 0.281, 0.331, 0.376, 0.377, 0.464, 0.466 ns; 7 levels, 5.06 of 7.92 ns is routing, 2.1 ns the
+block RAM's output. Alone (T012) this path had +0.86 ns. The worst by module, in `clk_114`:
+
+| From, to | Slack (ns) | Levels |
+|---|---:|---:|
+| `decode` to `decode` | 0.182 | 7 |
+| FPU to FPU | 0.647 | 25 with the carry cells |
+| `units` to `units` | 0.683 | 12 |
+| `issue` to `issue` | 0.689 | 9 |
+| `decode` to `issue` | 0.885 | 11 |
+| `issue` to `agen` | 0.899 | 10 |
+| `exec` to `exec` | 0.934 | 0 |
+| `fetch` to `decode` | 1.014 | 2 |
+| `agen` to `dcache` | 1.046 | 6 |
+| `fetch` to `fetch` | 1.067 | 10 |
+
+Outside the core the worst in `clk_114` are the SDRAM's data pins, +0.231 ns. No other clock has a path of the core
+but `dll_28`: `vbr_reg` to the cartridge's NMI vector, +4.97 ns.
+
+Test commands (B = `build/t025` of the superproject worktree; superproject commit 843ab304, core b996c4d):
 
 ```
 syn/test/check_util_test.py                          PASS check_util: 17 reports
 superproject: JOBS=2 sim/ap080_port/run.sh           === AP080 PORT BENCH OK
-```
-
-Superproject commit: 843ab304 (`openaars-080-114MHz`). The build, by the main session, with a VM that has Vivado:
-`tools/cloud/hzsim.sh run <worktree MinimigAGA_TC64-080> . -- bash tools/vivado/image_080.sh`, then here
-
-```
-B=<worktree MinimigAGA_TC64-080>/build/t025
+tools/cloud/hzsim.sh run <worktree MinimigAGA_TC64-080> . -- bash tools/vivado/image_080.sh       exit 0
 grep -E 'ap680[48]0|AP68080|TG68K' $B/build.log > $B/cpu.log     # the chipset's old messages are not this task's
-syn/check_log.sh $B/cpu.log
-syn/check_util.py $B/util_hier.rpt syn/budget.json
+syn/check_log.sh $B/cpu.log                          LOG CLEAN, with this task's waivers
+syn/check_util.py $B/util_hier.rpt syn/budget.json   UTIL OK, every cache RAM and ROM as built
 ```
+
+Messages: 65 were left for the CPU before the waivers, all harmless: tied-off inputs of `TG68K.vhd` (snoop, Ethernet), its phase
+marker, snoop holder and table walk removed, three variables in `ap68080_ammx.sv`. `Synth 8-3848` (no driver): 12 nets, all in
+old modules, none in the core or the wrapper. DRC and CDC: the same kinds as `qs1`, no new crossing, nothing of `tg68k` in
+the crossings to the DDR3 clock. New and harmless: `clocks.xdc:24` finds no `clk_38` (nothing uses it) and `sd_card.xdc:79` then
+does without it, leaving its rule on the other two clocks; the two lines of `area_blocks.xdc` foretold below. `paths.txt` is
+complete: it lists 400 paths per clock group, `**async_default**` first (`grep ' clk_114 '`).
 
 ### What is in the image
 
@@ -102,13 +140,15 @@ writes and the blitter window's posting, the page filter and the invalidations i
 MMU, the global buffer of `clk_38` and that clock domain, the phase marker (`cpu_tgl`, `ph_sr`), the snoop holder (nothing
 reads it), the table walk port and the master mux (constants).
 
-The design is less full than the final one will be: about 37,500 LUTs expected (53,317 - 35,858 + 18,336 + about 1,600 for
-the router), against 45,500 in `doc/BUDGET.md`. A pass here does not prove the margin at that size.
+The design is less full than the final one will be: 37,054 LUTs against 45,500 in `doc/BUDGET.md`. This pass does not prove
+the margin at that size.
 
 ### Timing exceptions and the CPU
 
 Numbers: position in `~/build_vm/qs1/exceptions.rpt`. CPU registers are in `clk_114` now, so every exception by clock on
-`clk_114` was read again. `build/t025/cpu_exceptions.txt` counts the core's paths by clocks, requirement and exception.
+`clk_114` was read again. **Proved on the routed netlist** (`build/t025/cpu_exceptions.txt`): all paths from the core (35,646 end
+points in `clk_114`, 22 in `dll_28`) and to it (34,289) have one period of 8.815 ns and no exception; none is untimed, and none
+goes to or comes from any other clock.
 
 | Exception | Touches the CPU | Verdict |
 |---|---|---|
@@ -117,11 +157,12 @@ Numbers: position in `~/build_vm/qs1/exceptions.rpt`. CPU registers are in `clk_
 | 53 to 56 `tg68k/addr*` to SDRAM, chipset, DDR3 cells and `dll_28`, 2 cycles | the register of the 7 MHz state machine in `TG68K.vhd`, not the core | still true: loaded only on `ena7WRreg`, whatever the CPU clock; the bench checks that. Pattern narrowed to `addr_reg*` so that no cell of the core can match |
 | 10, 11 `dll_28` to `sdram/*`, 2 cycles | no, starts in `dll_28` | unchanged; the CPU's requests start in `clk_114` and have one period |
 | 12, 13 `clk7_en`, `nresetLoc` to `clk_114`, 1 cycle | the CPU's reset | true, it relaxes nothing |
-| 14, 15 `clk_114` to and from `clk_148`, max delay without skew | **could hide a CPU path** that did not exist for `clk_38` | no such path is expected; the report must show none |
+| 14, 15 `clk_114` to and from `clk_148`, max delay without skew | **could hide a CPU path** that did not exist for `clk_38` | no such path in the netlist |
 | 38, 39 `clk_114` to and from `spi_sck`, 17.63 ns | could hide one | the same |
 | 65, 66, 69, 70 SD card pins, 3 cycles | could hide a path from the core to a pin | the same |
 | 45, 46 SDRAM input register to `clk_114` (`sdram.xdc`), 2 cycles | the controller's data register, not the core | unchanged; the core reads `x_rdata_r`, one period |
 | 61, 72, 8, clock groups of the DDR3 controller, false paths of pins | no | unchanged |
 | `area_blocks.xdc`, area strategy for the old FPU and AMMX | names cells that are not there | no effect, one critical warning in the log; the new units are synthesised for speed |
 
-Not an exception but new: signals from `dll_28` into the CPU (configuration, `IPL`) have one 8.815 ns period as before.
+In the rest of `tg68k` only paths from `addr_reg` have two cycles (104 end points in `clk_114`, 5,913 in `dll_28`). Signals from
+`dll_28` into the wrapper (configuration, `IPL`) have one 8.815 ns period as before; worst +0.775 ns.
