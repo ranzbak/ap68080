@@ -53,6 +53,6 @@ The reference model compares against exactly these (`VERIFICATION.md` section 3)
 |---|---|---|---|
 | `ap68040_muldiv` | `md_start`, operands | `md_done`, result, flags | multiply 3; divide up to 38 |
 | `ap68040_alu_slow` (bit fields, BCD, PACK/UNPK) | with the uop | 1 extra | 2 to 3 |
-| FPU (`ap68080_fpu`) through `ap68040_fpif` | `fp_start` (on a clock where the FPU enable is high, if `FPU_DIV` = 2) | `fp_done` | FADD/FSUB/FCMP/FMUL at most 6, one accepted per clock; FDIV/FSQRT about 56 |
+| FPU (`ap68080_fpu`) through `ap68040_fpif` | `fp_start` (on a clock where the FPU enable is high, if `FPU_DIV` = 2) | `fp_done` | FADD/FSUB/FMUL 5 to 6 for a dependent one, one accepted per clock; FDIV 67, FSQRT 66; others: T026 |
 | `ap68080_ammx` | with the uop | same clock, or `am_done` | 1 or 2 |
 | `ap68080_biu` | `fill_req`, `fill_addr`, `fill_ic` | `fill_beat`, `fill_done` | by the memory |

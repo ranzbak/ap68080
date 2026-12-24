@@ -10,7 +10,7 @@ than today's can.**
 
 - **Three pipes and "6 instructions per clock": no.** The instruction window for three decoders misses 8.815 ns
   by 1.85 ns standing alone on an empty device (M). The register file for three pipes is 7,226 LUTs alone (M);
-  the image would need about 61,400 of 63,400 LUTs (E). And it would gain 0 to 3 % (M on the model). The real
+  the image would need about 57,500 of 63,400 LUTs (E), more than the largest ever built. And it would gain 0 to 3 % (M on the model). The real
   68080 does not have it either: its released cores have two pipes.
 - **114 MHz: possible for one pipe, not shown; doubtful for two.** A trial of the critical loops joined together
   closes at 8.815 ns with +0.6 to +0.95 ns for one pipe and +0.15 to +0.5 ns for two (M). The real image is
@@ -22,8 +22,8 @@ than today's can.**
   whole test set come from the AP68040. The exceptions are listed one by one in `ISA.md` section 6.
 - **Full AMMX: yes for the 64-bit AMMX**, every documented instruction (`ISA.md` section 2). The 128-bit AMMX is
   not in any released 68080 and is not documented well enough to build.
-- **Size:** one pipe is about 3,900 LUTs smaller than today's CPU, two pipes about 800 larger (E, +-3,000).
-  Two pipes put the image (54,100 LUTs) close to the largest one ever built (56,349, 99.7 % of the slices).
+- **Size:** one pipe is about 7,800 LUTs smaller than today's CPU, two pipes about 3,100 smaller (E, +-3,000).
+  Two pipes put the image at about 50,200 LUTs, below today's 53,317; the largest ever built had 56,349 (99.7 % of the slices).
 - **Speed to expect** (model, +-10 %; against today's shipping core): one pipe at 113.44 MHz about 1.7x on
   Dhrystone and more on code that misses the caches today (MP3 decoding 2.4 to 2.8x with the larger caches);
   two pipes about 1.95x on Dhrystone. Floating point: about 1.8x on Whetstone with
@@ -53,7 +53,7 @@ What you lose against today's core: the MMU (Enforcer, MuForce, virtual memory),
 | Up to 6 instructions per clock | up to 4 (two pipes, each a fused pair); 2 with one pipe | changed | six never occurred in 2.7 million traced instructions even when allowed (M) |
 | 64-bit data registers | D0-D7 64 bits, E0-E23, B0-B7 | as asked | |
 | 64-bit instruction bus | the memory port stays as today (32 bits, 16-byte bursts); a 64-byte burst is measured later | later | a superproject change (task T045); the caches hide most of it |
-| Not much bigger than today | -3,900 LUTs (one pipe) to +800 (two) | as asked | `BUDGET.md` section 2 |
+| Not much bigger than today | -7,800 LUTs (one pipe) to -3,100 (two) | as asked | `BUDGET.md` section 2 |
 | 114 MHz | designed for it; the clock is fixed by a measurement | open (D1) | section 1 |
 | Start from the 68080's open-source ancestor | not possible; start from the AP68040's units and tests | changed | The 68080 is closed source and descends from the Natami project's own core, not from TG68. Only the first Vampire board used TG68 (P, sources in `ORIGIN.md`). |
 | Use our tests and experience | the whole AP68040 bench, the corpus, the trap list | as asked | `VERIFICATION.md`, `TRAPS.md` |
@@ -103,8 +103,8 @@ Kinds of reason: **fit** (physically does not fit), **clock** (misses the clock)
 
 | # | Feature | Who notices | Why not here (kind, evidence) | Did Apollo ship it, and how | What it would take |
 |---|---|---|---|---|---|
-| N1 | Third pipe, 6 instructions per clock | nobody: speed only, 0 to 3 % | **Not possible: clock and fit.** Window -1.85 ns (M, E6); register file 7,226 LUTs (M, E4); image about 61,400 of 63,400 LUTs (E). | **Not shipped.** Released cores have two pipes (documented). | A device twice the size and faster (Kintex-7 class). Wont-fix W301. |
-| N2 | Two pipes at the full 113.44 MHz | speed only: +1.5 to +14 % over one pipe | **Clock, not shown.** Trial margin +0.15 to +0.5 ns, the image costs about 1 ns (M, E10, E11). Fit is at the edge. | Shipped, at 99.3 MHz, not 113 (documented). At 85 MHz our two-pipe trial has +1.1 to +2.1 ns (M); 94.5 and 99 MHz were not fitted. How they reach 99 MHz with two pipes: no MMU, a 64-bit FPU, no trace logic (documented); a pipeline written for this from the start and tuned over more than ten years on one FPGA family; a chipset written by the same team around the CPU (inferred). | Tasks T060 to T062 try it. Fallback: one pipe. |
+| N1 | Third pipe, 6 instructions per clock | nobody: speed only, 0 to 3 % | **Not possible: clock and fit.** Window -1.85 ns (M, E6); register file 7,226 LUTs (M, E4); image about 57,500 of 63,400 LUTs (E), above the largest ever built. | **Not shipped.** Released cores have two pipes (documented). | A device twice the size and faster (Kintex-7 class). Wont-fix W301. |
+| N2 | Two pipes at the full 113.44 MHz | speed only: +1.5 to +14 % over one pipe | **Clock, not shown.** Trial margin +0.15 to +0.5 ns, the image costs about 1 ns (M, E10, E11). It fits: image about 50,200 LUTs (E). | Shipped, at 99.3 MHz, not 113 (documented). At 85 MHz our two-pipe trial has +1.1 to +2.1 ns (M); 94.5 and 99 MHz were not fitted. How they reach 99 MHz with two pipes: no MMU, a 64-bit FPU, no trace logic (documented); a pipeline written for this from the start and tuned over more than ten years on one FPGA family; a chipset written by the same team around the CPU (inferred). | Tasks T060 to T062 try it. Fallback: one pipe. |
 | N3 | 128 KB data cache | speed only, under 3 % of the misses | **Value.** Fits with 2.5 tiles left (E). | Shipped (documented). Their device has about the same block RAM, and their design leaves more of it to the CPU (inferred: ours spends 68.5 of 135 tiles outside the CPU). | Set `DC_KB=128`. Blocked task T047, decision D2. |
 | N4 | 128-bit AMMX, registers V0-V31 | nothing released | **Undocumented.** Encodings exist in a decoder sheet without semantics. | **Not shipped**: beta cores only (documented). | Their documentation. Wont-fix W302. |
 | N5 | 80-bit FPU results (extended precision) | Programs that need more than 53 mantissa bits: some maths packages, `long double`, deep fractal zooms. 68040.library computes FSIN, FETOX... with extended steps and may lose accuracy: task T027 measures it. | **Decided (D6).** 80 bits reach 97 MHz (M, E8) and would run at half the clock. | The same choice: 64 bits, FDIV and FSQRT about 40 (documented). | Today's AP68040 image has the 80-bit FPU. |

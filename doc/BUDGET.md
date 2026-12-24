@@ -21,7 +21,7 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 
 | Module | `PIPES=1` | `PIPES=2` | Basis |
 |---|---:|---:|---|
-| FPU with `fpif` (53-bit mantissa) | 9,100 | 9,100 | E: 10,400 for the 80-bit unit (M 8,700 to 10,200 by build) less 1,311 (M with yosys, area only, superproject `findings/ap68060/evaluation.md`) |
+| FPU with `fpif` (53-bit mantissa) | 5,200 | 5,200 | M 4,619 for `ap68080_fpu` out of context (T026) and 570 for `fpif` in an image (`~/build_vm/s2_v5/deep/util_hier14.rpt`); the 80-bit unit: 9,464 |
 | `muldiv` | 950 | 950 | M today |
 | `alu_slow` | 800 | 800 | M today 818 |
 | `exec`: ALU per pipe, forwarding, flags, branch | 900 | 1,600 | M: ALU 609 each; forwarding and flag loop 304 / 756 (E3) |
@@ -35,8 +35,8 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 | Bank prefix, B and E registers, 64-bit integer forms | 500 | 500 | E |
 | Snoop queue | 200 | 200 | M today |
 | Not accounted (5 %) | 1,600 | 1,800 | |
-| **Sum** | **30,700** | **35,400** | range 28,000 to 34,000 / 32,000 to 39,000 |
-| Image (rest 18,700) | 49,400 (78 %) | 54,100 (85 %) | today 53,317 |
+| **Sum** | **26,800** | **31,500** | range 24,000 to 30,000 / 28,000 to 35,000 |
+| Image (rest 18,700) | 45,500 (72 %) | 50,200 (79 %) | today 53,317 |
 
 What the requested items cost on top of this, and why they are not in the sum:
 
@@ -45,9 +45,10 @@ What the requested items cost on top of this, and why they are not in the sum:
 | Third pipe: register file 2,036 to 7,226, third decoder, ALU, forwarding | +6,500 to +8,000 | M E3, E4, E6 |
 | 32 instruction bytes per clock instead of 16 | +2,300 | M E6: 2,329 to 4,662 |
 | MMU (not requested) | +2,000 | M today |
-| 80-bit FPU instead of the 64-bit one (dropped: decision D6) | +1,300 | M with yosys, superproject `findings/ap68060/evaluation.md` |
+| 80-bit FPU instead of the 64-bit one (dropped: decision D6) | +4,800 | M T026: 9,464 against 4,619; 16 DSP against 9 |
 
-With three pipes the CPU would be about 42,700 LUTs and the image about 61,400 of 63,400: it does not fit (56,349 already filled 99.7 % of the slices).
+With three pipes the CPU would be about 38,800 LUTs and the image about 57,500 of 63,400: more than the largest image
+built, whose 56,349 LUTs filled 99.7 % of the slices. The clock rules it out before that (E6).
 
 ## 3. Block RAM (tiles of 36 Kbit)
 
@@ -79,6 +80,8 @@ in the image (M, AP68040 `doc/XILINX.md`). The image costs 11 to 13 % of the per
 |---|---:|
 | Whole AP68040 as it is | fails; best 12.86 ns (77.8 MHz) (E9) |
 | AP68040's FPU alone | fails; best 10.28 ns (97 MHz) (E8) |
+| The 53-bit FPU alone (T026) | +1.35 ns; in a shell of registers +0.94, in a region 90 % full +0.80 |
+| The 53-bit FPU in the shell, asked for 7.3 ns (T026) | meets it by 0.26: 7.04 ns, +1.78 ns against 8.815 |
 | Joined trial, one pipe (E10) | +0.59 to +0.95 ns |
 | Joined trial, two pipes (E10) | +0.15 to +0.50 ns |
 | Joined trial, two pipes, device filled to 90 % LUTs, 96 % slices (E11) | +0.28 ns |
@@ -94,10 +97,10 @@ Rules for every module (the gates of the task files use them):
 
 | Fit | Must reach |
 |---|---|
-| A module alone, out of context | +1.5 ns at 8.815 ns (it meets 7.3 ns) |
+| A module alone, out of context | it meets 7.3 ns (+1.5 ns at 8.815 ns); ask for 7.3 ns, because Vivado stops improving a path that meets its period |
 | The whole core out of context | +1.0 ns at 8.815 ns |
 | The image | WNS >= 0 on every clock, and no path of the CPU among the 10 worst of another clock domain |
-| Logic levels on any path of the core | 9 at most (LUT + carry chain counted as the report counts them), the FPU included |
+| Logic levels on any path of the core | 9 at most, the FPU included: every LUT is one level, a carry chain is one level however long. The report's "Logic Levels" counts every CARRY4 of a chain (0.1 ns each): the FPU's worst path at 7.3 ns is 24 there and 9 here (7 LUTs, 2 chains) |
 
 The loops that set the clock, in order of margin (M): window shift in D1 (76 % of the delay is routing),
 flags to branch redirect in EX, D-cache tag compare to load data, register file read. Every one of these ends

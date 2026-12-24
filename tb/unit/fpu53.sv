@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
 // The new FPU in the shell it is fitted in, and the imported 80-bit FPU, each on its own clock (tb_fpu53.cpp).
 `include "syn/fpu53_sh.sv"
 module fpu53 #(parameter PIPE = 1) (

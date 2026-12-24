@@ -2,3 +2,4 @@
 tb_selftest
 ap68080_fpu
 fpu53_sh
+mem_port_model

@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
 # Build and run one unit bench: tb/run_unit.sh <unit> [+plusarg ...] [NAME=value ...]
 #   tb/unit/tb_<unit>.sv    the bench is the top; NAME=value sets its parameters
 #   tb/unit/tb_<unit>.cpp   a C++ main; its line "// top: <module>" names the top (class V<module>), a module
@@ -8,7 +9,7 @@
 # The whole output is in run.log of the build directory. VJ=<n>: compile jobs (2).
 set -e
 cd "$(dirname "$0")/.."
-[ $# -ge 1 ] || { sed -n 2,3p "$0"; exit 1; }
+[ $# -ge 1 ] || { sed -n 3,4p "$0"; exit 1; }
 u=$1; shift
 gen=() args=()
 for a; do case $a in

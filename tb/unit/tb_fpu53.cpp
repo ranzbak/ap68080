@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
 // ap68080_fpu (53 mantissa bits) against its references (doc/VERIFICATION.md section 2a).
 // top: fpu53
 //   +seeds=<n> (1) +seed=<first> (1) +n=<commands per seed> (20000) +maxerr=<n> (5) +notiming
@@ -527,7 +528,7 @@ static void timing() {
 	V h = a; h.e = 17000;
 	struct { const char* n; int cls, op, fmt; } l[] = {{"FMOVE.X FPm,FPn", 0, 0x00, 0}, {"FMOVE.D <ea>,FPn", 2, 0, 5}, {"FMOVE.L <ea>,FPn", 2, 0, 0},
 		{"FADD.X FPm,FPn", 0, 0x22, 0}, {"FSUB.X FPm,FPn", 0, 0x28, 0}, {"FMUL.X FPm,FPn", 0, 0x23, 0}, {"FCMP.X FPm,FPn", 0, 0x38, 0},
-		{"FTST.X FPm", 0, 0x3A, 0}, {"FADD.L <ea>,FPn", 2, 0x22, 0}, {"FSGLMUL.X FPm,FPn", 0, 0x27, 0}, {"FDIV.X FPm,FPn", 0, 0x20, 0}, {"FSQRT.X FPm,FPn", 0, 0x04, 0},
+		{"FTST.X FPm", 0, 0x3A, 0}, {"FADD.S <ea>,FPn", 2, 0x22, 1}, {"FADD.D <ea>,FPn", 2, 0x22, 5}, {"FADD.L <ea>,FPn", 2, 0x22, 0}, {"FSGLMUL.X FPm,FPn", 0, 0x27, 0}, {"FDIV.X FPm,FPn", 0, 0x20, 0}, {"FSQRT.X FPm,FPn", 0, 0x04, 0},
 		{"FMOVE.X FPm,<ea>", 3, 0, 2}, {"FMOVE.D FPm,<ea>", 3, 0, 5}, {"FMOVE.S FPm,<ea>", 3, 0, 1}, {"FMOVE.L FPm,<ea>", 3, 0, 0}};
 	printf("clocks per instruction: independent / each needs the one before / an operand of exponent 2^617\n");
 	for (auto& x : l)

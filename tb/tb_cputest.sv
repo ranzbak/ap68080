@@ -1,11 +1,11 @@
 //--------------------------------------------------------------------------//
-// AP68040-60 test bench                                                     //
+// From the AP68040's bench                                                 //
 //                                                                          //
-// tb_cputest.sv - WinUAE cputest corpus replay on the 68040 bus             //
+// tb_cputest.sv - WinUAE cputest corpus replay on the core's memory port    //
 //                                                                          //
 // tools/cputest/replay_gen.py expands one corpus slice into APR2 records   //
 // (input state, oracle state, memory setup and checks, exception frames). //
-// Each round runs on the core through its bus only: a monitor program     //
+// Each round runs on the core through its port only: a monitor program    //
 // (asm/cputest_mon.s, at $4211_0000) loads the round's registers from a   //
 // mailbox and enters the tested instruction through a format $0 RTE, the  //
 // way the native cputest runner does.  Every vector leads to a capture    //
@@ -21,8 +21,9 @@
 // and its mailbox.  Other addresses read zero and ignore writes.          //
 //                                                                          //
 // Plusargs: +job= +lmem= +tmem= +mon= (the monitor binary), +limit=N,      //
-// +waits, +trace_round=N, +report=N (mismatch lines printed, default 40), //
-// +watch=<hex address> (report the bench's writes to that byte).          //
+// +trace_round=N, +report=N (mismatch lines printed, default 40),         //
+// +watch=<hex address> (report the bench's writes to that byte), and those//
+// of mem_port_model.sv.  The core's options: DEFS, as for tb_ap68080.sv.  //
 //--------------------------------------------------------------------------//
 
 `timescale 1ns/1ps
@@ -44,65 +45,64 @@ localparam logic [31:0] F_IGNORE_EXC  = 32'h0000_0002;
 localparam logic [31:0] F_CHECK_FPIAR = 32'h0000_0020;
 
 //--------------------------------------------------------------------------
-// clock, reset, core, bus slave
+// clock, reset, core, memory port
 //--------------------------------------------------------------------------
+`ifndef PIPES
+`define PIPES 1
+`endif
+`ifndef FUSE
+`define FUSE 0
+`endif
+`ifndef X080
+`define X080 1
+`endif
+`ifndef FINT_HW
+`define FINT_HW 1
+`endif
+`ifndef FPU_DIV
+`define FPU_DIV 1
+`endif
+
 logic clk = 1'b0;
 always #5 clk = ~clk;
-logic rsti_n;
-logic bclk_en = 1'b1;
+logic rst_n;
 
-logic [31:0] a_o, d_i, d_o;
-logic        a_oe, d_oe, rw_n, ciout_n, lock_n, locke_n, ts_n, tip_n;
-logic  [1:0] siz, tt, tln, upa;
-logic  [2:0] tm;
-logic        ta_n, tea_n, tci_n, tbi_n, avec_n;
-logic        br_n, bb_n_o, bb_oe, rsto_n;
+logic        mem_req, mem_write, mem_line, mem_ack, mem_burst, mem_berr;
+logic  [1:0] mem_size;
+logic [31:0] mem_addr, mem_wdata, mem_rdata;
+logic  [2:0] mem_fc;
 logic  [2:0] ipl;
 logic [31:0] dbg_pc;
-logic        dbg_retire, dbg_halted;
-logic        mi_n, cpu_ta_n, cpu_ta_oe;
+logic        snoop_stb;
+logic [31:0] snoop_addr;
 
-// no other master on this bus: the snoop inputs stay idle, and memory
-// still waits for MI as the 68040 bus requires
-ap68040 #(.DEBUG(1)) dut (
-	.clk(clk), .bclk_en(bclk_en), .rsti_n(rsti_n),
-	.a_o(a_o), .a_oe(a_oe),
-	.a_i(a_o), .ts_n_i(1'b1), .rw_n_i(1'b1), .siz_i(2'd0), .tt_i(2'd0), .sc(2'd0),
-	.mi_n(mi_n), .ta_n_o(cpu_ta_n), .ta_oe(cpu_ta_oe),
-	.cdis_n(1'b1), .mdis_n(1'b1), .ipend_n(), .pst(),
-	.d_i(d_i), .d_o(d_o), .d_oe(d_oe),
-	.rw_n(rw_n), .siz(siz), .tt(tt), .tm(tm), .tln(tln), .upa(upa),
-	.ciout_n(ciout_n), .lock_n(lock_n), .locke_n(locke_n),
-	.ts_n(ts_n), .tip_n(tip_n), .ta_n(ta_n), .tea_n(tea_n),
-	.tci_n(tci_n), .tbi_n(tbi_n), .ipl_n(~ipl), .avec_n(avec_n),
-	.br_n(br_n), .bg_n(1'b0), .bb_n_i(1'b1), .bb_n_o(bb_n_o), .bb_oe(bb_oe),
-	.rsto_n(rsto_n), .xinv(1'b0), .xinv_pa(32'd0), .dc_wt(1'b0),
-	.dbg_pc(dbg_pc), .dbg_retire(dbg_retire), .dbg_rinfo(), .dbg_xgo(), .dbg_xvec(), .dbg_xpc(), .dbg_hfgo(), .dbg_hfld(), .dbg_hfa(), .dbg_hff(), .dbg_hfpc(), .dbg_ev(), .dbg_evpc(), .dbg_halted(dbg_halted),
-	.dbg_vbr(), .dbg_cacr(), .dbg_cmaint(), .dbg_fe(), .dbg_pev()
+// (the monitor at $42110000 lies in the fast RAM block $4xxxxxxx)
+ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FPU_DIV(`FPU_DIV)) dut (
+	.clk(clk), .rst_n(rst_n),
+	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
+	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
+	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
+	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(1'b1), .z3ram_blk(16'h0010), .z3ram_base2(8'd0),
+	.z3ram_ena2(1'b0), .ichip_ena(1'b1), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
+	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr),
+	.ipl_n(~ipl),
+	.cacr_out(), .vbr_out(), .nresetout(), .cache_maint(),
+	.debug_halted(), .debug_pc(dbg_pc), .debug_fe()
 );
 
-logic        xfer_v, xfer_rd;
-logic [31:0] xfer_addr;
-logic  [1:0] xfer_siz, xfer_tt, xfer_beat;
-logic  [2:0] xfer_tm;
-logic        ev, ev_rd, ev_err;
-logic [31:0] ev_addr, ev_data;
+logic        xfer_v, ev, ev_rd, ev_err;
+logic [31:0] xfer_addr, ev_addr, ev_data, ext_rdata;
 logic  [3:0] ev_be;
-logic  [1:0] ev_siz, ev_tt;
-logic  [2:0] ev_tm;
-logic  [1:0] wait_mode;
-logic [31:0] ext_rdata;
-
-m68040_bus_slave #(.AW(24), .SEED(7), .EXT(1)) mem (
-	.clk(clk), .nreset(rsti_n), .bclk_en(bclk_en),
-	.a(a_o), .d_cpu(d_o), .rw_n(rw_n), .siz(siz), .tt(tt), .tm(tm), .ts_n(ts_n),
-	.d_mem(d_i), .ta_n(ta_n), .tea_n(tea_n), .tbi_n(tbi_n), .tci_n(tci_n), .avec_n(avec_n),
-	.wait_mode(wait_mode), .tbi_mode(2'd0), .retry_pct(0), .tea_req(1'b0), .tci_req(1'b0),
-	.hold(!mi_n), .oth_ta_n(1'b1), .iack_vector(8'd0), .ext_rdata(ext_rdata), .ext_inmem(1'b1),
-	.xfer_v(xfer_v), .xfer_addr(xfer_addr), .xfer_rd(xfer_rd), .xfer_siz(xfer_siz),
-	.xfer_tt(xfer_tt), .xfer_tm(xfer_tm), .xfer_beat(xfer_beat),
-	.ev(ev), .ev_rd(ev_rd), .ev_addr(ev_addr), .ev_data(ev_data), .ev_be(ev_be),
-	.ev_siz(ev_siz), .ev_tt(ev_tt), .ev_tm(ev_tm), .ev_err(ev_err)
+logic  [2:0] ev_fc;
+mem_port_model #(.EXT(1)) mem (
+	.clk(clk), .nreset(rst_n),
+	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_size(mem_size),
+	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
+	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_berr(mem_berr), .mem_rdata(mem_rdata),
+	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr),
+	.hold(1'b0), .tea_req(1'b0), .ext_rdata(ext_rdata),
+	.xfer_v(xfer_v), .xfer_rd(), .xfer_addr(xfer_addr), .xfer_fc(),
+	.ev(ev), .ev_rd(ev_rd), .ev_err(ev_err), .ev_addr(ev_addr), .ev_data(ev_data), .ev_be(ev_be), .ev_fc(ev_fc)
 );
 
 //--------------------------------------------------------------------------
@@ -161,37 +161,31 @@ assign ext_rdata = {rd8({xfer_addr[31:2], 2'b00}), rd8({xfer_addr[31:2], 2'b01})
 // CPU writes, and counts of the events the round follows
 int          evt_cnt;         // the capture stub reported (EVT written)
 int          frm_cnt;         // the entry RTE read its frame's format word
-int          iack_cnt;        // interrupt acknowledge cycles
+int          iack_cnt;        // an interrupt's vector was read (the data cache is off)
 int          rdy_cnt;         // the monitor reached its idle loop (mask 7)
 int          rdy0;            // rdy_cnt already used by a round
 logic [31:0] frm_addr;        // the entry RTE frame of this round
 initial begin evt_cnt = 0; frm_cnt = 0; iack_cnt = 0; rdy_cnt = 0; end
 always @(posedge clk) begin
-	if (ev && !ev_err && !ev_rd && ev_tt != 2'd3) begin
+	if (ev && !ev_err && !ev_rd) begin
 		for (int i = 0; i < 4; i++)
 			if (ev_be[3 - i]) wr8({ev_addr[31:2], 2'(i)}, ev_data[31 - 8 * i -: 8]);
 		if ({ev_addr[31:2], 2'b00} == MBOX + 32'h100 && ev_be[3]) evt_cnt = evt_cnt + 1;
 		if ({ev_addr[31:2], 2'b00} == MBOX + 32'h204 && ev_be[3]) rdy_cnt = rdy_cnt + 1;
 	end
 	// the read that covers the frame's last byte: the format word
-	if (ev && !ev_err && ev_rd && ev_tt != 2'd3 &&
+	if (ev && !ev_err && ev_rd &&
 	    {ev_addr[31:2], 2'b00} == ((frm_addr + 32'd7) & ~32'd3) &&
 	    ev_be[2'd3 - 2'(frm_addr + 32'd7)])
 		frm_cnt = frm_cnt + 1;
-	if (ev && ev_tt == 2'd3) iack_cnt = iack_cnt + 1;
+	if (ev && ev_rd && ev_fc == 3'd5 && ev_addr >= CAPV + 32'h64 && ev_addr < CAPV + 32'h80) iack_cnt = iack_cnt + 1;
 end
 
-// +trace_round: the core's retirement and exception entries of that round
+// +trace_round: that round's memory accesses
 always @(posedge clk) begin
-	if (jr == trace_round && dut.be.adv_wb)
-		$display("%0t WB pc=%08x op=%0d last=%b exc=%0d bound=%b tr=%b sr=%04x take_trace=%b",
-		         $time, dut.be.wb_u.pc, dut.be.wb_u.op, dut.be.wb_u.last, dut.be.wb_exc,
-		         dut.be.wb_bound, dut.be.tr_now, dut.be.sr_r, dut.be.take_trace);
 	if (jr == trace_round && ev)
-		$display("%0t BUS %s %08x data=%08x be=%b tt=%0d tm=%0d err=%b", $time, ev_rd ? "RD" : "WR",
-		         ev_addr, ev_data, ev_be, ev_tt, ev_tm, ev_err);
-	if (jr == trace_round && dut.be.x_go)
-		$display("%0t EXC vec=%0d pc=%08x", $time, dut.be.x_vec, dut.be.x_pc);
+		$display("%0t BUS %s %08x data=%08x be=%b fc=%0d err=%b", $time, ev_rd ? "RD" : "WR",
+		         ev_addr, ev_data, ev_be, ev_fc, ev_err);
 end
 
 //--------------------------------------------------------------------------
@@ -297,10 +291,10 @@ logic  [7:0] cap_vec;
 logic  [7:0] frm_save [8];
 
 task automatic boot_core();
-	rsti_n = 1'b0;
+	rst_n = 1'b0;
 	boot   = 1'b1;
-	repeat (8) @(posedge clk);
-	rsti_n = 1'b1;
+	repeat (16) @(posedge clk);
+	rst_n = 1'b1;
 	// the first instruction fetch from the monitor ends the reset overlay
 	while (!(xfer_v && xfer_addr >= MONB && xfer_addr < MONB + 32'h2000)) @(posedge clk);
 	boot = 1'b0;
@@ -511,10 +505,9 @@ int limit;
 initial begin
 	logic [31:0] magic, ver, tb, ts, ov;
 	int fd, got;
-	rsti_n = 1'b0; boot = 1'b1; ipl = 3'd0;
+	rst_n = 1'b0; boot = 1'b1; ipl = 3'd0;
 	frm_addr = 32'hFFFF_FFF0;
 	errors = 0; ran = 0; mism = 0; skipped = 0;
-	wait_mode = $test$plusargs("waits") ? 2'd1 : 2'd0;
 	if (!$value$plusargs("report=%d", report_lim)) report_lim = 40;
 	if (!$value$plusargs("trace_round=%d", trace_round)) trace_round = -1;
 	if (!$value$plusargs("limit=%d", limit)) limit = 32'h7FFF_FFFF;
@@ -587,6 +580,7 @@ initial begin
 	end
 	$display("cputest replay: %0d rounds, %0d skipped (no oracle), %0d mismatches, %0d harness errors",
 	         ran, skipped, mism, errors);
+	if (mem.bad != 0) begin $display("FAIL: %0d violations of the port's handshake", mem.bad); errors++; end
 	if (mism == 0 && errors == 0) $display("ALL TESTS PASSED");
 	else $display("TEST FAILED with %0d errors", mism + errors);
 	$finish;

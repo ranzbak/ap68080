@@ -7,7 +7,7 @@ this repository under the same paths (task T002).
 
 | Asset | Path there | Use here | Change needed |
 |---|---|---|---|
-| Directed programs, 117 files, 525 runs with the bus configurations | `tb/asm/*.s`, `tb/run_tests.sh` | The base regression. | The bench's bus slave is replaced by the core's new memory port (ARCHITECTURE "Memory port"). Programs that test the MMU, the 68040 bus pins or snooping by another master are dropped; the list is fixed in T002 and written below. |
+| Directed programs, 117 files, 525 runs with the bus configurations | `tb/asm/*.s`, `tb/run_tests.sh` | The base regression. | The bench's bus slave is replaced by the core's new memory port (ARCHITECTURE "Memory port"). Programs that test the MMU, the 68040 bus pins or snooping by another master are dropped; the list is `tb/dropped.txt` (section 2). |
 | Exhaustive decoder check (every operation word against the pattern decoder) | `tb/build_decode.sh`, `tb/tb_decode.sv`, `tools/isa.py`, `tools/check_isa.py` | Unchanged for the 68040 table; extended with the 68080 forms of ISA.md. | new rows |
 | cputest corpus replay (WinUAE cputest data for the 68040) | `tb/run_cputest.py`, `tb/tb_cputest.sv`, `tools/cputest/` | **The yardstick for "100 % 68040".** | bench port only |
 | Oracle (Musashi-style dump for comparison) | `tools/oracle/dump68k.cpp` | Seed of the reference model, section 3. | |
@@ -24,9 +24,9 @@ Run with `X080=0` (ISA.md section 6), `FINT_HW=0`.
 
 | Suite | Must pass | Named exceptions |
 |---|---|---|
-| cputest 68040 corpus, sampled (`tb/run_cputest.py data040.zip --full --sample 300:24`) | every slice | (a) The 23 slices the AP68040 fails and a real 68040 fails too: BasicFPU FADD.L/0001, FNEG.B/0002, FSNEG.S/0002, FSNEG.X/0007; ODD_EXC CHK/DIV*/TRAPV and ODD_IRQ EXT/SWAP (AP68040 `doc/STATUS.md`, "Known corpus failures"). (b) Slices whose expected result involves the MMU registers: the list is produced in T002 by running the corpus on the AP68040 with its MMU registers forced to the EC040 behaviour of ISA.md section 4; each name is written here with its reason. No other exception is accepted. |
+| cputest 68040 corpus, sampled (`tb/run_cputest.py data040.zip --full --sample 300:24`) | every slice | (a) The 23 slices the AP68040 fails and a real 68040 fails too: BasicFPU FADD.L/0001, FNEG.B/0002, FSNEG.S/0002, FSNEG.X/0007; ODD_EXC CHK/DIV*/TRAPV and ODD_IRQ EXT/SWAP (AP68040 `doc/STATUS.md`, "Known corpus failures"). (b) Slices whose expected result involves the MMU registers: Basic MOVEC2/0001 and Default MOVEC2/0001 (one test reads TC back), found by running the MOVEC and F-line slices on the AP68040 with its MMU registers forced to the EC040 behaviour of ISA.md section 4 (`tb/ref040/`); the corpus has no PFLUSH or PTEST. All names with their reasons: `tb/corpus_exceptions.txt`. No other exception is accepted. |
 | cputest, full (hours, on the VM) | same | same; at milestones M2 and M5 |
-| Directed programs | all that remain after T002 | dropped: `t_mmu`, `t_atcprobe`, `t_bitfield_mmu`, `t_dualmmu`, `audit_*mmu*`, `t_nx8k` (MMU); `t_snoop`, `t_snstress`, `t_pins`, `audit_iack_*` (68040 bus pins: the checks move to the wrapper bench). T002 confirms the list by reading each program's header. |
+| Directed programs | all that remain after T002 | 31 of 117 dropped, 86 kept (5 of them measurements, `bench_*`): `tb/dropped.txt` has the names and reasons (MMU faults and remapping; 68040 bus pins; another bus master). Six kept programs lost single tests, named in their first line: `t_exceptions`, `t_cache`, `t_cache2`, `t_cbsplit`, `t_btic`, `t_xinv`. The kept set passes on the AP68040 behind this port. |
 | Decoder check | DECODE PASS | none |
 
 With `X080=1` the same suites run again; the only slices that may differ are those of ISA.md rows C7, C8, C9,

@@ -3,3 +3,15 @@
 Synth 8-7129\] .* in module ap(68)?040_
 Synth 8-3332\] .* from module ap(68)?040_
 Synth 8-6014\] .*/rtl/(fpu/)?ap(68)?040_
+
+# Used before the declaration, at module level, where Vivado connects them (trap V1 is the same inside a generate block):
+# the image qs1 has the same messages, no 8-3848 for these names, and runs on the board. Declare them first when the file is next changed.
+Synth 8-11241\] undeclared symbol '(bw_we|bw_wa|bw_wd|push)'.*/ap68040_decode\.sv:
+Synth 8-11241\] undeclared symbol 'ex_latch'.*/ap68040_backend\.sv:
+Synth 8-11241\] undeclared symbol 'n_(class|fmt|opm)'.*/ap68040_fpif\.sv:
+
+# T026, by name: a new name still fails.
+# The unused 16 bits of a Motorola extended operand in memory.
+Synth 8-7129\] Port fm_wdata\[(6[4-9]|7[0-9])\] in module ap68080_fpu
+# Variables of one clock's calculation in the state machine: written before they are read, so no register is wanted.
+Synth 8-6014\] .* element (nst|nacc|fsm\.(dec\.nan|pcap\.(sn|st)|rsl\.(la|lb)|tag\.(ea1|eb1|fa0|fb0)))_reg was removed.*/ap68080_fpu\.sv

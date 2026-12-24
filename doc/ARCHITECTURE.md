@@ -218,13 +218,13 @@ range that 68040.library's FPSP works with. The 68080 has 11 exponent bits.
 
 **Speed.** One pipeline: D reads the registers, P1 forwards, compares and swaps, P2 aligns or subtracts (nine 24 x 17
 products), P3 adds or counts leading zeros, P4 normalises, P5 rounds, P6 writes and forwards. FADD, FSUB, FCMP, FMUL,
-FMOVE: one per clock, a dependent one 5 clocks later (68080: 6 and 5), for operands that are zero or have an exponent
+FMOVE: one per clock, a dependent one 5 clocks later, after FMUL 5 or 6 (68080: 6 and 5), for operands that are zero or have an exponent
 within +-60 of the bias, and with no exception enabled. Everything else goes through the same stages under a state
-machine: 12 clocks, one at a time. FDIV and FSQRT: one bit per clock, 67 and 66 clocks from start to start, not
+machine: 12 clocks, one at a time; arithmetic with an integer operand 19 (ideas I211). FDIV and FSQRT: one bit per clock, 67 and 66 clocks from start to start, not
 pipelined (68080: 10 and 22, pipelined); ideas I210. The 80-bit unit's critical path, two divide steps in one clock, is gone with that.
 
-`FPU_DIV` = 2 (half clock, two-clock constraint on the cells of `u_fpu`) remains only as the fallback when T026
-misses the full clock.
+`FPU_DIV` = 2 (half clock, two-clock constraint on the cells of `u_fpu`) was the fallback had T026 missed the full clock;
+it is not needed (`BUDGET.md` section 4).
 
 Effect (model, full clock against half clock): one pipe 2.03 against 1.29 on Whetstone, +15 % on Ink C, +7 % on
 Ink AMMX (`study/README.md` E12).

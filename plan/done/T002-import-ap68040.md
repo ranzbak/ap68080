@@ -65,6 +65,23 @@ with its unit test, `tb_ap68080.sv`, the scripts that build it, `dropped.txt`, `
 - All 117 programs of `tb/asm/` assemble (`VASM=~/bin/vasmm68k_mot`, vasm 1.8i), Dhrystone compiles (`VBCC=/opt/vbcc`).
 - Not running yet: `build_sim.sh`, `build_cputest.sh`, `run_tests.sh`, `run_bench.sh`, `run_dualrand.sh`; they need the
   AP68040's top or its bus slave.
+- 2026-12-24, step 2: `tb/mem_port_model.sv` with `tb/unit/tb_mem_port_model.sv`. Planted faults: the burst counts
+  downwards (`beat + 2'd3`): `FAIL mem_port_model: 9759 errors`; no wrap inside the line: `FAIL mem_port_model: 6532
+  errors`. The handshake rules went into `doc/MEMORY.md` section 5 first, trap B11 into `doc/TRAPS.md`.
+- `tb/tb_ap68080.sv` reads only the core's ports, so what looked into the AP68040 is gone: profiling, event counters
+  ($F2B8, $F2E4 and others read 0: `t_ijump`, `t_gshare`, `t_loops`, `t_s1fwd` check less than before), the interrupt
+  invariants, instruction counts in STAMP lines. T013's lock-step bench is the place for them (commit port).
+- `tb/ap68080.sv` is the placeholder for the DUT; T012 deletes it.
+- `tb/ref040/` puts the AP68040 (through the superproject's bridge, MMU registers forced to the EC040 behaviour) behind
+  the same ports. `doc/VERIFICATION.md` section 2 asks for that run; it also showed that the bench works and which
+  programs fail for want of an MMU. With `MMU=1` those pass again.
+- First run on it: 27 programs failed. Dropped with a reason: 31 (`tb/dropped.txt`), among them 9 that would pass without
+  testing anything. Six programs were cut or got a new expected value instead, because most of their tests do not need
+  what is missing; each says so in its first line. `t_cache` 3, `t_btic` 7 and `t_xinv` 8 expected a stale instruction
+  line after a store, which `doc/ISA.md` C18 rules out.
+- `build_cputest.sh` is gone: `build_sim.sh tb_cputest` does it, and `run_cputest.py`, `run_tests.sh`, `run_bench.sh`
+  build by themselves. `run_cputest.py` reads `corpus_exceptions.txt`: XFAIL for a listed failure, XPASS for a listed
+  slice that passes; exit 1 only on other failures.
 
 ## Result
 
@@ -75,3 +92,21 @@ tb/build_decode.sh       DECODE PASS: 65536 operation words
 tb/build_fpu_pipe.sh     PASS: the pipelined FPU matches the sequential one
 tb/lint.sh               LINT PASS
 ```
+
+Step 2 (programs of `tb/asm/`: 117, kept 86, dropped 31):
+
+```
+tb/run_unit.sh mem_port_model                    PASS mem_port_model: 21805 beats, 439 snoops
+tb/build_decode.sh                               DECODE PASS: 65536 operation words
+tb/build_fpu_pipe.sh                             PASS: the pipelined FPU matches the sequential one
+tb/lint.sh                                       LINT PASS
+wc -l tb/dropped.txt tb/corpus_exceptions.txt    33 and 36 (31 programs, 27 slices, the rest comments)
+SIM=$(tb/ref040/build.sh) tb/run_tests.sh        ALL PASSED (86 programs, 4 port modes, 344 runs)
+```
+
+The corpus on `tb/ref040/` (`X080=0`, `--sample 300:24`): ODD_EXC and ODD_IRQ: 41 slices, 21 fail, all with "missing
+trace" and the frame offset $10 for $24, the generator defect described in the AP68040's
+`doc/CPUTEST_UPSTREAM_REPORT.md`. MOVEC2 and MMUOP030: 10 slices, 2 fail, all on the value read back from TC (the same two with
+`--sample 300:5`). The five
+smoke slices pass. The four BasicFPU names are from that report: the corpus on this PC has no FADD, FNEG or FSNEG slices,
+and `data040.zip` is not on this PC (the extracted `data040/` was generated here from the same data version).

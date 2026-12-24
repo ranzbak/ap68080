@@ -81,12 +81,31 @@ Add a pipeline stage to the failing path first (7 clocks for FADD is acceptable;
   commands). The unchanged copy: PASS.
 - 2026-12-24: rough estimate without Vivado (yosys): 5,400 LUTs, 2,640 FFs, 9 DSPs. Its longest paths, first to look
   at in the fit: request to pdone to the state and FPSR; P1 forward, compare, swap; the write register to okv.
+- 2026-12-24: fits back from the VM, gate passed (Result). Log waivers by name; a copy of the log with two other names
+  planted (`p3_e_reg` removed, `fm_wdata[63]` unconnected) still fails. Budget, logic level rule, I210 and I211 updated.
 
 ## Result
 
 (test command, result, commit hash)
 
-Not finished: the fit (`syn/gate_t026.sh` on the VM) decides. Simulation part:
+Done. Fits on the VM with `syn/gate_t026.sh`, RTL of commit 9ddb1c8:
+
+| Fit | Period | WNS | LUT | FF | DSP |
+|---|---|---|---|---|---|
+| `fpu53`, the bare unit (`syn/ooc.sh fpu53 ap68080_fpu 8.815`) | 8.815 | +1.350 | 4,619 | 2,629 | 9 |
+| `fpu53_sh`, in a shell of registers | 8.815 | +0.944 | 4,563 | 3,381 | 9 |
+| `fpu53_dense`, the shell in a region 90 % full | 8.815 | +0.801 | 4,567 | 3,381 | 9 |
+| `fpu53_73`, the shell asked for more | 7.300 | +0.264 | 4,568 | 3,384 | 9 |
+| `fpu_old`, the 80-bit unit | 8.815 | -1.524 | 9,464 | 3,278 | 16 |
+
+The +1.5 ns asked for at 8.815 was not shown by that fit itself (+1.35: Vivado stops improving a path that meets its
+period). The fit at 7.3 ns shows it: 7.04 ns with the ports, that is +1.78 ns. The gate was accepted on that.
+Worst path at 7.3 ns: `din` through the rounding of an extended operand to its exponent (`p1_ae`), then `p1_bf` through
+the compare to `p3_near`. If the image needs more: round the extended operand one clock later.
+
+`syn/check_log.sh` on the logs of `fpu53` and `fpu53_sh`: `LOG CLEAN` (35 messages waived with reasons: 8 in imported
+files, 16 for the unused bits of the extended format, 11 for variables that need no register).
+40 of 40 seeds of 1,000,000 commands pass on the VM. In simulation here:
 
 - `tb/run_unit.sh fpu53 +seeds=8 +n=1000000` as two jobs of 4 seeds (`+seed=1 +seeds=4`, `+seed=5 +seeds=4`):
   `PASS fpu53: 0 mismatches, 4000005 commands (decided by: old 3005394, x87 2209010, soft 773)`,
@@ -104,6 +123,7 @@ Clocks from start to start (independent / dependent on the one before / an opera
 | FTST | 1 | 1 | 7 |
 | FMOVE.X FPm,FPn | 1 | 1 | 12 |
 | FMOVE.S/D/L ea,FPn | 1 | 1 | 1 |
+| FADD.S/D ea,FPn | 1 | 5 | 1 (S and D operands of ordinary size) |
 | FADD.L ea,FPn | 19 | 19 | 19 |
 | FSGLMUL | 12 | 12 | 12 |
 | FDIV, FSQRT | 67, 66 | 67, 66 | 67, 66 |

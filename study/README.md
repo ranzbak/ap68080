@@ -183,7 +183,7 @@ that.
 | One pipe, no fusing | 1.29 / 2.03 | 2.10 / 2.41 | 2.01 / 2.16 |
 | Two pipes, fusing | 1.31 / 2.07 | 2.32 / 2.72 | 2.26 / 2.45 |
 
-- The model takes today's clocks per FPU instruction. The new divide needs about 56 clocks, today's about 33, so code
+- The model takes today's clocks per FPU instruction. The new divide needs 67 clocks (T026), today's about 33, so code
   with many divides gains less than this. No 53-bit FPU was fitted: T026.
 
 ## What did not work

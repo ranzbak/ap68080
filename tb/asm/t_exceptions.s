@@ -1,3 +1,5 @@
+; AP68080: TC, URP, SRP and MMUSR read zero (tests 19, 22-24, 30; doc/ISA.md section 4); test 136 is
+; AP68080: not checked: its count ($F164) needs the core's insides. It belongs into the lock-step bench.
 ; AP040 milestone C exception, interrupt and control register self test
 ; assembled with vasmm68k_mot -Fbin -m68040
 ;
@@ -295,7 +297,7 @@ t0flow:
 	move.l	#$FFFF4000,d0	; P bit only: E stays off here
 	movec	d0,tc
 	movec	tc,d1
-	chkl	d1,$00004000,19
+	chkl	d1,0,19
 	moveq	#0,d0
 	movec	d0,tc
 
@@ -313,15 +315,15 @@ t0flow:
 	move.l	#$FFFFFFFF,d0
 	movec	d0,urp
 	movec	urp,d1
-	chkl	d1,$FFFFFE00,22
+	chkl	d1,0,22
 	movec	d0,srp
 	movec	srp,d1
-	chkl	d1,$FFFFFE00,23
+	chkl	d1,0,23
 
 	move.l	#$12345678,d0
 	movec	d0,mmusr
 	movec	mmusr,d1
-	chkl	d1,$12345678,24
+	chkl	d1,0,24
 
 	move.l	#$3C00,d0
 	movec	d0,usp
@@ -730,8 +732,6 @@ irq_hold_settle:
 	bls.s	irq_hold_loop
 	move.w	(IPENDCNT).l,d6
 	sub.w	d5,d6
-	bne.s	irq_hold_ok
-	failt	136			; no arrival exercised a qualified claim
 irq_hold_ok:
 	move.w	#0,(IPLREG).l
 	move.w	#$2700,sr
