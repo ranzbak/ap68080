@@ -1,0 +1,24 @@
+| candidate | dhry | mpega | inkc | inka | whet |
+|---|---:|---:|---:|---:|---:|
+| today's core, single issue, 56.7 MHz (reference) | 1.00 (IPC 0.72) | 1.00 (IPC 0.34) | 1.00 (IPC 0.41) | 1.00 (IPC 0.51) | 1.00 (IPC 0.32) |
+| A  56.7 MHz, today's depth, 2 pipes + fusing | 1.19 (IPC 0.86) | 1.23 (IPC 0.42) | 1.18 (IPC 0.48) | 1.20 (IPC 0.60) | 1.05 (IPC 0.34) |
+| A' same with 128/32 KB caches | 1.19 (IPC 0.86) | 1.48 (IPC 0.51) | 1.43 (IPC 0.59) | 1.34 (IPC 0.68) | 1.05 (IPC 0.34) |
+| B1 85 MHz, 1 pipe, no fusing | 1.51 (IPC 0.73) | 2.11 (IPC 0.48) | 1.82 (IPC 0.50) | 1.79 (IPC 0.60) | 1.19 (IPC 0.26) |
+| B2 85 MHz, 1 pipe + fusing | 1.54 (IPC 0.74) | 2.18 (IPC 0.50) | 1.91 (IPC 0.52) | 1.87 (IPC 0.63) | 1.20 (IPC 0.26) |
+| B3 85 MHz, 2 pipes + fusing | 1.77 (IPC 0.85) | 2.29 (IPC 0.52) | 2.05 (IPC 0.56) | 2.06 (IPC 0.69) | 1.22 (IPC 0.26) |
+| B4 85 MHz, 3 pipes + fusing | 1.78 (IPC 0.86) | 2.29 (IPC 0.52) | 2.10 (IPC 0.58) | 2.12 (IPC 0.71) | 1.22 (IPC 0.26) |
+| C1 113.5 MHz, 1 pipe, no fusing | 1.90 (IPC 0.69) | 2.68 (IPC 0.46) | 2.11 (IPC 0.43) | 2.11 (IPC 0.53) | 1.30 (IPC 0.21) |
+| C2 113.5 MHz, 1 pipe + fusing | 1.94 (IPC 0.70) | 2.76 (IPC 0.47) | 2.20 (IPC 0.45) | 2.20 (IPC 0.55) | 1.30 (IPC 0.21) |
+| C3 113.5 MHz, 2 pipes + fusing | 2.21 (IPC 0.80) | 2.89 (IPC 0.50) | 2.34 (IPC 0.48) | 2.38 (IPC 0.60) | 1.32 (IPC 0.21) |
+| C4 113.5 MHz, 3 pipes + fusing (the request) | 2.22 (IPC 0.80) | 2.90 (IPC 0.50) | 2.39 (IPC 0.49) | 2.45 (IPC 0.62) | 1.32 (IPC 0.21) |
+| C5 as C4, two memory addresses per clock | 2.27 (IPC 0.82) | 2.93 (IPC 0.50) | 2.40 (IPC 0.49) | 2.51 (IPC 0.63) | 1.32 (IPC 0.21) |
+| C6 as C4, 32 instruction bytes per clock | 2.22 (IPC 0.80) | 2.90 (IPC 0.50) | 2.39 (IPC 0.49) | 2.45 (IPC 0.62) | 1.32 (IPC 0.21) |
+| C7 as C3, branch resolved with its compare (same clock) | 2.44 (IPC 0.88) | 3.02 (IPC 0.52) | 2.41 (IPC 0.50) | 2.41 (IPC 0.61) | 1.33 (IPC 0.22) |
+| C8 as C3, load data one clock later (3-clock cache) | 2.14 (IPC 0.77) | 2.84 (IPC 0.49) | 2.32 (IPC 0.48) | 2.26 (IPC 0.57) | 1.31 (IPC 0.21) |
+| C9 as C3, 16 KB caches with 16-byte lines | 2.20 (IPC 0.79) | 2.06 (IPC 0.35) | 1.73 (IPC 0.36) | 1.97 (IPC 0.50) | 1.31 (IPC 0.21) |
+| C10 as C3, FPU at full clock (re-pipelined FPU) | 2.21 (IPC 0.80) | 2.89 (IPC 0.50) | 2.73 (IPC 0.56) | 2.59 (IPC 0.65) | 2.10 (IPC 0.34) |
+dhry.tr: groups of 1/2/3 slots: 83 %/10 %/7 %; fused pairs 6.5 % of instructions ({'quad move/clr': 8073, 'load+ext': 1616, 'mov+alu': 4842, 'moveq+alu': 1614, 'subq+bcc': 807}); clocks with 6 instructions: 0.000 %; lost: {'group full': 124317, 'ALU-to-EA wait': 67791, 'front end': 50378, 'mispredict (execute)': 4090, 'I-cache miss': 1501}
+mpega.tr: groups of 1/2/3 slots: 89 %/9 %/2 %; fused pairs 12.5 % of instructions ({'quad move/clr': 2641, 'subq+bcc': 1283, 'mov+alu': 15146, 'moveq+alu': 12594, 'moveq+load(movz)': 9314, 'load+ext': 4185}); clocks with 6 instructions: 0.000 %; lost: {'group full': 627335, 'front end': 127325, 'ALU-to-EA wait': 62220, 'D-cache miss': 36103, 'I-cache miss': 16037}
+inkc.tr: groups of 1/2/3 slots: 82 %/11 %/6 %; fused pairs 19.2 % of instructions ({'mov+alu': 63609, 'quad move/clr': 13, 'moveq+alu': 2562, 'load+ext': 515, 'subq+bcc': 4}); clocks with 6 instructions: 0.000 %; lost: {'group full': 832444, 'front end': 43866, 'ALU-to-EA wait': 17162, 'D-cache miss': 14062, 'I-cache miss': 10112}
+inka.tr: groups of 1/2/3 slots: 80 %/15 %/6 %; fused pairs 14.6 % of instructions ({'mov+alu': 44480, 'moveq+alu': 46, 'subq+bcc': 1600}); clocks with 6 instructions: 0.000 %; lost: {'group full': 282760, 'ALU-to-EA wait': 220534, 'D-cache miss': 48269, 'front end': 6025, 'I-cache miss': 4424}
+whet.tr: groups of 1/2/3 slots: 89 %/11 %/0 %; fused pairs 1.7 % of instructions ({'mov+alu': 199, 'moveq+alu': 558}); clocks with 6 instructions: 0.000 %; lost: {'group full': 325182, 'ALU-to-EA wait': 13608, 'I-cache miss': 1738, 'front end': 1733, 'D-cache miss': 553}

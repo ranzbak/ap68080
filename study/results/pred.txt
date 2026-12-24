@@ -1,0 +1,11 @@
+| predictor | dhry | mpega | inkc | inka | whet |
+|---|---:|---:|---:|---:|---:|
+| today: gshare 1024, target cache 256 x 1, return stack 8 | X 9.4 D 9.3 | X 16.2 D 0.6 | X 2.4 D 0.1 | X 0.6 D 0.0 | X 0.8 D 0.1 |
+| bimodal 1024, 256 x 1, return stack 8 | X 10.9 D 9.3 | X 15.7 D 0.7 | X 1.7 D 0.1 | X 0.4 D 0.0 | X 75.4 D 0.1 |
+| request: gshare 1024, 1024 in 4 ways, return stack 16 | X 9.4 D 0.0 | X 16.2 D 0.1 | X 2.4 D 0.1 | X 0.6 D 0.0 | X 0.8 D 0.1 |
+| gshare 4096, 1024 in 4 ways, return stack 16 | X 7.9 D 0.0 | X 13.4 D 0.1 | X 2.5 D 0.1 | X 0.5 D 0.0 | X 0.9 D 0.1 |
+| gshare 4096, 1024 direct mapped, return stack 16 | X 7.9 D 0.0 | X 13.4 D 0.1 | X 2.5 D 0.1 | X 0.5 D 0.0 | X 0.9 D 0.1 |
+| gshare 4096, 4096 in 4 ways, return stack 32 | X 7.9 D 0.0 | X 13.4 D 0.0 | X 2.5 D 0.1 | X 0.5 D 0.0 | X 0.9 D 0.1 |
+| as the request, register jumps not predicted | X 9.4 D 0.0 | X 16.2 D 0.1 | X 3.1 D 0.1 | X 0.6 D 0.0 | X 0.8 D 0.1 |
+| as the request, no return stack | X 35.8 D 0.0 | X 16.5 D 0.1 | X 2.5 D 0.1 | X 0.7 D 0.0 | X 19.5 D 0.1 |
+branches per 1000 instructions: dhry 225, mpega 113, inkc 88, inka 22, whet 132

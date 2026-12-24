@@ -1,0 +1,10 @@
+dhry.tr: 520071 instructions, 600000 uops (1.15/insn), real 743685 clocks (CPI 1.43), model 719555 (-3.2 %)
+   lost: {'ALU-to-EA wait': 48421, 'front end': 44230, 'group full': 26634, 'mispredict (execute)': 4891, 'redirect (decode)': 4852, 'I-cache miss': 560, 'D-cache miss': 270, 'operand wait': 0, 'flags wait': 0}
+whet.tr: 90398 instructions, 139446 uops (1.54/insn), real 298849 clocks (CPI 3.31), model 277247 (-7.2 %)
+   lost: {'group full': 129935, 'ALU-to-EA wait': 6793, 'front end': 753, 'I-cache miss': 632, 'D-cache miss': 320, 'mispredict (execute)': 71, 'redirect (decode)': 5, 'operand wait': 0, 'flags wait': 0}
+mpega.tr: 723176 instructions, 1000000 uops (1.38/insn), real 1730045 clocks (CPI 2.39), model 1913183 (+10.6 %)
+   lost: {'group full': 635587, 'D-cache miss': 116260, 'front end': 107845, 'ALU-to-EA wait': 53491, 'mispredict (execute)': 11721, 'I-cache miss': 8440, 'redirect (decode)': 454, 'operand wait': 0, 'flags wait': 0}
+inkc.tr: 695319 instructions, 800000 uops (1.15/insn), real 2069211 clocks (CPI 2.98), model 1524281 (-26.3 %)
+   lost: {'group full': 580393, 'D-cache miss': 98230, 'front end': 25591, 'ALU-to-EA wait': 20067, 'I-cache miss': 3920, 'mispredict (execute)': 1691, 'redirect (decode)': 57, 'operand wait': 0, 'flags wait': 0}
+inka.tr: 631134 instructions, 660911 uops (1.05/insn), real 1413396 clocks (CPI 2.24), model 1165608 (-17.5 %)
+   lost: {'group full': 261267, 'ALU-to-EA wait': 189175, 'D-cache miss': 50680, 'front end': 3575, 'I-cache miss': 1696, 'mispredict (execute)': 384, 'redirect (decode)': 2, 'operand wait': 0, 'flags wait': 0}
