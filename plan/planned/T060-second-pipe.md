@@ -32,6 +32,18 @@ DEFS="+define+PIPES=2" tb/run_tests.sh
 tb/run_bench.sh PIPES=2                     # Dhrystone: at least 8 % fewer clocks than PIPES=1
 ```
 
+## Notes from T011 (24 December 2026)
+
+- **Longest path with one pipe:** `ccr[2]` (Z, not X) through the condition decode to the override of the ALU opcode for
+  a DBcc whose condition holds, through the whole ALU and back to the flags (18 to 21 levels). It is a false path: a DBcc
+  does not write the flags. Without a stall it goes away when the override acts on the ALU's result (take
+  operand b) and not on its opcode, in `rtl/ap68080_exec.sv`. The next path in the fit at 7.315 ns has 0.42 ns more
+  slack (load data to flags). Not tried in a fit.
+- **With two pipes** the best fit is the one at 7.315 ns: -0.44 ns, so it reaches 7.76 ns, +1.06 ns against 8.815. Its
+  longest path (13 levels) and that of the fit at 8.0 ns (18 levels) run from the condition field to the flags, so
+  probably over the same override (their reports were not read). In the fit at 8.815 ns the longest path is another one:
+  `wb_res[1]` through the forwarding and the ALU to the flags, +0.18 ns, 13 levels; the change above does not touch it.
+
 ## If the gate fails
 
 Under 8 % on Dhrystone: print the model's loss table for the same run (`study/model/pipe.py`) and compare group sizes; the model expects 10 % of the clocks with two slots.

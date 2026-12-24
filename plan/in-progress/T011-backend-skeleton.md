@@ -87,18 +87,54 @@ Under +1.5 ns with one pipe: look at the worst path's stage. Tag compare to load
   | flags not restored after a kill | flags |
 
   The first version of the noncachable fault changed nothing (its condition was constant) and was replaced.
+- 2026-12-24, after the first VM run (200 seeds): `PIPES=1` failed at seed 48 ("read 95 noncachable bytes, not 93"),
+  `PIPES=2` at seed 141 (127, not 125). **The fault was in the model, not in the RTL.** In both programs an ADD to memory
+  reads a long word at `$7FFFE`, two bytes before the noncachable region and two bytes in it; the model counted a load
+  by its start address only, so the two bytes were missing from its sum. The bus read them once.
+  A sum could not show that, so the model now gives the number of reads of every noncachable byte and the bench compares each
+  one. Seed 0 has the accesses over the region's edge (3, 2 and 1 bytes before it: load, store, ADD to memory).
+- Planted for this, seed 0 alone:
+
+  | Fault | Caught by |
+  |---|---|
+  | the model's old count (start address only) | byte `$80000` read 17 times, not 5 |
+  | a noncachable read is repeated on the bus, the load value stays right (`PIPES` 1 and 2) | byte `$80000` read 122 times, not 17 |
+
+- The 12 faults of the table above again on the changed RTL: all caught.
+- Vivado log: `commit` gets the two result fields it uses instead of the whole `ex_t`, and the last-writer table is gone from a
+  file with one write port. The rest is waived by field name in `syn/log_waivers.txt`, with the reason.
 
 ## Result
 
-Before the fit (this commit):
+Seeds 0 to 399 with `PIPES=1` and with `PIPES=2`, in runs of 100:
 
 ```
-tb/run_unit.sh backend +first=0 +seeds=40 PIPES=1     PASS backend PIPES=1 DC_KB=64 seeds 0 to 39
-tb/run_unit.sh backend +first=0 +seeds=40 PIPES=2     PASS backend PIPES=2 DC_KB=64 seeds 0 to 39
-tb/lint.sh                                            LINT PASS
+tb/run_unit.sh backend +first=<0 100 200 300> +seeds=100 PIPES=1     PASS backend PIPES=1 DC_KB=64 seeds 0 to 99 (and three more)
+tb/run_unit.sh backend +first=<0 100 200 300> +seeds=100 PIPES=2     PASS backend PIPES=2 DC_KB=64 seeds 0 to 99 (and three more)
+tb/lint.sh                                                           LINT PASS
 ```
 
-Open: the 200-seed runs and the fits, both in `syn/gate_t011.sh` (VM).
+Fits on the VM (18 block RAM tiles and no DSP in every one), of commit 251441b; `be_p2_80` and `be_p2_73` are from a snapshot of
+the worktree taken during the clean-up:
+
+| Fit | Period | Slack | Reaches | Levels | LUTs | FF |
+|---|---:|---:|---:|---:|---:|---:|
+| `be_p1` | 8.815 | +0.616 | 8.20 ns | 21 | 3,740 | 2,930 |
+| `be_p1_7315` | 7.315 | +0.323 | 6.99 ns | 18 | 3,749 | 2,924 |
+| `be_p1_d90`, region filled to 90 % | 8.815 | +0.377 | 8.44 ns | 20 | 3,743 | 2,927 |
+| `be_p2` | 8.815 | +0.181 | 8.63 ns | 13 | 5,955 | 3,702 |
+| `be_p2_80` | 8.0 | -0.243 | 8.24 ns | 18 | 5,977 | 3,703 |
+| `be_p2_73` | 7.315 | -0.440 | 7.76 ns | 13 | 6,027 | 3,727 |
+
+**Gate:** 3,740 LUTs of 6,500 and 18 of 19 block RAM tiles. `be_p1` itself shows +0.62 ns, not the +1.5 ns the
+acceptance names, because the tools stop once the constraint is met; against 7.315 ns the same RTL reaches 6.99 ns, which is
++1.82 ns. By that fit the coordinator counts the gate as passed. In a filled region only the loose constraint was run.
+
+**Not met:** the rule of `doc/BUDGET.md` section 4 of 9 logic levels at most. The longest path has 21, of which 8 are the
+carry chain; what it is and how it goes away without a stall is in T060's notes.
+
+The fits are of the RTL before the clean-up for the Vivado log (ports of `commit`, `last` in `rf`; no logic changed). With the
+new waivers the old logs keep only messages about exactly those two; a log without any is not shown before the next fit.
 
 Not built, with the task that needs it: copyback, DTT, CACR (T020); `upd2_*`, `dmv`/`dma`, `dyn` of `uop_t`, multi-cycle units
 (T012, T015, T016); exceptions, a bus error only marks the line as not valid, so a load from it repeats for ever (T017, T023);
