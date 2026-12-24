@@ -12,7 +12,8 @@
 module ap68080_units
 	import ap68040_pkg::*, ap68080_pkg::*;
 #(
-	parameter bit FPU_ON = ap68080_pkg::FPU
+	parameter bit FPU_ON  = ap68080_pkg::FPU,
+	parameter bit X080_ON = ap68080_pkg::X080
 )(
 	input  wire logic        clk, rst,
 	// EX, first clock
@@ -166,7 +167,7 @@ module ap68080_units
 			2'd2:    sr_n = {sr, 3'd0, ccr} ^ ua[15:0];
 			default: sr_n = ua[15:0];
 		endcase
-		sr_n = sr_n & 16'hFF1F;
+		sr_n = sr_n & (X080_ON ? 16'hFF1F : 16'hF71F);     // bit 11: the 68080's Apollo bit, only stored
 		case (u.imm)
 			8'h02:   spr = cacr;
 			8'h11:   spr = vbr;

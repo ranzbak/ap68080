@@ -41,6 +41,12 @@ The open item of the project notes (interrupt taken late, `irq-boundary fuzz see
 
 ## Notes from other tasks
 
+From T014:
+- An exception routine can start as a record at `ap68080_issue`: `rt` = UA_EXC_*, all else 0, after the flush; S must be set by then, for S_SSP is the stack that S and M select. `tb/unit/tb_useq.sv` runs all six that way. The uops carry no `exr`.
+- `u.exc` comes from D2 (vectors 4, 8, 10, 11, 32 to 47) with `pc` and `ilen`; at present it is also 4 for what the core cannot do yet (`miss` in `ap68080_issue.sv`): that must be gone or told apart before vector 4 is taken.
+- A direct branch to an odd address has bit 0 of `u.target` set: address error if it is taken. D2 redirects fetch to the even address meanwhile (`t_ijump`, and `t_bccsx` with `X080`=0).
+- `u.t0cof` marks the instructions of the 68040's T0 trace list; taken branches are not marked.
+
 From T003:
 - MOVEC reads in user mode depend on `X080`; writes always take vector 8. PFLUSH and PTEST still take the T0 trace. CINV/CPUSH with scope 00 takes vector 11.
 

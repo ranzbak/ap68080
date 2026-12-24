@@ -33,7 +33,7 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 | 3 | F3 | I-cache way select: 16 bytes of the 64-byte line plus their predecode bits. | 8 words + 8 x 4 predecode bits |
 | 4 | F4 | Into the instruction window (two rows of 8 words) or the queue behind it (8 rows). An empty window takes the block one clock earlier, from F3. | window |
 | 5 | D1 | Instruction lengths from the predecode bits; pick the first instruction (and the second with `PIPES=2`); move the read pointer. | operation word, extension words, PC per slot |
-| 6-8 | D2 Q R S | (The operation word table, a block RAM, is read in D1, with the word D1 has just picked.) Q: the parts of a long instruction collected; decoder entry, lengths; attribute ROM (block RAM). R: words of both operand addresses, first micro-instruction. S: operand addresses, branch target, exceptions; redirect for a branch fetch did not know. Nothing here waits. | record per instruction (`drec_t`) into a queue of 16 |
+| 6-8 | D2 Q R S | (The operation word table, a block RAM, is read in D1, with the word D1 has just picked.) Q: the parts of a long instruction collected; decoder entry (the table's, or for 76 operation words another one, found from the word itself beside the table), lengths; attribute ROM (block RAM). R: words of both operand addresses, first micro-instruction, exceptions. S: operand addresses, branch target; redirect for a branch fetch did not know. Nothing here waits. | record per instruction (`drec_t`) into a queue of 16 |
 | 9-10 | D3 I1 I2 | I1: record and microcode word (block RAM) together: operand selectors, next word. I2: the uop: base, index, displacement, update, immediates, unit and its clocks. | uop into the window of 16 |
 | 11 | RR | Base and index read; the wait for address operands. Behind it nothing waits (section 3). | base, index |
 | 12 | AG | Address add: base + index x scale + displacement. One address per group. | effective address |
@@ -222,9 +222,8 @@ field instructions (kept from the AP68040's microcode).
 | `ap68080_pkg.sv` | new, with the uop struct of `ap68040_pkg.sv` | fields for the E and B registers, 64-bit size, fused forms |
 | `ap68080_fetch.sv` | new (trial: `study/rtl/x_ifq.sv`, `x_btc.sv`) | F1..F4, I-cache 32 KB, predecode at line fill, BTC, gshare, return stack 16, register-call prediction (the AP68040's `predict-fpu` findings) |
 | `ap68080_predec.sv` | `ap68040_predec.sv` | run at line fill, 4 bits per word: length (3) and "branch" (1) |
-| `ap68080_decode.sv` | `ap68040_decode.sv`, `tools/isa.py`, `tools/ucode.py` | attribute ROM registered at the end of D2 (the AP68040's worst path starts in this RAM: E9); 68080 rows added |
-| `ap68080_useq.sv` | `ap68040_useq.sv` | microcode kept; MMU sequences removed |
-| `ap68080_issue.sv` | new (trial: `study/rtl/x_join.sv`) | D1..D3 control, section 4 and 5 |
+| `ap68080_decode.sv` | `ap68040_decode.sv`, `tools/isa.py`, `tools/ucode.py` | D2. The attribute ROM has a register behind it (the AP68040's worst path starts in this RAM: E9); a table of its own (`rtl/gen/ap68080_pd_rom.svh`); no MMU instructions. Reference of `tb/tb_decode.sv` and `tb/unit/tb_useq.sv` |
+| `ap68080_issue.sv` | `ap68040_useq.sv` (trial: `study/rtl/x_join.sv`) | D3 with the microcode sequencer; the microcode is kept. No update of an address register is delayed into a later uop, and MOVEM loads its registers in order from a copy of the address. Groups (section 4 and 5) come with T060 |
 | `ap68080_rf.sv` | new (trial: `study/rtl/x_rf.sv`) | section 8 |
 | `ap68080_agen.sv` | new | AG |
 | `ap68080_dcache.sv` | new (trial: `study/rtl/x_dc.sv`) | DC1..DC3, store buffer, cache modes: `MEMORY.md` |

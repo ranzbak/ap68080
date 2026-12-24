@@ -56,6 +56,11 @@ Before building the rows marked "build": count (static, nothing executed) which 
 github.com/ApolloTeam-dev/ApolloSoftware use (DOpusUltimate, iGame 68080 build, RiVA 0.63, ApolloMon, processor.resource), as the survey of
 2026-12-23 did for AMMX. Rows in use come first; this also shows whether they use core 12900 forms that `doc/ISA.md` leaves as traps.
 
+## Notes from other tasks
+
+From T014:
+- All "have" rows of ISA.md section 3 decode, with `X080`=0 as on the 68040: the list at the top of `tb/unit/tb_useq.sv`; new rows get a line there. `t_bccsx` runs to its end, `t_x080` stops at the first MACL: OP_MUL with `cond[2]` needs the accumulators (`u.target` has the extension word), and MOVEC from ACC0/ACC1 reads 0 until then.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

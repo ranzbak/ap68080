@@ -3,10 +3,33 @@
 // (most specific pattern, then that entry's EA legality), which
 // tools/check_isa.py checks against WinUAE; and the table predecoder
 // (ap68040_predec, block RAM) against the pattern-decoder one.
+// And ap68080_decode, with X080=1 and 0: for every word, what comes out of its table and its attribute ROM's register must
+// be what the pattern decoder says without a register.
 // Built and run by tb/build_decode.sh.
 module tb_decode;
 	import ap68040_pkg::*, ap68040_upkg::*;
 	`include "gen/ap68040_dec_pla.svh"
+	typedef struct packed {logic legal; logic [1:0] sz; logic [2:0] b; logic [3:0] i0, i1;} q_t;
+	typedef struct packed {q_t pd; pla_t a;} r_t;
+	logic        clk = 1'b0;
+	logic [15:0] wn = '0, q1 = '0, q2 = '0;          // the word that comes next, is in D1, is in R
+	ap68080_pkg::dslot_t d1;
+	pd_t         pd0, pd1;
+	r_t          got0, got1;
+	always #5 clk = !clk;
+	always_ff @(posedge clk) begin q1 <= wn; q2 <= q1; end
+	always_comb begin d1 = '0; d1.opw = q1; d1.len = 3'd1; d1.more = 1'b1; end    // (more: R is as far as it goes)
+	function automatic r_t rf(input pd_t p);
+		rf = '{pd: '{legal: p.legal, sz: p.sz, b: p.b, i0: p.i0, i1: p.i1}, a: ent_attr(p.ent, p.legal)};
+	endfunction
+	ap68040_predec_pla #(.AMMX(1'b0)) p0 (.op(q2), .pd(pd0));
+	ap68040_predec_pla #(.AMMX(1'b1)) p1 (.op(q2), .pd(pd1));
+	for (genvar x = 0; x < 2; x++) begin : g
+		ap68080_decode #(.X080(1'(x))) dd (.clk, .rst(1'b0), .flush(1'b0), .d1_v(1'b1), .d1, .stall(1'b0), .d1_nop(wn[15:3]), .smode(1'b1),
+			.dec_v(), .dec_kind(), .dec_last(), .dec_target(), .ras_top('0), .r_v(), .r(), .tg());
+	end
+	assign got0 = {g[0].dd.r_pd, g[0].dd.an};
+	assign got1 = {g[1].dd.r_pd, g[1].dd.an};
 	logic [11:0] expect_t [0:65535];
 	function automatic logic [3:0] ea_idx(input logic [2:0] m, input logic [2:0] r);
 		if (m != 3'd7) ea_idx = {1'b0, m};
@@ -48,6 +71,20 @@ module tb_decode;
 				bad++;
 				if (bad < 20) $display("op %04x: table predecode %h, the pattern decoder's %h", op, t_pd, t_pd_ref);
 			end
+		end
+		// this core's decoder, one word a clock
+		for (int op = 0; op < 65538; op++) begin
+			@(negedge clk);
+			if (op >= 2) for (int x = 0; x < 2; x++) begin
+				r_t e, g;
+				e = x == 0 ? rf(pd0) : rf(pd1);
+				g = x == 0 ? got0 : got1;
+				if (e.pd.legal ? e !== g : g.pd.legal !== 1'b0) begin
+					bad++;
+					if (bad < 20) $display("op %04x X080=%0d: this core %h, the pattern decoder %h", q2, x, g, e);
+				end
+			end
+			wn = 16'(op);
 		end
 		if (bad == 0) $display("DECODE PASS: 65536 operation words");
 		else $display("DECODE FAIL: %0d mismatches", bad);

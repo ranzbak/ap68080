@@ -6,8 +6,10 @@
 //   D1  operation word table (block RAM), addressed by the fetch unit's choice before it is registered (d1_nop)
 //   Q   table word -> decoder entry, lengths; attribute ROM addressed by the entry; the parts of a long instruction
 //       are collected
-//   R   words of both operand addresses and of the branch displacement; first micro-instruction
-//   S   operand addresses, branch target, exceptions; branches fetch did not know, or knew with a wrong target
+//   R   words of both operand addresses and of the branch displacement; first micro-instruction; exceptions
+//   S   operand addresses, branch target; branches fetch did not know, or knew with a wrong target
+//
+// X080=0: a plain 68040, without the 68080's instructions and exception rules
 `default_nettype none
 module ap68080_decode
 	import ap68040_pkg::*, ap68040_upkg::*;
@@ -239,33 +241,79 @@ module ap68080_decode
 		else am_k = rg ? UA_AM_R : (m == EM_IMM) ? UA_AM_Q : UA_AM_M;
 	endfunction
 
+	function automatic logic [3:0] ea_idx(input logic [2:0] m, input logic [2:0] r);
+		ea_idx = (m != 3'd7) ? {1'b0, m} : (r <= 3'd4) ? 4'd7 + {1'b0, r} : EM_NONE;
+	endfunction
+
 	`include "gen/ap68040_dec_pla.svh"
+	`include "gen/ap68080_pd_alt.svh"
 
 	wire logic die = rst || flush || dec_v;
 
 	//----------------------------------------------------------------------
 	// Q.  The table is read in D1, so q_t belongs to d1.  The parts of a long instruction come together here
 	//----------------------------------------------------------------------
-	(* romstyle = "M10K", rom_style = "block" *) logic [31:0] pd_rom [8192];
+	// The table (tools/ucode.py) has one word for eight operation words.  77 words need another one: pd_other finds them by
+	// itself, beside the block RAM, so only one multiplexer is left between table and attribute ROM (the longest path of T012)
+	typedef struct packed {
+		logic [8:0] ent;                          // 511: none; the attribute ROM has zeros there
+		logic [1:0] szc, nfix;
+		logic [2:0] immk;
+		logic       ea0v, ea1v, leg1;
+		logic [4:0] leg0;                         // EA0 is legal: bit 0 for modes 0 to 6, else bit r of mode 7
+	} pdt_t;
+	typedef struct packed {
+		logic       legal;
+		logic [1:0] sz;
+		logic [2:0] b;                            // operation word, fixed words, immediate
+		logic [3:0] i0, i1;                       // operand addresses' modes
+	} qpd_t;
+	(* romstyle = "M10K", rom_style = "block" *) logic [$bits(pdt_t)-1:0] pd_rom [8192];
 	initial begin
-		`include "gen/ap68040_pd_rom.svh"
+		`include "gen/ap68080_pd_rom.svh"
 	end
-	logic [31:0]        q_t;
+	logic [$bits(pdt_t)-1:0] q_t, q_o;
+	logic        q_other;
+	pdt_t        q_w;
+	qpd_t        q_pd;
 	always_ff @(posedge clk) if (!stall) q_t <= pd_rom[d1_nop];
-	pd_t q_pd;
-	ap68040_predec predec (.op(d1.opw), .w(pdw_t'(q_t)), .pd(q_pd));
+	assign {q_other, q_o} = pd_other(d1.opw);
+	assign q_w = q_other ? q_o : q_t;
+	always_comb begin
+		logic [15:0] op;
+		logic  [2:0] nimm;
+		op = d1.opw;
+		q_pd.i0 = q_w.ea0v ? ea_idx(op[5:3], op[2:0]) : EM_NONE;
+		q_pd.i1 = q_w.ea1v ? ea_idx(op[8:6], op[11:9]) : EM_NONE;
+		q_pd.sz = q_w.szc == 2'd3 ? op[7:6] : q_w.szc;
+		case (q_w.immk)
+			3'd1:       nimm = (q_pd.sz == SZ_L) ? 3'd2 : 3'd1;
+			3'd2, 3'd3: nimm = 3'd1;
+			3'd4:       nimm = 3'd2;
+			3'd5:       nimm = (op[7:0] == 8'h00) ? 3'd1 : (op[7:0] == 8'hFF) ? 3'd2 : 3'd0;
+			3'd6:       nimm = (op[2:0] == 3'd2) ? 3'd1 : (op[2:0] == 3'd3) ? 3'd2 : 3'd0;
+			3'd7:       nimm = op[6] ? 3'd2 : 3'd1;
+			default:    nimm = 3'd0;
+		endcase
+		q_pd.b = 3'd1 + {1'b0, q_w.nfix} + nimm;
+		q_pd.legal = q_w.ent != 9'd511 && (!q_w.ea1v || q_w.leg1) &&
+		             (!q_w.ea0v || (op[5:3] != 3'd7 ? q_w.leg0[0] : (!op[2] || op[1:0] == 2'b00) && q_w.leg0[op[2:0]]));
+		// AMMX, ADDIW.L, CMPIW.L, EXTUB.L, EXTUW.L
+		if (!X080 && (op[15:9] == 7'h7F || op[15:6] == 10'h01B || op[15:6] == 10'h138 || op[15:3] == 13'h978 || op[15:3] == 13'h9B8))
+			q_pd.legal = 1'b0;
+	end
 	(* romstyle = "M10K", rom_style = "block" *) logic [$bits(pla_t)-1:0] attr_rom [512];
 	initial begin
 		`include "gen/ap68040_attr_rom.svh"
 	end
 	logic [$bits(pla_t)-1:0] r_a;
-	always_ff @(posedge clk) if (d1_v && !d1.cont) r_a <= attr_rom[q_pd.ent];
+	always_ff @(posedge clk) if (d1_v && !d1.cont) r_a <= attr_rom[q_w.ent];
 	logic              r_v0, r_p1;                    // r_p1: the next part is the third
 	logic [10:0][15:0] w;
 	logic [31:1]       r_pc, r_pc2;
 	logic [3:0]        r_len;
 	pred_t             r_pr;
-	pd_t               r_pd;
+	qpd_t              r_pd;
 	wire logic take = d1_v && !stall && !die;
 	always_ff @(posedge clk) begin
 		r_v0 <= take && !d1.more;
@@ -289,7 +337,7 @@ module ap68080_decode
 	// R
 	//----------------------------------------------------------------------
 	typedef struct packed {
-		logic               legal, fimm, fldm, aimm;  // an FPU or AMMX instruction with an immediate operand
+		logic               fimm, fldm, aimm;         // an FPU or AMMX instruction with an immediate operand
 		logic        [31:1] pc, pc2, npc, pcb;        // pc2: pc + 2; pcb: the address of EA0's extension
 		logic         [3:0] ilen, i0, i1;
 		logic  [1:0]        sz;
@@ -303,21 +351,25 @@ module ap68080_decode
 		logic               abs, direct, uncond, ret, br_v, dbl;
 		brk_t               kind;
 		pred_t              pr;
-		logic               m16, m16u, movec, trap, amg, ampm, mull;
+		logic               m16, m16u;
+		logic               ex;                       // an exception
+		logic         [7:0] exc;                      // ... its vector, else 0
 	} s_t;
+	pla_t        an;
+	assign an = pla_t'(r_a);
 	s_t          s, sn;
 	logic        s_v;
 	pla_t        a;                               // attributes, registered at the end of R
 	logic  [9:0] s_rt;
 	always_comb begin
 		logic [15:0] op, w1, w2;
+		logic        mull, m16u, mvr, mvx, user;
 		logic        fpg, am, bcc, dbcc, fbcc, fdbcc, jmp, jsr, dir;
 		logic  [2:0] l0, p1;
 		op = w[0]; w1 = w[1]; w2 = w[2];
 		sn = '0;
 		fpg = op[15:6] == 10'b1111_0010_00;
 		am  = op[15:9] == 7'h7F;
-		sn.legal = r_pd.legal;
 		sn.pc = r_pc; sn.pc2 = r_pc2; sn.ilen = r_len; sn.sz = r_pd.sz; sn.pr = r_pr;
 		sn.npc = r_pc + 31'(r_len);
 		sn.pcb = r_pc + 31'(r_pd.b);
@@ -373,21 +425,27 @@ module ap68080_decode
 		else sn.bd = {{16{w1[15]}}, w1[15:1], w1[0] && !(X080 && dbcc)};
 		sn.dbl    = X080 && dbcc && w1[0];
 		sn.d2     = r_pr.target - (sn.abs ? 31'd0 : r_pc2);
-		// what the exception rules look at
 		sn.m16   = op[15:6] == 10'b1111_0110_00;
-		sn.m16u  = X080 && op[15:6] == 10'b0000_1110_11 && w1[15:10] == 6'b010101;
-		sn.movec = op[15:1] == 15'b0100_1110_0111_101;
-		sn.trap  = op[15:4] == 12'h4E4;
-		sn.ampm  = am && op[5:0] == 6'h3F;
-		sn.amg   = am && op[5:0] != 6'h3F;
-		sn.mull  = op[15:6] == 10'b0100_1100_00;
+		// CAS.L's operation word with 010101 atop the extension word: the 68080's MOVE16 <ea>,<ea>, of which (Ay)+,(Ax)+ is here
+		m16u     = X080 && op[15:6] == 10'b0000_1110_11 && op[5:0] != 6'h3C && w1[15:10] == 6'b010101;     // ($0EFC: CAS2.L)
+		sn.m16u  = m16u;
+		// exceptions (doc/ISA.md 4.2).  A change of smode refetches what comes after it: it may be looked at here
+		mull = op[15:6] == 10'b0100_1100_00;
+		mvr  = op == 16'h4E7A; mvx = movec_ok(w1[11:0]) || (X080 && mvr && w1[11:1] == 11'h40E);   // MOVEC Rc,Rn: ACC0, ACC1 too
+		// 68080: MOVE from SR, ORI #$800,SR, ANDI #$F7FF,SR and MOVEC Rc,Rn are not privileged
+		user = X080 && (op[15:6] == 10'b0100_0000_11 || (op == 16'h007C && w1 == 16'h0800) || (op == 16'h027C && w1 == 16'hF7FF) || (mvr && mvx));
+		if (!r_pd.legal) sn.exc = (op[15:12] == 4'hA) ? 8'd10 : (op[15:12] == 4'hF) ? 8'd11 : 8'd4;
+		else if ((X080 && mull && w1[5] && !mac_ok(w1)) || (m16u && !(op[5:3] == 3'd3 && w1[9:3] == 7'd3))) sn.exc = 8'd4;
+		else if (an.priv && !smode && !user) sn.exc = 8'd8;
+		else if (op[15:4] == 12'h4E4) sn.exc = {4'd2, op[3:0]};                                   // TRAP
+		else if (op[15:1] == 15'b0100_1110_0111_101 && !mvx) sn.exc = 8'd4;
+		else if (am && (op[5:0] == 6'h3F ? w1[7:4] != 4'd0 : !am_ok(op, w1, r_pd.i0))) sn.exc = 8'd11;
+		sn.ex = sn.exc != 8'd0;
 	end
 	// the first micro-instruction: the common forms of FPU and AMMX instructions have routines without jumps
 	logic       k_v;
 	logic [9:0] k_rt, rt_n;
 	logic [31:0] jcv;                             // every jump condition, the attribute word picks one
-	pla_t       an;
-	assign an = pla_t'(r_a);
 	always_comb begin
 		logic [15:0] op;
 		op   = w[0];
@@ -398,11 +456,11 @@ module ap68080_decode
 			k_rt = fpu_k(w[1], sn.i0, UA_ILLEGAL);
 			k_v  = k_rt != UA_ILLEGAL;
 		end
-		else if (sn.amg) k_rt = am_k(op, w[1], r_pd.i0);
-		else if (sn.mull && w[1][5]) k_rt = UA_MACL;
+		else if (op[15:9] == 7'h7F && op[5:0] != 6'h3F) k_rt = am_k(op, w[1], r_pd.i0);
+		else if (X080 && op[15:6] == 10'b0100_1100_00 && w[1][5]) k_rt = UA_MACL;
 		// MOVE16 always goes long word by long word
-		else if (sn.m16u || (sn.m16 && op[5])) k_rt = UA_M16U;
-		else if (sn.m16) k_rt = op[3] ? UA_M16L : UA_M16S;
+		else if (sn.m16u || (sn.m16 && op[5])) k_rt = X080 ? UA_M16U : UA_M16UA;
+		else if (sn.m16) k_rt = op[3] ? (X080 ? UA_M16L : UA_M16LA) : (X080 ? UA_M16S : UA_M16SA);
 		else k_v = 1'b0;
 		for (int i = 0; i < 32; i++) jcv[i] = jcond(6'(i), sn.i0, sn.i1, w[1], r_pd.sz, op[2:0]);
 		rt_n = k_v ? k_rt : jcv[an.jc0[4:0]] ? an.jt0 : (an.jc0 != JC_NEVER) ? an.rt + 10'd1 : an.rt;
@@ -417,21 +475,11 @@ module ap68080_decode
 	//----------------------------------------------------------------------
 	// S
 	//----------------------------------------------------------------------
-	logic [7:0]  exc;
 	logic [31:1] tgt;
 	logic        teq, redo;
 	always_comb begin
 		logic [15:0] op, w1;
 		op = s.w[0]; w1 = s.w[1];
-		exc = 8'd0;
-		if (!s.legal) exc = (op[15:12] == 4'hA) ? 8'd10 : (op[15:12] == 4'hF) ? 8'd11 : 8'd4;
-		else if (X080 && s.movec && w1[11:1] == 11'h40E) ;                                   // MOVEC from ACC0, ACC1
-		else if ((s.mull && w1[5] && !(X080 && mac_ok(w1))) || (s.m16u && !(op[5:3] == 3'd3 && w1[9:3] == 7'd3))) exc = 8'd4;
-		else if (a.priv && !smode) exc = 8'd8;
-		else if (s.trap) exc = {4'd2, op[3:0]};
-		else if ((s.movec && !movec_ok(w1[11:0])) || a.rt == UA_ILLEGAL) exc = 8'd4;
-		else if ((s.amg && !am_ok(op, w1, s.i0)) || (s.ampm && w1[7:4] != 4'd0)) exc = 8'd11;
-
 		tgt  = s.bd[31:1] + (s.abs ? 31'd0 : s.pc2);
 		teq  = s.bd[31:1] == s.d2;
 		redo = (s.direct && s.pr.taken && !teq) || ((s.uncond || s.ret) && !s.pr.taken);
@@ -439,10 +487,10 @@ module ap68080_decode
 		r = '0;
 		r.pc = {s.pc, 1'b0}; r.npc = {s.npc, 1'b0}; r.ilen = s.ilen;
 		{r.ext2, r.ext1, r.opw} = s.w;
-		r.rt   = exc != 8'd0 ? UA_DEC_EXC : s_rt;
+		r.rt   = s.ex ? UA_DEC_EXC : s_rt;
 		r.eop  = a.eop; r.econd = a.econd; r.ccr = a.ccr;
 		r.sz   = s.dbl ? SZ_L : s.sz;
-		r.exc  = exc;
+		r.exc  = s.exc;
 		r.imm  = (a.immk == 3'd2 || (a.immk == 3'd1 && s.sz == SZ_B)) ? {24'd0, s.imm[7:0]} : s.imm;
 		r.ea0  = mk_ea(s.i0, op[2:0], s.il, {s.pcb, 1'b0}, s.x0[0], s.x0[1], s.x0[2], s.x0[3], s.x0[4]);
 		r.ea1  = mk_ea(s.i1, op[11:9], 3'd0, 32'd0, s.x1[0], s.x1[1], s.x1[2], s.x1[3], s.x1[4]);
@@ -460,11 +508,14 @@ module ap68080_decode
 		else if (s.m16) begin
 			r.ea0.m = op[4] ? EM_AI : EM_AIP;
 			r.imm   = {w1, s.w[2]};
+			if (!X080) r.imm[3:0] = 4'd0;              // whole lines
 		end
 		else if (a.fea != 2'd0) begin
 			r.ea0.m = a.fea[0] ? EM_AIP : EM_APD; r.ea0.r = op[2:0];
 			r.ea1.m = a.fea[0] ? EM_AIP : EM_APD; r.ea1.r = op[11:9];
 		end
+		// (FMOVE(M) of control registers and FMOVEM to memory are on the list as well)
+		r.t0    = a.t0 || (op[15:6] == 10'b1111_0010_00 && w1[15] && w1[13]);
 		r.mi    = r.ea0.mi != 2'd0 || r.ea1.mi != 2'd0;
 		r.br_v  = s.br_v; r.kind = s.kind; r.known = s.pr.known; r.way = s.pr.way;
 		r.pred  = s.br_v && (s.pr.taken || s.uncond || s.ret);
@@ -473,14 +524,15 @@ module ap68080_decode
 	assign r_v = s_v && !die;
 
 	logic [31:1] tg_q;
-	logic        tg_ras;
-	assign tg = {tg_ras ? ras_top : tg_q, 1'b0};
+	logic        tg_ras, tg_odd;                  // a target at an odd address: the back end's address error
+	assign tg = {tg_ras ? ras_top : tg_q, tg_odd};
 	always_ff @(posedge clk) begin
 		dec_v      <= r_v && s.br_v && redo;
 		dec_kind   <= (s.pr.taken) ? BR_JUMP : s.kind;
 		dec_last   <= s.npc - 31'd1;
 		dec_target <= tgt;
 		tg_q       <= s.direct ? tgt : s.pr.target;
+		tg_odd     <= s.direct && s.bd[0];
 		tg_ras     <= s.ret && !s.pr.taken;
 	end
 endmodule

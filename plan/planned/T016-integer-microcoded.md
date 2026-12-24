@@ -38,6 +38,11 @@ CAS2 and MOVEM with a bus error in the middle belong to T023; if they block here
 
 ## Notes from other tasks
 
+From T014:
+- Every instruction of this task already leaves D3 as the right micro-operations (`tb/run_unit.sh useq`). `miss` in `ap68080_issue.sv` holds back those whose operation has no unit: BF, BFSET, CAS, CAS2x, CHK2x, LATCH's users, CHKSR, MISC other than NOP and CINV/CPUSH, MACL. Take an operation out of `miss` when its unit is there.
+- `mfc` (MOVES), `mlock`/`mlocke`/`mwi` (TAS, CAS, CAS2) are in the uop; the back end ignores them so far.
+- MOVE16 with `X080`=0 has routines of its own (M16UA, M16SA, M16LA) that clear address bits 3-0. BKPT has no routine: it is an illegal word.
+
 From T003:
 - MOVE16 at an address that is not a multiple of 16 depends on `X080` (ISA.md C21): test both values.
 

@@ -41,6 +41,7 @@ tb/run_unit.sh selftest                 # one unit bench: tb/unit/tb_selftest.sv
 tb/run_unit.sh selfcpp N=3 +expect=30   # the same with a C++ main, a parameter and a plusarg
 tb/run_unit.sh fetch +seeds=20 PIPES=2  # the fetch unit against golden streams, prints PASS fetch
 tb/run_unit.sh backend +seeds=20 PIPES=2  # the back end against tb/unit/backend_model.py (Python 3)
+tb/run_unit.sh useq X080=0              # decoder and sequencer against the AP68040's, prints PASS useq
 tb/lint.sh                              # verilator -Wall on the tops in syn/tops.txt, prints LINT PASS
 syn/test/check_log_test.sh              # the synthesis log scan
 syn/test/check_util_test.py             # the check of a utilisation report against syn/budget.json

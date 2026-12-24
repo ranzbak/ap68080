@@ -57,10 +57,15 @@ module ap68080_commit
 	logic [31:0] upd_val;
 	wire logic mis0   = ex_mis[0];
 	wire logic replay = ex_slow && !(PIPES > 1 && ex_slot && mis0);
+	if (PIPES > 1) begin : g_drop
+		always_ff @(posedge clk) drop1 <= mis0 && ex_v[PIPES-1];
+	end
+	else begin : g_nodrop
+		assign drop1 = 1'b0;
+	end
 	always_ff @(posedge clk) begin
 		kill   <= !rst && !kill && ex_v[0] && (ex_slow || (!ex_w && |(ex_v & ex_mis)));
 		redir  <= !replay;
-		drop1  <= PIPES > 1 && mis0 && ex_v[PIPES-1];
 		taken  <= ex_taken;
 		trap   <= !rst && !kill && ex_v[0] && !ex_slow && !ex_w && ex_trap;
 		target <= mis0 ? ex_tgt[0] : ex_tgt[PIPES-1];
