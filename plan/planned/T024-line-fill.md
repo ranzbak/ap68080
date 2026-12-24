@@ -34,6 +34,11 @@ tb/run_bench.sh        # Dhrystone and Whetstone results recorded with the clock
 
 If partial lines make the tag logic too complex: fill all four bursts before answering (about 240 ns more per miss; note the cost on mpega with `study/model`).
 
+## Notes from other tasks
+
+From T003:
+- Dirty bits are per 16 bytes (MEMORY.md section 2): a store into a block that has arrived marks only that block.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

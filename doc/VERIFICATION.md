@@ -26,11 +26,11 @@ Run with `X080=0` (ISA.md section 6), `FINT_HW=0`.
 |---|---|---|
 | cputest 68040 corpus, sampled (`tb/run_cputest.py data040.zip --full --sample 300:24`) | every slice | (a) The 23 slices the AP68040 fails and a real 68040 fails too: BasicFPU FADD.L/0001, FNEG.B/0002, FSNEG.S/0002, FSNEG.X/0007; ODD_EXC CHK/DIV*/TRAPV and ODD_IRQ EXT/SWAP (AP68040 `doc/STATUS.md`, "Known corpus failures"). (b) Slices whose expected result involves the MMU registers: Basic MOVEC2/0001 and Default MOVEC2/0001 (one test reads TC back), found by running the MOVEC and F-line slices on the AP68040 with its MMU registers forced to the EC040 behaviour of ISA.md section 4 (`tb/ref040/`); the corpus has no PFLUSH or PTEST. All names with their reasons: `tb/corpus_exceptions.txt`. No other exception is accepted. |
 | cputest, full (hours, on the VM) | same | same; at milestones M2 and M5 |
-| Directed programs | all that remain after T002 | 31 of 117 dropped, 86 kept (5 of them measurements, `bench_*`): `tb/dropped.txt` has the names and reasons (MMU faults and remapping; 68040 bus pins; another bus master). Six kept programs lost single tests, named in their first line: `t_exceptions`, `t_cache`, `t_cache2`, `t_cbsplit`, `t_btic`, `t_xinv`. The kept set passes on the AP68040 behind this port. |
+| Directed programs | all that remain after T002 | 31 of 117 dropped, 86 kept (5 of them measurements, `bench_*`): `tb/dropped.txt` has the names and reasons (MMU faults and remapping; 68040 bus pins; another bus master). Six kept programs lost single tests, named in their first line: `t_exceptions`, `t_cache`, `t_cache2`, `t_cbsplit`, `t_btic`, `t_xinv`. The kept set passes on the AP68040 behind this port. `t_ec040` (T003) is new: on the AP68040 it passes with `X080=0`; with `X080=1` its 15 rows with user-mode MOVEC reads fail there, because the AP68040 allows those only for ACC0/1. |
 | Decoder check | DECODE PASS | none |
 
 With `X080=1` the same suites run again; the only slices that may differ are those of ISA.md rows C7, C8, C9,
-C10, C15, listed by name in T031's result.
+C10, C15, C21, listed by name in T031's result.
 
 ## 2a. The FPU (53 mantissa bits, decision D6)
 

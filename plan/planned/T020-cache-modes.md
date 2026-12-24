@@ -37,6 +37,12 @@ tb/run_lock.sh t_ttmode
 
 A speculative read of a device register (the serialised test counts two reads): the access must wait until its instruction is the oldest (`doc/MEMORY.md` section 3).
 
+## Notes from other tasks
+
+From T003:
+- `t_ec040` is written (T003). The DTT match uses the function code of MOVES; the W bit of an ITT does nothing; the $7 frame of a write protection fault has SSW.ATC set. Clearing CACR.DE must not lose dirty blocks.
+- `t_ttmode` also checks that an address no DTT covers is really cached; `t_ec040` does not.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
