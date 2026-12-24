@@ -292,7 +292,7 @@ module ap68080_dcache
 			default: rot = {d[23:0], d[31:24]};
 		endcase
 		push   = st_push || push2;
-		push_e = push2 ? '{a: ha, way: hway} : '{a: mw.a, way: wayw};
+		push_e = push2 ? {ha, hway} : {mw.a, wayw};
 		push_d = push2 ? rot_q : rot;
 	end
 	assign pop     = dw_v && dw_rdy;

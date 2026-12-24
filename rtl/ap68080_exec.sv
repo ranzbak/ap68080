@@ -67,9 +67,9 @@ module ap68080_exec
 	//----------------------------------------------------------------------
 	// DC3: operand registers and the selects of EX
 	//----------------------------------------------------------------------
-	typedef enum logic [1:0] {S_OWN, S_LD, S_R0, S_R1} sel_t;
+	localparam logic [1:0] S_OWN = 2'd0, S_LD = 2'd1, S_R0 = 2'd2, S_R1 = 2'd3;
 	logic [PIPES-1:0][1:0][31:0] own, own_q;
-	sel_t [PIPES-1:0][1:0]       sel, sel_q;
+	logic [PIPES-1:0][1:0][1:0]  sel, sel_q;
 	logic [PIPES-1:0]            sxw_q;
 	always_comb for (int p = 0; p < PIPES; p++) ra[p] = {x3[p].b_reg, x3[p].a_reg};
 	always_comb

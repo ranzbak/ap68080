@@ -131,14 +131,14 @@ module ap68080_agen
 	//----------------------------------------------------------------------
 	// RR: registers still to be written by EX, and where base and index come from
 	//----------------------------------------------------------------------
-	typedef enum logic [1:0] {F_OWN, F_UPD, F_WB0, F_WB1} fsel_t;
+	localparam logic [1:0] F_OWN = 2'd0, F_UPD = 2'd1, F_WB0 = 2'd2, F_WB1 = 2'd3;
 	logic [4:0][PIPES-1:0]      pv;          // AG, DC1, DC2, DC3, EX: writes a register from EX ...
 	logic [4:0][PIPES-1:0][4:0] pr;          // ... this one
 	logic [31:0]      spec;
 	logic [1:0][4:0]  rrn;
 	logic [1:0]       rrv;
 	logic [1:0][31:0] front, rrd;
-	fsel_t [1:0]      rrs;
+	logic [1:0][1:0]  rrs;
 	logic             ag_upd_v;
 	logic [4:0]       ag_upd_reg;
 	assign rrn = {rr.a.idx, rr.a.base};
@@ -172,13 +172,13 @@ module ap68080_agen
 	// AG
 	//----------------------------------------------------------------------
 	logic [1:0][31:0] ag_o;
-	fsel_t [1:0]      ag_s;
+	logic [1:0][1:0]  ag_s;
 	logic [31:0]      ag_disp, ag_udisp;
 	logic  [5:0]      ag_de;
 	logic  [1:0]      ag_scale;
 	logic             ag_idx_l;
 	ag_t              ag;                    // all but the sums
-	function automatic logic [31:0] fwd(input fsel_t s, input logic [31:0] own, input logic [31:0] upd,
+	function automatic logic [31:0] fwd(input logic [1:0] s, input logic [31:0] own, input logic [31:0] upd,
 	                                    input logic [PIPES-1:0][31:0] res);
 		case (s)
 			F_OWN:   fwd = own;
