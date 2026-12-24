@@ -83,6 +83,18 @@ offered in the clock of `redir` are dropped, so from the next clock on only the 
 The reference model compares against exactly these (`VERIFICATION.md` section 3). The port is under
 `` `ifndef SYNTHESIS `` so that it costs nothing in an image.
 
+What the lock step (T013, `tb/lock_tap.sv`) needs from the port, and what is still missing; the task that adds a field also
+connects it in the tap:
+
+| Field | Meaning | State |
+|---|---|---|
+| `sr` | the SR after this uop; only the instruction's last commit counts | CCR only (T012); all 16 bits: T017, then `SR_MASK = 16'hFFFF` |
+| `exc`, `vec` | an exception was processed in this instruction: its commits are the instruction's own, then those of the exception routine, all with the instruction's `pc` and one `last`. An interrupt: one instruction of its own, `pc` = the stacked PC, `vec` 25 to 31. A trace: the same with `vec` 9. A double bus fault: `vec` 2, then the core halts | not driven: T017 |
+| `last` | this commit ends its instruction | proposed: `u.last` of the uop; without it an instruction that jumps to itself is guessed |
+| `fpw_v`, `fpw_reg`, `fpw_val[79:0]` | an FP register write (extended format, the low 11 mantissa bits 0) in the commits of its instruction | proposed for T018; without it FP registers are compared only when a program stores them |
+| `fused` | two instructions in one commit | the harness does not know it yet: with `FUSE=1` it must step the model twice and compare once |
+| reset routine | commits with `pc` 0 before the first instruction | as T012 does |
+
 ## 4. Units with a start/done hand-over
 
 | Unit | Start | Done | Clocks |

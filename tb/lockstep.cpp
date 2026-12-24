@@ -116,8 +116,9 @@ public:
 			fps.clear();
 			cur = c;
 			first_commit = commits;
-			// a branch to itself: every commit is an instruction
-			self = (c.opw >> 8 == 0x60 && (c.opw & 0xFF) == 0xFE) || ((c.opw & 0xF0F8) == 0x50C8 && dbf_self(c.pc));
+			// one-uop instructions that may jump to themselves: every commit is an instruction.
+			// shortcut: a guess for a port without `last`; wrong for one with several uops (JSR to itself)
+			self = c.opw == 0x60FE || c.opw == 0x4E75 || (c.opw & 0xFFF8) == 0x4ED0 || ((c.opw & 0xF0F8) == 0x50C8 && dbf_self(c.pc));
 		}
 		else if (c.pc != cur.pc) bad("  %-14s %18x inside this instruction\n", "pc", c.pc);
 		cur.sr = c.sr;
