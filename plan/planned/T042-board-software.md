@@ -32,6 +32,15 @@ Gate: xSysInfo Dhrystone >= 1.4x today's shipping image at 113.44 MHz (>= 1.2x a
 
 Below the gate: stop condition 4. Take a trace of the slow program in simulation and compare the loss table with `study/results/validation.txt` before changing anything.
 
+## Programs from Apollo's own collection
+
+github.com/ApolloTeam-dev/ApolloSoftware (binaries, no licence given: Paul installs them on his own card, nothing of it goes into this
+repository). Real 68080 programs, no test suite and no reference results.
+
+- Try: DOpusUltimate (68080 assembly, made for ApolloOS R10), iGame (68080 build), VaMP3, ApolloMon (CPU monitor).
+- Heavy 68040 test, no 68080 needed: Amelinium's `_040` and `_060` builds (FPU, H.264, image decoders).
+- Will not show a picture or play: RiVA, ApolloAMP (SAGA chipset).
+
 ## Plan
 
 (the implementer writes the plan here before starting)

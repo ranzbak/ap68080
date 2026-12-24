@@ -52,6 +52,10 @@ Today's AP68040 already runs 68080 programs. Everything it has beyond a 68040 mu
 From the 68060 only FINT and FINTRZ are used by such programs (built with `-m68060`); today they trap to 68040.library, here
 they become hardware (T036). A 68040 has all other user-mode instructions those programs use.
 
+Before building the rows marked "build": count (static, nothing executed) which of them the current programs in
+github.com/ApolloTeam-dev/ApolloSoftware use (DOpusUltimate, iGame 68080 build, RiVA 0.63, ApolloMon, processor.resource), as the survey of
+2026-12-23 did for AMMX. Rows in use come first; this also shows whether they use core 12900 forms that `doc/ISA.md` leaves as traps.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
