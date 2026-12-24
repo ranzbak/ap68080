@@ -21,7 +21,7 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 
 | Module | `PIPES=1` | `PIPES=2` | Basis |
 |---|---:|---:|---|
-| FPU with `fpif` (80-bit) | 10,400 | 10,400 | M today 8,700 to 10,200 depending on the build |
+| FPU with `fpif` (53-bit mantissa) | 9,100 | 9,100 | E: 10,400 for the 80-bit unit (M 8,700 to 10,200 by build) less 1,311 (M with yosys, area only, superproject `findings/ap68060/evaluation.md`) |
 | `muldiv` | 950 | 950 | M today |
 | `alu_slow` | 800 | 800 | M today 818 |
 | `exec`: ALU per pipe, forwarding, flags, branch | 900 | 1,600 | M: ALU 609 each; forwarding and flag loop 304 / 756 (E3) |
@@ -35,8 +35,8 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 | Bank prefix, B and E registers, 64-bit integer forms | 500 | 500 | E |
 | Snoop queue | 200 | 200 | M today |
 | Not accounted (5 %) | 1,600 | 1,800 | |
-| **Sum** | **32,000** | **36,700** | range 29,500 to 35,000 / 33,000 to 40,000 |
-| Image (rest 18,700) | 50,700 (80 %) | 55,400 (87 %) | today 53,317 |
+| **Sum** | **30,700** | **35,400** | range 28,000 to 34,000 / 32,000 to 39,000 |
+| Image (rest 18,700) | 49,400 (78 %) | 54,100 (85 %) | today 53,317 |
 
 What the requested items cost on top of this, and why they are not in the sum:
 
@@ -45,9 +45,9 @@ What the requested items cost on top of this, and why they are not in the sum:
 | Third pipe: register file 2,036 to 7,226, third decoder, ALU, forwarding | +6,500 to +8,000 | M E3, E4, E6 |
 | 32 instruction bytes per clock instead of 16 | +2,300 | M E6: 2,329 to 4,662 |
 | MMU (not requested) | +2,000 | M today |
-| 80-bit FPU instead of a 64-bit one (kept: requirement) | 2,000 of the 10,400 | M superproject `findings/ap68060/evaluation.md` |
+| 80-bit FPU instead of the 64-bit one (dropped: decision D6) | +1,300 | M with yosys, superproject `findings/ap68060/evaluation.md` |
 
-With three pipes the CPU would be about 44,000 LUTs and the image about 62,700 of 63,400: it does not fit.
+With three pipes the CPU would be about 42,700 LUTs and the image about 61,400 of 63,400: it does not fit (56,349 already filled 99.7 % of the slices).
 
 ## 3. Block RAM (tiles of 36 Kbit)
 
@@ -97,7 +97,7 @@ Rules for every module (the gates of the task files use them):
 | A module alone, out of context | +1.5 ns at 8.815 ns (it meets 7.3 ns) |
 | The whole core out of context | +1.0 ns at 8.815 ns |
 | The image | WNS >= 0 on every clock, and no path of the CPU among the 10 worst of another clock domain |
-| Logic levels on any path of the core | 9 at most (LUT + carry chain counted as the report counts them); the FPU island 2 x 9 |
+| Logic levels on any path of the core | 9 at most (LUT + carry chain counted as the report counts them), the FPU included |
 
 The loops that set the clock, in order of margin (M): window shift in D1 (76 % of the delay is routing),
 flags to branch redirect in EX, D-cache tag compare to load data, register file read. Every one of these ends
@@ -122,10 +122,10 @@ is 1.13 on Dhrystone, M). Columns: Dhrystone / mpega / Ink C / Whetstone.
 
 | Configuration | Speed | |
 |---|---|---|
-| One pipe at 113.44 MHz, fusing | 1.94 / 2.76 / 2.20 / 1.30 | first target (row C2) |
-| Two pipes at 113.44 MHz, fusing | 2.21 / 2.89 / 2.34 / 1.32 | if T062 passes (row C3) |
-| Two pipes at 94.53 MHz, fusing | 1.84 / 2.4 / 1.95 / 1.10 | E: row C3 scaled by the clock |
-| One pipe at 94.53 MHz, fusing | 1.62 / 2.3 / 1.83 / 1.08 | E: row C2 scaled |
+| One pipe at 113.44 MHz, no fusing | 1.90 / 2.68 / 2.41 / 2.03 | first target (row C1; Ink and Whetstone from E12: three-clock cache, FPU on the full clock) |
+| Two pipes at 113.44 MHz, fusing | 2.21 / 2.89 / 2.72 / 2.07 | if T062 passes (row C3, same remark) |
+| Two pipes at 94.53 MHz, fusing | 1.84 / 2.4 / 2.27 / 1.72 | E: scaled by the clock |
+| One pipe at 94.53 MHz, no fusing | 1.58 / 2.2 / 2.01 / 1.69 | E: scaled by the clock |
 
 One pipe at 113.44 MHz beats two pipes at 94.53 MHz everywhere and is 4,700 LUTs smaller. That fixes the order
 of the plan: the clock first, the second pipe after.

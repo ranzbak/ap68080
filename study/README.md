@@ -68,7 +68,7 @@ a copy of the AP68040's `rtl` in `study/ext/ap68040/rtl` (not committed).
 | Branch resolved in the clock of its compare | +1 to +10 % | pass on Dhrystone only; ideas I206 |
 | Load data one clock later | -1 to -5 % | the price of a safer cache; taken |
 | 16 KB caches with 16-byte lines instead of 64/32 KB with 64-byte lines | -29 % mpega, -26 % Ink C | the caches matter as much as the second pipe |
-| FPU at the full clock | Whetstone 1.32 to 2.10, Ink +9 to +17 % | large; ideas I207 |
+| FPU at the full clock | Whetstone 1.32 to 2.10, Ink +9 to +17 % | large; done by T026 (64-bit FPU, E12) |
 
 - Group sizes with three slots allowed: 80 to 89 % of the clocks issue one instruction. Fused pairs are 1.7 to
   19 % of the instructions. **Clocks with six instructions: none in 2.7 million instructions.**
@@ -143,7 +143,7 @@ that.
 - Result (M): at a 10.0 ns constraint -0.28 ns: 97 MHz, 44 logic levels from the loop counter to the upper
   accumulator, 9,170 LUTs, 16 DSP.
 - Conclusion: no. It runs on every second clock (17.63 ns available, 10.28 needed). A faster FPU means cutting
-  its mantissa loop in two: ideas I207.
+  its mantissa loop in two; superseded by the 64-bit FPU, T026.
 
 ## E9. The whole AP68040 pushed
 
@@ -172,6 +172,20 @@ that.
 - First attempt, kept as a lesson: nine two-pipe copies failed in placement, 29,792 LUTs of distributed RAM
   against 19,000 in the device. Register files in distributed RAM have their own ceiling.
 
+## E12. A 64-bit FPU on the full clock (after decision D6)
+
+- Question: what does an FPU at the full clock give the first target, one pipe?
+- Method: `model/sweep.py` `cand()` with 113.5 MHz, load latency 5 (row C8's cache), `fpu_native` off and on.
+- Result (M on the model; 1.00 = today's core, single issue; half clock / full clock):
+
+| | Whetstone | Ink C | Ink AMMX |
+|---|---:|---:|---:|
+| One pipe, no fusing | 1.29 / 2.03 | 2.10 / 2.41 | 2.01 / 2.16 |
+| Two pipes, fusing | 1.31 / 2.07 | 2.32 / 2.72 | 2.26 / 2.45 |
+
+- The model takes today's clocks per FPU instruction. The new divide needs about 56 clocks, today's about 33, so code
+  with many divides gains less than this. No 53-bit FPU was fitted: T026.
+
 ## What did not work
 
 - A calibration that forces a known path through the fit (`THROUGH` in `ooc.tcl`): the cell filter matched
@@ -183,5 +197,5 @@ that.
 - No run on a real 68080: every 68080 behaviour comes from documents.
 - No trace of operating-system code, AIBB, or a game.
 - No timing of a whole new core in the real image: it does not exist yet. T012.
-- The half-rate FPU island was not fitted with its two-clock constraint.
+- The 53-bit FPU on the full clock was not built or fitted (T026).
 - Nothing was built for Intel devices.

@@ -1,0 +1,57 @@
+# T018 FPU attached to the pipeline
+
+## Goal
+
+The FPU of T026 executes every 68040 FPU instruction through `ap68040_fpif`, and its exceptions and frames are those of the 68040.
+
+## Needs
+
+T017, T026
+
+## Reads
+
+- `doc/ARCHITECTURE.md` section 9
+- `doc/INTERFACES.md` section 4
+- `doc/ISA.md` section 6 (C1 to C4)
+- `doc/VERIFICATION.md` section 2a
+- AP68040 `rtl/ap68040_fpif.sv`, `tb/tb_fpu_pipe.sv`
+
+## Files to create or change
+
+- `rtl/ap68080.sv`, `rtl/ap68080_commit.sv` (FPU exceptions), `rtl/ap68040_fpif.sv` (the frame operands stay 64 bits wide)
+- `tb/run_cputest.py`: the rule of `doc/VERIFICATION.md` section 2a
+- `tb/asm/t_fp*.s`: expectations with more than 53 mantissa bits; each changed line keeps the old value in a comment
+
+## Tests to write first
+
+- `tb/run_lock.sh` on `t_fp*` fails first
+- The rule of section 2a in the corpus script: a planted fault in the FPU's rounding must still fail the FPU groups
+- An unimplemented instruction with an extended memory operand of 64 mantissa bits: the FSAVE frame holds all 64
+- FSAVE/FRESTORE of every frame type around an interrupt; FMOVEM.X out and in around a task switch keeps every register
+
+## Acceptance
+
+```
+tb/run_tests.sh $(cat tb/sets/fpu.txt)
+tb/run_cputest.py data040.zip --full --sample 300:24 --jobs 2 --group BasicFPU      # exceptions: the four BasicFPU slices of tb/corpus_exceptions.txt
+tb/run_cputest.py data040.zip --full --sample 300:24 --jobs 2 $(sed 's/^/--instruction /' tb/sets/fpu_insn.txt)
+tb/run_bench.sh                                                   # Whetstone result equals the host reference in double precision
+```
+Result gives the number of FPU cases decided by the corpus and by the model.
+On the VM: `syn/ooc.sh core_fpu ap68080 <period>`: slack >= +1.0 ns, no path of the FPU among the ten worst.
+
+## If the gate fails
+
+Timing: add a register at the hand-over between the pipeline and the FPU (one more clock per instruction).
+
+## Plan
+
+(the implementer writes the plan here before starting)
+
+## Progress
+
+(dated lines, only added to)
+
+## Result
+
+(test command, result, commit hash)

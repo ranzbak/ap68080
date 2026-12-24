@@ -2,7 +2,7 @@
 
 ## Goal
 
-Milestone M2 in simulation: with `X080=0`, `FINT_HW=0` the core passes everything the AP68040 passes, MMU aside.
+Milestone M2 in simulation: with `X080=0`, `FINT_HW=0` the core passes everything the AP68040 passes, MMU aside; FPU results by the rule of `doc/VERIFICATION.md` section 2a.
 
 ## Needs
 

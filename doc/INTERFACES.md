@@ -3,7 +3,7 @@
 ## 1. Top level `ap68080`
 
 Parameters (defaults in brackets): `PIPES` (1), `FUSE` (0), `X080` (1), `FINT_HW` (1), `DC_KB` (64), `IC_KB` (32),
-`FPU_DIV` (2), `FPU` (1; 0 removes the FPU for trial fits only, never for a shipped image), `BTC_N` (1024),
+`FPU_DIV` (1), `FPU` (1; 0 removes the FPU for trial fits only, never for a shipped image), `BTC_N` (1024),
 `BTC_WAYS` (4), `BHT_N` (4096), `RAS_N` (16), `SB_N` (4), `XC7` (0).
 
 Ports. The memory port is the one today's wrapper already has; the full list with widths is in `MEMORY.md`,
@@ -53,6 +53,6 @@ The reference model compares against exactly these (`VERIFICATION.md` section 3)
 |---|---|---|---|
 | `ap68040_muldiv` | `md_start`, operands | `md_done`, result, flags | multiply 3; divide up to 38 |
 | `ap68040_alu_slow` (bit fields, BCD, PACK/UNPK) | with the uop | 1 extra | 2 to 3 |
-| FPU through `ap68040_fpif` | `fp_start` on a core clock where the FPU enable is high | `fp_done` | as today, times `FPU_DIV` |
+| FPU (`ap68080_fpu`) through `ap68040_fpif` | `fp_start` (on a clock where the FPU enable is high, if `FPU_DIV` = 2) | `fp_done` | FADD/FSUB/FCMP/FMUL at most 6, one accepted per clock; FDIV/FSQRT about 56 |
 | `ap68080_ammx` | with the uop | same clock, or `am_done` | 1 or 2 |
 | `ap68080_biu` | `fill_req`, `fill_addr`, `fill_ic` | `fill_beat`, `fill_done` | by the memory |

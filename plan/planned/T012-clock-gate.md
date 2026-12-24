@@ -6,7 +6,7 @@
 
 ## Needs
 
-T010, T011
+T010, T011, T026
 
 ## Reads
 
@@ -21,8 +21,8 @@ T010, T011
 
 - `rtl/ap68080_issue.sv`: D1 to D3 for one pipe, direct micro-operations only
 - `rtl/ap68080_decode.sv` from `ap68040_decode.sv`: attribute ROM output registered at the end of D2
-- `rtl/ap68080.sv`: the top. `ap68040_muldiv`, `ap68040_alu_slow`, the FPU with `ap68040_fpif`, and `ap68040_ammx` are instantiated behind operand and result registers with start/done (`doc/INTERFACES.md` section 4) so that they are in the netlist with real fan-in and fan-out; the FPU has its clock enable every second clock
-- `syn/ap68080.xdc`: the two-clock constraint of the FPU island (`doc/ARCHITECTURE.md` section 9)
+- `rtl/ap68080.sv`: the top. `ap68040_muldiv`, `ap68040_alu_slow`, the FPU of T026 with `ap68040_fpif`, and `ap68040_ammx` are instantiated behind operand and result registers with start/done (`doc/INTERFACES.md` section 4) so that they are in the netlist with real fan-in and fan-out
+- `syn/ap68080.xdc`: only if T026 ended in the fallback `FPU_DIV=2`: its two-clock constraint (`doc/ARCHITECTURE.md` section 9)
 - `syn/full.sv`: the core plus filler on a second clock, as `study/rtl/x_full.sv`
 - `tb/asm/t_skel.s`
 

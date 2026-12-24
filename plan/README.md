@@ -47,7 +47,7 @@ One file per task. **The folder a file is in is its status**: `ideas/`, `planned
 | Stage | Tasks (in order; tasks on one line can run in parallel) | Risk retired | Ends with |
 |---|---|---|---|
 | 0 Ground | T001; then T002, T003 | losing the AP68040's tests and behaviour on the way | the imported bench runs here |
-| 1 Clock | T010, T011, T013; then **T012**; then T025 | **the clock**: does a core of the final size meet 8.815 ns, alone, in a full device, in the real image | the clock is chosen (113.44 or 94.53 MHz, or stop) |
+| 1 Clock | T010, T011, T013, T026; then **T012**, T027; then T025 | **the clock**: does a core of the final size meet 8.815 ns, alone, in a full device, in the real image | the clock is chosen (113.44 or 94.53 MHz, or stop) |
 | 2 68040 | T014; T015; T016; T017; then T018, T020; T021; then T022, T023, T024; then **T019** | the 68040 contract on a new pipeline | milestone **M2** in simulation: corpus and directed set pass |
 | 3 Board | T040; **T041**; with T043, T050, T051 beside | simulation against hardware; Kickstart's view of the CPU | the first board image boots (one pipe) |
 | 4 68080 | T030; then T031, T032, T036; T033 beside (a different agent) | 68080 compatibility from documents only | AMMX programs run; **T042**: the speed gate on the board |

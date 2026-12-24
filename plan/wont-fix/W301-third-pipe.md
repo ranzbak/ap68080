@@ -41,7 +41,7 @@ n/a
 
 **What it is, who notices:** speed only. The model gives 0 to +3 % over two pipes (`study/README.md` E2); six instructions in one clock never occurred in 2.7 million traced instructions.
 
-**Why not (not possible: clock and fit):** the instruction window for three decoders misses 8.815 ns by 1.85 ns alone on an empty device, with lengths already predecoded (M, E6). The register file with the ports of three pipes is 7,226 LUTs (M, E4). With a third decoder and ALU the CPU is about 44,000 LUTs and the image 62,700 of 63,400 (E).
+**Why not (not possible: clock and fit):** the instruction window for three decoders misses 8.815 ns by 1.85 ns alone on an empty device, with lengths already predecoded (M, E6). The register file with the ports of three pipes is 7,226 LUTs (M, E4). With a third decoder and ALU the CPU is about 44,000 LUTs and the image 61,400 of 63,400 (E).
 
 **Why Apollo managed:** they did not. Released 68080 cores have two pipes; the third is announced (documented: December 2024 manual, chapter "The 080 Integer Unit"; knowledge base `core/cpu-68080/superscalar-issue.md`).
 

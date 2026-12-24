@@ -13,7 +13,7 @@ this repository under the same paths (task T002).
 | Oracle (Musashi-style dump for comparison) | `tools/oracle/dump68k.cpp` | Seed of the reference model, section 3. | |
 | Random dual-issue programs | `tb/run_dualrand.sh`, `tools/dualrand/gen.py` | Becomes the pipe-count differential: the same random program with `PIPES=1` and `PIPES=2`, every checkpoint equal. | generator gets memory operands and fusable pairs |
 | AMMX tests | `tb/asm/t_ammx*.s`, `tb/tools/gen_ammx.py`, `sw/ammxtest` | Unchanged; new rows for the instructions ISA.md marks "build". | |
-| FPU programs and the FPU pipe bench | `tb/asm/t_fp*.s`, `tb/tb_fpu_pipe.sv` | Unchanged: the FPU is reused. | |
+| FPU programs and the FPU pipe bench | `tb/asm/t_fp*.s`, `tb/tb_fpu_pipe.sv` | The import keeps them unchanged for the imported FPU, which stays as a reference. For the 53-bit FPU: section 2a. | expectations with more than 53 mantissa bits |
 | Benchmarks | `tb/run_bench.sh`, `tb/c/` | Dhrystone and Whetstone; the acceptance numbers of the performance tasks. | |
 | Out-of-context scripts | `syn/vivado_ooc.tcl`, `syn/paths_by_module.py` | Base of `syn/` here; `study/vm/ooc.tcl` is the small-module form. | |
 | SoC benches in the superproject | `sim/ap040_bridge`, `sim/ddr3_cpu` | Reused for the wrapper (T022, T040). | |
@@ -31,6 +31,25 @@ Run with `X080=0` (ISA.md section 6), `FINT_HW=0`.
 
 With `X080=1` the same suites run again; the only slices that may differ are those of ISA.md rows C7, C8, C9,
 C10, C15, listed by name in T031's result.
+
+## 2a. The FPU (53 mantissa bits, decision D6)
+
+The corpus and some directed programs expect results with 64 mantissa bits. They stay in use, by this rule, applied
+per test case by a script, never by hand:
+
+- Frames, integer results, FPIAR, branches, vectors: compared as on the 68040, always.
+- FP registers and FPSR: compared with the corpus when every FP input and the expected result of the case fit in 53
+  mantissa bits. Otherwise the reference model decides. A case in which both apply and disagree is printed: it is a
+  double-rounding case or a defect, and Result explains each kind.
+- The number of cases decided each way is printed. A run in which the corpus decides none is a failed run.
+
+References for the arithmetic itself (T026), in order of rank; all must agree:
+
+1. The imported 80-bit FPU with FDADD, FDSUB, FDMUL, FDDIV, FDSQRT on operands of 53 bits: same bits for every result
+   in a double's normal range.
+2. The host's x87 unit with precision control set to 53 bits: it has the same 15-bit exponent.
+3. SoftFloat's `floatx80` with a rounding precision of 64 (a double's mantissa, extended exponent). Known 68040
+   differences (tininess, NaN payload) are listed in the test, not ignored.
 
 ## 3. Reference model and random programs
 

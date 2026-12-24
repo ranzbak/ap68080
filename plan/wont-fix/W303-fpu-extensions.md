@@ -41,7 +41,7 @@ n/a
 
 **Who notices:** no program found.
 
-**Why not (undocumented; 68040):** listed, not specified. FSAVE and FMOVEM frames of the 68040 have no place for 24 more registers, so exec could not switch tasks correctly.
+**Why not (undocumented; 68040):** listed, not specified. the BANK form is documented but Apollo has dropped it for future cores (`bank-prefix.md`). FSAVE and FMOVEM frames of the 68040 have no place for 24 more registers, so exec could not switch tasks correctly.
 
 **Why Apollo managed:** their boot ROM and their own OS build know the extra registers (inferred); a stock Kickstart does not.
 

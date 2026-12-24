@@ -25,7 +25,7 @@ T041, T032
 
 ## Acceptance
 
-Recorded in Result: `sw/ammxtest` log (all pass); cputest on the board; xSysInfo (Dhrystone, MIPS, MFLOPS) against today's image on the same board; AIBB; Ink in C and AMMX (fps); MP3 playback with mpega.library; the backlog's demos; HRTmon freeze and single step.
+Recorded in Result: `sw/ammxtest` log (all pass); cputest on the board; xSysInfo (Dhrystone, MIPS, MFLOPS) against today's image on the same board; AIBB; Ink in C and AMMX (fps); MP3 playback with mpega.library; `fpacc` of T027 on the board, same table as in simulation; the backlog's demos; HRTmon freeze and single step.
 Gate: xSysInfo Dhrystone >= 1.4x today's shipping image at 113.44 MHz (>= 1.2x at 94.53 MHz).
 
 ## If the gate fails

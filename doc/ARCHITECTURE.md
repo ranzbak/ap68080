@@ -22,7 +22,7 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 | `X080` | 0, 1 | 1 | 68080 behaviour where it conflicts with the 68040 (`ISA.md` section 6) |
 | `FINT_HW` | 0, 1 | 1 | FINT/FINTRZ in hardware |
 | `DC_KB` | 16, 32, 64, 128 | 64 | data cache size |
-| `FPU_DIV` | 1, 2 | 2 | core clocks per FPU step |
+| `FPU_DIV` | 1, 2 | 1 | core clocks per FPU step; 2 is the fallback of task T026 |
 | `XC7` | 0, 1 | 0 | Artix-7 specific mapping (rule: vendor neutral by default) |
 
 ## 2. Stages
@@ -167,7 +167,8 @@ field instructions (kept from the AP68040's microcode).
 | `ap68080_commit.sv` | new, exception sequencing taken from `ap68040_backend.sv` | WB, frames, interrupts, trace, control registers |
 | `ap68080_biu.sv` | `ap68040_biu.sv` | speaks the memory port of `MEMORY.md` directly; 64-byte fills |
 | `ap68080_snoop.sv` | `ap68040_snoop.sv` | the queue of `MEMORY.md` |
-| `rtl/fpu/*`, `ap68040_fpif.sv` | unchanged | section 9 |
+| `ap68080_fpu.sv` | new arithmetic, from `rtl/fpu/ap040_fpu.v` | section 9: 53-bit mantissa, full clock |
+| `ap68040_fpif.sv` | nearly unchanged | FPU instruction interface, frames, exceptions |
 | `ap68080_ammx.sv` | `ap68040_ammx.sv` | the remaining 64-bit instructions of `ISA.md` section 2 |
 | `ap68080.sv` | new | top |
 
@@ -189,15 +190,35 @@ Ordinary 68040 instructions never write the wide file (`ISA.md` C13).
 
 ## 9. FPU
 
-The AP68040's 80-bit FPU is kept whole (requirement: 100 % 68040). Alone it reaches about 97 MHz (M, E8: -0.28 ns
-at 10 ns, 44 logic levels in the mantissa loop), so it cannot run at 113.44 MHz as it is. It runs as an island
-with a clock enable every `FPU_DIV` = 2 core clocks; every path inside it gets a two-clock constraint
-(`syn/ap68080.xdc`: `set_multicycle_path 2 -setup`, `1 -hold` on the cells of `u_fpu`, written so that the SDC
-subset also loads in Quartus). The hand-over registers on both sides run on the full clock.
+Decision D6 (Paul, 2026-12-24): 64-bit precision like the 68080, not the 68040's 80 bits. The FPU is a new arithmetic
+unit on the full clock (task T026) behind the AP68040's instruction interface.
 
-Effect (model): FPU steps cost twice the clocks at twice the clock rate, so FPU code runs at today's speed plus
-the gain of everything around it: Whetstone 1.3x. A re-pipelined FPU would give 2.1x on Whetstone and 9 to 17 %
-on Ink (row C10); ideas file I207.
+**Format inside.** Sign, 15 exponent bits, 53 mantissa bits (69 bits per register). The mantissa is that of a
+double, so every result in a double's range is the double an IEEE 64-bit unit gives. The exponent keeps the
+68040's range: 4 bits per register buy unchanged FMOVEM/FSAVE images, no new overflow cases, and the exponent
+range that 68040.library's FPSP works with. The 68080 has 11 exponent bits.
+
+**Rules** (the 68080 documents do not describe these; they are our choice, nearest to the 68040):
+
+- FPCR precision "extended" and "double" both round to 53 bits; "extended" keeps the 15-bit exponent range,
+  "double" keeps the 68040's double range checks; "single" as the 68040. All four rounding modes are IEEE.
+- FMOVEM.X and FMOVE.X use the Motorola memory layout; the 11 lowest mantissa bits are written as zero. A register
+  saved and restored is unchanged, so the 68080's 47-bit loss at a task switch does not exist here.
+- An extended operand from memory with more than 53 mantissa bits is rounded: by the FPCR mode in arithmetic and
+  FMOVE, to nearest in FMOVEM. This input rounding does not set INEX2.
+- FSAVE frames of a trapped instruction hold the memory operand unrounded (all 64 mantissa bits), so the FPSP sees
+  what the program gave it.
+- FDIV and FSQRT are correctly rounded to 53 bits (the 68080: about 40). It costs clocks, not logic.
+
+**Speed.** FADD, FSUB, FCMP, FMUL: a pipeline that takes one instruction per clock, result after 6 clocks at most
+(68080: 6 and 5). FDIV and FSQRT: one bit per clock, about 56 clocks, not pipelined (68080: 10 and 22, pipelined);
+ideas I210. The 80-bit unit's critical path, two divide steps in one clock, is gone with that.
+
+`FPU_DIV` = 2 (half clock, two-clock constraint on the cells of `u_fpu`) remains only as the fallback when T026
+misses the full clock.
+
+Effect (model, full clock against half clock): one pipe 2.03 against 1.29 on Whetstone, +15 % on Ink C, +7 % on
+Ink AMMX (`study/README.md` E12).
 
 An FPU instruction issues alone in slot 0. Its exceptions are taken in WB as today (pre- and post-instruction
 frames as in `ap68040_fpif.sv`).

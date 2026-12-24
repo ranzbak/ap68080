@@ -3,8 +3,8 @@
 The contract, in order of rank:
 
 1. **A 68040 without its MMU.** Everything a program can observe on an MC68040 is the same here, except
-   address translation: instructions, addressing modes, condition codes (the undefined ones too, as the cputest
-   corpus pins them), exceptions and stack frames, trace, MOVEC registers, CACR/CINV/CPUSH, MOVE16, the 80-bit FPU
+   address translation and the FPU's precision (64 bits, C1): instructions, addressing modes, condition codes (the undefined ones too, as the cputest
+   corpus pins them), exceptions and stack frames, trace, MOVEC registers, CACR/CINV/CPUSH, MOVE16, the FPU
    with its 68040 frames and its unimplemented-instruction traps. Reference: MC68040UM (superproject
    `doc/MC68040RC25A.PDF`), M68000PRM, and the AP68040's `doc/STATUS.md` section "Behaviour notes".
 2. **68080 additions**, for code that only a 68080 can run: AMMX, the E and B registers, the BANK prefix, the new
@@ -145,9 +145,9 @@ set real software uses (survey of released programs in the AP68040's `doc/AMMX.m
 
 | Item | Source | Status |
 |---|---|---|
-| Three-operand FPU through BANK (FADD/FMUL with E registers as FP registers) | `prm/fpu-unit.md`, `prm/fpu/*-3op.md` | trap: section 7 (E registers would need 80-bit FP images) |
+| Three-operand FPU through BANK (FADD/FMUL with E registers as FP registers) | `prm/fpu-unit.md`, `prm/fpu/*-3op.md` | trap: Apollo has dropped BANK on FPU instructions for future cores (`bank-prefix.md`, G 2026-10-26) |
 | "3DNOW" FPU forms in the AMMX space, FP8-FP31 | DS `decoder/3dnow.md` | trap: encodings only, scalar or packed is not documented |
-| FMOVE double to and from a data register | `prm/fpu/fmove-dn.md` | trap |
+| FMOVE.D between D0-D7 and FPn (64-bit Dn) | `prm/fpu/fmove-dn.md` | build (T036); the .X form traps: its layout in a 64-bit register is not documented |
 | FDBcc.L | `prm/fpu/fdbcc-l.md` | build (same rule as DBcc.L) |
 | FMOVERZ | `prm/fpu/fmoverz.md` | build |
 
@@ -198,8 +198,8 @@ what the cputest corpus runs against).
 
 | # | Point | 68040 | 68080 | Who notices | Choice |
 |---|---|---|---|---|---|
-| C1 | FPU precision | 80-bit extended, IEEE rounding in all modes | 64-bit inside; FDIV/FSQRT about 40 bits (`pitfalls/fpu-precision-and-rounding.md`) | Software that needs extended results (some maths packages, FPSP itself, long double); cputest FPU groups | 68040. More precise than a 68080, never less. Costs about 2,000 LUTs against a 53-bit FPU (M, superproject `findings/ap68060/evaluation.md`). |
-| C2 | FMOVEM.X and FMOVE.X memory layout | Motorola extended | "Apollo extended", low mantissa bits in the unused word; newer cores to use the normal one (`prm/fpu/fmovem.md`) | Programs that build extended constants by hand (they expect Motorola) | 68040. |
+| C1 | FPU precision | 80-bit extended, IEEE rounding in all modes | 64-bit inside; FDIV/FSQRT about 40 bits (`pitfalls/fpu-precision-and-rounding.md`) | Software that needs extended results (some maths packages, FPSP itself, long double); cputest FPU groups | **68080 (decision D6, Paul 2026-12-24): 53 mantissa bits.** FDIV/FSQRT correctly rounded, 15-bit exponent kept: `ARCHITECTURE.md` section 9. Not under a switch. |
+| C2 | FMOVEM.X and FMOVE.X memory layout | Motorola extended | "Apollo extended", low mantissa bits in the unused word; newer cores to use the normal one (`prm/fpu/fmovem.md`) | Programs that build extended constants by hand (they expect Motorola) | 68040 layout, the low 11 mantissa bits zero. |
 | C3 | Unimplemented FPU instructions (FSIN, FETOX, ...; FINT on the 040) | trap to FPSP (68040.library) | run in "microcode", E23 destroyed (`prm/fpu-unit.md`) | Only speed, and code that runs with no 68040.library | 68040 traps; FINT/FINTRZ in hardware (section 5). A program for the 68080 that uses FSIN without the library gets a line F exception here: needs 68040.library loaded, which SetPatch does. |
 | C4 | FSAVE/FRESTORE frames | 68040 NULL/IDLE/UNIMP/BUSY frames | not documented | exec's task switch, FPSP | 68040. |
 | C5 | Trace (SR T1, T0) | both | T1 only, and only in special cores (`pitfalls/no-trace-mode-on-regular-cores.md`) | Debuggers (MonAm, HRTmon single step), copy protections | 68040, complete. A fused pair is not fused while a trace bit is set. |
@@ -228,7 +228,7 @@ in the task file named.
 |---|---|---|
 | Third pipe | poor value: 0.5 to 3 % | W301 |
 | 128-bit AMMX, V0-V31 | not documented; not in released 68080 cores | W302 |
-| FP8-FP31, three-operand and "3DNOW" FPU | not documented (3DNOW); conflicts with 80-bit FPU registers | W303 |
+| FP8-FP31, three-operand and "3DNOW" FPU | encodings without semantics; BANK form dropped by Apollo | W303 |
 | SPLAT, PABS, new MOVE8/16/32 forms, MOVS/MOVZ at $0E00, CLR32, HINT, RPC, BGND | not documented | W304 |
 | TEX, REX | belongs to the SAGA chipset | W305 |
 | 68080 "microcode" transcendentals in the core | conflicts with the 68040 (it traps to the library); possible later behind a parameter | I201 |

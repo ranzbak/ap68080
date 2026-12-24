@@ -37,7 +37,7 @@ tb/run_lock.sh t_skel +corrupt=reg  # LOCK FAIL at a named commit
 
 ## If the gate fails
 
-FPU programs that differ in the last bit between the model and the directed program's expectation: the program is right (it passed on the AP68040); fix the model, never the expectation.
+The model's FPU has a precision parameter: 64 mantissa bits for these programs, 53 for the core (`doc/VERIFICATION.md` section 2a). With 64: FPU programs that differ in the last bit between the model and the directed program's expectation: the program is right (it passed on the AP68040); fix the model, never the expectation.
 
 ## Plan
 

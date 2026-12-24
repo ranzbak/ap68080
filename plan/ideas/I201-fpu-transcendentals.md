@@ -40,3 +40,5 @@ n/a
 ## Result
 
 **What it is:** the 68080 runs these in built-in microcode (documented, lower precision, destroys E23). **Why not now (68040):** a 68040 traps them, with defined frames, and the corpus pins that. **What it would take:** a parameter `FTRANS_HW`, about 3,000 to 5,000 LUTs for CORDIC or table methods at 80 bits (E, no measurement), plus proofs of precision. **Value:** programs call the library today; the trap costs about 100 times a native instruction.
+
+**2026-12-24:** the FPU now has 53 mantissa bits (D6), so 53-bit methods suffice. If T027 shows that 68040.library is too inaccurate on it, this becomes a planned task.
