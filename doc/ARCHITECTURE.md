@@ -29,11 +29,11 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 
 | # | Stage | Work in this clock | Registers at its end |
 |---|---|---|---|
-| 1 | F1 | Fetch address to the BTC RAM (1024 entries, 4 ways), the direction table (gshare, 4096 two-bit counters) and the I-cache tag and data RAMs. | RAM address registers (inside the block RAMs) |
-| 2 | F2 | BTC tag compare, direction, return-stack top; choose the next fetch address. I-cache tag compare. | next fetch address, hit way |
+| 1 | F1 | The address chosen in the clock before is in the BTC RAM (1024 entries, 4 ways) and the direction table (4096 two-bit counters): tag compare, direction. The same address goes to the I-cache tag and data RAMs. | per way: entry taken, target, order in the block |
+| 2 | F2 | The first taken branch of the block gives the next fetch address, else a redirect, else the next block. I-cache tag compare. | next fetch address (inside the RAMs), hit way |
 | 3 | F3 | I-cache way select: 16 bytes of the 64-byte line plus their predecode bits. | 8 words + 8 x 4 predecode bits |
-| 4 | F4 | Write into the instruction window (16 words). | window |
-| 5 | D1 | Instruction lengths from the predecode bits; pick the first instruction (and the second with `PIPES=2`); shift the window. | operation word, extension words, PC per slot |
+| 4 | F4 | Into the instruction window (two rows of 8 words) or the queue behind it (8 rows). | window |
+| 5 | D1 | Instruction lengths from the predecode bits; pick the first instruction (and the second with `PIPES=2`); move the read pointer. | operation word, extension words, PC per slot |
 | 6 | D2 | Pattern decoder: attribute ROM addressed by the operation word; fused-pair detection. | attributes per slot |
 | 7 | D3 | Micro-operation: either one direct uop or the microcode entry; issue check (section 4); register read addresses. | uop per slot |
 | 8 | RR | Register file read (registered outputs). | operands, base, index |
@@ -51,7 +51,10 @@ Why this depth (all M, E3..E10, at 8.815 ns, small modules alone on the device):
 - D-cache in three clocks (DC1..DC3): +1.08 ns for 128 KB against +0.50 ns in two. A two-clock cache would give
   1 to 5 % more speed in the model (`study/results/sweep.txt`, row C8 is the inverse step); it is not worth
   half the margin.
-- The window shift in D1 is the tightest loop of the whole design: +1.76 ns with one decoder, +0.37 ns with two,
+- The window is not shifted (T010, unlike the trial `x_ifq.sv`): blocks stay aligned as in memory, a pointer
+  selects the words, and a used-up row is replaced by the next. That needs a multiplexer of 8 per output word instead
+  of a shifter, and the PC needs no adder: it is the row's address and the pointer.
+- In the trial the window shift in D1 is the tightest loop of the whole design: +1.76 ns with one decoder, +0.37 ns with two,
   **-1.85 ns with three** (E6). This is why there is no third pipe.
 
 ## 3. Forwarding, stalls and flushes
@@ -98,7 +101,9 @@ Flushes (all take effect on a clock edge; the redirect address is a register):
 | Cause | From | Kills | Refetch at |
 |---|---|---|---|
 | Taken branch predicted in F2 | F2 | the F1 fetch behind it | target |
-| Decode finds a branch the BTC did not know (BRA, BSR, JSR/JMP absolute, RTS with a valid return stack) | D2 | F1..D1 | target |
+| Decode finds a branch the BTC did not know (BRA, BSR, JSR/JMP absolute, RTS) | D2 | F1..D1 | target, for RTS the return stack's top |
+| A predicted branch is not one, or ends inside an instruction (stale entry) | D1 | F1..D1 | the same instruction; the entry is removed |
+| Instruction cache miss | F3 | F1, F2 | after the fill the block is read again, fetch goes on behind it |
 | Mispredicted direction or target | EX (registered: acts in WB) | F1..EX younger than the branch | correct address |
 | Exception, interrupt, RTE, STOP, MOVE to SR, CINV, MOVEC | WB | everything | handler, or next instruction |
 | Store into an instruction line that is in the I-cache (self-modifying code) | WB | everything younger | next instruction |
@@ -111,7 +116,7 @@ C7) and is ideas file I206.
 
 Slot 1 goes with slot 0 only if all of these hold; otherwise it waits one clock and becomes slot 0:
 
-1. Both instructions are complete in the window and together at most 16 bytes.
+1. Both instructions are complete in the window; slot 0 has at most 5 words, slot 1 at most 4.
 2. Slot 0 is not a taken-predicted branch, not microcoded, not an FPU, AMMX, multiply, divide or bit-field
    instruction, not privileged. Slot 1 is a single-uop instruction.
 3. At most one of the two has a memory operand (one address per clock).
@@ -173,6 +178,15 @@ field instructions (kept from the AP68040's microcode).
 | `ap68080.sv` | new | top |
 
 `ap68040_atc.sv` and the table-walk part of `ap68040_dmu.sv` are not carried over.
+
+**Prediction** (`ap68080_fetch.sv`). The BTC is indexed by the 16-byte block; an entry is a branch that was taken once: place of
+its last word, kind, target, 14 tag bits. Not-taken branches are not in it. The direction table is read with the block's
+address against a history of 9 bits that only *taken* branches change (two bits further, then the low bits of the branch's
+address), without the last one before the block, so that it is known when the address is. Measured with the traces of
+E2b, mispredicted conditional branches per 1000 instructions (Dhrystone / mpega / Ink C): this 3.2 / 15.4 / 3.8, a
+gshare with the outcomes of 12 branches as in E2b 7.9 / 14.4 / 3.9. The return stack and the history exist twice: ahead with
+fetch, and behind with the resolved branches; a redirect from EX copies pointer, top and history. A redirect from D2 or D1
+repairs nothing: what wrong-path blocks did to them stays until the next redirect from EX.
 
 ## 8. Register files
 

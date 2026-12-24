@@ -3,3 +3,20 @@
 // The AP68040 files are used unchanged; their warnings are not ours to fix.
 lint_off -file "*/ap68040_*"
 lint_off -file "*/ap040_*"
+// defaults that a module takes as its own parameters, and those that only later modules use
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'PIPES'*"
+lint_off -rule VARHIDDEN -file "*_fit.sv" -match "*'PIPES'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*KB'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*BTC_*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'BHT_N'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'RAS_N'*"
+lint_off -rule UNUSEDPARAM -file "*/ap68080_pkg.sv"
+// a function reads the bits it needs of an instruction word or a struct
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_pkg.sv"
+// several small modules in one file
+lint_off -rule DECLFILENAME -file "*/ap68080_ram.sv"
+lint_off -rule DECLFILENAME -file "*/ap68080_predec.sv"
+// the AP68040's decoder table has more attributes than the length needs
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_predec.sv" -match "*'a'*"
+// the row in front does not need its first word any more: rp has it
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fetch.sv" -match "*'a'*"

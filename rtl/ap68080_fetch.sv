@@ -60,16 +60,17 @@ localparam int HW  = $clog2(BHT_N / 8);
 localparam int RW  = $clog2(RAS_N);
 localparam int SWW = (HW > BW) ? HW : BW;            // the sweep after a reset (IW is less than both)
 
-typedef struct packed { logic v; brk_t kind; logic [2:0] pos; logic [31:1] tgt; logic [PT-1:0] tag; } btc_t;
+typedef struct packed { brk_t kind; logic [2:0] pos; logic [31:1] tgt; } bent_t;     // pos: the branch's last word
+typedef struct packed { logic v; logic [PT-1:0] tag; bent_t b; } btc_t;
 
-function automatic logic [HW-1:0] push(input logic [HW-1:0] h, input logic [31:1] last);
-	push = {h[HW-3:0], 2'b00} ^ last[HW:1];
+function automatic logic [HW-1:0] push(input logic [HW-3:0] h, input logic [HW:1] last);
+	push = {h, 2'b00} ^ last;
 endfunction
 
 logic        flush;                               // everything in F1 to D1 goes
 logic        bad_r;                               // D1 found a prediction that cannot be
 logic [31:1] bad_pc;
-logic [31:4] bad_row;
+logic [BW-1:0] bad_set;
 logic [1:0]  bad_way;
 logic        miss;
 assign flush = ex_v || dec_v || bad_r;
@@ -98,7 +99,7 @@ assign res_seq = res.last + 31'd1;
 always_comb begin
 	c_gh_n = c_gh; c_ghp_n = c_ghp; c_tp_n = c_tp;
 	if (res.v && res.taken) begin
-		c_gh_n = push(c_gh, res.last); c_ghp_n = c_gh;
+		c_gh_n = push(c_gh[HW-3:0], res.last[HW:1]); c_ghp_n = c_gh;
 		if (res.kind == BR_CALL) c_tp_n = c_tp + 1'b1;
 		if (res.kind == BR_RET)  c_tp_n = c_tp - 1'b1;
 	end
@@ -127,7 +128,7 @@ logic          f1_v, f1_is;                       // f1_is: issued (f1_v before 
 logic          f2_v;
 logic [31:1]   f2_pc;
 logic [BTC_WAYS-1:0]       f2_t, f2_m;            // F2: an entry that is taken; an entry of this block
-btc_t                      f2_e [BTC_WAYS];       // tgt: for a return the return stack's top
+bent_t                     f2_e [BTC_WAYS];       // tgt: for a return the return stack's top
 logic [HW-1:0]             f2_h [BTC_WAYS];       // the target's direction row
 logic [BTC_WAYS-1:0]       f2_lt [BTC_WAYS];      // f2_lt[i][j]: entry i lies before entry j
 logic          x_wait;                            // F3 holds a block that missed
@@ -188,14 +189,14 @@ always_ff @(posedge clk) begin
 	f2_pc <= f1_pc;
 	for (int i = 0; i < BTC_WAYS; i++) begin
 		logic m;
-		m = f1_e[i].v && f1_e[i].tag == f1_pc[4+BW +: PT] && f1_e[i].pos >= f1_pc[3:1] && f1_v && !tkn && !flush && !miss;
+		m = f1_e[i].v && f1_e[i].tag == f1_pc[4+BW +: PT] && f1_e[i].b.pos >= f1_pc[3:1] && f1_v && !tkn && !flush && !miss;
 		f2_m[i] <= m;
-		f2_t[i] <= m && (f1_e[i].kind != BR_COND || bht_q[{f1_e[i].pos, 1'b1}]);
-		f2_e[i] <= f1_e[i];
-		f2_e[i].tgt <= (f1_e[i].kind == BR_RET) ? ras_top : f1_e[i].tgt;
-		f2_h[i] <= ((f1_e[i].kind == BR_RET) ? ras_top[4 +: HW] : f1_e[i].tgt[4 +: HW]) ^ gh;
+		f2_t[i] <= m && (f1_e[i].b.kind != BR_COND || bht_q[{f1_e[i].b.pos, 1'b1}]);
+		f2_e[i] <= f1_e[i].b;
+		f2_e[i].tgt <= (f1_e[i].b.kind == BR_RET) ? ras_top : f1_e[i].b.tgt;
+		f2_h[i] <= ((f1_e[i].b.kind == BR_RET) ? ras_top[4 +: HW] : f1_e[i].b.tgt[4 +: HW]) ^ gh;
 		for (int j = 0; j < BTC_WAYS; j++)
-			f2_lt[i][j] <= f1_e[i].pos < f1_e[j].pos || (f1_e[i].pos == f1_e[j].pos && i < j);
+			f2_lt[i][j] <= f1_e[i].b.pos < f1_e[j].b.pos || (f1_e[i].b.pos == f1_e[j].b.pos && i < j);
 	end
 	if (!rst_n) begin f1_v <= 1'b0; f1_is <= 1'b0; f2_v <= 1'b0; f2_m <= '0; f2_t <= '0; end
 end
@@ -205,11 +206,11 @@ always_ff @(posedge clk) begin                    // history and return stack be
 	if (ex_v) begin
 		gh <= c_gh_n; ghp <= c_ghp_n; tp <= c_tp_n; rep_v <= 1'b1;
 	end else if (dec_v) begin
-		gh <= push(gh, dec_last); ghp <= gh; psh_last <= dec_last;
+		gh <= push(gh[HW-3:0], dec_last[HW:1]); ghp <= gh; psh_last <= dec_last;
 		if (dec_kind == BR_CALL) begin tp <= tp + 1'b1; psh_v <= 1'b1; end
 		if (dec_kind == BR_RET)  tp <= tp - 1'b1;
 	end else if (tkn && !bad_r && !miss) begin
-		gh <= push(gh, s_last); ghp <= gh; psh_last <= s_last;
+		gh <= push(gh[HW-3:0], s_last[HW:1]); ghp <= gh; psh_last <= s_last;
 		if (s_call) begin tp <= tp + 1'b1; psh_v <= 1'b1; end
 		if (s_ret)  tp <= tp - 1'b1;
 	end
@@ -219,21 +220,20 @@ end
 // ---------------------------------------------------------------- update of the branch cache and the direction table
 logic [1:0]  rr, u_way;
 logic        u_we;
-logic [31:4] u_pc;
-btc_t        u_e;
+logic [BW-1:0] u_set;
+struct packed { logic [PT-1:0] tag; bent_t b; } u_e;
 always_ff @(posedge clk) begin
 	// a taken branch that is not there gets the next way in turn; a new target goes into its own way
 	u_we  <= res.v && res.taken && (!res.known || (res.retarget && res.kind != BR_RET));
 	u_way <= res.known ? res.way : rr;
-	u_pc  <= res.last[31:4];
-	u_e   <= '{v: 1'b1, kind: res.kind, pos: res.last[3:1], tgt: res.target, tag: res.last[4+BW +: PT]};
+	u_set <= res.last[4 +: BW];
+	u_e   <= '{tag: res.last[4+BW +: PT], b: '{kind: res.kind, pos: res.last[3:1], tgt: res.target}};
 	if (!rst_n) rr <= '0;
 	else if (res.v && res.taken && !res.known) rr <= (rr == 2'(BTC_WAYS - 1)) ? 2'd0 : rr + 1'b1;
 end
 always_comb begin                                 // (bad_r wins: the entry must be gone before the block is fetched again)
-	btc_wa = sweep ? sw[BW-1:0] : bad_r ? bad_row[4 +: BW] : u_pc[4 +: BW];
-	btc_wd = u_e;
-	btc_wd.v = !sweep && !bad_r;
+	btc_wa = sweep ? sw[BW-1:0] : bad_r ? bad_set : u_set;
+	btc_wd = {!sweep && !bad_r, u_e};
 	for (int i = 0; i < BTC_WAYS; i++)
 		btc_we[i] = sweep ? sweep_all : bad_r ? bad_way == 2'(i) : (u_we && u_way == 2'(i));
 end
@@ -431,8 +431,8 @@ always_ff @(posedge clk) begin
 	if (!rst_n) begin fl_drain <= 1'b0; ic_we <= 1'b0; fl_end <= 1'b0; s[0].v <= 1'b0; s[1].v <= 1'b0; s[2].v <= 1'b0; end
 end
 always_comb for (int i = 0; i < 4; i++) ic_ww[i] = ic_we && fl_way == 2'(i);
-ap68080_predec u_pd0 (.clk, .en(sh), .op(s[0].d[31:16]), .q(s_pd[0]));
-ap68080_predec u_pd1 (.clk, .en(sh), .op(s[0].d[15:0]),  .q(s_pd[1]));
+ap68080_predec u_pd0 (.clk, .en(sh), .iw(s[0].d[31:16]), .q(s_pd[0]));
+ap68080_predec u_pd1 (.clk, .en(sh), .iw(s[0].d[15:0]),  .q(s_pd[1]));
 // the words behind s[2]: known unless they lie in another line or have not come
 logic k1, k0;
 assign k1 = s[1].v && s[2].ix != 4'd15;
@@ -495,7 +495,7 @@ generate for (g = 0; g < PIPES; g++) begin : g_slot
 	logic [2:0]  len;
 	logic [4:0]  e5;
 	logic [3:0]  e;
-	logic        crs, ep, over, br, ok;
+	logic        crs, ep, over, br, ok, v;
 	logic [15:0] w [5];
 	if (g == 0) begin : g_first
 		assign p = {1'b0, rp};
@@ -524,22 +524,23 @@ generate for (g = 0; g < PIPES; g++) begin : g_slot
 				for (int i = 0; i < 16; i++) c[i] = win[i+k];
 				w[k] = c[p];
 			end
-			ok = iv[0] && !g_slot[0].ep && !sl_more && len != 3'd0 && len <= 3'd4;
+			ok = g_slot[0].v && !g_slot[0].ep && !sl_more && len != 3'd0 && len <= 3'd4;
 		end
 	end
 	assign e5  = {1'b0, p} + {2'b0, len};
 	assign e   = e5[3:0];
 	assign crs = e5 > 5'd8;
-	assign iv[g] = ok && !e5[4] && !(crs && !b_v);
+	assign v   = ok && !e5[4] && !(crs && !b_v);
+	assign iv[g] = v;
 	always_comb begin
-		logic [3:0] s;
+		logic [3:0] st;
 		logic       pt, eq;
-		s  = crs ? b.stop : a.stop;
+		st = crs ? b.stop : a.stop;
 		pt = crs ? b.pred_taken : a.pred_taken;
-		eq = (crs ? {1'b0, e[2:0]} : e) == s;
+		eq = (crs ? {1'b0, e[2:0]} : e) == st;
 		ep   = pt && eq;
-		over = (crs && a.pred_taken) || (pt && (crs ? {1'b0, e[2:0]} : e) > s) || (ep && !br);
-		ibad[g] = iv[g] && over;
+		over = (crs && a.pred_taken) || (pt && (crs ? {1'b0, e[2:0]} : e) > st) || (ep && !br);
+		ibad[g] = v && over;
 		is[g].opw  = w[0];
 		is[g].ext  = {w[4], w[3], w[2], w[1]};
 		is[g].pc   = (g == 0 && sl_cont) ? sl_pc : {p[3] ? b.pc : a.pc, p[2:0]};
@@ -586,7 +587,7 @@ always_ff @(posedge clk) begin
 	end
 	if (ex_v || dec_v || !rst_n) d1_v <= '0;      // (what D1 gave out before bad_r stays, under a stall too)
 	bad_pc <= ibad[0] ? is[0].pc : is[PIPES-1].pc;
-	{bad_row, bad_way} <= a.pred_taken ? {a.pc, a.way} : {b.pc, b.way};
+	{bad_set, bad_way} <= a.pred_taken ? {a.pc[4 +: BW], a.way} : {b.pc[4 +: BW], b.way};
 end
 
 // ---------------------------------------------------------------- D1: instructions of more than 5 words, or of unknown length

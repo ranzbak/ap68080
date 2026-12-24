@@ -5,8 +5,8 @@
 `default_nettype none
 module ap68080_predec import ap68040_pkg::*, ap68040_upkg::*, ap68080_pkg::pdl_t; (
 	input  wire logic        clk, en,
-	input  wire logic [15:0] op,
-	output pdl_t             q        // two enabled clocks after op
+	input  wire logic [15:0] iw,
+	output pdl_t             q        // two enabled clocks after iw
 );
 `include "gen/ap68040_dec_pla.svh"
 
@@ -22,9 +22,12 @@ function automatic logic [1:0] ea_len(input logic [3:0] i, input logic l);
 	endcase
 endfunction
 
-pla_t a, ar;
+pla_t a;
+struct packed {
+	logic match; logic [9:0] rt; logic [1:0] szc; logic [11:0] ea0m, ea1m; logic [1:0] nfix; logic [2:0] immk; logic ea0v, ea1v;
+} ar;
 logic [15:0] o;
-always_comb a = ent_attr_oh(dec_sel(op));
+always_comb a = ent_attr_oh(dec_sel(iw));
 
 pdl_t d;
 always_comb begin
@@ -56,8 +59,8 @@ always_comb begin
 	        {o[15:12], o[7:3]} == 9'b0101_11001 || o[15:7] == 9'b1111_0010_1 || o[15:3] == 13'b1111_0010_0100_1;
 end
 always_ff @(posedge clk) if (en) begin
-	ar <= a;
-	o  <= op;
+	ar <= '{a.match, a.rt, a.szc, a.ea0m, a.ea1m, a.nfix, a.immk, a.ea0v, a.ea1v};
+	o  <= iw;
 	q  <= d;
 end
 endmodule
@@ -69,14 +72,16 @@ module ap68080_pdlen import ap68080_pkg::*; (
 	output pd_t                   pd
 );
 always_comb begin
-	logic        f0, un;
+	logic        rr, un;
+	logic [1:0]  ix;
 	logic [2:0]  e;
-	logic [3:0]  p1, t;
-	p1 = {1'b0, d.b} + {1'b0, pd_ea0(d, w[1])};              // where EA1's words start
-	f0 = d.x0 && w[d.b[1:0]][8];
-	un = (d.fpg && !wv[1]) || (d.x0 && !wv[d.b[1:0]]) || (d.x1 && (!wv[p1[1:0]] || f0)) || (d.fpg && d.x0 && w[1][15:13] == 3'b000);
-	e  = pd_full(d.x1 ? w[p1[1:0]] : w[d.b[1:0]]);           // (both: EA0's is brief here)
-	t  = p1 + {2'b0, d.l1} + ((d.x0 || d.x1) ? {1'b0, e} : 4'd0);
+	logic [3:0]  t;
+	rr = d.fpg && w[1][15:13] == 3'b000;
+	ix = d.b[1:0] + (d.x1 ? d.l0 : 2'd0);                    // the index extension: EA1's, else EA0's (1 to 3)
+	e  = pd_full(w[ix]);
+	un = (d.fpg && !wv[1]) || ((d.x0 || d.x1) && !wv[ix]) || (d.x0 && rr) ||
+	     (d.x0 && d.x1 && w[d.b[1:0]][8]);                   // EA1's place is not known then
+	t  = {1'b0, d.b} + {2'b0, d.l1} + {1'b0, pd_ea0(d, w[1])} + ((d.x0 || d.x1) ? {1'b0, e} : 4'd0);
 	pd.br  = d.br;
 	pd.len = (un || t > 4'd5) ? 3'd0 : t[2:0];
 end
