@@ -1,0 +1,8 @@
+;These hold for the FPGA core only: instructions a real 68080 has and this
+;core must refuse with an exception, and results the manual does not define.
+TRAPOP
+TRAPBN
+TRAPEA
+TRAPMAC
+TRAPINT
+UNDEF
