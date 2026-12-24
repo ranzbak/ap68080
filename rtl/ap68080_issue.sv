@@ -9,6 +9,8 @@
 // I1 goes on only when the window has room for what is on the way (`room`, a register), so I2 needs no enable.
 // A word with a jump takes two clocks and gives no uop; a record with a memory-indirect address takes two clocks a word.
 //
+// An exception enters as a record with the address of its routine and zeros else, as the reset does.
+//
 // Other than in the AP68040: an update of the first address is made at once, never deferred into a later uop, and MOVEM
 // loads its registers in order from a copy of the address: without an MMU no instruction is restarted in its middle.
 `default_nettype none
@@ -287,10 +289,18 @@ module ap68080_issue
 		logic               br_v, pred, known, wrong;
 		ap68080_pkg::brk_t  kind;
 		logic         [1:0] way;
+		logic               pgm;                  // MFC_EAP: the operand is in program space
+		logic               off;                  // FMOVEM: this control register is not in the list
+		logic               words;                // the unit gets the instruction's two words, not a target
+		logic               t0, ser;
+		unit_t              un;                   // the uop's unit, before MOVEM and pointers
+		logic         [2:0] n;
+		logic               miss;                 // the core cannot do this yet
 	} m_t;
 	m_t   m, mn;
 	logic m_v;
 	always_comb begin
+		logic [2:0] crl;
 		mn = '0;
 		mn.pc = h.pc; mn.npc = h.npc; mn.ilen = h.ilen; mn.exc = h.exc; mn.uw = uw;
 		mn.op = uw.op_inst ? h.eop : uw.op;
@@ -351,6 +361,30 @@ module ap68080_issue
 		mn.sp  = sp_reg;
 		mn.tg  = h_tg;
 		mn.br_v = h.br_v; mn.pred = h.pred; mn.known = h.known; mn.wrong = h.wrong; mn.kind = h.kind; mn.way = h.way;
+		mn.pgm = h.ea0.m == EM_PC16 || h.ea0.m == EM_PCX || h.ea0.m == EM_IMM;
+		crl = (h.ext1[12:10] == 3'd0) ? 3'b001 : h.ext1[12:10];
+		mn.off = uw.dyn == 3'd4 && !crl[2 - uw.dynk[1:0]];
+		mn.t0  = h.t0;
+		mn.ser = uw.ser || mn.op == OP_SRLOG;
+		mn.words = (mn.op == OP_FPU && uw.br == BR_NONE) || mn.op == OP_AM || (mn.op == OP_MUL && mn.cnd[2]);
+		// the unit
+		mn.un = U_NONE; mn.n = 3'd0;
+		mn.miss = uw.dyn != 3'd0 && uw.dyn != 3'd4;          // transfers that depend on a register or on the FPU's state (T018)
+		case (mn.op)
+			OP_ASL, OP_ASR, OP_LSL, OP_LSR, OP_ROL, OP_ROR, OP_ABCD, OP_SBCD, OP_NBCD, OP_PACK, OP_UNPK:
+				begin mn.un = U_SH; mn.n = 3'd2; end
+			OP_ROXL, OP_ROXR: begin mn.un = U_SH; mn.n = 3'd3; end
+			OP_MUL: begin mn.un = U_MD; mn.n = 3'd6; mn.miss = mn.cnd[2]; end
+			OP_DIV: begin mn.un = U_MD; mn.n = N_WAIT; end
+			OP_FPU: begin mn.un = U_FP; mn.n = N_WAIT; end
+			OP_AM:  begin mn.un = U_AM; mn.n = 3'd4; end
+			OP_SPR, OP_SRLOG: begin mn.un = U_CT; mn.n = 3'd2; end
+			OP_MDRES: begin mn.un = U_CT; mn.n = N_WAIT; end      // it may leave its register alone
+			OP_SPW, OP_LATCH, OP_MDHI: mn.un = U_CT;
+			OP_MISC: begin mn.un = U_CT; mn.n = N_WAIT; mn.miss = mn.cnd != 4'd0 && mn.cnd != 4'd3; end
+			OP_CHK2A, OP_CHK2B, OP_CAS, OP_BF, OP_BFSET, OP_CHKSR, OP_CAS2C, OP_CAS2W, OP_CAS2R, OP_RTEF, OP_RTE, OP_IACKV: mn.miss = 1'b1;
+			default: ;
+		endcase
 	end
 	always_ff @(posedge clk) begin
 		m_v <= emit && !rst;
@@ -368,9 +402,6 @@ module ap68080_issue
 	endfunction
 	uop_t        nu;
 	logic [7:0]  fsz;                             // bytes of an FPU or AMMX operand
-	logic        miss;                            // the core cannot do this yet
-	unit_t       un;
-	logic  [2:0] n;
 	always_comb begin
 		logic [2:0]  crl;
 		logic [3:0]  c;
@@ -396,7 +427,7 @@ module ap68080_issue
 		logic  [7:0] amt;
 		logic        ci, pd, pi;
 		nu = '0;
-		nu.pc = m.pc; nu.ilen = m.ilen; nu.exc = m.exc; nu.last = m.uw.last && (!m.mv || m.mvl);
+		nu.pc = m.pc; nu.ilen = m.ilen; nu.exc = m.exc; nu.last = m.uw.last && (!m.mv || (m.mvl && !m.mv1));
 		nu.op = m.op; nu.sz = m.sz; nu.msz = m.msz; nu.cond = m.cnd; nu.ccr_we = m.ccr;
 		nu.a_src = m.oa.v ? m.oa.src : OS_ZERO; nu.a_reg = m.oa.r; nu.a_sxw = m.sxw;
 		nu.b_src = m.ob.v ? m.ob.src : OS_ZERO; nu.b_reg = m.ob.r;
@@ -405,13 +436,19 @@ module ap68080_issue
 		nu.imm_b = m.sb;
 		nu.d_v   = m.od.v && m.od.src == OS_REG; nu.d_reg = m.od.r;
 		if (m.op == OP_AM && ((m.cnd == AM_STR) ? (m.opw[8] || m.opw[3]) : (m.opw[6] || m.ext1[11]))) nu.d_v = 1'b0;
-		nu.ser   = m.uw.ser || m.op == OP_SRLOG;
+		nu.ser   = m.ser;
 		nu.br    = nu.ser ? BR_IMM : m.uw.br;
 		nu.pred  = m.pred && m.uw.br != BR_NONE && !nu.ser;
-		nu.target = nu.ser ? m.npc : (m.op == OP_FPU && m.uw.br == BR_NONE || m.op == OP_AM) ? {m.ext1, m.opw} : m.tg;
+		nu.target = nu.ser ? m.npc : m.words ? {m.ext1, m.opw} : m.tg;
 		nu.mem   = m.uw.mem != 2'd0 ? m.uw.mem :
 		           (m.uw.a == S_LD || m.uw.b == S_LD) ? M_LD :
 		           {m.od.mem, m.oa.mem || m.ob.mem};
+		// the access's attributes
+		nu.mfc   = m.uw.mfc == MFC_EAP ? MFC_NORM : m.uw.mfc;
+		nu.mprog = m.uw.mfc == MFC_EAP ? m.pgm : m.use_me && (m.me.m == EM_PC16 || (m.me.m == EM_PCX && !m.me.bs && !(m.me.mi != 2'd0 && m.ind)));
+		nu.mlock = m.uw.lock; nu.mlocke = m.uw.locke; nu.mwi = m.uw.wi;
+		nu.dyn   = m.uw.dyn == 3'd4 ? 3'd0 : m.uw.dyn; nu.dynk = m.uw.dynk;
+		nu.t0cof = m.t0;
 		// displacements
 		case (m.uw.dsel)
 			DS_NIMM: x = (m.isz == SZ_W) ? ~{{16{m.me.bd[15]}}, m.me.bd[15:0]} : ~m.me.bd;
@@ -512,6 +549,7 @@ module ap68080_issue
 			end
 			default: ;
 		endcase
+		if (m.off) begin nu.mem = M_NONE; nu.ag = 1'b0; nu.upd_v = 1'b0; nu.d_v = 1'b0; end
 		if (m.mv) begin
 			nu.pinc = 1'b0; nu.upd_v = 1'b0; nu.b_upd = 1'b0;
 			if (m.mv1) begin                      // T11 = the address
@@ -537,38 +575,23 @@ module ap68080_issue
 			nu.a_src = OS_MEM; nu.a_sxw = 1'b0; nu.b_src = OS_ZERO; nu.a_upd = 1'b0; nu.b_upd = 1'b0;
 			nu.br = BR_NONE; nu.pred = 1'b0; nu.last = 1'b0; nu.ser = 1'b0;
 			nu.upd_v = 1'b0; nu.pinc = 1'b0;
+			nu.mfc = MFC_NORM; nu.mlock = 1'b0; nu.mlocke = 1'b0; nu.mwi = 1'b0; nu.dyn = 3'd0;
 			nu.base_v = m.me.m == EM_AX && !m.me.bs; nu.base = m.bre; nu.disp = m.me.bd;
 			nu.idx_v  = !m.me.is && m.me.mi != 2'd2; nu.idx = m.xr; nu.idx_l = m.me.xl; nu.scale = m.me.sc;
 			nu.d_v = 1'b1; nu.d_reg = m.me1 ? R_T0 + 5'd12 : R_T0 + 5'd13;
 		end
 	end
-	// the unit
-	always_comb begin
-		un = U_NONE; n = 3'd0; miss = 1'b0;
-		case (nu.op)
-			OP_ASL, OP_ASR, OP_LSL, OP_LSR, OP_ROL, OP_ROR, OP_ABCD, OP_SBCD, OP_NBCD, OP_PACK, OP_UNPK:
-				begin un = U_SH; n = 3'd2; end
-			OP_ROXL, OP_ROXR: begin un = U_SH; n = 3'd3; end
-			OP_MUL: begin un = U_MD; n = 3'd6; miss = nu.cond[2]; end
-			OP_DIV: begin un = U_MD; n = N_WAIT; end
-			OP_FPU: begin un = U_FP; n = N_WAIT; miss = m.uw.dyn != 3'd0; end
-			OP_AM:  begin un = U_AM; n = 3'd4; end
-			OP_SPR, OP_SRLOG: begin un = U_CT; n = 3'd2; end
-			OP_MDRES: begin un = U_CT; n = N_WAIT; end      // it may leave its register alone
-			OP_SPW, OP_LATCH, OP_MDHI: un = U_CT;
-			OP_MISC: begin un = U_CT; n = N_WAIT; miss = nu.cond != 4'd0 && nu.cond != 4'd3; end
-			OP_CHK2A, OP_CHK2B, OP_CAS, OP_BF, OP_BFSET, OP_CHKSR, OP_CAS2C, OP_CAS2W, OP_CAS2R, OP_RTEF, OP_RTE, OP_IACKV: miss = 1'b1;
-			default: ;
-		endcase
-		if (nu.mem[1] && un != U_NONE) n = N_WAIT;        // RR must not compare a load with a store that is still in EX
-		if (nu.mem != M_NONE && nu.msz == SZ_Q) miss = 1'b1;
-	end
 	always_comb begin
 		u = '0;
 		u.u = nu;
-		if (m.exc == 8'd0 && miss) u.u.exc = 8'd4;
-		if (u.u.exc != 8'd0) begin u.u.mem = M_NONE; u.u.upd_v = 1'b0; u.u.d_v = 1'b0; u.u.br = BR_NONE; u.u.ccr_we = 5'd0; end
-		else begin u.un = un; u.n = n; end
+		// MOVEM's uops and pointers have no unit; a store holds RR until the unit is done: RR must not compare a load with a
+		// store that is still in EX
+		if (!m.mv && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE) ? N_WAIT : m.n; end
+		if (m.exc != 8'd0 || (m.miss && !m.ptr)) begin
+			u.u.exc = m.exc != 8'd0 ? m.exc : 8'd4;
+			u.un = U_NONE; u.n = 3'd0;
+			u.u.mem = M_NONE; u.u.upd_v = 1'b0; u.u.d_v = 1'b0; u.u.br = BR_NONE; u.u.ccr_we = 5'd0;
+		end
 		u.bs = '{v: m.br_v && m.uw.br != BR_NONE, kind: m.kind, pred: m.pred, known: m.known, way: m.way, wrong: m.wrong,
 		         last: m.npc[31:1] - 31'd1, target: m.tg[31:1]};
 `ifndef SYNTHESIS

@@ -141,7 +141,7 @@ add('0100 0100 11.. ....', 'MV2SR', 'MOVE_TO_CCR', 'W', ea0=DATA)
 add('0100 0110 11.. ....', 'MV2SR', 'MOVE_TO_SR', 'W', ea0=DATA, priv=True)
 add('0100 1000 0000 1...', 'LINK', 'LINK', 'L', imm='L')
 add('0100 1000 00.. ....', 'NBCD', 'UNARY', 'B', ea0=DALT)
-add('0100 1000 0100 1...', 'BKPT', 'BKPT', 'U')
+# BKPT ($4848) has no row: this core's port has no acknowledge cycle, and its result, vector 4, is what a word without a row gives
 add('0100 1000 0100 0...', 'SWAP', 'SWAP', 'W')
 add('0100 1000 01.. ....', 'PEA',  'PEA',  'L', ea0=CTL)
 add('0100 1000 1000 0...', 'EXT',  'EXT',  'W')
@@ -152,7 +152,7 @@ add('0100 1000 11.. ....', 'MVMLE', 'MOVEM_RM', 'L', ea0=CALT | {'Apd'}, nfix=1)
 add('0100 1100 10.. ....', 'MVMEL', 'MOVEM_MR', 'W', ea0=CTL | {'Aip'}, nfix=1)
 add('0100 1100 11.. ....', 'MVMEL', 'MOVEM_MR', 'L', ea0=CTL | {'Aip'}, nfix=1)
 add('0100 1010 11.. ....', 'TAS',  'TAS', 'B', ea0=DALT)
-add('0100 1010 1111 1100', 'ILLG', 'ILLEGAL', 'U')
+# (ILLEGAL, $4AFC, has no row: TAS #imm does not exist, so it takes vector 4 as every such word)
 add('0100 1100 00.. ....', 'MULL', 'MULL', 'L', ea0=DATA, nfix=1)
 add('0100 1100 01.. ....', 'DIVL', 'DIVL', 'L', ea0=DATA, nfix=1)
 add('0100 1110 0100 ....', 'TRAP', 'TRAP', 'U')
@@ -275,12 +275,13 @@ for p in ('00', '01', '10', '11'):
     add('1111 0100 %s10 1...' % p, 'CPUSHL', 'CACHE_OP', 'U', priv=True)
     add('1111 0100 %s11 0...' % p, 'CPUSHP', 'CACHE_OP', 'U', priv=True)
     add('1111 0100 %s11 1...' % p, 'CPUSHA', 'CACHE_OP', 'U', priv=True)
-add('1111 0101 0000 0...', 'PFLUSHN',  'PFLUSH', 'U', priv=True)
-add('1111 0101 0000 1...', 'PFLUSH',   'PFLUSH', 'U', priv=True)
-add('1111 0101 0001 0...', 'PFLUSHAN', 'PFLUSH', 'U', priv=True)
-add('1111 0101 0001 1...', 'PFLUSHA',  'PFLUSH', 'U', priv=True)
-add('1111 0101 0100 1...', 'PTESTW',   'PTEST',  'U', priv=True)
-add('1111 0101 0110 1...', 'PTESTR',   'PTEST',  'U', priv=True)
+# no MMU: no operation, but privileged and in the T0 trace (doc/ISA.md 4.1)
+add('1111 0101 0000 0...', 'PFLUSHN',  'NOP', 'U', priv=True)
+add('1111 0101 0000 1...', 'PFLUSH',   'NOP', 'U', priv=True)
+add('1111 0101 0001 0...', 'PFLUSHAN', 'NOP', 'U', priv=True)
+add('1111 0101 0001 1...', 'PFLUSHA',  'NOP', 'U', priv=True)
+add('1111 0101 0100 1...', 'PTESTW',   'NOP',  'U', priv=True)
+add('1111 0101 0110 1...', 'PTESTR',   'NOP',  'U', priv=True)
 # MOVE16: fea=3, D1 builds (Ay)+/(Ay)/abs.L operands; one routine
 add('1111 0110 0000 0...', 'MOVE16', 'MOVE16', 'U', imm='L', fea=3)
 add('1111 0110 0000 1...', 'MOVE16', 'MOVE16', 'U', imm='L', fea=3)
@@ -332,7 +333,7 @@ def ea_legal(e, op):
 # 68040 T0 trace list (WinUAE gencpu.cpp trace_t0_68040_only/check_trace
 # sites; taken control transfers are traced by the back end)
 T0_RT = {'SR_LOG', 'MOVE_TO_SR', 'MOVE_TO_USP', 'NOP', 'MOVEC_WR', 'CAS',
-         'CAS2', 'MOVES', 'CACHE_OP', 'PFLUSH', 'PTEST', 'FDBCC', 'FSAVE',
+         'CAS2', 'MOVES', 'CACHE_OP', 'FDBCC', 'FSAVE',
          'FRESTORE'}
 
 

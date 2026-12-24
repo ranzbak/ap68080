@@ -120,6 +120,7 @@ package ap68080_pkg;
 		logic [31:0] imm;
 		ap68040_pkg::ea_t ea0, ea1;
 		logic        mi;           // one of them goes through memory
+		logic        t0;           // on the 68040's list for the T0 trace
 		logic        br_v, pred, known, wrong;
 		brk_t        kind;
 		logic  [1:0] way;
