@@ -2,6 +2,7 @@
 // ap68080_fpu (53 mantissa bits) against its references (doc/VERIFICATION.md section 2a).
 // top: fpu53
 //   +seeds=<n> (1) +seed=<first> (1) +n=<commands per seed> (20000) +maxerr=<n> (5) +notiming
+//   +dump=<file>: the commands and what they must give, for the reference model (ref/ref_fpu53.cpp)
 // The new unit gets a random stream as fast as it takes it (forwarding, hazards, both the pipeline and the state
 // machine).  What every command must give is worked out first, one command at a time:
 //   old   the imported 80-bit FPU: everything of an operation with a precision of its own (single, double, FSGL...),
@@ -359,6 +360,18 @@ static const int pipe_ops[] = {0x00, 0x40, 0x44, 0x22, 0x62, 0x66, 0x28, 0x68, 0
 static const int seq_ops[] = {0x20, 0x20, 0x04, 0x27, 0x24, 0x60, 0x64, 0x41, 0x45, 0x04, 0x0E};
 static const int fmts[] = {1, 5, 2, 0, 4, 6, 5, 2};
 
+static FILE* dumpf;
+static void dump(const Cmd& c, const V regs[8], u32 fpcr, u32 fpsr) {
+	auto w3 = [](const W3& w) { fprintf(dumpf, " %x %x %x", w.w[2], w.w[1], w.w[0]); };
+	const Out& x = c.x; const Frame& f = x.f;
+	fprintf(dumpf, "%x %x %x %x %x %x %x", c.cls, c.op, c.fmt, c.sr, c.dr, fpcr, fpsr);
+	w3(c.din); w3(img(regs[c.sr])); w3(img(regs[c.dr]));
+	fprintf(dumpf, " %x %x %x", x.kind, x.vec, x.fpsr);
+	w3(x.dout); w3(img(x.reg));
+	fprintf(dumpf, " %x %x %x %x %x %x", f.cmd1, f.cmd3, f.stag, f.dtag, f.flags, f.grs);
+	w3(f.fpt); w3(f.et); w3(f.wbt);
+	fputc('\n', dumpf);
+}
 static std::vector<Cmd> gen(int n, V regs[8], u32& fpcr, u32& fpsr) {
 	std::vector<Cmd> v;
 	int left = 1 + R(25), flavour = R(4), last = 0;    // flavour 0: pipeline operations only, on ordinary values where possible
@@ -396,6 +409,7 @@ static std::vector<Cmd> gen(int n, V regs[8], u32& fpcr, u32& fpsr) {
 			if (!R(4)) { c.cls = 2; c.fmt = (!flavour || R(30)) ? fmts[R(8)] : R(8); c.din = rmem(c.fmt); }
 		}
 		if (!predict(c, regs, fpcr, fpsr)) { n_skip++; continue; }
+		if (dumpf && c.type == 0) dump(c, regs, fpcr, fpsr);
 		Kind kk = c.cls == 3 ? MV : kind(c.op);
 		n_kind[kk]++; n_out[c.x.kind]++;
 		if (c.x.kind == 0 && c.cls != 3 && kk != CMP && kk != TST && kk != NOP_) { regs[c.dr] = c.x.reg; last = c.dr; }
@@ -547,6 +561,7 @@ int main(int argc, char** argv) {
 	t = new Vfpu53{&ctx};
 	long seeds = arg("seeds", 1), first = arg("seed", 1), n = arg("n", 20000);
 	maxerr = arg("maxerr", 5);
+	if (const char* a = ctx.commandArgsPlusMatch("dump="); *a) dumpf = fopen(a + 6, "w");
 	t->nreset = 0; idle_in();
 	for (int i = 0; i < 4; i++) { tick(); otick(); }
 	t->nreset = 1; tick(); otick(); tick();
@@ -565,6 +580,7 @@ int main(int argc, char** argv) {
 		}
 		if (errors) printf("(seed %ld)\n", s);
 	}
+	if (dumpf) fclose(dumpf);
 	printf("%llu commands (%llu skipped: no reference), %llu clocks; register writes %llu by the pipeline, %llu by the state machine and FMOVEM\n",
 	       (unsigned long long)total, (unsigned long long)n_skip, (unsigned long long)clocks, (unsigned long long)n_pipe, (unsigned long long)n_fsm);
 	for (int k = 0; k < 11; k++) printf("%s %llu  ", kname[k], (unsigned long long)n_kind[k]);
