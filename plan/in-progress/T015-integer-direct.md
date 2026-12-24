@@ -42,11 +42,24 @@ A corpus slice that fails only in undefined flags: compare with the AP68040's AL
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+What T014 left: all 162 rows of `tools/isa.py` that need no routine of their own already leave D3 as the right micro-operations and have a
+unit. So no instruction class fails by decoding, and the list of work is what shows whether they are right:
+
+1. `ucode` in `tools/isa.py` (it did not exist): 0 for the rows of this task. BCD, PACK, MUL, DIV, LINK, UNLK, RTD, RTR, TAS, MOVEM, MOVEP, bit
+   fields, CAS, CHK2 and MOVE16 are T016's; SR, TRAP, CHK, MOVEC and what stops the CPU T017's.
+2. The base line: every kept program in lock step. Programs stop at STOP or TRAP; a bench change lets the last stores of a halted core drain, so
+   one that reports success and then STOPs passes.
+3. The import has no `t_ea*`. `t_ea.s` (generated): every addressing mode with every size, all full extension words. `t_ea_line.s`: operands,
+   pointers, stack and long instructions over a line and a 4 KB boundary. Expected values from the AP68040 (`tb/ref040`) and the model.
+4. The corpus cannot run before T017: its bench enters a round by RTE and ends it in an exception handler. `--noexc` enters by JMP and ends where
+   the core stops, at the round's ILLEGAL; registers and flags come from the commit port. Rounds that need another exception are counted, not run.
+5. What fails: found by the first difference, fixed at its root. 6. `tb/sets/`, `tb/cov_points.txt` with a check. 7. Planted faults.
 
 ## Progress
 
-(dated lines, only added to)
+- 2026-12-24: base line in lock step on T014's RTL: no program stops or differs at an instruction of this task. `t_integer` stops at its first bit field,
+  `t_stld` (133,614 instructions), `t_loops`, `t_gshare` and `t_early` at a TRAP. The LOCK FAILs are exceptions, self-modifying code, cache modes, 68080
+  parts the model does not have, and `t_sbuf` (a load by a mirror address overtakes the store: T021).
 
 ## Result
 
