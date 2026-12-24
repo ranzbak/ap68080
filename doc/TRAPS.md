@@ -1,0 +1,50 @@
+# Traps we already fell into
+
+Each one cost days on the AP68040. Sources: the superproject's project notes and `findings/`, the AP68040's
+`doc/XILINX.md` and `doc/STATUS.md`. Read this before the first line of RTL. A task that meets a new trap adds it here.
+
+## Vivado builds something else than the simulators
+
+| # | Trap | How it showed | Rule here | Check |
+|---|---|---|---|---|
+| V1 | A name used inside a `generate` block before its declaration becomes an undriven wire in Vivado (INFO Synth 8-11241, WARNING 8-3848). Verilator connects it. | 515/515 tests passed; four images had an AMMX unit that never wrote a register. | Declare every signal above its first use. No implicit nets: every file starts with `` `default_nettype none `` and ends with `` `default_nettype wire ``. | `syn/check_log.sh` fails on 8-3848, 8-11241, 8-3331 (unconnected port), 8-3332/3333 (register removed, constant) for core signals. |
+| V2 | A comparison with a genvar inside a port connection (`.we(wr && way == 2'(g))`) was evaluated wrongly; Vivado then merged the "identical" cache ways (Synth 8-223 decloning, 8-7257). | Board crashes after way 0 was full. | Build one-hot enable vectors outside the generate block and index them. | `check_log.sh` fails on `decloning instance` and `inactive write enable` for any RAM of the core; the netlist bench (V5) fills all ways. |
+| V3 | A member of a function result (`f(x).field`) became constant 0 (Synth 8-3333). | Dual issue never ran on the board; found by counters only. | Assign the function result to a named variable first. | Performance counters in the image (pairs issued > 0), and V5. |
+| V4 | Memory templates: a RAM with reset, with a read of two addresses, or with a write in a second `always` does not become block RAM. | +1,654 LUTs for one table. | All RAMs go through the three wrappers in `rtl/ap68080_ram.sv` (LUT RAM, simple dual port block RAM, true dual port block RAM); nothing else infers memory. Clearing is a sweep, never a reset. | Utilisation gate per task: RAMB and LUT RAM counts are acceptance numbers. |
+| V5 | Simulation of the RTL proves nothing about V1-V3. | - | A post-synthesis netlist of the core (`write_verilog -mode funcsim`) runs the directed programs under Verilator with the unisim models (or under iverilog), on the VM, before every image. | `syn/netlist_regress.sh`, task T050. |
+| V6 | xsim starts unreset core registers and RAMs at X and reported two bugs that did not exist (`sim-ddr3-cpu-bench-traps`, items 19-20). | Days of chasing. | Verilator is the simulator; iverilog is the X reference for small benches. Every register that matters after reset has a reset; every RAM is swept or its valid bits are. | - |
+| V7 | Whole-design area synthesis broke timing (WNS -1.756); area synthesis per block worked (-1,803 LUTs). | lutsave branch. | Area directives per block through `area_blocks.xdc`, never globally; none on the modules of the CPU's critical loops. | - |
+
+## Timing
+
+| # | Trap | Rule here |
+|---|---|---|
+| T1 | A global stall that travels back through every stage in one clock was the AP68040's limit (83 % of the worst path was routing). | No combinational stall across more than one stage. Stages hand over through registered `valid` and a registered free-slot count (skid buffers). |
+| T2 | An out-of-context fit of one module says little: the AP68040 has +2.0 to +2.4 ns out of context and +0.06 ns in the image; unit fits are more optimistic still (`study/README.md`, calibration). | Gates are stated in context where possible. A unit must have the margin given in `BUDGET.md` before it is accepted. |
+| T3 | Slices, not LUTs, fill first: 56,349 LUTs was 99.7 % of the slices and still routed, but with no timing margin left. | The image gate is LUTs **and** slices. |
+| T4 | A path between clock domains with a hidden two-cycle rule (clk7_en to sdram_state) was placed too slowly in some builds. | Every multicycle or false path of the CPU is written in the core's own XDC with the reason; none by wildcard. The half-rate FPU island is the only multicycle group. |
+| T5 | Block RAM without output register has 2.1 ns clock-to-out on this part; with it 0.7 ns. | Every block RAM on a 114 MHz path has its output register on or feeds at most two LUT levels. |
+
+## Benches that lied
+
+| # | Trap | Rule here |
+|---|---|---|
+| B1 | The bench's default parameters were not the board's. | One file `tb/board.f` holds the board's parameters; `BOARD=1` runs use it; every gate runs both. |
+| B2 | A benchmark ran in write-through mode by default and looked three times slower. | Benchmarks print the CACR and DTT values they ran with. |
+| B3 | Simulated memory was faster than the board's (cold line: 26 clocks at 56.7 MHz on the board). | Performance gates use the bridge bench (`sim/ap040_bridge` successor) with the board's latencies, not the zero-wait bench. |
+| B4 | A test that cannot fail: "80 clean rounds" proved nothing because the fault needed another address pattern. | Every new checker is shown to fail on a mutant before its result counts (`VERIFICATION.md`, mutants). |
+| B5 | A uop cancelled in execute had already changed the data cache (MOVE16 invalidated a dirty line). | No stage before commit changes architectural or cache state, except a cache fill. Stores, invalidations and CACR effects happen at commit. |
+| B6 | Speculative loads must never reach a device: a read of a chipset or CIA register has side effects. | A load that misses the cache waits until it is the oldest instruction before it goes to the bus. Noncachable regions are never read speculatively. |
+| B7 | Suspect images damaged a real hard-disk partition. | New images boot first from a copy of the HDF. |
+| B8 | The instruction-cache invalidation queue overflowed under a stream of chipset writes and stopped the CPU. | The queue's overflow action and its bench (`SNGAP`) are part of the interface task T022. |
+| B9 | Two runs of `hzsim.sh run` on one directory: the second wipes the first. | One run per directory; parallel legs inside one script. |
+
+## Software facts that surprised us
+
+| # | Fact |
+|---|---|
+| S1 | vasm with `-m68080` and optimisation rewrites instructions into 68080-only forms (SUB #n into ADDIW #-n, which inverts C and X). Assemble tests with `-no-opt`. vasm 2.0f encodes PCMPGE wrongly; use 2.0g or `dc.w`. |
+| S2 | `tools/ucode.py` regenerates `rtl/gen/*` on every bench build: check `git status rtl/gen` is clean before a commit. |
+| S3 | Verilator 5.020 lost a testbench variable written by non-blocking assignment; the bench marks it `public_flat_rw`. Use Verilator 5.032 (the VM's and the PC's). |
+| S4 | AmigaOS does not save E0-E23 or the upper halves of D0-D7 on a task switch. Tests on the Amiga run under Forbid() or alone. |
+| S5 | No emulator implements the 68080, and no real 68080 has been run against our tests. Every 68080 behaviour here comes from documents. |

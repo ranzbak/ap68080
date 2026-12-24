@@ -1,0 +1,85 @@
+# Verification
+
+## 1. What carries over from the AP68040
+
+Source tree: `/home/paul/work/fpga/Xilinx/artix7/AP68040-queue12` (branch queue12). Copy with history notes into
+this repository under the same paths (task T002).
+
+| Asset | Path there | Use here | Change needed |
+|---|---|---|---|
+| Directed programs, 117 files, 525 runs with the bus configurations | `tb/asm/*.s`, `tb/run_tests.sh` | The base regression. | The bench's bus slave is replaced by the core's new memory port (ARCHITECTURE "Memory port"). Programs that test the MMU, the 68040 bus pins or snooping by another master are dropped; the list is fixed in T002 and written below. |
+| Exhaustive decoder check (every operation word against the pattern decoder) | `tb/build_decode.sh`, `tb/tb_decode.sv`, `tools/isa.py`, `tools/check_isa.py` | Unchanged for the 68040 table; extended with the 68080 forms of ISA.md. | new rows |
+| cputest corpus replay (WinUAE cputest data for the 68040) | `tb/run_cputest.py`, `tb/tb_cputest.sv`, `tools/cputest/` | **The yardstick for "100 % 68040".** | bench port only |
+| Oracle (Musashi-style dump for comparison) | `tools/oracle/dump68k.cpp` | Seed of the reference model, section 3. | |
+| Random dual-issue programs | `tb/run_dualrand.sh`, `tools/dualrand/gen.py` | Becomes the pipe-count differential: the same random program with `PIPES=1` and `PIPES=2`, every checkpoint equal. | generator gets memory operands and fusable pairs |
+| AMMX tests | `tb/asm/t_ammx*.s`, `tb/tools/gen_ammx.py`, `sw/ammxtest` | Unchanged; new rows for the instructions ISA.md marks "build". | |
+| FPU programs and the FPU pipe bench | `tb/asm/t_fp*.s`, `tb/tb_fpu_pipe.sv` | Unchanged: the FPU is reused. | |
+| Benchmarks | `tb/run_bench.sh`, `tb/c/` | Dhrystone and Whetstone; the acceptance numbers of the performance tasks. | |
+| Out-of-context scripts | `syn/vivado_ooc.tcl`, `syn/paths_by_module.py` | Base of `syn/` here; `study/vm/ooc.tcl` is the small-module form. | |
+| SoC benches in the superproject | `sim/ap040_bridge`, `sim/ddr3_cpu` | Reused for the wrapper (T022, T040). | |
+
+## 2. The 68040 yardstick
+
+Run with `X080=0` (ISA.md section 6), `FINT_HW=0`.
+
+| Suite | Must pass | Named exceptions |
+|---|---|---|
+| cputest 68040 corpus, sampled (`tb/run_cputest.py data040.zip --full --sample 300:24`) | every slice | (a) The 23 slices the AP68040 fails and a real 68040 fails too: BasicFPU FADD.L/0001, FNEG.B/0002, FSNEG.S/0002, FSNEG.X/0007; ODD_EXC CHK/DIV*/TRAPV and ODD_IRQ EXT/SWAP (AP68040 `doc/STATUS.md`, "Known corpus failures"). (b) Slices whose expected result involves the MMU registers: the list is produced in T002 by running the corpus on the AP68040 with its MMU registers forced to the EC040 behaviour of ISA.md section 4; each name is written here with its reason. No other exception is accepted. |
+| cputest, full (hours, on the VM) | same | same; at milestones M2 and M5 |
+| Directed programs | all that remain after T002 | dropped: `t_mmu`, `t_atcprobe`, `t_bitfield_mmu`, `t_dualmmu`, `audit_*mmu*`, `t_nx8k` (MMU); `t_snoop`, `t_snstress`, `t_pins`, `audit_iack_*` (68040 bus pins: the checks move to the wrapper bench). T002 confirms the list by reading each program's header. |
+| Decoder check | DECODE PASS | none |
+
+With `X080=1` the same suites run again; the only slices that may differ are those of ISA.md rows C7, C8, C9,
+C10, C15, listed by name in T031's result.
+
+## 3. Reference model and random programs
+
+The pipeline is new, so directed tests are not enough.
+
+- **Reference model** `ref/ap68080_ref` (C++): an instruction-level model of ISA.md, grown from
+  `tools/oracle/dump68k.cpp`, with the 68080 additions written from the PRM by someone who has **not** read the RTL
+  of that instruction (a separate task per group, T033). It executes one instruction per call and exposes
+  registers, CCR/SR, FP registers, and the list of memory writes.
+- **Lock-step compare** in the Verilator bench: at every commit the bench steps the model and compares PC, the
+  registers written, flags and stores. The first difference stops the run with both values. Interrupts and bus
+  errors are injected into the model at the commit where the RTL took them.
+- **Random programs** `tools/rand/gen.py` (from `tools/dualrand/gen.py`): instruction mixes weighted by the
+  traces in `study/` (40 to 50 % memory operands, 15 to 22 % branches), all addressing modes, self-modifying
+  stores, interrupts at random commits, cache modes through DTT, misaligned accesses over line ends, fusable pairs
+  and pairs that look fusable but are not (different register, trace bit set, a label between them).
+  10,000 seeds per gate on the VM, 200 locally.
+- **Differentials**: `PIPES=1` against `PIPES=2`; fusing on against off; caches on against off; every pair must
+  give identical commit streams.
+
+## 4. Mutants
+
+A checker counts only after it has caught a planted fault (trap B4). `tools/mutants/` holds one-line RTL patches;
+`tools/mutants/run.sh` applies each to a copy, runs the named suite and expects FAIL.
+
+Start set (T034), each with the suite that must catch it: forwarding from the wrong pipe; a stale flag for a Bcc
+in the second slot; a fused pair that keeps the first instruction's destination; a missing instruction-cache
+invalidation on a store; a store that commits on a flushed path; a load forwarded from a store of another size;
+the last-writer table of the register file not updated on a double write; DBcc.L treated as DBcc.W; a
+predecoded length used after the line was rewritten; an interrupt taken between the halves of a fused pair.
+Gate: 100 % of the mutants caught. A surviving mutant is a missing test, written before the task closes.
+
+## 5. Coverage
+
+Verilator `--coverage` on the random runs: every decoder row of `tools/isa.py` committed at least once in each
+slot it may use, every forwarding source used for each operand, every stall and flush cause taken, every fused
+pair kind, every exception vector. The list is `tb/cov_points.txt`; a point never hit fails the milestone gate.
+
+## 6. Gate-level and synthesis checks
+
+| Check | Catches | Command (task T050) |
+|---|---|---|
+| Synthesis log scan | traps V1-V4 | `syn/check_log.sh build/<fit>/vivado.log` |
+| Netlist regression: post-synthesis functional netlist under the directed programs and 200 random seeds, lock-step with the model | V1-V3 and anything else synthesis changes | `syn/netlist_regress.sh` on the VM |
+| RAM count gate | V4 | `syn/check_util.py build/<fit>/util.rpt budget.json` |
+| Second synthesiser | vendor neutrality | Quartus 17 out-of-context fit of the core on the VM if installed, else yosys `synth_intel_alm -noflatten` elaboration of every module (T051) |
+
+## 7. On the board
+
+Order: a copy of the HDF first (trap B7). Then: Kickstart boot to Workbench; `sw/ammxtest`; cputest on the board
+(logging HDF, project note `cputest-board`); xSysInfo; AIBB; Ink; MP3 playback; the demos list of the backlog
+(Roots 2.0, Starstruck, Nexus 7); HRTmon freeze and single step (trace); 68040.library from 3.1 and 3.2.
