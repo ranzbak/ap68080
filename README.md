@@ -41,6 +41,7 @@ tb/run_unit.sh selftest                 # one unit bench: tb/unit/tb_selftest.sv
 tb/run_unit.sh selfcpp N=3 +expect=30   # the same with a C++ main, a parameter and a plusarg
 tb/lint.sh                              # verilator -Wall on the tops in syn/tops.txt, prints LINT PASS
 syn/test/check_log_test.sh              # the synthesis log scan
+tb/run_unit.sh mem_port_model          # the memory behind the core's port, every mode
 tb/build_decode.sh                      # imported decoder, every operation word: DECODE PASS
 tb/build_fpu_pipe.sh                    # imported FPU, pipelined against sequential: PASS
 ```
@@ -53,3 +54,9 @@ Fits need Vivado 2023.2 and run on the rented VM only:
 syn/ooc.sh <name> <top> <period ns> [NAME=value ...]     # results in build/syn/<name>/
 syn/check_log.sh build/syn/<name>/vivado.log             # exit 1 on the messages of doc/TRAPS.md V1 to V4
 ```
+
+## Licence
+
+`rtl/ap68040_*`, `rtl/fpu`, `rtl/gen`, `tools`, `tb/asm` and the scripts around them come from the AP68040 (branch
+`queue12`, commit b5e678b) and are under the GNU General Public License, version 2 (`LICENSE`). A core built from them is
+under the same licence.
