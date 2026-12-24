@@ -52,7 +52,37 @@ From T013:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+### What T012 already built, and what is missing (2026-12-24)
+
+There, and proven by `t_skel` and the lock step: the operation word table and the attribute ROM behind registers; lengths, both
+operand addresses with full-format extensions, branch targets, `Bcc.S+` and `DBcc.L`; the microcode ROM and its sequencer (in
+`ap68080_issue.sv`: there is no `ap68080_useq.sv`, and none is needed); MOVEM; memory-indirect addresses; FPU, AMMX and MOVE16 short
+routines; most exception vectors.
+
+Missing or wrong, from comparing with `ap68040_decode.sv` and `ap68040_useq.sv` and from running every directed program in lock step:
+
+| # | What | Found by |
+|---|---|---|
+| 1 | Nothing compares the micro-operations with the AP68040's: only `t_skel`'s instructions are proven | - |
+| 2 | `X080`: MOVE from SR, ORI #$800,SR, ANDI #$F7FF,SR and MOVEC Rc,Rn in user mode take vector 8 (C8 to C10) | reading |
+| 3 | MOVEC Rn,ACC0 (`$4E7B` with `$81C`) passes; only the read exists | reading |
+| 4 | `X080`=0: the 68080 rows of the table are still legal; MOVE16 does not ignore address bits 3-0 (C21) | reading |
+| 5 | FMOVE(M) of control registers to or from memory moves all three; dynamic FMOVEM does all eight registers instead of stopping the core | `t_fpmove` |
+| 6 | The first micro-operation of a MOVEM that copies its address can carry `last` | `t_integer`, lock step |
+| 7 | Uop fields never driven: function code, program space, lock, write intent, T0 trace, `first`, `dyn`, MACL's words | reading |
+| 8 | PFLUSH, PTEST, BKPT still have the MMU's and the 68040 bus's microcode | reading |
+| 9 | Timing: table to attribute ROM (6 LUT levels: alternate word, then "no entry" gives entry 0); I2's unit decode (10 levels) | T012's reports |
+| 10 | Four messages of `syn/check_log.sh` | T012 |
+
+### Steps
+
+1. Tests: `tb/unit/tb_useq.sv` runs the imported decoder and sequencer beside the new ones on the same words. The two may split the
+   work differently (the AP68040 delays address updates, MOVEM goes through temporaries), so not the lists are compared but what they
+   do: both run on a small interpreter; registers, every access in order with its attributes, flags, unit operations in order, branch and
+   vector must be equal. Every operation word, random and chosen extension words, both modes, both stacks, random stalls. Live instead of
+   a golden file: nothing to keep up to date. `tb/tb_decode.sv`: the new decoder's registered attributes, all words, `X080` 0 and 1.
+2. The list above. 3. Planted faults. 4. `syn/gate_t014.sh`. 5. Documents: `ap68080_useq.sv` does not exist.
+
 
 ## Progress
 
