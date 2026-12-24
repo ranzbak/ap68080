@@ -20,14 +20,13 @@ bool is_inf(const FpReg &v) { return exp_of(v) == 0x7FFF && !(v.m << 1); }
 bool is_zero(const FpReg &v) { return exp_of(v) != 0x7FFF && !v.m; }
 int tag_of(const FpReg &v) { return is_nan(v) ? NAN_ : is_inf(v) ? INF : is_zero(v) ? ZERO : v.m & TOP ? NORM : DENORM; }
 FpReg make(bool s, int e, u64 m) { return {u16(s << 15 | (e & 0x7FFF)), m}; }
-const FpReg nan_default{};
 }
 
 // An intermediate result: sign, exponent, a normalised 128-bit mantissa and what was lost below it
 struct Ref::FpOp { bool s; int e; u128 m; bool st; };
 
 void Ref::fp_reset() {
-	std::fill_n(fp, 8, FpReg{});
+	std::fill_n(fp, 8, fp_nan());
 	fpcr = fpsr = fpiar = 0;
 	ff = {};
 	fp_used = false;
@@ -84,7 +83,7 @@ FpReg Ref::fp_round(FpOp &x, int bits, int emin, int emax, u32 &exc) {
 		if (rm == 0 || (rm == 2 && x.s) || (rm == 3 && !x.s)) return make(x.s, 0x7FFF, 0);
 		return make(x.s, emax, u64((~(u128)0 << (128 - bits)) >> 64));
 	}
-	return make(x.s, e, u64(m >> 64));
+	return make(x.s, m ? e : 0, u64(m >> 64));      // (all bits lost: a true zero)
 }
 FpReg Ref::fp_round_to(FpOp &x, int prec, u32 &exc) {
 	if (prec == SNG) return fp_round(x, 24, 0x3F81, 0x407E, exc);
@@ -142,6 +141,7 @@ FpReg Ref::fp_convert(int fmt, const u32 *w, int &tag) {
 // The frame FSAVE gives (UM figure 9-11, 9-12, table 9-16); the words of the BUSY frame, UNIMP is its end from $34
 void Ref::fp_frame(int type, u16 cmd, const FpReg &src, int stag, const FpReg &dst, int dtag, u32 e, u16 plow) {
 	ff = {};
+	if ((cmd & 0xE07F) == 0x0004 || (cmd & 0xE07F) == 0x4004) cmd |= 1;      // FSQRT (UM 9.8, CMDREG1B)
 	ff.type = type;
 	ff.w[10] = ipc;
 	ff.w[13] = u32((cmd & 0x3C3) | (cmd & 0x38) >> 1 | (cmd & 4) << 3) << 16;
@@ -155,7 +155,7 @@ void Ref::fp_frame(int type, u16 cmd, const FpReg &src, int stag, const FpReg &d
 	ff.w[22] = u32(src.se) << 16;
 	ff.w[23] = src.m >> 32;
 	ff.w[24] = u32(src.m);
-	if (stag == PACKED) { ff.w[21] = u32(src.se) << 16 | plow; ff.w[22] = 0; }     // the first word is in FPTEMP (t_fpu 658)
+	if ((ff.packed = stag == PACKED)) { ff.w[21] = u32(src.se) << 16 | plow; ff.w[22] = 0; }     // the first word is in FPTEMP (t_fpu 658)
 }
 namespace { constexpr u32 E1 = 1 << 26, E3 = 1 << 25, TB = 1 << 20; }
 
@@ -231,7 +231,7 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 	}
 	case 0x04: {
 		if (is_zero(src)) { res = make(ss, 0, 0); break; }
-		if (ss) { exc |= OPERR; res = nan_default; break; }
+		if (ss) { exc |= OPERR; res = fp_nan(); break; }
 		if (is_inf(src)) { res = src; break; }
 		FpOp a = fp_unpack(src);
 		int e = a.e - 16383;
@@ -253,7 +253,7 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 		if (is_inf(src) || is_inf(dst)) {
 			if (is_inf(src) && is_inf(dst) && ss != sd) {
 				if (k == 0x38) res = make(sd, 0, 0);
-				else { exc |= OPERR; res = nan_default; }
+				else { exc |= OPERR; res = fp_nan(); }
 			} else if (is_inf(dst)) res = dst;
 			else res = make(ss, 0x7FFF, src.m);
 			if (k == 0x38) { if (is_inf(dst) && is_inf(src) && ss == sd) res = make(sd, 1, TOP); res.m |= is_inf(res) ? 0 : 0; }
@@ -285,7 +285,7 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 	case 0x23: case 0x27: {
 		bool s = ss != sd;
 		if (is_inf(src) || is_inf(dst)) {
-			if (is_zero(src) || is_zero(dst)) { exc |= OPERR; res = nan_default; }
+			if (is_zero(src) || is_zero(dst)) { exc |= OPERR; res = fp_nan(); }
 			else res = make(s, 0x7FFF, is_inf(dst) ? dst.m : src.m);
 			break;
 		}
@@ -302,13 +302,13 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 	case 0x20: case 0x24: {
 		bool s = ss != sd;
 		if (is_inf(dst)) {
-			if (is_inf(src)) { exc |= OPERR; res = nan_default; }
+			if (is_inf(src)) { exc |= OPERR; res = fp_nan(); }
 			else res = make(s, 0x7FFF, dst.m);
 			break;
 		}
 		if (is_inf(src)) { res = make(s, 0, 0); break; }
 		if (is_zero(src)) {
-			if (is_zero(dst)) { exc |= OPERR; res = nan_default; }
+			if (is_zero(dst)) { exc |= OPERR; res = fp_nan(); }
 			else { exc |= DZ; res = make(s, 0x7FFF, 0); }
 			break;
 		}
@@ -443,11 +443,12 @@ void Ref::fp_command() {
 			else for (int i = 0; i < n / 4; i++) w[i] = rd(addr + 4 * i, 4);
 		}
 		src = fp_convert(fmt, w, stag);
-	} else src = {0, 0};
+	} else { src = {0, 0}; stag = ZERO; }
 	fpiar = ipc;
 	if (soft) {
 		fp_frame(0x30, x, src, stag, dst, tag_of(dst), stag == PACKED ? E1 : 0, u16(w[0]));
 		fp_pend = 0;
+		if (!constant) fpsr &= ~0xFF00u;                        // t_fpu 158
 		throw Trap{11, 2, pc, addr};
 	}
 	bool two = dyadic_op(kind_of(opm));
@@ -514,7 +515,7 @@ void Ref::fp_store(u16 x) {
 		else for (int i = 0; i < n / 4; i++) wr(addr + 4 * i, 4, w[i]);
 	}
 	if (int vec = fp_enabled(exc)) {
-		fp_frame(0x30, x, v, tag, mid, tag, E1 | TB);
+		fp_frame(0x30, x, exc & SNAN ? FpReg{v.se, v.m | QUIET} : v, tag, mid, tag, E1 | TB);       // table 9-16
 		if (exc & SNAN) { ff.w[15] |= 7 << 23; ff.w[17] |= 1 << 20; }
 		throw Trap{vec, 3, pc, addr};
 	}
@@ -655,7 +656,12 @@ void Ref::fsave() {
 	int n = !fp_used || !ff.type ? 4 : ff.type + 4;
 	u32 a = ea(n, 0x1F4).a;
 	u32 id = !fp_used ? 0 : 0x41000000u | u32(ff.type) << 16;
-	for (int i = n / 4 - 1; i > 0; i--) wr(a + 4 * i, 4, ff.w[(ff.type == 0x30 ? 12 : 0) + i]);
+	for (int i = n / 4 - 1; i > 0; i--) {
+		int k = (ff.type == 0x30 ? 12 : 0) + i;
+		wr(a + 4 * i, 4, ff.w[k]);
+		// STAG, FPTEMP but its last word, and ETEMP's exponent are undefined for a packed operand (UM 9.8)
+		if (ff.packed && (k == 15 || k == 19 || k == 20 || k == 22)) st.stores.back().undefined = true;
+	}
 	wr(a, 4, id);
 	ff = {};
 	fp_pend = 0;

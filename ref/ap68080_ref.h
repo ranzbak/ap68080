@@ -169,7 +169,7 @@ private:
 
 	// FPU (ref_fpu.cpp)
 	struct FpOp;
-	struct FpFrame { int type = 0; u32 w[25] = {}; };     // 0 none, $30 or $60; the words of the BUSY frame
+	struct FpFrame { int type = 0; u32 w[25] = {}; bool packed = false; };   // 0 none, $30 or $60; the words of the BUSY frame
 	FpFrame ff;
 	bool   fp_used = false; // FSAVE gives IDLE, not NULL
 	int    fp_pend = 0;     // the vector the next FPU instruction takes
@@ -181,6 +181,7 @@ private:
 	static FpOp fp_unpack(const FpReg &v);
 	FpReg  fp_round(FpOp &, int bits, int emin, int emax, u32 &exc);
 	FpReg  fp_round_to(FpOp &, int prec, u32 &exc);
+	FpReg  fp_nan() const { return {0x7FFF, ~u64(0) << (64 - cfg.fp_bits)}; }     // the default NaN
 	FpReg  fp_to_reg(FpReg v, bool nearest) const;        // an extended operand to the register's precision
 	static FpReg fp_convert(int fmt, const u32 *w, int &tag);
 	void   fp_status(u32 exc);

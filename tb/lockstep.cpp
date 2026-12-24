@@ -307,9 +307,8 @@ int main(int argc, char **argv) {
 //------------------------------------------------------------------------------------------ the core: tb/lock_tap.sv
 static Lock *lock;
 extern "C" {
-void lock_init(const char *image, const char *corrupt, int corrupt_at, int sr_mask) {
-	Config c;
-	c.x080 = true;
+void lock_init(const char *image, const char *corrupt, int corrupt_at, int sr_mask, svBit x080, svBit fint_hw) {
+	Config c{.fp_bits = 53, .fint_hw = bool(fint_hw), .x080 = bool(x080)};
 	lock = new Lock(c, u16(sr_mask));
 	lock->corrupt = corrupt;
 	lock->corrupt_at = corrupt_at;
