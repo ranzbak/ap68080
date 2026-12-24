@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# from the repository's root: make -f ref/Makefile
+CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra
+HDR = ref/ap68080_ref.h ref/ref_bench.h
+OBJ = build/ref/ap68080_ref.o build/ref/ref_fpu.o
+all: build/ref/ref_main build/ref/ref_cputest
+build/ref/ref_%: build/ref/ref_%.o $(OBJ)
+	$(CXX) -o $@ $^
+build/ref/%.o: ref/%.cpp $(HDR)
+	@mkdir -p build/ref
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+.PRECIOUS: build/ref/%.o

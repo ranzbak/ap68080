@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Reference model of the AP68080: the 68040 part of doc/ISA.md, one instruction per step() (doc/VERIFICATION.md
+// section 3).  Written from the manuals and the directed programs, not from the RTL: keep it that way.
+//
+// One step() is one of: an instruction with the exception processing it causes; the processing of a pending trace;
+// the processing of an interrupt.  The 68080 part is task T033: it hooks in where Ref::illegal() is called.
+#pragma once
+#include <cstdint>
+#include <vector>
+
+namespace ap68080 {
+using u8 = uint8_t;
+using u16 = uint16_t;
+using u32 = uint32_t;
+using u64 = uint64_t;
+
+// Memory as the processor's bus sees it.  An access lies inside one aligned long word; size 1, 2 or 4 bytes, the data
+// right-aligned.  The answer is false for a bus error.
+struct Bus {
+	virtual ~Bus() = default;
+	virtual bool read(u32 a, int size, int fc, u32 &d) = 0;
+	virtual bool write(u32 a, int size, int fc, u32 d) = 0;
+	virtual void reset_out() {}                            // the RESET instruction
+};
+
+struct Config {
+	int  fp_bits = 53;      // mantissa bits of the FPU: 53 (the core, decision D6) or 64 (a 68040, the imported programs)
+	bool fint_hw = true;    // FINT and FINTRZ in hardware (doc/ISA.md section 5)
+};
+
+struct FpReg {
+	u16 se = 0x7FFF;        // sign and exponent
+	u64 m  = ~u64(0);
+	bool operator==(const FpReg &) const = default;
+};
+
+struct Step {
+	struct Store {
+		u32  addr;
+		int  size;
+		u32  data;
+		bool undefined;     // the value is not defined by the 68040 (parts of the access error frame)
+		bool optional;      // the processor may leave this write out (CAS that compares unequal)
+	};
+	struct FpWrite { int reg; FpReg val; };
+	u32  pc  = 0;           // of the instruction; for a trace or an interrupt the stacked one
+	u16  opw = 0;
+	int  vec = -1;          // the last exception processed in this step
+	bool insn = false;      // an instruction was started (not: a trace, an interrupt, stopped, halted)
+	std::vector<Store>   stores;
+	std::vector<FpWrite> fps;
+};
+
+class Ref {
+public:
+	Ref(Bus &b, Config c = {}) : bus(b), cfg(c) {}
+	void reset();
+	const Step &step();
+
+	// Alone: the level on the IPL pins; the model takes the interrupt by the rules of MC68040UM 8.2.9.
+	void set_ipl(int level);
+	// Lock-step: the next step processes an interrupt of this level.  false: it may not be taken here.
+	bool inject_irq(int level);
+	// The next access that touches this byte ends in a bus error (once).
+	void inject_berr(u32 addr) { berr_v = true; berr_a = addr; }
+	// Another master wrote here: the instruction cache drops the line.
+	void snoop(u32 addr);
+
+	// The programmer's model.  r[15] is the active stack pointer; sp_of() finds the others.
+	u32   r[16] = {};
+	u32   pc = 0;
+	u16   sr = 0x2700;
+	u32   vbr = 0, cacr = 0, sfc = 0, dfc = 0, tt[4] = {};     // tt: ITT0 ITT1 DTT0 DTT1
+	FpReg fp[8];
+	u32   fpcr = 0, fpsr = 0, fpiar = 0;
+	bool  stopped = false, halted = false;
+	u32   usp() const { return sr & S ? sp[0] : r[15]; }
+	u32   isp() const { return (sr & (S | M)) == S ? r[15] : sp[1]; }
+	u32   msp() const { return (sr & (S | M)) == (S | M) ? r[15] : sp[2]; }
+	void  set_sp(int which, u32 v) { (which == bank(sr) ? r[15] : sp[which]) = v; }     // 0 USP, 1 ISP, 2 MSP
+	void  set_sr(u16 v);
+
+	static constexpr u16 T1 = 0x8000, T0 = 0x4000, S = 0x2000, M = 0x1000;
+
+private:
+	friend struct RefTest;
+	static constexpr int C = 1, V = 2, Z = 4, N = 8, X = 16;
+
+	Bus   &bus;
+	Config cfg;
+	Step   st;
+	u32    sp[3] = {};      // USP, ISP, MSP while not active
+	u32    ipc = 0;         // the instruction being executed
+	u16    op = 0;
+	bool   flow = false;    // it is a change of flow for T0
+	bool   trace_pend = false;
+	u32    trace_addr = 0;
+	int    new_vec = -1;    // the last step ended in this exception's handler (0: reset)
+	bool   cm_v = false, cm_now = false;    // RTE left a MOVEM to continue (the next instruction, this one): its
+	u32    cm_ea = 0;                       // effective address
+	int    ipl = 0, irq_force = 0;
+	bool   nmi = false;
+	int    mask_before = 7; // the interrupt mask at the boundary before
+	bool   berr_v = false;
+	u32    berr_a = 0;
+
+	// exceptions, thrown
+	struct Trap  { int vec, fmt; u32 pc, addr; };
+	struct Fault { u32 fa; u16 ssw; bool push; u8 line[16]; bool cm; u32 ea; };
+	struct Halt  {};
+	[[noreturn]] void illegal() { throw Trap{4, 0, ipc, 0}; }
+	[[noreturn]] void fline()   { throw Trap{11, 0, ipc, 0}; }
+	void super() { if (!(sr & S)) throw Trap{8, 0, ipc, 0}; }
+	static int bank(u16 s) { return !(s & S) ? 0 : s & M ? 2 : 1; }
+	void raise(int vec, int fmt, u32 fpc, u32 addr, const Fault *f = nullptr);
+	void interrupt(int level);
+	void jump(u32 target, u32 frame_pc);
+	bool irq_ok(int level) const;
+
+	// memory: caches and transparent translation
+	struct Line { u32 tag = 0; bool v = false, d = false; u8 b[16]; };
+	struct Cache { Line l[64][4]; int next = 0; Line *find(u32 a); } dc, ic;
+	struct Acc { u32 a; int n; int fc; bool rd, lock, noalloc; int tt; };       // one operand access
+	[[noreturn]] void fault(const Acc &, bool atc);
+	bool  brd(u32 a, int n, int fc, u32 &d);
+	bool  bwr(u32 a, int n, int fc, u32 d);
+	int   mode_of(const Acc &, bool code);
+	void  push(Line &, int fc);
+	void  rd_part(const Acc &, int mode, u32 a, int n, u8 *out);
+	void  wr_part(const Acc &, int mode, u32 a, int n, const u8 *in);
+	u32   load(const Acc &);
+	void  store(const Acc &, u32 d);
+	int   dfcode() const { return sr & S ? 5 : 1; }
+	u32   rd(u32 a, int n) { return load({a, n, dfcode(), true, false, false, 0}); }
+	void  wr(u32 a, int n, u32 d) { store({a, n, dfcode(), false, false, false, 0}, d); }
+	void  move16(u32 from, u32 to);
+	void  cache_op();
+	u16   ifetch(u32 a);
+	u16   fetch() { u16 w = ifetch(pc); pc += 2; return w; }
+	u32   fetch32() { u32 h = fetch(); return h << 16 | fetch(); }
+	void  pushl(u32 d) { r[15] -= 4; wr(r[15], 4, d); }
+	u32   popl() { u32 v = rd(r[15], 4); r[15] += 4; return v; }
+
+	// effective addresses
+	struct Ea { enum Kind { Reg, Mem, Imm } k; int reg; u32 a; u32 imm; };
+	Ea    ea(int size, int modes);                   // the operation word's bits 5..0; modes: which are legal
+	Ea    ea(int mode, int reg, int size, int modes);
+	u32   index(u32 base);
+	u32   get(const Ea &, int size, bool lock = false);
+	void  put(const Ea &, int size, u32 v, bool lock = false);
+	void  set_d(int n, int size, u32 v);
+
+	// integer instructions
+	void  exec();
+	void  op0(), op_move(), op4(), op5(), op_bcc(), op8(), op9d(), opb(), opc(), ope(), opf();
+	void  bitfield(), movem(bool load), movep(), moves(), movec(bool to), cas(), cas2(), chk2(), mul_div_l(), rte(), bitop(int kind, u32 bit, bool imm);
+	void  div_w(bool sgn);
+	bool  cond(int c) const;
+	void  flags(int mask, int v) { sr = (sr & ~mask) | (v & mask); }
+	void  nz(u32 v, int size);                       // N, Z; V = C = 0
+	u32   add(u32 a, u32 b, int size, bool ext);
+	u32   sub(u32 d, u32 s, int size, bool ext, bool cmp);
+	u32   bcd_add(u32 a, u32 b), bcd_sub(u32 d, u32 s);
+	u32   shift(int type, bool left, u32 v, int n, int size);
+	void  creg_write(int c, u32 v);
+	u32   creg_read(int c);
+
+	// FPU (ref_fpu.cpp)
+	struct FpOp;
+	struct FpFrame { int type = 0; u32 w[25] = {}; };     // 0 none, $30 or $60; the words of the BUSY frame
+	FpFrame ff;
+	bool   fp_used = false; // FSAVE gives IDLE, not NULL
+	int    fp_pend = 0;     // the vector the next FPU instruction takes
+	void   fp_reset();
+	void   fp_general(), fp_command(), fp_cond_insn(), fsave(), frestore(), fp_pending();
+	void   fp_store(u16 cmd), fp_ctrl(u16 cmd), fp_movem(u16 cmd);
+	void   fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw);
+	bool   fp_cond(int predicate);
+	static FpOp fp_unpack(const FpReg &v);
+	FpReg  fp_round(FpOp &, int bits, int emin, int emax, u32 &exc);
+	FpReg  fp_round_to(FpOp &, int prec, u32 &exc);
+	FpReg  fp_to_reg(FpReg v, bool nearest) const;        // an extended operand to the register's precision
+	static FpReg fp_convert(int fmt, const u32 *w, int &tag);
+	void   fp_status(u32 exc);
+	int    fp_enabled(u32 exc) const;                     // the vector of the first enabled one, 0
+	void   fp_frame(int type, u16 cmd, const FpReg &src, int stag, const FpReg &dst, int dtag, u32 e, u16 packed_low = 0);
+	void   fp_write(int n, const FpReg &v) { fp[n] = v; st.fps.push_back({n, v}); }
+	[[noreturn]] void fp_datatype(u16 cmd, const FpReg &src, int stag, const FpReg &dst, int dtag, u32 e, u32 addr, u16 packed_low = 0);
+	bool   fp_unimplemented(int opm) const;
+	bool   fp_hardware(int opm) const;
+};
+}  // namespace ap68080
