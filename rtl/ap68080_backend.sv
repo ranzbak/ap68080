@@ -44,7 +44,9 @@ module ap68080_backend
 );
 	logic                        kill, kredir, commit, go, part_next, solo;
 	logic [PIPES-1:0]            ag_v, ex_v, ex_mis;
-	ex_t  [PIPES-1:0]            ag_x, ex_x;
+	ex_t  [PIPES-1:0]            ag_x;
+	logic [PIPES-1:0]            ex_d_v;
+	logic [PIPES-1:0][4:0]       ex_d_reg;
 	logic                        d1_v;
 	ag_t                         d1;
 	logic [1:0][4:0]             ra_ag;
@@ -90,12 +92,12 @@ module ap68080_backend
 		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err));
 	ap68080_exec #(.PIPES(PIPES)) exec (.clk, .rst, .kill, .ag_v, .ag_x, .d1, .ra(ra_ex), .rd(rd_ex),
 		.ld_q, .ld_ex, .ld_wb, .st_ex_slot(ex_slot), .st_wb_slot(wb_slot), .ex_ea,
-		.ex_v, .ex_x, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt, .wb_res, .ccr, .ccr_load, .ccr_arch
+		.ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt, .wb_res, .ccr, .ccr_load, .ccr_arch
 `ifndef SYNTHESIS
 		, .ccr_s0
 `endif
 		);
-	ap68080_commit #(.PIPES(PIPES)) wb (.clk, .rst, .ex_v, .ex_x, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt,
+	ap68080_commit #(.PIPES(PIPES)) wb (.clk, .rst, .ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt,
 		.ex_slow, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .target, .commit, .st_push, .ccr_load, .ccr_arch,
 		.rf_we, .rf_wa, .rf_wd
 `ifndef SYNTHESIS

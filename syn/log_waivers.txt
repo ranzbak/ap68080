@@ -3,3 +3,23 @@
 Synth 8-7129\] .* in module ap(68)?040_
 Synth 8-3332\] .* from module ap(68)?040_
 Synth 8-6014\] .*/rtl/(fpu/)?ap(68)?040_
+
+# T011, by field: a new name still fails.
+# Used before the declaration, at module level, where Vivado connects them (trap V1 is the same inside a generate block):
+# the image qs1 has the same messages, no 8-3848, and runs on the board. Declare them first when the file is next changed.
+Synth 8-11241\] undeclared symbol '(bw_we|bw_wa|bw_wd|push)'.*/ap68040_decode\.sv:
+Synth 8-11241\] undeclared symbol 'ex_latch'.*/ap68040_backend\.sv:
+Synth 8-11241\] undeclared symbol 'n_(class|fmt|opm)'.*/ap68040_fpif\.sv:
+# ag_t goes whole to the cache and to EX; each uses its part.
+Synth 8-7129\] Port d1\[(upd_v|upd_reg|upd_val)\].* in module ap68080_dcache
+Synth 8-7129\] Port d1\[(ie|size|rd|wr|sxw|nofw|slot|part|hold)\].* in module ap68080_exec
+# Which slot owns the memory access: only with two pipes.
+Synth 8-7129\] Port (ex_slot in module ap68080_commit|st_(ex|wb)_slot in module ap68080_exec)
+# Fields of uop_t for tasks to come: exceptions and serialising (T017), microcode (T016), two pipes and fusing (T060, T061), 64 bits (T032).
+Synth 8-7129\] Port in_uop\[[0-9]+\]\[(rb_hi|fuse_kind|slot)\].* in module ap68080_agen
+Synth 8-7129\] Port in_uop\[[0-9]+\]\[u\]\[(ras|first|last|ag|dmv|dma|upd2_v|upd2_reg|upd2_amt|mfc|mlock|mlocke|mwi|mprog|bst|exc|exr|ser|t0cof|dyn|dynk)\].* in module ap68080_agen
+# Struct fields a stage hands on to nobody, or computes itself in the next stage (ag: the sums; ag_x d_reg: equal to pr).
+Synth 8-6014\] .* ag_reg\[(ea|ie|upd_reg|upd_val)\] .*/ap68080_agen\.sv
+Synth 8-6014\] .* ag_x_reg\[[0-9]+\]\[d_reg\] .*/ap68080_agen\.sv
+Synth 8-6014\] .* m[23ew]_reg\[(nofw|sxw|part|wr)\] .*/ap68080_dcache\.sv
+Synth 8-6014\] .* m2_reg\[a\]\[cach\] .*/ap68080_dcache\.sv

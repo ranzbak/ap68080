@@ -25,7 +25,8 @@ module ap68080_exec
 	input  wire logic [31:0]                   ex_ea,
 	// EX
 	output logic      [PIPES-1:0]              ex_v,
-	output ex_t       [PIPES-1:0]              ex_x,
+	output logic      [PIPES-1:0]              ex_d_v,
+	output logic      [PIPES-1:0][4:0]         ex_d_reg,
 	output logic                               ex_upd_v,
 	output logic      [4:0]                    ex_upd_reg,
 	output logic      [31:0]                   ex_upd_val,
@@ -42,7 +43,7 @@ module ap68080_exec
 `endif
 );
 	logic [PIPES-1:0] v1, v2, v3;
-	ex_t  [PIPES-1:0] x1, x2, x3;
+	ex_t  [PIPES-1:0] x1, x2, x3, ex_x;
 	logic [PIPES-1:0] em2, em3, ex_em;           // jump to the effective address, and it is not the predicted one
 	typedef struct packed { logic v; logic [4:0] r; logic [31:0] d; } upd_t;
 	upd_t u2, u3, ue;
@@ -62,6 +63,7 @@ module ap68080_exec
 		u2 <= '{v: d1.upd_v, r: d1.upd_reg, d: d1.upd_val};
 		u3 <= u2; ue.r <= u3.r; ue.d <= u3.d;
 	end
+	always_comb for (int p = 0; p < PIPES; p++) begin ex_d_v[p] = ex_x[p].d_v; ex_d_reg[p] = ex_x[p].d_reg; end
 	assign {ex_upd_v, ex_upd_reg, ex_upd_val} = ue;
 
 	//----------------------------------------------------------------------

@@ -28,8 +28,15 @@ module ap68080_rf #(
 			end
 		end
 	endgenerate
-	always_ff @(posedge clk)
-		for (int w = 0; w < NW; w++) if (we[w]) last[wa[w]] <= LW'(w);
+	generate
+		if (NW > 1) begin : g_last
+			always_ff @(posedge clk)
+				for (int w = 0; w < NW; w++) if (we[w]) last[wa[w]] <= LW'(w);
+		end
+		else begin : g_one
+			assign last = '0;
+		end
+	endgenerate
 	always_comb
 		for (int r = 0; r < NR; r++) begin
 			rd[r] = q[r][last[ra[r]]];

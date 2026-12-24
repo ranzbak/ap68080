@@ -19,7 +19,6 @@ lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'DW'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'im'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'in_uop'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'e4'*"
-lint_off -rule UNUSEDSIGNAL -file "*/ap68080_commit.sv" -match "*'ex_x'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_dcache.sv"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_exec.sv" -match "*'d1'*"
 // The list of the core's parameters: a unit alone does not use all of them.

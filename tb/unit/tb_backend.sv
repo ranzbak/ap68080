@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // The back end against tb/unit/backend_model.py: +seeds=<n> programs from +first=<n> (0: the directed one).
 // Checked: every commit (register, value, address update, flags, store address and data, PC), every redirect, the clocks
-// the directed program asks for, memory at the end, bytes read from the noncachable region (a read too many is a
+// the directed program asks for, memory at the end, how often each noncachable byte was read (once too often is a
 // device read twice or on a wrong path), instruction lines filled beside it all.
 `default_nettype none
 module tb_backend
@@ -24,7 +24,7 @@ module tb_backend
 	exp_t [1:0] ge [NG];
 	int ng, nright;
 	logic [31:0] emem [1 << (AW - 2)];
-	int unc_exp;
+	int nc_exp [1 << (AW - 1)], nc_got [1 << (AW - 1)];      // reads per byte of the noncachable region
 
 	function automatic logic [31:0] init_long(input int i);
 		logic [31:0] a;
@@ -41,10 +41,11 @@ module tb_backend
 		if (r != 0) begin $display("FAIL backend: the model failed on seed %0d", seed); $finish; end
 		f = $fopen(name, "r");
 		ng = 0; nright = 0;
+		for (int i = 0; i < (1 << (AW - 1)); i++) begin nc_exp[i] = 0; nc_got[i] = 0; end
 		for (int i = 0; i < (1 << (AW - 2)); i++) begin emem[i] = init_long(i); mp.mem[i] = init_long(i); end
 		while ($fscanf(f, "%s", s) == 1) begin
 			if (s == "M") begin void'($fscanf(f, "%h %h", v[0], v[1])); emem[v[0][AW-1:2]] = v[1]; end
-			else if (s == "U") void'($fscanf(f, "%h", unc_exp));
+			else if (s == "N") begin void'($fscanf(f, "%h %h", v[0], v[1])); nc_exp[v[0][AW-2:0]] = int'(v[1]); end
 			else begin
 				for (int i = 0; i < 6; i++) void'($fscanf(f, "%h", v[i]));
 				hd[ng] = '{wrong: v[0][0], n: v[1][1:0], nc: v[2][1:0], red: v[3][0], tgt: v[4], dt: v[5][7:0]};
@@ -100,7 +101,7 @@ module tb_backend
 	int gi, gap;                       // group offered; chance of an idle clock in 16
 	logic idle, wait_red;              // the last right group mispredicts: only its wrong path is offered now
 	int   errors = 0;
-	int   now = 0, last_c, ci, redirs, unc, fills, ucount, slowc, clocks;
+	int   now = 0, last_c, ci, redirs, fills, ucount, slowc, clocks;
 	bit   verbose, more;
 	logic running = 1'b0;
 	string path;
@@ -176,7 +177,8 @@ module tb_backend
 				fail("no commit for 3000 clocks"); $display("FAIL backend: stuck"); $finish;
 			end
 			if (ev && ev_err) fail($sformatf("access outside the memory at %08x", ev_addr));
-			if (ev && ev_rd && !mem_instr && ev_addr[AW-1]) unc <= unc + $countones(ev_be);
+			if (ev && ev_rd && !mem_instr && ev_addr[AW-1]) 
+				for (int b = 0; b < 4; b++) if (ev_be[3-b]) nc_got[{ev_addr[AW-2:2], 2'(b)}] = nc_got[{ev_addr[AW-2:2], 2'(b)}] + 1;
 			if (mem_req && !mem_instr && mem_cach != !mem_addr[AW-1]) fail("mem_cach");
 			if (mem_req && mem_line && mem_addr[AW-1] && !mem_instr) fail("a line read from the noncachable region");
 		end
@@ -226,7 +228,7 @@ module tb_backend
 			load_program(cur);
 			mp.wait_rand = cur[0]; mp.noburst = cur % 4 == 2; mp.wait_n = cur % 8 == 4 ? 6 : 0; mp.slowack = cur % 3 == 1 ? 9 : 0;
 			gap = cur % 5 == 3 ? 5 : 0;
-			gi = 0; ci = 0; redirs = 0; unc = 0; wait_red = 1'b0; idle = 1'b0; last_c = now;
+			gi = 0; ci = 0; redirs = 0; wait_red = 1'b0; idle = 1'b0; last_c = now;
 			repeat (20) @(posedge clk);
 			#1 rst = 1'b0; running = 1'b1;
 			while (ci < ng && errors == 0) begin
@@ -239,8 +241,8 @@ module tb_backend
 				$display("FAIL backend: seed %0d memory at %05x is %08x, not %08x", cur, i * 4, mp.mem[i], emem[i]);
 				errors = errors + 1;
 			end
-			if (unc != unc_exp) begin
-				$display("FAIL backend: seed %0d read %0d noncachable bytes, not %0d", cur, unc, unc_exp);
+			for (int i = 0; i < (1 << (AW - 1)); i++) if (nc_got[i] != nc_exp[i] && errors < 10) begin
+				$display("FAIL backend: seed %0d noncachable byte %05x read %0d times, not %0d", cur, i + (1 << (AW - 1)), nc_got[i], nc_exp[i]);
 				errors = errors + 1;
 			end
 			errors = errors + mp.bad;

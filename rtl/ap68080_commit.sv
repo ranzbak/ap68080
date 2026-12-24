@@ -5,14 +5,14 @@
 // has not committed and is issued again.  Exceptions, interrupts and control registers: T017.
 `default_nettype none
 module ap68080_commit
-	import ap68080_pkg::ex_t;
 #(
 	parameter int PIPES = ap68080_pkg::PIPES
 )(
 	input  wire logic                          clk, rst,
 	// EX
 	input  wire logic      [PIPES-1:0]         ex_v,
-	input  wire ex_t       [PIPES-1:0]         ex_x,
+	input  wire logic      [PIPES-1:0]         ex_d_v,
+	input  wire logic      [PIPES-1:0][4:0]    ex_d_reg,
 	input  wire logic                          ex_upd_v,
 	input  wire logic [4:0]                    ex_upd_reg,
 	input  wire logic [31:0]                   ex_upd_val,
@@ -58,8 +58,8 @@ module ap68080_commit
 		target <= mis0 ? ex_tgt[0] : ex_tgt[PIPES-1];
 		for (int p = 0; p < PIPES; p++) begin
 			v[p]     <= !rst && !kill && ex_v[p] && !replay && !(p > 0 && mis0);
-			d_v[p]   <= ex_x[p].d_v;
-			d_reg[p] <= ex_x[p].d_reg;
+			d_v[p]   <= ex_d_v[p];
+			d_reg[p] <= ex_d_reg[p];
 		end
 		// the access belongs to ex_slot
 		st    <= !rst && !kill && ex_v[0] && !ex_slow && ex_st    && !(PIPES > 1 && ex_slot && mis0);

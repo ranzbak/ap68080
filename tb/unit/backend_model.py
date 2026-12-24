@@ -8,7 +8,7 @@ memory); it shares nothing with the RTL but the field meanings of uop_t (rtl/ap6
                                                           dt: its commit comes dt clocks after the one before (0: any)
   then per slot the fields of FIELDS and EXPECT
   M <addr> <long>    memory at the end, where it changed
-  U <bytes>          read from the noncachable region
+  N <addr> <n>       a byte of the noncachable region that is read n times; no other byte of it is read
 """
 import random
 import sys
@@ -39,7 +39,7 @@ class Cpu:
         self.r = [0] * 32
         self.ccr = 0
         self.mem = {}
-        self.nc_bytes = 0
+        self.nc = {}                                        # reads per noncachable byte
 
     def rb(self, a):
         if a not in self.mem:
@@ -116,7 +116,8 @@ class Cpu:
         if u['mem'] & 1:
             assert ea + n <= TOP
             ld = self.load(ea, n)
-            self.nc_bytes += n if ea >= NC else 0
+            for i in range(max(ea, NC), ea + n):            # an access may begin in the cachable region
+                self.nc[i] = self.nc.get(i, 0) + 1
         def operand(src, reg, imm, own):
             return {REG: upd if own else self.r[reg], IMM: imm, MEM: ld, ZERO: 0}[src]
         a = operand(u['a_src'], u['a_reg'], u['imm'], u['a_upd'])
@@ -458,6 +459,10 @@ class Gen:
                     ld(D0, base + off, sz); st(D1, base + off, sz); ld(D2, base + off, sz); ld(D2, base - 4); ld(D2, base)
                     g([P(op='ADD', sz=sz, msz=sz, ccr_we=31, a_src=IMM, imm=0x01020304, b_src=MEM, mem=3, disp=base + off)]); add(D2, D0)
                     ld(D2, base + off, sz)
+        # from the cachable into the noncachable region: every noncachable byte is read once
+        for off in (-3, -2, -1):
+            ld(D0, NC + off); st(D1, NC + off); ld(D2, NC + off)
+            g([P(op='ADD', ccr_we=31, a_src=IMM, imm=0x01020304, b_src=MEM, mem=3, disp=NC + off)]); ld(D2, NC + off)
         for k in range(16): st(D2, L + 4 * k)
         for k in range(16): ld(D0, L + 4 * k)
         for k in range(4): st(D2, NC + k, 0); ld(D0, NC + k, 0); ld(D1, NC, 2)
@@ -472,7 +477,7 @@ def main():
     else:
         g.random_program(1500)
     longs = {a & ~3 for a in g.c.mem}
-    g.out += ['M %x %x' % (a, g.c.load(a, 4)) for a in sorted(longs)] + ['U %x' % g.c.nc_bytes]
+    g.out += ['M %x %x' % (a, g.c.load(a, 4)) for a in sorted(longs)] + ['N %x %x' % x for x in sorted(g.c.nc.items())]
     with open(path, 'w') as f:
         f.write('\n'.join(g.out) + '\n')
 
