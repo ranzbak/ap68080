@@ -79,7 +79,7 @@ the window. `inv_v`, `inv_all`, `inv_addr` ask for an invalidation (CINV, CPUSH)
 
 ## 3. Commit port (bench only)
 
-`cmt[1:0]`, one `commit_t` (`ap68080_pkg.sv`) per slot: `valid`, `pc`, `opw`, `fused`, `reg_we`, `rnum`, `val[63:0]`, `sr`,
+`cmt[1:0]`, one `commit_t` (`ap68080_pkg.sv`) per slot: `valid`, `pc`, `opw`, `fused`, `last`, `reg_we`, `rnum`, `val[63:0]`, `sr`,
 `store` with `st_addr`, `st_size` and `st_data`, `exc` with `vec`, and `upd_we`, `upd_reg`, `upd_val`: a uop with (An)+ or
 -(An) changes a second register. Register numbers have 6 bits; bit 5 is the wide file. `val` is the whole register.
 The reference model compares against exactly these (`VERIFICATION.md` section 3). The port is under
@@ -92,7 +92,7 @@ connects it in the tap:
 |---|---|---|
 | `sr` | the SR after this uop; only the instruction's last commit counts | CCR only (T012); all 16 bits: T017, then `SR_MASK = 16'hFFFF` |
 | `exc`, `vec` | an exception was processed in this instruction: its commits are the instruction's own, then those of the exception routine, all with the instruction's `pc` and one `last`. An interrupt: one instruction of its own, `pc` = the stacked PC, `vec` 25 to 31. A trace: the same with `vec` 9. A double bus fault: `vec` 2, then the core halts | not driven: T017 |
-| `last` | this commit ends its instruction | proposed: `u.last` of the uop; without it an instruction that jumps to itself is guessed |
+| `last` | this commit ends its instruction | `u.last` of the uop (T012) |
 | `fpw_v`, `fpw_reg`, `fpw_val[79:0]` | an FP register write (extended format, the low 11 mantissa bits 0) in the commits of its instruction | proposed for T018; without it FP registers are compared only when a program stores them |
 | `fused` | two instructions in one commit | the harness does not know it yet: with `FUSE=1` it must step the model twice and compare once |
 | reset routine | commits with `pc` 0 before the first instruction | as T012 does |

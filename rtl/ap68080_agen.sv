@@ -48,7 +48,7 @@ module ap68080_agen
 	,
 	output logic      [PIPES-1:0][31:0]        cp_pcs,      // the oldest group's, for the commit port
 	output logic      [PIPES-1:0][15:0]        cp_opw,
-	output logic      [PIPES-1:0]              cp_fused
+	output logic      [PIPES-1:0]              cp_fused, cp_last
 `endif
 );
 	localparam int QA = $clog2(QD);
@@ -263,10 +263,10 @@ module ap68080_agen
 	always_ff @(posedge clk) {cp_bs, cp_pc} <= sq;
 
 `ifndef SYNTHESIS
-	logic [PIPES-1:0][48:0] sim [QD];
+	logic [PIPES-1:0][49:0] sim [QD];
 	always_ff @(posedge clk) if (in_fire) for (int p = 0; p < PIPES; p++)
-		sim[wp[QA-1:0]][p] <= {|in_uop[p].fuse_kind, in_uop[p].opw, iu[p].pc};
-	always_comb for (int p = 0; p < PIPES; p++) {cp_fused[p], cp_opw[p], cp_pcs[p]} = sim[cp[QA-1:0]][p];
+		sim[wp[QA-1:0]][p] <= {iu[p].last, |in_uop[p].fuse_kind, in_uop[p].opw, iu[p].pc};
+	always_comb for (int p = 0; p < PIPES; p++) {cp_last[p], cp_fused[p], cp_opw[p], cp_pcs[p]} = sim[cp[QA-1:0]][p];
 `endif
 endmodule
 `default_nettype wire

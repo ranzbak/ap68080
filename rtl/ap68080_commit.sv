@@ -45,13 +45,14 @@ module ap68080_commit
 	input  wire logic [1:0]                    ex_size,
 	input  wire logic      [PIPES-1:0][31:0]   cp_pc,
 	input  wire logic      [PIPES-1:0][15:0]   cp_opw,
-	input  wire logic      [PIPES-1:0]         cp_fused,
+	input  wire logic      [PIPES-1:0]         cp_fused, cp_last,
 	output ap68080_pkg::commit_t [1:0]         cmt
 `endif
 );
 	logic [PIPES-1:0] v, d_v;
 	logic [PIPES-1:0][4:0] d_reg;
-	logic upd_v, st, redir0, taken;
+	logic upd_v, st, taken;
+	logic drop1;                                 // slot 1 was behind a wrongly predicted branch: ccr has its flags
 	logic [4:0]  upd_reg;
 	logic [31:0] upd_val;
 	wire logic mis0   = ex_mis[0];
@@ -59,7 +60,7 @@ module ap68080_commit
 	always_ff @(posedge clk) begin
 		kill   <= !rst && !kill && ex_v[0] && (ex_slow || (!ex_w && |(ex_v & ex_mis)));
 		redir  <= !replay;
-		redir0 <= mis0;
+		drop1  <= PIPES > 1 && mis0 && ex_v[PIPES-1];
 		taken  <= ex_taken;
 		trap   <= !rst && !kill && ex_v[0] && !ex_slow && !ex_w && ex_trap;
 		target <= mis0 ? ex_tgt[0] : ex_tgt[PIPES-1];
@@ -74,7 +75,7 @@ module ap68080_commit
 		upd_reg <= ex_upd_reg; upd_val <= ex_upd_val;
 		ccr_load <= kill || rst;
 		if (rst) ccr_arch <= '0;
-		else if (v[0] && !(kill && redir0)) ccr_arch <= ccr;     // a branch writes no flags
+		else if (v[0] && !drop1) ccr_arch <= ccr;       // also of a uop that redirects: MOVE to SR writes the flags
 	end
 	assign commit  = v[0];
 	assign res     = '{v: v[0] && cp_bs.v, kind: cp_bs.kind, taken: taken, known: cp_bs.known, way: cp_bs.way,
@@ -93,7 +94,7 @@ module ap68080_commit
 	always_comb begin
 		cmt = '0;
 		for (int p = 0; p < PIPES; p++) begin
-			cmt[p].valid = v[p]; cmt[p].pc = cp_pc[p]; cmt[p].opw = cp_opw[p]; cmt[p].fused = cp_fused[p];
+			cmt[p].valid = v[p]; cmt[p].pc = cp_pc[p]; cmt[p].opw = cp_opw[p]; cmt[p].fused = cp_fused[p]; cmt[p].last = cp_last[p];
 			cmt[p].reg_we = v[p] && d_v[p]; cmt[p].rnum = {1'b0, d_reg[p]}; cmt[p].val = {32'd0, wb_res[p]};
 			cmt[p].sr = {11'd0, p == 0 ? ccr_s0 : ccr};
 			if (32'(s_slot) == p) begin

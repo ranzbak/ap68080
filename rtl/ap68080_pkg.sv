@@ -226,6 +226,7 @@ package ap68080_pkg;
 		logic [31:0] pc;
 		logic [15:0] opw;
 		logic        fused;
+		logic        last;       // the last micro-operation of its instruction
 		logic        reg_we;
 		logic  [5:0] rnum;
 		logic [63:0] val;

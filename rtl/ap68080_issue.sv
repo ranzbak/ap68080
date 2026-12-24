@@ -396,7 +396,7 @@ module ap68080_issue
 		logic  [7:0] amt;
 		logic        ci, pd, pi;
 		nu = '0;
-		nu.pc = m.pc; nu.ilen = m.ilen; nu.exc = m.exc; nu.last = m.uw.last;
+		nu.pc = m.pc; nu.ilen = m.ilen; nu.exc = m.exc; nu.last = m.uw.last && (!m.mv || m.mvl);
 		nu.op = m.op; nu.sz = m.sz; nu.msz = m.msz; nu.cond = m.cnd; nu.ccr_we = m.ccr;
 		nu.a_src = m.oa.v ? m.oa.src : OS_ZERO; nu.a_reg = m.oa.r; nu.a_sxw = m.sxw;
 		nu.b_src = m.ob.v ? m.ob.src : OS_ZERO; nu.b_reg = m.ob.r;

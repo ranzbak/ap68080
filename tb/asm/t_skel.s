@@ -39,7 +39,7 @@ body:	bsr	block
 
 	move.l	d7,PRINT
 	moveq	#1,d0
-	cmp.l	#$D3D9CE81,d7
+	cmp.l	#$7BBDAB07,d7
 	bne	bad
 	move.w	#$600D,DONEREG
 stop:	bra.s	stop
@@ -215,7 +215,56 @@ block:	move.l	d5,-(sp)
 	move.l	a3,d0
 	sum	d0
 
+; the status register: every instruction that writes it refetches, and the flags must survive that
+	moveq	#-1,d0
+	move.w	#$2700,sr
+	bmi	bad
+	beq	bad
+	bsr	flags
+	moveq	#0,d0
+	move.w	#$271B,sr
+	bpl	bad
+	bcc	bad
+	bsr	flags
+	and.w	#$2715,sr
+	bmi	bad
+	beq	bad
+	bsr	flags
+	or.w	#$000A,sr
+	bpl	bad
+	bsr	flags
+	eor.w	#$0011,sr
+	bcs	bad
+	bsr	flags
+	move.w	#$0015,ccr
+	bne	bad
+	bsr	flags
+	and.b	#$1B,ccr
+	bcc	bad
+	bsr	flags
+	or.b	#$04,ccr
+	bne	bad
+	bsr	flags
+	eor.b	#$1F,ccr
+	beq	bad
+	bsr	flags
+	moveq	#-1,d0			; a control register: no flags
+	movec	d0,vbr
+	bpl	bad
+	moveq	#0,d0
+	movec	d0,vbr
+	bsr	flags
+	move.w	#$2719,d1
+	move.w	d1,sr
+	bpl	bad
+	bsr	flags
+
 	move.l	(sp)+,d5
+	rts
+
+flags:	move.w	sr,d6
+	sum	d6
+	move.w	d6,ccr
 	rts
 
 leaf1:	moveq	#17,d0

@@ -80,7 +80,7 @@ module ap68080_backend
 `ifndef SYNTHESIS
 	logic [PIPES-1:0][31:0]      cp_pcs;
 	logic [PIPES-1:0][15:0]      cp_opw;
-	logic [PIPES-1:0]            cp_fused;
+	logic [PIPES-1:0]            cp_fused, cp_last;
 	logic  [4:0]                 ccr_s0;
 `endif
 	bside_t                      cp_bs;
@@ -98,7 +98,7 @@ module ap68080_backend
 	ap68080_agen #(.PIPES(PIPES)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .ra(ra_ag), .rd(rd_ag),
 		.commit, .kill, .redir(kredir), .wb_res, .go, .part_next, .solo, .u_fin(u_wfin), .u_dk, .cp_bs, .cp_pc, .bad, .ag_v, .ag_x, .d1_v, .d1
 `ifndef SYNTHESIS
-		, .cp_pcs, .cp_opw, .cp_fused
+		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
 	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N)) dcache (.clk, .rst, .d1_v, .d1, .d1_cach(dc_cach),
@@ -117,7 +117,7 @@ module ap68080_backend
 		.ex_w, .ex_taken, .ex_trap, .cp_bs, .res, .trap, .ex_slow, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .target, .commit, .st_push, .ccr_load, .ccr_arch,
 		.rf_we, .rf_wa, .rf_wd
 `ifndef SYNTHESIS
-		, .ccr_s0, .ex_ea, .ex_size, .cp_pc(cp_pcs), .cp_opw, .cp_fused, .cmt
+		, .ccr_s0, .ex_ea, .ex_size, .cp_pc(cp_pcs), .cp_opw, .cp_fused, .cp_last, .cmt
 `endif
 		);
 	generate if (PIPES == 1) begin : g_units
