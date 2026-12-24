@@ -368,6 +368,7 @@ initial begin
 			begin longint t; t = $time; r_run(from, sync_at[k]); rcyc += ($time - t) / 10; end
 			begin longint t; t = $time; d_run(from, sync_at[k]); dcyc += ($time - t) / 10; end
 		join
+		@(posedge clk);   // a fork in the clock of the last join crashes Verilator 5.032 (doc/TRAPS.md B10)
 		compare(sync_at[k] - 1);
 		if (errors >= 20) break;
 		from = sync_at[k];

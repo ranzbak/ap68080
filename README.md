@@ -41,6 +41,8 @@ tb/run_unit.sh selftest                 # one unit bench: tb/unit/tb_selftest.sv
 tb/run_unit.sh selfcpp N=3 +expect=30   # the same with a C++ main, a parameter and a plusarg
 tb/lint.sh                              # verilator -Wall on the tops in syn/tops.txt, prints LINT PASS
 syn/test/check_log_test.sh              # the synthesis log scan
+tb/build_decode.sh                      # imported decoder, every operation word: DECODE PASS
+tb/build_fpu_pipe.sh                    # imported FPU, pipelined against sequential: PASS
 ```
 
 Compile jobs: `VJ=<n>` (default 2).

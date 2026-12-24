@@ -1,8 +1,10 @@
 #!/bin/sh
-# Verilate the pipelined-FPU differential bench (tb_fpu_pipe.sv).
+# Verilate and run the pipelined-FPU differential bench (tb_fpu_pipe.sv):
+# build_fpu_pipe.sh [+seed=<n>] [+cmds=<n>] [+pipeonly]; exit 1 without PASS.
 set -e
 cd "$(dirname "$0")"
 WORK=${WORK:-$(cd .. && pwd)/obj}
+mkdir -p "$WORK"
 # REF=old: compare against the committed FPU (git HEAD), renamed;
 # REF=<revision>: against that revision's.  An FPU from before the area
 # round (no okv_next port) is wrapped with the ports added since, which
@@ -52,9 +54,10 @@ EOF
 		EXTRA="+define+REF_OLD $WORK/ap040_fpu_ref.v $WORK/ap040_fpu_base.v"
 	fi
 fi
-verilator --binary --timing -j 16 --build-jobs 16 -O3 \
+verilator --binary --timing -j ${VJ:-2} --build-jobs ${VJ:-2} -O3 \
 	-Wno-fatal -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNUSEDSIGNAL -Wno-PINCONNECTEMPTY \
 	--top-module tb_fpu_pipe --Mdir "$WORK/obj_fpu_pipe${REF:+_$REF}" -o tb_fpu_pipe \
 	-I../rtl/fpu -CFLAGS "-O2 -march=native" \
 	../rtl/fpu/ap040_fpu.v $EXTRA tb_fpu_pipe.sv
-echo "built $WORK/obj_fpu_pipe${REF:+_$REF}/tb_fpu_pipe"
+"$WORK/obj_fpu_pipe${REF:+_$REF}/tb_fpu_pipe" "$@" > "$WORK/fpu_pipe.log" 2>&1 || true
+grep -a '^PASS' "$WORK/fpu_pipe.log" || { tail -30 "$WORK/fpu_pipe.log"; echo "FAIL"; exit 1; }

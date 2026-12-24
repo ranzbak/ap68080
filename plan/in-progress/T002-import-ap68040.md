@@ -49,12 +49,29 @@ If a program's header does not say why it needs the MMU or the pins, keep it in 
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+Step 1: the unchanged import (T010, T011 and T026 wait for it), proven by the decoder and FPU benches. Step 2: port model
+with its unit test, `tb_ap68080.sv`, the scripts that build it, `dropped.txt`, `corpus_exceptions.txt`.
 
 ## Progress
 
-(dated lines, only added to)
+- 2026-12-24, step 1: imported with `git archive b5e678b`, blob hashes compared with the source tree: all equal (only two
+  tracked `__pycache__` files were left out). Beyond the list above, because the listed files call them: `tb/bin2hex.py`,
+  `tb/build_sim.sh`, `tb/build_cputest.sh`, `tb/run_dualrand.sh`, `tb/where.sh`, `tb/tools/` (generators of the AMMX and
+  MOVE16 programs), `sw/ammxtest/` (included by `t_ammxi.s`) and `LICENSE` (GPL 2).
+- Fixes after the import, in a commit of their own: `tools/ucode.py` and `tb/build_fpu_pipe.sh` failed in a fresh clone
+  (missing `tb/build/`, `obj/`); `tb/build_fpu_pipe.sh` only built the bench and never ran it, now it prints PASS or fails;
+  `tb/tb_fpu_pipe.sv` died with "Illegal instruction" under Verilator 5.032 (`doc/TRAPS.md` B10, found with the address
+  sanitizer), one clock wait added; 2 compile jobs by default instead of 8 and 16.
+- All 117 programs of `tb/asm/` assemble (`VASM=~/bin/vasmm68k_mot`, vasm 1.8i), Dhrystone compiles (`VBCC=/opt/vbcc`).
+- Not running yet: `build_sim.sh`, `build_cputest.sh`, `run_tests.sh`, `run_bench.sh`, `run_dualrand.sh`; they need the
+  AP68040's top or its bus slave.
 
 ## Result
 
-(test command, result, commit hash)
+Step 1:
+
+```
+tb/build_decode.sh       DECODE PASS: 65536 operation words
+tb/build_fpu_pipe.sh     PASS: the pipelined FPU matches the sequential one
+tb/lint.sh               LINT PASS
+```

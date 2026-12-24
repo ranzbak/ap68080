@@ -1140,6 +1140,7 @@ def emit():
     # entry index + 1 (0 = illegal) of the hardware's rule (pattern, then EA)
     from isa import bits_match, ea_legal
     idx = {id(e): i for i, e in enumerate(ents)}
+    os.makedirs(os.path.join(HERE, '..', 'tb', 'build'), exist_ok=True)
     with open(os.path.join(HERE, '..', 'tb', 'build', 'dec_expect.hex'), 'w') as f:
         for op in range(65536):
             e = bits_match(op)
