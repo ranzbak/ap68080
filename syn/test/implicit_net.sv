@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
 // Trap V1: `we` is used before its declaration, so Vivado drives the instance from a new, undriven wire.
 // The simulators connect it. For the netlist regression (T050); the messages it gives are in bad.txt.
 module implicit_net #(parameter int N = 2) (input logic clk, d, output logic [N-1:0] q);

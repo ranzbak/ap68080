@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
 // Memory behind the core's port (doc/INTERFACES.md section 1, handshake in doc/MEMORY.md section 5).
 //
 // Modes, by plusarg or by writing the variables of the same purpose:

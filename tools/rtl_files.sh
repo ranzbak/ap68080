@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
 # Prints the RTL sources, packages first, relative to the repository root (used by tb/ and syn/).
 cd "$(dirname "$0")/.." || exit 1
 shopt -s nullglob

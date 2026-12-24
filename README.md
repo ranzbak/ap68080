@@ -57,6 +57,7 @@ syn/check_log.sh build/syn/<name>/vivado.log             # exit 1 on the message
 
 ## Licence
 
+The whole core, including the files written here, is under the GNU General Public License, version 2 (`LICENSE`); new
+source files carry `SPDX-License-Identifier: GPL-2.0-only`.
 `rtl/ap68040_*`, `rtl/fpu`, `rtl/gen`, `tools`, `tb/asm` and the scripts around them come from the AP68040 (branch
-`queue12`, commit b5e678b) and are under the GNU General Public License, version 2 (`LICENSE`). A core built from them is
-under the same licence.
+`queue12`, commit b5e678b), whose `README.md` gives "GPL v2 or later"; their files carry no licence line of their own.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
 // Defaults of the core's parameters (doc/INTERFACES.md section 1).
 `default_nettype none
 package ap68080_pkg;

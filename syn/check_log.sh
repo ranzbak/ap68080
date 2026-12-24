@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
 # Fails (exit 1) on the synthesis messages that hid real faults (doc/TRAPS.md V1 to V4): syn/check_log.sh <vivado.log>
 #   8-3848 net without driver       8-11241 undeclared name became a wire     8-3331, 8-7129 (its new number) unconnected port
 #   8-3332, 8-6014 register removed 8-3333 register became a constant         8-327 latch
