@@ -81,6 +81,16 @@ syn/test/check_util_test.py                          PASS check_util: 17 reports
 superproject: JOBS=2 sim/ap080_port/run.sh           === AP080 PORT BENCH OK
 ```
 
+Superproject commit: 843ab304 (`openaars-080-114MHz`). The build, by the main session, with a VM that has Vivado:
+`tools/cloud/hzsim.sh run <worktree MinimigAGA_TC64-080> . -- bash tools/vivado/image_080.sh`, then here
+
+```
+B=<worktree MinimigAGA_TC64-080>/build/t025
+grep -E 'ap680[48]0|AP68080|TG68K' $B/build.log > $B/cpu.log     # the chipset's old messages are not this task's
+syn/check_log.sh $B/cpu.log
+syn/check_util.py $B/util_hier.rpt syn/budget.json
+```
+
 ### What is in the image
 
 Everything of `qs1` (chipset, SDRAM, DDR3 with the RTG ports, HDMI, OSD RISC-V, same switches) with the CPU replaced.
