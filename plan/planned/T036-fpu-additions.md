@@ -71,11 +71,11 @@ Simulator Verilator, one pipe.  Corpus: the generated FPU slices `findings/ap040
 | `tb/run_tests.sh t_fint t_fdbcc_l t_fmoverz t_fmove_dn` | ALL PASSED, four port modes; with the parameters 0 the programs check the traps (`t_fmove_dn`) or test nothing |
 | `tb/run_tests.sh $(cat tb/sets/fpu.txt)` with the defaults, `FINT_HW=0`, `X080=0 FINT_HW=0` | ALL PASSED (`t_fpu` changed, see Progress) |
 | `tb/run_tests.sh` (every program) | red as on cd5ab5a, no other: `t_fpmove_clk` (I214), `t_halt`, `t_ld1`, `t_x080`, `t_xnest` |
-| The FPU set in lock step, `+wait=0` and `+wait=rand`; `t_exceptions +cap=3` | LOCK PASS, 47 runs (without `+cap=3` `t_exceptions` fails, on cd5ab5a too) |
+| The FPU set in lock step, `+wait=0` and `+wait=rand`; `t_exceptions +cap=3` | LOCK PASS, 45 runs (without `+cap=3` `t_exceptions` fails, on cd5ab5a too) |
 | `t_irq_fpu +irq=rand +wait=rand` 12 seeds, `t_irq_fuzz` the same 6, `t_fpu_dep +irq=rand +wait=rand` 6 | LOCK PASS |
-| `tb/run_cputest.py`, `X080=0 FINT_HW=0` | @CORPUS@ |
-| the same with `FINT_HW=0` alone (the task's line, `X080=1`) | @CORPUS1@ |
-| `tb/run_bench.sh` | @BENCH@ |
+| `tb/run_cputest.py`, `X080=0 FINT_HW=0` | PASSED 905 / 905 slices (FBASIC, FILLG, FINT, FPACK), 223,620 FP rounds decided by the corpus, 81,892 by the model, 0 mismatches between the two; FBASIC2 48 / 48, 22,185 and 3,901: T018's numbers |
+| the same with `FINT_HW=0` alone (the task's line as written: `X080` stays 1) | FBASIC 48 / 48, FBASIC2 48 / 48, FINT 56 / 56, FPACK 28 / 28, **FILLG 717 / 773**: the 56 are the `.D` slices of the 28 operations in hardware (FABS.D to FTST.D), where the corpus wants the F-line of a double in Dn. That is the new instruction, not a fault; the line needs `+define+X080=0`, too |
+| `tb/run_bench.sh` | Whetstone 522,166 clocks a loop, 21.72 MWIPS, as T029; Dhrystone 68.35 DMIPS (`VBCC=/opt/vbcc`) |
 | `tb/run_unit.sh` `useq` (X080 1 and 0), `backend` (PIPES 1 and 2), `fpu53 +seeds=5`; `tb/lint.sh`; `tb/build_decode.sh` | PASS |
 | `ref/run_ref.sh all`; `build/ref/test_x080` | 140 passed, 30 empty, 4 known stops, 3 failed as on cd5ab5a (`t_cmodes`, `t_overlap`, `t_reset`); 1,534 tests, 0 failed |
 
