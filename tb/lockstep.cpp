@@ -4,7 +4,7 @@
 // run.  Sources of commits:
 //   - the core, through tb/lock_tap.sv, which calls lock_* below from tb_ap68080.sv;
 //   - LOCK_SELF: a second instance of the model (tb/run_lock.sh +self), to test the comparison itself.
-// +corrupt=reg|sr|pc|stdata|staddr|fp flips one bit in what the source reported, at the first commit that has such a
+// +corrupt=reg|wide|sr|pc|stdata|staddr|fp flips one bit in what the source reported, at the first commit that has such a
 // value from commit +corrupt_at=<n> on (default 100): the run must end in LOCK FAIL there.
 #include "../ref/ref_bench.h"
 #include <algorithm>
@@ -104,7 +104,7 @@ public:
 		commits++;
 		boot &= c.pc == 0;
 		if (boot) {                     // the reset routine: its register writes are compared with the first instruction
-			if (c.reg_we) put(c.rnum, u32(c.val));
+			if (c.reg_we) put(c.rnum, c.val);
 			return true;
 		}
 		spoil(c);
@@ -124,7 +124,7 @@ public:
 		cur.sr = c.sr;
 		cur.last = c.last;
 		if (c.upd_we) put(c.upd_reg, c.upd_val);
-		if (c.reg_we) put(c.rnum, u32(c.val));
+		if (c.reg_we) put(c.rnum, c.val);
 		if (c.store) for (int i = 0; i < c.st_size; i++) stores[c.st_addr + i] = c.st_data >> 8 * (c.st_size - 1 - i);
 		if (c.fp_we) fps.push_back({c.fp_reg, c.fp});
 		if (c.exc) { exc = true; cur.vec = c.vec; }
@@ -137,11 +137,13 @@ public:
 		if (!failed) printf("LOCK PASS %llu instructions, %llu commits\n", (unsigned long long)insns, (unsigned long long)commits);
 		return !failed;
 	}
-	void sync() { for (int i = 0; i < 18; i++) shadow[i] = model(i); }
+	void sync() { for (int i = 0; i < 18; i++) shadow[i] = model(i); wide = cpu.w; }
 
 private:
 	u16  sr_mask;
 	u32  shadow[18] = {};           // the core's registers: D0-D7, A0-A6, USP, ISP, MSP (numbers of ap68040_pkg.sv)
+	Ref::Wide wide;                 // the core's upper halves of D0-D7, E0-E23, B0-B7 (its accumulators show in MOVEC only)
+	bool wide_seen = false;         // the source reports writes to them
 	Commit cur;
 	bool open = false, self = false, exc = false, boot = true;
 	u64  first_commit = 0;
@@ -149,7 +151,14 @@ private:
 	std::vector<Step::FpWrite> fps;
 
 	u32 model(int i) const { return i < 15 ? cpu.r[i] : i == 15 ? cpu.usp() : i == 16 ? cpu.isp() : cpu.msp(); }
-	void put(int n, u32 v) { if (n < 18) shadow[n] = v; }          // 18 to 31: the microcode's temporaries; 32 on: T033
+	// 18 to 31: the microcode's temporaries; 32 to 39 D0-D7, all 64 bits; 40 to 63 E0-E23; 64 to 71 B0-B7 (doc/INTERFACES.md 3)
+	void put(int n, u64 v) {
+		if (n < 18) shadow[n] = u32(v);
+		else if (n >= 64) wide.b[n - 64] = u32(v);
+		else if (n >= 40) wide.e[n - 40] = v;
+		else if (n >= 32) { shadow[n - 32] = u32(v); wide.hi[n - 32] = v >> 32; }
+		wide_seen |= n >= 32;
+	}
 	bool dbf_self(u32 pc) const { u32 p; return LockMem::map(pc + 2, p) && mem.m[p] == 0xFF && mem.m[p + 1] == 0xFE; }
 
 	bool spoil_now(const char *what) const { return corrupt == what && !corrupted && commits >= corrupt_at; }
@@ -159,6 +168,7 @@ private:
 	}
 	void spoil(Commit &c) {
 		if (spoil_now("reg") && c.reg_we && c.rnum < 18) c.val ^= 1 << 7;
+		else if (spoil_now("wide") && c.reg_we && c.rnum >= 32) c.val ^= c.rnum < 64 ? 1ull << 40 : 1 << 7;
 		else if (spoil_now("pc")) c.pc ^= 2;
 		else if (spoil_now("stdata") && c.store) c.st_data ^= 1;
 		else if (spoil_now("staddr") && c.store) c.st_addr ^= 4;
@@ -198,6 +208,15 @@ private:
 		for (int i = 0; i < 18; i++) if (shadow[i] != model(i)) {
 			static const char *const n[18] = {"d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "usp", "isp", "msp"};
 			bad("  %-14s %18x %18x\n", n[i], shadow[i], model(i));
+		}
+		if (wide_seen) {
+			auto diff = [&](const char *f, int i, u64 a, u64 b) {
+				char n[16];
+				snprintf(n, sizeof n, f, i);
+				if (a != b) bad("  %-14s %18llx %18llx\n", n, (unsigned long long)a, (unsigned long long)b);
+			};
+			for (int i = 0; i < 8; i++) { diff("d%d 63-32", i, wide.hi[i], cpu.w.hi[i]); diff("b%d", i, wide.b[i], cpu.w.b[i]); }
+			for (int i = 0; i < 24; i++) diff("e%d", i, wide.e[i], cpu.w.e[i]);
 		}
 		// stores as bytes: the core may split and order them as it likes inside an instruction
 		std::map<u32, std::pair<u8, bool>> want;
@@ -258,6 +277,7 @@ int main(int argc, char **argv) {
 		else if (!strncmp(argv[i], "+corrupt_at=", 12)) at = strtoull(argv[i] + 12, nullptr, 0);
 		else if (!strncmp(argv[i], "+prog=", 6)) image = argv[i] + 6;
 		else if (!strncmp(argv[i], "+fp_bits=", 9)) c.fp_bits = atoi(argv[i] + 9);
+		else if (!strcmp(argv[i], "+x080=0")) c.x080 = false;
 	}
 	static Source src(c);
 	static Lock lock(c, 0xFFFF);
@@ -293,6 +313,12 @@ int main(int argc, char **argv) {
 			k.reg_we = true, k.rnum = i, k.val = old[i] = now[i];
 			go &= lock.commit(k);
 		}
+		static Ref::Wide was;
+		const Ref::Wide &w = src.cpu.w;
+		auto wide = [&](int n, u64 v) { k.reg_we = true, k.rnum = n, k.val = v; go &= lock.commit(k); };
+		for (int i = 0; i < 8; i++) { if (w.hi[i] != was.hi[i]) wide(32 + i, src.cpu.q(i)); if (w.b[i] != was.b[i]) wide(64 + i, w.b[i]); }
+		for (int i = 0; i < 24; i++) if (w.e[i] != was.e[i]) wide(40 + i, w.e[i]);
+		was = w;
 		k.reg_we = false;
 		k.exc = s.vec >= 0;
 		k.vec = s.vec;
