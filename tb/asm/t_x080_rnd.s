@@ -4,12 +4,16 @@
 	org	0
 	dc.l	$B800,start
 	dc.l	bad,bad,trap,bad,bad,bad,trap,bad,bad,trap
-	rept	244
+	rept	13
+	dc.l	bad
+	endr
+	dc.l	irq1,irq2,irq3,irq4,irq5,irq6,irq7
+	rept	224
 	dc.l	bad
 	endr
 start:	move.l	($F2E8).l,d0
 	btst	#3,d0
-	beq	pass
+	beq	pass0
 	move.l	#$0100C040,d0		; the bench's registers, not cached
 	movec	d0,dtt1
 	move.l	#$0000C020,d0		; all else: copyback
@@ -75,8 +79,26 @@ start:	move.l	($F2E8).l,d0
 	dc.w	$1E58			; MOVEA.L (a0)+,B7
 	move.l	a0,a5
 	move.l	a0,a6
+	move.w	#8,($0100F172).l	; +irq=rand
+	move.w	#$2000,sr
 	jmp	code
 
+irq1:	move.w	#1,($0100F172).l
+	bra.s	irq
+irq2:	move.w	#2,($0100F172).l
+	bra.s	irq
+irq3:	move.w	#3,($0100F172).l
+	bra.s	irq
+irq4:	move.w	#4,($0100F172).l
+	bra.s	irq
+irq5:	move.w	#5,($0100F172).l
+	bra.s	irq
+irq6:	move.w	#6,($0100F172).l
+	bra.s	irq
+irq7:	move.w	#7,($0100F172).l
+irq:	dc.w	$7105,$4681		; NOT.L E1, twice: the temporaries the interrupted program uses as well
+	dc.w	$7105,$4681
+	rte
 trap:	move.l	resume,2(sp)
 	rte
 dump:	lea	($7000).w,a0
@@ -127,8 +149,11 @@ dump:	lea	($7000).w,a0
 	moveq	#20,d7
 	rts
 resume:	dc.l	0
-pass:	move.w	#$600D,($0100F102).l
+pass:	move.w	#0,($0100F172).l
+	move.w	#$600D,($0100F102).l
 s:	bra.s	s
+pass0:	move.w	#$600D,($F102).l
+	bra.s	s
 bad:	move.w	#1,($0100F100).l
 	move.w	#$BAD0,($0100F102).l
 	bra.s	s

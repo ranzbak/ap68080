@@ -22,8 +22,30 @@ module tb_useq;
 	// What must run and what must trap, by doc/ISA.md sections 3 (every row marked "have") and 4: the instruction's words, its vector
 	// (0: it runs) in supervisor and user mode, the same for X080=0.  These come first, all in one mode, then in the other
 	typedef struct {string name; logic [47:0] w; logic [7:0] s1, u1, s0, u0;} row_t;
-	localparam int NR = 237;
+	localparam int NR = 259;
 	row_t rows [NR] = '{
+		'{"MOVIW.L", 48'h323d_8001_0000, 8'd0, 8'd0, 8'd4, 8'd4},
+		'{"MOVIW.L to A0", 48'h307d_8001_0000, 8'd4, 8'd4, 8'd4, 8'd4},
+		'{"MOVEA.L (A0)+,B1", 48'h1258_0000_0000, 8'd0, 8'd0, 8'd4, 8'd4},
+		'{"MOVEA.L A0,B1", 48'h1248_0000_0000, 8'd4, 8'd4, 8'd4, 8'd4},
+		'{"MOVE.L B1,D2", 48'h1409_0000_0000, 8'd0, 8'd0, 8'd4, 8'd4},
+		'{"LEA (A0),B1", 48'h4350_0000_0000, 8'd0, 8'd0, 8'd4, 8'd4},
+		'{"LEA D0,B1", 48'h4340_0000_0000, 8'd4, 8'd4, 8'd4, 8'd4},
+		'{"LEA (B1),A0", 48'h41c9_0000_0000, 8'd0, 8'd0, 8'd4, 8'd4},
+		'{"ADDQ.L #8,B1", 48'h5009_0000_0000, 8'd0, 8'd0, 8'd4, 8'd4},
+		'{"CMP.L B1,D1", 48'hc381_0000_0000, 8'd0, 8'd0, 8'd4, 8'd4},
+		'{"PERM A0,D1", 48'h4cc8_16d5_0000, 8'd0, 8'd0, 8'd4, 8'd4},
+		'{"MACL A1", 48'h4c09_1020_0000, 8'd0, 8'd0, 8'd4, 8'd4},
+		'{"MULU.L A1", 48'h4c09_1000_0000, 8'd4, 8'd4, 8'd4, 8'd4},
+		'{"MOVEX.L A0,A1", 48'h0e88_9010_0000, 8'd0, 8'd0, 8'd4, 8'd4},
+		'{"MOVEX.L (A0),D1", 48'h0e90_1010_0000, 8'd0, 8'd0, 8'd0, 8'd8},
+		'{"MOVEH (A0),D1", 48'h0e50_1013_0000, 8'd0, 8'd0, 8'd0, 8'd8},
+		'{"MOVE2.L (A0),D2:D3", 48'h0e90_2403_0000, 8'd0, 8'd0, 8'd0, 8'd8},
+		'{"CLR8 (A0)+", 48'h0e18_081e_0000, 8'd0, 8'd0, 8'd0, 8'd8},
+		'{"CLR32, not built", 48'h0e90_081e_0000, 8'd0, 8'd8, 8'd0, 8'd8},
+		'{"MOVES (A0),D1", 48'h0e50_1000_0000, 8'd0, 8'd8, 8'd0, 8'd8},
+		'{"TOUCH", 48'hf631_1000_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"TOUCH, full extension word", 48'hf631_1120_0000, 8'd11, 8'd11, 8'd11, 8'd11},
 		'{"BRA.S+", 48'h6003_0000_0000, 8'd0, 8'd0, 8'd0, 8'd0},
 		'{"Bcc.S+", 48'h66f1_0000_0000, 8'd0, 8'd0, 8'd0, 8'd0},
 		'{"BSR.S+", 48'h6105_0000_0000, 8'd0, 8'd0, 8'd0, 8'd0},
@@ -297,6 +319,7 @@ module tb_useq;
 			10:      op = {8'b0100_1000, 1'b1, op[6:0]} ^ {5'd0, op[8], 10'd0};  // MOVEM
 			default: op = {8'b0000_1110, op[7:0]};           // MOVES
 		endcase
+		if (X080 && op[15:4] == 12'h710) op = 16'h4E71;      // BANK is no instruction of its own: t_x080_bank, t_x080_rnd
 		w[0] = op;
 		if (op[15:1] == 15'b0100_1110_0111_101 && !one_in(4))
 			w[1][11:0] = one_in(5) ? {11'h40E, w[1][0]} : one_in(2) ? {9'h000, w[1][2:0]} : {9'h100, w[1][2:0]};
@@ -323,7 +346,7 @@ module tb_useq;
 	logic [31:0] pc, npc_;
 	logic [15:0] win [8], hd;
 	logic  [2:0] consume;
-	pd_t         pd0, pd0_n;
+	pd_t         pd0, pd0_n, pd_r;
 	logic  [1:0] rq_n, uq_n;
 	dinst_t      rq0, rq1;
 	logic        rq_pop, rq_pop_e, uq_pop, exc_go = 1'b0;
@@ -335,7 +358,15 @@ module tb_useq;
 	wire logic r_sm = smode || (X080 && cw[0] == 16'h4E7A && (cw[1][11:3] == 9'h000 || (cw[1][11:3] == 9'h100 && cw[1][2:0] != 3'd2)));
 	wire logic adv = rd.push;
 	assign hd = adv ? nw[0] : cw[4'(off + {1'b0, consume})];
-	ap68040_predec_pla #(.AMMX(X080)) pdp (.op(hd), .pd(pd0_n));
+	ap68040_predec_pla #(.AMMX(X080)) pdp (.op(hd), .pd(pd_r));
+	function automatic logic no_ea(input logic [15:0] o);
+		no_ea = (o[15:8] == 8'h0E && o[7:6] != 2'd3 && (o[5:4] == 2'd0 || o[5:0] > 6'h39)) || o[15:3] == 13'h981;
+	endfunction
+	// (its patterns are made from the same table: MULx.L An and MOVES with a register, a PC relative operand or # is illegal, unless differs())
+	always_comb begin
+		pd0_n = pd_r;
+		if (no_ea(hd)) pd0_n.legal = 1'b0;
+	end
 	ap68040_decode #(.DUAL(1'b0), .AMMX(X080)) rd (.clk, .nreset(!rst), .flush(1'b0), .ras_rv(1'b0), .m16_un(X080), .ras_rtp('0), .ras_rn('0),
 		.ras_rgh('0), .win, .win_flt('0), .win_fdem('0), .win_fatc('0), .win_bt('0), .win_s1('0), .bt_tgt('0), .pd0, .pd0_n,
 		.qcnt(have ? 4'd8 : 4'd0), .qpc(pc + {27'd0, off, 1'b0}), .q_odd(1'b0), .smode(r_sm), .consume, .dbg_d(), .dbg_pd(), .consume_t(),
@@ -352,7 +383,7 @@ module tb_useq;
 		off <= adv ? 4'd0 : 4'(off + {1'b0, consume});
 		if (adv) begin
 			ins_t x;
-			x.w = cw; x.pc = pc; x.len = rd.nrec_q.ilen; x.target = rd.nrec_q.target;
+			x.w = cw; x.pc = pc; x.len = differs(cw) || no_ea(cw[0]) ? 4'd5 : rd.nrec_q.ilen; x.target = rd.nrec_q.target;
 			todo.push_back(x);
 			left <= left - 1;
 			cw <= nw; pc <= npc_;
@@ -523,10 +554,25 @@ module tb_useq;
 	string enames [9] = '{"-", "load", "store", "op", "branch", "serialise", "register", "end", "exception"};
 	always_ff @(posedge clk) if (adv) iw[made % 1024] <= cw;
 	always_ff @(posedge clk) if (adv) made <= made + 1;
-	// differs: the AP68040 has no MOVEC Rn,ACC and adds once in a MASAC with one accumulator
+	// differs: what the AP68040 does not have (doc/ISA.md 3.1).  Of these only the vector of the list is looked at here, the rest
+	// is for the programs t_x080_* and the lock step
 	function automatic logic differs(input iw_t w);
-		differs = X080 && ((w[0] == 16'h4E7B && w[1][11:1] == 11'h40E) ||
-		                   (w[0][15:6] == 10'b0100_1100_00 && {w[1][11:10], w[1][5]} == 3'b011 && w[1][4] == w[1][0]));
+		logic [15:0] o, x;
+		o = w[0]; x = w[1];
+		case (o[15:12])
+			4'h0:    differs = o[11:8] == 4'hE && o[7:6] != 2'd3 &&                                        // CLR8, CLR16; MOVE2; MOVEX, MOVEH
+			                   ((x & 16'hFCFF) == 16'h081E || x[10] || x[5:0] inside {6'h10, 6'h11, 6'h13});
+			4'h1:    differs = o[5:3] == 3'd1 || o[8:6] == 3'd1;                                           // MOVE.L Bn, MOVEA.L <ea>,Bn
+			4'h3:    differs = o[5:0] == 6'h3D;                                                            // MOVIW
+			4'h4:    differs = o[8:6] == 3'd5 || o[8:3] == 6'o71 ||                                        // LEA <ea>,Bn, LEA (Bn),An
+			                   o[11:4] == 8'hCC || (o[11:6] == 6'h30 && x[5]) ||                           // PERM; MACL with An, banks
+			                   (o == 16'h4E7B && x[11:1] == 11'h40E);                                      // MOVEC Rn,ACC
+			4'h5:    differs = o[7:3] == 5'd1;                                                             // ADDQ, SUBQ #,Bn
+			4'hC:    differs = o[8:3] == 6'o60;                                                            // CMP.L Bn,Dn
+			4'hF:    differs = o[11:3] == 9'o306;                                                          // TOUCH
+			default: differs = 1'b0;
+		endcase
+		if (!X080) differs = 1'b0;
 	endfunction
 	task automatic check();
 		while (nend[0] > 0 && nend[1] > 0) begin
