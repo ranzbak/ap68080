@@ -6,7 +6,7 @@ The complete corpus, the random runs, the netlist run and the board list on the 
 
 ## Needs
 
-T062, T034, T050, T051
+T062, T070, T034, T050, T051
 
 ## Reads
 
