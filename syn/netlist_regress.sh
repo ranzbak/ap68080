@@ -4,12 +4,12 @@
 #   1. synthesis with the image's options (syn/netlist.tcl; 7 minutes, skipped when rtl/ is as it was), syn/check_log.sh on its log
 #   2. the netlist drives the bus of tb_ap68080, the RTL runs beside it and every output is compared at every clock
 #      (syn/sim/ap68080_pair.sv); Verilator, with the primitives of syn/sim/prims.sv
-#   3. the directed set (tb/run_tests.sh, all four memory modes), then SEEDS random programs if tb/run_rand.sh is there
+#   3. the directed set (tb/run_tests.sh, all four memory modes), then SEEDS random programs (tb/run_rand.sh)
 # Usage: syn/netlist_regress.sh [program or pattern ...] [+plusarg ...]
 #   NAME=<n>       results in build/netlist/<n>/ (main)          SRC=<dir>   the checkout or copy whose rtl/ is meant (this one)
 #   JOBS=<n> (6)   THREADS=<n> (4)  VIVADO=<program>             SYNTH=0     no Vivado: take the netlist that is there
 #   OBJ=<dir>      Verilator's directory outside of this tree, so that a VM keeps it from run to run
-#   SEEDS=<n> (200, none if programs are named)
+#   SEEDS=<n>      random programs (200, none if programs are named), from seed SEED1 (1) on;  DIRECTED=0: only these
 # On the VM: tools/cloud/hzsim.sh run <this directory> . -- env VASM=/root/tools/vasmm68k_mot bash syn/netlist_regress.sh
 # Last line: NETLIST PASS or NETLIST FAIL.
 R=$(cd "$(dirname "$0")/.." && pwd); cd "$R" || exit 1
@@ -32,14 +32,18 @@ fi
 [ -s "$d/net.v" ] || { echo "NETLIST FAIL: no $d/net.v"; exit 1; }
 [ ! -f "$d/vivado.log" ] || syn/check_log.sh "$d/vivado.log" || rc=1
 
-SIM=$(DEFS="+define+NETLIST=$name -Wno-IMPLICIT -Wno-ASCRANGE -Wno-UNOPTFLAT" INCS="-I$SRC/rtl -I$SRC/rtl/fpu" VJ=$JOBS \
-	SRCS="$files $R/syn/sim/prims.sv $R/syn/sim/ap68080_pair.sv $d/net.v" tb/build_sim.sh) || { echo "NETLIST FAIL: no simulator"; exit 1; }
-export SIM
-tb/run_tests.sh "$@" | tee "$d/directed.txt"
-[ "${PIPESTATUS[0]}" = 0 ] || rc=1
-if [ $# = 0 ] && [ "${SEEDS:-200}" != 0 ]; then
-	if [ -x tb/run_rand.sh ]; then echo "TODO"; rc=1
-	else echo "no tb/run_rand.sh (T035): NO RANDOM PROGRAMS"; fi
+sim() {
+	DEFS="+define+NETLIST=$name -Wno-IMPLICIT -Wno-ASCRANGE -Wno-UNOPTFLAT" INCS="-I$SRC/rtl -I$SRC/rtl/fpu" VJ=$JOBS \
+		SRCS="$files $R/syn/sim/prims.sv $R/syn/sim/ap68080_pair.sv $d/net.v" tb/build_sim.sh || { echo "NETLIST FAIL: no simulator" >&2; exit 1; }
+}
+seeds=${SEEDS:-$([ $# = 0 ] && echo 200 || echo 0)}
+if [ $# != 0 ] || [ "${DIRECTED:-1}" = 1 ]; then
+	SIM=$(sim) tb/run_tests.sh "$@" | tee "$d/directed.txt"
+	[ "${PIPESTATUS[0]}" = 0 ] || rc=1
+fi
+if [ "$seeds" != 0 ]; then              # the RTL beside the netlist is in step with the reference model, too
+	SIM11=$(LOCK=1 sim) X=11 D=$d/rand tb/run_rand.sh "${SEED1:-1}" "$seeds" || rc=1
+	cp "$d/rand/summary.txt" "$d/rand.txt"
 fi
 [ $rc = 0 ] && echo "NETLIST PASS" || echo "NETLIST FAIL"
 exit $rc
