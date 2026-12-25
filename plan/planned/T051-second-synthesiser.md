@@ -31,11 +31,17 @@ A construct only Vivado accepts is rewritten; no vendor `ifdef` outside the `XC7
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+1. Quartus Prime Lite 20.1.1 is on the PC (not on the VM), with Cyclone V: `syn/quartus/run.sh`, one command, makes the project
+   in `build/quartus/`, runs `quartus_map` (and with `fit` also `quartus_fit` and `quartus_sta`, ports as virtual pins), one processor, no network.
+2. `syn/quartus/check.py` reads the reports: a table per module (ALUTs, registers, memory bits, DSP blocks) and one of every
+   memory of the RTL with what it became. Exit 1 on an error, on a memory that is not RAM, on latches or a combinational loop.
+3. A construct Quartus refuses is first looked at in the script; a change in `rtl/` only if there is no other way.
+4. Planted fault: a memory wrapper with an asynchronous read of a block RAM and one with a reset, in a copy; the check must fail.
 
 ## Progress
 
-(dated lines, only added to)
+- 2026-12-25: plan. yosys 0.52 (no slang front end) cannot read the packages (`parameter` with a type, `import`), and nothing
+  installed converts them; `syn/yosys_intel.sh` dropped because Quartus is here.
 
 ## Result
 
