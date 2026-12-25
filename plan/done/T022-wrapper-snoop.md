@@ -123,3 +123,8 @@ jump's own RESUME). The 16 bytes the program waits for are used when their own f
 **For later tasks**
 - Superproject: move `lib/AP68080` to a core with T021 and T022 together with the merge of `t022-bridge`: the wrapper has the new ports. The copy of the wrapper in the Kickstart bench's branch needs them too.
 - T019 and later: a test that counts clocks must run without chipset writes (`t_overlap`).
+
+### Gate on the VM (main session, 2026-12-25)
+
+`syn/gate_t022.sh` on 59d66e2: GATE T022 PASS. skel_137 WNS +0.104 at 7.315 ns, full_128 +0.327 at 7.815 ns with 13 filler blocks, 88 % of the LUTs: **+1.33 ns at 8.815 ns in a full device**
+(T029 +1.09). Core 23,716 LUTs (T029 23,595), 46.5 BRAM (45), 21 DSP. Log clean.
