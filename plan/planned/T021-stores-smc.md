@@ -38,6 +38,10 @@ If the compare against the pipeline costs timing: compare line addresses only (2
 
 ## Notes from other tasks
 
+From T017:
+- Set `HAVE_MOVESFC` to 1 in `tb/asm/t_exceptions.s` when MOVES shows its function code on the bus.
+- A write of SR, RTE, STOP and NOP wait for `dw_busy` of the bus unit (a store waiting or on the bus, not only taken). A copyback store that hits must not count as busy, or every RTE costs a push; a store to a serialised page must.
+
 From T016:
 - `t_integer` (`tb/sets/int_wait.txt`) stores into the next instruction without CINV: in step for 910 of 956 instructions, then the core runs the old word.
 

@@ -94,6 +94,9 @@ package ap68080_pkg;
 		         !d.imm ? {1'b0, d.l0} : d.fpg ? pd_fpimm(c) : d.amw ? 3'd1 : 3'd4;
 	endfunction
 
+	// Which PC the address error of a jump to an odd address stacks: the instruction's, 2 or 6 more, or the odd target
+	typedef enum logic [1:0] {JC_PC, JC_JMP, JC_JMPX, JC_JSR} jclass_t;
+
 	// What the fetch unit is told about a branch when it has been resolved (bres_t) and does not change on the way
 	typedef struct packed {
 		logic        v;            // the fetch unit knows this kind of instruction as a branch (pd_t.br)
@@ -104,6 +107,7 @@ package ap68080_pkg;
 		logic        wrong;        // fetch had another target; D2 corrected it
 		logic [31:1] last;         // address of the last word
 		logic [31:1] target;       // the one the front end continued at
+		jclass_t     jc;
 	} bside_t;
 
 	// D2 to D3: an instruction, its address fields worked out
@@ -116,7 +120,7 @@ package ap68080_pkg;
 		logic  [3:0] econd;
 		logic  [4:0] ccr;
 		logic  [1:0] sz;
-		logic  [7:0] exc;          // exception vector, 0: none
+		logic  [7:0] exc;          // exception vector, 0: none (D3 adds EXC_MISS)
 		logic [31:0] imm;
 		ap68040_pkg::ea_t ea0, ea1;
 		logic        mi;           // one of them goes through memory
@@ -138,6 +142,21 @@ package ap68080_pkg;
 		logic        v;
 		logic  [4:0] r;
 	} wreg_t;
+	localparam logic [7:0] EXC_MISS = 8'hFF;     // uop_t.u.exc: not an exception, but nothing this core can do yet
+
+	// What a unit asks of write back, valid with its result: an exception (vec ...), or what STOP, RESET and the RTE of a
+	// throwaway frame need after they have committed
+	typedef enum logic [1:0] {X_EXC, X_STOP, X_RESET, X_RTE} xkind_t;
+	typedef struct packed {
+		logic        v;
+		xkind_t      k;
+		logic  [7:0] vec;
+		logic        fv;         // fmt is the frame's format, else the vector says it
+		logic  [3:0] fmt;
+		logic        next;       // the stacked PC is the next instruction
+		logic        keep;       // the uop's address register update stands
+		logic [31:0] addr;       // the address field, with fv
+	} uexc_t;
 
 	// Transfers that depend on what a unit has found (uop_t.rt): the bytes of a bit field at its first address (byte, word or long
 	// word) and the one behind them (or none); the first store of CAS2 (or none).  Settled between RR and AG
@@ -184,6 +203,7 @@ package ap68080_pkg;
 		unit_t       un;
 		logic  [2:0] n;
 		logic        late, wst;
+		logic        last;       // of its instruction
 	} ex_t;
 
 	// ... and what of it is left in EX
@@ -203,6 +223,7 @@ package ap68080_pkg;
 		logic        late;       // d_v and ccr_we are 0 then, and these say what the unit writes:
 		logic        l_d;
 		logic  [4:0] l_we;
+		logic        last;
 	} ee_t;
 
 	// A result that comes late, in the clock in which it is in the unit's result register

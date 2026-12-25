@@ -3,6 +3,7 @@
 # A program on the core in lock step with the reference model: tb/lockstep.cpp compares every commit.
 # Usage: tb/run_lock.sh <program> [+self] [+corrupt=reg|wide|sr|pc|stdata|staddr|fp] [+corrupt_at=<commit>] [+plusarg ...]
 # +self: the model against itself (+x080=0: without the 68080 part, for t_fpu), no simulator (this is the only mode while rtl/ap68080.sv does not exist).
+# +seeds=<n>: the core with +seed=1 to <n>, JOBS=<n> (2) at a time.
 # CORE=<directory>: another checkout's rtl/ and programs.  Last line: LOCK PASS ... or LOCK FAIL ...
 set -e
 cd "$(dirname "$0")/.."
@@ -18,6 +19,13 @@ else
 	[ "$core" = . ] || export SRCS="$("$core/tools/rtl_files.sh" | tr '\n' ' ' | sed "s#rtl/#$core/rtl/#g")" INCS="-I$core/rtl -I$core/rtl/fpu"
 	sim=$(LOCK=1 tb/build_sim.sh)
 	cmd=("$sim" "+prog=$hex" +timeout=8000000 "$@")
+fi
+if [[ " $* " =~ " +seeds="([0-9]+) ]]; then
+	out=$(seq "${BASH_REMATCH[1]}" | xargs -P "${JOBS:-2}" -I{} bash -c 's=$1; shift; o=$("$@" "+seed=$s" 2>&1 | grep -v "^- "); grep -q "^PASS" <<< "$o" && grep "^LOCK PASS\|^interrupts" <<< "$o" | sed "s/^/seed $s: /" || { echo "seed $s:"; tail -40 <<< "$o"; echo "LOCK FAIL seed $s"; }' _ {} "${cmd[@]}")
+	echo "$out" | sort -V
+	! grep -q "LOCK FAIL" <<< "$out" || { echo "LOCK FAIL"; exit 1; }
+	awk '/LOCK PASS/ {n++; i += $5} END {if (!n) {print "LOCK FAIL: no result"; exit 1} print "LOCK PASS " n " seeds, " i " instructions"}' <<< "$out"
+	exit
 fi
 out=$("${cmd[@]}" 2>&1) || true
 grep -v '^- ' <<< "$out" | grep -v '^LOCK FAIL\|^LOCK PASS' || true

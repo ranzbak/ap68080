@@ -53,7 +53,10 @@ module ap68080_exec
 	output logic      [PIPES-1:0]              ex_mis,      // the prediction was wrong
 	output logic      [PIPES-1:0][31:0]        ex_tgt,      // ... continue here
 	output logic                               ex_taken,    // slot 0
-	output logic                               ex_trap,     // CHK, TRAPcc (T017)
+	output logic                               ex_u,        // the last clock of a unit's uop
+	output logic                               ex_trap, ex_chk, // CHK, TRAPcc takes its exception; CHK it is
+	output logic      [PIPES-1:0]              ex_odd,      // a jump through a register or memory, to an odd address
+	output logic                               ex_last,     // the group ends an instruction
 	// WB
 	output logic      [PIPES-1:0][31:0]        wb_res,
 	output logic      [4:0]                    ccr,         // after the group in WB
@@ -73,7 +76,6 @@ module ap68080_exec
 	ex_t  [PIPES-1:0] x1, x2, x3;
 	ee_t  [PIPES-1:0] ex_x;
 	ap68080_alu_pkg::actl_t [PIPES-1:0] ex_c;    // what the ALU has to do, decoded in DC3
-	logic             ex_u;                      // the last clock of a unit's uop
 	logic [PIPES-1:0] em2, em3, ex_em;           // jump to the effective address, and it is not the predicted one
 	typedef struct packed { logic v; logic [4:0] r; logic [31:0] d; } upd_t;
 	upd_t u2, u3, ue;
@@ -95,7 +97,7 @@ module ap68080_exec
 			ex_c[p] <= ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz);
 			ex_x[p] <= '{op: x3[p].op, sz: x3[p].sz, cond: x3[p].cond, ccr_we: x3[p].late ? 5'd0 : x3[p].ccr_we, imm: x3[p].imm[7:0], imm_b: x3[p].imm_b[7:0],
 			             d_v: x3[p].d_v && !x3[p].late, d_reg: x3[p].d_reg, br: x3[p].br, pred: x3[p].pred, alt: x3[p].alt, un: x3[p].un, n: x3[p].n,
-			             late: x3[p].late, l_d: x3[p].late && x3[p].d_v, l_we: x3[p].late ? x3[p].ccr_we : 5'd0};
+			             late: x3[p].late, l_d: x3[p].late && x3[p].d_v, l_we: x3[p].late ? x3[p].ccr_we : 5'd0, last: x3[p].last};
 		end
 		else if (u_fin) begin
 			if (ex_x[0].br == BR_COND) begin ex_x[0].op <= OP_BCC; ex_x[0].cond <= {3'd0, !u_tk}; end
@@ -184,6 +186,7 @@ module ap68080_exec
 			taken[g] = ex_x[g].br != BR_COND || (ex_c[g].dec ? !cc[g] && b[g][15:0] != 16'd0 : cc[g]);
 			ex_mis[g] = ex_x[g].br != BR_NONE && (taken[g] != ex_x[g].pred || ex_em[g] ||
 				(ex_x[g].br == BR_A && a[g] != ex_x[g].alt) || (ex_x[g].br == BR_B && b[g] != ex_x[g].alt));
+			ex_odd[g] = (ex_x[g].br == BR_A && a[g][0]) || (ex_x[g].br == BR_B && b[g][0]) || (ex_x[g].br == BR_EA && ex_x[g].alt[0]);
 			ex_tgt[g] = ex_x[g].br == BR_A ? a[g] : ex_x[g].br == BR_B ? b[g] : ex_x[g].alt;
 		end
 		// a DBcc whose condition holds leaves its register alone
@@ -196,6 +199,8 @@ module ap68080_exec
 	assign ua = a[0];
 	assign ub = b[0];
 	assign ex_trap  = tr[0];
+	assign ex_chk   = ex_c[0].fchk;
+	assign ex_last  = PIPES > 1 && ex_v[PIPES-1] ? ex_x[PIPES-1].last : ex_x[0].last;
 	logic [4:0]      owe_a;                   // the same for the flags that have committed, in ccr_arch
 	logic [4:0][2:0] owt_a;
 `ifdef SYNTHESIS

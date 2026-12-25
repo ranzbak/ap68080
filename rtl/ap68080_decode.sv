@@ -366,7 +366,9 @@ module ap68080_decode
 		logic        mull, m16u, mvr, mvx, user;
 		logic        fpg, am, bcc, dbcc, fbcc, fdbcc, jmp, jsr, dir;
 		logic  [2:0] l0, p1;
+		logic [16:0] fd;
 		op = w[0]; w1 = w[1]; w2 = w[2];
+		fd = {w2[15], w2} + 17'd2;                    // FDBcc: its displacement counts from the third word
 		sn = '0;
 		fpg = op[15:6] == 10'b1111_0010_00;
 		am  = op[15:9] == 7'h7F;
@@ -420,7 +422,7 @@ module ap68080_decode
 		// (68080: an odd 8-bit displacement has twice the range; an odd one of DBcc says the counter is a long)
 		if (bcc && op[7:0] != 8'h00 && op[7:0] != 8'hFF)
 			sn.bd = {{24{op[7]}}, op[7] ^ (X080 && op[0]), op[6:1], op[0] && !X080};
-		else if (fdbcc) sn.bd = {{15{w2[15]}}, {w2[15], w2} + 17'd2};
+		else if (fdbcc) sn.bd = {{15{fd[16]}}, fd};
 		else if ((bcc && op[0]) || (fbcc && op[6]) || (sn.i0 == EM_ABSL && !bcc && !dbcc && !fbcc)) sn.bd = {w1, w2};
 		else sn.bd = {{16{w1[15]}}, w1[15:1], w1[0] && !(X080 && dbcc)};
 		sn.dbl    = X080 && dbcc && w1[0];

@@ -326,7 +326,7 @@ R('MOVE_FROM_USP', U(op='MOV', sz='L', a='USP', d='AY', last=1))
 R('TRAP',  U(last=1))
 R('NOP',   U(op='MISC', cond=0, ser=1, last=1))
 R('RESET', U(op='MISC', cond=1, ser=1, last=1))
-R('STOP',  U(op='MISC', cond=2, a='IMM', ser=1, last=1))
+R('STOP',  U(op='MISC', cond=2, sz='L', a='IMM', ccr='XNZVC', ser=1, last=1))
 
 # not yet implemented in this revision: they raise F-line/illegal through
 # D1 until their routines land (see doc/STATUS.md)
@@ -496,29 +496,17 @@ R('CHK2',
   U(op='CHK2B', cond='CHK2', a='T2', b='X1R', ccr='ZC', last=1))
 
 # RTE: SR, PC and the format word; RTEF turns the format into the frame
-# length (exception 14 on an unknown format; format $1 marks a throwaway
-# frame), SP += length, then RTE loads SR and jumps -- for a throwaway
-# frame back to this RTE, which then runs on the stack the new SR selects
-# A format $7 frame also gives its EA and SSW (cond 11: these two reads
-# exist only for format $7, decided at AG once RTEF has executed): with SSW
-# CM set the MOVEM at the frame's PC continues from the stacked EA (MISC 6
-# arms it; MC68040UM 8.4.6.5).
+# length (exception 14 on an unknown format), SP += length, then RTE loads SR
+# and jumps.  Behind a throwaway frame (format $1) it does not jump: the back
+# end starts this routine again, on the stack the new SR selects.  What else
+# a format $7 frame has for the CPU (SSW CM, UM 8.4.6.5): T023
 R('RTE',
   U(op='MOV', sz='W', msz='W', a='LD', d='T1', ag='BASED', agb='SP', const=0, mfc='SUP'),
   U(op='MOV', sz='L', msz='L', a='LD', d='T2', ag='BASED', agb='SP', const=2, mfc='SUP'),
   U(op='MOV', sz='W', msz='W', a='LD', d='T3', ag='BASED', agb='SP', const=6, mfc='SUP'),
-  U(op='RTEF', sz='W', a='T3', d='T0'),
-  # (a format $7 frame's EA and SSW are read before SP moves: a fault on
-  # them stacks its frame below this one, which stays intact.  The new SP
-  # goes to T6 first: that uop waits for RTEF's T0, and so the format-7
-  # reads after it see RTEF's format)
-  U(ag='ADDT0', agb='SP', agw='T6'),
-  U(op='MOV', sz='L', msz='L', a='LD', d='T4', ag='BASED', agb='SP', const=8, cond=11, mfc='SUP'),
-  U(op='MOV', sz='L', msz='W', a='LD', b='ZERO', d='T5', ag='BASED', agb='SP', const=12,
-    cond=11, mfc='SUP'),
-  U(ag='ADDC', agb='T6', agw='SP', const=0),
-  U(op='MISC', cond=6, sz='L', a='T4', b='T5'),
-  U(op='RTE', sz='W', a='T1', b='T2', last=1))
+  U(op='RTEF', sz='L', a='T3', d='T0'),
+  U(ag='ADDT0', agb='SP', agw='SP'),
+  U(op='RTE', sz='L', a='T1', b='T2', ccr='XNZVC', br='B', last=1))
 # RTR: CCR = (SP)+ word, PC = (SP)+ long
 R('RTR',
   U(op='MOV', sz='W', msz='W', a='LD', d='T1', ag='BASED', agb='SP', const=0),
@@ -827,14 +815,9 @@ R('EXC_RESET',
     a='LD', d='ISP'),
   U(op='MOV', sz='L', ag='BASED', agb='ZERO', const=4, msz='L', mem='LD', mfc='SUP',
     a='LD', br='A', last=1))
-# interrupts.  At entry the back end has set S, cleared T, raised the mask,
-# and written T9 PC, T10 old SR; the IACK cycle (TT=3, TM=level) returns
-# the vector (AVEC: autovector, TEA: spurious).  IACKV turns it into the
-# format/vector word (cond 0) and the vector address (cond 1).
+# interrupts.  Autovectors only, so there is no acknowledge cycle: all is as
+# for the others, the mask is raised too
 R('EXC_IRQ',
-  U(op='IACKV', cond=0, sz='L', msz='B', a='LD', d='T12', mem='LD', mfc='IACK',
-    ag='BASED', agb='ZERO', const=-1),
-  U(op='IACKV', cond=1, sz='L', d='T8'),
   U(op='MOV', sz='W', a='T12', ag='BASED', agb='ISP', const=-2, msz='W', mem='ST', mfc='SUP'),
   U(op='MOV', sz='L', a='T9',  ag='BASED', agb='ISP', const=-6, msz='L', mem='ST', mfc='SUP'),
   U(op='MOV', sz='W', a='T10', ag='BASEDU', agb='ISP', const=-8, msz='W', mem='ST', mfc='SUP'),
@@ -843,9 +826,6 @@ R('EXC_IRQ',
 # with M set (68020-68040): format $0 on the master stack, then a format $1
 # throwaway frame on the interrupt stack with S set in its SR
 R('EXC_IRQM',
-  U(op='IACKV', cond=0, sz='L', msz='B', a='LD', d='T12', mem='LD', mfc='IACK',
-    ag='BASED', agb='ZERO', const=-1),
-  U(op='IACKV', cond=1, sz='L', d='T8'),
   U(op='MOV', sz='W', a='T12', ag='BASED', agb='MSP', const=-2, msz='W', mem='ST', mfc='SUP'),
   U(op='MOV', sz='L', a='T9',  ag='BASED', agb='MSP', const=-6, msz='L', mem='ST', mfc='SUP'),
   U(op='MOV', sz='W', a='T10', ag='BASEDU', agb='MSP', const=-8, msz='W', mem='ST', mfc='SUP'),
@@ -856,6 +836,9 @@ R('EXC_IRQM',
   U(op='MOV', sz='W', a='T6',  ag='BASEDU', agb='ISP', const=-8, msz='W', mem='ST', mfc='SUP'),
   U(op='MOV', sz='L', ag='BASED', agb='T8', const=0, msz='L', mem='LD', mfc='SUP',
     a='LD', br='A', cond=15, last=1))     # cond 15: the handler fetch
+
+# on at T9: a boundary at which there was nothing to do after all, RESET
+R('EXC_RESUME', U(op='MOV', sz='L', a='T9', br='A', last=1))
 
 # ----------------------------------------------------------------- AMMX
 # (rtl/ap68040_ammx.sv).  <vea> comes as operand A, register b as B (the
@@ -1014,7 +997,7 @@ def emit():
             f.write('localparam logic [2:0] DS_%s = 3\'d%d;\n' % (n, i))
         for n, i in JC.items():
             f.write('localparam logic [5:0] JC_%s = 6\'d%d;\n' % (n, i))
-        for n in ['EXC_FMT0', 'EXC_FMT2', 'EXC_FMT7', 'EXC_RESET', 'EXC_IRQ', 'EXC_IRQM',
+        for n in ['EXC_FMT0', 'EXC_FMT2', 'EXC_FMT7', 'EXC_RESET', 'EXC_IRQ', 'EXC_IRQM', 'EXC_RESUME', 'RTE',
                   'DEC_EXC', 'BCC', 'BSR', 'DBCC', 'FBCC', 'FDBCC', 'FPU_GEN',
                   'TRAP', 'ILLEGAL', 'MOVEM_RM', 'MOVEM_MR',
                   'MULL', 'MACL', 'CAS', 'M16U', 'M16S', 'M16L', 'M16UA', 'M16SA', 'M16LA', 'MOVEC_RD', 'MOVEC_WR', 'JSR', 'JSR_K', 'JMP', 'RTS',

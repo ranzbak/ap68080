@@ -113,6 +113,7 @@ public:
 			open = true;
 			self = false;
 			exc = false;
+			irq = 0;
 			fps.clear();
 			cur = c;
 			first_commit = commits;
@@ -127,7 +128,7 @@ public:
 		if (c.reg_we) put(c.rnum, c.val);
 		if (c.store) for (int i = 0; i < c.st_size; i++) stores[c.st_addr + i] = c.st_data >> 8 * (c.st_size - 1 - i);
 		if (c.fp_we) fps.push_back({c.fp_reg, c.fp});
-		if (c.exc) { exc = true; cur.vec = c.vec; }
+		if (c.exc) { exc = true; cur.vec = c.vec; if (c.vec > 24 && c.vec < 32) irq = c.vec - 24; }
 		return c.last == 1 ? check() : true;
 	}
 	bool end() {
@@ -146,6 +147,7 @@ private:
 	bool wide_seen = false;         // the source reports writes to them
 	Commit cur;
 	bool open = false, self = false, exc = false, boot = true;
+	int  irq = 0;                   // the level of an interrupt; the exception may end as another one (its vector is odd)
 	u64  first_commit = 0;
 	std::map<u32, u8> stores;
 	std::vector<Step::FpWrite> fps;
@@ -198,8 +200,8 @@ private:
 			for (auto [a, wr] : berrs) cpu.inject_berr(a, wr);
 			berrs.clear();
 		}
-		if (exc && cur.vec > 24 && cur.vec < 32 && !cpu.inject_irq(cur.vec - 24))
-			bad("  interrupt      level %d: not allowed here, the model's SR is %04x\n", cur.vec - 24, cpu.sr);
+		if (irq && !cpu.inject_irq(irq))
+			bad("  interrupt      level %d: not allowed here, the model's SR is %04x\n", irq, cpu.sr);
 		const Step &s = cpu.step();
 		if (cur.pc != s.pc) bad("  %-14s %18x %18x\n", "pc", cur.pc, s.pc);
 		else if (s.insn && cur.opw != s.opw && s.vec < 0) bad("  %-14s %18x %18x\n", "operation word", cur.opw, s.opw);

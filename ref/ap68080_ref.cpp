@@ -102,7 +102,6 @@ void Ref::interrupt(int level) {
 	int vec = 24 + level;
 	u16 old = sr;
 	u32 at = pc;
-	bool tp = trace_pend;
 	st.vec = vec;
 	st.pc = pc;
 	stopped = false;
@@ -127,8 +126,6 @@ void Ref::interrupt(int level) {
 		if (h & 1) raise(3, 2, 4 * vec, h & ~1u);
 		else pc = h;
 	} catch (const Fault &g) { raise(2, 7, at, 0, &g); }
-	// a trace pending at the same boundary comes next, before the handler's first instruction (t_exceptions 142)
-	if (new_vec == vec) trace_pend = tp;
 }
 
 bool Ref::irq_ok(int level) const {
@@ -154,6 +151,12 @@ const Step &Ref::step() {
 	st.opw = 0;
 	if (halted) return st;
 	try {
+		// a trace comes before an interrupt that waits at the same boundary; that one follows at once (UM 8.2.6, table 8-4, 8.3)
+		if (trace_pend) {
+			trace_pend = false;
+			raise(9, 2, pc, trace_addr);
+			return st;
+		}
 		int lvl = irq_force ? irq_force : nmi ? 7 : ipl;
 		if (irq_force || (lvl && (lvl == 7 ? nmi || (sr >> 8 & 7) != 7 : irq_ok(lvl)))) {
 			mask_before = 7;
@@ -161,11 +164,6 @@ const Step &Ref::step() {
 			return st;
 		}
 		mask_before = sr >> 8 & 7;
-		if (trace_pend) {
-			trace_pend = false;
-			raise(9, 2, pc, trace_addr);
-			return st;
-		}
 		if (stopped) return st;
 		st.insn = true;
 		ipc = pc;

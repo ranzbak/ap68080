@@ -1,3 +1,4 @@
+; AP68080: waithit before the count is looked at: the store that raises the interrupt is still in the store buffer when the RTS runs
 ; Audit: an interrupt taken while the front end runs down a mispredicted
 ; path.  A subroutine rewrites its return address, so the return stack
 ; predicts the RTS to the wrong place, and a level-3 interrupt is raised a
@@ -32,6 +33,7 @@ back_\@:
  move.w #1,($f100).l
  bra failed
 ok_\@:
+ bsr.w waithit
  cmpi.l #1,(HITS).l
  beq.s next_\@
  move.w #2,($f100).l
@@ -55,6 +57,7 @@ fback_\@:
  move.w #1,($f100).l
  bra failed
 fok_\@:
+ bsr.w waithit
  cmpi.l #1,(HITS).l
  beq.s fnext_\@
  move.w #2,($f100).l
@@ -199,6 +202,11 @@ h_irq:
 
 unexpected:
  move.w #99,($f100).l
+waithit:
+ move.w #5000,d0	; (the store may wait behind a line of slow fetches)
+.w: tst.l (HITS).l
+ dbne d0,.w
+ rts
 failed:
  move.w #$bad0,($f102).l
 .f:

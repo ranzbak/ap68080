@@ -39,6 +39,10 @@ A speculative read of a device register (the serialised test counts two reads): 
 
 ## Notes from other tasks
 
+From T017:
+- MOVEC stores and reads ITT0/1 and DTT0/1 (mask `FFFFE364`), TC, URP, SRP, MMUSR; nothing acts on them. `t_ec040` stays red for that.
+- An exception changes S while stores of user mode may still wait in the store buffer: their function code must travel with the store, not come from SR when it leaves. (A write of SR by an instruction waits for the stores; an exception entry does not.)
+
 From T003:
 - `t_ec040` is written (T003). The DTT match uses the function code of MOVES; the W bit of an ITT does nothing; the $7 frame of a write protection fault has SSW.ATC set. Clearing CACR.DE must not lose dirty blocks.
 - `t_ttmode` also checks that an address no DTT covers is really cached; `t_ec040` does not.

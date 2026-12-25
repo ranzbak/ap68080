@@ -90,7 +90,8 @@ module tb_backend
 	logic [2:0] mem_fc;
 	commit_t [1:0] cmt;
 	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB)) dut (.dc_cach(cach), .in_room(), .res(), .smode(), .master(), .cacr(), .vbr(),
-		.inv_v(), .inv_all(), .inv_addr(), .inv_rdy(1'b1), .inv_done(1'b1), .halted(), .cp_pc(), .*);
+		.inv_v(), .inv_all(), .inv_addr(), .inv_rdy(1'b1), .inv_done(1'b1), .halted(), .dbg_pc(),
+		.jump(), .hold(), .x_v(), .x_rt(), .x_pc(), .ipl_n(3'b111), .nresetout(), .*);
 	always_ff @(posedge clk) cach <= !dc_addr[AW-1];
 
 	logic snoop_stb, xfer_v, xfer_rd, ev, ev_rd, ev_err;

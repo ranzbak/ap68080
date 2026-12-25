@@ -45,7 +45,10 @@ module ap68080_units
 	// control registers
 	output logic             smode, master,
 	output logic [31:0]      cacr, vbr,
-	output logic             halt,                  // an exception the core cannot take yet (T017)
+	output logic [15:8]      sr,
+	output uexc_t            ux,                    // with u_res
+	input  wire logic        sr_we,                 // an exception's (ap68080_commit.sv); no unit is at work then
+	input  wire logic [15:8] sr_d,
 	// instruction cache invalidation: held until taken, then until done
 	output logic             inv_v, inv_all,
 	output logic [31:6]      inv_addr,
@@ -71,12 +74,12 @@ module ap68080_units
 				U_AM:    c <= N_AM - 3'd1;
 				U_BF:    c <= x.op == OP_BFSET ? 3'd1 : x.cond[2:0] == 3'd7 ? 3'd4 : 3'd3;
 				U_CM:    c <= x.op == OP_CAS2W || x.op == OP_CAS2R ? 3'd1 : 3'd2;
-				U_CT:    c <= x.op == OP_SPR || x.op == OP_SRLOG || x.op == OP_MDRES ? 3'd1 : 3'd0;
+				U_CT:    c <= x.op == OP_SPR || x.op == OP_RTEF || x.op == OP_MDRES ? 3'd1 : x.op == OP_SRLOG || x.op == OP_RTE ? 3'd5 : 3'd0;
 				default: c <= 3'd0;
 			endcase
 			if (x.late) c <= 3'd0;
 		end
-		else if (c != 3'd0) c <= c - 3'd1;
+		else if (c != 3'd0 && !(srs && c == 3'd5 && st_busy)) c <= c - 3'd1;
 		if (rst) begin c <= 3'd0; u.ea_we <= 1'b0; end
 	end
 
@@ -164,6 +167,7 @@ module ap68080_units
 		md_res = wd ? {md_hi[15:0], md_lo[15:0]} : md_lo;
 		md_fm  = ovf ? 5'b01111 : 5'd0;
 		md_fl  = {1'b0, ccr[3:2], 2'b10};
+		if (div0) begin md_fm = 5'b01111; md_fl = {1'b0, ccr[3:1], 1'b0}; end
 	end
 	// multiply: T+1 the operands get a 33rd bit, T+2 and T+3 are the product's two registers.  A 64-bit product waits in p64 for
 	// the two OP_MDRES behind it, which come this way too
@@ -251,7 +255,8 @@ module ap68080_units
 	//----------------------------------------------------------------------
 	// FPU.  Its results are registered once more: they come late in the clock
 	//----------------------------------------------------------------------
-	logic        fp_v, fp_fin, fp_dk, fp_tk, fp_x;
+	logic        fp_v, fp_fin, fp_dk, fp_tk;
+	uexc_t       fp_x;                              // with fp_fin
 	logic [31:0] fp_res;
 	generate if (FPU_ON) begin : g_fpu
 		logic        hold, dkill, taken, xnext, xcommit, st_kill;
@@ -269,7 +274,7 @@ module ap68080_units
 			fp_v   <= !rst && (go ? x.un == U_FP : fp_v && hold);
 			fp_fin <= !rst && fp_v && !hold;
 			fp_res <= res; fp_dk <= dkill; fp_tk <= taken;
-			fp_x   <= !rst && fp_v && !hold && xvec != 8'd0;
+			fp_x   <= '{v: fp_v && !hold && xvec != 8'd0, k: X_EXC, vec: xvec, fv: 1'b1, fmt: xfmt, next: xnext, keep: xcommit, addr: xaddr};
 		end
 	end
 	else begin : g_nofpu
@@ -287,7 +292,15 @@ module ap68080_units
 	// control registers; NOP; cache maintenance
 	//----------------------------------------------------------------------
 	wire logic   ct_v = u.un == U_CT;
-	logic [15:8] sr;
+	// SR is written when the stores in front have reached the bus, and the instruction ends when the new mask has met the
+	// interrupt level that they left: a handler may clear its request and return at once
+	wire logic   srs  = ct_v && (u.op == OP_SRLOG || u.op == OP_RTE);
+	wire logic   stop = ct_v && u.op == OP_MISC && u.cond == 4'd2;
+	logic  [2:0] sfc, dfc;
+	logic  [3:0][31:0] tt;                          // ITT0, ITT1, DTT0, DTT1: only held so far (T020)
+	logic        fmt1;                              // RTE: a throwaway frame
+	logic  [3:0] ffmt;
+	logic        fbad;
 	logic [15:0] sr_n;
 	logic [31:0] spr;
 	typedef enum logic [1:0] {M_IDLE, M_ST, M_REQ, M_INV} mst_t;
@@ -299,8 +312,10 @@ module ap68080_units
 	assign inv_all  = u.imm_b[4];                   // all, or a page
 	assign inv_addr = ua[31:6];
 	assign m_fin    = (ms == M_ST && !st_busy && !(u.cond == 4'd3 && u.imm_b[7])) || (ms == M_INV && inv_done);
+	assign ffmt = ua[15:12];
+	assign fbad = ffmt > 4'd3 && ffmt != 4'd7;
 	always_comb begin
-		case (u.cond[1:0])
+		case (u.op == OP_SRLOG ? u.cond[1:0] : 2'd3)
 			2'd0:    sr_n = {sr, 3'd0, ccr} & ua[15:0];
 			2'd1:    sr_n = {sr, 3'd0, ccr} | ua[15:0];
 			2'd2:    sr_n = {sr, 3'd0, ccr} ^ ua[15:0];
@@ -308,7 +323,10 @@ module ap68080_units
 		endcase
 		sr_n = sr_n & (X080_ON ? 16'hFF1F : 16'hF71F);     // bit 11: the 68080's Apollo bit, only stored
 		case (u.imm)
+			8'h00:   spr = {29'd0, sfc};
+			8'h01:   spr = {29'd0, dfc};
 			8'h02:   spr = cacr;
+			8'h04, 8'h05, 8'h06, 8'h07: spr = tt[u.imm[1:0]];
 			8'h11:   spr = vbr;
 			8'h20:   spr = {16'd0, sr, 3'd0, ccr};
 			8'h21:   spr = {27'd0, ccr};
@@ -317,6 +335,8 @@ module ap68080_units
 		if (u.sz != SZ_L) spr[31:16] = ub[31:16];
 		if (u.sz == SZ_B) spr[15:8]  = ub[15:8];
 		if (u.op == OP_MDRES) spr = u.cond[0] ? md_lo : md_hi;
+		if (u.op == OP_RTEF)  spr = ffmt[3:1] == 3'd0 ? 32'd8 : ffmt[2] ? 32'd60 : 32'd12;
+		if (u.op == OP_RTE)   spr = ub;
 	end
 	always_ff @(posedge clk) begin
 		case (ms)
@@ -326,12 +346,20 @@ module ap68080_units
 			default: if (inv_done) ms <= M_IDLE;
 		endcase
 		if (u1 && ct_v && u.op == OP_SPW) case (u.imm_b)
+			8'h00:   sfc  <= ua[2:0];
+			8'h01:   dfc  <= ua[2:0];
 			8'h02:   cacr <= ua & 32'h8000_8000;
+			8'h04, 8'h05, 8'h06, 8'h07: tt[u.imm_b[1:0]] <= ua & 32'hFFFF_E364;
 			8'h11:   vbr  <= ua;
 			default: ;
 		endcase
-		if (u1 && ct_v && u.op == OP_SRLOG) sr <= sr_n[15:8];
-		if (rst) begin sr <= 8'h27; cacr <= '0; vbr <= '0; ms <= M_IDLE; end
+		if (u1 && ct_v && u.op == OP_RTEF) fmt1 <= ffmt == 4'd1;
+		if ((srs && c == 3'd4) || (stop && m_fin)) sr <= sr_n[15:8];
+		if (sr_we) sr <= sr_d;
+		if (rst) begin
+			sr <= 8'h27; cacr <= '0; vbr <= '0; ms <= M_IDLE;
+			for (int i = 0; i < 4; i++) tt[i][15] <= 1'b0;
+		end
 	end
 
 	//----------------------------------------------------------------------
@@ -340,10 +368,17 @@ module ap68080_units
 	wire logic md_r = u.op == OP_MDRES;             // the second result of a divide
 	assign fin      = c == 3'd1 || (md_done && div) || div0 || fp_fin || m_fin;
 	assign fin_wait = fin && w;
-	assign dk       = fp_fin ? fp_dk : md_r ? md_ovf : u.un == U_CM ? cm_dk : div && ovf;
+	assign dk       = fp_fin ? fp_dk : md_r ? md_ovf : u.un == U_CM ? cm_dk : div && (ovf || div0);
 	assign tk       = fp_fin && fp_tk;
 	always_ff @(posedge clk) begin
-		halt <= !rst && (div0 || fp_x || (cm_r && cm_trap));
+		ux <= '{v: 1'b1, k: X_EXC, vec: 8'd5, fv: 1'b0, fmt: 4'd0, next: 1'b1, keep: 1'b1, addr: fp_x.addr};
+		if (fp_fin) ux <= fp_x;
+		else if (u.un == U_CT && u.op == OP_RTEF) begin ux.v <= fbad; ux.vec <= 8'd14; ux.next <= 1'b0; end
+		else if (u.un == U_CT && u.op == OP_RTE)  begin ux.v <= fmt1; ux.k <= X_RTE; end
+		else if (m_fin)                           begin ux.v <= u.cond == 4'd1 || u.cond == 4'd2; ux.k <= u.cond[0] ? X_RESET : X_STOP; end
+		else if (u.un == U_CM)                    begin ux.v <= cm_trap; ux.vec <= 8'd6; end
+		else if (!div0)                           ux.v <= 1'b0;
+		if (rst || !fin) ux.v <= 1'b0;
 		case (us)
 			S_BCD:   begin u_res <= bcd_res; u_fl <= sl_fl; u_fm <= shift ? 5'b10011 : 5'b11111; end
 			S_DIV:   begin u_res <= md_res; u_fl <= md_fl; u_fm <= md_fm; end
@@ -352,7 +387,7 @@ module ap68080_units
 			S_AM:    begin u_res <= am_res; u_fl <= '0;    u_fm <= '0; end
 			S_BF:    begin u_res <= bf_res; u_fl <= {1'b0, bf_fl}; u_fm <= 5'b01111; end
 			S_CM:    begin u_res <= cm_res; u_fl <= cm_fl; u_fm <= 5'b01111; end
-			default: begin u_res <= spr;    u_fl <= sr_n[4:0]; u_fm <= {5{u.op == OP_SRLOG}}; end
+			default: begin u_res <= spr;    u_fl <= sr_n[4:0]; u_fm <= {5{srs || u.op == OP_MISC}}; end
 		endcase
 		if (us_sh) u_res <= sh_res;                 // the last multiplexer: a shift is the longest way here
 	end

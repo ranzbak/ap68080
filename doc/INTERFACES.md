@@ -32,8 +32,8 @@ to them.
 | `fq_t` | F4 to D1, one row of the window | `w[8]` (an aligned block of 16 bytes), `pd[8]` (length 3 bits, branch 1 bit), `pc` of the block, `start` (first word used), `pred_taken` with `stop` (the branch's last word is `stop`-1), `pred_target`, `way`, `known` |
 | `dslot_t` | D1 to D2 | `opw`, `ext[4]`, `pc`, `len`, `more`, `cont`, `pred` (`taken`, `target`, `known`, `way`) |
 | `bres_t` | EX to fetch | a resolved branch: `v`, `kind`, `taken`, `known` and `way` from `pred`, `retarget`, `last`, `target` |
-| `drec_t` | D2 to D3 | an instruction: first micro-address `rt`, operation, size, `exc`, immediate, both operand addresses worked out, `t0` (on the 68040's T0 trace list), the branch's prediction. An exception routine enters as a record with `rt` = its address and zeros else (the reset does; T017). The branch target `tg` comes one clock later; its bit 0 is 1 for a direct branch to an odd address |
-| `uop_t` | D3 to RR | `u`: the AP68040's `uop_t` (field list: `ap68040_pkg.sv`), beside it `rb_hi` (reads the wide file), `fuse_kind`, `slot`, and for the commit port `opw`. `u` means what it means in the AP68040, with these differences: `ser` (which includes writes of SR) comes with `br` = BR_IMM to the next instruction; `upd2_*`, `dmv`/`dma`, `ras`, `bst`, `first`, `exr` are always 0. D3 builds `mfc`, `mprog`, `mlock`, `mlocke`, `mwi`, `dyn`/`dynk`, `t0cof`, but the back end does not use them yet (T016, T017, T018, T020). An operation the core has no unit for leaves D3 with `exc` = 4 and no effects: `miss` in `ap68080_issue.sv` has the list |
+| `drec_t` | D2 to D3 | an instruction: first micro-address `rt`, operation, size, `exc`, immediate, both operand addresses worked out, `t0` (on the 68040's T0 trace list), the branch's prediction. An exception routine, RTE's second round and the way out of STOP enter as a record too: the back end gives `x_rt` and `x_pc` with `x_v`, and write back has put what the routine reads into the temporaries T8 to T12. The branch target `tg` comes one clock later; its bit 0 is 1 for a direct branch to an odd address |
+| `uop_t` | D3 to RR | `u`: the AP68040's `uop_t` (field list: `ap68040_pkg.sv`), beside it `rb_hi` (reads the wide file), `fuse_kind`, `slot`, and for the commit port `opw`. `u` means what it means in the AP68040, with these differences: `ser` (which includes writes of SR) comes with `br` = BR_IMM to the next instruction; `upd2_*`, `dmv`/`dma`, `ras`, `bst`, `first`, `exr` are always 0. D3 builds `mfc`, `mprog`, `mlock`, `mlocke`, `mwi`, `dyn`/`dynk`, `t0cof`, but the back end does not use them yet (T016, T017, T018, T020). A direct branch to an odd address leaves D3 with `exc` = 3, taken or not. An operation the core has no unit for leaves with `exc` = `EXC_MISS` ($FF, no vector) and no effects, and the core halts at it: `miss` in `ap68080_issue.sv` has the list |
 | `ex_t` | AG to WB | per slot: the fields of `uop_t` that operand read, ALU, branch and write back use |
 | `ag_t` | AG to DC1 | `ea`, `size`, `rd`, `wr`, `upd_reg`, `upd_val`, and how the pass was issued (`part`, `hold`) |
 | `acc_t` | DC1 to the bus unit | one access inside a line: line, double words, byte lanes |
@@ -43,10 +43,12 @@ Load data (32 bits; T032 widens it to 64) and results are plain registers in `ap
 Stall and flush wires, each a register (`ARCHITECTURE.md` section 3): `stall` (D3 to D1 and the fetch unit), `dec_v` (D2 to the fetch unit), `redir` (back end to all in front of it).
 
 D3 to the back end (`ap68080_backend.sv`): `in_v[slot]`, `in_uop[slot]`, taken at the clock edge where `in_rdy` (a register)
-is high; slot 0 is always filled first. `in_room` says that the uops of the next two clocks will fit too. `redir` with `target`, both registers: the front end continues at `target`; uops
-offered in the clock of `redir` are dropped, so from the next clock on only the right path may be offered.
+is high; slot 0 is always filled first. `in_room` says that the uops of the next two clocks will fit too. `redir`, a register: uops offered in this clock are dropped. With `jump`
+the front end continues at `target`, and from the next clock on only the right path may be offered. Without `jump` an exception (or STOP,
+RESET) begins: `hold` is high from the next clock on, decode stays empty, fetch gets no address; what comes next is the record
+of `x_v`, and the last uop of its routine jumps.
 `res` (`bres_t`) reports every branch as it commits; a uop brings what it needs for that in `bs` (`bside_t`), which waits beside
-the window. `inv_v`, `inv_all`, `inv_addr` ask for an invalidation (CINV, CPUSH). `halted`: an exception the core cannot take yet.
+the window. `inv_v`, `inv_all`, `inv_addr` ask for an invalidation (CINV, CPUSH). `halted`: a double fault, or an instruction the core cannot do yet (`EXC_MISS`); only a reset ends it.
 `dc_addr` is the data address in DC1; the region logic answers one clock later with `dc_cach`.
 
 ### Fetch unit: rules of its ports (`ap68080_fetch`)
@@ -91,8 +93,8 @@ connects it in the tap:
 
 | Field | Meaning | State |
 |---|---|---|
-| `sr` | the SR after this uop; only the instruction's last commit counts | CCR only (T012); all 16 bits: T017, then `SR_MASK = 16'hFFFF` |
-| `exc`, `vec` | an exception was processed in this instruction: its commits are the instruction's own, then those of the exception routine, all with the instruction's `pc` and one `last`. An interrupt: one instruction of its own, `pc` = the stacked PC, `vec` 25 to 31. A trace: the same with `vec` 9. A double bus fault: `vec` 2, then the core halts | not driven: T017 |
+| `sr` | the SR after this uop; only the instruction's last commit counts | all 16 bits (T017) |
+| `exc`, `vec` | an exception was processed in this instruction: its commits are the instruction's own, then those of the exception routine, all with the instruction's `pc` and one `last`. If the handler's address is odd the address error's routine follows, with `vec` 3, still without `last` before it. An interrupt: one instruction of its own, `pc` = the stacked PC, `vec` 25 to 31. A trace: the same with `vec` 9. A double bus fault: `vec` 2, then the core halts. The routine that leaves STOP (`UA_EXC_RESUME`) does not appear | as described (T017) |
 | `last` | this commit ends its instruction | `u.last` of the uop (T012) |
 | `fpw_v`, `fpw_reg`, `fpw_val[79:0]` | an FP register write (extended format, the low 11 mantissa bits 0) in the commits of its instruction | proposed for T018; without it FP registers are compared only when a program stores them |
 | `fused` | two instructions in one commit | the harness does not know it yet: with `FUSE=1` it must step the model twice and compare once |
@@ -103,6 +105,11 @@ connects it in the tap:
 | reset routine | commits with `pc` 0 before the first instruction | as T012 does |
 
 ## 4. Units with a start/done hand-over
+
+What a unit asks of write back comes as `ux` (`uexc_t`), a register beside `u_res`: an exception (`X_EXC`: vector, frame format if
+the vector does not say it, `next`: the stacked PC is the next instruction, `keep`: the uop's address register update stands),
+or what STOP, RESET and the RTE of a throwaway frame need once they have committed. A unit that finds an exception fills in
+`ux` and nothing else; an operation that is not built yet goes into `miss`, never into `ux`.
 
 All of them sit in `ap68080_units.sv`; towards EX there is one hand-over. `go` in the uop's first clock in EX (T), with its
 operands `a`, `b`, load data and address: the uop will commit. `fin` in its last clock but one, with `dk` (no register write)

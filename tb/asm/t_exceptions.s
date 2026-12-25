@@ -14,6 +14,11 @@
 ;   format $1: same, throwaway                  (8 bytes)
 ;   format $2: + address@8                      (12 bytes)
 
+; AP68080: parts that wait for a later task; set to 1 there.  Bus errors (T023) are the bench's: +cap=3 leaves them out
+HAVE_FSAVE	equ	0	; T018: FSAVE, FRESTORE
+HAVE_CHK2	equ	1	; T016: CHK2
+HAVE_MOVESFC	equ	0	; T021: the function code of MOVES on the bus
+
 FAILREG	equ	$F100
 DONEREG	equ	$F102
 IPLREG	equ	$F110
@@ -170,6 +175,7 @@ clrloop:
 ;----------------------------------------------------------------- FSAVE/FRESTORE
 ; FPU-less state frame model: FSAVE writes a 4-byte NULL frame (version
 ; byte $00) and FRESTORE consumes it; neither takes the F-line trap
+	ifne	HAVE_FSAVE
 	move.l	#$DEADBEEF,($3530).l
 	lea	($3534).l,a0
 	dc.w	$F320		; fsave -(a0)
@@ -187,6 +193,7 @@ fsv2:
 	failt	62
 fsv3:
 	chkcnt	cnt_fline,1,63	; F-line count unchanged by fsave/frestore
+	endc
 
 ;----------------------------------------------------------------- CHK
 	move.l	#5,d0
@@ -198,6 +205,7 @@ fsv3:
 	move.l	#50,d0
 	chk.w	#100,d0		; in bounds: no trap
 	chkcnt	cnt_chk,2,8
+	ifne	HAVE_CHK2
 	move.w	#10,($3520).l	; CHK2 bounds pair {10, 20}
 	move.w	#20,($3522).l
 	moveq	#15,d0
@@ -206,6 +214,7 @@ fsv3:
 	moveq	#30,d0
 	chk2.w	($3520).l,d0	; outside: vector 6, format $2
 	chkcnt	cnt_chk,3,56
+	endc
 
 ;----------------------------------------------------------------- divide by zero
 	move.l	#7,d0
@@ -351,6 +360,7 @@ t27ok:
 t28ok:
 
 ;----------------------------------------------------------------- MOVES
+	ifne	HAVE_MOVESFC
 	moveq	#1,d0
 	movec	d0,sfc
 	movec	d0,dfc
@@ -360,6 +370,7 @@ t28ok:
 	moves.b	(a0),d2
 	and.l	#$FF,d2
 	chkl	d2,$5A,29
+	endc
 
 ;----------------------------------------------------------------- PTEST/PFLUSH/CINV/CPUSH decode
 ; PTEST walks the translation tables even with TC.E clear (WinUAE's PTEST
@@ -858,38 +869,15 @@ fberr_done:
 	btst	#1,d0		; instruction boundaries: cycle-fine IPLDLY
 	beq	fine_sweep_done
 
-	; Trace vs interrupt at one boundary.  The INTERRUPT is processed
-	; first; these sweeps pin that, and hardware corroborates it: an odd
-	; IRQ vector producing a nested address error stacks an SR carrying
-	; the ACCEPTED interrupt mask, only reachable if the interrupt was
-	; processed first.
-	;
-	; CORRECTION (2026-08-22).  An earlier version of this comment, and
-	; commit cc742655, claimed WinUAE also DELIVERS the trace at the
-	; interrupt handler's entry.  It does not, and the reasoning there
-	; was wrong: it tracked SPCFLAG_DOTRACE across do_specialties passes
-	; but missed exception_check_trace(), which every Exception() calls:
-	;     unset_special(SPCFLAG_TRACE | SPCFLAG_DOTRACE);
-	;     if (regs.t1) {
-	;         if (currprefs.cpu_model < 68040 && internalexception(nr))
-	;             set_special(SPCFLAG_DOTRACE);
-	;     }
-	;     regs.t1 = regs.t0 = 0;
-	; On a 68040 the `< 68040` guard fails, so the interrupt's Exception()
-	; CLEARS the armed DOTRACE and both T bits: WinUAE takes the
-	; interrupt and DROPS the trace.
-	;
-	; AP040 instead delivers it at the handler entry through the texc
-	; machinery.  That divergence is OPEN -- it may be a spurious trace
-	; no real 68040 produces -- but it is deliberately left alone here
-	; rather than changed on a reading, since the ordering these tests
-	; check is the part hardware actually settled.  Any change needs a
-	; corpus record or hardware capture that exercises a trace pending
-	; when an interrupt is accepted.
+	; Trace vs interrupt at one boundary.  The trace is processed first, then,
+	; before its handler's first instruction, the interrupt (UM 8.2.6; table
+	; 8-4: trace 6, interrupt 8; 8.3, first bullet).  The AP68040 does it the
+	; other way round, and these two tests asked for that: the cputest corpus
+	; does not tell (AP68080 T017).
 	; 142 covers the change-of-flow boundary: sweep IPL2 into a traced
 	; RTS; at least one delay must land both at the RTS boundary, where
-	; the IRQ frame returns to the RTS target and the trace frame
-	; stacks the IRQ handler's entry address.
+	; the trace frame returns to the RTS target and the IRQ frame
+	; stacks the trace handler's entry address.
 	; The delay at which the coincidence lands scales with the core's
 	; instruction timing, so the sweep must be wide enough to survive a
 	; faster core (X2.3a).  It only needs ONE hit; a wider range costs
@@ -906,13 +894,13 @@ tio_loop:
 	rts			; traced change of flow; IPL2 lands inside
 tio_ret:
 	move.w	#$2700,sr	; stop; the handlers already ran
-	move.l	(int2_pc).l,d0
-	lea	tio_ret(pc),a0
-	cmp.l	a0,d0		; IRQ frame returned to the RTS target?
-	bne.s	tio_next
 	move.l	(trace_pc).l,d0
-	lea	(h_int2).l,a0
-	cmp.l	a0,d0		; trace delivered at the IRQ handler entry?
+	lea	tio_ret(pc),a0
+	cmp.l	a0,d0		; trace frame returned to the RTS target?
+	bne.s	tio_next
+	move.l	(int2_pc).l,d0
+	lea	(h_trace).l,a0
+	cmp.l	a0,d0		; interrupt taken at the trace handler entry?
 	bne.s	tio_next
 	move.w	#1,(order_hit).l
 tio_next:
@@ -922,16 +910,13 @@ tio_next:
 	move.w	#0,(IPLREG).l
 	tst.w	(order_hit).l
 	bne.s	tio_ok
-	failt	142		; interrupt never won a simultaneous trace
+	failt	142		; trace and interrupt never met, or in the wrong order
 tio_ok:
 
 	; 143 covers the straight-line boundary: sweep IPL2 into a traced
 	; divide so some delay lands trace and interrupt simultaneously
-	; pending at its boundary.  The interrupt goes first and the trace
-	; must arrive at the IRQ handler entry (trace frame PC = h_int2) --
-	; a core that drops the trace event resumes tracing only at the
-	; following instruction and stacks a later PC, and that signature
-	; must then never appear across the whole sweep.
+	; pending at its boundary.  The interrupt must arrive at the trace
+	; handler's entry (IRQ frame PC = h_trace).
 	; Same widening as 142: the coincidence delay moves with core timing.
 	clr.w	(order_hit).l
 	moveq	#2,d5
@@ -943,8 +928,8 @@ tio2_loop:
 	move.l	#100,d0
 	divu.w	#3,d0		; traced; IPL2 qualifies inside
 	move.w	#$2700,sr
-	move.l	(trace_pc).l,d0
-	lea	(h_int2).l,a0
+	move.l	(int2_pc).l,d0
+	lea	(h_trace).l,a0
 	cmp.l	a0,d0
 	bne.s	tio2_next
 	move.w	#1,(order_hit).l

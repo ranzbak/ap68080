@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-2.0-only
-; T016, runs from T017 on: a level 2 interrupt 1 to 64 clocks after the instruction before, so in and behind a MOVEM.  The 68040 takes it at a MOVEM's start or
+; T016: a level 2 interrupt 1 to 64 clocks after the instruction before, so in and behind a MOVEM.  The 68040 takes it at a MOVEM's start or
 ; end, never in its middle: when the frame's PC is that of the MOVEM, no register may have changed, and after RTE it runs from its start;
 ; behind it every register is there.  Four forms, caches off and on.  What must be there comes from the same MOVEM without interrupt.
 ; $F104 logs how many interrupts found the MOVEM not begun, in the upper word, and over, in the lower one.
@@ -104,20 +104,19 @@ all:	form	1,movem.l,d0-d6/a0-a1,-(a2)
 	form	3,movem.l,(a2),d0-d6/a0-a5
 	form	4,movem.w,d0-d6/a0-a2/a4,2(a2)
 	move.l	nold.w,$F104
-	moveq	#6,d0
-	tst.w	nold.w
-	beq	bad
-	moveq	#7,d0
-	tst.w	nold+2.w
-	beq	bad
-	clr.l	nold.w
 	movec	cacr,d0
 	tst.l	d0
 	bne.s	good
 	move.l	#$80008000,d0
 	movec	d0,cacr
 	bra	all
-good:	move.w	#$600D,$F102
+good:	moveq	#6,d0			; (over both passes: with slow memory and no cache 64 clocks end inside the MOVEM)
+	tst.w	nold.w
+	beq	bad
+	moveq	#7,d0
+	tst.w	nold+2.w
+	beq	bad
+	move.w	#$600D,$F102
 stop:	bra.s	stop
 
 fill:	lea	buf.w,a0

@@ -1,3 +1,2 @@
 # Programs of the integer instructions that cannot run on the core yet: name, the task that must run them, why.
-t_movem_irq T017 interrupts and RTE; proven on tb/ref040 (all port modes) and on the model
 t_integer T021 a store into the next instruction, no CINV (in step for 910 of 956 instructions)

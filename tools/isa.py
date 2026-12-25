@@ -334,7 +334,7 @@ def ea_legal(e, op):
 # sites; taken control transfers are traced by the back end)
 T0_RT = {'SR_LOG', 'MOVE_TO_SR', 'MOVE_TO_USP', 'NOP', 'MOVEC_WR', 'CAS',
          'CAS2', 'MOVES', 'CACHE_OP', 'FDBCC', 'FSAVE',
-         'FRESTORE'}
+         'FRESTORE', 'RTE', 'STOP'}
 
 
 # Routines beyond plain operations through the ALU (and the shifter): multiply, divide, BCD, frames, transfers of several
