@@ -144,7 +144,7 @@ module ap68080_units
 	logic [31:0] sh_res, bcd_res;
 	logic  [4:0] sl_fl;
 	logic        shift;
-	ap68080_slow slow (.clk, .go, .op_n(x.op), .sz_n(x.sz), .cnt_n(a[5:0]), .op(u.op), .a(ua[15:0]), .b(ub), .ccr(ccr_x),
+	ap68080_slow slow (.clk, .go, .op_n(x.op), .sz_n(x.sz), .cnt_n(a[5:0]), .op(u.op), .a(ua), .sel(u.w[27:16]), .pf({u.cond[0], u.w[7]}), .b(ub), .ccr(ccr_x),
 		.shift, .sh_res, .bcd_res, .fl(sl_fl));
 
 	//----------------------------------------------------------------------
@@ -195,17 +195,19 @@ module ap68080_units
 		else if (!k3.wd) mu_fl[1] = p3[63:32] != {32{k3.sg && p3[31]}};
 	end
 	// 68080, the MACL family: T+4 the scaled product, T+5 the accumulators.  An access by MOVEC (n = N_ACC) comes behind it
-	typedef struct packed { logic v, as, bs, a, b; logic [1:0] sc; } mac_t;
-	mac_t        g2, g3, g4;                        // valid; subtract from the first, the second; which ones; the scale
+	typedef struct packed { logic v, as, bs, a, b; } mac_t;
+	mac_t        g2, g3, g4;                        // valid; subtract from the first, the second; which ones
+	logic  [1:0] gs2, gs3;                          // the scale
 	logic        acw, acr;
 	logic [47:0] mv;
 	logic [1:0][47:0] acc;
 	assign acr = u.un == U_CT && c == 3'd1 && u.op == OP_SPR && u.imm[7:1]   == 7'h0E;
 	assign acw = u.un == U_CT && c == 3'd1 && u.op == OP_SPW && u.imm_b[7:1] == 7'h0E;
 	always_ff @(posedge clk) begin
-		g2 <= '{v: X080_ON && u1 && u.op == OP_MUL && u.cond[2], as: u.w[27:26] == 2'd3, bs: u.w[27:26] != 2'd0, a: u.w[16], b: u.w[20], sc: u.w[19:18]};
+		g2 <= '{v: X080_ON && u1 && u.op == OP_MUL && u.cond[2], as: u.w[27:26] == 2'd3, bs: u.w[27:26] != 2'd0, a: u.w[16], b: u.w[20]};
 		g3 <= g2; g4 <= g3;
-		mv <= 48'($signed(p3) >>> (g3.sc == 2'd1 ? 23 : g3.sc == 2'd3 ? 25 : 24));
+		gs2 <= u.w[19:18]; gs3 <= gs2;
+		mv <= 48'($signed(p3) >>> (gs3 == 2'd1 ? 23 : gs3 == 2'd3 ? 25 : 24));
 		for (int i = 0; i < 2; i++) begin
 			logic fst;
 			fst = g4.a == 1'(i);

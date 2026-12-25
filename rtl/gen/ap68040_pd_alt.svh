@@ -33,7 +33,7 @@ function automatic logic [24:0] pd_alt(input logic [4:0] k);
 		5'd28: pd_alt = 25'h015043f;  // ORSR
 		5'd29: pd_alt = 25'h015043f;  // ORSR
 		5'd30: pd_alt = 25'h015043f;  // ORSR
-		5'd31: pd_alt = 25'h117987f;  // AMMX
+		5'd31: pd_alt = 25'h12e987f;  // AMMX
 		default: pd_alt = 25'h1ff0000;
 	endcase
 endfunction

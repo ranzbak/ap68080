@@ -11,6 +11,8 @@
 // One uop per clock can go through.  A uop that reads a register must come 2 clocks after the one that writes it, or later
 // (RR in ap68080_agen.sv keeps the distance): results are forwarded from T+3 and T+4 into T+1.  q, m and p need no
 // distance, but EXM and BSM take q in T+1: only an LDH may come right before them, and it always does.
+// Bit 7 of the extension word, never set in an AMMX instruction: a long word for the integer unit (tools/ucode.py W).  STR gives the
+// lower half of register b, LOAD writes that of d.  The lower halves of 0 to 7 are not those of D0 to D7: they are B0 to B7.
 // st_ra, st_rd: a register to store, read with the same forwarding, in the same clock.
 `default_nettype none
 module ap68080_ammx
@@ -46,13 +48,14 @@ module ap68080_ammx
 	                         sub_n == AM_TR2 ? {rv_n[4:2], 2'b10} : rv_n;
 	wire logic [4:0] rb_n  = trn_n ? {rv_n[4:2], sub_n == AM_TR2, 1'b1} : pk_n && sub_n != AM_STH ? rd_n : {opw_n[7], ext_n[15:12]};
 	logic      [4:0] ra, rb;
-	logic      [1:0] fwa, fwb;                                   // the result in T+3, in T+4 is for this register
+	logic [1:0][1:0] fwa, fwb;                                   // [half]: the result in T+3, in T+4 is for this register
 	wire logic [5:0] opn   = ext[5:0];
 	wire logic       cmpn  = opn[5:4] == 2'b10;                 // PCMPcc 20-23, 2C-2F
 	wire logic       mnxn  = opn[5:4] == 2'b11;                 // PMIN PMAX 30-37
 	wire logic       avgn  = opn == 6'h0C;
 
-	logic        v2, v3, we2, we3, wq_we;
+	logic        v2, v3;
+	logic  [1:0] we2, we3, wq_we;                                // {upper, lower half}
 	logic  [4:0] d2, d3, wq_d;
 	logic [63:0] fa, fb, fs, a, b, q, r, wq_r;
 	logic  [3:0] s2;                               // sub
@@ -61,10 +64,13 @@ module ap68080_ammx
 	logic        pk2, bf, cmp, avg, subt, lnk, sgn;
 	logic  [9:0] ls;                               // T+2: selects lo
 	logic        ar2, sel2, ar3, sel3;             // the result is ar, sel; else lo
-	ap68040_lutram #(.AW(5), .DW(64)) rfa (.clk, .we(wq_we), .waddr(wq_d), .wdata(wq_r), .raddr(ra), .q(fa));
-	ap68040_lutram #(.AW(5), .DW(64)) rfb (.clk, .we(wq_we), .waddr(wq_d), .wdata(wq_r), .raddr(rb), .q(fb));
-	ap68040_lutram #(.AW(5), .DW(64)) rfs (.clk, .we(wq_we), .waddr(wq_d), .wdata(wq_r), .raddr(st_ra), .q(fs));
-	assign st_rd = v3 && we3 && d3 == st_ra ? r : wq_we && wq_d == st_ra ? wq_r : fs;
+	wire logic   ls_n = ext[7];                                  // for the integer unit
+	for (genvar h = 0; h < 2; h++) begin : g_h
+		ap68040_lutram #(.AW(5), .DW(32)) rfa (.clk, .we(wq_we[h]), .waddr(wq_d), .wdata(wq_r[32*h +: 32]), .raddr(ra), .q(fa[32*h +: 32]));
+		ap68040_lutram #(.AW(5), .DW(32)) rfb (.clk, .we(wq_we[h]), .waddr(wq_d), .wdata(wq_r[32*h +: 32]), .raddr(rb), .q(fb[32*h +: 32]));
+		ap68040_lutram #(.AW(5), .DW(32)) rfs (.clk, .we(wq_we[h]), .waddr(wq_d), .wdata(wq_r[32*h +: 32]), .raddr(st_ra), .q(fs[32*h +: 32]));
+		assign st_rd[32*h +: 32] = v3 && we3[h] && d3 == st_ra ? r[32*h +: 32] : wq_we[h] && wq_d == st_ra ? wq_r[32*h +: 32] : fs[32*h +: 32];
+	end
 	logic        part, ex, sum, mm;                // a step with a result of its own; an operation; one with the adder; a minimum or compare
 	assign part = sub inside {AM_VPM, AM_BS2, AM_STR, AM_TR2, AM_SEC, AM_STH, AM_STL, AM_MRH, AM_MRL};
 	assign ex   = !part && opn != 6'h1E;
@@ -72,14 +78,16 @@ module ap68080_ammx
 	assign sum  = ex && !cmpn && !mnxn && (opn[4] || avgn);
 	always_ff @(posedge clk) begin
 		ra  <= ra_n; rb <= rb_n;
-		fwa <= {v3 && we3 && d3 == ra_n, v2 && we2 && d2 == ra_n};
-		fwb <= {v3 && we3 && d3 == rb_n, v2 && we2 && d2 == rb_n};
-		a <= fwa[0] ? r : fwa[1] ? wq_r : fa;
+		for (int h = 0; h < 2; h++) begin
+			fwa[h] <= {v3 && we3[h] && d3 == ra_n, v2 && we2[h] && d2 == ra_n};
+			fwb[h] <= {v3 && we3[h] && d3 == rb_n, v2 && we2[h] && d2 == rb_n};
+			a[32*h +: 32] <= fwa[h][0] ? r[32*h +: 32] : fwa[h][1] ? wq_r[32*h +: 32] : fa[32*h +: 32];
+			b[32*h +: 32] <= fwb[h][0] ? r[32*h +: 32] : fwb[h][1] ? wq_r[32*h +: 32] : fb[32*h +: 32];
+		end
 		if (ra[4:3] == 2'd0) a[31:0] <= av;
 		if (a_imm) a <= {4{av[15:0]}};
 		if (a_mem) a <= {q[63:32], av};
-		b <= fwb[0] ? r : fwb[1] ? wq_r : fb;
-		if (rb[4:3] == 2'd0 || b_mem) b[31:0] <= bv;
+		if ((rb[4:3] == 2'd0 && !ls_n) || b_mem) b[31:0] <= bv;
 		s2 <= sub; op <= opn; m3 <= ext[9:8];
 		pk2 <= pk; bf <= opn == 6'h1D;
 		cmp <= cmpn; avg <= avgn;
@@ -99,7 +107,8 @@ module ap68080_ammx
 		ls[8] <= opn == 6'h1E && !part;
 		ls[9] <= b_mem;
 		v2  <= ex_v && !rst;
-		we2 <= sub inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_VPM, AM_TR2, AM_SEC};
+		we2[1] <= sub inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_VPM, AM_TR2, AM_SEC} && !ls_n;
+		we2[0] <= ls_n ? sub == AM_EX1 : sub == AM_STR ? opw[8] || opw[3] : sub inside {AM_EX1, AM_EXM, AM_BS2, AM_VPM, AM_TR2, AM_SEC} && rd[4:3] != 2'd0;
 		d2  <= sub == AM_STR ? {opw[8], opw[3:0]} : {rd[4:1], rd[0] || sub == AM_SEC};
 	end
 
@@ -230,7 +239,7 @@ module ap68080_ammx
 	assign r   = sel3 ? sel_q : ar3 ? ar_q : lo_q;
 	assign res = r[31:0];
 	always_ff @(posedge clk) begin
-		wq_we <= v3 && we3 && !rst;
+		wq_we <= {2{v3 && !rst}} & we3;
 		wq_d  <= d3; wq_r <= r;
 	end
 endmodule

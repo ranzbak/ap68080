@@ -49,7 +49,7 @@ module ap68080_issue
 		qi = r;
 		if (x_v) begin
 			qi.pc = x_pc; qi.rt = x_rt;
-			qi.exc = 8'd0; qi.mi = 1'b0; qi.t0 = 1'b0; qi.br_v = 1'b0; qi.pred = 1'b0;
+			qi.exc = 8'd0; qi.mi = 1'b0; qi.t0 = 1'b0; qi.br_v = 1'b0; qi.pred = 1'b0; qi.po = 1'b0;
 		end
 	end
 	ap68080_lutram #(.AW(QA), .DW($bits(drec_t))) q (.clk, .we(r_v || x_v), .wa(qw[QA-1:0]), .wd(qi), .ra(qr[QA-1:0]), .q(qo));
@@ -108,7 +108,7 @@ module ap68080_issue
 		logic [15:0] x;
 		x = h.ext1;
 		case (j_c)
-			JC_ALWAYS:   jc = 1'b1;
+			JC_ALWAYS, JC_RT2: jc = 1'b1;
 			JC_EXT10:    jc = x[10];
 			JC_EXT11:    jc = x[11];
 			JC_EXT13:    jc = x[13];
@@ -138,11 +138,11 @@ module ap68080_issue
 			default:     jc = 1'b0;
 		endcase
 	end
-	logic is_j, step;
+	logic is_j, step, post;                       // post: the routine's last word, and the wide file's registers are to be written
 	always_comb begin
 		is_j = uw.jc != JC_NEVER;
 		step = h_v && room && !flush;
-		emit = 1'b0; done = 1'b0; na = upc; ptr = 1'b0;
+		emit = 1'b0; done = 1'b0; post = 1'b0; na = upc; ptr = 1'b0;
 		ptr1 = s_use1 && h.ea1.mi != 2'd0 && !ind1;
 		if (step) begin
 			if (j_v) na = jc ? j_t : upc + 10'd1;
@@ -152,7 +152,8 @@ module ap68080_issue
 			else if (uw.loop && !mv_act) emit = mv_copy;                        // MOVEM's first clock
 			else begin
 				emit = 1'b1;
-				done = uw.last && !(uw.loop && !mv_one);
+				done = uw.last && !h.po && !(uw.loop && !mv_one);
+				post = uw.last && h.po;                             // (the word stays for a clock, as a jump)
 				if (!uw.loop && !uw.last) na = upc + 10'd1;
 			end
 		end
@@ -168,12 +169,16 @@ module ap68080_issue
 			h_ix <= qr[QA-1:0];
 		end
 		if (step) begin
-			j_v  <= !j_v && is_j;
+			j_v  <= !j_v && (is_j || post);
+			if (post) h.po <= 1'b0;
 			s_v  <= !j_v && !is_j && h.mi && (!s_v || ptr);
 			if (ptr && ptr1)  ind1 <= 1'b1;
 			if (ptr && !ptr1) ind0 <= 1'b1;
 		end
-		j_c <= uw.jc; j_t <= uw.jt;
+		if (!j_v) begin
+			j_c <= uw.last ? JC_ALWAYS : uw.jc;            // (looked at behind a jump and behind `post` only)
+			j_t <= uw.last ? (!h.wr[1] ? UA_POST_X : !h.wr[0] ? UA_POST_Y : UA_POST_XY) : uw.jc == JC_RT2 ? h.rt2 : uw.jt;
+		end
 		if (!s_v) begin s_use0 <= use0; s_use1 <= use1; end
 		if (h_free || flush || rst) begin j_v <= 1'b0; s_v <= 1'b0; ind0 <= 1'b0; ind1 <= 1'b0; end
 		if (flush) h_v <= 1'b0;
@@ -225,23 +230,25 @@ module ap68080_issue
 	function automatic opsel_t opsel(input logic [5:0] s, input drec_t d, input logic [4:0] sp, input logic [3:0] mvn);
 		opsel_t o;
 		ea_t    e;
+		logic   n;                            // the register field names a temporary, with `ren` in front (ap68080_x080.sv)
+		n = (s == S_EA1 || s == S_EA1R) ? d.ren[1] : d.ren[0];
 		o = '{v: s != S_NONE, src: OS_REG, r: 5'd0, mem: 1'b0};
 		e = (s == S_EA1 || s == S_EA1R) ? d.ea1 : d.ea0;
 		if (s >= 6'd40) o.r = 5'(s - 6'd25);
 		else case (s)
 			S_EA0, S_EA0R, S_EA1, S_EA1R:
-				if (e.m == EM_DN || e.m == EM_AN) o.r = (e.m == EM_AN) ? areg(e.r, sp) : {2'b00, e.r};
+				if (e.m == EM_DN || e.m == EM_AN) o.r = (e.m == EM_AN) ? areg(e.r, sp) : {n, 1'b0, e.r};
 				else if (e.m == EM_IMM) o.src = OS_IMM;
 				else if (s == S_EA0R || s == S_EA1R) o.v = 1'b0;
 				else begin o.src = OS_MEM; o.mem = 1'b1; end
-			S_DX:    o.r = {2'b00, d.opw[11:9]};
-			S_DY:    o.r = {2'b00, d.opw[2:0]};
+			S_DX:    o.r = {d.ren[1], 1'b0, d.opw[11:9]};
+			S_DY:    o.r = {d.ren[0], 1'b0, d.opw[2:0]};
 			S_AX:    o.r = areg(d.opw[11:9], sp);
 			S_AY:    o.r = areg(d.opw[2:0], sp);
 			S_SP:    o.r = sp;
-			S_X1R:   o.r = xreg(d.ext1, sp);
-			S_X2R:   o.r = xreg(d.ext2, sp);
-			S_X1DL:  o.r = {2'b00, d.ext1[14:12]};
+			S_X1R:   o.r = xreg(d.ext1, sp) | {d.ren[2], 4'd0};
+			S_X2R:   o.r = xreg(d.ext2, sp) | {d.ren[3], 4'd0};
+			S_X1DL:  o.r = {d.ren[2], 1'b0, d.ext1[14:12]};
 			S_X1D:   o.r = {2'b00, d.ext1[10:8]};
 			S_X1D1:  o.r = {2'b00, d.ext1[10:9], 1'b1};
 			S_TS1, S_TS2, S_TS3: o.r = {2'b00, d.opw[2], (s == S_TS1) ? 2'd1 : (s == S_TS2) ? 2'd2 : 2'd3};
@@ -254,7 +261,7 @@ module ap68080_issue
 			S_CREGR: o.r = (d.ext1[2:0] == 3'd0) ? R_USP : (d.ext1[2:0] == 3'd3) ? R_MSP : R_ISP;
 			S_ZERO:  o.src = OS_ZERO;
 			S_LD:    o.src = OS_MEM;
-			S_SHCNT: if (d.opw[5]) o.r = {2'b00, d.opw[11:9]}; else o.src = OS_IMM;
+			S_SHCNT: if (d.opw[5]) o.r = {d.ren[1], 1'b0, d.opw[11:9]}; else o.src = OS_IMM;
 			S_BFO:   if (d.ext1[11]) o.r = {2'b00, d.ext1[8:6]}; else o.src = OS_IMM;
 			S_BFW:   if (d.ext1[5])  o.r = {2'b00, d.ext1[2:0]}; else o.src = OS_IMM;
 			S_IMM, S_QUICK, S_MOVEQ, S_NPC, S_PC, S_CONST, S_CREG, S_OPW, S_IMM2: o.src = OS_IMM;
@@ -292,7 +299,7 @@ module ap68080_issue
 		logic        [15:0] opw, ext1;
 		logic               sxw;
 		ea_t                me;
-		logic               me1, use_me, ptr, ind;
+		logic               me1, use_me, ptr, ind, ren;   // ren: me's register is a temporary
 		logic         [4:0] bre, xr, rb, rw;
 		logic               rb_v;
 		logic               mv, mv1, mvl, mv_t11, mv_an, mv_ld;   // MOVEM: its first clock; the last transfer
@@ -304,6 +311,9 @@ module ap68080_issue
 		logic         [1:0] way;
 		logic               pgm;                  // MFC_EAP: the operand is in program space
 		logic               off;                  // FMOVEM: this control register is not in the list
+`ifndef SYNTHESIS
+		logic        [15:0] opc;
+`endif
 		logic               words;                // the unit gets the instruction's two words, not a target
 		logic               t0, ser;
 		unit_t              un;                   // the uop's unit, before MOVEM and pointers
@@ -316,9 +326,12 @@ module ap68080_issue
 	always_comb begin
 		logic [2:0] crl;
 		logic       acc;
+		logic [4:0] wn;
+		wn  = uw.cval[0] ? h.wy : h.wx;
 		acc = X080 && h.opw[15:1] == 15'b0100_1110_0111_101 && h.ext1[11] && h.ext1[3:1] == 3'b110;      // MOVEC, ACC0 or ACC1
 		mn = '0;
 		mn.pc = h.pc; mn.npc = h.npc; mn.ilen = h.ilen; mn.exc = h.exc; mn.uw = uw;
+		mn.uw.last = uw.last && !h.po;
 		mn.op = uw.op_inst ? h.eop : uw.op;
 		case (uw.cond_inst)
 			3'd1:    mn.cnd = h.opw[11:8];
@@ -348,10 +361,15 @@ module ap68080_issue
 		mn.sa  = small_(uw.a, h, uw.cval);
 		mn.sb  = small_(uw.b, h, uw.cval);
 		mn.imm = h.imm; mn.opw = h.opw; mn.ext1 = h.ext1;
+		if (uw.cond_inst == 3'd7) begin        // AMMX STORE and LOAD between a temporary and register wx or wy; bit 7: ap68080_ammx.sv
+			mn.opw  = {8'hFE, {2{wn[4]}}, 6'd0};
+			mn.ext1 = {{2{wn[3:0]}}, 8'h81};
+		end
 		mn.sxw = uw.sxw == 2'd1 || (uw.sxw == 2'd2 && h.sz == SZ_W);
 		mn.me1 = h.mi ? s_use1 && !(ptr && !ptr1) : use1;
 		mn.me  = mn.me1 ? h.ea1 : h.ea0;
 		mn.use_me = mn.me1 || use0;
+		mn.ren = h.ren[0];
 		mn.ptr = ptr;
 		mn.ind = mn.me1 ? ind1 : ind0;
 		mn.bre = areg(mn.me.r, sp_reg);
@@ -381,13 +399,16 @@ module ap68080_issue
 		crl = (h.ext1[12:10] == 3'd0) ? 3'b001 : h.ext1[12:10];
 		mn.off = uw.dyn == 3'd4 && !crl[2 - uw.dynk[1:0]];
 		mn.t0  = h.t0;
+`ifndef SYNTHESIS
+		mn.opc = h.opc;
+`endif
 		mn.ser = uw.ser || mn.op == OP_SRLOG;
-		mn.words = (mn.op == OP_FPU && uw.br == BR_NONE) || mn.op == OP_AM || (mn.op == OP_MUL && mn.cnd[2]);
+		mn.words = (mn.op == OP_FPU && uw.br == BR_NONE) || mn.op == OP_AM || mn.op == OP_PERM || (mn.op == OP_MUL && mn.cnd[2]);
 		// the unit
 		mn.un = U_NONE; mn.n = 3'd0;
 		mn.miss = uw.dyn != 3'd0 && uw.dyn != 3'd4;          // transfers that depend on a register or on the FPU's state (T018)
 		case (mn.op)
-			OP_ASL, OP_ASR, OP_LSL, OP_LSR, OP_ROL, OP_ROR, OP_ABCD, OP_SBCD, OP_NBCD, OP_PACK, OP_UNPK:
+			OP_ASL, OP_ASR, OP_LSL, OP_LSR, OP_ROL, OP_ROR, OP_ABCD, OP_SBCD, OP_NBCD, OP_PACK, OP_UNPK, OP_PERM:
 				begin mn.un = U_SH; mn.n = N_SH; end
 			OP_ROXL, OP_ROXR: begin mn.un = U_SH; mn.n = N_ROX; end
 			OP_MUL: begin mn.un = U_MD; mn.n = N_MUL; end
@@ -445,6 +466,8 @@ module ap68080_issue
 			default:        fsz = 8'd0;
 		endcase
 		if (m.opw[11:9] == 3'b111) fsz = 8'd8;
+		if (m.opw[15:12] == 4'h0)                 // CLR8, CLR16; MOVE2 (ap68080_x080.sv)
+			fsz = !m.ext1[10] && m.ext1[3] ? (m.opw[6] ? 8'd16 : 8'd8) : {4'd0, m.opw[7], m.opw[6], m.opw[7:6] == 2'd0, 1'b0};
 	end
 	always_comb begin
 		logic [31:0] dsv, x, y;
@@ -539,7 +562,7 @@ module ap68080_issue
 				nu.ag = 1'b1; nu.base_v = m.uw.ag == AGM_ADDV; nu.base = m.rb;
 				if (m.me.m == EM_IMM) nu.disp = (m.isz == SZ_W) ? {{16{m.me.bd[15]}}, m.me.bd[15:0]} : m.me.bd;
 				else begin
-					nu.idx_v = 1'b1; nu.idx = (m.me.m == EM_AN) ? m.bre : {2'b00, m.me.r}; nu.idx_l = m.isz == SZ_L;
+					nu.idx_v = 1'b1; nu.idx = (m.me.m == EM_AN) ? m.bre : {m.ren, 1'b0, m.me.r}; nu.idx_l = m.isz == SZ_L;
 				end
 				nu.upd_v = 1'b1; nu.upd_reg = m.rw;
 			end
@@ -647,7 +670,7 @@ module ap68080_issue
 		u.bs = '{v: m.br_v && m.uw.br != BR_NONE, kind: m.kind, pred: m.pred, known: m.known, way: m.way, wrong: m.wrong,
 		         last: m.npc[31:1] - 31'd1, target: m.tg[31:1], jc: m.jc};
 `ifndef SYNTHESIS
-		u.opw = m.opw;
+		u.opw = m.opc;
 `endif
 	end
 	assign u_v = m_v && !flush;

@@ -14,6 +14,7 @@
 module ap68080_decode
 	import ap68040_pkg::*, ap68040_upkg::*;
 	import ap68080_pkg::dslot_t, ap68080_pkg::drec_t, ap68080_pkg::pred_t, ap68080_pkg::brk_t;
+	import ap68080_pkg::x80_t;
 	import ap68080_pkg::BR_JUMP, ap68080_pkg::BR_CALL, ap68080_pkg::BR_RET;
 #(
 	parameter bit X080 = ap68080_pkg::X080
@@ -166,10 +167,6 @@ module ap68080_decode
 	function automatic logic movec_ok(input logic [11:0] r);
 		movec_ok = (r[11:3] == 9'h000) || (r[11:3] == 9'h100 && r[2:0] != 3'd2);
 	endfunction
-	function automatic logic mac_ok(input logic [15:0] x);
-		mac_ok = !x[15] && (x[11:10] != 2'd2) && (x[9:6] == 4'd0) && (x[3:2] != 2'd2) && !x[1] &&
-		         !(x[11:10] == 2'd1 && x[4] == x[0]);     // (doc/ISA.md 8.2)
-	endfunction
 	function automatic logic fp_ld(input logic [15:0] x);
 		fp_ld = (x[15:13] == 3'b010) && (x[12:10] != 3'd7) && (opmode_class(x[6:0]) == 2'd0);
 	endfunction
@@ -299,9 +296,7 @@ module ap68080_decode
 		q_pd.b = 3'd1 + {1'b0, q_w.nfix} + nimm;
 		q_pd.legal = q_w.ent != 9'd511 && (!q_w.ea1v || q_w.leg1) &&
 		             (!q_w.ea0v || (op[5:3] != 3'd7 ? q_w.leg0[0] : (!op[2] || op[1:0] == 2'b00) && q_w.leg0[op[2:0]]));
-		// AMMX, ADDIW.L, CMPIW.L, EXTUB.L, EXTUW.L
-		if (!X080 && (op[15:9] == 7'h7F || op[15:6] == 10'h01B || op[15:6] == 10'h138 || op[15:3] == 13'h978 || op[15:3] == 13'h9B8))
-			q_pd.legal = 1'b0;
+		if (!X080 && x080_only(op)) q_pd.legal = 1'b0;
 	end
 	(* romstyle = "M10K", rom_style = "block" *) logic [$bits(pla_t)-1:0] attr_rom [512];
 	initial begin
@@ -316,8 +311,27 @@ module ap68080_decode
 	pred_t             r_pr;
 	qpd_t              r_pd;
 	wire logic take = d1_v && !stall && !die;
+	// 68080: a BANK prefix waits here for the instruction behind it and becomes a part of it.  Its other bits: longer
+	// instructions and sizes, of which no document says what they do: illegal
+	logic              pre, r_pre;
+	logic [31:1]       ppc, r_ppc;
+	logic [15:0]       pop;
+	wire logic         pfx = X080 && !d1.cont && !pre && d1.opw[15:4] == 12'h710;
+	x80_t              q_x, r_x;
+	generate if (X080) begin : g_x
+		ap68080_x080 x80 (.op(d1.opw), .x(d1.ext[0]), .pre, .bank(pop[3:0]), .q(q_x));
+	end else begin : g_x
+		assign q_x = '0;
+	end endgenerate
 	always_ff @(posedge clk) begin
-		r_v0 <= take && !d1.more;
+		if (take && !d1.cont) begin
+			pre <= pfx; ppc <= d1.pc; pop <= d1.opw;
+			r_pre <= pre; r_ppc <= ppc; r_x <= q_x;
+		end
+		if (die) pre <= 1'b0;
+	end
+	always_ff @(posedge clk) begin
+		r_v0 <= take && !d1.more && !pfx;
 		if (take) begin
 			r_p1 <= d1.cont;
 			if (!d1.cont) begin
@@ -353,6 +367,9 @@ module ap68080_decode
 		brk_t               kind;
 		pred_t              pr;
 		logic               m16, m16u;
+		logic               pre;                      // with a BANK prefix
+		logic        [31:1] ppc;                      // ... its address
+		x80_t               x;
 		logic               ex;                       // an exception
 		logic         [7:0] exc;                      // ... its vector, else 0
 	} s_t;
@@ -364,7 +381,7 @@ module ap68080_decode
 	logic  [9:0] s_rt;
 	always_comb begin
 		logic [15:0] op, w1, w2;
-		logic        mull, m16u, mvr, mvx, user;
+		logic        m16u, mvr, mvx, user;
 		logic        fpg, am, bcc, dbcc, fbcc, fdbcc, jmp, jsr, dir;
 		logic  [2:0] l0, p1;
 		logic [16:0] fd;
@@ -389,9 +406,9 @@ module ap68080_decode
 				3'd5:    sn.x0[k] = w[5+k];
 				default: sn.x0[k] = w[1+k];
 			endcase
-		// only MOVE has a second address: it has no words between the operation word and the first
+		// only MOVE has a second address: behind the first one's words, or MOVIW's immediate
 		l0 = ea_len(r_pd.i0, w1, (r_pd.sz == SZ_L) ? 3'd2 : 3'd1);
-		p1 = 3'd1 + l0;
+		p1 = {1'b0, r_pd.b[1:0]} + l0;
 		for (int k = 0; k < 5; k++)
 			case (p1)
 				3'd1:    sn.x1[k] = w[1+k];
@@ -428,17 +445,20 @@ module ap68080_decode
 		else sn.bd = {{16{w1[15]}}, w1[15:1], w1[0] && !(X080 && dbcc)};
 		sn.dbl    = X080 && dbcc && w1[0];
 		sn.d2     = r_pr.target - (sn.abs ? 31'd0 : r_pc2);
-		sn.m16   = op[15:6] == 10'b1111_0110_00;
+		sn.m16   = op[15:6] == 10'b1111_0110_00 && op[5:4] != 2'd3;
+		sn.x = r_x; sn.pre = r_pre; sn.ppc = r_ppc;
 		// CAS.L's operation word with 010101 atop the extension word: the 68080's MOVE16 <ea>,<ea>, of which (Ay)+,(Ax)+ is here
 		m16u     = X080 && op[15:6] == 10'b0000_1110_11 && op[5:0] != 6'h3C && w1[15:10] == 6'b010101;     // ($0EFC: CAS2.L)
 		sn.m16u  = m16u;
 		// exceptions (doc/ISA.md 4.2).  A change of smode refetches what comes after it: it may be looked at here
-		mull = op[15:6] == 10'b0100_1100_00;
 		mvr  = op == 16'h4E7A; mvx = movec_ok(w1[11:0]) || (X080 && w1[11:1] == 11'h40E);   // 68080: ACC0, ACC1 too
 		// 68080: MOVE from SR, ORI #$800,SR, ANDI #$F7FF,SR and MOVEC Rc,Rn are not privileged
-		user = X080 && (op[15:6] == 10'b0100_0000_11 || (op == 16'h007C && w1 == 16'h0800) || (op == 16'h027C && w1 == 16'hF7FF) || (mvr && mvx));
-		if (!r_pd.legal) sn.exc = (op[15:12] == 4'hA) ? 8'd10 : (op[15:12] == 4'hF) ? 8'd11 : 8'd4;
-		else if ((X080 && mull && w1[5] && !mac_ok(w1)) || (m16u && !(op[5:3] == 3'd3 && w1[9:3] == 7'd3))) sn.exc = 8'd4;
+		user = X080 && (op[15:6] == 10'b0100_0000_11 || (op == 16'h007C && w1 == 16'h0800) || (op == 16'h027C && w1 == 16'hF7FF) || (mvr && mvx) || r_x.user);
+		if (r_pre && !r_pd.legal) sn.exc = 8'd4;
+		else if (!r_pd.legal) sn.exc = (op[15:12] == 4'hA) ? 8'd10 : (op[15:12] == 4'hF) ? 8'd11 : 8'd4;
+		else if (r_x.ill || (r_x.noi && w2[8] && w2[2:0] != 3'd0 && (r_pd.i0 == EM_AX || r_pd.i0 == EM_PCX)) ||
+		         (m16u && !(op[5:3] == 3'd3 && w1[9:3] == 7'd3))) sn.exc = 8'd4;
+		else if (r_x.lin) sn.exc = 8'd11;
 		else if (an.priv && !smode && !user) sn.exc = 8'd8;
 		else if (op[15:4] == 12'h4E4) sn.exc = {4'd2, op[3:0]};                                   // TRAP
 		else if (op[15:1] == 15'b0100_1110_0111_101 && !mvx) sn.exc = 8'd4;
@@ -460,11 +480,10 @@ module ap68080_decode
 			k_v  = k_rt != UA_ILLEGAL;
 		end
 		else if (op[15:9] == 7'h7F && op[5:0] != 6'h3F) k_rt = am_k(op, w[1], r_pd.i0);
-		else if (X080 && op[15:6] == 10'b0100_1100_00 && w[1][5]) k_rt = UA_MACL;
 		// MOVE16 always goes long word by long word
 		else if (sn.m16u || (sn.m16 && op[5])) k_rt = X080 ? UA_M16U : UA_M16UA;
 		else if (sn.m16) k_rt = op[3] ? (X080 ? UA_M16L : UA_M16LA) : (X080 ? UA_M16S : UA_M16SA);
-		else k_v = 1'b0;
+		else begin k_v = r_x.k; k_rt = r_x.rt; end
 		for (int i = 0; i < 32; i++) jcv[i] = jcond(6'(i), sn.i0, sn.i1, w[1], r_pd.sz, op[2:0]);
 		rt_n = k_v ? k_rt : jcv[an.jc0[4:0]] ? an.jt0 : (an.jc0 != JC_NEVER) ? an.rt + 10'd1 : an.rt;
 	end
@@ -474,6 +493,13 @@ module ap68080_decode
 		a    <= an;
 		s_rt <= rt_n;
 	end
+`ifndef SYNTHESIS
+	logic [15:0] r_pop, s_pop;
+	always_ff @(posedge clk) begin
+		if (take && !d1.cont) r_pop <= pop;
+		s_pop <= r_pop;
+	end
+`endif
 
 	//----------------------------------------------------------------------
 	// S
@@ -488,9 +514,15 @@ module ap68080_decode
 		redo = (s.direct && s.pr.taken && !teq) || ((s.uncond || s.ret) && !s.pr.taken);
 
 		r = '0;
-		r.pc = {s.pc, 1'b0}; r.npc = {s.npc, 1'b0}; r.ilen = s.ilen;
+		r.pc = {s.pre ? s.ppc : s.pc, 1'b0}; r.npc = {s.npc, 1'b0}; r.ilen = s.ilen + {3'd0, s.pre};
 		{r.ext2, r.ext1, r.opw} = s.w;
-		r.rt   = s.ex ? UA_DEC_EXC : s_rt;
+		r.rt   = s.ex ? UA_DEC_EXC : s.x.rd == 2'd0 ? s_rt : s.x.rd == 2'd1 ? UA_PRE_X : s.x.rd == 2'd2 ? UA_PRE_Y : UA_PRE_XY;
+		r.rt2  = s_rt;
+		r.wr   = s.x.wr; r.po = s.x.wr != 2'd0 && !s.ex;
+		r.wx   = s.x.x;  r.wy = s.x.y; r.ren = s.x.ren;
+`ifndef SYNTHESIS
+		r.opc  = s.pre ? s_pop : s.w[0];
+`endif
 		r.eop  = a.eop; r.econd = a.econd; r.ccr = a.ccr;
 		r.sz   = s.dbl ? SZ_L : s.sz;
 		r.exc  = s.exc;
@@ -517,6 +549,13 @@ module ap68080_decode
 			r.ea0.m = a.fea[0] ? EM_AIP : EM_APD; r.ea0.r = op[2:0];
 			r.ea1.m = a.fea[0] ? EM_AIP : EM_APD; r.ea1.r = op[11:9];
 		end
+		// 68080: registers of the wide file.  R_T0 + 4 and 5 are 6 and 7 with ren in front
+		if (s.x.pm) r.ext1[11:0]  = s.x.sel;
+		if (s.x.m2) r.ext2[15:12] = s.x.r2;
+		if (s.x.ren[0]) begin r.opw[2:0] = {2'b11, s.x.rny[0]}; r.ea0.r = r.opw[2:0]; r.ea0.m = EM_DN; end
+		if (s.x.ren[1]) begin r.opw[11:9] = {2'b11, s.x.rny[1]}; r.ea1.r = r.opw[11:9]; end
+		if (s.x.ren[2]) r.ext1[15:12] = {3'b011, s.x.rny[2]};
+		if (s.x.ren[3]) r.ext2[15:12] = {3'b011, s.x.rny[3]};
 		// (FMOVE(M) of control registers and FMOVEM to memory are on the list as well)
 		r.t0    = a.t0 || (op[15:6] == 10'b1111_0010_00 && w1[15] && w1[13]);
 		r.mi    = r.ea0.mi != 2'd0 || r.ea1.mi != 2'd0;

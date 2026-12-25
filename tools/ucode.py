@@ -42,7 +42,7 @@ OPS = {n: i for i, n in enumerate("""MOV ADD ADDX SUB SUBX CMP AND OR EOR NOT NE
 NEGX CLR EXT EXTB SWAP TAS ABCD SBCD NBCD PACK UNPK ASL ASR LSL LSR ROL ROR
 ROXL ROXR BTST BCHG BCLR BSET SCC EA BCC DBCC TRAPCC CHK CHK2A CHK2B CCRLOG
 SRLOG SPR SPW LATCH CAS MUL DIV MDHI MDRES BF BFSET MISC FPU CHKSR CAS2C
-CAS2W CAS2R RTEF RTE IACKV AM""".split())}
+CAS2W CAS2R RTEF RTE IACKV AM PERM""".split())}
 
 SYM = ['NONE', 'EA0', 'EA1', 'EA1R', 'DX', 'DY', 'AX', 'AY', 'IMM', 'QUICK',
        'MOVEQ', 'SHCNT', 'SP', 'SSP', 'NPC', 'PC', 'ZERO', 'CONST', 'X1R',
@@ -100,6 +100,7 @@ MFC = {None: 0, 'SFC': 1, 'DFC': 2, 'SUP': 3, 'IACK': 4, 'EAP': 5, 'BKPT': 6}
 BR = {None: 0, 'COND': 1, 'IMM': 2, 'EA': 3, 'A': 4, 'B': 5}
 # condition sources: opword cc (11:8), the opcode entry's, the extension
 # word's ({ext[10], ext[11]}: 64-bit, signed), or a constant
+# (7: the AMMX sub-operation is a constant, its registers are the record's wide ones, see W)
 CSRC = {'CC': 1, 'EC': 2, 'X1': 3, 'BFR': 4, 'BFM': 5, 'CHK2': 6}
 SZ = {'S': 0, 'B': 1, 'W': 2, 'L': 3, 'Q': 4}
 SXW = {None: 0, 1: 1, 'SW': 2}
@@ -110,7 +111,8 @@ JC = {n: i for i, n in enumerate(
      'MASK0', 'SUPER', 'EXT10', 'CREG_RF', 'X1A', 'SZ_B',
      # FPU: extension word opclass (15:13), format (12:10), direction (13)
      'FP_OC0', 'FP_OC2', 'FP_OC3', 'FP_OC45', 'FP_OC67', 'FMT_1', 'FMT_2',
-     'FMT_8', 'FMT_12', 'FMT_7', 'EA0_APD', 'EA0_AIP', 'EXT13'])}
+     'FMT_8', 'FMT_12', 'FMT_7', 'EA0_APD', 'EA0_AIP', 'EXT13',
+     'RT2'])}                 # always, to the record's second routine
 CCR = {'XNZVC': 0x1F, 'NZVC': 0x0F, 'Z': 0x04, 'ZC': 0x05, 'NONE': 0x00}
 
 
@@ -119,7 +121,7 @@ class U:
                   a=None, b=None, d=None, sxw=None,
                   ag=None, agb=None, agw=None, dsel='CONST', const=0,
                   mem=None, mfc=None, lock=0, locke=0, wi=0, br=None, last=0, ser=0,
-                  noupd=0, upd2=0, jc='NEVER', jt=None, loop=0, dyn=0, dynk=0)
+                  noupd=0, upd2=0, jc='NEVER', jt=None, loop=0, dyn=0, dynk=0, wide=0)
 
     def __init__(self, **kw):
         for k in kw:
@@ -882,6 +884,63 @@ R('AM_SM', A('MSK', a='X1D', b='X1DL', ag='FEA', agw='T11'),
   A('MRH', b='LD', mem='RMW', ag='BASED', agb='T11', const=0, msz='L'),
   A('MRL', b='LD', mem='RMW', last=1, **_ea4))
 
+# ----------------------------------------------------------------- 68080, integer (rtl/ap68080_x080.sv picks the routine)
+# E and B registers are in the wide file.  An instruction that names one or two of them works on T4 (the record's register wx)
+# and T5 (wy) instead: PRE_* loads them, goes on at the instruction's routine, and POST_* writes back behind its last word
+def W(reg, write, src=None):
+    return U(op='AM', sz='L', cond=AC['EX1' if write else 'STR'], wide=1, const='xy'.index(reg),
+             **{'a' if write else 'd': src or 'T%d' % (4 + 'xy'.index(reg))})
+
+
+def _last(u):
+    u.f['last'] = 1
+    return u
+
+
+R('PRE_X',   W('x', 0), U(jc='RT2'))
+R('PRE_Y',   W('y', 0), U(jc='RT2'))
+R('PRE_XY',  W('x', 0), W('y', 0), U(jc='RT2'))
+R('POST_X',  _last(W('x', 1)))
+R('POST_Y',  _last(W('y', 1)))
+R('POST_XY', W('x', 1), _last(W('y', 1)))
+# DBcc with an E register writes it back before the branch
+R('DBCC_E',  U(op='DBCC', cond='CC', b='T5', d='T4'), W('y', 1, 'T4'), U(op='DBCC', cond='CC', b='T5', br='COND', last=1))
+R('MOVIW',   U(op='MOV', a='IMM', b='EA1R', d='EA1', ccr='NZVC', last=1))
+R('MOVE_B',  U(op='MOV', a='DY', b='EA1R', d='EA1', ccr='NZVC', last=1))
+R('MOVEA_B', U(op='MOV', a='EA0', d='DX', last=1))
+R('LEA_B',   U(ag='LEA0', agw='T5', last=1))
+R('LEA_BA',  U(op='MOV', a='DY', d='AX', last=1))
+R('QUICK_B', U(op='EOP', a='QUICK', b='DY', d='DY', last=1))
+R('CMP_B',   U(op='CMP', a='DY', b='DX', ccr='NZVC', last=1))
+R('TOUCH',   U(last=1))
+# PERM takes bytes of a and b by the selectors in the record's ext1; so do MOVEX and MOVEH, whose selectors D2 makes.
+# cond 1: the flags are those of the upper half
+R('PERM',    U(op='PERM', a='EA0', b='X1R', d='X1R', last=1))
+_pm = dict(op='PERM', sz='L', msz='S')
+R('MX_L',    U(a='EA0', b='X1R', d='X1R', ccr='NZVC', last=1, **_pm))
+R('MX_LA',   U(a='EA0', d='T0', **_pm), U(op='MOV', sz='L', sxw='SW', a='T0', d='X1R', last=1))
+R('MX_S',    U(a='X1R', b='EA0R', d='EA0', ccr='NZVC', last=1, **_pm))
+R('MX_SA',   U(a='X1R', d='T0', **_pm), U(op='MOV', sz='L', sxw='SW', a='T0', d='EA0', last=1))
+R('MH_L',    U(cond=1, a='EA0', b='X1R', d='X1R', ccr='NZVC', last=1, **_pm))
+R('MH_LA',   U(a='EA0', b='X1R', d='X1R', last=1, **_pm))
+# MOVE2, CLR8, CLR16: the address to T11, An at once if registers are loaded, else last
+_fea, _fup = U(ag='FEA', agw='T11'), U(ag='FUPD')
+_m2 = dict(op='MOV', ag='BASED', agb='T11')
+
+
+def _m2l(r, an, **kw):
+    if an:
+        return U(sz='L', msz='S', sxw='SW', a='LD', d=r, mfc='EAP', **_m2, **kw)
+    return U(a='LD', b=r, d=r, ccr='NZVC', mfc='EAP', **_m2, **kw)
+
+
+for _n, _x, _y in (('DD', 0, 0), ('DA', 0, 1), ('AD', 1, 0), ('AA', 1, 1)):
+    R('M2L_' + _n, _fea, _fup, _m2l('X1R', _x), _m2l('X2R', _y, dsel='SZB', last=1))
+R('M2S', _fea, U(a='X1R', mem='ST', **_m2), U(a='X2R', mem='ST', dsel='SZB', ccr='NZVC', **_m2), U(ag='FUPD', last=1))
+for _n in (8, 16):
+    R('CLR%d' % _n, _fea, *[U(sz='L', msz='L', a='ZERO', mem='ST', const=_k, **_m2) for _k in range(0, _n, 4)],
+      U(ag='FUPD', last=1))
+
 # ------------------------------------------------------------ entry params
 EOP = {
     'OR': 'OR', 'AND': 'AND', 'SUB': 'SUB', 'ADD': 'ADD', 'EOR': 'EOR',
@@ -939,7 +998,7 @@ def val(u, name):
     op_inst = 1 if op == 'EOP' else 0
     opc = 0 if op in (None, 'EOP') else OPS[op]
     cond = f['cond']
-    cond_inst = CSRC.get(cond, 0) if not isinstance(cond, int) else 0
+    cond_inst = 7 if f['wide'] else CSRC.get(cond, 0) if not isinstance(cond, int) else 0
     condc = cond if isinstance(cond, int) else 0
     ccr = f['ccr']
     ccr_inst = 1 if ccr == 'CCR' else 0
@@ -1005,7 +1064,9 @@ def emit():
                   'FPU_K_IMM8', 'FPU_K_IMM12', 'FPU_K_OUTD', 'FPU_K_OUT1', 'FPU_K_OUT2',
                   'FPU_K_OUT4', 'FPU_K_OUT8', 'FPU_K_OUT12', 'FPU_KMV',
                   'SR_LOG', 'MOVE_FROM_SR', 'AM_GEN', 'AM_PM', 'AM_R', 'AM_M', 'AM_Q', 'AM_BR', 'AM_BM', 'AM_BQ', 'AM_SR', 'AM_ST', 'AM_SM',
-                  'AM_2R', 'AM_2M', 'AM_2Q', 'AM_TR', 'AM_PR', 'AM_PS']:
+                  'AM_2R', 'AM_2M', 'AM_2Q', 'AM_TR', 'AM_PR', 'AM_PS',
+                  'PRE_X', 'PRE_Y', 'PRE_XY', 'POST_X', 'POST_Y', 'POST_XY', 'DBCC_E', 'MX_L', 'MX_LA', 'MX_S', 'MX_SA', 'MH_L', 'MH_LA',
+                  'M2L_DD', 'M2L_DA', 'M2L_AD', 'M2L_AA', 'M2S', 'CLR8', 'CLR16']:
             f.write('localparam logic [9:0] UA_%s = 10\'d%d;\n' % (n, ENTRY[n]))
         f.write('// the predecoder table word (tools/ucode.py emit_pdrom)\n')
         f.write('typedef struct packed {\n\tlogic [1:0] kind;\n\tlogic [4:0] alt;\n\tlogic [8:0] ent;\n'
@@ -1075,6 +1136,10 @@ def emit():
             else:
                 f.write('\ts[%d] = m[%d];\n' % (i, i))
         f.write('\tdec_sel = s;\nendfunction\n\n')
+        f.write('// a 68080 instruction, not one of the 68040 (whether its operands are legal or not)\n')
+        f.write('function automatic logic x080_only(input logic [15:0] op);\n\tx080_only = ')
+        f.write(' ||\n\t            '.join("(op & 16'h%04x) == 16'h%04x" % mv(e) for e in ents if e.x080))
+        f.write(';\nendfunction\n\n')
         # attributes of an entry index
         lits = []
         f.write('function automatic pla_t ent_attr(input logic [8:0] ent, input logic hit);\n')
@@ -1174,6 +1239,7 @@ def emit_pdrom(ents, idx, bits_match):
     def pack25(w):
         ent, szc, nfix, immk, ea0v, ea1v, fpg, leg1, leg0 = w
         return (ent << 16) | (szc << 14) | (nfix << 12) | (immk << 9) | (ea0v << 8) | (ea1v << 7) | (fpg << 6) | (leg1 << 5) | leg0
+    own = [e for e in ents if e.x080 != 2]   # the AP68040's table: what it has
     alts = []                       # alternate words, in order
     altk = {}                       # a run of words -> its first code
     def alt_run(ws):
@@ -1187,7 +1253,7 @@ def emit_pdrom(ents, idx, bits_match):
     nk = [0, 0, 0, 0]
     for hi in range(1024):
         for md in range(8):
-            es = [bits_match((hi << 6) | (md << 3) | r) for r in range(8)]
+            es = [bits_match((hi << 6) | (md << 3) | r, own) for r in range(8)]
             ws = [word(e, hi, md) for e in es]
             base, kind, alt = ws[0], 0, 0
             if len(set(ws)) == 1:
