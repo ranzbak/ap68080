@@ -95,3 +95,9 @@ Synth 8-6014\] .* element s_reg\[x\]\[(ill|k|lin|noi|rt)\] was removed.*/ap68080
 # T020: flags of an access that a later stage does not need; exec does not look at the function code, lock, write-inhibit and MOVE16 bits of an access.
 Synth 8-6014\] .* element (m2_reg\[(cb|flt)\]|m3_reg\[wi\]|me_reg\[wi\]|mw_reg\[(flt|wi)\]) was removed.*/ap68080_dcache\.sv
 Synth 8-7129\] Port d1\[(l16|lk|su|wi)\] in module ap68080_exec
+# T021: f2_fb and busy_q hold the same signal, one register is enough; nothing asks for the idle state of `is` by name.
+Synth 8-6014\] .* element f2_fb_reg was removed.*/ap68080_fetch\.sv
+Synth 8-3332\] Sequential element \(FSM_onehot_is_reg\[0\]\) is unused .* module ap68080_dcache
+# T029: FPSR bits 2-0 and 31-28 do not exist (MC68040UM 3.2.2); FMOVEM's byte count is a multiple of 12.
+Synth 8-3333\] propagating constant 0 across .*\(\\fpsr_reg\[([012]|28|29|30)\] \)
+Synth 8-3333\] propagating constant 0 across .*\(\\lst_q_reg\[1\] \)

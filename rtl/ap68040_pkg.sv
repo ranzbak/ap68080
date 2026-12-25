@@ -221,6 +221,11 @@ localparam logic [3:0]
 	AM_MRH = 4'd10, AM_MRL = 4'd11, AM_VPM = 4'd12, AM_TR1 = 4'd13, AM_TR2 = 4'd14,
 	AM_SEC = 4'd15;
 
+// OP_FPU, sub-operation in cond (ap68040_fpif.sv)
+localparam logic [3:0]
+	FC_CHK = 4'd0, FC_DISP = 4'd1, FC_GET = 4'd2, FC_END = 4'd3, FC_CRR = 4'd4, FC_CRW = 4'd5, FC_LIST = 4'd6, FC_MVR = 4'd7,
+	FC_MVW = 4'd8, FC_COND = 4'd9, FC_DBCC = 4'd10, FC_SV0 = 4'd11, FC_SVW = 4'd12, FC_RS0 = 4'd13, FC_RSW = 4'd14, FC_EAL = 4'd15;
+
 // D1's return stack pointer as an instruction found it, and what the
 // instruction did to it: a WB redirect puts it back (after the
 // instruction, or before it for a refetch), so wrong-path calls and
@@ -387,6 +392,19 @@ function automatic logic [1:0] opmode_class(input logic [6:0] op);
 			opmode_class = 2'd2;
 		default:
 			opmode_class = 2'd0;
+	endcase
+endfunction
+
+// the opmodes the 68040 executes in hardware (the others: the FPSP)
+function automatic logic op_in_hw(input logic [6:0] op);
+	case (op)
+		7'h00, 7'h40, 7'h44, 7'h18, 7'h58, 7'h5C, 7'h1A, 7'h5A, 7'h5E,
+		7'h38, 7'h3A, 7'h22, 7'h62, 7'h66, 7'h28, 7'h68, 7'h6C,
+		7'h23, 7'h27, 7'h63, 7'h67, 7'h20, 7'h24, 7'h60, 7'h64,
+		7'h04, 7'h41, 7'h45:
+			op_in_hw = 1'b1;
+		default:
+			op_in_hw = 1'b0;
 	endcase
 endfunction
 

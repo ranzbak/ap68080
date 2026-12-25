@@ -336,7 +336,7 @@ module ap68080_issue
 		ap68080_pkg::brk_t  kind;
 		logic         [1:0] way;
 		logic               pgm;                  // MFC_EAP: the operand is in program space
-		logic               off;                  // FMOVEM: this control register is not in the list
+		logic               off;                  // FMOVE(M): this control register is not in the list
 `ifndef SYNTHESIS
 		logic        [15:0] opc;
 `endif
@@ -427,7 +427,8 @@ module ap68080_issue
 		mn.br_v = h.br_v; mn.pred = h.pred; mn.known = h.known; mn.wrong = h.wrong; mn.kind = h.kind; mn.way = h.way;
 		mn.pgm = h.ea0.m == EM_PC16 || h.ea0.m == EM_PCX || h.ea0.m == EM_IMM;
 		crl = (h.ext1[12:10] == 3'd0) ? 3'b001 : h.ext1[12:10];
-		mn.off = uw.dyn == 3'd4 && !crl[2 - uw.dynk[1:0]];
+		mn.off = (uw.dyn == 3'd4 && !crl[2 - uw.dynk[1:0]]) ||
+		         (mn.op == OP_FPU && (mn.cnd == FC_CRR || mn.cnd == FC_CRW) && !crl[2 - uw.cval[1:0]]);
 		mn.t0  = h.t0;
 `ifndef SYNTHESIS
 		mn.opc = h.opc;
@@ -443,7 +444,15 @@ module ap68080_issue
 			OP_ROXL, OP_ROXR: begin mn.un = U_SH; mn.n = N_ROX; end
 			OP_MUL: begin mn.un = U_MD; mn.n = N_MUL; end
 			OP_DIV: begin mn.un = U_MD; mn.n = N_WAIT; end
-			OP_FPU: begin mn.un = U_FP; mn.n = N_WAIT; end
+			OP_FPU: begin
+				mn.un = U_FP;
+				case (mn.cnd)                  // these have nothing to wait for: the CHK or DISP in front of them has
+					FC_GET, FC_LIST, FC_MVR, FC_END: mn.n = 3'd3;
+					FC_CRR:  mn.n = 3'd4;
+					FC_EAL, FC_CRW, FC_MVW: mn.n = 3'd0;
+					default: mn.n = N_WAIT;
+				endcase
+			end
 			OP_AM:  begin mn.un = U_AM; mn.n = N_AM; end
 			OP_SPR, OP_RTEF: begin mn.un = U_CT; mn.n = acc ? N_ACC : 3'd2; end
 			OP_SRLOG, OP_RTE, OP_MDRES: begin mn.un = U_CT; mn.n = N_WAIT; end      // (MDRES may leave its register alone)
@@ -458,6 +467,7 @@ module ap68080_issue
 			OP_CHKSR, OP_IACKV: mn.miss = 1'b1;
 			default: ;
 		endcase
+		if (mn.off) begin mn.un = U_NONE; mn.n = 3'd0; end
 		mn.jc = h.opw[15:8] != 8'h4E || !h.opw[7] ? ap68080_pkg::JC_PC : !h.opw[6] ? ap68080_pkg::JC_JSR :
 		        h.ea0.m == EM_AX || h.ea0.m == EM_PCX ? ap68080_pkg::JC_JMPX : ap68080_pkg::JC_JMP;
 	end
@@ -680,12 +690,37 @@ module ap68080_issue
 		          r: m.cnd == AM_STR ? rv : {rd[4:1], rd[0] || m.cnd == AM_SEC}};
 	end
 	wire logic odd = m.br_v && m.tg[0] && m.uw.br != BR_NONE;     // a direct branch to an odd address, taken or not
+	// the FPU's: an operation (the fused CHK) that the hardware does, on operands it has the format for; and the CHK of a
+	// store or a condition, which finds nothing wrong with the instruction's words
+	ap68080_pkg::freg_t fr;
+	always_comb begin
+		logic       gen, dn, ari, mem, i;
+		logic [6:0] o;
+		logic [2:0] f;
+		gen = m.opw[8:6] == 3'd0;
+		dn  = m.opw[5:3] == 3'd0;
+		o   = m.ext1[6:0]; f = m.ext1[12:10];
+		i   = f == 3'd0 || f == 3'd4 || f == 3'd6;
+		ari = m.ext1[15:13] == 3'b000 || (m.ext1[15:13] == 3'b010 && f != 3'd3 && f != 3'd7 && !(dn && !i && f != 3'd1) && m.opw[5:3] != 3'd1);
+		mem = m.opw[5:4] != 2'd0 ? m.opw[5:3] != 3'd7 || m.opw[2:1] == 2'd0 : dn && (i || f == 3'd1);      // data alterable
+		fr.ov  = m.un == U_FP && m.cnd == FC_CHK && (m.sz == SZ_W ? gen && ari && op_in_hw(o) :
+		         gen ? m.ext1[15:13] == 3'b011 && mem : m.opw[8] == 1'b0);
+		fr.sys = m.un == U_FP && (m.cnd == FC_CRW || (m.cnd == FC_END && !gen));
+		fr.s_v = fr.ov && m.sz == SZ_W && m.ext1[15:13] == 3'b000;
+		fr.d_v = fr.ov && m.sz == SZ_W && o[5] && o != 7'h3A;
+		fr.w   = fr.ov && m.sz == SZ_W && o != 7'h38 && o != 7'h3A;
+		fr.s   = f;
+		fr.d   = m.ext1[9:7];
+		// divide, root, FSGLMUL, and an integer operand to anything but a move (q_static in ap68080_fpu.sv)
+		fr.lng = m.sz == SZ_W && (o inside {7'h20, 7'h24, 7'h60, 7'h64, 7'h04, 7'h41, 7'h45, 7'h27} || (m.ext1[15:13] != 3'b000 && i && o[5]));
+	end
 	always_comb begin
 		u = '0;
 		u.u = nu;
+		if (!m.mv && !m.ptr) u.fp = fr;
 		// MOVEM's uops and pointers have no unit; a store holds RR until the unit is done: RR must not compare a load with a
-		// store that is still in EX
-		if (!m.mv && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE) ? N_WAIT : m.n; end
+		// store that is still in EX (behind the FPU's stores of a fixed length comes its END, 4 clocks or more)
+		if (!m.mv && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE && m.un != U_FP) ? N_WAIT : m.n; end
 		if (!m.mv && !m.ptr) begin
 			// the second and third uop of a 64-bit multiply: the multiplier's pipeline again
 			if (m.op == OP_MDRES && !m.opw[6]) begin u.un = U_MD; u.n = N_MUL; end

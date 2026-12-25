@@ -149,3 +149,9 @@ ADD, MOVE, ADD, DBRA: 78 clocks a round instead of 6). Compilers put variables e
 **Block RAM:** 1.5 tiles for the second copy of the tags; 17 tiles stay free with 64 KB, 1 with 128 KB (T047).
 
 **For later tasks:** notes in T022, T023, T040 and T060. With two pipes a store into code must be the last of its group (T060).
+
+### Gate on the VM (main session, 2026-12-25)
+
+`syn/gate_t021.sh` on 5c0eca1: skel_137 WNS +0.196 at 7.315 ns, full_128 +0.052 at 7.815 ns with 13 filler blocks, 87 % of the LUTs: **+1.05 ns at 8.815 ns in a full device** (T032 +1.23).
+Core 23,224 LUTs, 45 BRAM (T032 43.5), 21 DSP. The worst path is `issue/uw_raw` to its own address, not T021's; it limits most full fits by now: shorten it before T060.
+Two new log messages, waived by name.

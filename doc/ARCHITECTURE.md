@@ -137,6 +137,8 @@ enables, no way back. D3's groups enter a window of 16 (`ap68080_agen.sv`) and s
 | Window has no complete instruction | D1 | D1 issues nothing; later stages run on |
 | Address operand not ready | RR | RR waits |
 | D-cache miss, noncachable load, access over a line end, overlap with a store that cannot be forwarded, store buffer full | DC2, EX | **replay**: the group is killed in WB with everything younger, the cache does what is missing, the window issues it again |
+| FP register written less than 5 clocks ago, FPU not ready for an operation | RR | FPU uops wait (section 9) |
+| FPU operation whose operand makes it trap | EX | replay; the second time it stays in EX |
 | Register, flag or AMMX register that a unit still owes (late result, below) | RR | the reader waits, and a uop that writes the same register; from registered busy bits and counts |
 | Result bus: an address update or a late result would come in the same clock as an earlier late result | RR | the uop waits a clock |
 | Uop that stays in EX (divide, bit fields, compares, FPU, control registers, a unit's uop that stores) | RR | waits until no late result is under way; then RR waits: for the clocks the uop says (`n`), or until the unit's last clock (`N_WAIT`) |
@@ -185,7 +187,7 @@ write their own state (FPU registers, AMMX registers, SR, latches) directly.
 | CHK2, CMP2: compare | 3 | |
 | CAS, CAS2: compare | 2 to 3 + 5 | a register that is not written, or a store that waits for the result |
 | Divide | 36 + 5 | 5: RR restarts when it is done |
-| FPU | its own + 5 | not overlapped: after T018; `ap68040_fpif` accepts one a clock (T015). FADD: the next uop 10 clocks behind it (`t_overlap`) |
+| FPU: all but operations that cannot trap (section 9) | its own + 5; 3 or 4 for uops that only move data | |
 | a unit's uop that stores | its own + 5 | |
 
 **Transfers that depend on a unit** (`rt` of the uop, T016): the bytes of a bit field in memory at its first address (byte, word,
@@ -393,36 +395,40 @@ Ink AMMX (`study/README.md` E12).
 An FPU instruction issues alone in slot 0. Its exceptions are taken in WB (pre- and post-instruction
 frames as in `ap68040_fpif.sv`).
 
-**What overlapping the FPU needs** (after T028 and T018; today every FPU uop stays in EX until `ap68040_fpif` is done with it):
+**Beside other instructions** (T029). An *operation* (FMOVE, FADD, FCMP ... to a register: the fused CHK) that cannot trap leaves EX after one clock and commits; the
+FPU works on alone. FP registers are not in the commit port, so nothing else has to know when it is done.
 
-- The tracking is T028's (section 3, "Late results"). To add: a busy bit for each FP register and one each for FPSR, FPCR and FPIAR, as `bx` in `ap68080_agen.sv`, set when
-  the uop leaves RR; the FP register numbers can share `wa`, `wb`, `wd` of `uop_t` with AMMX. The pipelined operations have a fixed length and can clear their bit early enough to
-  forward; the state machine's (12 and 19 clocks, FDIV, FSQRT) clear it with `fp_done`. FMOVE to Dn becomes `late` with a fixed `n`. A late uop may never trap: see "Precision" below.
-  Tests that are ready: `t_fpmove_clk` (limits), `t_overlap` loop 8 (FADD and three ADD.L: 13 clocks, 4 without the wait), `t_fpexc`, `t_irq_fpu`, `t_fpu_late`. By T028's model Whetstone goes from 1.48 to 2.02.
+| What | Known in | What happens |
+|---|---|---|
+| The instruction's words are in order, the hardware has the operation | D3 (`fp.ov` of the uop, `freg_t`) | else the uop blocks |
+| No exception enabled or pending, no operation released (`fp_slow`) | RR | else it blocks, with `n` = N_WAIT as after T018 |
+| FPCR, or a frame, was written in the last 5 clocks (`fc`) | RR | it waits |
+| An FP register it reads was written by one of the last 4 uops (`fv`, `fd`) | RR | it waits, a dependent operation is 5 clocks behind |
+| An operation for the state machine is on its way (`fl`: FDIV, FSQRT, FSGLMUL, FSGLDIV, integer operand), or the FPU has not taken one into its pipeline (`fp_jam`) | RR | no FPU uop leaves RR |
+| Its operand is denormal or unnormal (memory operand, or `ns` of the register), so it traps | EX | **replay**: killed in WB, issued again, and then it blocks (`frej`, `frq`) |
+| `fp_jam` came while it was on its way | EX | replay |
 
-- An arithmetic operation may already finish after its instruction has committed (`bg`, `f_pdone`), and the FPU keeps its own registers in
-  order (`fr_valid`). What is missing is letting *integer* instructions pass: the uops of an FMOVE, FADD and so on hold EX for CHK,
-  GET, DISP and END.
-- State that passes from uop to uop of one instruction without a register number: `opw_q`, `ext_q` (CHK to all others), `eaa`, `eav` and `latch`
-  (the operand and its address, to DISP), `done_q`, `fx_q`, `go` (DISP to END), `get_q` (GET, MVR, CRR to the transfers), `list`, `slot`, `mv_slots`
-  (LIST to RT_FMV and MVR), `fr_kind` (SV0, RS0 to RT_FLONG, RT_FBUSY), `sx_v` to `sx_kill` (a store's exception, DISP to END). One set exists, so
-  one FPU instruction at a time may be between CHK and END; a second one waits at CHK.
-- State that passes from instruction to instruction: FPSR (condition codes to FBcc, FScc, FDBcc, FTRAPcc; the exception bytes to the next
-  operation), FPCR (rounding, enables), FPIAR, `pend` and `pend_vec` (the exception the next FPU instruction takes), the frame registers `fstate_*`
-  (a trap to FSAVE, FRESTORE to the resumed operation), `fpu_used` (NULL or IDLE). All are read at CHK, or later in the same instruction, and `bg`
-  makes the reader wait: enough as long as FPU instructions stay in order among themselves.
-- Precision: `go` says that the uop will commit, so an FPU uop must still not start before the older uops cannot trap any more. A
-  conditional on `f_cc`, an FMOVE to Dn or memory, FSAVE and FMOVEM stay blocking, as do all of them while an exception is
-  enabled in FPCR (`en0` = 0). RR needs one bit "an FPU operation is under way" for these, no compare per register.
-- What it costs today (T018, simulation, caches hit, clocks per instruction; in brackets the limit of `t_fpmove_clk`, near the AP68040's): FMOVE.X, FADD.X
-  register to register, FMOVE.S (An),FPn and FMOVE.L Dn,FPn 9 (-, -, 6, 9), FMOVE.D (An),FPn 10 (7), FADD.X #imm 13 (11), FMOVE.S FPn,(An) 29 (8),
-  FMOVE.D FPn,(An) 37 (9), FMOVEM.X of two registers out and in 101 (36), of six 237 (62). The FPU is not the reason: `issue` gives every FPU uop `n` = N_WAIT, so the
-  next uop leaves RR only when this one has gone through AG, D1, D2 and EX: 8 clocks for each uop, and a store has 3 (single) or 4 (double).
-- The cheap part, without any overlap between instructions: GET, MVR, CRR, LIST and EAL never wait for the FPU once CHK or DISP before them is done (MVR and CRR: one
-  clock more). With a fixed `n` as for the shifter they follow each other without the 8 clocks. That is most of FMOVEM, so of a task switch, and one round of a store of a double.
-  LIST, MVR and CRR also wait while operations are in the FPU's pipeline (`f_pbusy`): the CHK in front of them has to take over that wait. END must stay N_WAIT unless `sx_v` is known to be 0. Estimated from the uop counts, not tried.
-- An interrupt between two instructions needs nothing: the operation that is under way ends by itself, and FSAVE waits for `bg`. The commit port needs
-  nothing either: FP registers are compared as a stream of writes.
+A replay costs 10 clocks and is the only way back; once an operation has left EX it is never taken back and never traps (simulation stops if it does).
+What a kill leaves in `fv`, `fl` and `fc` ages out: it can cost clocks, not order. Operations wait for the FPU's request registers in a queue of four; two is the most there can be.
+
+*Everything else blocks in EX as after T018*, and waits there first until the queue and the state machine are empty (`fbusy`) and, if it reads what the pipeline writes, that too (`f_pbusy`):
+stores (FMOVE to memory or Dn), FBcc, FScc, FDBcc and FTRAPcc, control registers, FMOVEM, FSAVE, FRESTORE, packed operands, FMOVECR, operations for the FPSP, and all operations
+while an exception is enabled. So exceptions, frames and trace are those of T018. The CHK in front of a store or a condition does not wait. GET, LIST, MVR and END have a fixed length of 3 clocks, CRR 4.
+
+State that passes from uop to uop of one instruction without a register number (`opw_q`, `ext_q`, `eaa`, `get_q`, `sx_v` ...) belongs to these blocking instructions only.
+
+| Clocks (`t_overlap`, without DBRA) | T018 | T029 |
+|---|---:|---:|
+| FADD.X, FMOVE.X, FMUL.X, FMOVE.D (An),FPn | 9 to 10 | 1; for a dependent one 5 |
+| FDIV.X | 72 | 1; for the next FPU instruction 72 (26 if the quotient ends early) |
+| FMOVE.S FPn,(An); FMOVE.D | 28; 36 | 17; 21 |
+| FCMP and FBcc | 23 | 14 |
+| FMOVE.L FPSR,Dn; Dn,FPCR | 42; 39 | 18; 16 |
+| FMOVEM.X of two registers, out and in | 100 | 53 |
+
+Whetstone: 836,991 clocks a loop before, 557,408 now. Of these 33 % are clocks in which a store holds the CPU: about half of them its own 17 or 21, the rest the wait for its operand, often a
+quotient; control registers 7 %, FMOVEM 7 %. Next steps: ideas I214 (stores), I210 (divide).
+With two pipes the FPU stays in slot 0: `fv`, `fl` and `fc` count clocks, not uops.
 
 ## 10. AMMX unit
 

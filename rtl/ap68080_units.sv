@@ -47,6 +47,9 @@ module ap68080_units
 	output logic             cas2_eq,
 	output logic  [7:0]      fp_slots,
 	output logic  [1:0]      fp_frame,
+	// FPU operations that do not wait in EX: jam, slow as in ap68040_fpif.sv; rej: the one in EX has to be issued again,
+	// rej_x: ... and must wait then, for its operands may trap (both only with a uop in EX)
+	output logic             fp_jam, fp_slow, rej, rej_x,
 	// control registers
 	output logic             smode, master, sfc2, dfc2,   // the last two: FC2 of MOVES
 	output logic [31:0]      cacr, vbr,
@@ -300,20 +303,49 @@ module ap68080_units
 		logic [31:0] res, xaddr;
 		logic  [7:0] xvec;
 		logic  [3:0] xfmt;
+		logic        n0;                            // the uop has left EX: no fin
+		logic  [7:0] ns;
 		ap68040_fpif fpif (.clk, .nreset(!rst), .ex_v(fp_v), .sub(u.cond), .fuse(u.sz == SZ_W), .ea_we(u.ea_we), .eal(u.sz == SZ_B),
 			.imm(u.imm), .immb(u.imm_b), .av(ua), .bv(ub), .aw(u.w[31:16]), .bw(u.w[15:0]),
-			.dw_a(x.alt[31:16]), .dw_b(x.alt[15:0]), .dw_ld(go), .latch(u_rd ? uld : latch), .ea(uea), .pc,
+			.dw_a(x.alt[31:16]), .dw_b(x.alt[15:0]), .dw_ld(go), .left(n0), .jam(fp_jam), .slow(fp_slow), .ns, .latch(u_rd ? uld : latch), .ea(uea), .pc,
 			.safe(1'b1), .adv(!hold), .kill(1'b0), .hold, .res, .dkill, .taken, .xvec, .xfmt, .xnext, .xaddr, .xcommit, .st_kill,
 			.mv_slots(fp_slots), .cr_slots(), .sv_words(), .rs_words(), .fr_kind(fp_frame));
 		always_ff @(posedge clk) begin
 			fp_v   <= !rst && (go ? x.un == U_FP : fp_v && hold);
-			fp_fin <= !rst && fp_v && !hold;
+			if (go) n0 <= x.n == 3'd0;
+			fp_fin <= !rst && fp_v && !hold && !n0;
 			fp_res <= res; fp_dk <= dkill; fp_tk <= taken;
 			fp_x   <= '{v: fp_v && !hold && xvec != 8'd0, k: X_EXC, vec: xvec, fv: 1'b1, fmt: xfmt, next: xnext, keep: xcommit, addr: xaddr, nost: st_kill};
 		end
+		// EX: a memory operand that is denormal or unnormal; a register that may be
+		always_comb begin
+			logic [2:0]  f;
+			logic        fz, bz, den, l;
+			f   = x.alt[28:26];
+			fz  = (f == 3'd1 ? a[22:0] : {3'd0, a[19:0]}) == 23'd0;
+			bz  = b[30:0] == 31'd0 && !(b[31] && f == 3'd5);
+			case (f)
+				3'd1:    den = a[30:23] == 8'd0 && !fz;
+				3'd5:    den = a[30:20] == 11'd0 && !(fz && bz);
+				3'd2:    den = a[30:16] != 15'h7FFF && !b[31] && !(bz && (rd ? ld : latch) == 32'd0);
+				default: den = 1'b0;
+			endcase
+			l     = x.un == U_FP && x.cond == FC_CHK && x.sz == SZ_W && x.n == 3'd0;
+			rej_x = l && ((x.alt[31:29] == 3'b000 ? ns[f] : den) || (x.alt[21] && ns[x.alt[25:23]]));       // (opmode bit 5: two operands)
+			rej   = rej_x || (l && fp_jam);
+		end
+`ifndef SYNTHESIS
+		logic [2:0] sn, st;                         // the uop's n; clocks since T+1
+		always_ff @(posedge clk) begin
+			if (go) sn <= x.n;
+			st <= go ? 3'd0 : st + 3'(st != 3'd7);
+			if (fp_v && n0 && hold) begin $display("FAIL: units: FPU uop %0d has left EX, but waits", u.cond); $finish; end
+			if (fp_fin && !w && {1'b0, st} + 4'd2 != {1'b0, sn}) begin $display("FAIL: units: FPU uop %0d ends after %0d clocks, not %0d", u.cond, st + 2, sn); $finish; end
+		end
+`endif
 	end
 	else begin : g_nofpu
-		assign {fp_v, fp_dk, fp_tk, fp_x, fp_res, fp_slots, fp_frame} = '0;
+		assign {fp_v, fp_dk, fp_tk, fp_x, fp_res, fp_slots, fp_frame, fp_jam, fp_slow, rej, rej_x} = '0;
 		always_ff @(posedge clk) fp_fin <= u1 && u.un == U_FP;
 	end endgenerate
 

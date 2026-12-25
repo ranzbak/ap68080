@@ -18,7 +18,7 @@ if [[ " $* " == *" +self "* || ! -f $core/rtl/ap68080.sv ]]; then
 else
 	[ "$core" = . ] || export SRCS="$("$core/tools/rtl_files.sh" | tr '\n' ' ' | sed "s#rtl/#$core/rtl/#g")" INCS="-I$core/rtl -I$core/rtl/fpu"
 	sim=$(LOCK=1 tb/build_sim.sh)
-	cmd=("$sim" "+prog=$hex" +timeout=8000000 "$@")
+	cmd=("$sim" "+prog=$hex" "$@" +timeout=8000000)   # (the first +timeout counts)
 fi
 if [[ " $* " =~ " +seeds="([0-9]+) ]]; then
 	out=$(seq "${BASH_REMATCH[1]}" | xargs -P "${JOBS:-2}" -I{} bash -c 's=$1; shift; o=$("$@" "+seed=$s" 2>&1 | grep -v "^- "); grep -q "^PASS" <<< "$o" && grep "^LOCK PASS\|^interrupts" <<< "$o" | sed "s/^/seed $s: /" || { echo "seed $s:"; tail -40 <<< "$o"; echo "LOCK FAIL seed $s"; }' _ {} "${cmd[@]}")
