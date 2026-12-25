@@ -134,7 +134,7 @@ documents disagree the choice is listed (`ISA.md` section 6); D5 is decided from
 | Tests that pass for the wrong reason | has happened 21 times in this project | `TRAPS.md`; every checker must catch a planted fault before it counts (T034). |
 | The model's speed numbers are optimistic | +-10 %, worse for Ink | A benchmark gate on the first board image (T042) before the second pipe is built. |
 | The new 64-bit FPU has arithmetic errors | possible: it is new logic, and the corpus's extended results no longer check it bit by bit | Three independent references: today's FPU in double precision, the PC's own FPU set to 53 bits, SoftFloat (T026). |
-| 68040.library's FSIN, FETOX... lose accuracy on 53 bits | open | T027 measures it before the core is built; if it is bad, these functions move into the core as Apollo did (I201). |
+| 68040.library's FSIN, FETOX... lose accuracy on 53 bits | **happened** (T027) | FSIN, FCOS, FTAN are wrong for angles above 47, packed decimal output is one off in the last digit; the rest is good. Two ways: other constants in the library's FPSP (tried in the model, works), or the functions in the core as Apollo did (I201; not packed decimal). |
 | The image does not fit with two pipes | possible | One pipe ships (D8). Fit warning from 36,000 CPU LUTs. |
 | Synthesis differences between simulation and the board | has happened several times (`TRAPS.md` V1-V4) | Netlist regression and log scan as a task (T050). |
 
