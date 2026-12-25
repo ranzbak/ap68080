@@ -356,6 +356,13 @@ frames as in `ap68040_fpif.sv`).
 - Precision: `go` says that the uop will commit, so an FPU uop must still not start before the older uops cannot trap any more. A
   conditional on `f_cc`, an FMOVE to Dn or memory, FSAVE and FMOVEM stay blocking, as do all of them while an exception is
   enabled in FPCR (`en0` = 0). RR needs one bit "an FPU operation is under way" for these, no compare per register.
+- What it costs today (T018, simulation, caches hit, clocks per instruction; in brackets the limit of `t_fpmove_clk`, near the AP68040's): FMOVE.X, FADD.X
+  register to register, FMOVE.S (An),FPn and FMOVE.L Dn,FPn 9 (-, -, 6, 9), FMOVE.D (An),FPn 10 (7), FADD.X #imm 13 (11), FMOVE.S FPn,(An) 29 (8),
+  FMOVE.D FPn,(An) 37 (9), FMOVEM.X of two registers out and in 101 (36), of six 237 (62). The FPU is not the reason: `issue` gives every FPU uop `n` = N_WAIT, so the
+  next uop leaves RR only when this one has gone through AG, D1, D2 and EX: 8 clocks for each uop, and a store has 3 (single) or 4 (double).
+- The cheap part, without any overlap between instructions: GET, MVR, CRR, LIST and EAL never wait for the FPU once CHK or DISP before them is done (MVR and CRR: one
+  clock more). With a fixed `n` as for the shifter they follow each other without the 8 clocks. That is most of FMOVEM, so of a task switch, and one round of a store of a double.
+  LIST, MVR and CRR also wait while operations are in the FPU's pipeline (`f_pbusy`): the CHK in front of them has to take over that wait. END must stay N_WAIT unless `sx_v` is known to be 0. Estimated from the uop counts, not tried.
 - An interrupt between two instructions needs nothing: the operation that is under way ends by itself, and FSAVE waits for `bg`. The commit port needs
   nothing either: FP registers are compared as a stream of writes.
 

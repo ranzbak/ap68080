@@ -96,6 +96,14 @@ single or double under $3F80 or $3C00, not normalised in an UNIMP frame (the uni
 from the model too in such a round (FMOVE.B, .W, .S of a value with 64 bits: the register holds another one). The FPIAR of FMOVEM.X/0002 and /0010 was the replay
 decoder: a byte result changes the $FFFFFFFF that the round before left, as in cputest's `main.c`.
 
+2026-12-25: trace. FMOVE(M) of control registers to Dn or An is no T0 trace point on the 68040, to memory it is; decoder, and AP68040's sequencer, had both (corpus, FMOVEM.X,
+six slices). New `t_fpu_t0`, red before (row 2).
+
+2026-12-25, from the main session: **the clock rows of `t_fpmove` (1087 to 1094) checked nothing here.** CINVL DC has no effect before T020, the clock register came from the data
+cache twice, the difference was 0. The "PASS" of `t_fpmove` above is about values only. The rows are now `t_fpmove_clk`, limits unchanged, and a clock that stands still is a
+failure (1187 on this branch). Expected failure, listed in `tb/sets/int_wait.txt`: with T020's boot part (3e2ab95) it fails in row 1087. The reason is the blocking FPU, so
+the limits stay until the FPU overlaps, after T028. Clocks measured without the clock register and the cheap part of the cure: ARCHITECTURE.md 9.
+
 ## Result
 
 (test command, result, commit hash)
