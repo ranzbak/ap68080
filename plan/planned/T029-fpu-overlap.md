@@ -63,6 +63,20 @@ Without the stores' overlap the model gives 1.93 to 2.0, without that of FBcc 1.
 `t_fpu` with `X080=0` `FINT_HW=0` too. Planted: CRR with `n` = 3 stops on the check in `ap68080_units.sv` (`t_fpiar_cc`); no wait in the CHK of FMOVEM is not found: behind a CHK of 9 clocks the
 pipeline is always empty. It counts from step 2 on.
 
+2026-12-25: step 2, points 1 to 3 of the plan. The simulations stop when an operation that has left EX traps, leaves in the "slow" state, or overfills the queue.
+`t_fpu_dep` found one real fault: FMOVE FP0,FP1 and FCMP FP0,FP1 behind each other were not held, for the hold looked at whether the *reader* writes a register. Its first version (one kind of
+instruction in between, no chains) had not seen it. A program with 4,000 macro tests took vasm 100 s, so the code is written at run time. It takes 6.6 million clocks, with `+irq=rand`
+15 to 20: `tb/run_lock.sh` now lets `+timeout=` on its command line win.
+
+2026-12-25: END with `n` = 0 behind control registers and FMOVEM loads, tried and taken out: 3 clocks for FPSR and FMOVEM, nothing for FPCR (the next operation must see the new enables in RR),
+and wrong behind a store that stays in EX, because a load would compare itself with it too early.
+
+2026-12-25: point 4. With the clocks measured the model gives 1.71, not 1.9. Stores in 2 clocks would make it 1.82, a divide in 38 instead of 71 clocks 1.88: the plan's 1.93 had counted a divide
+as 38. Neither alone reaches 1.9 and the stores need a second way through the pipeline, so they are ideas I214 and I210, not part of this task. On the core itself `whet_2` goes from
+0.99 to 1.49 times today's core (ARCHITECTURE.md 9 and BUDGET.md have the shares).
+
+2026-12-25: `tb_useq` failed since step 1 (CRR of a register that is not in the list has no register write in the new core); the bench now knows it.
+
 ## Result
 
 (test command, result, commit hash)

@@ -118,9 +118,10 @@ module ap68080_backend
 	logic  [7:0]                 fp_slots;
 	logic  [1:0]                 fp_frame;
 	logic [31:0]                 ua, ub, u_res;
-	logic                        fp_jam, fp_slow, rej, rej_x, again, frej;
+	logic                        fp_jam, fp_slow, rej, rej_x, u_rej, again, frej;
 	logic  [4:0]                 u_fl, u_fm;
 	assign redir   = kill && kredir;
+	assign rej     = u_rej && ex_v[0];
 	assign again   = ex_slow || rej;              // the group in EX is killed and issued again
 	always_ff @(posedge clk) frej <= ex_v[0] && !ex_slow && rej_x;
 	assign dbg_pc  = halted ? x_ipc : cp_pc;
@@ -166,11 +167,11 @@ module ap68080_backend
 	generate if (PIPES == 1) begin : g_units
 		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
 			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .fin(u_fin), .fin_wait(u_wfin),
-			.u_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_slow, .rej, .rej_x, .smode, .master, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
+			.u_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_slow, .rej(u_rej), .rej_x, .smode, .master, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done);
 	end
 	else begin : g_nounits                       // two slots: their uops go through the ALU, without a meaning
-		assign {lw, ln_v, ln_d, u_late, wst_rd, u_fin, u_wfin, u_dk, u_tk, bf_nb, cas2_eq, fp_slots, fp_frame, fp_jam, fp_slow, rej, rej_x, u_res, u_fl, u_fm, master, cacr, vbr, sr, uexc, inv_v, inv_all, inv_addr} = '0;
+		assign {lw, ln_v, ln_d, u_late, wst_rd, u_fin, u_wfin, u_dk, u_tk, bf_nb, cas2_eq, fp_slots, fp_frame, fp_jam, fp_slow, u_rej, rej_x, u_res, u_fl, u_fm, master, cacr, vbr, sr, uexc, inv_v, inv_all, inv_addr} = '0;
 		assign smode = 1'b1;
 		wire unused = &{1'b0, sr_we, sr_d, dw_busy};
 	end endgenerate

@@ -45,7 +45,7 @@ module ap68080_units
 	output logic  [7:0]      fp_slots,
 	output logic  [1:0]      fp_frame,
 	// FPU operations that do not wait in EX: jam, slow as in ap68040_fpif.sv; rej: the one in EX has to be issued again,
-	// rej_x: ... and must wait then, for its operands may trap
+	// rej_x: ... and must wait then, for its operands may trap (both only with a uop in EX)
 	output logic             fp_jam, fp_slow, rej, rej_x,
 	// control registers
 	output logic             smode, master,

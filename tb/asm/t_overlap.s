@@ -143,6 +143,7 @@ loops:	begin	10			; DBRA alone
 	fmul.x	fp1,fp1
 	finish	15,12
 	move.l	#$40000000,(a0)
+	nop
 	begin	16			; operands from memory
 	fmove.d	(a0),fp2
 	move.l	(a0),d2
@@ -157,13 +158,16 @@ loops:	begin	10			; DBRA alone
 	endr
 	fsub.x	fp1,fp4
 	finish	17,83
-	; these hold the CPU
+	; these hold the CPU; the additions are for a memory port that is slower than the stores
 	begin	18
 	fmove.s	fp0,(a0)
 	finish	18,19
 	begin	19
 	fmove.d	fp0,(a0)
-	finish	19,23
+	rept	8
+	add.l	d1,d2
+	endr
+	finish	19,31
 	begin	24
 	fcmp.x	fp0,fp3
 	fbgt	.n
@@ -180,7 +184,10 @@ loops:	begin	10			; DBRA alone
 	begin	13			; two registers out and in
 	fmovem.x	fp0/fp1,-(a0)
 	fmovem.x	(a0)+,fp0/fp1
-	finish	13,55
+	rept	32			; (see loop 18)
+	add.l	d1,d2
+	endr
+	finish	13,87
 	fmove.l	#0,fpcr
 	lea	(BUF).l,a0
 	; a result as an address: 4 clocks more
