@@ -24,6 +24,10 @@ module ap68080_issue
 	input  wire logic       r_v,
 	input  wire drec_t      r,
 	input  wire logic [31:0] tg,                  // of the record before
+	input  wire logic       hold,                 // nothing comes until the back end's record ...
+	input  wire logic       x_v,                  // ... : the routine at x_rt, for the instruction at x_pc (ap68080_commit.sv)
+	input  wire logic [9:0] x_rt,
+	input  wire logic [31:0] x_pc,
 	output logic            stall,
 	input  wire logic       smode, master,
 	input  wire logic       room,
@@ -34,21 +38,28 @@ module ap68080_issue
 	// the queue
 	//----------------------------------------------------------------------
 	localparam int QA = 4;
-	drec_t       qo, h;
+	drec_t       qo, h, qi;
 	logic [31:0] tr_q, h_tg;
 	logic [QA:0] qw, qr;
 	logic [QA-1:0] h_ix, tix;
 	logic        tv, h_v, h_free, have;
 	wire logic   q_ne = qw != qr;
-	ap68080_lutram #(.AW(QA), .DW($bits(drec_t))) q (.clk, .we(r_v), .wa(qw[QA-1:0]), .wd(r), .ra(qr[QA-1:0]), .q(qo));
+	always_comb begin                             // (the fields that a routine does not look at stay as they are)
+		qi = r;
+		if (x_v) begin
+			qi.pc = x_pc; qi.rt = x_rt;
+			qi.exc = 8'd0; qi.mi = 1'b0; qi.t0 = 1'b0; qi.br_v = 1'b0; qi.pred = 1'b0;
+		end
+	end
+	ap68080_lutram #(.AW(QA), .DW($bits(drec_t))) q (.clk, .we(r_v || x_v), .wa(qw[QA-1:0]), .wd(qi), .ra(qr[QA-1:0]), .q(qo));
 	ap68080_lutram #(.AW(QA), .DW(32)) t (.clk, .we(tv), .wa(tix), .wd(tg), .ra(h_ix), .q(tr_q));
 	assign h_tg = (tv && tix == h_ix) ? tg : tr_q;
 	assign have = q_ne || r_v;
 	always_ff @(posedge clk) begin
 		tv <= r_v; tix <= qw[QA-1:0];
-		if (r_v) qw <= qw + 1'b1;
+		if (r_v || x_v) qw <= qw + 1'b1;
 		if (h_free && have) qr <= qr + 1'b1;
-		stall <= (QA+1)'(qw - qr) >= (QA+1)'(8);
+		stall <= hold || (QA+1)'(qw - qr) >= (QA+1)'(8);
 		if (rst || flush) begin qw <= '0; qr <= '0; tv <= 1'b0; stall <= 1'b0; end
 	end
 
@@ -297,6 +308,7 @@ module ap68080_issue
 		unit_t              un;                   // the uop's unit, before MOVEM and pointers
 		logic         [2:0] n;
 		logic               miss;                 // the core cannot do this yet
+		ap68080_pkg::jclass_t jc;
 	} m_t;
 	m_t   m, mn;
 	logic m_v;
@@ -347,7 +359,7 @@ module ap68080_issue
 			S_X2R:   mn.rb = xreg(h.ext2, sp_reg);
 			S_AX:    mn.rb = areg(h.opw[11:9], sp_reg);
 			S_AY:    mn.rb = areg(h.opw[2:0], sp_reg);
-			S_SP, S_SSP: mn.rb = sp_reg;           // (a supervisor stack of its own for frames: T017)
+			S_SP, S_SSP: mn.rb = sp_reg;           // (in an exception routine S is set already)
 			default: mn.rb = 5'(uw.agb - 6'd25);
 		endcase
 		case (uw.agw)
@@ -379,19 +391,21 @@ module ap68080_issue
 			OP_DIV: begin mn.un = U_MD; mn.n = N_WAIT; end
 			OP_FPU: begin mn.un = U_FP; mn.n = N_WAIT; end
 			OP_AM:  begin mn.un = U_AM; mn.n = 3'd4; end
-			OP_SPR, OP_SRLOG: begin mn.un = U_CT; mn.n = 3'd2; end
-			OP_MDRES: begin mn.un = U_CT; mn.n = N_WAIT; end      // it may leave its register alone
+			OP_SPR, OP_RTEF: begin mn.un = U_CT; mn.n = 3'd2; end
+			OP_SRLOG, OP_RTE, OP_MDRES: begin mn.un = U_CT; mn.n = N_WAIT; end      // (MDRES may leave its register alone)
 			OP_SPW, OP_LATCH, OP_MDHI: mn.un = U_CT;
-			OP_MISC: begin mn.un = U_CT; mn.n = N_WAIT; mn.miss = mn.cnd != 4'd0 && mn.cnd != 4'd3; end
+			OP_MISC: begin mn.un = U_CT; mn.n = N_WAIT; mn.miss = mn.cnd > 4'd3; end
 			OP_BFSET: begin mn.un = U_BF; mn.n = 3'd2; end
 			OP_BF:  begin mn.un = U_BF; mn.n = mn.cnd[2:0] == 3'd7 ? 3'd5 : 3'd4; end
 			OP_CHK2B: begin mn.un = U_CM; mn.n = 3'd3; end
 			OP_CAS, OP_CAS2W: begin mn.un = U_CM; mn.n = N_WAIT; end
 			OP_CAS2R: begin mn.un = U_CM; mn.n = 3'd2; end
 			OP_CAS2C: begin mn.un = U_CM; mn.n = N_WAIT; end      // RT_CAS2 needs its result in RR
-			OP_CHKSR, OP_RTEF, OP_RTE, OP_IACKV: mn.miss = 1'b1;
+			OP_CHKSR, OP_IACKV: mn.miss = 1'b1;
 			default: ;
 		endcase
+		mn.jc = h.opw[15:8] != 8'h4E || !h.opw[7] ? ap68080_pkg::JC_PC : !h.opw[6] ? ap68080_pkg::JC_JSR :
+		        h.ea0.m == EM_AX || h.ea0.m == EM_PCX ? ap68080_pkg::JC_JMPX : ap68080_pkg::JC_JMP;
 	end
 	always_ff @(posedge clk) begin
 		m_v <= emit && !rst;
@@ -588,6 +602,7 @@ module ap68080_issue
 			nu.d_v = 1'b1; nu.d_reg = m.me1 ? R_T0 + 5'd12 : R_T0 + 5'd13;
 		end
 	end
+	wire logic odd = m.br_v && m.tg[0] && m.uw.br != BR_NONE;     // a direct branch to an odd address, taken or not
 	always_comb begin
 		u = '0;
 		u.u = nu;
@@ -596,13 +611,13 @@ module ap68080_issue
 		if (!m.mv && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE) ? N_WAIT : m.n; end
 		u.rt = m.mv || m.ptr ? RT_NONE : m.op == OP_MOV && m.cnd == 4'd14 ? RT_HEAD : m.op == OP_MOV && m.cnd == 4'd13 ? RT_TAIL :
 		       m.op == OP_CAS2W && !m.cnd[0] ? RT_CAS2 : RT_NONE;
-		if (m.exc != 8'd0 || (m.miss && !m.ptr)) begin
-			u.u.exc = m.exc != 8'd0 ? m.exc : 8'd4;
+		if (m.exc != 8'd0 || odd || (m.miss && !m.ptr)) begin
+			u.u.exc = m.exc != 8'd0 ? m.exc : odd ? 8'd3 : ap68080_pkg::EXC_MISS;
 			u.un = U_NONE; u.n = 3'd0;
 			u.u.mem = M_NONE; u.u.upd_v = 1'b0; u.u.d_v = 1'b0; u.u.br = BR_NONE; u.u.ccr_we = 5'd0;
 		end
 		u.bs = '{v: m.br_v && m.uw.br != BR_NONE, kind: m.kind, pred: m.pred, known: m.known, way: m.way, wrong: m.wrong,
-		         last: m.npc[31:1] - 31'd1, target: m.tg[31:1]};
+		         last: m.npc[31:1] - 31'd1, target: m.tg[31:1], jc: m.jc};
 `ifndef SYNTHESIS
 		u.opw = m.opw;
 `endif

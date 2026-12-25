@@ -378,7 +378,7 @@ module tb_useq;
 		.smode, .dec_v, .dec_kind, .dec_last, .dec_target, .ras_top(31'h1234_5678), .r_v(r_vd), .r(rec_d), .tg);
 	assign r_v = r_vd || inj;
 	assign rec = inj ? rec_i : rec_d;
-	ap68080_issue di (.clk, .rst, .flush(1'b0), .r_v, .r(rec), .tg, .stall(stall_d), .smode, .master, .room, .u_v, .u);
+	ap68080_issue di (.clk, .rst, .flush(1'b0), .r_v, .r(rec), .tg, .hold(1'b0), .x_v(1'b0), .x_rt('0), .x_pc('0), .stall(stall_d), .smode, .master, .room, .u_v, .u);
 	int gap = 0;
 	ins_t fi;
 	logic [3:0] fo = 4'd0, fl = 4'd0;                // words given, words of the instruction
@@ -573,10 +573,12 @@ module tb_useq;
 			end
 			nuop++;
 			// ... and what leaves is this uop, unless the core cannot run it yet
-			if (u.u.exc != x.exc) begin
+			if (u.u.exc == ap68080_pkg::EXC_MISS) begin
 				no_unit[x.op] = 1'b1;
 				if (k >= 0 && k < NR) no_row[k] = 1'b1;
 			end
+			else if (x.exc == 8'd0 && u.u.exc == 8'd3 && x.target[0] && x.br != BR_NONE) ;        // a branch to an odd address
+			else if (u.u.exc != x.exc) begin bad++; $display("instruction %0d: vector %0d leaves as %0d", idx[1], x.exc, u.u.exc); end
 			else if (x.exc == 8'd0 && u.u !== x) begin bad++; $display("instruction %0d: the uop is changed on its way out", idx[1]); end
 			since++;
 			if (x.last || x.exc != 8'd0) begin hist[since > 15 ? 15 : since]++; since = 0; end

@@ -19,8 +19,8 @@ module lock_tap;
 		input bit store, input int st_addr, input int st_size, input longint st_data,
 		input bit fp_we, input int fp_reg, input int fp_se, input longint fp_m, input bit exc, input int vec);
 
-	// The bits of `sr` the core reports.  shortcut: the skeleton (T012) has the CCR only; 16'hFFFF from T017 on.
-	localparam logic [15:0] SR_MASK = 16'h001F;
+	// The bits of `sr` the core reports
+	localparam logic [15:0] SR_MASK = 16'hFFFF;
 
 	string prog, corrupt;
 	int    corrupt_at;
@@ -53,6 +53,35 @@ module lock_tap;
 				end
 		end
 	end
-	final lock_end();
+	// Interrupt latency: from the clock the pins show a level above the mask (of the last commit) to the first commit of the
+	// exception, and to the end of its routine; and how many instructions ended in between.
+	int  t0, ti, n, sum, mx, mxi, sume, mxe;
+	bit  wt, ex;
+	wire logic [2:0] mask = sr[10:8];
+	logic [15:0]     sr = 16'h2700;
+	always_ff @(posedge tb_ap68080.clk) if (tb_ap68080.rst_n) begin
+		if (!wt && !ex && tb_ap68080.ipl_lvl > mask) begin wt = 1'b1; t0 = tb_ap68080.cycles; ti = 0; end
+		for (int i = 0; i < 2; i++) if (tb_ap68080.dut.cmt[i].valid) begin
+			sr = tb_ap68080.dut.cmt[i].sr;
+			if (tb_ap68080.dut.cmt[i].exc && tb_ap68080.dut.cmt[i].vec > 24 && tb_ap68080.dut.cmt[i].vec < 32) begin
+				if (wt) begin
+					n++; sum += tb_ap68080.cycles - t0; wt = 1'b0; ex = 1'b1;
+					if (tb_ap68080.cycles - t0 > mx) mx = tb_ap68080.cycles - t0;
+					if (ti > mxi) mxi = ti;
+				end
+				if (ex && tb_ap68080.dut.cmt[i].last) begin
+					sume += tb_ap68080.cycles - t0; ex = 1'b0;
+					if (tb_ap68080.cycles - t0 > mxe) mxe = tb_ap68080.cycles - t0;
+				end
+			end
+			else if (tb_ap68080.dut.cmt[i].last) ti++;
+		end
+		if (wt && tb_ap68080.ipl_lvl <= sr[10:8]) wt = 1'b0;        // masked or withdrawn
+	end
+	final begin
+		if (n > 0) $display("interrupts: %0d; clocks to the first uop %0d mean, %0d most, to the last %0d, %0d; at most %0d instructions in between",
+			n, sum / n, mx, sume / n, mxe, mxi);
+		lock_end();
+	end
 endmodule
 bind tb_ap68080 lock_tap tap ();
