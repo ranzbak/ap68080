@@ -58,6 +58,8 @@
 ;        way 0, then another line of the same set filled into way 1 just
 ;        before; the destination must hold the source's first and last
 ;        long words
+;   30   MOVE16 replaces a dirty line; a RESET behind it (which writes the
+;        caches back) does not bring the old data (gen.py, seed 1196)
 ;
 ;   98   an unexpected exception
 
@@ -381,6 +383,27 @@ ma_back:
 	movec	d0,dtt1
 	chkl	d1,$5A5A0001,28
 	chkl	d2,$5A5A0004,29
+
+;------------------------------------------------ 30 a dirty line that is gone, RESET
+	moveq	#0,d0
+	movec	d0,dtt1
+	move.l	#$0000C020,d0	; copyback, user and supervisor
+	movec	d0,dtt0
+	move.l	#$80000000,d0
+	movec	d0,cacr
+	move.l	#$0BAD0BAD,($A700).l
+	move.l	#$5A5A0005,($A600).l
+	lea	($A600).l,a2
+	lea	($A700).l,a3
+	move16	(a2)+,(a3)+
+	reset
+	move.l	($A700).l,d1
+	moveq	#0,d0
+	movec	d0,cacr
+	movec	d0,dtt0
+	move.l	#$0000A040,d0
+	movec	d0,dtt1
+	chkl	d1,$5A5A0005,30
 
 	move.w	#$600D,(DONEREG).l
 	bra.s	*
