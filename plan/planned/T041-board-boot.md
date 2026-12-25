@@ -37,6 +37,13 @@ From T003:
 - exec 47.115 takes the FPU as present only if FSAVE after reset stores exactly 4 bytes (NULL frame).
 - With the Commodore 68040.library and no MMU, data in the first 16 MB (Zorro II and slow RAM included) stays uncached: compare the speed there with today's core.
 
+From the main session, 2026-12-25:
+- The image for the first try is **b2** (superproject f6252a07, core 72923ba; every clock met, `clk_114` +0.59 ns; kept as `~/.cache/ap080-images/b2_f6252a07_72923ba.bit`). It is loaded only with Paul's yes, over JTAG, never to the flash,
+  with the hard disk file unmounted or a copy.
+- `sim/kick` with exactly this core and wrapper: Kickstart 3.2.3 to the boot screen, 225,816,109 clocks (1,990.67 ms); Kickstart 3.1 with DDR3 to the first disk access, 92,974,525 clocks (819.6 ms). Both KICK PASS.
+  Before T040/T046 it was 225,815,949 and 92,974,525: the first instruction comes 32 clocks later (T040 holds the reset 32 clocks at least), nothing else changes.
+- First: boot screen of 3.1, then Ctrl-Amiga-Amiga, then a ROM load from the OSD after fast RAM has been written; Workbench after that.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
