@@ -176,6 +176,9 @@ module ap68080_x080
 			end
 		end
 
+		//------------------------------------------------------------------ a double in a data register: its upper half is in the wide file
+		if (op[15:6] == 10'b1111_0010_00) q.x = {2'd0, op[2:0]};
+
 		q.lin = op[15:3] == 13'b1111_0110_0011_0 && x[8];             // TOUCH with a full extension word (doc/ISA.md 8.19)
 	end
 endmodule

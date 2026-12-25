@@ -780,7 +780,7 @@ wire         ex_is_fp = (ex_u.op == OP_FPU);
 ap68040_fpif #(.FPU_REVISION(FPU_REVISION), .FPU_PIPE(FPU_PIPE)) fpif (
 	.left(1'b0), .jam(), .slow(), .ns(), .clk(clk), .nreset(nreset),
 	.ex_v(ex_v && ex_is_fp && !ex_fault && ex_u.exc == 8'd0), .sub(ex_u.cond),
-	.fuse(ex_u.sz == SZ_W), .eal(ex_u.sz == SZ_B),
+	.fuse(ex_u.sz == SZ_W), .lcnt(1'b0), .eal(ex_u.sz == SZ_B),
 	.imm(ex_u.imm[7:0]), .immb(ex_u.imm_b[7:0]),
 	.av(ex_av), .bv(ex_bv), .aw(ex_u.target[31:16]), .bw(ex_u.target[15:0]),
 	.dw_a(dc2_u.target[31:16]), .dw_b(dc2_u.target[15:0]), .dw_ld(!stall_ex),

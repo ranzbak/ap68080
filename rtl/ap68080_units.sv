@@ -17,7 +17,8 @@ module ap68080_units
 	import ap68040_pkg::*, ap68080_pkg::*;
 #(
 	parameter bit FPU_ON  = ap68080_pkg::FPU,
-	parameter bit X080_ON = ap68080_pkg::X080
+	parameter bit X080_ON = ap68080_pkg::X080,
+	parameter bit FINT_HW = ap68080_pkg::FINT_HW
 )(
 	input  wire logic        clk, rst,
 	// EX, first clock
@@ -304,7 +305,7 @@ module ap68080_units
 		logic  [3:0] xfmt;
 		logic        n0;                            // the uop has left EX: no fin
 		logic  [7:0] ns;
-		ap68040_fpif fpif (.clk, .nreset(!rst), .ex_v(fp_v), .sub(u.cond), .fuse(u.sz == SZ_W), .ea_we(u.ea_we), .eal(u.sz == SZ_B),
+		ap68040_fpif #(.FINT_HW(FINT_HW), .X080(X080_ON)) fpif (.clk, .nreset(!rst), .ex_v(fp_v), .sub(u.cond), .fuse(u.sz == SZ_W), .ea_we(u.ea_we), .lcnt(u.sz == SZ_L), .eal(u.sz == SZ_B),
 			.imm(u.imm), .immb(u.imm_b), .av(ua), .bv(ub), .aw(u.w[31:16]), .bw(u.w[15:0]),
 			.dw_a(x.alt[31:16]), .dw_b(x.alt[15:0]), .dw_ld(go), .left(n0), .jam(fp_jam), .slow(fp_slow), .ns, .latch(u_rd ? uld : latch), .ea(uea), .pc,
 			.safe(1'b1), .adv(!hold), .kill(1'b0), .hold, .res, .dkill, .taken, .xvec, .xfmt, .xnext, .xaddr, .xcommit, .st_kill,
