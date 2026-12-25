@@ -89,7 +89,7 @@ Core: 5ac7514 on `t043`, main merged in 39723b9. `Set68080`: db1a0bdb on `t043-0
 | ROM | `PCR_MODE=1` | `PCR_MODE=2` |
 |---|---|---|
 | exec 40.68 (3.1) | $804F after 73,043,968 clocks, 1,626,960 instructions | $804F, the same two numbers |
-| exec 47.115 (3.2) | @@ | $804F after 71,222,272 clocks, 1,588,572 instructions |
+| exec 47.115 (3.2) | $804F after 71,222,272 clocks, 1,588,572 instructions | $804F, the same two numbers |
 
 The same instructions and clocks: exec does not touch PCR before AttnFlags is written, as T003 read. So Kickstart alone would allow `PCR_MODE=2`; 68040.library
 does not. D4 stays at the key.
