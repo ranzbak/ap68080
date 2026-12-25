@@ -260,7 +260,7 @@ microcode sequence. (The AP68040 also takes them inside MOVEM, MOVE16 and bit fi
 clocks here.)
 
 **One place decides** (`ap68080_commit.sv`, T017). `x_any` is a register: an interrupt above the mask, T1 or T0 in force, a trace
-that is due. With it, the last uop of an instruction ends in a flush without a jump, as an instruction with an exception
+that is due, a store or a chipset write into code (MEMORY.md section 4). With it, the last uop of an instruction ends in a flush without a jump, as an instruction with an exception
 does. The state machine behind it needs three clocks (cause, next PC, choice) and then writes T8 to T12, one a clock, through the
 write port of address updates, while the routine is already on its way through D3. Nothing of this is in the path of issue
 or forwarding; EX to `kill` has one more term.
@@ -300,7 +300,7 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 | `ap68080_commit.sv` | new, exception sequencing taken from `ap68040_backend.sv` | WB, frames, interrupts, trace, control registers |
 | `ap68080_cmtq.sv` | new | simulation only: the commit port in program order (`INTERFACES.md` section 3) |
 | `ap68080_biu.sv` | `ap68040_biu.sv` | speaks the memory port of `MEMORY.md` directly; 64-byte fills |
-| `ap68080_snoop.sv` | `ap68040_snoop.sv` | the queue of `MEMORY.md` |
+| `ap68080_snoop.sv` | new | the chipset's writes into code, `MEMORY.md` section 4 |
 | `ap68080_fpu.sv` | new arithmetic, from `rtl/fpu/ap040_fpu.v` | section 9: 53-bit mantissa, full clock |
 | `ap68040_fpif.sv` | nearly unchanged | FPU instruction interface, frames, exceptions |
 | `ap68080_ammx.sv` | `ap68040_ammx.sv` | three clocks (T012; reference of `tb/unit/tb_ammx.sv`); PMULA, BFLYB, MINTERM, LSLQ, LSRQ (T032) |

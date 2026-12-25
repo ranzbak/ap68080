@@ -101,7 +101,7 @@ prefetcher is an ideas file (I202), not in the plan.
 | Event | Rule | Mechanism (kept from the AP68040) |
 |---|---|---|
 | The CPU stores into cached code (self-modifying code, loaders, crunchers) | It counts from the very next instruction on, without CINV or CacheClearU (ISA.md C18): the line leaves the instruction cache, what was fetched behind the instruction is fetched again. | Below, "A store into code". |
-| The chipset writes chip RAM by DMA (blitter, disk) | Instruction lines of that address are dropped. Data lines cannot exist. | The wrapper's `snoop_stb/snoop_addr`, through a 16-entry queue; on overflow the whole instruction cache is cleared **once** and the queue restarts (trap B8; bench `SNGAP` in T022). |
+| The chipset writes chip RAM by DMA (blitter, disk) | It counts when the program can know of it: instruction lines of that address are dropped, what is on its way to EX is fetched again. Data lines cannot exist. | The wrapper's `snoop_stb/snoop_addr`: below, "A chipset write into code". |
 | The host (OSD CPU) loads ROM or RAM while the CPU is held in reset | Both caches are empty after `rst_n`, and nothing is written: dirty lines go out before it. | Below, "Resets". |
 | RTG video memory on the SDRAM board | Cached write-through only, the display reads it behind the cache. | wrapper input `z3ram_rtg`, as today |
 | DMA into fast RAM (a SCSI or IDE driver using CachePreDMA) | Software's job, as on every 68040: CachePreDMA/CachePostDMA of 68040.library. In this design nothing but the CPU writes fast RAM. | - |
@@ -119,6 +119,22 @@ If there is a match, the line (or two) goes to the invalidation port, in front o
 `ap68080_commit.sv` stops as for an interrupt, waits for the invalidation, and jumps to the next instruction: about 15 clocks, and the fill of the line. **A variable
 in the 64 bytes of the running loop costs that at every store**: 72 clocks with a memory that answers at once, 87 with one wait clock (M, T021), 0 to 1 clock when
 it lies one line further.
+
+**A chipset write into code** (`ap68080_snoop.sv`; `tb_snoop`, superproject `sim/ap080_bridge`). The chipset writes at most once in 16 clocks (`sdram_ctrl.v`: one slot a round);
+the core takes one in every clock. Each write is compared with
+
+- the tags, in a third copy of them (1.5 block RAM tiles): the line goes into a queue of 16 for the invalidation port;
+- the line being filled: the same. The fill goes on, its line is not kept, and the 16 bytes the program waits for are used;
+- the table of lines that the tags have lost (above): nothing to invalidate.
+
+Nearly all writes match nothing and cost nothing. After a match, and with the invalidation done, the next instruction that commits ends as for a store into code: what follows it is fetched
+again. So a program that reads "blitter done" and goes on into the new code gets it, also if the end of its wait loop was predicted and the old code was fetched while it waited
+(`t_ichip` 3, 12, 13). From the write to that point it takes about 12 clocks; the answer to a chipset register read takes longer.
+
+It never stops the processor (trap B8): between two of these at least one instruction commits, and a line needs one fill, whatever is written meanwhile. The queue fills only as fast
+as lines come into the cache. If it overflows, the whole cache is emptied once, and the writes that come until then are covered by that.
+
+The core's own stores to chip RAM come back as chipset writes. That is before the fill of the line asked for after the store, so it matches nothing.
 
 **Instruction fill and copyback.** A line is fetched from memory. So before the request the stores that wait leave, and if the line has dirty blocks in the data cache
 they are written back (the line stays, clean). New code is seen in copyback mode too, wherever it was stored: more than the 68040 does, which needs CPUSH. The check

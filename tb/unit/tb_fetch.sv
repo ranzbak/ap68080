@@ -22,6 +22,7 @@ logic rst_n = 0, stall = 0, ex_v = 0, dec_v = 0, fill_req, fill_v = 0, fill_last
 logic inv_v = 0, inv_all = 0, inv_rdy, inv_done, inv_hit, st_hit, st_new; logic [31:6] st_ln = 0; logic [1:0] st_c = 0;
 logic [PIPES-1:0] d1_v; dslot_t d1 [PIPES];
 logic [31:1] ex_pc = 0, dec_last = 0, dec_target = 0, ras_top; bres_t res = '0; brk_t dec_kind = BR_JUMP;
+logic [3:0] tag_we; logic tag_wv, fl_on, fl_kill, sn_gone; logic [31:6] tag_ln, sn_ln = 0;
 int seed;
 logic [31:16] miss_addr; logic miss_dev = 0, empty = 0; int n_dev = 0;
 logic [31:4] fill_addr; logic [31:0] fill_data = 0; logic [31:6] inv_addr = 0;
@@ -123,7 +124,11 @@ always @(posedge clk) if (rst_n) begin : main
 			smc_a += 64; smc_n--;
 		end else if ($urandom_range(999) < p_inv) begin   // (a line that did not change)
 			inv_v <= 1; inv_busy = 1; inv_all <= $urandom_range(99) == 0;
-			inv_addr <= q.size() > 0 && $urandom_range(1) == 1 ? q[0].pc[31:6] : 26'((32'h10000 + $urandom_range(65535)) >> 6);
+			case ($urandom_range(3))
+				0, 1: inv_addr <= q.size() > 0 ? q[0].pc[31:6] : fill_addr[31:6];
+				2: inv_addr <= fill_addr[31:6];                    // (the line that is being filled)
+				default: inv_addr <= 26'((32'h10000 + $urandom_range(65535)) >> 6);
+			endcase
 		end
 	end
 
@@ -218,6 +223,7 @@ initial begin
 		void'($urandom(rd));                       // (the first numbers after small seeds are much the same)
 		p_stall = $urandom_range(3) * 20; lat_ex = $urandom_range(9, 1); lat_mem = $urandom_range(30); p_gap = $urandom_range(2) * 30;
 		p_inv = $urandom_range(3) * 30;
+		if (seed % 8 == 7) p_inv = 1000;           // (one after the other without end: the program must go on)
 		repeat (20) @(negedge clk);                // (inputs change away from the clock edge: trap B11)
 		ex_pc = ra[31:1];
 		next();

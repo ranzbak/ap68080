@@ -16,7 +16,7 @@ section 5, and at the top of the superproject's `rtl/soc/ap68040_minimig.sv`.
 | Memory request (out) | `mem_req`, `mem_write`, `mem_instr`, `mem_size[1:0]`, `mem_line`, `mem_addr[31:0]`, `mem_wdata[31:0]`, `mem_fc[2:0]`, `mem_cach` | `mem_req` is a level until the last `mem_ack`; `mem_line` asks for a 16-byte burst |
 | Memory answer (in) | `mem_ack`, `mem_burst`, `mem_rdata[31:0]`, `mem_berr` | `mem_ack` is one clock per beat |
 | Regions (in) | `z2ram_ena`, `z3ram_*`, `ichip_ena`, `slow_cfg`, `z3ram_rtg` | which addresses are cachable, device or RTG: `MEMORY.md` section 1 |
-| External writes (in) | `snoop_stb`, `snoop_addr[31:0]` | a write by the chipset to chip RAM: `MEMORY.md` section 4 |
+| External writes (in) | `snoop_stb`, `snoop_addr[31:0]` | a write by the chipset to chip RAM, one clock, in every clock if need be: `MEMORY.md` section 4 |
 | Interrupts (in) | `ipl_n[2:0]` | level, synchronised in the wrapper; autovectors only, as today |
 | State (out) | `cacr_out`, `vbr_out`, `nresetout`, `cache_maint` | as today |
 | Debug (out) | `debug_*` | as today; the lock-step bench uses the commit port of section 3 |

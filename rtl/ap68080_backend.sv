@@ -55,7 +55,7 @@ module ap68080_backend
 	input  wire logic                st_hit, st_new,
 	output logic                     xi_v,
 	output logic [31:6]              xi_ln,
-	input  wire logic                xi_busy,
+	input  wire logic                xi_busy, refetch,
 	// a reset is wanted, and may come
 	input  wire logic                rst_req,
 	output logic                     rst_ack,
@@ -180,7 +180,7 @@ module ap68080_backend
 		);
 	ap68080_commit #(.PIPES(PIPES)) wb (.clk, .rst, .ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt,
 		.ex_w, .ex_taken, .ex_last, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ux(uexc), .cp_bs, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad,
-		.res, .ex_slow, .ex_flt, .wb_ea, .wb_ssw, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .jump, .hold, .target, .commit, .st_push, .ex_code, .st_code, .xi_busy, .flushed, .ccr_load, .ccr_arch, .l_arch, .l_f(lw.f), .u_late,
+		.res, .ex_slow, .ex_flt, .wb_ea, .wb_ssw, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .jump, .hold, .target, .commit, .st_push, .ex_code, .st_code, .xi_busy, .refetch, .flushed, .ccr_load, .ccr_arch, .l_arch, .l_f(lw.f), .u_late,
 		.rf_we(cm_we), .rf_wa(cm_wa), .rf_wd(cm_wd), .ipl_n, .sr, .vbr, .sr_we, .sr_d, .x_v, .x_rt, .x_rpc(x_pc), .quiet, .nresetout, .idle, .halted, .x_ipc
 `ifndef SYNTHESIS
 		, .ccr_s0, .ex_ea, .ex_size, .cp_pcs, .cp_opw, .cp_fused, .cp_last, .cmt(cmt_wb)
