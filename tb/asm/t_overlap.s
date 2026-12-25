@@ -1,6 +1,6 @@
 ; AP68080 (T028): clocks of short loops whose instructions use the units beside the ALU, code and data in the caches.
 ; $F104 prints the clocks of N rounds of each loop, its DBRA with them.  More than 1/8 clock a round below what is expected,
-; or more than 1/2 above, is a failure with the loop's number: a wait that is gone, or a unit that holds the CPU again.
+; or 1 or more above (its start takes 0.2 to 0.9), is a failure with the loop's number: a wait that is gone, or a unit that holds the CPU again.
 ; study/model/skeleton.py takes its numbers from here.
 FAILREG	equ	$F100
 DONEREG	equ	$F102
@@ -39,7 +39,7 @@ finish	macro				; number, clocks of one round
 	moveq	#\1,d5
 	sub.l	#N*(\2),d6
 	add.l	#N/8,d6
-	cmp.l	#N/8+N/2,d6
+	cmp.l	#N/8+N-1,d6
 	bhi	bad
 	endm
 

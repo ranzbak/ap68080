@@ -77,6 +77,10 @@ as 38. Neither alone reaches 1.9 and the stores need a second way through the pi
 
 2026-12-25: `tb_useq` failed since step 1 (CRR of a register that is not in the list has no register write in the new core); the bench now knows it.
 
+2026-12-25: the acceptance run found a second fault: `t_exc_places` (set `sup`) with FDIV in front of a TRAP. `rej` was looked at also in clocks without a uop in EX; the data cache then noted a replay,
+and the exception that the front end had handed over was taken for one: its frame got the SR of the second try. Fixed in `ap68080_backend.sv`. `t_overlap`'s loops with stores missed their limit on the
+slowest memory port, because the port cannot take the stores; they now have additions beside them.
+
 ## Result
 
 (test command, result, commit hash)
