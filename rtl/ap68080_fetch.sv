@@ -435,7 +435,7 @@ always_ff @(posedge clk) begin
 	else if (xs == X_START && !busy && !sl_act && !sweep && !x_hold) begin
 		xs <= X_WAIT; busy <= 1'b1; fl_a <= f3_pc[31:4]; fl_way <= fl_rr; fl_rr <= fl_rr + 1'b1;
 		fl_own <= 1'b1; fl_inv <= 1'b1; fl_kill <= 1'b0;
-		if (none) fe_1 <= 1'b1;
+		if (none && !a_v && !r_v) fe_1 <= 1'b1;
 	end else if (xs == X_WAIT && !busy && !sweep && !fe_v) begin
 		xs <= X_IDLE; rp1 <= !flush;
 	end

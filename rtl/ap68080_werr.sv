@@ -8,12 +8,13 @@
 // push more than 8 blocks that fail: then the core halts.  If memory that fails is ever cached in copyback mode, CPUSH must stop there.
 `default_nettype none
 module ap68080_werr
-	import ap68080_pkg::acc_t, ap68080_pkg::winfo_t, ap68040_pkg::SZ_B, ap68040_pkg::SZ_W;
+	import ap68080_pkg::winfo_t, ap68040_pkg::SZ_B, ap68040_pkg::SZ_W;
 (
 	input  wire logic         clk, rst,
 	// bus unit: takes a store; has finished one
 	input  wire logic         dw_take,
-	input  wire acc_t         dw,
+	input  wire logic         dw_su,
+	input  wire logic [1:2]   dw_be,          // lanes
 	input  wire winfo_t       dw_i,
 	input  wire logic         w_end, w_bad,
 	input  wire logic [31:0]  w_addr, w_data,
@@ -47,8 +48,8 @@ module ap68080_werr
 	assign ssw  = {q.lk, 1'b0, 1'b0, push || q.size == SZ_W, push || q.size == SZ_B, 2'b00, {q.su, 2'b01} & {3{!push}}};
 	always_ff @(posedge clk) begin
 		if (dw_take) begin
-			i <= dw_i; s <= dw.su;
-			off <= dw_i.size == SZ_W || dw.be[2] ? 2'd3 : dw.be[1] ? 2'd2 : 2'd1;
+			i <= dw_i; s <= dw_su;
+			off <= dw_i.size == SZ_W || dw_be[2] ? 2'd3 : dw_be[1] ? 2'd2 : 2'd1;
 		end
 		st <= w_end && w_bad && !line;
 		if (w_end) pbad <= line && k != 2'd3 && (w_bad || (pbad && k != 2'd0));
