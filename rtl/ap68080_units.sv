@@ -36,7 +36,7 @@ module ap68080_units
 	output late_t            lw,                    // a late result, in u_res
 	output logic             ln_v,                  // ... in the next clock, for register ln_d
 	output logic  [4:0]      ln_d,
-	output logic             u_late,                // one is under way: exceptions wait for that (T017)
+	output logic             u_late,                // one comes in a later clock than this: exceptions wait
 	input  wire logic  [4:0] wst_ra,                // an AMMX register to store
 	output logic      [63:0] wst_rd,
 	output logic             dk, tk,                // with fin: no register write; the branch is taken
@@ -128,7 +128,7 @@ module ap68080_units
 	end
 	assign ln_v   = lv[1] && lc[1].d_v;
 	assign ln_d   = lc[1].d;
-	assign u_late = |lv;
+	assign u_late = |lv[3:1];
 	always_comb begin
 		lw = '{v: lv[0], d_v: lv[0] && lc[0].d_v, d: lc[0].d, we: lc[0].we, tag: lc[0].tag, f: u_fl};
 		// N and Z of the result, unless the unit has them
