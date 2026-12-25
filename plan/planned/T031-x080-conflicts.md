@@ -63,4 +63,45 @@ From T017:
 
 ## Result
 
-@@
+(2026-12-25, in simulation; no RTL changed, so no fit: `syn/gate_t031.sh` is not needed)
+
+**Every row holds in both directions, and nothing else differs.** No new row, no question for Paul from the integer part. No defect found in the core.
+
+| Command | Result |
+|---|---|
+| `DEFS="+define+X080=0" tb/run_tests.sh 't_conf_*'` | ALL PASSED, 6 programs, 4 port modes (quote the pattern in zsh) |
+| `DEFS="+define+X080=1" tb/run_tests.sh 't_conf_*'` | ALL PASSED |
+| The six in lock step, both values, `+wait=0`, `+wait=rand`, `+cap=3` | 24 of 24 LOCK PASS |
+| The six on the model, both values | 12 passed |
+| `DEFS="+define+X080=1 +define+FINT_HW=0" tb/run_cputest.py <data040> --full --sample 300:24` | @1 |
+| `X080=0`: MOVEC2, ILLEGAL, MVSR2.W, all groups (33 slices) | 31 pass, 2 as listed: **Basic MOVEC2/0001 is back at 16 mismatches, Default at 4** |
+| `ref/test_x080`; `tb/lint.sh` | PASS, 1,532 tests; LINT PASS |
+
+**The corpus run.** Every round of the core has exactly the mismatches of the model with the same option. @2
+Failing slices: the 21 of `corpus_exceptions.txt` that this corpus has (it has no BasicFPU) and the 74 of `tb/x080_slices.txt`:
+
+| Row | Slices | Rounds that differ |
+|---|---|---|
+| C7 | AE Bcc.B 14, DBcc.W 10, BSR.B 2; ODD_STK BSR.B 2 | 63,034: every round of these slices |
+| C8 | MVSR2.W: Basic 2, Default 3, IRQ 2, ODD_EXC 2 | 3,740 |
+| C9 | MV2SR.W: Basic 2, Default 2; Default EORSR.W | 66, all of them SR bit 11 that reads back |
+| C10 | (MOVEC2/0001 of Basic and Default, in `corpus_exceptions.txt` for the MMU) | 223, and 20 for TC |
+| C15 | ILLEGAL: Basic 6, Default 2, ODD_EXC 4; MOVES.B, .W, .L: Basic 6, Default 9 | 8,252 |
+| C21 | MOVE16: Basic 2, Default 3 | 1,966 |
+
+**What T017 and T030 left open:** ILLEGAL of Default and MOVES.W of Basic: in step, C15 (B and E registers now go from round to round in the model too). AE Bcc.B, the core's vector 8 for MOVE2 in user mode, and the 60 DBcc.W and
+9 CMPIW.L rounds: cured by T030's DBcc.L and its new instructions, in step now. AE DBcc.W/0004 and /0008 had four rounds left: the branch lands in data, on a reserved index mode (full extension word, bits 2-0 = 4) and on
+FMOVE of a control register with reserved bits set. The model took a memory indirection and line F, the core and the AP68040 ignore the bits. Nothing documents either; the model follows the core now. Not a matter of `X080`.
+
+**Red first and planted faults.** The programs were green on the core at once, so the faults show what they see: 22 of 22 found, each in a copy (12 with `X080=1`: a rule missing or too wide; 10 with `X080=0`: a rule that leaks into
+the 68040), every program at least twice. The runner: DBcc.L counting 16 bits (5,525 mismatches in the slice as before, 76 rounds wrong: a count alone does not see it), MOVEH treated as MOVES, ORI to SR too wide: 3 of 3 found.
+
+**FPU corpus** (T018's, FBASIC, FILLG, FINT, FPACK), the model alone with `X080=1`: 56 of 953 slices of FILLG differ, with a double in Dn as source (1,112 different instructions) and FMOVE.D FPn,Dn (40). They are the 68080's (section 3.3), but no row named them:
+**C15 does now; Paul may want to look at it.** The core does not have them before T036.
+
+**For later tasks**
+- T036: with a double in Dn, 56 slices of FILLG join `tb/x080_slices.txt` (C15); `conflict_row` knows them. FMOVERZ and FDBcc.L may bring more.
+- Everybody: `tb/run_cputest.py` with `X080=1` needs no manual comparison any more. The model alone gives a new list in a quarter of an hour (command in `x080_slices.txt`); `--shard K/N`, `--skip-log`.
+- The whole run took about 900 processor minutes here, not two hours with 6 cores: the groups AE, Basic and Default are 95% of the rounds.
+
+**Not checked:** two pipes; the corpus unsampled; the FPU corpus on the core with `X080=1`; bus errors in the new instructions (T023).
