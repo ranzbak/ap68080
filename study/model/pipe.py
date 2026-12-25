@@ -11,7 +11,20 @@ CC_READ = {2, 4, 11, 28, 29, 34, 36, 38}        # ADDX SUBX NEGX ROXL ROXR SCC B
 ALU_FUSE = {1, 3, 6, 7, 8, 9, 10, 22, 23, 24, 25, 26, 27, 31, 32, 33}
 
 class I:  # one instruction (or one uop in uop mode)
-    __slots__ = "pc ln n cyc w0 rag rex wex wag ld st addrs br cof op sz ccw ccr imm_src mis040 fpt".split()
+    __slots__ = "pc ln n cyc w0 rag rex wex wag ld st addrs br cof op sz ccw ccr imm_src mis040 fpt era ers ewr".split()
+
+def wide(c, sub, w, x):
+    """AMMX: the wide registers (0-7 D0-D7, 8-31 E0-E23) this uop reads (era), stores (ers) and writes (ewr); rtl/ap68080_ammx.sv"""
+    rv = (w >> 8 & 1) << 4 | w & 15; rd = (w >> 6 & 1) << 4 | x >> 8 & 15; b = (w >> 7 & 1) << 4 | x >> 12
+    pack = x >> 1 & 31 == 3 and sub != 12
+    if sub in (0, 3) and w >> 3 & 7 != 7: c.era.add(rv)
+    if sub == 12: c.era.add((w >> 8 & 1) << 4 | x & 15)
+    if sub in (5, 9): c.era.add(rd)
+    if sub in (0, 1, 3, 4, 5, 6, 9, 12): c.era.add(rd if pack else b)
+    if sub in (13, 14): c.era.update((rv & 28) + k for k in range(4))
+    if sub in (7, 8): (c.era if pack else c.ers).add(rd if pack and sub == 8 else b)
+    if sub in (0, 1, 5, 12, 14, 15): c.ewr.add(rd | (sub == 15))
+    if sub == 6: c.ewr.add(rv)
 
 def load(path, uop_mode=False):
     out, cur, pcyc = [], None, None
@@ -27,12 +40,14 @@ def load(path, uop_mode=False):
             cur = I(); cur.pc = pc; cur.ln = 0 if uop_mode else 2 * ilen; cur.n = 0; cur.w0 = w0
             cur.rag = set(); cur.rex = set(); cur.wex = set(); cur.wag = set(); cur.ld = 0; cur.st = 0; cur.addrs = []
             cur.br = 0; cur.cof = 0; cur.op = op; cur.sz = sz; cur.ccw = 0; cur.ccr = 0; cur.imm_src = 0; cur.mis040 = 0; cur.fpt = 0
+            cur.era = set(); cur.ers = set(); cur.ewr = set()
             out.append(cur)
         c = cur; c.n += 1; c.cyc = cyc
         if uop_mode and last: c.ln = 2 * ilen
         if op == OP_FPU and pcyc is not None: c.fpt += min(cyc - pcyc, 60)      # the FPU's own clocks, as measured
         pcyc = cyc
         if op in (OP_FPU, OP_AM, OP_MUL, OP_DIV): c.op = op
+        if op == OP_AM: wide(c, cond, w0, int(f[19], 16))
         if ag:
             if bs & 0x80: c.rag.add(bs & 31)
             if bs & 0x40: c.rag.add(idx & 31)
@@ -121,6 +136,8 @@ def run(tr, P, stats=None):
     W = P["W"]; L = P["L"]; FE = P["FE"]; FB = P["FB"]; M = P["M"]; TB = P["TB"]; DR = P["DR"]
     dc = Cache(*P["dc"]); ic = Cache(*P["ic"]); pr = Pred(P)
     rex = [0] * 32; rag = [0] * 32; rcc = 0
+    wx = [-99] * 32; AE = P.get("wide"); AS = P.get("wide_st", 0)      # clocks from an AMMX uop to a reader of its register, to a store of it
+    LAT = P.get("lat", {}); CLAT = P.get("cc_lat", {})                  # clocks a result, its flags come later than the ALU's
     T = 0; slots = 0; mems = 0; only = False; fe = 0; fbytes = 0; busy = 0
     lost = collections.Counter(); groups = collections.Counter(); fused = collections.Counter(); six = 0; nfuse_in_group = 0
     i = 0; N = len(tr)
@@ -145,6 +162,10 @@ def run(tr, P, stats=None):
             if rag[r] > t: t = rag[r]; why = "ALU-to-EA wait"
         for r in rx:
             if rex[r] > t: t = rex[r]; why = "operand wait"
+        if AE and c.op == OP_AM:
+            for r in c.era | c.ers:
+                w = wx[r] + (AE if r in c.era else AS)
+                if w > t: t = w; why = "AMMX register wait"
         if any(p.ccr for p in parts) and not (fz == "subq+bcc") and rcc > t: t = rcc; why = "flags wait"
         nm = sum(p.ld + p.st for p in parts); nm = 1 if fz == "quad move/clr" else nm
         n = max(p.n for p in parts)
@@ -168,6 +189,7 @@ def run(tr, P, stats=None):
         elif c.op == OP_DIV: lat = P["div"]
         elif c.op == OP_FPU: lat = P["fpu"]
         elif c.op == OP_AM: lat = P["ammx"]
+        elif c.op in LAT: lat = LAT[c.op]
         if c.op == OP_FPU and c.fpt: n = max(n, round(c.fpt * P["fpu"])); lat = 0
         xs = sum(P["slow"].get(p.op, 0) for p in parts)                 # ops that hold their pipe for extra clocks
         if xs: n += xs
@@ -175,8 +197,9 @@ def run(tr, P, stats=None):
         if n > 1 or lat: busy = done + 1 + (lat if P["blocking"] or c.op == OP_DIV else 0); only = True
         for p in parts:
             for r in p.wag: rag[r] = max(done + 1, 0); rex[r] = done + 1
-            for r in p.wex: rex[r] = done + 1 + lat + (P["LU"] if p.ld and p.op == OP_MOV else 0); rag[r] = done + 1 + lat + L + (P["LUA"] if p.ld and p.op == OP_MOV else 0)
-            if p.ccw: rcc = done + 1 if P["cc_same"] == 0 else done
+            for r in p.wex: rex[r] = done + 1 + lat + (P["LU"] if p.ld and p.op == OP_MOV else 0); rag[r] = done + 1 + lat + L - (c.op in LAT) + (P["LUA"] if p.ld and p.op == OP_MOV else 0)
+            if p.ccw: rcc = done + 1 + CLAT.get(p.op, 0) if P["cc_same"] == 0 else done
+        for r in c.ewr: wx[r] = done
         # control flow
         b = parts[-1]
         if b.br or (nxt is not None and tr[i + len(parts)].pc != b.pc + b.ln if i + len(parts) < N else False):
