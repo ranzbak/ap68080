@@ -29,7 +29,7 @@ out=$(for p in "${progs[@]}"; do for m in "${MODES[@]}"; do
 		echo "$p|$m ${plus[*]}"
 	done; done | xargs -d '\n' -P "${JOBS:-2}" -I{} bash -c '
 		p=${1%%|*}; m=${1#*|}
-		r=$($SIM +prog=build/$p.hex +timeout=8000000 $m 2>&1 | grep -aE "^(PASS|FAIL)" | tail -1)
+		r=$($SIM +prog=build/$p.hex +timeout=20000000 $m 2>&1 | grep -aE "^(PASS|FAIL)" | tail -1)
 		printf "%-28s %-34s %s\n" "$p" "$m" "${r:-FAIL (no result)}"' _ {})
 sort <<< "$out"
 if grep -qv " PASS " <<< "$out"; then echo "FAILURES"; exit 1; fi

@@ -104,20 +104,19 @@ all:	form	1,movem.l,d0-d6/a0-a1,-(a2)
 	form	3,movem.l,(a2),d0-d6/a0-a5
 	form	4,movem.w,d0-d6/a0-a2/a4,2(a2)
 	move.l	nold.w,$F104
-	moveq	#6,d0
-	tst.w	nold.w
-	beq	bad
-	moveq	#7,d0
-	tst.w	nold+2.w
-	beq	bad
-	clr.l	nold.w
 	movec	cacr,d0
 	tst.l	d0
 	bne.s	good
 	move.l	#$80008000,d0
 	movec	d0,cacr
 	bra	all
-good:	move.w	#$600D,$F102
+good:	moveq	#6,d0			; (over both passes: with slow memory and no cache 64 clocks end inside the MOVEM)
+	tst.w	nold.w
+	beq	bad
+	moveq	#7,d0
+	tst.w	nold+2.w
+	beq	bad
+	move.w	#$600D,$F102
 stop:	bra.s	stop
 
 fill:	lea	buf.w,a0

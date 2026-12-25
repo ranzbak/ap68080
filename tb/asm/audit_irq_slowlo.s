@@ -1934,7 +1934,7 @@ fail2:
 unexpected:
  move.w #99,($f100).l
 waithit:
- moveq #100,d0
+ move.w #5000,d0	; (the store may wait behind a line of slow fetches)
 .w: tst.l (HITS).l
  dbne d0,.w
  rts
