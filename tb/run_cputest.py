@@ -209,7 +209,7 @@ def main():
     results = []
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
         for r in ex.map(lambda it: run(it, args), items):
-            if r["name"] in EXCEPTIONS:
+            if r["name"] in EXCEPTIONS and r["status"] != "empty":
                 r["status"] = "xpass" if r["status"] == "pass" else "xfail"
             results.append(r)
             print("%-6s %-44s %s %s" % (r["status"].upper(), r["name"], r["summary"],
