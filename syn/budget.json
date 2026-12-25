@@ -20,7 +20,7 @@
 		{ "name": "D-cache tags, 4 ways",           "inst": "backend/dcache/g_way\\[\\d\\]\\.tag",                    "count": 4, "ramb36": 0, "ramb18": 1 },
 		{ "name": "I-cache data, 4 ways",           "inst": "fetch/g_ic\\[\\d\\]\\.u_ic",                             "count": 4, "ramb36": 2, "ramb18": 0 },
 		{ "name": "I-cache predecode bits",         "inst": "fetch/u_icx",                                            "count": 1, "ramb36": 1, "ramb18": 0 },
-		{ "name": "I-cache tags",                   "inst": "fetch/u_tag",                                            "count": 1, "ramb36": 1, "ramb18": 1 },
+		{ "name": "I-cache tags, and the stores' copy", "inst": "fetch/u_s?tag",                                      "count": 2, "ramb36": 1, "ramb18": 1 },
 		{ "name": "BTC, 4 ways",                    "inst": "fetch/g_btc\\[\\d\\]\\.u_btc",                           "count": 4, "ramb36": 1, "ramb18": 0 },
 		{ "name": "direction table",                "inst": "fetch/u_bht",                                            "count": 1, "ramb36": 0, "ramb18": 1 },
 		{ "name": "decoder attribute ROM",          "inst": "decode",                                                 "count": 1, "ramb36": 6, "ramb18": 1 },

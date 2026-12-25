@@ -8,16 +8,18 @@
 //   att    the state machine below takes over.  The front end stays empty (`hold`) until the last uop of a routine jumps
 //
 // att comes with the last clock of a group that commits, if
-//   - it ends an instruction and x_any is set (a register): an interrupt above the mask, T1 or T0 in force, a trace that is due
+//   - it ends an instruction and x_any is set (a register): an interrupt above the mask, T1 or T0 in force, a trace that is due, a
+//     store into code: then there may be nothing to do but to fetch again
 //   - it brings an exception of its own, or is STOP, RESET or the RTE of a throwaway frame
 // and for the oldest uop with an exception from the front end (`bad`) and one whose access is forbidden (ex_flt): these do not commit.
 //
 //   S_RUN    the clock of att (X): cause, address, base of the next PC into registers
-//   S_NEXT   X+1: the PC to stack, once the units have written the results of what has committed
+//   S_NEXT   X+1: the PC to stack, once the units have written the results of what has committed, and the instruction cache has
+//            dropped the lines that were stored into
 //   S_PICK   X+2: what comes first of the instruction's exception, RESET, trace, interrupt, STOP, nothing (UM table 8-4); SR
 //   S_FRAME  X+3 on: the routine starts (ap68080_issue.sv); T8 vector's address, T9 PC, T10 old SR, T11 address, T12 format word,
 //            T13 SSW are written as address register updates
-//   S_BUSY, S_RST   RESET: the bus unit finishes, then nresetout is low
+//   S_BUSY, S_RST   RESET: the data cache writes its dirty lines, the bus unit finishes, then nresetout is low
 //
 // So nothing is recognised in two places, and an interrupt waits for one thing only: the end of the instruction (its routine's
 // last uop, if that was an exception: then it comes before the handler's first instruction).
@@ -64,6 +66,10 @@ module ap68080_commit
 	output bres_t                              res,         // to the fetch unit
 	output logic                               commit,
 	output logic                               st_push,     // the group's store goes into the store buffer
+	input  wire logic                          ex_code,     // ... and may be one into code that is cached or on its way: its line is
+	output logic                               st_code,     // invalidated, and what follows the instruction is fetched again after that
+	input  wire logic                          xi_busy,     // ... under way
+	input  wire logic                          flushed,     // RESET: the data cache is empty
 	output logic                               ccr_load,
 	output logic      [4:0]                    ccr_arch,
 	input  wire logic      [4:0]               l_arch, l_f, // these flags come from a unit now, late
@@ -104,6 +110,7 @@ module ap68080_commit
 	logic [31:0] upd_val;
 	logic        att, mis;                       // this kill is for the state machine; the target is not the predicted one
 	logic        x_any, t_we;
+	logic        cs;                             // this instruction has stored into code
 	logic [4:0]  t_reg;
 	logic [31:0] t_val;
 	wire logic mis0   = ex_mis[0];
@@ -119,8 +126,8 @@ module ap68080_commit
 		assign drop1 = 1'b0;
 	end
 	always_ff @(posedge clk) begin
-		kill   <= !rst && !kill && (bad || (ex_v[0] && (ex_slow || (!ex_w && (|(ex_v & ex_mis) || (x_any && ex_last) || uxv || ex_trap || odd)))));
-		att    <= (!rst && !kill && (bad || flt)) || (done && ((x_any && ex_last) || uxv || ex_trap || odd));
+		kill   <= !rst && !kill && (bad || (ex_v[0] && (ex_slow || (!ex_w && (|(ex_v & ex_mis) || ((x_any || ex_code) && ex_last) || uxv || ex_trap || odd)))));
+		att    <= (!rst && !kill && (bad || flt)) || (done && (((x_any || ex_code) && ex_last) || uxv || ex_trap || odd));
 		redir  <= !replay;
 		mis    <= |(ex_v & ex_mis);
 		taken  <= ex_taken;
@@ -133,6 +140,7 @@ module ap68080_commit
 		// the access belongs to ex_slot.  A jump to an odd address leaves the stack pointer and pushes nothing; the FPU
 		// may take its store back
 		st    <= done && ex_st && !odd && !(ex_u && ux.nost) && !(PIPES > 1 && ex_slot && mis0);
+		st_code <= done && ex_code;
 		upd_v <= (done && ex_upd_v && !odd && !(uxv && ux.k == X_EXC && !ux.keep) && !(PIPES > 1 && ex_slot && mis0)) || t_we;
 		upd_reg <= t_we ? t_reg : ex_upd_reg;
 		upd_val <= t_we ? t_val : ex_upd_val;
@@ -211,10 +219,12 @@ module ap68080_commit
 	wire logic   follow = c_trap || (c_bad && cp_exc[7:4] == 4'd2) || (c_ux.v && c_ux.k == X_EXC && c_ux.next);   // PC: the next instruction
 	assign take_irq = sx == S_PICK && !x_e && !x_rst && !x_rte && !is_tr && irq;
 	assign quiet    = sx == S_BUSY || sx == S_RST;
+	wire logic   cs_n = !rst && (cs || (done && ex_code)) && !(kill && att);
 	always_ff @(posedge clk) begin
 		c_bad <= bad; c_trap <= done && ex_trap; c_chk <= ex_chk; c_odd <= done && odd; c_flt <= flt;
 		c_ux  <= ux; c_ux.v <= done && uxv;
-		x_any <= irq || tb != 2'd0 || tr;
+		cs    <= cs_n;
+		x_any <= irq || tb != 2'd0 || tr || cs_n;
 		x_v   <= 1'b0; sr_we <= 1'b0; t_we <= 1'b0;
 		if (kill && redir) begin
 			hold <= att;
@@ -241,7 +251,7 @@ module ap68080_commit
 			          cp_bs.jc == JC_JMPX ? 10'd6 : 10'd2 : mis || (cp_bs.v && cp_bs.pred && taken) ? 10'd0 : {5'd0, cp_ilen, 1'b0};
 		end
 		case (sx)
-			S_NEXT: if (!u_late) begin                              // (a unit still has a result to write: CCR, port 0)
+			S_NEXT: if (!u_late && !xi_busy) begin                  // (a unit still has a result to write: CCR, port 0)
 				x_pc <= x_pc + {22'd0, x_add};
 				sx   <= x_dbl ? S_HALT : S_PICK;
 			end
@@ -296,7 +306,7 @@ module ap68080_commit
 				n <= n + 1'b1;
 				if (n == (f_fmt == 4'd7 ? 3'd5 : 3'd4)) sx <= S_RUN;
 			end
-			S_BUSY: if (idle) begin sx <= S_RST; nresetout <= 1'b0; rcnt <= 13'(512 * 4); end
+			S_BUSY: if (idle && flushed) begin sx <= S_RST; nresetout <= 1'b0; rcnt <= 13'(512 * 4); end
 			S_RST: begin
 				rcnt <= rcnt - 1'b1;
 				if (rcnt == 13'd1) begin sx <= S_PICK; nresetout <= 1'b1; end

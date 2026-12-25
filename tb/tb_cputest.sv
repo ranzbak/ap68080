@@ -78,7 +78,7 @@ logic [31:0] snoop_addr;
 
 // (the monitor at $42110000 lies in the fast RAM block $4xxxxxxx)
 ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FPU_DIV(`FPU_DIV)) dut (
-	.clk(clk), .rst_n(rst_n),
+	.clk(clk), .rst_n(rst_n), .rst_req(1'b0), .rst_ack(),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),

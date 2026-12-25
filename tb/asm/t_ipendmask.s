@@ -140,11 +140,12 @@ section:
 .done:	bra.s	.done
 
 h_irq2:
-	move.w	(sp),d0		; the SR it interrupted
+	move.l	d0,-(sp)	; (a request may come before the JMP that needs D0)
+	move.w	4(sp),d0	; the SR it interrupted
 	and.w	#$0700,d0
 	cmp.w	#$0200,d0
 	bcs.s	.mok
-	move.l	2(sp),d0	; masked: only at the raise's own boundary
+	move.l	6(sp),d0	; masked: only at the raise's own boundary
 	cmp.l	raisepc,d0
 	beq.s	.mok
 	failt	2
@@ -153,6 +154,7 @@ h_irq2:
 	failt	3
 .cok:	move.w	#0,(IPLREG).l	; the request withdrawn
 	addq.l	#1,d4
+	move.l	(sp)+,d0
 	rte
 
 unexp:	failt	1

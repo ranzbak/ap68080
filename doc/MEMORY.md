@@ -89,7 +89,9 @@ prefetcher is an ideas file (I202), not in the plan.
   access goes to the bus only when its instruction is the oldest. The function code travels with the access (`acc_t.su`): S may
   have changed when a store leaves the buffer.
 - A copyback store that hits writes the data cache and never sees the bus (`loc` in the store buffer). It keeps its place among the
-  others: a read waits until the buffer is empty.
+  others: a read waits until the buffer is empty. It leaves in one clock when it is the first, so RTE and SR writes do not wait for a push.
+- Two addresses of the same memory (a mirror): a noncachable load, and any load that misses, waits for all stores in front of it, so it sees them. A load that hits a line
+  of the other address does not, as on every 68040. No region that data is cached from has a mirror on the Amiga.
 - Copyback lines are pushed on eviction, by CPUSH and CINVL's neighbours, and by a noncachable access.
 - A store, or the read of TAS, CAS and CAS2, that a DTT write protects changes nothing: no register, flag, line or bus access. Vector 2, format $7; the
   stacked PC is the instruction's own.
@@ -98,11 +100,42 @@ prefetcher is an ideas file (I202), not in the plan.
 
 | Event | Rule | Mechanism (kept from the AP68040) |
 |---|---|---|
-| The CPU stores into cached code (self-modifying code, loaders, crunchers) | The instruction line is dropped; instructions already fetched from it are flushed and fetched again after the store. Works without CINV/CacheClearU (ISA.md C18). | Every store address is compared with the instruction cache tags at commit (`xinv` path). The compare uses a filter of 4 KB pages that hold cached code, so most stores cost nothing. |
+| The CPU stores into cached code (self-modifying code, loaders, crunchers) | It counts from the very next instruction on, without CINV or CacheClearU (ISA.md C18): the line leaves the instruction cache, what was fetched behind the instruction is fetched again. | Below, "A store into code". |
 | The chipset writes chip RAM by DMA (blitter, disk) | Instruction lines of that address are dropped. Data lines cannot exist. | The wrapper's `snoop_stb/snoop_addr`, through a 16-entry queue; on overflow the whole instruction cache is cleared **once** and the queue restarts (trap B8; bench `SNGAP` in T022). |
-| The host (OSD CPU) loads ROM or RAM while the CPU is held in reset | Both caches are empty after reset (`RST_ICINV` behaviour, always on here). | reset sweep |
+| The host (OSD CPU) loads ROM or RAM while the CPU is held in reset | Both caches are empty after `rst_n`, and nothing is written: dirty lines go out before it. | Below, "Resets". |
 | RTG video memory on the SDRAM board | Cached write-through only, the display reads it behind the cache. | wrapper input `z3ram_rtg`, as today |
 | DMA into fast RAM (a SCSI or IDE driver using CachePreDMA) | Software's job, as on every 68040: CachePreDMA/CachePostDMA of 68040.library. In this design nothing but the CPU writes fast RAM. | - |
+
+**A store into code** (`t_smc_near`, `tb_fetch`). All instructions between the cache and WB come from one of these, and the store's line is compared with them before
+the store commits (DC2 and DC3, the result is a register in EX):
+
+- a line that the tags name: a second copy of them (1.5 block RAM tiles) that only stores read, so stores cost the fetch unit nothing;
+- the line being filled;
+- a line that the tags have lost since (a fill took its way, the chipset wrote there), or a block that is not kept (IE off, noncachable): fetch notes
+  six bits of its address in a table of 64 entries, until a redirect or until nothing is left in front of a miss. So now and then a store is taken for one
+  into code that is none; that costs time only.
+
+If there is a match, the line (or two) goes to the invalidation port, in front of the chipset's. When the instruction ends (MOVEM and MOVE16 finish first)
+`ap68080_commit.sv` stops as for an interrupt, waits for the invalidation, and jumps to the next instruction: about 15 clocks, and the fill of the line. **A variable
+in the 64 bytes of the running loop costs that at every store**: 72 clocks with a memory that answers at once, 87 with one wait clock (M, T021), 0 to 1 clock when
+it lies one line further.
+
+**Instruction fill and copyback.** A line is fetched from memory. So before the request the stores that wait leave, and if the line has dirty blocks in the data cache
+they are written back (the line stays, clean). New code is seen in copyback mode too, wherever it was stored: more than the 68040 does, which needs CPUSH. The check
+costs 2 clocks a miss; only when a line of the same set is dirty does issue stop for about 15.
+
+**Resets.** The 68040's reset leaves the data cache alone and its RESET instruction touches neither cache (UM 8.2.1, 4.1; `t_halt` 5 checks the first). On the Amiga both
+take the Zorro RAM from its address, Kickstart starts with CINVA BC, and the host may write memory while `rst_n` is low. A dirty line that waits for the program would be lost, or
+written over something newer. So:
+
+| | Data cache | Instruction cache |
+|---|---|---|
+| RESET instruction | dirty lines are written and the cache is emptied, before `nresetout` falls | kept |
+| `rst_req`, before a reset (keyboard, OSD, button) | the same, between two instructions; then nothing is issued. `rst_ack` when the last write is done | kept |
+| `rst_n` | emptied, nothing is written | emptied |
+
+The wrapper raises `rst_req`, waits for `rst_ack` (with a limit: a bus that does not answer never gives it), and only then pulls `rst_n` and resets the autoconfig chain. At worst
+4,096 long words go out, about 0.4 ms. Without `rst_req` a keyboard reset loses dirty lines, as it does on the AP68040 today (T040 connects it).
 
 ## 5. The port to the superproject
 
