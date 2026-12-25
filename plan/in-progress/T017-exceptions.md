@@ -107,4 +107,37 @@ Trace against interrupt: decided for the manual, see Progress.
 
 ## Result
 
-(test command, result, commit hash)
+(2026-12-25, in simulation, T016 merged; the clock is not measured: `syn/gate_t017.sh`)
+
+| Command | Result |
+|---|---|
+@@ROWS@@
+
+**What runs:** vectors 3 to 11, 14, 24 to 31, 32 to 47 with formats $0, $1, $2, $3 (odd addresses); interrupts with the M bit; T1 and T0; STOP, RESET, RTE, MOVEC, SR, USP; CHK2 and
+divide by zero. One place decides (ARCHITECTURE.md section 6). **What still stops the core** (`halted`, never vector 4): FSAVE, FRESTORE and FMOVEM with a list in Dn (T018), a double fault, a multiply-accumulate.
+FPU exceptions are not tried (T018); no bus errors (T023).
+
+**Latency of an interrupt:** VERIFICATION.md section 3b. Typical 23 to 31 clocks to the first uop of the routine, 50 to 60 to its last; worst 159 and 208 with fast memory (an RTE of a throwaway frame in front),
+815 and 1,372 with a very slow port; never more than 7 instructions in between. "Taken late" of the AP68040 did not show up; "taken twice" did: a handler that clears its request and returns
+at once was entered again, as its store was still in the store buffer. Writes of SR wait for the stores now.
+
+**Planted faults** (each in a copy; all 18 found):
+
+| Program | Faults |
+|---|---|
+| `t_irq_fuzz +irq=rand` | level 7 taken twice; interrupt in the middle of a routine; its PC behind a branch; M stays set; an interrupt does not end STOP; RTE does not wait for the stores (needs `+wait=rand +slowack=60`) |
+| `t_irq7`, `t_iplglitch +iplskew=5` | level 7 lost; one sample of IPL is enough |
+| `t_exc_places` | odd address keeps the new SP; no trace behind a trap; T0 not behind RTE; T0 not on a taken branch; divide by zero drops (An)+; the store of an odd JSR stays; PC of an odd JMP (d8,An,Xn); VBR ignored |
+| `t_exceptions` | interrupt before trace |
+| `t_dblfault` | RESET does not wait for the bus |
+
+**Defects in earlier work:**
+- T014, `ap68080_decode.sv`: FDBcc with displacement -1 or -2 went 128 KB back (`useq`, seeds 1 and 4). Fixed.
+- T013, model, and `t_exceptions` 142/143: interrupt before trace; see Progress. Changed.
+- T003, `audit_irq_slowlo`, `_vecpath`, `_wrongpath`, `t_movem_irq`: looked at the count while the store that raises the interrupt was still under way, or swept too few clocks for slow memory. Changed.
+
+**Paths made longer:** decode's stage S to the queue's write data and write enable in `issue` (the record of a routine, `x_v`); `issue/m` to `u` (odd target, `exc`); EX operands and the CHK compare to `kill` and `att`;
+`fp_x` and the side RAM of `agen` are wider; the clock counter of the units looks at `dw_busy`.
+
+**Not covered:** exceptions with two pipes (no units there, T060); interrupts while the FPU or AMMX is in a long sequence (T018, T032; `t_ammxirq` stays red); bus errors. `t_ec040`, `t_x080`, `t_integer`, `t_halt`,
+`t_xnest`, `t_xinv`, `audit_rte_natural_*`, `audit_rte_fault_*` stay red for T018 to T023, T031; `audit_iack_vector` and `t_snirq` are dropped programs.
