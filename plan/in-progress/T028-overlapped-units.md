@@ -53,11 +53,36 @@ From T016 (proposal):
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+1. **Late results.** A shift, BCD, PACK, multiply or AMMX uop without a store passes EX in one clock and commits in WB like a MOVE that writes
+   nothing. Its unit starts in EX as today (`go`: no kill can come any more) and its result reaches the register file n clocks after EX (shift 2, ROXx 3,
+   AMMX 4, multiply 4 instead of 6), through the write port of the address updates. One result bus: RR keeps a row of bits, one per coming clock, so that two
+   results, or a result and an update, never meet. ROXx holds the next uop one clock, the others take one a clock.
+2. **Who waits** is decided in RR only, from registers: a busy bit per register that can be written late (D0-D7 and the temporaries of PACK), one set
+   for EX operands and destination, one for addresses; a count of clocks for XNZVC; a compare with the last AMMX uops for the E registers. A result can be
+   forwarded to EX (`S_R1`) and AG (`F_WB1`) one clock before it is in the register file: inputs that one pipe has free; two pipes wait one clock more.
+3. **Flags.** CCR keeps per flag the number of the late uop that owes it. A younger flag writer takes the flag over, and the late one is dropped. The
+   committed copy has the same, so a kill restores both.
+4. The rest stays in EX as today and waits until no late result is under way: divide, bit fields, compares, FPU, control registers, unit uops that store.
+   AMMX stores of a plain register (STOREx) become ordinary stores: DC2 reads the AMMX file.
+5. MULx.L with 64 bits: MUL and its two MDRES go down the multiplier one behind the other. The multiplier takes signed 33-bit operands: no negation before
+   and behind it, two clocks less.
+6. Commit port: `ap68080_cmtq.sv` (simulation only) between WB and the port keeps the uops in program order until the late register and flags are there.
+7. FPU: stays blocking. Its registers, condition codes and FPIAR can only be checked once T018 has them on the commit port.
+Order: tests (backend model, `t_overlap`, generator), AMMX, multiply, shift, model row, gate.
 
 ## Progress
 
 (dated lines, only added to)
+
+- 2026-12-25: **the rule for exceptions, for T017.** A uop with a late result commits in WB like any other; from then on it is only a register write under way.
+  1. It never traps after EX, so nothing that has committed is ever taken back. Uops that can trap (divide, CHK2, FPU) stay in EX until they are done.
+  2. A `kill` stops what has not committed, in AG to EX. What has started in a unit (EX at least one clock before the kill, no `ex_slow`) finishes and writes
+     its register and the flags it still owes: into the register file and into `ccr_arch`.
+  3. An interrupt, a trace or an exception is taken at the same boundary as before; nothing has to be drained before the `kill`.
+  4. Behind the `kill` the state machine must wait until `u_late` is 0 (a unit still has a result to write; at most 5 clocks) before it (a) reads `ccr_arch` for
+     the stacked SR, (b) writes T8 to T12: the late result uses the same register file port as the address updates. In T017's `ap68080_commit.sv` that is one
+     condition in `S_NEXT`; the routine's own uops need nothing, RR makes them wait.
+  5. A blocking unit starts only when no late result can come in its clocks, so STOP, RESET, RTE, MOVE to SR see registers and flags complete.
 
 ## Result
 
