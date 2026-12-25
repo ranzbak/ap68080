@@ -729,7 +729,7 @@ ALIGN = {'FPU_KMV': 32}                  # (D1 forms the address without an adde
 # FBcc, FScc, FDBcc, FTRAPcc
 R('FBCC',    FCHK(), F('COND', br='COND', last=1))
 R('FSCC',    FCHK(), F('COND', sz='B', b='EA0R', d='EA0', last=1))
-R('FDBCC',   FCHK(), F('DBCC', b='DY', d='DY', br='COND', last=1))
+R('FDBCC',   FCHK(), F('DBCC', sz='S', b='DY', d='DY', br='COND', last=1))
 R('FTRAPCC', FCHK(), F('COND', last=1))
 # FSAVE: the frame by the FPU state (NULL, IDLE, UNIMP, BUSY); -(An)
 # writes below An and moves An once every word is out
@@ -885,6 +885,17 @@ R('AM_SM', A('MSK', a='X1D', b='X1DL', ag='FEA', agw='T11'),
 def W(reg, write, src=None):
     return U(op='AM', sz='L', cond=AC['EX1' if write else 'STR'], wide=1, const='xy'.index(reg),
              **{'a' if write else 'd': src or 'T%d' % (4 + 'xy'.index(reg))})
+
+
+# FMOVE.D and the others with a double in Dn: its upper half (register x, const bit 1), its lower half in the integer file.
+# T0 has the old upper half until the FPU has the result: a store that traps writes that one back
+def WU(sub, **kw):
+    return U(op='AM', sz='L', cond=AC[sub], wide=1, const=2, **kw)
+
+
+R('FPU_K_LDQ',  WU('STH', d='T0'), FLAST(a='T0', b='DY'))
+R('FPU_K_OUTQ', WU('STH', d='T0'), FCHK(), F('DISP', d='T0'), F('GET', a='CONST', const=4, d='DY'),
+  A('LDH', a='T0'), WU('EXM', a='DY'), F('END', last=1))
 
 
 def _last(u):
@@ -1068,7 +1079,7 @@ def emit():
                   'DEC_EXC', 'BCC', 'BSR', 'DBCC', 'FBCC', 'FDBCC', 'FPU_GEN',
                   'TRAP', 'ILLEGAL', 'MOVEM_RM', 'MOVEM_MR',
                   'MULL', 'MACL', 'CAS', 'M16U', 'M16S', 'M16L', 'M16UA', 'M16SA', 'M16LA', 'MOVEC_RD', 'MOVEC_WR', 'JSR', 'JSR_K', 'JMP', 'RTS',
-                  'FPU_K_LD1', 'FPU_K_LD2', 'FPU_K_LD4', 'FPU_K_LD8', 'FPU_K_LD12',
+                  'FPU_K_LD1', 'FPU_K_LD2', 'FPU_K_LD4', 'FPU_K_LD8', 'FPU_K_LD12', 'FPU_K_LDQ', 'FPU_K_OUTQ',
                   'FPU_K_IMM8', 'FPU_K_IMM12', 'FPU_K_OUTD', 'FPU_K_OUT1', 'FPU_K_OUT2',
                   'FPU_K_OUT4', 'FPU_K_OUT8', 'FPU_K_OUT12', 'FPU_KMV',
                   'SR_LOG', 'MOVE_FROM_SR', 'AM_GEN', 'AM_PM', 'AM_R', 'AM_M', 'AM_Q', 'AM_BR', 'AM_BM', 'AM_BQ', 'AM_SR', 'AM_ST', 'AM_SM',

@@ -13,11 +13,16 @@
 //   P5  round
 //   P6  write; forwarded into D (one instruction later into P1)
 // An operation may depend on the one issued 5 clocks earlier.
+// FINT and FINTRZ are moves (near) whose last place is that of 1.  The mantissa stays where it is: P2 counts the bits below that
+// place (fn), P3 makes a mask of them and decides the rounding, P5 adds one behind the last place and clears the mask.  A value
+// below 1 gets the exponent of 0.5 and becomes 0, or 1 by the carry.
 // Format of a register: {sign, exponent[14:0], mantissa[52:0]}, mantissa[52] = the integer bit.
 `default_nettype none
 module ap68080_fpu
 #(
-	parameter PIPE = 1            // 0: every operation through the state machine (tests)
+	parameter PIPE = 1,           // 0: every operation through the state machine (tests)
+	parameter bit FINT_HW = 1'b0, // FINT and FINTRZ (else unimplemented, as in the 68040)
+	parameter bit X080 = 1'b0     // FMOVERZ and FMOVEURZ (else FMOVE)
 )(
 	input  wire         clk,
 	input  wire         nreset,
@@ -57,6 +62,7 @@ module ap68080_fpu
 	/* verilator lint_on UNUSEDSIGNAL */
 	output wire  [95:0] fm_rdata,
 
+	input  wire         use_set,     // an instruction that is no operation used the FPU
 	output logic        fpu_used,
 	output wire         pdone,       // the request went into the pipeline (this clock)
 	output wire   [7:0] okv_next,    // register-ready flags, next clock
@@ -110,8 +116,13 @@ function automatic logic op_in_hw(input logic [6:0] op);
 		7'h00, 7'h40, 7'h44, 7'h18, 7'h58, 7'h5C, 7'h1A, 7'h5A, 7'h5E, 7'h38, 7'h3A,
 		7'h22, 7'h62, 7'h66, 7'h28, 7'h68, 7'h6C, 7'h23, 7'h27, 7'h63, 7'h67,
 		7'h20, 7'h24, 7'h60, 7'h64, 7'h04, 7'h41, 7'h45: op_in_hw = 1'b1;
+		7'h01, 7'h03: op_in_hw = FINT_HW;
 		default: op_in_hw = 1'b0;
 	endcase
+endfunction
+
+function automatic logic is_fint(input logic [6:0] op);
+	is_fint = FINT_HW && (op == 7'h01 || op == 7'h03);
 endfunction
 
 localparam logic [2:0] K_MV = 3'd0, K_ADD = 3'd1, K_MUL = 3'd2, K_CMP = 3'd3, K_TST = 3'd4, K_DIV = 3'd5, K_SQ = 3'd6;
@@ -147,9 +158,10 @@ function automatic logic [2:0] q_static(input logic [6:0] op, input logic [2:0] 
 	q_static = {op_in_hw(op) && op != 7'h27 && k != K_DIV && k != K_SQ && (cls == 3'b000 || m), m, one};
 endfunction
 
-// rounding precision: 0 extended, 1 single, 2 double (the FPCR's 3 rounds as double); FSGLMUL and FSGLDIV single
+// rounding precision: 0 extended, 1 single, 2 double (the FPCR's 3 rounds as double); FSGLMUL and FSGLDIV single, FINT extended
 function automatic logic [1:0] prec_of(input logic [6:0] op, input logic [1:0] pc);
 	if (op == 7'h24 || op == 7'h27) prec_of = 2'd1;
+	else if (is_fint(op))           prec_of = 2'd0;
 	else if (op[6])                 prec_of = op[2] ? 2'd2 : 2'd1;
 	else                            prec_of = (pc == 2'd3) ? 2'd2 : pc;
 endfunction
@@ -258,6 +270,7 @@ logic  [6:0] r_op;
 logic [95:0] r_din;
 logic  [2:0] r_k;
 logic        r_hw, r_dy, r_a5, r_int, r_nrm, r_res, r_un2;
+logic        r_rz, r_us;           // FMOVERZ or FMOVEURZ; the second
 logic        r_st, r_mem, r_pk, r_cr, r_x, r_sd;     // store; memory source, a packed one, FMOVECR; format X, S or D
 logic  [2:0] r_xk;                 // what S_X does with the result
 localparam logic [2:0] X_OP = 3'd0, X_NRM = 3'd1, X_INT = 3'd2, X_SD = 3'd3, X_RSA = 3'd4, X_RSB = 3'd5;
@@ -302,6 +315,11 @@ logic  [2:0] p1_d, p2_d, p3_d, p4_d, p5_d, p6_d;
 logic        p1_nw, p2_nw, p3_nw, p4_nw, p5_nw, p6_nw;  // no register write (FCMP, FTST)
 logic        p1_sgl, p2_sgl, p3_sgl, p4_sgl, p5_sgl;
 logic  [1:0] p1_k;
+logic        p1_fi, p2_fi, p3_fi, p1_rz, p2_rz, p3_rz;  // FINT or FINTRZ of a number with a fraction; FINTRZ
+logic        p3_lo, p4_ix, p5_ix;                       // it is below 1; its fraction is not zero
+logic  [5:0] p3_fn;                                     // the bits below the last place: also 29 for single
+logic [52:0] p4_mask, p5_mask;
+logic  [1:0] p5_rm;
 logic        p1_neg, p1_abs, p1_ni, p1_af, p1_bf;
 logic        p1_as, p1_bs;
 logic [16:0] p1_ae, p1_be;
@@ -470,6 +488,8 @@ always_ff @(posedge clk) if (ce) begin
 		{p1_k, p1_nw, p1_neg, p1_abs} <= ctl_of(opmode);
 		p1_sgl <= prec_of(opmode, fpcr[7:6]) == 2'd1;
 		p1_ni  <= op_class == 3'b010 && q_int;
+		p1_fi  <= is_fint(opmode) && !(op_class == 3'b010 && q_int);
+		p1_rz  <= opmode[1];
 		p1_af  <= pb5[src_r] && op_class != 3'b010;
 		p1_bf  <= pb5[dst_r];
 	end
@@ -477,6 +497,8 @@ always_ff @(posedge clk) if (ce) begin
 		// the state machine's operation; first a source integer is normalised by a move of its own
 		{p1_k, p1_nw, p1_neg, p1_abs} <= (r_int && !r_nrm) ? 5'd0 : ctl_of(r_op);
 		p1_ni  <= r_int && !r_nrm;
+		p1_fi  <= is_fint(r_op) && !(r_int && !r_nrm);
+		p1_rz  <= r_op[1];
 		p1_sgl <= !(r_int && !r_nrm) && prec_of(r_op, fpcr[7:6]) == 2'd1;
 	end
 end
@@ -512,8 +534,9 @@ always_ff @(posedge clk) if (ce) begin
 	p2_sgl  <= inj ? x_sgl : p1_sgl;
 	p2_mul  <= !inj && p1_k == 2'd2;
 	p2_es   <= !inj && s1_es;
-	p2_near <= inj ? x_near : (p1_ni || (s1_es && (aswap ? s1_d1[16:1] == 16'd0 : s1_d2[16:1] == 16'd0)));
-	p2_sx   <= !inj && !p1_ni;                                  // a difference of zero takes the mode's sign
+	p2_near <= inj ? x_near : (p1_ni || p1_fi || (s1_es && (aswap ? s1_d1[16:1] == 16'd0 : s1_d2[16:1] == 16'd0)));
+	p2_fi   <= p1_fi && !inj; p2_rz <= p1_rz;
+	p2_sx   <= !inj && !p1_ni && !p1_fi;                                  // a difference of zero takes the mode's sign
 	p2_st   <= inj && (x_st || (x_dv && |dr));
 	p2_bm   <= inj ? qv[54:2] : aswap ? s1_am : s1_bm;
 	p2_bg   <= inj ? qv[1:0] : 2'd0;
@@ -573,24 +596,38 @@ wire  [105:0] prod = ps1 + {17'd0, ps2, 24'd0} + {ps3, 48'd0};
 
 //------------------------------------------------------------------------------------------------ P2 to P4: add
 
+// FINT: the bits below the place of 1 are bits fn - 1 to 0 (54: all of them, and a zero above)
+wire  [63:0] f_m   = {11'd0, p3_bm};
+logic [53:0] f_msk;
+always_comb for (int i = 0; i < 54; i++) f_msk[i] = p3_fn > 6'(i);
+wire         f_g   = p3_fn != 6'd0 && f_m[p3_fn - 6'd1];
+wire         f_rs  = |(p3_bm & f_msk[53:1]);
+wire         f_up  = p3_fi && round_up(p3_rz ? 2'b01 : rnd_mode, p3_s, f_m[p3_fn], f_g, f_rs);
+
 wire  [6:0]  n_lz = clz64({p3_nm, 9'd0});
 wire  [54:0] n_sh = p4_nm << p4_lz;
 always_ff @(posedge clk) if (ce) begin
 	// P2
 	p3_d <= p2_d; p3_nw <= p2_nw; p3_sgl <= p2_sgl; p3_near <= p2_near; p3_mul <= p2_mul; p3_es <= p2_es;
 	p3_s <= p2_s; p3_z <= p2_z; p3_e <= p2_e; p3_bm <= p2_bm; p3_st <= p2_st; p3_sx <= p2_sx;
+	p3_fi <= p2_fi; p3_rz <= p2_rz; p3_lo <= p2_fi && $signed(p2_e) < 18'sd16383;
+	p3_fn <= !p2_fi ? (p2_sgl ? 6'd29 : 6'd0) :
+	         p2_e[17:6] == 12'h100 ? (p2_e[5:0] <= 6'd51 ? 6'd51 - p2_e[5:0] : 6'd0) :
+	         p2_e == 18'd16383 ? 6'd52 : p2_e == 18'd16382 ? 6'd53 : $signed(p2_e) < 18'sd16382 ? 6'd54 : 6'd0;
 	p3_sv <= shr_sticky({p2_sm, p2_sg}, p2_sh);
 	p3_nm <= {p2_bm, p2_bg} - (p2_sh[0] ? {1'b0, p2_sm, 1'b0} : {p2_sm, 2'd0});
 	// P3
 	p4_d <= p3_d; p4_nw <= p3_nw; p4_sgl <= p3_sgl; p4_near <= p3_near; p4_mul <= p3_mul; p4_es <= p3_es;
-	p4_s <= p3_s; p4_z <= p3_z; p4_e <= p3_e; p4_st <= p3_st; p4_sx <= p3_sx;
+	p4_s <= p3_s; p4_z <= p3_z || (p3_lo && !f_up); p4_e <= p3_lo ? 18'd16382 : p3_e; p4_st <= p3_st; p4_sx <= p3_sx;
 	p4_fs   <= {1'b0, p3_bm, 3'd0} + ({1'b0, p3_sv} ^ {57{p3_es}}) + {56'd0, p3_es};
-	p4_nm   <= p3_nm;
+	p4_nm   <= {p3_nm[54:2], p3_nm[1:0] | {2{f_up}}};               // (as guard and sticky they give the same rounding in P5)
+	p4_mask <= f_msk[52:0]; p4_ix <= p3_fi && (f_g || f_rs);
 	{p4_none, p4_lz} <= n_lz;
 	p4_el   <= p3_e[9:0] - 10'd964;                                // exponent - 16324, for exponents near the bias
 	p4_hok  <= p3_e <= 18'd16442;
 	p4_fok  <= p3_e >= 18'd16325 && p3_e <= 18'd16441;
 	// P4
+	p5_mask <= p4_mask; p5_ix <= p4_ix;
 	p5_d <= p4_d; p5_nw <= p4_nw; p5_sgl <= p4_sgl;
 	p5_s <= (p4_near && p4_none && p4_sx) ? (rnd_mode == 2'b10) : p4_s;
 	p5_z <= p4_z || (p4_near && p4_none);
@@ -630,21 +667,22 @@ wire  [17:0] x_emin = (x_sg || x_pr == 2'd0) ? 18'd0     : (x_pr == 2'd1) ? 18'd
 wire         p5_grs = p5_g || p5_r || |p5_st;
 wire         r_g  = p5_sgl ? p5_m[28] : p5_g;
 wire         r_rs = p5_sgl ? (|p5_m[27:0] || p5_grs) : (p5_r || |p5_st);
-wire         r_up = round_up(rnd_mode, p5_s, p5_sgl ? p5_m[29] : p5_m[0], r_g, r_rs);
-wire  [53:0] r_mi = {1'b0, p5_m | {24'd0, {29{p5_sgl}}}} + 54'd1;     // (single: the carry runs through the low bits)
+always_ff @(posedge clk) if (ce) p5_rm <= r_rz ? 2'b01 : rnd_mode;
+wire         r_up = round_up(p5_rm, p5_s, p5_sgl ? p5_m[29] : p5_m[0], r_g, r_rs);
+wire  [53:0] r_mi = {1'b0, p5_m | p5_mask} + 54'd1;                   // (the carry runs through the bits that go)
 always_ff @(posedge clk) if (ce) begin
 	p6_d    <= p5_d;
 	p6_nw   <= p5_nw;
 	p6_s    <= p5_s;
 	p6_z    <= p5_z;
 	p6_nice <= p6_nice_n;
-	p6_inx  <= !p5_z && !p5_nw && (r_g || r_rs);
+	p6_inx  <= p5_ix || (!p5_z && !p5_nw && (r_g || r_rs));
 	p6_up   <= r_up;
 	p6_c    <= r_up && r_mi[53];
 	p6_gt   <= !p5_z && $signed(p5_e) > $signed(x_emax);
 	p6_eq   <= !p5_z && p5_e == x_emax;
 	p6_lt   <= !p5_z && $signed(p5_e) < $signed(x_emin);
-	p6_m    <= r_up ? {r_mi[53] | r_mi[52], r_mi[51:0]} : {p5_m[52:29], p5_m[28:0] & {29{!p5_sgl}}};
+	p6_m    <= {r_up ? r_mi[53] | r_mi[52] : p5_m[52], (r_up ? r_mi[51:0] : p5_m[51:0]) & ~p5_mask[51:0]};
 	p6_e    <= (r_up && r_mi[53]) ? p5_e[16:0] + 17'd1 : p5_e[16:0];
 	if (p5_z) begin p6_m <= 53'd0; p6_e <= 17'd0; end
 end
@@ -716,12 +754,14 @@ wire  [95:0] sd_out = sd_isS ? {p1_as, sd_Eo[7:0], sd_F[51:29], 64'd0} : {p1_as,
 function automatic logic [95:0] iout(input logic [2:0] f, input logic [31:0] l);     // l left aligned
 	iout = {l[31:24], (f == 3'd6) ? 8'd0 : l[23:16], (f == 3'd0) ? l[15:0] : 16'd0, 64'd0};
 endfunction
-wire  [31:0] i_sat = p1_as ? 32'h8000_0000 : (r_fmt == 3'd0) ? 32'h7FFF_FFFF : (r_fmt == 3'd4) ? 32'h7FFF_0000 : 32'h7F00_0000;
+wire         i_us  = r_rz && r_us;            // unsigned: a negative number that is not 0 gives 0 and OPERR
+wire  [31:0] i_sat = i_us ? {32{!p1_as}} : p1_as ? 32'h8000_0000 : (r_fmt == 3'd0) ? 32'h7FFF_FFFF : (r_fmt == 3'd4) ? 32'h7FFF_0000 : 32'h7F00_0000;
 wire  [31:0] i_lo  = (sd_m[31:0] ^ {32{p1_as}}) + {31'd0, p1_as};
 logic        i_ov;
-wire         i_hi  = (r_fmt == 3'd0) ? (|sd_m[52:32] || (sd_m[31] && !(p1_as && sd_m[30:0] == 31'd0))) :
-                     (r_fmt == 3'd4) ? (|sd_m[52:16] || (sd_m[15] && !(p1_as && sd_m[14:0] == 15'd0))) :
-                                       (|sd_m[52:8]  || (sd_m[7]  && !(p1_as && sd_m[6:0]  == 7'd0)));
+wire         i_hi  = i_us && p1_as     ? |sd_m :
+                     (r_fmt == 3'd0) ? (|sd_m[52:32] || (sd_m[31] && !i_us && !(p1_as && sd_m[30:0] == 31'd0))) :
+                     (r_fmt == 3'd4) ? (|sd_m[52:16] || (sd_m[15] && !i_us && !(p1_as && sd_m[14:0] == 15'd0))) :
+                                       (|sd_m[52:8]  || (sd_m[7]  && !i_us && !(p1_as && sd_m[6:0]  == 7'd0)));
 
 //------------------------------------------------------------------------------------------------ state machine
 
@@ -758,7 +798,7 @@ always_ff @(posedge clk) begin : fsm
 		fstate_cmd1 <= 16'd0; fstate_cmd3 <= 16'd0; fstate_stag <= 3'd0; fstate_dtag <= 3'd0;
 		fstate_flags <= 3'd0; fstate_fpt <= 96'd0; fstate_et <= 96'd0; fstate_grs <= 3'd0;
 		fstate_wbt <= 96'd0; fstate_fpiar_c <= 32'd0;
-		p1_x <= 1'b0; pcap_q <= 1'b0; r_res <= 1'b0;
+		p1_x <= 1'b0; pcap_q <= 1'b0; r_res <= 1'b0; r_rz <= 1'b0; r_us <= 1'b0;
 	end
 	else if (ce) begin
 		nst  = fst;
@@ -781,7 +821,7 @@ always_ff @(posedge clk) begin : fsm
 		end
 		if (ia_we) fpiar <= ia_wdata;
 		if (bsun_req) begin fpsr[15] <= 1'b1; fpsr[7] <= 1'b1; fpu_used <= 1'b1; end
-		if (fm_we) fpu_used <= 1'b1;
+		if (fm_we || use_set) fpu_used <= 1'b1;
 
 		// an enabled exception was deferred: its frame, from the operation's shadow (the exception chosen first,
 		// the frame filled the clock after)
@@ -805,7 +845,7 @@ always_ff @(posedge clk) begin : fsm
 				if (st || (sn && (sh_cmd[5:4] == 2'b10 || sh_cmd[6:0] == 7'h38))) begin
 					fstate_fpt <= sh_dst; fstate_dtag <= sh_dtag;
 				end
-				else if (!sn) fstate_fpt <= w_img;
+				else if (!sn && !is_fint(sh_cmd[6:0])) fstate_fpt <= w_img;
 				if (st && pcap_v == 8'd54) fstate_et[62] <= 1'b1;
 				fstate_grs    <= (pcap_v == 8'd54) ? 3'd7 : 3'd1;
 				fstate_wbte15 <= (pcap_v == 8'd54) || (st && pcap_v == 8'd51);
@@ -854,7 +894,7 @@ always_ff @(posedge clk) begin : fsm
 
 		if (idle_r) begin                    // (kept from the clock the command is taken in)
 			r_cls <= op_class; r_fmt <= src_fmt; r_op <= opmode; r_dst <= dst_r; r_din <= din;
-			r_nrm <= 1'b0; r_un2 <= 1'b0; r_res <= 1'b0;
+			r_nrm <= 1'b0; r_un2 <= 1'b0; r_res <= 1'b0; r_rz <= 1'b0;
 		end
 		r_int <= (idle_r ? op_class == 3'b010 && q_int : r_int);
 		if (p5_x && !r_un2) begin            // the result as it goes into the rounding
@@ -886,6 +926,8 @@ always_ff @(posedge clk) begin : fsm
 				r_dy <= kind_of(r_op) == K_ADD || kind_of(r_op) == K_MUL || kind_of(r_op) == K_DIV || kind_of(r_op) == K_CMP;
 				r_a5 <= arith5(r_op);
 				r_st  <= r_cls == 3'b011;
+				r_rz  <= X080 && r_cls == 3'b011 && (r_fmt == 3'd0 || r_fmt == 3'd4 || r_fmt == 3'd6) && {r_op[6:2], r_op[0]} == 6'd1;
+				r_us  <= X080 && r_op[1];
 				r_mem <= r_cls == 3'b010;
 				r_pk  <= r_cls == 3'b010 && r_fmt == 3'd3;
 				r_cr  <= r_cls == 3'b010 && r_fmt == 3'd7;

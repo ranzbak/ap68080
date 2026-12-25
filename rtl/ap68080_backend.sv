@@ -8,7 +8,8 @@ module ap68080_backend
 	parameter int DC_KB = ap68080_pkg::DC_KB,
 	parameter int SB_N  = ap68080_pkg::SB_N,
 	parameter bit FPU_ON  = ap68080_pkg::FPU,
-	parameter bit X080_ON = ap68080_pkg::X080
+	parameter bit X080_ON = ap68080_pkg::X080,
+	parameter bit FINT_ON = ap68080_pkg::FINT_HW
 )(
 	input  wire logic                clk, rst,
 	// D3
@@ -191,7 +192,7 @@ module ap68080_backend
 `endif
 		);
 	generate if (PIPES == 1) begin : g_units
-		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
+		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON), .FINT_ON(FINT_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
 			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .fin(u_fin), .fin_wait(u_wfin),
 			.u_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_slow, .rej(u_rej), .rej_x, .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .cm_addr, .dc_do, .dc_op, .dc_rdy, .tt);

@@ -33,7 +33,7 @@ struct World {
 	Ref::Wide w;
 	u16 sr;
 	FpReg fp[8];
-	u32 fpsr;
+	u32 fpsr, fpcr;
 	u8 m[1 << 16];
 };
 World in, out;
@@ -73,7 +73,7 @@ void test(const char *n) {
 	for (int i = 0; i < 24; i++) in.w.e[i] = 0xE0E1E2E3E4E5E600 + i;
 	in.sr = 0x271F;                                              // every flag set: one that is cleared shows
 	for (auto &f : in.fp) f = {0x7FFF, 0xFFFFFFFFFFFFF800};
-	in.fpsr = 0;
+	in.fpsr = in.fpcr = 0;
 	for (u32 i = 0; i < sizeof in.m; i++) in.m[i] = i * 7 ^ i >> 8;
 	put_m(in, 0, u64(STACK) << 32 | CODE, 8);
 	for (int v = 2; v < 64; v++) put_m(in, 4 * v, HANDLER + 16 * v, 4);
@@ -94,6 +94,7 @@ Ref *run(W words) {
 	cpu->w = in.w;
 	std::memcpy(cpu->fp, in.fp, sizeof in.fp);
 	cpu->fpsr = in.fpsr;
+	cpu->fpcr = in.fpcr;
 	cpu->set_sp(1, STACK);
 	cpu->pc = CODE;
 	return cpu;
@@ -645,6 +646,8 @@ void fpu() {
 	test("FDBF.W"); d(0, 0x10000); xd(0, 0x1FFFF); ok({0xF248, 0, 0x0100});
 	test("FINTRZ in hardware"); f(0, {0xC000, 0xF000000000000000}); out.fp[1] = {0xC000, 0xC000000000000000}; out.fpsr = 1 << 27 | INEX; ok({0xF200, 0x0083});
 	test("FINT to nearest"); f(0, {0x4000, 0xA000000000000000}); out.fp[1] = {0x4000, one.m}; out.fpsr = INEX; ok({0xF200, 0x0081});       // 2.5
+	test("FINT ignores the FPCR's precision"); in.fpcr = 0x40; f(0, {0x4020, 0xFFFFFFFFE0000000}); out.fp[1] = {0x4020, 0xFFFFFFFFC0000000}; out.fpsr = INEX; ok({0xF200, 0x0083});
+	test("FINT of an integer, the same"); in.fpcr = 0x40; f(0, {0x403E, 0xFFFFFFFFC0000001}); out.fp[1] = in.fp[0]; ok({0xF200, 0x0081});
 }
 
 //------------------------------------------------------------------------------------------------- the switch off: a 68040

@@ -35,15 +35,68 @@ none expected
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+2026-12-25.  In this order, each step with its test first:
+
+1. FSAVE gave NULL after a first FPU instruction that is no operation (defect of T018, found by T029): `ap68040_fpif.sv` tells the FPU at END (every store,
+   FMOVEM, control register move) and at a CHK that traps for an unimplemented operand of an unimplemented instruction.  Conditionals leave NULL.  Test `t_fpu_null.s`.
+2. FINT, FINTRZ (`FINT_HW`): a move whose rounding position is not bit 0 but depends on the exponent.  The mantissa stays where it is: P2 counts the fraction bits,
+   P3 makes a mask of them and decides the rounding (guard, sticky), P4 passes the decision, P5 adds one below the mask and clears the fraction.  The position of
+   the pipeline stages stays, so FINT has FMOVE's latency, one a clock, and no path gets a second adder or shifter.  Below 1 the result is 0 or 1 by its own
+   exponent.  Denormals trap to vector 55 as for every operation (68040.library normalises them); far exponents and enabled exceptions go through the state machine,
+   which uses the same stages.  The result is not rounded to the FPCR's precision: PRM ("extended precision"), WinUAE and the 68040's FPSP agree; the model did it
+   (to correct, with a test in `ref/test_x080.cpp`).
+3. FMOVERZ, FMOVEURZ: the rounding mode of the store is RZ; the range check without a sign.
+4. FMOVE.D with a data register: two routines around the wide file's uops, which have the upper half; every operation of the hardware takes the source.
+5. FDBcc.L: as DBcc.L.
+
+Tests: `t_fpu_null`, `t_fint` (table from `tb/tools/gen_fint.py`, exact fractions), `t_fmoverz`, `t_fmove_dn`, `t_fdbcc_l`; FINT among the producers of `t_fpu_dep`;
+each with a planted fault.  `FINT_HW=0` and `X080=0`: `tb/sets/fpu.txt` and the corpus as before.
 
 ## Progress
 
-(dated lines, only added to)
+- 2026-12-25 10:20 started from cd5ab5a (T029)
+- 10:29 step 1 done: `t_fpu_null` stops at case 2 (NULL, not IDLE) before, passes in lock step and in the four port modes after
+- 10:40 steps 2 to 5 pass their programs in lock step; the model rounded FINT to the FPCR's precision (T013), corrected there with two cases in `ref/test_x080.cpp`
+- 10:52 `t_fpu` fails with FINT and the double in Dn in hardware, as T018's note says: it now leaves out the traps that `$F2E8` says are not there, and uses FETOX where any instruction
+  of the software will do
+- 11:00 `tb_useq` knows FDBcc.L and the double in Dn; it gives the parameters to `ap68080_issue`, which took X080 from the package before
+- 11:10 planted fault `ovdn` (an instruction of the software takes the double in Dn) was not found: case added to `t_fmove_dn`, found now
 
 ## Result
 
-(test command, result, commit hash)
+Simulator Verilator, one pipe.  Corpus: the generated FPU slices `findings/ap040-pipelined/tests/cputest/fpu/` (FBASIC, FBASIC2, FILLG, FINT, FPACK), as in T018.
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh t_fint t_fdbcc_l t_fmoverz t_fmove_dn` | ALL PASSED, four port modes; with the parameters 0 the programs check the traps (`t_fmove_dn`) or test nothing |
+| `tb/run_tests.sh $(cat tb/sets/fpu.txt)` with the defaults, `FINT_HW=0`, `X080=0 FINT_HW=0` | ALL PASSED (`t_fpu` changed, see Progress) |
+| `tb/run_tests.sh` (every program) | red as on cd5ab5a, no other: `t_fpmove_clk` (I214), `t_halt`, `t_ld1`, `t_x080`, `t_xnest` |
+| The FPU set in lock step, `+wait=0` and `+wait=rand`; `t_exceptions +cap=3` | LOCK PASS, 45 runs (without `+cap=3` `t_exceptions` fails, on cd5ab5a too) |
+| `t_irq_fpu +irq=rand +wait=rand` 12 seeds, `t_irq_fuzz` the same 6, `t_fpu_dep +irq=rand +wait=rand` 6 | LOCK PASS |
+| `tb/run_cputest.py`, `X080=0 FINT_HW=0` | PASSED 905 / 905 slices (FBASIC, FILLG, FINT, FPACK), 223,620 FP rounds decided by the corpus, 81,892 by the model, 0 mismatches between the two; FBASIC2 48 / 48, 22,185 and 3,901: T018's numbers |
+| the same with `FINT_HW=0` alone (the task's line as written: `X080` stays 1) | FBASIC 48 / 48, FBASIC2 48 / 48, FINT 56 / 56, FPACK 28 / 28, **FILLG 717 / 773**: the 56 are the `.D` slices of the 28 operations in hardware (FABS.D to FTST.D), where the corpus wants the F-line of a double in Dn. That is the new instruction, not a fault; the line needs `+define+X080=0`, too |
+| `tb/run_bench.sh` | Whetstone 522,166 clocks a loop, 21.72 MWIPS, as T029; Dhrystone 68.35 DMIPS (`VBCC=/opt/vbcc`) |
+| `tb/run_unit.sh` `useq` (X080 1 and 0), `backend` (PIPES 1 and 2), `fpu53 +seeds=5`; `tb/lint.sh`; `tb/build_decode.sh` | PASS |
+| `ref/run_ref.sh all`; `build/ref/test_x080` | 140 passed, 30 empty, 4 known stops, 3 failed as on cd5ab5a (`t_cmodes`, `t_overlap`, `t_reset`); 1,534 tests, 0 failed |
+
+The table up to here is the core on T029.  Behind the merge of T022 again: lint, `useq`, `backend`, `snoop`, `build_decode.sh` PASS; the four programs, the FPU, `mem`, `int_all`, `sup` and `ammx` sets ALL PASSED; `t_fmove_dn`, `t_fmoverz`,
+`t_fdbcc_l`, `t_fpu`, `t_fpu_null`, `t_fpu_dep`, `t_irq_fpu` (4 seeds), `t_exceptions +cap=3` LOCK PASS.  (`useq` with X080=0 failed once there, built while `build_decode.sh` was writing `rtl/gen/`
+anew: do not run the two at a time.  Alone it passes.)
+
+**Planted faults,** each in a copy, all found: `t_fint`: mask one bit off, last sticky bit dropped, FINTRZ with the FPCR's mode, ties always down, INEX2 missing for a result 0, exponent of 0.5 to 1 wrong, the FPCR's precision applied,
+sign of zero from the mode, FPTEMP of the frame (in lock step only). `t_fmoverz`: range without the sign, saturation, mode. `t_fmove_dn`: Dn written by a store that traps, upper half not
+written, FSIN.D takes Dn (after a case was added). `t_fdbcc_l`: compare and decrement of 16 bits only, bit 0 in the target. `t_fpu_null`: `use_set` missing at END, at CHK. `test_x080`: the model's two roundings.
+
+**Defects in earlier work:** T018: NULL frame after FMOVEM, stores and control registers (fixed). T013: the model rounded FINT to the FPCR's precision (fixed). T014's `tb_useq` ran `ap68080_issue` with X080=1 always (fixed).
+
+**Cost:** `ap68080_fpu` 5,695 to 6,126 LUTs in yosys, 2,651 to 2,782 flip-flops; Vivado ends at about 0.8 of yosys' LUTs, so about +300 (E). `fpif`, `issue`, `decode`: not measured, small. DSP and RAM as before.
+
+**Paths made longer or new:** FPU P2 exponent to `p3_fn` (subtraction, compare); P3 `p3_fn` to `p4_nm[1:0]`, `p4_z`, `p4_ix` (mask, OR, rounding: 7 levels with the carry and MUXF in yosys, was a wire); P5's incrementer gets `p5_mask` where `p5_sgl`
+was, and `p5_rm`; `i_hi`, `i_sat` one input more; `chk_dec` to `cq` and `issue`'s `fr.ov` some opcode bits more; FDBcc's compare 32 instead of 16 bits, to `fp_tk`; `mn.ext1` bit 7 from the microcode. The adder, `f_din` to `p1_ae` and
+`pend_wd` are as they were. Timing: `syn/gate_t036.sh`, not run.
+
+**Known limits:** an extended operand from memory with more than 53 mantissa bits is rounded to 53 by the FPCR's mode before FINT and FINTRZ (ARCHITECTURE.md section 9), so FINTRZ.X of 1.99..9 (64 bits) gives 2.
+FMOVE.D to Dn blocks EX as every store does (I214). Not checked: two pipes (no units there), hardware.
 
 ## Notes from other tasks
 

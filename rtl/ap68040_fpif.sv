@@ -53,7 +53,9 @@ module ap68040_fpif
 	import ap68040_pkg::*;
 #(
 	parameter logic [7:0] FPU_REVISION = 8'h41,
-	parameter bit         FPU_PIPE     = 1
+	parameter bit         FPU_PIPE     = 1,
+	parameter bit         FINT_HW      = 0,   // FINT and FINTRZ in hardware
+	parameter bit         X080         = 0    // 68080: a double in a data register, FMOVERZ, FMOVEURZ, FDBcc.L
 )(
 	input  logic        clk,
 	input  logic        nreset,
@@ -63,6 +65,7 @@ module ap68040_fpif
 	input  logic  [3:0] sub,
 	input  logic        fuse,           // CHK: dispatch in the same uop
 	input  logic        ea_we,          // an operand's first load leaves EX: latch its EA
+	input  logic        lcnt,           // DBCC: the counter is all of Dn
 	input  logic        eal,            // CHK: latch the EA as well (EAL in the same uop)
 	input  logic  [7:0] imm,            // operand A constant
 	input  logic  [7:0] immb,           // operand B constant
@@ -183,7 +186,7 @@ endfunction
 //--------------------------------------------------------------------------
 // the FPU
 //--------------------------------------------------------------------------
-logic        f_crwe, f_iawe, f_bsun, f_fmwe, f_rst;
+logic        f_crwe, f_iawe, f_bsun, f_fmwe, f_rst, f_use;
 logic        f_fsave_ack, f_rest_idle, f_rest_unimp, f_pendcap;
 logic  [2:0] f_class, f_fmt, f_srcr, f_dstr, f_fmsel;
 logic  [7:0] f_okvn;          // the FPU's register-ready flags, next cycle
@@ -226,7 +229,7 @@ logic [31:0] f_rwd;
 logic  [7:0] r_cusavepc;
 logic        r_et15, r_fpt15, r_busy;
 
-ap68080_fpu #(.PIPE(FPU_PIPE)) fpu (
+ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .X080(X080)) fpu (
 	.clk(clk), .nreset(nreset), .ce(1'b1),
 	.req(hv), .op_class(f_class), .opmode(f_opm), .wb_ok(f_wbok),
 	.src_fmt(f_fmt), .src_r(f_srcr), .dst_r(f_dstr),
@@ -238,7 +241,7 @@ ap68080_fpu #(.PIPE(FPU_PIPE)) fpu (
 	.bsun_req(f_bsun), .bsun_enable(f_bsun_en),
 	.ia_we(f_iawe), .ia_wdata(f_iapc),
 	.fm_sel(f_fmsel), .fm_we(f_fmwe), .fm_wdata(f_din), .fm_rdata(f_fmrd),
-	.fpu_used(f_used), .pbusy(f_pbusy), .pdone(f_pdone),
+	.use_set(f_use), .fpu_used(f_used), .pbusy(f_pbusy), .pdone(f_pdone),
 	.okv_next(f_okvn), .sel_x(1'b1), .aok_x(f_aok), .bok_x(f_bok),
 	.opmode_n(n_opm), .op_class_n(n_class), .src_fmt_n(n_fmt), .n_ld(ld), .taken(f_taken), .fr_ns(ns), .en0(en0),
 	.fstate_unimp(s_unimp),
@@ -321,6 +324,9 @@ wire  [2:0] crl      = (ext[12:10] == 3'd0) ? 3'b001 : ext[12:10];
 // (a function of the two words: CHK's come with the uop, known in DC2, so the
 // decode is registered as the uop enters EX -- off the hold and exception
 // paths; the live decode checks it in simulation)
+function automatic logic hw_op(input logic [6:0] op);
+	hw_op = op_in_hw(op) || (FINT_HW && (op == 7'h01 || op == 7'h03));
+endfunction
 function automatic logic [6:0] chk_dec(input logic [15:0] ow, input logic [15:0] ew);
 	logic [1:0] oc;
 	logic [2:0] em, er, ol, fm, cl;
@@ -349,19 +355,19 @@ function automatic logic [6:0] chk_dec(input logic [15:0] ow, input logic [15:0]
 				// fmovecr with a non-zero <ea> field")
 				if (ow[5:0] != 6'd0) x = 1'b1;
 			end
-			else if (dn && fp_bytes(fm) > 4'd4) begin
+			else if (dn && fp_bytes(fm) > 4'd4 && !(X080 && fm == 3'd5 && hw_op(ew[6:0]))) begin
 				// an unimplemented Dn source format records FPIAR first;
 				// a software opmode reports through the FPSP route
 				x = 1'b1; ia = 1'b1;
-				un = !(op_in_hw(ew[6:0]) || fm == 3'd3);
+				un = !(hw_op(ew[6:0]) || fm == 3'd3);
 			end
 			else if (an) begin
-				x = 1'b1; ia = 1'b1; un = !op_in_hw(ew[6:0]);
+				x = 1'b1; ia = 1'b1; un = !hw_op(ew[6:0]);
 			end
 		end
 		3'b011: begin
 			if (dn) begin
-				if (!(fm == 3'd3 || fm == 3'd7) && fp_bytes(fm) > 4'd4) x = 1'b1;
+				if (!(fm == 3'd3 || fm == 3'd7 || (X080 && fm == 3'd5)) && fp_bytes(fm) > 4'd4) x = 1'b1;
 			end
 			else if (!dalt) x = 1'b1;
 		end
@@ -521,6 +527,8 @@ always_ff @(posedge clk)
 	end
 // synthesis translate_on
 
+wire  [31:0] bv_m1    = bv - 32'd1;
+wire  [31:0] dbcc_res = {lcnt ? bv_m1[31:16] : bv[31:16], bv_m1[15:0]};
 logic [31:0] res_g;            // the result as the hold logic forms it (checked, then unused)
 always_comb begin
 	hold    = 1'b0;
@@ -603,7 +611,10 @@ always_comb begin
 				else if (go && (f_excreq || fx_q)) ;   // pending: the instruction completes
 				else if (!(go && (f_accepted || f_done || f_pdone))) hold = 1'b1;
 			end
-			FC_GET: res_g = imm[2] ? get_q[63:32] : get_q[31:0];
+			FC_GET: begin
+				res_g = imm[2] ? get_q[63:32] : get_q[31:0];
+				dkill = sx_kill;              // (a double to Dn)
+			end
 			FC_END: begin
 				if (sx_v) begin
 					xvec = sx_vec; xfmt = sx_fmt; xnext = 1'b1; xaddr = sx_addr;
@@ -628,9 +639,9 @@ always_comb begin
 					xvec = VEC_BSUN;
 				end
 				else if (sub == FC_DBCC) begin
-					res_g = {bv[31:16], bv[15:0] - 16'd1};
+					res_g = dbcc_res;
 					dkill = c;
-					taken = !c && (bv[15:0] != 16'd0);
+					taken = !c && (bv[15:0] != 16'd0 || (lcnt && bv[31:16] != 16'd0));
 				end
 				else if (is_bcc) taken = c;
 				else if (is_ftrap) begin
@@ -683,7 +694,7 @@ always_comb begin
 		FC_CRR:  res = f_crrd;
 		FC_LIST: res = ext_q[11] ? lst_dyn(opw_q, av[7:0]) : lst_q;
 		FC_MVR:  res = mv_rev ? f_fmrd[31:0] : f_fmrd[95:64];
-		FC_DBCC: res = {bv[31:16], bv[15:0] - 16'd1};
+		FC_DBCC: res = dbcc_res;
 		FC_COND: res = {bv[31:8], {8{fp_cond(is_bcc ? opw[5:0] : ext[5:0], f_cc)}}};   // FScc
 		FC_SV0:  res = ea_pd ? -{25'd0, kbytes(sv_now)} : {25'd0, kbytes(sv_now)};
 		FC_SVW:  res = (fr_kind == 2'd3) ? busy_word(imm[6:2]) :
@@ -805,7 +816,7 @@ always_ff @(posedge clk) begin
 		list <= '0; mv_slots <= '0; mv_lsb <= 1'b0; mv_rev <= 1'b0; mv_st <= 1'b0; mv_m1 <= 1'b0; mv_l <= 1'b0;
 		slot <= '0; mv_on <= 1'b0; crr_wait <= 1'b0; get_q <= '0;
 		fr_kind <= '0;
-		f_crwe <= 1'b0; f_iawe <= 1'b0; f_bsun <= 1'b0; f_fmwe <= 1'b0; f_rst <= 1'b0;
+		f_crwe <= 1'b0; f_iawe <= 1'b0; f_bsun <= 1'b0; f_fmwe <= 1'b0; f_rst <= 1'b0; f_use <= 1'b0;
 		f_fsave_ack <= 1'b0; f_rest_idle <= 1'b0; f_rest_unimp <= 1'b0; f_pendcap <= 1'b0;
 		f_class <= '0; f_fmt <= '0; f_srcr <= '0; f_dstr <= '0; f_fmsel <= '0; f_opm <= '0;
 		f_aok <= 1'b0; f_bok <= 1'b0;
@@ -814,7 +825,7 @@ always_ff @(posedge clk) begin
 		r_et15 <= 1'b0; r_fpt15 <= 1'b0; r_busy <= 1'b0;
 	end
 	else begin
-		f_crwe <= 1'b0; f_iawe <= 1'b0; f_bsun <= 1'b0; f_fmwe <= 1'b0;
+		f_crwe <= 1'b0; f_iawe <= 1'b0; f_bsun <= 1'b0; f_fmwe <= 1'b0; f_use <= 1'b0;
 		f_rwe <= 1'b0;
 		f_rst <= 1'b0; f_fsave_ack <= 1'b0; f_rest_idle <= 1'b0; f_rest_unimp <= 1'b0;
 		f_pendcap <= 1'b0;
@@ -911,6 +922,7 @@ always_ff @(posedge clk) begin
 				else if (chk_x && chk_ia) begin
 					f_iawe <= 1'b1;
 					f_iapc <= pc;
+					f_use  <= chk_un;
 				end
 			end
 			FC_EAL: begin
@@ -991,6 +1003,7 @@ always_ff @(posedge clk) begin
 			end
 			FC_END: if (adv) begin
 				sx_v <= 1'b0; sx_kill <= 1'b0;
+				f_use <= !fsr_q;               // (a store, FMOVEM, a control register: no NULL frame from now on)
 				if (is_fsave) f_fsave_ack <= (fr_kind >= 2'd2);
 				if (is_frest) case (fr_kind)
 					2'd0: begin f_rst <= 1'b1; pend <= 1'b0; end
