@@ -277,6 +277,7 @@ private:
 		insns++;
 		if (spoil_now("sr")) { cur.sr ^= 0x10; spoiled(); }     // here: only the last commit's SR counts
 		const Ref::AccErr was = frame.value_or(Ref::AccErr{});
+		const bool stored = frame.has_value(), lost = !mem.lost.empty();
 		if (exc && cur.vec == 2) {
 			for (u32 a : berrs) cpu.inject_berr(a);
 			berrs.clear();
@@ -290,6 +291,17 @@ private:
 		if (cur.vec == 2 && exc && was.wb1s) for (u32 i = 0; i < 8; i++) mem.lost.erase((was.fa & ~3u) + i);
 		// the model stops at the first write of a double fault's frame, the core when all are out: nothing may commit after this
 		if (cpu.halted && exc) return fp_match(FP_LATE);
+		// MOVEM, MOVE2 and FMOVEM.X that end in an access error, an earlier store's too, have loaded the registers in front of it
+		// (doc/ISA.md 4.1): RTE does all again.  (The model has not begun if it is a store's, and
+		// does not load what the core had from a store that failed.)
+		u32 xw;
+		if (exc && cur.vec == 2 && LockMem::map(cur.pc + 2, xw)) {
+			xw = mem.m[xw] << 8 | mem.m[xw + 1];
+			const u32 list = (cur.opw & 0xFF80) == 0x4C80 ? xw : cur.opw >> 8 == 0x0E && !(xw & 0x800) && (xw & 0x400 || (xw & 0x3F) == 0x11) ? 0xFF : 0;
+			if (stored || lost) for (int i = 0; i < 15; i++) if (list >> i & 1) cpu.r[i] = shadow[i];
+			if (cur.opw >> 6 == 0xF200 >> 6 && xw >> 13 == 6 && fp_match(FP_LATE) && fp_model.empty())
+				for (; !fp_core.empty(); fp_core.pop_front()) cpu.fp[fp_core.front().w.reg] = fp_core.front().w.val;
+		}
 		if (cur.pc != s.pc) bad("  %-14s %18x %18x\n", "pc", cur.pc, s.pc);
 		else if (s.insn && cur.opw != s.opw && s.vec < 0) bad("  %-14s %18x %18x\n", "operation word", cur.opw, s.opw);
 		if ((exc ? cur.vec : -1) != s.vec) bad("  %-14s %18d %18d\n", "exception", exc ? cur.vec : -1, s.vec);
@@ -312,10 +324,6 @@ private:
 			else if (it->second.second) { u32 p; if (LockMem::map(a, p)) { mem.m[p] = v; cpu.poke(a, v); } }     // undefined: the core's value counts
 		}
 		for (auto &[a, v] : want) if (!stores.count(a) && !v.second) bad("  store %08x %18s %18x\n", a, "none", v.first);
-		// FMOVEM.X (ea),list that ends in an access error has loaded the registers in front of it (doc/ISA.md 4.1): RTE does all again
-		u32 xw;
-		if (exc && cur.vec == 2 && cur.opw >> 6 == 0xF200 >> 6 && fp_model.empty() && LockMem::map(cur.pc + 2, xw) && mem.m[xw] >> 5 == 6)
-			for (; !fp_core.empty(); fp_core.pop_front()) cpu.fp[fp_core.front().w.reg] = fp_core.front().w.val;
 		for (auto &w : s.fps) fp_model.push_back({w, cur.pc});
 		return fp_match(FP_LATE);
 	}

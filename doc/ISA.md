@@ -187,8 +187,8 @@ behaves as the 68040 in this table, except for the FPU rows. The test is `tb/asm
 | Access errors | bus errors and MMU faults | bus errors and ACR write protection | 68060-style frames (`isa-notes-measured.md`) | Format $7, from bus errors and DTT write protection only. Protection: SSW.ATC set, TM of the access, RW clear for a store; TAS, CAS and CAS2 fault on their read, with RW and LK set. An operand over the end of a region has each part's own mode and protection: a protected second part faults with SSW.MA, FA is the first byte, nothing is written (UM 8.4.6.2; `t_ttmode` 67-73). Bus errors (ATC clear): next paragraph. | UM 8.2.1, 8.4.6, B.3.1, B.3.2 (330-385) |
 
 **Bus errors** (T023; MC68040UM 8.4.6). A load or an instruction fetch is precise: the stacked PC is the instruction's own, no register has changed, and
-RTE starts it again from its beginning, MOVEM too. What it has stored by then is stored again. (FMOVEM.X is the exception: FP registers in front of the one
-that failed are loaded; RTE loads them again.) FA is the operand's address, for MOVE16 its line's, for FMOVEM.X that of the register
+RTE starts it again from its beginning, MOVEM too. What it has stored by then is stored again. (Of MOVEM, MOVE2 and FMOVEM.X the registers in front of the one
+that failed are loaded, a base or an index last: RTE loads them again. An earlier store's error may stop them in the middle too.) FA is the operand's address, for MOVE16 its line's, for FMOVEM.X that of the register
 (they go in the order of their addresses, with -(An) too), for a
 fetch that of the first bad long word. A store has left its instruction when the error comes ("normal write physical bus error"): the exception is taken at a later instruction
 boundary (behind a NOP at the latest), the stacked PC is the next instruction's, RW is clear, and WB1S, WB1A and WB1D hold the write: **the handler must do it**, as on the 68040. Each

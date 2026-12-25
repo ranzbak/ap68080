@@ -8,6 +8,7 @@
 ;   201-216  CINVL 0 to 15 instructions behind the store: the access errors
 ;   301-304  FMOVEM.X (A2),FP0/FP1 whose second register lies where no memory is, a list and a list in D3, and FMOVEM.X FP0/FP1,-(A2)
 ;            into a protected region: the fault address (the first byte of a register, with -(An) of the lowest one), FP1 as it was
+;   305  a MOVEM that has got its first word from the store in front of it, whose error stops it: only for lock step (seed 4855)
 ;   998      an unexpected exception
 
 FAILREG	equ	$F100
@@ -108,6 +109,17 @@ start:	move.l	#$80008000,d0
 	bne	fail
 	cmp.l	#$02000101,a2
 	bne	fail
+	addq.w	#1,d7
+	lea	($006C21C8).l,a0
+	lea	(.r5,pc),a5
+	moveq	#-1,d0
+	move.l	d4,($3000).w			; (they keep the bus busy: the error comes late)
+	move.l	d4,($3010).w
+	move.l	d4,($3020).w
+	clr.l	(-2,a0)
+	movem.w	(a0),d0/d3-d4/a3-a4
+	bra	fail
+.r5:	nop
 
 	move.w	#$600D,(DONEREG).l
 	bra	*
