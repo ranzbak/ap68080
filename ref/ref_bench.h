@@ -34,11 +34,13 @@ public:
 		return true;
 	}
 	void reset() {
-		ipl = pulse = stepc = skew = irq_exc = trst = delay = 0;
+		stepc = skew = irq_exc = trst = delay = 0;
+		ipl = rst7 ? 7 : 0;
+		pulse = rst7 == 255 ? 0 : rst7;
 		berr = true;
 		fberr = dtea = snoop = four = many = false;
 		pk_dly = pk_wait = pk_cnt = 0;
-		cpu.set_ipl(0);
+		cpu.set_ipl(ipl);
 		if (on_reset) on_reset();
 		cpu.reset();
 	}
@@ -133,6 +135,8 @@ public:
 		case 0xF158: halt_arm = v; break;
 		case 0xF15E: dtea = true; dtea_a = v; break;
 		case 0xF168: trst = v; break;
+		case 0xF146: rst7 = v & 0xFF; break;
+		case 0xF14A: skew_lvl = v & 7; skew = v >> 8; pulse = skew + 2 * (v >> 4 & 15); break;
 		case 0xF16E: skew_lvl = v >> 4 & 7; skew = v >> 8; break;
 		case 0xF17C: wtea = true; break;
 		case 0xF298: setl(0xF29C, getl(0xF2DC)); break;
@@ -147,7 +151,7 @@ private:
 	bool x080;
 	bool berr = true, fberr = false, dtea = false, wtea = false, snoop = false, four = false, many = false;
 	u16  fberr_a = 0, dtea_a = 0, fbk = 0;
-	int  ipl = 0, pulse = 0, stepc = 0, next = 0, skew = 0, skew_lvl = 0, irq_exc = 0, trst = 0, delay = 0;
+	int  ipl = 0, pulse = 0, stepc = 0, next = 0, skew = 0, skew_lvl = 0, irq_exc = 0, trst = 0, delay = 0, rst7 = 0;
 	int  halt_arm = 0, resets = 0, pk_dly = 0, pk_wait = 0, pk_cnt = 0;
 	u32  pk_data = 0, pk_addr = 0;
 
