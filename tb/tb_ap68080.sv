@@ -44,6 +44,10 @@
 //               after the others (from now on), bits 6:4 a level raised    //
 //               after bits 15:8 clocks; +iplskew=<mask> sets the lagging   //
 //               bits for a whole run                                       //
+//   $F170 word  (read) 1: random interrupts (+irq=rand).  $F172 word 8:    //
+//               start raising random levels, 0: raise no more, 1 to 7: this //
+//               level is answered (it must be waiting).  $F174 long (read)  //
+//               how many were raised.  The pins show the highest waiting    //
 //   $F178 long  a read counter: each read returns the reads so far         //
 //   $F17C       arm a one-shot bus error on the next write to +wtea=<hex>  //
 //               (default $8000)                                            //
@@ -66,7 +70,7 @@
 //                                                                          //
 // Plusargs: those of mem_port_model.sv, +timeout=<cycles>, +trace,         //
 // +slowlo=<n> (memory below $1000 waits n clocks more), +iplskew, +cap,    //
-// +wtea.                                                                   //
+// +wtea, +irq=rand.                                                        //
 //--------------------------------------------------------------------------//
 
 `timescale 1ns/1ps
@@ -238,6 +242,12 @@ logic  [7:0] ipl_pulse, ipl_step, ipl_skw;
 logic  [2:0] ipl_next, ipl_skw_lvl;
 logic  [1:0] irq_exc;                   // $F144
 int          iplskew;
+logic        irq_rand, irq_run;         // +irq=rand
+logic  [7:0] irq_pend;                  // levels that wait
+logic  [2:0] irq_l;
+int          irq_gap, irq_7;            // clocks to the next one; the last answer to level 7
+string       irq_s;
+initial irq_rand = $value$plusargs("irq=%s", irq_s) && irq_s == "rand";
 
 always_ff @(posedge clk) begin
 	cycles <= cycles + 1;
@@ -248,6 +258,7 @@ always_ff @(posedge clk) begin
 		ipl_pulse <= '0; ipl_step <= '0; ipl_skw <= '0; irq_exc <= '0;
 		berr_arm <= 1'b1; fberr_arm <= 1'b0; dtea_arm <= 1'b0;
 		fetch_stall <= '0; trst_cnt <= '0;
+		irq_run <= 1'b0; irq_pend <= '0; irq_gap <= 0; irq_7 <= 0;
 	end
 	else begin
 		if (!nresetout && mem_req) begin
@@ -256,6 +267,22 @@ always_ff @(posedge clk) begin
 		end
 		if (fetch_hold)     fetch_stall <= fetch_stall - 1'd1;
 		if (trst_cnt != 0)  trst_cnt <= trst_cnt - 1'd1;
+		if (irq_rand) begin
+			for (int l = 0; l < 8; l++) if (irq_pend[l]) ipl_lvl <= 3'(l);
+			if (irq_pend == '0) ipl_lvl <= '0;
+			irq_l = 3'($urandom);
+			if (irq_gap != 0) irq_gap <= irq_gap - 1;
+			else if (irq_run && irq_l != 0 && !irq_pend[irq_l] && (irq_l != 3'd7 || cycles > irq_7 + 16)) begin
+				irq_pend[irq_l] <= 1'b1;
+				mem.mem[16'hF174 >> 2] <= mem.mem[16'hF174 >> 2] + 1;
+				case ($urandom % 4)
+					0: irq_gap <= $urandom % 8;
+					1: irq_gap <= $urandom % 64;
+					2: irq_gap <= $urandom % 300;
+					default: irq_gap <= $urandom % 1500;
+				endcase
+			end
+		end
 		if (ipl_delay != 0) begin ipl_delay <= ipl_delay - 1'd1; if (ipl_delay == 1) ipl_lvl <= 3'd2; end
 		if (ipl_pulse != 0) begin ipl_pulse <= ipl_pulse - 1'd1; if (ipl_pulse == 1) ipl_lvl <= 3'd0; end
 		if (ipl_step != 0)  begin ipl_step  <= ipl_step - 1'd1;  if (ipl_step == 1)  ipl_lvl <= ipl_next; end
@@ -303,6 +330,13 @@ always_ff @(posedge clk) begin
 				16'hF158: halt_arm <= ww;
 				16'hF15E: begin dtea_arm <= 1'b1; dtea_a <= ww; end
 				16'hF168: trst_cnt <= ww;
+				16'hF172: if (ww[3:0] == 4'd8) irq_run <= irq_rand;
+					else if (ww[2:0] == 3'd0) irq_run <= 1'b0;
+					else begin
+						irq_pend[ww[2:0]] <= 1'b0;
+						if (ww[2:0] == 3'd7) irq_7 <= cycles;
+						if (!irq_pend[ww[2:0]]) begin errors <= errors + 1; $display("FAIL: interrupt %0d taken twice (cycle %0d)", ww[2:0], cycles); end
+					end
 				16'hF16E: begin ipl_lagm <= ww[2:0]; ipl_skw_lvl <= ww[6:4]; ipl_skw <= ww[15:8]; end
 				default: ;
 			endcase
@@ -350,6 +384,8 @@ initial begin
 	$readmemh(prog, img);
 	for (int i = 0; i < (1 << 18); i++) mem.mem[i] = {img[2 * i], img[2 * i + 1]};
 	mem.mem[16'hF160 >> 2] = {cap[15:0], 16'h0000};
+	mem.mem[16'hF170 >> 2] = {15'd0, irq_rand, 16'd0};
+	mem.mem[16'hF174 >> 2] = '0;
 	mem.mem[16'hF2E8 >> 2] = {28'd0, 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
 	repeat (16) @(posedge clk);
 	rst_n = 1'b1;
