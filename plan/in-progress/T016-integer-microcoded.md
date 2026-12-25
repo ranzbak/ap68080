@@ -82,4 +82,46 @@ rest. So the work is four units' worth of operations and a proof of everything:
 
 ## Result
 
-(test command, result, commit hash)
+(2026-12-25, in simulation; the clock is not measured: `syn/gate_t016.sh`)
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh $(cat tb/sets/int_all.txt)` | ALL PASSED: 31 programs, 4 port modes (`t_move16u` also with `X080` = 0) |
+| `tb/run_lock.sh`, each of the 31, also with `+wait=rand`, against the model with T033 merged | LOCK PASS (`t_move16u` also with `X080` = 0) |
+| `tb/run_cputest.py /root/tools/data040 --full --sample 300:24 --noexc`, `X080=0`, the names of `tb/sets/int_all_insn.txt` | 6,585 slices: 6,477 PASS, 108 EMPTY (no round without an exception), 0 failures; on the final RTL, before the merge of T033 (no RTL in it) |
+| `tb/cov_check.py $(cat tb/sets/int_all.txt)` | 212 of 212 points hit (50 new) |
+| `tb/run_unit.sh` `useq` (`X080` 1, 0), `backend` (`PIPES` 1, 2), `slow`, `alu`; `tb/build_decode.sh`; `tb/lint.sh` | PASS; DECODE PASS; LINT PASS |
+| Every kept program in lock step, before and after | none got worse; the bit field and CAS2 programs pass now |
+
+**Not covered, for want of exceptions (T017).** Of the sampled rounds of this task's instructions 109,036 ran and 17,362 (14 %) did not. DIVS.W 46 % and DIVU.W 47 % not run, DIVL.L 10 %, CHK2.B 56 %,
+CHK2.W 46 %, CHK2.L 42 %, RTR 26 %; the slices ODD_EXC DIVS.W, DIVU.W, DIVSL.L, DIVUL.L and AE RTR not at all. All others in full. Of T015's instructions the groups AE, ODD_IRQ,
+ODD_STK and nearly all of IRQ are open as before. SR's high byte, frames and traces are not checked for any.
+
+**Programs that wait** (`tb/sets/int_wait.txt`): `t_movem_irq` (T017): passes on the model and on the AP68040 in three port modes, on this core it ends with "no interrupt". `t_integer` (T021).
+
+**Planted faults**, each in a copy, found by the program named:
+
+| Program | Faults it found |
+|---|---|
+| `t_bf` | last byte at 4 instead of 2; always a long word at the first address; last byte always stored; BFFFO of an empty 32-bit field; BFEXTS without sign; wrong ring for BFEXTU; BFINS flags from the old field; rotator goes on turning |
+| `t_cas` | first store of CAS2 not left out; CAS2's compare without `N_WAIT`; CAS writes Dc when equal; CAS2 flags after the first difference; CAS2 loads Dc with the wrong upper word; its uop one clock too short |
+| `t_chk2` | An compared with its low word only; bounds in the wrong order; equal to the upper bound |
+| `t_movem` | loaded An wins over (An)+; list with the base register, no copy of the address; MOVEM.W without sign |
+| `t_frame` | last byte of MOVEP; LINK A7 stores the old A7; RTD's displacement |
+| `t_bcd` | correction of ABCD only from 11; NBCD without correction; carry of SBCD from the wrong difference; UNPK writes a long word |
+| `t_muldiv_mul`, `t_muldiv_div` | DIVL writes the remainder on overflow; V of MULS.L; range of DIVS.W |
+| `t_move16`, `t_move16u` | (Ax)+ by 12; (Ay)+ by 8 with an absolute address; third long word wrong; address mask with `X080` = 0 |
+| `t_mix` | 8 of the bit field and CAS faults; not the MOVEM and MOVE16 ones |
+| `t_movem_irq` (model) | a register changed at the interrupt; PC behind the MOVEM's first word; An already changed |
+
+**Defects in earlier work:** none in T012's and T014's RTL. Model (T013): CAS2 with a difference stored nothing for the second operand and loaded Dc1 last. Bench (T015): a halted core had 400 clocks to end
+its accesses, too few for the fetch queue in the slowest port modes: 2,000.
+
+**Paths made longer** (yosys: `ap68080_bf` 5 levels, 680 LUTs; the compare 2 levels and a carry chain, 350 LUTs):
+- `agen`: RR to `ag_disp`, `ag_de`, size, `rd`, `wr` (one term of `bf_nb`, `cas2_eq` and `rt` each); the window is 2 bits wider;
+- `units`: the multiplexer before `u_res` has two more inputs (the shift stays its last one); `dk` has one more term, it goes to RR's wait and the register write;
+- `issue`: I1's unit and clock count have six more operations, `m` to `u.rt` in I2 is new;
+- new: operands `ua`, `ub` to the rotator's first turn and to the compare; the rotator to itself; its result to `u_res`.
+
+**Differences to the text above:** the files changed are `ap68080_units.sv`, `ap68080_bf.sv` (new), `ap68080_agen.sv`, `ap68080_issue.sv`; there is no `ap68080_useq.sv`. `t_muldiv` is two programs: in one it needs more than the 8 million clocks a run may take in the slowest port mode. MOVEM is not restarted by an
+interrupt but finished, as on the AP68040. Bus locks of TAS, CAS and CAS2 are not there (T022). Commits: 9f3ef5c, 9c1d712, b334be5, 97fe5c5.

@@ -13,6 +13,7 @@ t_muldiv_div
 t_cas
 t_chk2
 t_move16
+t_move16u
 t_frame
 t_mix
 t_bitfield_cache

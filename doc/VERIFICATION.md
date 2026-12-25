@@ -39,8 +39,8 @@ checksum of both comes from the AP68040.
 `int_all` (T016) adds the instructions with routines of their own. Their programs, `t_movem`, `t_bf`, `t_bcd`, `t_muldiv_mul`, `t_muldiv_div`, `t_cas`,
 `t_chk2`, `t_move16`, `t_frame` (LINK, UNLK, RTD, RTR, TAS, MOVEP) and `t_mix` (sequences of them), come from
 `tb/tools/gen_t_ucode.py`: every case loads all registers, runs one instruction and adds registers, CCR and 256 bytes round a
-4 KB boundary to a checksum that comes from the AP68040. `t_move16u` (unaligned MOVE16) is run alone, for its result depends on
-`X080` and the model always masks the address: `run_tests.sh` with both values, lock step only with `DEFS="+define+X080=0"`.
+4 KB boundary to a checksum that comes from the AP68040. `t_move16u` (unaligned MOVE16) has two of them, for its result depends on
+`X080`: run it with both values.
 `tb/sets/int_wait.txt` lists programs that wait for a later task, with its number.
 
 Until the core takes exceptions (T017) the corpus runs with `--noexc`: `tb/tb_cputest.sv` with `NOEXC=1` enters a round by
