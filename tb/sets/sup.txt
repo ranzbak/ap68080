@@ -6,6 +6,7 @@ t_ipendmask
 t_ipendsr
 t_iplglitch
 t_irq7
+t_nmi_gone
 t_s1irq
 audit_irq_slowlo
 audit_irq_vecpath

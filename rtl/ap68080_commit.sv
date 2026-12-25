@@ -157,7 +157,9 @@ module ap68080_commit
 
 	//----------------------------------------------------------------------
 	// interrupt level: it counts when two samples in a row are the same (the pins do not all change in one clock).  Level 7
-	// asks by its edge, at any mask, until it is taken, and like the others by its level (UM 8.2.9)
+	// asks by its edge, at any mask, until it is taken, and like the others by its level (UM 8.2.9).  Every request must stay
+	// until then: one that goes away is forgotten.  So nmi is set only while lvl is 7.  From a reset on lvl is 7: pins that
+	// show 7 since the reset are no edge
 	//----------------------------------------------------------------------
 	logic [2:0] ipl_a, ipl_b, lvl;
 	logic       nmi, take_irq;
@@ -166,8 +168,8 @@ module ap68080_commit
 		ipl_a <= ~ipl_n; ipl_b <= ipl_a;
 		if (ipl_a == ipl_b) lvl <= ipl_b;
 		if (ipl_a == ipl_b && ipl_b == 3'd7 && lvl != 3'd7) nmi <= 1'b1;
-		else if (take_irq) nmi <= 1'b0;
-		if (rst) begin ipl_a <= '0; ipl_b <= '0; lvl <= '0; nmi <= 1'b0; end
+		else if (take_irq || (ipl_a == ipl_b && ipl_b != 3'd7)) nmi <= 1'b0;
+		if (rst) begin ipl_a <= '1; ipl_b <= '1; lvl <= '1; nmi <= 1'b0; end
 	end
 
 	//----------------------------------------------------------------------
@@ -270,8 +272,8 @@ module ap68080_commit
 					else if (irq) begin
 						rtn   <= R_EXC; sr_we <= 1'b1; tb <= '0;
 						x_rt  <= sr[12] ? UA_EXC_IRQM : UA_EXC_IRQ;
-						sr_d  <= {4'b0010, sr[11], nmi ? 3'd7 : lvl};
-						f_vec <= {5'b00011, nmi ? 3'd7 : lvl}; f_fmt <= 4'd0;
+						sr_d  <= {4'b0010, sr[11], lvl};
+						f_vec <= {5'b00011, lvl}; f_fmt <= 4'd0;
 					end
 					else if (x_stop) sx <= S_PICK;
 					else begin rtn <= R_RESUME; x_rt <= UA_EXC_RESUME; tb <= '0; end

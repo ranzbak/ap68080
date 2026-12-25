@@ -267,6 +267,10 @@ The order (UM table 8-4): the instruction's own exception, RESET, trace, interru
 same choice is made again before the handler's first instruction: an interrupt that waits comes there, as the UM (8.3) says, and a
 trace of the instruction that trapped (T1; CHK, TRAPV, TRAPcc, divide by zero, TRAP, format error).
 
+**A request must stay until it is taken** (UM 8.2.9), at every level. One that goes away before the choice (`S_PICK`) is
+forgotten, also the edge of level 7, and the program goes on; one that goes away after it is taken with the level it had. Level 7 that
+has been on the pins since the reset is no edge: Minimig's IPL register reads 7 for some clocks after a reset (`t_nmi_gone`).
+
 **SR and stores.** A write of SR (MOVE, ANDI, ORI, EORI to SR, RTE, STOP) waits until the stores in front of it have been
 answered on the bus, then five clocks more until the level on the pins has met the new mask. So a handler may clear its
 request with its last store and return at once; without this the interrupt was taken twice (`t_irq_fuzz`). NOP waits for the answer too.
