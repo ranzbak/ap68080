@@ -36,14 +36,14 @@ module tb_useq;
 		'{"EXTUW.L", 48'h4dc3_0000_0000, 8'd0, 8'd0, 8'd4, 8'd4},
 		'{"MACL", 48'h4c03_1020_0000, 8'd0, 8'd0, 8'd0, 8'd0},
 		'{"MACL", 48'h4c03_1021_0000, 8'd0, 8'd0, 8'd0, 8'd0},
-		'{"MACL", 48'h4c03_2420_0000, 8'd0, 8'd0, 8'd0, 8'd0},
+		'{"MASAC, one accumulator", 48'h4c03_2420_0000, 8'd4, 8'd4, 8'd0, 8'd0},
 		'{"MACL", 48'h4c03_3c20_0000, 8'd0, 8'd0, 8'd0, 8'd0},
 		'{"MACL", 48'h4c03_1024_0000, 8'd0, 8'd0, 8'd0, 8'd0},
 		'{"MACL", 48'h4c03_242d_0000, 8'd0, 8'd0, 8'd0, 8'd0},
 		'{"MOVEC ACC0,D0", 48'h4e7a_081c_0000, 8'd0, 8'd0, 8'd4, 8'd8},
 		'{"MOVEC ACC1,A3", 48'h4e7a_b81d_0000, 8'd0, 8'd0, 8'd4, 8'd8},
-		'{"MOVEC D0,ACC0", 48'h4e7b_081c_0000, 8'd4, 8'd8, 8'd4, 8'd8},
-		'{"MOVEC D0,ACC1", 48'h4e7b_081d_0000, 8'd4, 8'd8, 8'd4, 8'd8},
+		'{"MOVEC D0,ACC0", 48'h4e7b_081c_0000, 8'd0, 8'd8, 8'd4, 8'd8},
+		'{"MOVEC D0,ACC1", 48'h4e7b_081d_0000, 8'd0, 8'd8, 8'd4, 8'd8},
 		'{"MOVEC SFC,D1", 48'h4e7a_1000_0000, 8'd0, 8'd0, 8'd0, 8'd8},
 		'{"MOVEC D1,SFC", 48'h4e7b_1000_0000, 8'd0, 8'd8, 8'd0, 8'd8},
 		'{"MOVEC DFC,D1", 48'h4e7a_1001_0000, 8'd0, 8'd0, 8'd0, 8'd8},
@@ -523,6 +523,11 @@ module tb_useq;
 	string enames [9] = '{"-", "load", "store", "op", "branch", "serialise", "register", "end", "exception"};
 	always_ff @(posedge clk) if (adv) iw[made % 1024] <= cw;
 	always_ff @(posedge clk) if (adv) made <= made + 1;
+	// differs: the AP68040 has no MOVEC Rn,ACC and adds once in a MASAC with one accumulator
+	function automatic logic differs(input iw_t w);
+		differs = X080 && ((w[0] == 16'h4E7B && w[1][11:1] == 11'h40E) ||
+		                   (w[0][15:6] == 10'b0100_1100_00 && {w[1][11:10], w[1][5]} == 3'b011 && w[1][4] == w[1][0]));
+	endfunction
 	task automatic check();
 		while (nend[0] > 0 && nend[1] > 0) begin
 			ev_t a, b;
@@ -533,6 +538,7 @@ module tb_useq;
 			do begin b = q[1].pop_front(); lb.push_back(b); end while (b.k != E_END && b.k != E_EXC);
 			if (la.size() != lb.size()) ne = 1'b1;
 			else for (int i = 0; i < la.size(); i++) if (la[i] !== lb[i]) ne = 1'b1;
+			if (total > 23 && differs(iw[(total - 24) % 1024])) ne = 1'b0;
 			if (a.k == E_EXC) nexc++;
 			nend[0]--; nend[1]--;
 			total++;

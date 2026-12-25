@@ -18,7 +18,7 @@ module ap68080_issue
 	import ap68040_pkg::*, ap68040_upkg::*;
 	import ap68080_pkg::drec_t, ap68080_pkg::unit_t, ap68080_pkg::N_WAIT;
 	import ap68080_pkg::U_NONE, ap68080_pkg::U_SH, ap68080_pkg::U_MD, ap68080_pkg::U_FP, ap68080_pkg::U_AM, ap68080_pkg::U_CT;
-	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX, ap68080_pkg::N_AM, ap68080_pkg::N_MUL;
+	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX, ap68080_pkg::N_AM, ap68080_pkg::N_MUL, ap68080_pkg::N_ACC, ap68080_pkg::X080;
 	import ap68080_pkg::U_BF, ap68080_pkg::U_CM, ap68080_pkg::RT_NONE, ap68080_pkg::RT_HEAD, ap68080_pkg::RT_TAIL, ap68080_pkg::RT_CAS2;
 (
 	input  wire logic       clk, rst, flush,
@@ -315,6 +315,8 @@ module ap68080_issue
 	logic m_v;
 	always_comb begin
 		logic [2:0] crl;
+		logic       acc;
+		acc = X080 && h.opw[15:1] == 15'b0100_1110_0111_101 && h.ext1[11] && h.ext1[3:1] == 3'b110;      // MOVEC, ACC0 or ACC1
 		mn = '0;
 		mn.pc = h.pc; mn.npc = h.npc; mn.ilen = h.ilen; mn.exc = h.exc; mn.uw = uw;
 		mn.op = uw.op_inst ? h.eop : uw.op;
@@ -388,13 +390,13 @@ module ap68080_issue
 			OP_ASL, OP_ASR, OP_LSL, OP_LSR, OP_ROL, OP_ROR, OP_ABCD, OP_SBCD, OP_NBCD, OP_PACK, OP_UNPK:
 				begin mn.un = U_SH; mn.n = N_SH; end
 			OP_ROXL, OP_ROXR: begin mn.un = U_SH; mn.n = N_ROX; end
-			OP_MUL: begin mn.un = U_MD; mn.n = N_MUL; mn.miss = mn.cnd[2]; end
+			OP_MUL: begin mn.un = U_MD; mn.n = N_MUL; end
 			OP_DIV: begin mn.un = U_MD; mn.n = N_WAIT; end
 			OP_FPU: begin mn.un = U_FP; mn.n = N_WAIT; end
 			OP_AM:  begin mn.un = U_AM; mn.n = N_AM; end
-			OP_SPR, OP_RTEF: begin mn.un = U_CT; mn.n = 3'd2; end
+			OP_SPR, OP_RTEF: begin mn.un = U_CT; mn.n = acc ? N_ACC : 3'd2; end
 			OP_SRLOG, OP_RTE, OP_MDRES: begin mn.un = U_CT; mn.n = N_WAIT; end      // (MDRES may leave its register alone)
-			OP_SPW, OP_LATCH, OP_MDHI: mn.un = U_CT;
+			OP_SPW, OP_LATCH, OP_MDHI: begin mn.un = U_CT; if (acc) mn.n = N_ACC; end
 			OP_MISC: begin mn.un = U_CT; mn.n = N_WAIT; mn.miss = mn.cnd > 4'd3; end
 			OP_BFSET: begin mn.un = U_BF; mn.n = 3'd2; end
 			OP_BF:  begin mn.un = U_BF; mn.n = mn.cnd[2:0] == 3'd7 ? 3'd5 : 3'd4; end

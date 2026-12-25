@@ -138,6 +138,7 @@ package ap68080_pkg;
 	// A uop whose result comes `late`, after its commit: it leaves EX at once and RR lets the next one follow.  n is then the
 	// clocks from EX to the clock in which the result stands in the register and is written: 2 to 4
 	localparam logic [2:0] N_SH = 3'd2, N_ROX = 3'd3, N_AM = 3'd4, N_MUL = 3'd4;
+	localparam logic [2:0] N_ACC = 3'd5;          // MOVEC from or to an accumulator: the MACL right before it has finished
 	typedef struct packed {        // a register of the wide file (AMMX)
 		logic        v;
 		logic  [4:0] r;

@@ -214,7 +214,9 @@ def d_int(p, num):
     C = [0, 1, 0xFFFFFFFF, 0x80000000, 0x7FFFFFFF, 0x5A82799A, 0xC0000001, 0x00FF00FF]
     for i, x in enumerate(C):
         for j, y in enumerate(C):
-            m([0, 1, 3][(i + j) % 3], x, y, i & 1, j >> 1 & 1, [0, 1, 3][(i + 2 * j) % 3 if i != 3 else 0])
+            t = [0, 1, 3][(i + j) % 3]
+            if t == 1 and i & 1 == j >> 1 & 1: t = 0      # (MASAC with one accumulator: doc/ISA.md 8.2)
+            m(t, x, y, i & 1, j >> 1 & 1, [0, 1, 3][(i + 2 * j) % 3 if i != 3 else 0])
         ma(0); ma(1)
     for k in range(5): m(0, 0x80000000, 0x80000000, 0, 0)     # into the upper 8 bits and back
     for k in range(4): m(3, 0x80000000, 0x80000000, 0, 0)
@@ -232,11 +234,11 @@ def d_int(p, num):
     p('\tmove\tccr,d4\n\tmove.w\t#%d,d7\n\tcmp.w\t#$1B,d4\n\tbne\tfail' % num()); ma(0); ma(1)
     # MULS.L (bit 5 clear) is what it was
     p('\tmove.l\t#-3,d1\n\tmoveq\t#7,d2\n\tmuls.l\td1,d2\n\tmove.w\t#%d,d7\n\tcmp.l\t#-21,d2\n\tbne\tfail' % num()); ma(0)
-    # user mode: MOVEC from ACC0 is allowed, from VBR it is not
+    # user mode: MOVEC from ACC0 is allowed, to VBR it is not
     p('\tmove.l\t#privv,($20).w\n\tmove.l\t#ill,($10).w\n\tlea\t(STK-512).l,a0\n\tmove.l\ta0,usp\n\tcpusha\tdc')
     p('\tmove.w\t#%d,d7\n\tclr.l\t(lfn).l\n\tmove.l\t#privi,(lfpc).l\n\tmove.l\t#privn,(lfnx).l\n\tandi.w\t#$DFFF,sr' % num())
     m(0, 0x7FFFFFFF, 0x7FFFFFFF, 0, 0); ma(0)
-    p('privi:\tmovec\tvbr,d0\nprivn:\tcmp.l\t#1,(lfn).l\n\tbne\tfail')      # (the handler goes on in supervisor mode)
+    p('privi:\tmovec\td0,vbr\nprivn:\tcmp.l\t#1,(lfn).l\n\tbne\tfail')      # (the handler goes on in supervisor mode)
     # user mode: SR can be read, ORI #$800 and ANDI #$F7FF write its bit 11 (the Apollo bit) and nothing else; any other is a violation
     for i, (w, on, v) in enumerate([('ori.w\t#$0801,sr', 1, 0x0800), ('eori.w\t#$0800,sr', 1, 0x0800), ('andi.w\t#$F7FE,sr', 0, 0), ('ori.w\t#$2800,sr', 0, 0)]):
         p('\tclr.l\t(lfn).l\n\tmove.l\t#sv%d,(lfpc).l\n\tmove.l\t#sv%dn,(lfnx).l\n\tandi.w\t#$DFFF,sr\n\tmove\t#$15,ccr' % (i, i))
@@ -246,7 +248,7 @@ def d_int(p, num):
         p('\tand.w\t#$F81F,d6\n\tcmp.w\t#$%04X,d6\n\tbne\tfail\n\tcmp.l\t#1,(lfn).l\n\tbne\tfail' % (0x2015 | v))
     # what is no MACL: illegal, at its address, nothing changed
     m(0, 0x7FFFFFFF, 0x7FFFFFFF, 0, 0)
-    for i, w in enumerate([0x2820, 0x2060, 0x2120, 0x2028, 0x2022, 0xA020]):
+    for i, w in enumerate([0x2820, 0x2420, 0x2431, 0x2028, 0x2022, 0xA020]):
         p('\tmove.w\t#%d,d7\n\tclr.l\t(lfn).l\n\tmove.l\t#i%d,(lfpc).l\n\tmove.l\t#i%dn,(lfnx).l' % (num(), i, i))
         p('i%d:' % i + dcw((0x4C01, w)) + '\ni%dn:\tcmp.l\t#1,(lfn).l\n\tbne\tfail' % i)
     ma(0)

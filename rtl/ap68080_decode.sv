@@ -167,7 +167,8 @@ module ap68080_decode
 		movec_ok = (r[11:3] == 9'h000) || (r[11:3] == 9'h100 && r[2:0] != 3'd2);
 	endfunction
 	function automatic logic mac_ok(input logic [15:0] x);
-		mac_ok = !x[15] && (x[11:10] != 2'd2) && (x[9:6] == 4'd0) && (x[3:2] != 2'd2) && !x[1];
+		mac_ok = !x[15] && (x[11:10] != 2'd2) && (x[9:6] == 4'd0) && (x[3:2] != 2'd2) && !x[1] &&
+		         !(x[11:10] == 2'd1 && x[4] == x[0]);     // (doc/ISA.md 8.2)
 	endfunction
 	function automatic logic fp_ld(input logic [15:0] x);
 		fp_ld = (x[15:13] == 3'b010) && (x[12:10] != 3'd7) && (opmode_class(x[6:0]) == 2'd0);
@@ -433,7 +434,7 @@ module ap68080_decode
 		sn.m16u  = m16u;
 		// exceptions (doc/ISA.md 4.2).  A change of smode refetches what comes after it: it may be looked at here
 		mull = op[15:6] == 10'b0100_1100_00;
-		mvr  = op == 16'h4E7A; mvx = movec_ok(w1[11:0]) || (X080 && mvr && w1[11:1] == 11'h40E);   // MOVEC Rc,Rn: ACC0, ACC1 too
+		mvr  = op == 16'h4E7A; mvx = movec_ok(w1[11:0]) || (X080 && w1[11:1] == 11'h40E);   // 68080: ACC0, ACC1 too
 		// 68080: MOVE from SR, ORI #$800,SR, ANDI #$F7FF,SR and MOVEC Rc,Rn are not privileged
 		user = X080 && (op[15:6] == 10'b0100_0000_11 || (op == 16'h007C && w1 == 16'h0800) || (op == 16'h027C && w1 == 16'hF7FF) || (mvr && mvx));
 		if (!r_pd.legal) sn.exc = (op[15:12] == 4'hA) ? 8'd10 : (op[15:12] == 4'hF) ? 8'd11 : 8'd4;
