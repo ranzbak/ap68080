@@ -44,3 +44,10 @@ none expected
 ## Result
 
 (test command, result, commit hash)
+
+## Notes from other tasks
+
+From T018:
+- `FINT_HW` = 1 changes nothing in the core yet: FINT and FINTRZ trap. The lock step gives the model the parameter as it is, so a program that uses them must run
+  with `+define+FINT_HW=0` (`t_fpu`: also `X080=0`, for the double in Dn). The model has both already (`fint_hw`, `dq` in `ref_fpu.cpp`).
+- To build: opmodes 01 and 03 in `op_in_hw` (it stands twice: `ap68080_fpu.sv` and `ap68040_fpif.sv`) and the operation itself in the FPU's state machine.
