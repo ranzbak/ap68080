@@ -268,7 +268,7 @@ module ap68080_dcache
 		for (int i = 0; i < SB_N; i++) begin
 			one[i] = sa[i];
 			for (int j = 1; j < SB_N; j++)    // i + j entered later than i: it lies between i and the next free one
-				if (sa[SW'(i+j)] && SW'(SW'(i) - sw2) < SW'(SW'(i+j) - sw2)) one[i] = 1'b0;
+				if (sa[(i+j) % SB_N] && SW'(SW'(i) - sw2) < SW'(SW'(i+j) - sw2)) one[i] = 1'b0;
 			if (pa != '0) one[i] = 1'b0;
 		end
 		fw_sb = pf[2] || |one;

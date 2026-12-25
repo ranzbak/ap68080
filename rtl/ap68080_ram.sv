@@ -32,7 +32,7 @@ module ap68080_bram #(
 	output logic      [DW-1:0] q
 );
 	localparam int PW = DW / NP;
-	(* ramstyle = "no_rw_check", ram_style = "block" *) logic [DW-1:0] mem [1 << AW];
+	(* ram_style = "block" *) logic [DW-1:0] mem [1 << AW];
 	logic [DW-1:0] q1;
 	initial for (int i = 0; i < (1 << AW); i++) mem[i] = '0;
 	always_ff @(posedge clk) begin
@@ -57,7 +57,7 @@ module ap68080_tdp #(parameter int AW = 9, parameter int DW = 16) (
 	input  wire logic [DW-1:0] d,
 	output logic      [DW-1:0] qa
 );
-	(* ramstyle = "no_rw_check", ram_style = "block" *) logic [DW-1:0] mem [1 << AW];
+	(* ram_style = "block" *) logic [DW-1:0] mem [1 << AW];
 	initial for (int i = 0; i < (1 << AW); i++) mem[i] = '0;
 	always_ff @(posedge clk) begin
 		if (we) mem[a] <= d;
