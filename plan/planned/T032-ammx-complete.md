@@ -72,13 +72,25 @@ merges and writes all eight bytes. Rows still to build: PMULA, BFLYB, MINTERM, L
 - 2026-12-25: `sw/ammxtest`: eight new files, the trap lists reduced to what still traps; `t_ammxi` passes. The model runs `t_ammx` to its end.
 - 2026-12-25: planted faults on the VM; main (T030 done) merged; the acceptance set.
 
-- 2026-12-25: main again (T020). `tb_backend` had failed in between, also without this task (T030, fixed with T020).
+- 2026-12-25: `t_x080_ammx` took longer than the limit with the slowest memory: three programs. main again (T020). `tb_backend` had failed in between, also without this task (T030, fixed with T020).
 
 ## Result
 
 (2026-12-25, in simulation, with T020 and T030 merged; the clock and the LUTs are not measured: `syn/gate_t032.sh`)
 
-RESULTTABLE
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh 't_ammx*' 't_x080_ammx*'`, four port modes | **FAILURES**: `t_ammx`, `t_ammx2`, `t_ammxirq` fail in all four at 483, 422, 301, their first bus error (T023). `t_ammxi` (75 files, 4,860 cases), `t_ammx_ops`, `t_ammx_rand`, `t_x080_ammx`, `2`, `3`, `_trap` (606 and 253 tests) pass |
+| `tb/run_lock.sh t_ammx_rand +seeds=50 +wait=rand` | LOCK PASS 50 seeds, 788,050 instructions |
+| `gen_ammx.py rand` 2 to 301, `+wait=rand`, lock step | 300 LOCK PASS, 4,720,443 instructions |
+| `gen_x080_rnd.py` 1001 to 1060, 5,000 instructions, half with `+irq=rand` | 60 LOCK PASS, 1,128,681 instructions |
+| Lock step of `int_all`, `sup`, `fpu`, `ammx`, `+wait=0` and `rand`, `+cap=3` | 183 of 185 LOCK PASS, 18,056,783 instructions; `t_fpu` fails twice as before (T018, T030) |
+| `t_ammxi` with MOVE16 (AMMX) replaced by `$F620` | in step to the end, 2,308,082 instructions (it fails its own check 5604, which is about the word replaced) |
+| `tb/lint.sh`; `tb/build_decode.sh`; `ref/test_x080` | LINT PASS; DECODE PASS, 65,536; PASS, 1,532 tests |
+| `tb/run_unit.sh` ammx, backend, useq, slow, alu; useq with `X080=0` | PASS |
+| `X080=0`: `t_x080_off`, four port modes, and in lock step | ALL PASSED; LOCK PASS |
+| `ref/run_ref.sh all` | REF FAIL for `t_overlap` only (measures clocks, T030's note); `t_ammx` runs to its end now |
+| `gen_ammx.py enc` against vasm | 1,434 forms, 120 differ: PCMPGE, PCMPGT only, which vasm 1.8i on this PC has at other codes. It has no names for LSLQ, LSRQ, MINTERM, STOREM3: not compared |
 
 **All rows of ISA.md 3.2 marked "build" are in the core** (now "have"), with every operand form: registers, memory with all modes, `#imm.Q`, `#imm.W`, B registers
 as base. PMULA, BFLYB, LSLQ, LSRQ: as fast as PMUL, BFLYW, the logic operations. MINTERM: two uops. LOADI, STOREI wait until the register's number is there.
