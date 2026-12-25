@@ -17,3 +17,7 @@ audit_fpu_ea
 t_fpu_dep
 t_fpu_wp
 t_fpu_null
+t_fint
+t_fmoverz
+t_fmove_dn
+t_fdbcc_l

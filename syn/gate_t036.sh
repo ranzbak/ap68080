@@ -1,10 +1,9 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# Task T036 on the VM: the core with FPU operations that run beside other instructions.  Needs 7 cores and 32 GB, about an hour.
+# Task T036 on the VM: the core with FINT, FMOVERZ, FMOVE.D with a data register and FDBcc.L.  Needs 7 cores and 32 GB, about an hour.
 #   skel_137            the core alone at 7.315 ns
 #   full_128            the core in a device filled like the final image (13 filler blocks, as in T012), at 7.815 ns
-# Compared with T018 (the tight fits only: they measure the reach): WNS not more than 0.2 ns lower.  Since then, merged in here:
-# T030 +0.089 / +0.140, T020 +0.292 / +0.435, T032 +0.053 / +0.231, T021 +0.196 / +0.052.  Exit 1 if a fit or a check fails.
+# Compared with T029 (the tight fits only: they measure the reach): WNS not more than 0.2 ns lower.  Exit 1 if a fit or a check fails.
 cd "$(dirname "$0")/.." || exit 1
 export TMO=${TMO:-10800}
 THREADS=3 syn/ooc.sh skel_137 ap68080 7.315 PIPES=1 &
@@ -17,12 +16,12 @@ wns() { sed -n 's/.*WNS \(-\{0,1\}[0-9.]*\).*/\1/p' "build/syn/$1/result.txt" 2>
 n=$(grep -cE '^\| +g_f\[[0-9]+\]\.f ' build/syn/full_128/hier.rpt); l=$(num full_128 LUT)
 echo "full_128: $n filler blocks in hier.rpt, ${l:-no} LUTs"
 [ "$n" = 13 ] && [ "${l:-0}" -ge 38000 ] || { echo "NOT FULL"; rc=1; }
-for t in skel_137:0.051 full_128:0.136; do
+for t in skel_137:0.160 full_128:0.085; do
 	w=$(wns ${t%:*})
-	awk -v w="$w" -v o="${t#*:}" -v t="${t%:*}" 'BEGIN {ok = w != "" && w >= o - 0.2; printf "%s: WNS %s, T018 %s: %s\n", t, w == "" ? "none" : w, o, ok ? "OK" : "WORSE"; exit !ok}' || rc=1
+	awk -v w="$w" -v o="${t#*:}" -v t="${t%:*}" 'BEGIN {ok = w != "" && w >= o - 0.2; printf "%s: WNS %s, T029 %s: %s\n", t, w == "" ? "none" : w, o, ok ? "OK" : "WORSE"; exit !ok}' || rc=1
 done
 syn/check_log.sh build/syn/skel_137/vivado.log || rc=1
-echo "== the core's modules (changed in T036: g_fpu.fpif, agen, units, issue)"
+echo "== the core's modules (changed in T036: g_fpu, issue, decode, units)"
 sed -n '/^| *Instance/,$p' build/syn/skel_137/hier.rpt | cut -c1-170
 for t in skel_137 full_128; do
 	echo "== $t: $(cat build/syn/$t/result.txt 2>/dev/null || echo FAILED)"
@@ -30,7 +29,7 @@ for t in skel_137 full_128; do
 	echo "-- the ten worst end points: slack, levels, routing / delay, from, to"
 	head -10 build/syn/$t/paths.txt
 	echo "-- paths that T036 made longer or added: worst slack, levels, routing / delay, from, to"
-	for e in 'fp_jam\|fpif/jam' 'agen/f[vdlc]_\|agen/frq' 'fr_ns' 'frej\|wb/kill' 'dcache/cw' 'f_[ab]ok\|f_srcr\|f_dstr\|qs_q' 'fpif/queue\|f_din' 'issue/.*fp\]' 'g_fpu'; do
+	for e in 'p[123]_fi\|p3_lo\|p3_fn' 'p[45]_mask\|p[45]_ix\|p5_rm' 'p4_nm' 'p6_m' 'r_rz\|r_us' 'chk_\|/cq' 'fp_tk' 'f_din' 'issue/.*fp\]' 'g_fpu'; do
 		echo "$e: $(grep -- "$e" build/syn/$t/paths.txt | sort -g | head -1)"
 	done
 	echo "-- 400 end points by register: how many, worst slack, from, to"
