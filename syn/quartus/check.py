@@ -35,8 +35,8 @@ def main(d):
     bad = []
     if "Analysis & Synthesis was successful. 0 errors" not in out:
         bad.append("quartus_map did not succeed")
-    for text in (r"inferring latch.*", r"[Ff]ound combinational loop.*"):
-        bad += [m[:160] for m in re.findall(text, out)]
+    for f in sorted(d.glob("quartus_*.out")):
+        bad += [m[:160] for m in re.findall(r"(?i)inferr(?:ing|ed) latch.*|found combinational loop.*", f.read_text(errors="replace"))]
 
     # full path -> entity, ALUTs, registers, block RAM bits, DSP blocks
     ent = {}

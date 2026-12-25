@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 # The core for an Intel Cyclone V with Quartus Prime Lite 20.1 (T051): syn/quartus/run.sh [map|fit]
-#   map   analysis and synthesis (4 minutes, 2.3 GB)
-#   fit   ... then place, route and timing, the ports as virtual pins
+#   map   analysis and synthesis (3 to 5 minutes, 2.5 GB)
+#   fit   ... then place, route and timing, the ports as virtual pins (13 minutes)
 # Everything goes to build/quartus/.  Prints a table of the modules and one of the memories (check.py); exit 1 on an error or
 # on a memory that became flip-flops.  One processor, no network, nothing written outside of build/.
 #   QUARTUS=<folder with quartus_map>  DEVICE=<part> (the one of the Vampire V4)  TOP=<module> SRC=<file> (another design, for tests)
