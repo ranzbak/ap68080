@@ -16,8 +16,7 @@
 // known in time.  Return stack: one that follows the fetch and one that follows the resolved branches (res); a
 // redirect from EX copies pointer, top and history from the second.
 //
-// A miss holds its block in the F3 registers until it is in, reads it again, and fetch goes on behind it.  The blocks of the line
-// that are here already serve while the rest follows (fh).
+// A miss holds its block in the F3 registers until the line is in, reads it again, and fetch goes on behind it.
 // An address that may not be cached is filled as 16 bytes.  The last such block of each way serves until a redirect that no branch
 // asks for (kv, ka), so a short loop runs without the bus.  A block outside of all memory (miss_dev) may be a device whose registers
 // change when they are read: it is used once, and asked for only when the program is sure to get there: every instruction in front of
@@ -325,9 +324,6 @@ tag_t [3:0]      tag_q;
 logic [3:0]      hw;
 logic [3:0]      kv, kh;                          // the block in this way that may not be cached is good; ... is the one in F2
 logic [31:4]     ka [4];                          // its address
-logic [3:0]      fg;                              // the fill's blocks that are in the RAM; fg_p: one more
-logic            fl_lost;                         // the fill ends and its line is not kept, but blocks of it may be on their way
-logic            fg_p, fh;                        // the block in F1 is one of them
 logic            fl_dev;                          // the fill reads a device
 logic            kr;                              // the fill that begins replaces such a block
 always_comb begin
@@ -336,11 +332,6 @@ always_comb begin
 	for (int i = 0; i < 4; i++) hw[i] = tag_q[i].v && tag_q[i].t == cmp;
 end
 tag_t tag_wd;
-always_comb begin
-	logic [31:4] pc;
-	pc = rp1 ? f3_pc[31:4] : f1_pc[31:4];
-	fh = busy && !fl_kill && !fl_dev && fl_a[31:6] == pc[31:6] && fg[pc[5:4]];
-end
 assign tag_wd = '{z: '0, v: tag_wv, t: tag_wt};
 assign tag_ln = {tag_wt, tag_wa};
 ap68080_bram #(.AW(IW), .DW(4 * 27), .NP(4), .OREG(0)) u_tag (.clk, .we(tag_we), .wa(tag_wa), .wd({4{tag_wd}}),
@@ -388,7 +379,7 @@ always_comb begin
 	st_hit = ((busy || busy_q || force_x) && fl_a[31:6] == st_a) || gn_all || gn_q == gn_ep;
 	for (int i = 0; i < 4; i++) st_hit |= (st_q[i].v && st_q[i].t == st_a[31 -: TW]) || (kv[i] && ka[i][31:6] == st_a);
 	kr     = fl_inv && kv[fl_way];
-	gn_we  = (inv_c2 && |hw_r) || (fl_inv && f3_vv) || kr || (rp2 && force_x) || fl_lost;
+	gn_we  = (inv_c2 && |hw_r) || (fl_inv && f3_vv) || kr || (rp2 && force_x);
 	gn_a   = inv_c2 ? inv_a[11:6] : kr ? ka[fl_way][11:6] : fl_a[11:6];   // (a fill takes a line of its own set: IC_KB 16 or more)
 	gn_clr = ex_v || (&qc && !d1_unk && !gn_dn);  // (once in a wait: it must not run through all numbers)
 	gn_epn = gn_ep + 8'(gn_clr);
@@ -407,14 +398,14 @@ always_ff @(posedge clk) begin
 	if ((f2_v && !miss) || rp2) f3_vv <= tag_q[fl_rr].v;
 	gn_ep  <= gn_epn;
 	gn_dn  <= &qc && (gn_dn || !d1_unk);
-	gn_all <= (gn_all && !gn_clr) || (inv_c2 && ((rp2 && force_x) || fl_lost)) || (kr && f3_vv);
+	gn_all <= (gn_all && !gn_clr) || (inv_c2 && rp2 && force_x) || (kr && f3_vv);
 	if (sweep) gn_all <= 1'b1;
 	if (!rst_n) begin gn_all <= 1'b0; gn_ep <= '0; end
 end
 always_ff @(posedge clk) begin
 	cmp   <= rp1 ? f3_pc[31 -: TW] : inv_go ? inv_a[31 -: TW] : f1_pc[31 -: TW];
 	for (int i = 0; i < 4; i++)
-		kh[i] <= (rp1 && force_x) || fh ? fl_way == 2'(i) : kv[i] && ka[i] == (rp1 ? f3_pc[31:4] : f1_pc[31:4]);
+		kh[i] <= rp1 && force_x ? fl_way == 2'(i) : kv[i] && ka[i] == (rp1 ? f3_pc[31:4] : f1_pc[31:4]);
 	f2_fb <= busy;
 	if (f2_v || rp2) begin
 		f3_hit <= |hw || |kh;
@@ -445,16 +436,14 @@ logic        sure, x_hold;                        // nothing older is left; the 
 logic        fl_own, fl_inv, fl_val, fl_past;     // (fl_kill: drop the line); it is the held block's; tag writes that wait
 logic        fl_keep, fl_drain, fl_end;
 logic [1:0]  fl_rr;
-logic        inv_same, x_go;
+logic        inv_same;
 logic        fe_b, fe_1, none;                    // the fill for the held block had such an error; the program is sure to get
                                                   // there, or was not when it asked before; nothing issued since ex_v
-logic        fl_bad;                              // the fill has had an error: what comes behind it is not used before the end
+logic        fl_bad;                              // the fill has had an error
 logic [3:0]  hw_r;
 assign x_wait   = xs != X_IDLE;
 assign miss_addr = f3_pc[31:16];
 assign x_hold   = (miss_dev || fe_1) && !sure;
-assign fl_lost  = (fl_val && !inv_c2 && !sweep && (fl_kill || inv_same)) || (fl_end && !fl_keep);
-assign x_go     = xs == X_WAIT && (!busy || fg_p) && !sweep && !fe_v;       // (it may be another block of the line, then it waits on)
 assign inv_same = (inv_pend || inv_c1 || inv_c2) && inv_a == fl_a[31:6];
 always_comb begin
 	tag_wa = sweep ? sw[IW-1:0] : inv_c2 ? inv_a[6 +: IW] : fl_a[6 +: IW];
@@ -468,9 +457,9 @@ always_ff @(posedge clk) begin
 	if (miss) xs <= (busy || f3_fb) ? X_WAIT : X_START;
 	else if (xs == X_START && !busy && !sl_act && !sweep && !x_hold) begin
 		xs <= X_WAIT; busy <= 1'b1; fl_a <= f3_pc[31:4]; fl_way <= fl_rr; fl_rr <= fl_rr + 1'b1;
-		fl_own <= 1'b1; fl_inv <= 1'b1; fl_kill <= 1'b0; fl_dev <= miss_dev; fg <= '0; fl_bad <= 1'b0;
+		fl_own <= 1'b1; fl_inv <= 1'b1; fl_kill <= 1'b0; fl_dev <= miss_dev; fl_bad <= 1'b0;
 		if (none && !a_v && !r_v) fe_1 <= 1'b1;
-	end else if (x_go) begin
+	end else if (xs == X_WAIT && !busy && !sweep && !fe_v) begin
 		xs <= X_IDLE; rp1 <= !flush;
 	end
 	// the victim's tag goes before the first word is asked for
@@ -483,10 +472,8 @@ always_ff @(posedge clk) begin
 	if (fl_val && !inv_c2 && !sweep) begin fl_val <= 1'b0; busy <= 1'b0; force_x <= fl_own && (fl_kill || inv_same); end
 	if (fl_inv && !inv_c2) kv[fl_way] <= 1'b0;
 	if (fl_end && !fl_keep && !fl_kill && !inv_same && !fl_dev && !fl_bad) begin kv[fl_way] <= 1'b1; ka[fl_way] <= fl_a; end
-	if (rp2 && |kh) begin force_x <= 1'b0; fl_own <= 1'b0; fe_1 <= 1'b0; end
+	if (rp2) begin force_x <= 1'b0; fl_own <= 1'b0; end
 	if (fill_v && fill_bad) fl_bad <= 1'b1;
-	fg_p <= ic_we && !fl_bad;
-	if (ic_we && !fl_bad) fg[ic_wa[1:0]] <= 1'b1;
 	none <= ex_v || (none && !iv[0]);
 	if (fl_inv) fe_b <= 1'b0;
 	else if (fill_v && fill_bad && !fl_past && fl_ix[1:0] >= f3_pc[3:2] && !fe_b) begin
@@ -559,7 +546,7 @@ ap68080_pdlen u_len1 (.d(s_pd[1]), .w({s[0].d[31:16], s[1].d[15:0], s[1].d[31:16
 always_ff @(posedge clk) begin
 	run     <= rst_n && (run || ex_v);
 	redir_f <= rst_n && !ex_v && (dec_v || bad_r);
-	redir_r <= rst_n && !ex_v && (dec_v || bad_r || x_go);
+	redir_r <= rst_n && !ex_v && (dec_v || bad_r || (xs == X_WAIT && !busy && !sweep && !fe_v));
 	if (dec_v) rpc_r <= (dec_kind == BR_RET) ? ras_top : dec_target;
 	else if (bad_r) rpc_r <= bad_pc;
 	else rpc_r <= f3_pt ? f3_tgt : {f3_pc[31:4] + 28'd1, 3'd0};     // behind the held block

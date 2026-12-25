@@ -22,7 +22,7 @@ module tb_fill;
 		.snoop_stb(), .snoop_addr(), .hold(1'b0), .tea_req, .ext_rdata(32'd0), .xfer_v, .xfer_rd, .xfer_addr, .xfer_fc, .ev, .ev_rd, .ev_err, .ev_addr, .ev_data, .ev_be, .ev_fc);
 
 	//---------------------------------------------------------------- the program and its model
-	typedef struct { int k, sz, n, m, a, off; } step_t;       // kind: 0 load, 1 store, 2 add, 3 moveq, 4 add Dm,Dn, 5 MOVEM out, 6 in, 7 others
+	typedef struct { int k, sz, n, m, a, off; } step_t;       // kind: 0 load, 1 store, 2 add, 3 moveq, 4 add Dm,Dn, 5 MOVEM out, 6 in, 7 others, 8 memory changed behind the cache, 9 store as noncachable
 	step_t p [$];
 	logic [7:0]  b [1 << AW];
 	logic [31:0] d [8], a [8];
@@ -49,6 +49,7 @@ module tb_fill;
 			4: d[s.n] += d[s.m];
 			5: for (int i = 0; i < 4; i++) wr(ad + 32'(4 * i), 4, d[s.n + i]);
 			6: for (int i = 0; i < 4; i++) d[s.n + i] = rd(ad + 32'(4 * i), 4);
+			8, 9: begin wr(ad, 4, d[s.m]); d[s.n] = d[s.m]; end
 			default: ;
 		endcase
 	endtask
@@ -63,6 +64,19 @@ module tb_fill;
 			4: w16({4'hD, n, 6'b010000, m});
 			5: begin w16({13'b0100_1000_1110_1, r}); w16(16'hF << s.n); w16(16'(s.off)); end
 			6: begin w16({13'b0100_1100_1110_1, r}); w16(16'hF << s.n); w16(16'(s.off)); end
+			8: begin                                                    // load (a miss, often); CPUSHL DC,(An); store past the cache; load
+				w16({4'h2, n, 3'b000, 3'b101, r}); w16(16'(s.off));
+				w16({13'b1111_0100_0110_1, r});
+				w16({13'b0010_0011_1100_0, m}); w32(32'(AW'(a[s.a])) + 32'(s.off));
+				w16({4'h2, n, 3'b000, 3'b101, r}); w16(16'(s.off));
+			end
+			9: begin                                                    // load; DTT0: noncachable; store; DTT0 as before; load
+				w16({4'h2, n, 3'b000, 3'b101, r}); w16(16'(s.off));
+				w16(16'h2C7C); w32(32'h0100C040); w32(32'h4E7BE006);
+				w16({4'h2, r, 3'b101, 3'b000, m}); w16(16'(s.off));
+				w16(16'h2C7C); w32(seed[2] ? 32'h0100C020 : 32'h0100C000); w32(32'h4E7BE006);
+				w16({4'h2, n, 3'b000, 3'b101, r}); w16(16'(s.off));
+			end
 			default: case (s.m)
 				0: w16(16'h4E71);
 				1: w16({13'b1111_0100_0110_1, r});                  // CPUSHL DC,(An)
@@ -100,11 +114,12 @@ module tb_fill;
 			step_t s;
 			int x;
 			x = $urandom_range(99);
-			s.k = x < 40 ? 0 : x < 62 ? 1 : x < 70 ? 2 : x < 78 ? 3 : x < 86 ? 4 : x < 89 ? 5 : x < 92 ? 6 : 7;
+			s.k = x < 3 ? 8 : x < 5 ? 9 : x < 40 ? 0 : x < 62 ? 1 : x < 70 ? 2 : x < 78 ? 3 : x < 86 ? 4 : x < 89 ? 5 : x < 92 ? 6 : 7;
 			s.sz = $urandom_range(3); s.n = $urandom_range(s.k == 5 || s.k == 6 ? 3 : 6); s.m = $urandom_range(s.k == 7 ? 5 : 6);
 			if ($urandom_range(5) == 0) near = $urandom_range(5);           // (a few accesses to one line, then to another)
 			s.a = near; s.off = $urandom_range(s.k == 3 ? 255 : 63);
-			if (s.k < 3 && $urandom_range(1) == 0) s.off &= ~3;
+			if (s.k >= 8 || (s.k < 3 && $urandom_range(1) == 0)) s.off &= ~3;
+			if (s.k >= 8 && s.m == s.n) s.m = (s.n + 1) % 7;
 			p.push_back(s);
 			encode(s);
 		end

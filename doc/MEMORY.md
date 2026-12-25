@@ -75,16 +75,12 @@ There is no write buffer for a victim: its dirty blocks are on the bus before th
 A miss fetches the 64-byte line as four 16-byte bursts on today's wrapper port, the one holding the address first. In the data cache the store buffer drains first, a dirty
 victim is written, and its tag is made invalid.
 
-**The waiting instruction goes on after the first burst** (T024; `tb_fill`), in both caches; the line gets its tag after the fourth. Until then the line on its way is one more place where an access
-can hit, block by block:
+**A load goes on after the first burst** (T024; `tb_fill`); the line gets its tag after the fourth. Until then the line on its way is one more place where an access can hit, block by block (`fl_ln`,
+`got`): loads and write-through stores use the blocks that are here; an access to one that is not waits for it. A copyback store and a noncachable access wait for the end: a line with a
+bus error in it is not kept, so it must not hold the only copy of anything. One line at a time: a second miss, a victim's push, CINV and CPUSH wait for the end too.
 
-- Data (`fl_ln`, `got`): loads and write-through stores use the blocks that are here; an access to one that is not waits for it. A copyback store and a noncachable access wait for the end: a line with a
-  bus error in it is not kept, so it must not hold the only copy of anything. One line at a time: a second miss, a victim's push, CINV and CPUSH wait for the end too.
-- Instructions (`fl_a`, `fg`): fetch goes on through the blocks that are here. The words at the end of a block get their predecode bits from the next block's first two long words, so a block counts
-  only then. A line that a store or the chipset has written to meanwhile serves nobody but the block that waits (section 4).
-
-Gain (M, `tb/asm/bench_miss.s`, 13 clocks to the first beat of a burst and 2 a beat): loops that read cold lines 8 to 23 %, a copy 2 %, cold straight code 5 %;
-without wait clocks 8 to 35 %, 8 % and 8 %. Dhrystone and Whetstone do not miss. A
+Gain (M, `tb/asm/bench_miss.s`, 13 clocks to the first beat of a burst and 2 a beat): loops that read cold lines 8 to 23 %, a copy 2 %;
+without wait clocks 8 to 35 % and 8 %. Fetch waits for the whole line: going on earlier made cold straight code 5 to 8 % faster, but Kickstart's start only 0.03 %. Dhrystone and Whetstone do not miss. A
 sequential prefetcher is an ideas file (I202), not in the plan.
 
 **Code without the instruction cache** (IE off, or a region that may not be cached) comes in blocks of 16 bytes. The last one of each of the four ways serves (`kv`, `ka` in `ap68080_fetch.sv`) until a redirect

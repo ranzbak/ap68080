@@ -855,6 +855,7 @@ t141_arm:
 	lea	t141_t(pc),a0
 	move.l	a0,(fberr_fa).l
 	move.w	a0,(FBERRCTL).l
+	cinva	ic		; (T024: the block of t141_t may still be held)
 	jmp	(a0)		; flush, then a faulting demand: an indirect
 				; jump cannot be predicted, so its target is
 				; fetched only after it (and the arm before it)

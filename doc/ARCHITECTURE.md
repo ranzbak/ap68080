@@ -207,7 +207,7 @@ Flushes (all take effect on a clock edge; the redirect address is a register):
 | Taken branch predicted in F2 | F2 | the F1 fetch behind it | target |
 | Decode finds a branch the BTC did not know (BRA, BSR, JSR/JMP absolute, RTS) | D2 | F1..D1 | target, for RTS the return stack's top |
 | A predicted branch is not one, or ends inside an instruction (stale entry) | D1 | F1..D1 | the same instruction; the entry is removed |
-| Instruction cache miss | F3 | F1, F2 | when the block's 16 bytes are in, it is read again, fetch goes on behind it (MEMORY.md section 2) |
+| Instruction cache miss | F3 | F1, F2 | after the fill the block is read again, fetch goes on behind it |
 | Mispredicted direction or target | EX (registered: acts in WB) | F1..EX younger than the branch | correct address |
 | RTE, MOVE to SR, CINV, MOVEC, NOP | WB, as a jump | everything | the address popped, or next instruction |
 | Exception, access error, trace, interrupt, STOP, RESET | WB | everything; the front end then stays empty (`hold`) | nothing: the microcode of `ap68080_commit.sv`'s choice comes from D3's queue; its last uop jumps |

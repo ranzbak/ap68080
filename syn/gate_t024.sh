@@ -31,7 +31,7 @@ for t in skel_137 full_128; do
 	echo "-- the ten worst end points: slack, levels, routing / delay, from, to"
 	head -10 build/syn/$t/paths.txt
 	echo "-- paths that T024 made longer or added: worst slack, levels, routing / delay, from, to"
-	for e in 'fetch/k[vahr]_reg' 'fetch/f[gh]_\|fg_p' 'fl_bad\|fl_lost\|fl_dev' 'fetch/xs\|x_go' 'fetch/u_gn' 'u_gns' 'f3_\|tq_' 'ex_\(code\|v\)' 'force_x\|fl_own' 'dcache/\(fg\|fw\|fl2\|got\)' 'fl_ln\|ra_end' 'fl3\|miss3\|way3' 'u_\(d\)\{0,1\}tag' 'dcache/filling\|dcache/st_' 'sr_reg\|/loc\|dw_' 'c[ew]_reg' 'aerr\|nofill\|we_ld' ' [^ ]*uw_raw\| [^ ]*issue/m_reg' 'fetch/[^ ]*/a_reg\|fetch/.*fl_a'; do
+	for e in 'fetch/k[vahr]_reg' 'fl_bad\|fl_dev' 'fetch/u_gn' 'u_gns' 'f3_\|tq_' 'ex_\(code\|v\)' 'force_x\|fl_own' 'dcache/\(fg\|fw\|fl2\|got\)' 'fl_ln\|ra_end' 'fl3\|miss3\|way3' 'u_\(d\)\{0,1\}tag' 'dcache/filling\|dcache/st_' 'sr_reg\|/loc\|dw_' 'c[ew]_reg' 'aerr\|nofill\|we_ld' ' [^ ]*uw_raw\| [^ ]*issue/m_reg' 'fetch/[^ ]*/a_reg\|fetch/.*fl_a'; do
 		echo "$e: $(grep -- "$e" build/syn/$t/paths.txt | sort -g | head -1)"
 	done
 	echo "-- 400 end points by register: how many, worst slack, from, to"
