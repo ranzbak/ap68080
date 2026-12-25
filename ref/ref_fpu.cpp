@@ -424,7 +424,8 @@ void Ref::fp_command() {
 	if (!soft && !fp_hardware(opm)) fline();
 	int n = size[fmt];
 	// not a place for this operand: a data register for more than a long word, an address register, an unknown mode
-	bool bad = cls == 2 && !constant && (m == 1 || (m == 0 && n > 4) || (m == 7 && ry > 4));
+	bool dq = cfg.x080 && fmt == 5 && !m && !soft;            // 68080: a double in a data register (fmove-dn.md)
+	bool bad = cls == 2 && !constant && (m == 1 || (m == 0 && n > 4 && !dq) || (m == 7 && ry > 4));
 	if (bad && (!soft || (fmt == 3 && !m))) { fpiar = ipc; fline(); }                 // (cputest corpus, FILLG and FPACK)
 	fp_pending();
 	fp_used = true;
@@ -433,7 +434,8 @@ void Ref::fp_command() {
 	u32 addr = 0, w[3] = {};
 	if (cls == 0) { src = fp[fmt]; stag = tag_of(src); }
 	else if (!constant && !bad) {
-		if (m == 0) w[0] = r[ry];
+		if (dq) { w[0] = this->w.hi[ry]; w[1] = r[ry]; }
+		else if (m == 0) w[0] = r[ry];
 		else if (m == 7 && ry == 4) {
 			if (n < 4) w[0] = fetch();
 			else for (int i = 0; i < n / 4; i++) w[i] = fetch32();
@@ -463,7 +465,8 @@ void Ref::fp_store(u16 x) {
 	static const int size[8] = {4, 4, 12, 12, 2, 8, 1, 12};
 	int fmt = x >> 10 & 7, n = size[fmt], m = op >> 3 & 7, ry = op & 7;
 	bool pack = fmt == 3 || fmt == 7, reg = pack && !m;      // packed to a register: the data type comes first (corpus)
-	if (!reg && (m == 1 || (m == 0 && n > 4) || (m == 7 && ry > 1))) fline();
+	bool dq = cfg.x080 && fmt == 5 && !m;
+	if (!reg && (m == 1 || (m == 0 && n > 4 && !dq) || (m == 7 && ry > 1))) fline();
 	fp_pending();
 	fp_used = true;
 	FpReg v = fp[x >> 7 & 7];
@@ -488,7 +491,9 @@ void Ref::fp_store(u16 x) {
 		if (fmt == 1) w[0] = u32(sign_of(o)) << 31 | ex << 23 | (o.m >> 40 & 0x7FFFFF);
 		else { w[0] = u32(sign_of(o)) << 31 | ex << 20 | (o.m >> 43 & 0xFFFFF); w[1] = u32(o.m >> 11); }
 	} else {
-		u32 max = n == 4 ? 0x7FFFFFFF : n == 2 ? 0x7FFF : 0x7F;
+		// 68080: FMOVERZ truncates, FMOVEURZ gives an unsigned integer too (fmoverz.md)
+		bool rz = cfg.x080 && (x & 0x7D) == 1, uns = rz && (x & 2);
+		u32 max = ~0u >> (32 - 8 * n + !uns), low = uns ? 0 : max + 1;       // low: the magnitude of the smallest
 		if (is_nan(v)) {
 			exc |= OPERR;
 			w[0] = (v.m | QUIET) >> (64 - 8 * n);
@@ -501,16 +506,17 @@ void Ref::fp_store(u16 x) {
 			if (f >= 64) { ip = 0; rest = !mm ? 0 : f == 64 ? mm : 1; half = f == 64 ? (u128)TOP : 2; if (f > 64 && mm) half = 2; }
 			else if (f > 0) { ip = mm >> f; rest = mm & ((1ull << f) - 1); half = (u128)1 << (f - 1); }
 			else ip = is_zero(v) ? 0 : (u128)1 << 64;         // 2^63 and more
-			int rm = fpcr >> 4 & 3;
+			int rm = rz ? 1 : fpcr >> 4 & 3;
 			ip += rm == 0 ? rest > half || (rest == half && (ip & 1)) : rm == 1 ? 0 : rest && (rm == 2) == y.s;
-			if (is_inf(v) || ip > (u128)max + y.s) { exc |= OPERR; w[0] = y.s ? max + 1 : max; }
+			if (is_inf(v) || ip > (y.s ? low : max)) { exc |= OPERR; w[0] = y.s ? low : max; }
 			else { if (rest) exc |= INEX2; w[0] = y.s ? -u32(ip) : u32(ip); }
 		}
 		write = !fp_enabled(exc & (SNAN | OPERR));
 	}
 	fp_status(exc);
 	if (write) {
-		if (e.k == Ea::Reg) set_d(e.reg, n, w[0]);
+		if (dq) set_q(ry, u64(w[0]) << 32 | w[1]);
+		else if (e.k == Ea::Reg) set_d(e.reg, n, w[0]);
 		else if (n < 4) wr(addr, n, w[0] & ((1u << 8 * n) - 1));
 		else for (int i = 0; i < n / 4; i++) wr(addr + 4 * i, 4, w[i]);
 	}
@@ -634,11 +640,13 @@ void Ref::fp_cond_insn() {
 	fp_pending();
 	if (m == 1) {                                             // FDBcc
 		flow = true;
+		bool all = cfg.x080 && (d & 1);                       // 68080: 32 bits of Dn count (fdbcc-l.md)
+		d -= all;
 		if ((b + d) & 1) throw Trap{3, 2, ipc, (b + d) & ~1u};
 		if (fp_cond(p & 0x1F)) return;
-		u32 v = (r[ry] - 1) & 0xFFFF;
-		set_d(ry, 2, v);
-		if (v != 0xFFFF) jump(b + d, ipc);
+		u32 end = all ? ~0u : 0xFFFF, v = (r[ry] - 1) & end;
+		set_d(ry, all ? 4 : 2, v);
+		if (v != end) jump(b + d, ipc);
 	} else if (trap) {
 		if (fp_cond(p & 0x1F)) throw Trap{7, 2, pc, ipc};
 	} else {

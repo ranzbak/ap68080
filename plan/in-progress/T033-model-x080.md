@@ -41,11 +41,20 @@ From T013:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+1. `ref/test_x080.cpp` first: one step on a small memory, the whole programmer's model and the whole memory compared, so an unwanted
+   side effect (flags, another register, a byte too many) fails too. Values from the manual pages; where a page has no example,
+   an ordinary value and the edge worked out from its text. Then the lists of what must trap, with `X080` 1 and 0.
+2. `Ref::Wide` (upper halves of D0-D7, E0-E23, B0-B7, ACC0/1) in `ref/ap68080_ref.h`; one numbering for the operand code, so that
+   BANK only changes register numbers. Groups in `ref/ap68080_ref.cpp`: AMMX, BANK, B registers, `$0E00` moves, MAC, branches,
+   MOVE16, SR/MOVEC/PCR; in `ref/ref_fpu.cpp`: FMOVE.D Dn, FMOVERZ, FDBcc.L. All behind `Config::x080`.
+3. Planted faults in copies of the model: every one must be caught by the unit tests.
+4. The programs of the AP68040 on the model (`ref/run_ref.sh`), only now compared with it. Differences sorted.
+5. `tb/lockstep.cpp`: the wide registers, tried with the model against itself; proposal for the commit port.
 
 ## Progress
 
-(dated lines, only added to)
+- 2026-12-25: documents read (PRM pages, decoder sheets, the PDF of 2024, developer's notes), plan written. No file of `rtl/` opened.
+  Seen of the RTL side: the operand sets of the first rows of `tools/isa.py`, by accident; not used.
 
 ## Result
 

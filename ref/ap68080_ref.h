@@ -3,7 +3,7 @@
 // section 3).  Written from the manuals and the directed programs, not from the RTL: keep it that way.
 //
 // One step() is one of: an instruction with the exception processing it causes; the processing of a pending trace;
-// the processing of an interrupt.  The 68080 part is task T033: it hooks in where Ref::illegal() is called.
+// the processing of an interrupt.  The 68080 additions (Config::x080) are from the 68080 manual's pages, named at each group.
 #pragma once
 #include <cstdint>
 #include <vector>
@@ -26,7 +26,8 @@ struct Bus {
 struct Config {
 	int  fp_bits = 53;      // mantissa bits of the FPU: 53 (the core, decision D6) or 64 (a 68040, the imported programs)
 	bool fint_hw = true;    // FINT and FINTRZ in hardware (doc/ISA.md section 5)
-	bool x080 = false;      // 68080 instructions: PADDB on data registers for t_skel, the rest is T033
+	bool x080 = false;      // the 68080 additions (doc/ISA.md sections 3 and 6)
+	int  pcr_mode = 1;      // MOVEC PCR: 0 never, 1 once PCR_KEY was written to it, 2 always (decision D4, task T043)
 };
 
 struct FpReg {
@@ -75,6 +76,18 @@ public:
 	FpReg fp[8];
 	u32   fpcr = 0, fpsr = 0, fpiar = 0;
 	bool  stopped = false, halted = false;
+	// 68080: the upper halves of D0-D7, E0-E23, B0-B7, and ACC0/1: 8 bits of overflow, 32 bits, 8 bits below
+	struct Wide {
+		u32 hi[8] = {};
+		u64 e[24] = {};
+		u32 b[8] = {};
+		int64_t acc[2] = {};
+		bool operator==(const Wide &) const = default;
+	} w;
+	u64   q(int n) const { return n < 8 ? u64(w.hi[n]) << 32 | r[n] : w.e[n - 8]; }      // as AMMX numbers them: D0-D7, E0-E23
+	void  set_q(int n, u64 v) { if (n < 8) { w.hi[n] = v >> 32; r[n] = u32(v); } else w.e[n - 8] = v; }
+	// Proposal for T043: on a 68080 this write only switches superscalar execution on, as it is
+	static constexpr u32 PCR_KEY = 0x04400101;
 	u32   usp() const { return sr & S ? sp[0] : r[15]; }
 	u32   isp() const { return (sr & (S | M)) == S ? r[15] : sp[1]; }
 	u32   msp() const { return (sr & (S | M)) == (S | M) ? r[15] : sp[2]; }
@@ -102,6 +115,9 @@ private:
 	int    ipl = 0, irq_force = 0;
 	bool   nmi = false;
 	int    mask_before = 7; // the interrupt mask at the boundary before
+	bool   pcr_open = false, pcr_ess = true;
+	int    ba = 0, bb = 0, eb = 0;          // BANK: its AA and BB, and the one for a Dn in the next effective address
+	bool   no_ind = false;                  // <nea>: no memory indirect mode
 	struct Berr { u32 a; bool wr; };
 	std::vector<Berr> berrs;
 	bool   berr_hit(u32 a, int n, bool wr);
@@ -143,8 +159,10 @@ private:
 	void  pushl(u32 d) { r[15] -= 4; wr(r[15], 4, d); }
 	u32   popl() { u32 v = rd(r[15], 4); r[15] += 4; return v; }
 
-	// effective addresses
+	// effective addresses.  Registers: 0 to 15 D and A, then the 68080's: 16 to 39 E0-E23, 40 to 47 B0-B7
 	struct Ea { enum Kind { Reg, Mem, Imm } k; int reg; u32 a; u32 imm; };
+	u32   gr(int n) const { return n < 16 ? r[n] : n < 40 ? u32(w.e[n - 16]) : w.b[n - 40]; }
+	static int banked(int n, int bank) { return bank ? 8 + 8 * bank + n : n; }
 	Ea    ea(int size, int modes);                   // the operation word's bits 5..0; modes: which are legal
 	Ea    ea(int mode, int reg, int size, int modes);
 	u32   index(u32 base);
@@ -166,6 +184,12 @@ private:
 	u32   shift(int type, bool left, u32 v, int n, int size);
 	void  creg_write(int c, u32 v);
 	u32   creg_read(int c);
+
+	// 68080 additions
+	void  bank_prefix(), mac(), ammx(), perm();
+	bool  move080();                                 // the $0E00 group; false: it is a MOVES
+	Ea    nea(int size, int bank, bool dest, bool mem_only);
+	void  store_q(u32 a, u64 v, int mask = 0xFF);    // mask: bit 7 is the first byte
 
 	// FPU (ref_fpu.cpp)
 	struct FpOp;

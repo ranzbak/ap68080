@@ -25,7 +25,7 @@ bool internal_trap(int vec) { return (vec >= 5 && vec <= 7) || vec == 14 || (vec
 //--------------------------------------------------------------------------------------------- reset, SR, exceptions
 void Ref::set_sr(u16 v) {
 	sp[bank(sr)] = r[15];
-	sr = v & 0xF71F;
+	sr = v & (cfg.x080 ? 0xFF1F : 0xF71F);      // bit 11: the Apollo bit (apollo-bit.md)
 	r[15] = sp[bank(sr)];
 }
 
@@ -39,6 +39,8 @@ void Ref::reset() {
 	ipl = irq_force = 0;
 	nmi = false;
 	mask_before = 7;
+	pcr_open = false;
+	pcr_ess = true;
 	fp_reset();
 	u32 a = 0, b = 0;
 	halted = !brd(0, 4, 5, a) || !brd(4, 4, 5, b);
@@ -171,6 +173,9 @@ const Step &Ref::step() {
 		u16 sr0 = sr;
 		u32 r0[16];
 		std::copy_n(r, 16, r0);
+		Wide w0 = w;
+		ba = bb = eb = 0;
+		no_ind = false;
 		flow = false;
 		cm_now = cm_v;
 		cm_v = false;
@@ -189,6 +194,7 @@ const Step &Ref::step() {
 			if (new_vec != -1 && (nv == 0 || nv == 2 || nv == 3)) throw Halt{};
 			set_sr(sr0);
 			std::copy_n(r0, 16, r);
+			w = w0;
 			st.fps.clear();
 			raise(2, 7, ipc, 0, &f);
 		} catch (const Trap &t) {
@@ -345,6 +351,12 @@ void Ref::store(const Acc &x, u32 d) {
 
 // UM 4.4, 7.4.2: the read may hit the cache, a miss allocates nothing; the write invalidates a line it hits
 void Ref::move16(u32 from, u32 to) {
+	if (cfg.x080 && ((from | to) & 15)) {        // 68080: any address (move16.md); all is read before the first write
+		u32 d[4];
+		for (int i = 0; i < 4; i++) d[i] = load({from + 4 * i, 4, dfcode(), true, false, true, 1});
+		for (int i = 0; i < 4; i++) store({to + 4 * i, 4, dfcode(), false, false, true, 1}, d[i]);
+		return;
+	}
 	from &= ~15u;
 	to &= ~15u;
 	u8 b[16];
@@ -438,6 +450,7 @@ u32 Ref::index(u32 base) {
 	if ((e >> 4 & 3) == 2) base += sext(fetch(), 2);
 	else if ((e >> 4 & 3) == 3) base += fetch32();
 	int is = e & 7;
+	if (is && no_ind) illegal();
 	if (!is) return base + x;
 	u32 od = 0;
 	if ((is & 3) == 2) od = sext(fetch(), 2);
@@ -448,11 +461,11 @@ u32 Ref::index(u32 base) {
 Ref::Ea Ref::ea(int size, int modes) { return ea(op >> 3 & 7, op & 7, size, modes); }
 Ref::Ea Ref::ea(int mode, int reg, int size, int modes) {
 	int kind = mode < 7 ? mode : 7 + reg;
-	if (kind > 11 || !(modes >> kind & 1)) illegal();
+	if (kind > 11 || !(modes >> kind & 1) || (eb && kind && kind != 11)) illegal();
 	u32 &a = r[8 + reg];
 	int step = size == 1 && reg == 7 ? 2 : size;
 	switch (kind) {
-	case 0: return {Ea::Reg, reg, 0, 0};
+	case 0: return {Ea::Reg, banked(reg, eb), 0, 0};
 	case 1: return {Ea::Reg, 8 + reg, 0, 0};
 	case 2: return {Ea::Mem, 0, a, 0};
 	case 3: a += step; return {Ea::Mem, 0, a - step, 0};
@@ -467,7 +480,7 @@ Ref::Ea Ref::ea(int mode, int reg, int size, int modes) {
 	}
 }
 u32 Ref::get(const Ea &e, int n, bool lock) {
-	if (e.k == Ea::Reg) return r[e.reg] & mask(n);
+	if (e.k == Ea::Reg) return gr(e.reg) & mask(n);
 	if (e.k == Ea::Imm) return e.imm;
 	return load({e.a, n, dfcode(), true, lock, false, 0});
 }
@@ -476,7 +489,9 @@ void Ref::put(const Ea &e, int n, u32 v, bool lock) {
 	else store({e.a, n, dfcode(), false, lock, false, 0}, v & mask(n));
 }
 void Ref::set_d(int n, int size, u32 v) {
-	if (n >= 8) r[n] = sext(v, size);
+	if (n >= 40) w.b[n - 40] = v;
+	else if (n >= 16) w.e[n - 16] = (w.e[n - 16] & ~u64(mask(size))) | (v & mask(size));
+	else if (n >= 8) r[n] = sext(v, size);
 	else r[n] = (r[n] & ~mask(size)) | (v & mask(size));
 }
 
@@ -548,9 +563,9 @@ void Ref::exec() {
 	case 0x5: op5(); break;
 	case 0x6: op_bcc(); break;
 	case 0x7: {
-		if (op & 0x100) illegal();
+		if (op & 0x100) { if (!cfg.x080) illegal(); bank_prefix(); break; }
 		u32 v = sext(op, 1);
-		r[op >> 9 & 7] = v;
+		set_d(banked(op >> 9 & 7, bb), 4, v);
 		nz(v, 4);
 		break;
 	}
@@ -569,14 +584,24 @@ void Ref::op0() {
 	int kind = op >> 9 & 7;
 	if (op & 0x100) {
 		if ((op >> 3 & 7) == 1) movep();
-		else bitop(op >> 6 & 3, r[kind], false);
+		else bitop(op >> 6 & 3, gr(banked(kind, ba)), false);
 		return;
 	}
 	if (kind == 4) { u32 b = fetch(); bitop(op >> 6 & 3, b, true); return; }
+	auto legal = [&](int modes) {                    // the operation word decides before anything is read
+		int m = op >> 3 & 7, k = m < 7 ? m : 7 + (op & 7);
+		if (k > 11 || !(modes >> k & 1)) illegal();
+	};
 	if (kind == 7 && (op & 0xC0) != 0xC0) { moves(); return; }
 	if ((op & 0xC0) == 0xC0) {
 		if (kind < 3) chk2();
-		else if (kind == 3) illegal();
+		else if (kind == 3) {                        // ADDIW.L (addiw.md)
+			if (!cfg.x080) illegal();
+			legal(DATA_ALT);
+			u32 imm = sext(fetch(), 2);
+			Ea e = ea(4, DATA_ALT);
+			put(e, 4, add(get(e, 4), imm, 4, false));
+		}
 		else if ((op & 0x3F) == 0x3C && kind != 5) cas2();
 		else cas();
 		return;
@@ -585,17 +610,17 @@ void Ref::op0() {
 	bool logic = kind == 0 || kind == 1 || kind == 5;
 	if (logic && (op & 0x3F) == 0x3C) {              // to CCR, to SR
 		if (n == 4) illegal();
-		if (n == 2) { super(); flow = true; }
+		if (n == 2) {
+			// 68080: a user program may set and clear the Apollo bit, by these two words only (apollo-bit.md)
+			if (!(cfg.x080 && ((kind == 0 && ifetch(pc) == 0x0800) || (kind == 1 && ifetch(pc) == 0xF7FF)))) super();
+			flow = true;
+		}
 		u16 v = fetch() & (n == 1 ? 0xFF : 0xFFFF), s = n == 1 ? sr & 0xFF : sr;
 		v = kind == 0 ? s | v : kind == 1 ? s & v : s ^ v;
 		set_sr(n == 1 ? (sr & 0xFF00) | v : v);
 		return;
 	}
 	u32 imm = 0;
-	auto legal = [&](int modes) {                    // the operation word decides before anything is read
-		int m = op >> 3 & 7, k = m < 7 ? m : 7 + (op & 7);
-		if (k > 11 || !(modes >> k & 1)) illegal();
-	};
 	legal(kind == 6 ? DATA & ~IMM : DATA_ALT);
 	imm = n == 4 ? fetch32() : fetch() & mask(n);
 	Ea e = ea(n, DATA);
@@ -632,6 +657,7 @@ void Ref::movep() {
 }
 
 void Ref::moves() {
+	if (cfg.x080 && move080()) return;
 	int n = size_of(op), m = op >> 3 & 7, k = m < 7 ? m : 7 + (op & 7);
 	if (k > 8 || !(MEM_ALT >> k & 1)) illegal();
 	super();
@@ -700,23 +726,36 @@ void Ref::chk2() {
 void Ref::op_move() {
 	int n = op >> 12 == 1 ? 1 : op >> 12 == 3 ? 2 : 4, dm = op >> 6 & 7, dr = op >> 9 & 7;
 	int k = dm < 7 ? dm : 7 + dr;
-	if (k > 8 || (k == 1 && n == 1)) illegal();
-	Ea s = ea(n, n == 1 ? DATA : ALL);
-	u32 v = get(s, n);
-	Ea d = ea(dm, dr, n, ALT);
+	// 68080: MOVIW.L #,<ea>; MOVE.B with an address register is MOVE.L with a B register (moviw.md, movea-bn.md, move-bn.md)
+	bool iw = cfg.x080 && (op & 0xF03F) == 0x303D, to_b = cfg.x080 && n == 1 && k == 1, from_b = cfg.x080 && n == 1 && (op & 0x38) == 8;
+	if (k > 8 || (k == 1 && ((n == 1 && !to_b) || iw || from_b || bb)) || (k && bb) || (from_b && ba)) illegal();
+	int modes = n == 1 ? DATA : ALL;
+	if (iw || to_b || from_b) n = 4;
+	eb = ba;
+	u32 v = iw ? sext(fetch(), 2) : from_b ? w.b[op & 7] : get(ea(n, modes), n);
+	eb = bb;
+	Ea d = to_b ? Ea{Ea::Reg, 40 + dr, 0, 0} : ea(dm, dr, n, ALT);
 	put(d, n, v);
 	if (k != 1) nz(v, n);
 }
 
 void Ref::op4() {
-	int n = size_of(op), kind = op >> 8 & 15, reg = op & 7;
+	int n = size_of(op), kind = op >> 8 & 15, reg = op & 7, x = banked(reg, eb);      // x: the data register of the one-register forms
 	if (op & 0x100) {                                // CHK, LEA, EXTB
 		if ((op & 0x1C0) == 0x1C0) {
-			if ((op & 0xFF8) == 0x9C0) { r[reg] = sext(r[reg], 1); nz(r[reg], 4); return; }
+			if ((op & 0xFF8) == 0x9C0) { u32 v = sext(gr(x), 1); set_d(x, 4, v); nz(v, 4); return; }
+			if (cfg.x080 && ((op & 0xFF8) == 0xBC0 || (op & 0xFF8) == 0xDC0)) {      // EXTUB, EXTUW (extub-extuw.md)
+				u32 v = gr(x) & mask(op & 0x200 ? 1 : 2);
+				set_d(x, 4, v);
+				nz(v, 4);
+				return;
+			}
+			if (cfg.x080 && (op & 0x38) == 8) { r[8 + (op >> 9 & 7)] = w.b[reg]; return; }        // LEA (Bn),An (lea-bn.md)
 			u32 a = ea(4, CTRL).a;
 			r[8 + (op >> 9 & 7)] = a;
 			return;
 		}
+		if (cfg.x080 && (op & 0x1C0) == 0x140) { w.b[op >> 9 & 7] = ea(4, CTRL).a; return; }     // LEA <ea>,Bn
 		if ((op & 0x1C0) != 0x180 && (op & 0x1C0) != 0x100) illegal();
 		n = op & 0x80 ? 2 : 4;
 		Ea e = ea(n, DATA);
@@ -731,7 +770,7 @@ void Ref::op4() {
 	case 0x0: {                                      // MOVE from SR
 		int m = op >> 3 & 7, k = m < 7 ? m : 7 + reg;
 		if (k > 11 || !(DATA_ALT >> k & 1)) illegal();         // (before the privilege check: t_exceptions 127)
-		super();
+		if (!cfg.x080) super();                      // (move-sr.md)
 		Ea e = ea(2, DATA_ALT);
 		put(e, 2, sr);
 		return;
@@ -779,18 +818,27 @@ void Ref::op4() {
 			put(e, 1, bcd_sub(0, get(e, 1)));
 			return;
 		}
-		if ((op & 0xF8) == 0x40) { r[reg] = r[reg] >> 16 | r[reg] << 16; nz(r[reg], 4); return; }
+		if ((op & 0xF8) == 0x40) { u32 v = gr(x) >> 16 | gr(x) << 16; set_d(x, 4, v); nz(v, 4); return; }
 		if ((op & 0xF8) == 0x48) throw Trap{4, 0, ipc, 0};     // BKPT
 		if ((op & 0xC0) == 0x40) { u32 a = ea(4, CTRL).a; pushl(a); return; }
-		if ((op & 0xF8) == 0x80) { set_d(reg, 2, sext(r[reg], 1)); nz(r[reg], 2); return; }
-		if ((op & 0xF8) == 0xC0) { r[reg] = sext(r[reg], 2); nz(r[reg], 4); return; }
+		if ((op & 0xF8) == 0x80) { set_d(x, 2, sext(gr(x), 1)); nz(gr(x), 2); return; }
+		if ((op & 0xF8) == 0xC0) { set_d(x, 4, sext(gr(x), 2)); nz(gr(x), 4); return; }
 		movem(false);
 		return;
 	case 0xC:
-		if (op & 0x80) movem(true);
+		if (cfg.x080 && (op & 0xF0) == 0xC0) perm();
+		else if (op & 0x80) movem(true);
 		else mul_div_l();
 		return;
-	case 0xE: break;
+	case 0xE:
+		if (cfg.x080 && !(op & 0xC0)) {              // CMPIW.L (cmpiw.md)
+			int m = op >> 3 & 7;
+			if (m == 1 || (m == 7 && reg > 3)) illegal();
+			u32 imm = sext(fetch(), 2);
+			sub(get(ea(4, DATA & ~IMM), 4), imm, 4, false, true);
+			return;
+		}
+		break;
 	default: illegal();
 	}
 	if ((op & 0xF0) == 0x40) throw Trap{32 + (op & 15), 0, pc, 0};
@@ -812,7 +860,7 @@ void Ref::op4() {
 	case 0x0D: super(); r[8 + reg] = sp[0]; return;            // (no T0 trace: cputest corpus)
 	case 0x0E: break;
 	case 0x0F:
-		if (reg == 2 || reg == 3) { super(); movec(reg == 3); return; }
+		if (reg == 2 || reg == 3) { if (!cfg.x080 || reg == 3) super(); movec(reg == 3); return; }
 		illegal();
 	default: {
 		if (!(op & 0x80)) illegal();
@@ -888,7 +936,16 @@ u32 Ref::creg_read(int c) {
 	case 0x801: return vbr;
 	case 0x803: return msp();
 	case 0x804: return isp();
+	case 0x808:
+		if (cfg.x080 && (cfg.pcr_mode == 2 || pcr_open)) return 0x04400100 | pcr_ess;
+		break;
+	case 0x81C: case 0x81D:                                          // ACC0, ACC1: the middle 32 bits; reading clears (mac.md)
+		if (!cfg.x080) break;
+		u32 v = u32(w.acc[c & 1] >> 8);
+		w.acc[c & 1] = 0;
+		return v;
 	}
+	super();                                                         // (on a 68080 a user program gets here: movec.md)
 	illegal();
 }
 void Ref::creg_write(int c, u32 v) {
@@ -902,6 +959,15 @@ void Ref::creg_write(int c, u32 v) {
 	case 0x801: vbr = v; break;
 	case 0x803: set_sp(2, v); break;
 	case 0x804: set_sp(1, v); break;
+	case 0x808:                                                      // only ESS can change; the rest is decision D4's proposal
+		if (!cfg.x080 || !(cfg.pcr_mode == 2 || (cfg.pcr_mode == 1 && (pcr_open || v == PCR_KEY)))) illegal();
+		pcr_open = true;
+		pcr_ess = v & 1;
+		break;
+	case 0x81C: case 0x81D:
+		if (!cfg.x080) illegal();
+		w.acc[c & 1] = int64_t(int(v)) * 256;
+		break;
 	default: illegal();
 	}
 }
@@ -952,6 +1018,7 @@ void Ref::movem(bool load_) {
 }
 
 void Ref::mul_div_l() {
+	if (cfg.x080 && !(op & 0x40) && (ifetch(pc) & 0x20)) { mac(); return; }
 	int m = op >> 3 & 7, k = m < 7 ? m : 7 + (op & 7);
 	if (k > 11 || !(DATA >> k & 1)) illegal();
 	u16 e = fetch();
@@ -1012,6 +1079,7 @@ void Ref::op5() {
 	if ((op & 0xC0) != 0xC0) {
 		int n = size_of(op);
 		u32 q = op >> 9 & 7 ? op >> 9 & 7 : 8;
+		if (cfg.x080 && (op & 0xF8) == 8) { w.b[op & 7] += op & 0x100 ? -q : q; return; }      // ADDQ.L #,Bn (addq-bn.md)
 		Ea e = ea(n, n == 1 ? DATA_ALT : ALT);
 		if (e.k == Ea::Reg && e.reg >= 8) { r[e.reg] += op & 0x100 ? -q : q; return; }
 		u32 v = get(e, n);
@@ -1020,11 +1088,14 @@ void Ref::op5() {
 	}
 	if ((op & 0x38) == 0x08) {
 		u32 b = pc, t = b + sext(fetch(), 2);
+		int n = cfg.x080 && (t & 1) ? 4 : 2;         // 68080: bit 0 of the displacement: all of Dn counts (dbcc-l.md)
+		if (n == 4) t--;
 		if (t & 1) throw Trap{3, 2, ipc, t & ~1u};
 		if (cond(c)) return;
-		u32 v = (r[op & 7] - 1) & 0xFFFF;
-		set_d(op & 7, 2, v);
-		if (v != 0xFFFF) jump(t, ipc);
+		int x = banked(op & 7, eb);
+		u32 v = (gr(x) - 1) & mask(n);
+		set_d(x, n, v);
+		if (v != mask(n)) jump(t, ipc);
 		return;
 	}
 	if ((op & 0x3F) >= 0x3A && (op & 0x3F) <= 0x3C) {
@@ -1041,6 +1112,7 @@ void Ref::op_bcc() {
 	u32 b = pc, d = sext(op, 1);
 	if (d == 0) d = sext(fetch(), 2);
 	else if (d == ~0u) d = fetch32();
+	else if (cfg.x080 && (d & 1)) d ^= 0x81;         // 68080: 128 further (bcc-s-plus.md)
 	int c = op >> 8 & 15;
 	u32 t = b + d;
 	if (t & 1) throw Trap{3, 2, ipc, t & ~1u};       // taken or not (UM 8.2.2)
@@ -1153,7 +1225,7 @@ void Ref::opb() {
 		return;
 	}
 	Ea e = ea(n, DATA_ALT);
-	u32 v = get(e, n) ^ (r[dn] & mask(n));
+	u32 v = get(e, n) ^ (gr(banked(dn, ba)) & mask(n));
 	nz(v, n);
 	put(e, n, v);
 }
@@ -1179,6 +1251,7 @@ void Ref::opc() {
 	case 0x140: std::swap(r[dn], r[ry]); return;
 	case 0x148: std::swap(r[8 + dn], r[8 + ry]); return;
 	case 0x188: std::swap(r[dn], r[8 + ry]); return;
+	case 0x180: if (cfg.x080) { sub(r[dn], w.b[ry], 4, false, true); return; }          // CMP.L Bn,Dn (cmp-bn.md)
 	}
 	Ea e = ea(n, op & 0x100 ? MEM_ALT : DATA);
 	u32 v = get(e, n) & r[dn] & mask(n);
@@ -1194,16 +1267,16 @@ void Ref::ope() {
 		put(e, 2, shift(op >> 9 & 3, op & 0x100, get(e, 2), 1, 2));
 		return;
 	}
-	int n = size_of(op), c = op >> 9 & 7;
-	c = op & 0x20 ? r[c] & 63 : c ? c : 8;
-	set_d(op & 7, n, shift(op >> 3 & 3, op & 0x100, r[op & 7], c, n));
+	int n = size_of(op), c = op >> 9 & 7, x = banked(op & 7, eb);
+	c = op & 0x20 ? gr(banked(c, ba)) & 63 : c ? c : 8;
+	set_d(x, n, shift(op >> 3 & 3, op & 0x100, gr(x), c, n));
 }
 
 // Bit fields.  In memory only the bytes of the field are read and written.
 void Ref::bitfield() {
 	int kind = op >> 8 & 7, m = op >> 3 & 7, k = m < 7 ? m : 7 + (op & 7);
 	bool writes = kind == 2 || kind == 4 || kind == 6 || kind == 7;
-	if (k > 10 || !((writes ? CTRL_ALT | DN : CTRL | DN) >> k & 1)) illegal();
+	if (k > 10 || !((writes ? CTRL_ALT | DN : CTRL | DN) >> k & 1) || (eb && k)) illegal();
 	u16 e = fetch();
 	int off = e & 0x800 ? int(r[e >> 6 & 7]) : e >> 6 & 31;
 	int w = (((e & 0x20 ? r[e & 7] : e) + 31) & 31) + 1, dn = e >> 12 & 7;
@@ -1212,7 +1285,7 @@ void Ref::bitfield() {
 	int sh = 0, nb = 0;
 	if (!m) {
 		off &= 31;
-		u32 d = r[op & 7];
+		u32 d = gr(banked(op & 7, eb));
 		f = (off ? d << off | d >> (32 - off) : d) >> (32 - w);
 	} else {
 		base = ea(4, CTRL).a + (off >> 3);
@@ -1245,7 +1318,8 @@ void Ref::bitfield() {
 	if (!m) {
 		u32 at = u32(u64(v) << (32 - w)), am = u32(u64(ones) << (32 - w));
 		if (off) { at = at >> off | at << (32 - off); am = am >> off | am << (32 - off); }
-		r[op & 7] = (r[op & 7] & ~am) | at;
+		int x = banked(op & 7, eb);
+		set_d(x, 4, (gr(x) & ~am) | at);
 		return;
 	}
 	all = (all & ~(u64(ones) << sh)) | u64(v) << sh;
@@ -1278,20 +1352,310 @@ void Ref::opf() {
 			r[ax] = b + 16;
 			return;
 		}
-		if (op & 0x20) fline();
+		if (op & 0x20) {
+			if (cfg.x080 && (op & 0x18) == 0x10 && !(fetch() & 0x100)) return;     // TOUCH d8(An,Xn): a hint (touch.md)
+			fline();
+		}
 		u32 abs = fetch32();
 		move16(op & 8 ? abs : r[ay], op & 8 ? r[ay] : abs);
 		if (!(op & 0x10)) r[ay] += 16;
 		return;
 	}
-	if (cfg.x080 && (op & 0x3FF8) == 0x3E00) {               // PADDB Da,Db,Dd
-		// shortcut: the low halves of data registers only, T033 brings AMMX and the wide registers
-		u16 x = fetch();
-		if ((x & 0x88FF) != 0x10) fline();
-		u32 a = r[op & 7], b = r[x >> 12];
-		r[x >> 8 & 7] = ((a & 0x7F7F7F7F) + (b & 0x7F7F7F7F)) ^ ((a ^ b) & 0x80808080);
+	if (id == 7 && cfg.x080) { ammx(); return; }
+	fline();
+}
+
+//------------------------------------------------------------------------- 68080: BANK, PERM, the $0E00 group, MAC
+// Pages of the 68080 manual, ApolloKnowledgeBase core/cpu-68080/prm/.  A bank selects E0-E23 in place of D0-D7.
+
+// bank.md; the instructions it may precede: integer-unit.md.  AA: the source, BB: the destination or the only register.
+void Ref::bank_prefix() {
+	if (op & 0x0EF0) illegal();                      // longer instructions, sizes: no document says what they do
+	ba = op >> 2 & 3;
+	eb = bb = op & 3;
+	op = fetch();
+	int kind = op >> 9 & 7, size = op >> 6 & 3, mode = op >> 3 & 7, k = op >> 8 & 15;
+	bool ok = false;
+	switch (op >> 12) {
+	case 0x0:
+		if (op & 0x100) ok = mode != 1 && size != 1;                        // BTST, BCLR, BSET
+		else ok = kind == 4 ? size != 1 : kind != 7 && size != 3 && (op & 0x3F) != 0x3C;
+		break;
+	case 0x1: case 0x2: case 0x3: ok = true; break;
+	case 0x4: {
+		int f = op & 0xFF8;
+		ok = (size != 3 && (k == 0 || k == 2 || k == 4 || k == 6 || k == 0xA)) || f == 0x840 || f == 0x880 || f == 0x8C0 ||
+		     f == 0x9C0 || f == 0xBC0 || f == 0xDC0 || (f & 0xFF0) == 0xCC0;
+		break;
+	}
+	case 0x5: ok = size == 3 && (op & 0x3F) < 0x3A; break;
+	case 0x7: ok = !(op & 0x100); break;
+	case 0xB: ok = (op & 0x100) && size != 3 && mode != 1; break;           // EOR
+	case 0xE: ok = size != 3 || ((op & 0x800) && !(op & 0x100)); break;     // BFTST, BFCHG, BFCLR, BFSET
+	}
+	if (!ok) illegal();
+	exec();
+}
+
+// perm.md: bytes 0 to 3 are the source's, 4 to 7 the destination's
+void Ref::perm() {
+	u16 e = fetch();
+	auto reg = [](int n, int bank) { return bank ? banked(n & 7, bank) : n; };
+	int d = reg(e >> 12, bb);
+	u64 both = u64(gr(reg(op & 15, ba))) << 32 | gr(d);
+	u32 v = 0;
+	for (int i = 9; i >= 0; i -= 3) v = v << 8 | (both >> (56 - 8 * (e >> i & 7)) & 0xFF);
+	set_d(d, 4, v);
+}
+
+// <nea>: no memory indirect mode; the bank belongs to a data register
+Ref::Ea Ref::nea(int size, int bank, bool dest, bool mem_only) {
+	int m = op >> 3 & 7, modes = (dest ? ALT : ALL) & (mem_only ? ~(DN | AN | IMM) : ~0);
+	if (m && bank) illegal();
+	no_ind = true;
+	Ea e = ea(size, modes);
+	if (!m) e.reg = banked(e.reg, bank);
+	return e;
+}
+
+// movex.md, moveh.md, move2.md, clr8.md.  What none of them describes is a MOVES, as on the 68040 (doc/ISA.md C15).
+bool Ref::move080() {
+	u16 e = ifetch(pc);
+	int n = size_of(op), a = e >> 8 & 3, b = e >> 6 & 3, low = e & 0x3F;
+	bool out = e & 0x800;
+	auto reg = [&](int x, int bank) { if (x >= 8 && (bank || n == 1)) illegal(); return banked(x, bank); };
+	if ((e & 0xFCFF) == 0x081E && n < 4) {           // CLR8, CLR16
+		fetch();
+		u32 at = nea(8 * n, a, true, true).a;
+		for (int i = 0; i < 8 * n; i += 4) wr(at + i, 4, 0);
+		return true;
+	}
+	if ((e & 0x400) || low == 0x11) {                // MOVE2; without bit 10: the format of the cores up to 12880
+		bool now = e & 0x400;
+		int r1 = reg(e >> 12, now ? b : 0), r2 = now ? reg(e & 15, e >> 4 & 3) : reg(e >> 6 & 15, 0);
+		fetch();
+		if (!now) a = 0;
+		u32 v1 = gr(r1) & mask(n), v2 = gr(r2) & mask(n), at = nea(2 * n, a, out, true).a;
+		if (out) { wr(at, n, v1); wr(at + n, n, v2); }
+		else {
+			v1 = rd(at, n);
+			v2 = rd(at + n, n);
+			set_d(r1, n, v1);
+			set_d(r2, n, v2);
+		}
+		// the flags of two MOVEs, one after the other
+		if (out || r1 < 8 || r1 > 15) nz(v1, n);
+		if (out || r2 < 8 || r2 > 15) nz(v2, n);
+		return true;
+	}
+	if ((low != 0x10 || n == 1) && (low != 0x13 || n != 2)) return false;
+	int x = reg(e >> 12, b), to;
+	fetch();
+	Ea m = nea(n, a, out, false);
+	u32 v = out ? gr(x) : get(m, n);
+	if (low == 0x13) {                               // MOVEH: the upper word of the register
+		if (out) put(m, 2, v >>= 16);
+		else set_d(x, 4, v << 16 | (gr(x) & 0xFFFF));
+	} else {                                         // MOVEX: bytes the other way round
+		v = n == 4 ? __builtin_bswap32(v) : __builtin_bswap16(v);
+		if (out) put(m, n, v);
+		else set_d(x, n, v);
+	}
+	to = !out ? x : m.k == Ea::Reg ? m.reg : 0;
+	if (to < 8 || to > 15) nz(v, n);
+	return true;
+}
+
+// mac.md: a signed 64-bit product, of which the accumulator takes what is left of bit 24
+void Ref::mac() {
+	u16 e = fetch();
+	int type = e >> 10 & 3, scale = e >> 2 & 3, a = e & 1, b = e >> 4 & 1;
+	if ((e & 0x8002) || type == 2 || scale == 2 || (type == 1 && a == b)) illegal();
+	int64_t s = int(get(nea(4, e >> 8 & 3, false, false), 4));
+	__int128 p = (__int128)(s * int(gr(banked(e >> 12 & 7, e >> 6 & 3)))) << 1;
+	int64_t v = int64_t(p >> (scale == 1 ? 24 : scale == 3 ? 26 : 25));
+	auto acc = [&](int n, bool minus) { w.acc[n] = int64_t(u64(w.acc[n] + (minus ? -v : v)) << 16) >> 16; };
+	acc(a, type == 3);
+	if (b != a) acc(b, type != 0);
+}
+
+//---------------------------------------------------------------------------------------------------- 68080: AMMX
+// ammx-format.md and the page of each instruction.  An encoding that no page describes: vector 11, before anything is done.
+namespace {
+template<class F> u64 lanes(int bits, u64 a, u64 b, F f) {
+	u64 o = 0, ones = ~0ull >> (64 - bits);
+	for (int s = 0; s < 64; s += bits) o |= (u64(f(int64_t(a >> s & ones), int64_t(b >> s & ones))) & ones) << s;
+	return o;
+}
+u32 rgb565_to_888(u32 p) {                           // unpack1632.md: the top bits again below
+	u32 r = p >> 11 & 31, g = p >> 5 & 63, b = p & 31;
+	return (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
+}
+u64 rgb888_to_565(u32 p) { return (p >> 8 & 0xF800) | (p >> 5 & 0x7E0) | (p >> 3 & 0x1F); }      // pack3216.md
+}
+
+void Ref::store_q(u32 a, u64 v, int m) {
+	if (m == 0xFF) { wr(a, 4, v >> 32); wr(a + 4, 4, u32(v)); return; }
+	for (int i = 0; i < 8; i++) if (m & 0x80 >> i) wr(a + i, 1, v >> (56 - 8 * i) & 0xFF);
+}
+
+void Ref::ammx() {
+	u16 x = fetch();
+	int code = x & 0xFF, mode = op >> 3 & 7, ry = op & 7, bn = (op >> 3 & 16) | x >> 12, dn = (op >> 2 & 16) | (x >> 8 & 15);
+	bool hi = op & 0x100, reg = mode < 2;
+	int vn = hi << 4 | (op & 15);                     // <vea> as a register
+	if ((op & 0x3F) == 0x3F) {                        // vperm.md
+		if (x & 0xF0) fline();
+		u64 a = q(hi << 4 | (x & 15)), b = q(bn), o = 0;
+		u32 sel = fetch32();
+		for (int i = 28; i >= 0; i -= 4) o = o << 8 | ((sel >> i & 8 ? b : a) >> (56 - 8 * (sel >> i & 7)) & 0xFF);
+		set_q(dn, o);
 		return;
 	}
-	fline();
+	bool quad = !(op & 0xB3) && !bn, pair = !(dn & 1);                      // quad: D0, D4, E0, ... E20
+	bool dest = (code >= 4 && code <= 7) || (code >= 0x24 && code <= 0x26);
+	bool ok = mode < 7 || (dest ? !hi && ry < 2 : ry == 4 || (!hi && ry < 4));
+	switch (code) {
+	case 0x01: ok &= bn < 2; break;                                         // LOAD, LOADI
+	case 0x04: ok &= dn < 2; break;                                         // STORE, STOREI
+	case 0x02: case 0x03: ok &= quad && pair; break;
+	case 0x2A: ok &= quad; break;
+	case 0x1C: case 0x1D: ok &= pair; break;
+	case 0x1E: ok &= pair && !bn; break;
+	case 0x26: ok &= dn < 16; break;
+	case 0x28: ok &= !bn; break;
+	case 0x05: case 0x06: case 0x07: case 0x08: case 0x09: case 0x0A: case 0x0B: case 0x0C:
+	case 0x10: case 0x11: case 0x12: case 0x13: case 0x14: case 0x15: case 0x16: case 0x17:
+	case 0x18: case 0x19: case 0x1A: case 0x1B: case 0x20: case 0x21: case 0x22: case 0x23: case 0x24: case 0x25: case 0x29:
+	case 0x2C: case 0x2D: case 0x2E: case 0x2F: case 0x30: case 0x31: case 0x32: case 0x33: case 0x34: case 0x35: case 0x36: case 0x37:
+	case 0x38: case 0x39: break;
+	default: ok = false;
+	}
+	if (!ok) fline();
+
+	auto address = [&]() -> u32 {
+		if (mode == 7) return ea(8, CTRL).a;
+		u32 &an = hi ? w.b[ry] : r[8 + ry];
+		switch (mode) {
+		case 2: return an;
+		case 3: return (an += 8) - 8;
+		case 4: return an -= 8;
+		case 5: return an + sext(fetch(), 2);
+		default: return index(an);
+		}
+	};
+	const u64 b = q(bn), d = q(dn);
+	if (dest) {
+		u64 v = b;
+		int m = 0xFF;
+		auto when = [&](int bytes, auto f) {                                // the lanes for which f holds are written
+			m = 0;
+			for (int i = 0; i < 8; i++) m = m << 1 | bool(f(u32(b >> (64 - 8 * bytes * (i / bytes + 1))) & mask(bytes)));
+		};
+		switch (code) {
+		case 0x04:
+			if (dn) {                                                       // storei.md
+				int n = b & 63;
+				v = n < 8 ? q(n) : n < 16 ? r[n] : n < 24 ? w.b[n - 16] : n < 40 ? 0 : w.e[n - 40];
+			}
+			break;
+		case 0x05: m = d & 0xFF; break;                                     // storem.md
+		case 0x24: m = int(d) <= 0 ? 0 : int(d) > 7 ? 0xFF : 0xFF00 >> int(d) & 0xFF; break;      // storec.md
+		case 0x25: m = 0; for (int i = 56; i >= 0; i -= 8) m = m << 1 | !(d >> i & 1); break;     // storeilm.md
+		case 0x26:                                                          // storem3.md
+			switch (x >> 8 & 3) {
+			case 0: when(4, [](u32 p) { return p >> 31; }); break;
+			case 1: when(1, [](u32 p) { return p != 0; }); break;
+			case 2: when(2, [](u32 p) { return p != 0xF81F; }); break;
+			case 3: when(2, [](u32 p) { return !(p >> 15); }); break;
+			}
+			break;
+		case 0x06: case 0x07: {
+			v = 0;
+			for (u64 s : {b, d}) {
+				if (code == 0x07) v = v << 32 | rgb888_to_565(s >> 32) << 16 | rgb888_to_565(u32(s));
+				else for (int i = 48; i >= 0; i -= 16) v = v << 8 | std::clamp<int>(int16_t(s >> i), 0, 255);      // packuswb.md
+			}
+			break;
+		}
+		}
+		if (reg) set_q(vn, v);
+		else store_q(address(), v, m);
+		return;
+	}
+
+	u64 a;
+	if (reg) a = q(vn);
+	else if (mode == 7 && ry == 4) {
+		if (hi) a = fetch() * 0x0001000100010001ull;
+		else { a = u64(fetch32()) << 32; a |= fetch32(); }
+	} else { u32 at = address(); a = u64(rd(at, 4)) << 32; a |= rd(at + 4, 4); }
+
+	int bits = code & 1 ? 16 : 8, max = (1 << bits) - 1;
+	auto sg = [&](int64_t v) { return int(v << (64 - bits) >> (64 - bits)); };
+	u64 o = 0;
+	switch (code) {
+	case 0x01:
+		if (bn) {                                                           // loadi.md
+			int n = d & 63;
+			if (n < 8) set_q(n, a);
+			else if (n < 16) r[n] = u32(a);
+			else if (n < 24) w.b[n - 16] = u32(a);
+			else if (n >= 40) w.e[n - 40] = a;
+			return;
+		}
+		o = a;
+		break;
+	case 0x02: case 0x03: {                                                 // trans.md
+		u64 o2 = 0;
+		int s = code == 0x02 ? 48 : 16;
+		for (int i = 0; i < 4; i++) { o = o << 16 | (q(vn + i) >> s & 0xFFFF); o2 = o2 << 16 | (q(vn + i) >> (s - 16) & 0xFFFF); }
+		set_q(dn + 1, o2);
+		break;
+	}
+	case 0x08: o = a & b; break;
+	case 0x09: o = a | b; break;
+	case 0x0A: o = a ^ b; break;
+	case 0x0B: o = ~a & b; break;                                           // pandn.md
+	case 0x0C: o = lanes(8, a, b, [](int64_t p, int64_t q) { return (p + q + 1) >> 1; }); break;
+	case 0x10: case 0x11: o = lanes(bits, a, b, [](int64_t p, int64_t q) { return q + p; }); break;
+	case 0x12: case 0x13: o = lanes(bits, a, b, [](int64_t p, int64_t q) { return q - p; }); break;
+	case 0x14: case 0x15: o = lanes(bits, a, b, [&](int64_t p, int64_t q) { return std::min<int64_t>(q + p, max); }); break;
+	case 0x16: case 0x17: o = lanes(bits, a, b, [](int64_t p, int64_t q) { return std::max<int64_t>(q - p, 0); }); break;
+	case 0x18: case 0x1A: case 0x1B:                                        // pmul.md
+		o = lanes(16, a, b, [&](int64_t p, int64_t q) { return int16_t(p) * int16_t(q) >> (code == 0x18 ? 8 : code == 0x1A ? 16 : 0); });
+		break;
+	case 0x19:                                                              // pmula.md
+		for (int s : {32, 0}) {
+			u32 p = a >> s, t = b >> s, alpha = p >> 24, v = t & 0xFFFFFF;
+			if (alpha != 255) v = u32(lanes(8, p & 0xFFFFFF, t & 0xFFFFFF, [&](int64_t c, int64_t e) { return std::min<int64_t>(c + (alpha * e >> 8), 255); }));
+			o |= u64(v) << s;
+		}
+		break;
+	case 0x1C: case 0x1D:                                                   // bfly.md
+		o = lanes(bits, a, b, [](int64_t p, int64_t q) { return q + p; });
+		set_q(dn + 1, lanes(bits, a, b, [](int64_t p, int64_t q) { return q - p; }));
+		break;
+	case 0x1E:
+		o = u64(rgb565_to_888(a >> 48)) << 32 | rgb565_to_888(a >> 32 & 0xFFFF);
+		set_q(dn + 1, u64(rgb565_to_888(a >> 16 & 0xFFFF)) << 32 | rgb565_to_888(a & 0xFFFF));
+		break;
+	case 0x20: case 0x21: o = lanes(bits, a, b, [](int64_t p, int64_t q) { return -(q == p); }); break;      // pcmpccb.md, pcmpccw.md
+	case 0x22: case 0x23: o = lanes(bits, a, b, [](int64_t p, int64_t q) { return -(q > p); }); break;
+	case 0x2C: case 0x2D: o = lanes(bits, a, b, [&](int64_t p, int64_t q) { return -(sg(q) >= sg(p)); }); break;
+	case 0x2E: case 0x2F: o = lanes(bits, a, b, [&](int64_t p, int64_t q) { return -(sg(q) > sg(p)); }); break;
+	case 0x28: for (int i = 0; i < 64; i++) o |= (a >> i & 1) << (i % 8 * 8 + i / 8); break;                 // c2p.md
+	case 0x29: o = (a & b) | (d & ~b); break;                               // bsel.md
+	case 0x2A:                                                              // minterm.md
+		for (int i = 0; i < 64; i++) o |= (q(vn + 3) >> ((q(vn) >> i & 1) << 2 | (q(vn + 1) >> i & 1) << 1 | (q(vn + 2) >> i & 1)) & 1) << i;
+		break;
+	case 0x30: case 0x31: o = lanes(bits, a, b, [&](int64_t p, int64_t q) { return std::min(sg(p), sg(q)); }); break;
+	case 0x32: case 0x33: o = lanes(bits, a, b, [](int64_t p, int64_t q) { return std::min(p, q); }); break;
+	case 0x34: case 0x35: o = lanes(bits, a, b, [&](int64_t p, int64_t q) { return std::max(sg(p), sg(q)); }); break;
+	case 0x36: case 0x37: o = lanes(bits, a, b, [](int64_t p, int64_t q) { return std::max(p, q); }); break;
+	case 0x38: o = b << (a & 63); break;                                    // lsdq.md (its table; the decoder sheet has them swapped)
+	case 0x39: o = b >> (a & 63); break;
+	}
+	set_q(dn, o);
 }
 }  // namespace ap68080
