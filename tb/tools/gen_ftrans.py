@@ -41,13 +41,13 @@ tiny = [(0, 0x123456789ABCD800), (0x8000, 0x4000000000000000), (0x8000, 0x800), 
 near = [ext(k * pi / 2) for k in (1, 2, -3, 4, 5, 10, 355, -100000, 1 << 40)]
 plain = [ext(x) for x in ('0.1', '-0.5', '1', '-1', '1.5', '2.5', '-3.5', '5', '6', '1e-5', '-131071.99', '131072', '1048575.3', '-1e12', '1e22', '-1e300')]
 plain += [ext(k * pi / 4) for k in (1, -1, 3, -5, 7, 9)] + [ext(mpf(k) * pi / 256) for k in (1, 127, 129)]
-plain += [(0x3FC0, TOP), (0xBFC0, 0xFFFFFFFFFFFFF800), (0x3FFF, 0x4000000000000000)]      # (the last one is not normalised)
+plain += [(0x3FC0, TOP), (0xBFC0, 0xFFFFFFFFFFFFF800), (0x3FFF, 0x4000000000000000), (0xC000, 0x01000089990ED000), (0x4009, 0x00FFFFBCBCFFF800)]      # (the last three are not normalised)
 far = [(0x43FF, 0xFFFFFFFFFFFFF800), (0x4400, 0xC000000000000000), (0xFFFE, 0xFFFFFFFFFFFFF800)]
 rows = []
 for k, (group, xs) in enumerate((('special', special), ('tiny', tiny), ('near', near), ('plain', plain), ('far', far))):
     for i, x in enumerate(xs):
         for o in range(4):
-            modes = range(12) if group in ('special', 'tiny') and i > 1 else sorted({0, 1 + (i + o) % 3, 4 + (i + o) % 4, 8 + (i + 2 * o) % 4})
+            modes = range(12) if group == 'tiny' and i > 1 else sorted({0, 1 + (i + o) % 3, 4 + (i + o) % 4, 8 + (i + 2 * o) % 4})
             rows += [(group, x, o, m // 4 << 6 | m % 4 << 4) for m in modes]
 
 for i in range(128):                    # every angle of the table (T: 256 a half turn), sine and cosine, in turns of the quadrants

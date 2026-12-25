@@ -546,12 +546,16 @@ always_ff @(posedge clk) if (ce) begin
 		p1_rz  <= r_op[1];
 		p1_sgl <= !(r_int && !r_nrm) && prec_of(r_op, fpcr[7:6]) == 2'd1;
 	end
-	else if (FTRANS_HW && fst == S_DEC) p1_ni <= r_tr && a_u;      // a denormal is normalised by a move, as an integer
+	else if (FTRANS_HW && fst == S_DEC) begin
+		p1_ni <= r_tr && a_u;                // a denormal is normalised by a move, as an integer, whole
+		if (r_tr && a_u) p1_sgl <= 1'b0;
+	end
 	else if (tr_start) begin             // x into the program's first register, whole
 		p1_d   <= DW'(8);
 		p1_sgl <= 1'b0;
 		p1_ni  <= 1'b0;
 	end
+	else if (FTRANS_HW && fst == S_T0) p1_sgl <= x_pr == 2'd1;
 	else if (tr_on) begin
 		p1_d <= u_d;
 		{p1_k, p1_nw, p1_neg, p1_abs} <= {u_k, 1'b0, u_neg, 1'b0};
