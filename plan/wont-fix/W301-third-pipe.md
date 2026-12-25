@@ -46,3 +46,11 @@ n/a
 **Why Apollo managed:** they did not. Released 68080 cores have two pipes; the third is announced (documented: December 2024 manual, chapter "The 080 Integer Unit"; knowledge base `core/cpu-68080/superscalar-issue.md`).
 
 **What it would take:** a device about twice as large and faster (Kintex-7 class), and it would still be worth 0 to 3 %.
+
+## Stretch goal (Paul, 2026-12-25)
+
+Paul would like three pipes as a stretch goal. Look at it again after T062 (two pipes) and T070 (the V4 gate), with these questions:
+- What does T062's core leave: clock, slices? A third pipe asks for about 6,500 to 8,000 LUTs (BUDGET.md).
+- What would it gain on the benches of T070? The model says 0 to 3 % over two pipes with fusing (study/README.md).
+- Can the window take three instructions with one clock more in front, and what does that cost in branches?
+- Is there a larger device by then? The core stays vendor neutral, `PIPES` stays a parameter, and nothing may assume two.
