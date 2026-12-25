@@ -11,7 +11,7 @@ module tb_backend
 	parameter int PIPES = 1,
 	parameter int DC_KB = 64
 );
-	localparam int NG = 32768;
+	localparam int NG = 65536;
 	localparam int AW = 20;
 	logic clk = 1'b0, rst = 1'b1;
 	always #5 clk = !clk;
@@ -36,7 +36,7 @@ module tb_backend
 	task automatic load_program(input int seed);
 		int f, r;
 		string name, s;
-		logic [31:0] v [46];
+		logic [31:0] v [54];
 		name = $sformatf("%s.%0d.txt", path, seed);
 		r = $system($sformatf("python3 tb/unit/backend_model.py %0d %0d %s", seed, PIPES, name));
 		if (r != 0) begin $display("FAIL backend: the model failed on seed %0d", seed); $finish; end
@@ -55,7 +55,7 @@ module tb_backend
 				for (int p = 0; p < int'(hd[ng].n); p++) begin
 					uop_t u;
 					u = '0;
-					for (int i = 0; i < 46; i++) void'($fscanf(f, "%h", v[i]));
+					for (int i = 0; i < 54; i++) void'($fscanf(f, "%h", v[i]));
 					u.u.first = 1'b1; u.u.last = 1'b1;
 					{u.u.pc, u.u.ilen, u.u.op, u.u.sz, u.u.cond, u.u.ccr_we} = {v[0], v[1][3:0], v[2][6:0], v[3][1:0], v[4][3:0], v[5][4:0]};
 					{u.u.a_src, u.u.a_reg, u.u.a_sxw, u.u.b_src, u.u.b_reg} = {v[6][1:0], v[7][4:0], v[8][0], v[9][1:0], v[10][4:0]};
@@ -64,9 +64,10 @@ module tb_backend
 					{u.u.pinc, u.u.upd_v, u.u.upd_reg, u.u.upd_amt} = {v[21][0], v[22][0], v[23][4:0], v[24][7:0]};
 					{u.u.mem, u.u.msz, u.u.d_v, u.u.d_reg, u.u.br} = {v[25][1:0], v[26][1:0], v[27][0], v[28][4:0], v[29][2:0]};
 					{u.u.target, u.u.pred, u.u.b_upd, u.u.a_upd, u.opw} = {v[30], v[31][0], v[32][0], v[33][0], v[34][15:0]};
+					{u.un, u.n, u.late, u.frd, u.wa, u.wb, u.wd, u.wst} = {v[35][2:0], v[36][2:0], v[37][0], v[38][1:0], v[39][5:0], v[40][5:0], v[41][5:0], v[42][0]};
 					u.slot = p[0];
 					gu[ng][p] = u;
-					ge[ng][p] = {v[35][0], v[36][4:0], v[37], v[38][0], v[39][4:0], v[40], v[41][4:0], v[42][0], v[43], v[44][1:0], v[45]};
+					ge[ng][p] = {v[43][0], v[44][4:0], v[45], v[46][0], v[47][4:0], v[48], v[49][4:0], v[50][0], v[51], v[52][1:0], v[53]};
 				end
 				ng++;
 				if (ng == NG) begin $display("FAIL backend: program too long"); $finish; end
@@ -114,6 +115,7 @@ module tb_backend
 	bit   verbose, more;
 	logic running = 1'b0;
 	string path;
+	logic [31:0] rq [$];               // redirects: the port may be behind them (rtl/ap68080_cmtq.sv)
 	always_comb begin
 		in_v = '0; in_uop = '0;
 		more = running && gi < ng && !idle && (!wait_red || hd[gi].wrong);
@@ -149,6 +151,7 @@ module tb_backend
 		if (!rst && running) begin
 			if (ci < ng) clocks <= clocks + 1;
 			if (dut.kill && !redir) slowc <= slowc + 1;
+			if (redir) rq.push_back(target);
 			if (cmt[0].valid) begin
 				int k, nv;
 				k = ci;
@@ -159,8 +162,11 @@ module tb_backend
 				if (k >= ng) fail("a commit after the end");
 				else begin
 					if (nv != int'(hd[k].nc)) fail($sformatf("%0d slots committed, not %0d", nv, hd[k].nc));
-					if (redir != hd[k].red) fail($sformatf("redirect %0d, not %0d", redir, hd[k].red));
-					if (redir && target != hd[k].tgt) fail($sformatf("redirect to %08x, not %08x", target, hd[k].tgt));
+					if (hd[k].red && rq.size() == 0) fail("no redirect");
+					else if (hd[k].red) begin
+						if (rq[0] != hd[k].tgt) fail($sformatf("redirect to %08x, not %08x", rq[0], hd[k].tgt));
+						void'(rq.pop_front());
+					end
 					if (hd[k].dt != 0 && now - last_c != int'(hd[k].dt))
 						fail($sformatf("commits %0d clocks behind the last, not %0d", now - last_c, hd[k].dt));
 					for (int p = 0; p < nv; p++) begin
@@ -236,7 +242,7 @@ module tb_backend
 			load_program(cur);
 			mp.wait_rand = cur[0]; mp.noburst = cur % 4 == 2; mp.wait_n = cur % 8 == 4 ? 6 : 0; mp.slowack = cur % 3 == 1 ? 9 : 0;
 			gap = cur % 5 == 3 ? 5 : 0;
-			gi = 0; ci = 0; redirs = 0; wait_red = 1'b0; idle = 1'b0; last_c = now;
+			gi = 0; ci = 0; redirs = 0; wait_red = 1'b0; rq.delete(); idle = 1'b0; last_c = now;
 			repeat (20) @(posedge clk);
 			#1 rst = 1'b0; running = 1'b1;
 			while (ci < ng && errors == 0) begin

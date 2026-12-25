@@ -2,19 +2,25 @@
 // The 64-bit media operations.  Function, sub-operations and registers: ap68040_ammx.sv, whose header is the
 // description; tb/unit/tb_ammx.sv compares the two.  Here cut into stages, each with its own controls:
 //
+//   T     the numbers of the two registers read
 //   T+1   ex_v with the uop: registers and operands into a and b; the controls decoded
 //   T+2   the operation, into one of three registers; the latch q, the mask m and the products p are written
 //   T+3   res; the unit registers it
 //   T+4   the register file here is written
 //
-// One uop per clock can go through.  A uop that reads a register the one before writes must come 4 clocks after it: there
-// is no forwarding, because a uop enters EX only when the last one has left it.  q, m and p need no
+// One uop per clock can go through.  A uop that reads a register must come 2 clocks after the one that writes it, or later
+// (RR in ap68080_agen.sv keeps the distance): results are forwarded from T+3 and T+4 into T+1.  q, m and p need no
 // distance, but EXM and BSM take q in T+1: only an LDH may come right before them, and it always does.
+// st_ra, st_rd: a register to store, read with the same forwarding, in the same clock.
 `default_nettype none
 module ap68080_ammx
 	import ap68040_pkg::*;
 (
 	input  wire logic        clk, rst,
+	input  wire logic  [3:0] sub_n,                // T, whatever the uop in EX is
+	input  wire logic [15:0] opw_n, ext_n,
+	input  wire logic  [4:0] st_ra,
+	output logic      [63:0] st_rd,
 	input  wire logic        ex_v,
 	input  wire logic  [3:0] sub,
 	input  wire logic [15:0] opw, ext,
@@ -24,17 +30,23 @@ module ap68080_ammx
 	//----------------------------------------------------------------------
 	// T+1: registers <vea>, b, d; the operands
 	//----------------------------------------------------------------------
-	wire logic [4:0] rv    = {opw[8], opw[3], opw[2:0]};
 	wire logic [4:0] rd    = {opw[6], ext[11:8]};
 	wire logic       a_d   = sub == AM_BS2 || sub == AM_MSK;    // operand A is register d
 	wire logic       a_mem = sub == AM_EXM || sub == AM_BSM;
-	wire logic       a_vp  = sub == AM_VPM;                     // operand A is ext[3:0]
+	wire logic       a_vp  = sub == AM_VPM;
 	wire logic       a_imm = !a_d && !a_mem && !a_vp && opw[5:3] == 3'd7;     // #imm.W
 	wire logic       b_mem = sub == AM_MRH || sub == AM_MRL;
 	wire logic       pk    = ext[5:1] == 5'h03 && !a_vp;        // PACKUSWB 06, PACK3216 07
-	wire logic       trn   = sub == AM_TR1 || sub == AM_TR2;
-	wire logic [4:0] ra    = a_d ? rd : a_vp ? {opw[8], ext[3:0]} : sub == AM_TR2 ? {rv[4:2], 2'b10} : rv;
-	wire logic [4:0] rb    = trn ? {rv[4:2], sub == AM_TR2, 1'b1} : pk && sub != AM_STH ? rd : {opw[7], ext[15:12]};
+	// T
+	wire logic [4:0] rv_n  = {opw_n[8], opw_n[3], opw_n[2:0]};
+	wire logic [4:0] rd_n  = {opw_n[6], ext_n[11:8]};
+	wire logic       pk_n  = ext_n[5:1] == 5'h03 && sub_n != AM_VPM;
+	wire logic       trn_n = sub_n == AM_TR1 || sub_n == AM_TR2;
+	wire logic [4:0] ra_n  = sub_n == AM_BS2 || sub_n == AM_MSK ? rd_n : sub_n == AM_VPM ? {opw_n[8], ext_n[3:0]} :
+	                         sub_n == AM_TR2 ? {rv_n[4:2], 2'b10} : rv_n;
+	wire logic [4:0] rb_n  = trn_n ? {rv_n[4:2], sub_n == AM_TR2, 1'b1} : pk_n && sub_n != AM_STH ? rd_n : {opw_n[7], ext_n[15:12]};
+	logic      [4:0] ra, rb;
+	logic      [1:0] fwa, fwb;                                   // the result in T+3, in T+4 is for this register
 	wire logic [5:0] opn   = ext[5:0];
 	wire logic       cmpn  = opn[5:4] == 2'b10;                 // PCMPcc 20-23, 2C-2F
 	wire logic       mnxn  = opn[5:4] == 2'b11;                 // PMIN PMAX 30-37
@@ -42,7 +54,7 @@ module ap68080_ammx
 
 	logic        v2, v3, we2, we3, wq_we;
 	logic  [4:0] d2, d3, wq_d;
-	logic [63:0] fa, fb, a, b, q, r, wq_r;
+	logic [63:0] fa, fb, fs, a, b, q, r, wq_r;
 	logic  [3:0] s2;                               // sub
 	logic  [5:0] op;
 	logic  [1:0] m3;                               // STOREM3's test
@@ -51,17 +63,22 @@ module ap68080_ammx
 	logic        ar2, sel2, ar3, sel3;             // the result is ar, sel; else lo
 	ap68040_lutram #(.AW(5), .DW(64)) rfa (.clk, .we(wq_we), .waddr(wq_d), .wdata(wq_r), .raddr(ra), .q(fa));
 	ap68040_lutram #(.AW(5), .DW(64)) rfb (.clk, .we(wq_we), .waddr(wq_d), .wdata(wq_r), .raddr(rb), .q(fb));
+	ap68040_lutram #(.AW(5), .DW(64)) rfs (.clk, .we(wq_we), .waddr(wq_d), .wdata(wq_r), .raddr(st_ra), .q(fs));
+	assign st_rd = v3 && we3 && d3 == st_ra ? r : wq_we && wq_d == st_ra ? wq_r : fs;
 	logic        part, ex, sum, mm;                // a step with a result of its own; an operation; one with the adder; a minimum or compare
 	assign part = sub inside {AM_VPM, AM_BS2, AM_STR, AM_TR2, AM_SEC, AM_STH, AM_STL, AM_MRH, AM_MRL};
 	assign ex   = !part && opn != 6'h1E;
 	assign mm   = ex && (cmpn || mnxn) && opn != 6'h28;
 	assign sum  = ex && !cmpn && !mnxn && (opn[4] || avgn);
 	always_ff @(posedge clk) begin
-		a <= fa;
+		ra  <= ra_n; rb <= rb_n;
+		fwa <= {v3 && we3 && d3 == ra_n, v2 && we2 && d2 == ra_n};
+		fwb <= {v3 && we3 && d3 == rb_n, v2 && we2 && d2 == rb_n};
+		a <= fwa[0] ? r : fwa[1] ? wq_r : fa;
 		if (ra[4:3] == 2'd0) a[31:0] <= av;
 		if (a_imm) a <= {4{av[15:0]}};
 		if (a_mem) a <= {q[63:32], av};
-		b <= fb;
+		b <= fwb[0] ? r : fwb[1] ? wq_r : fb;
 		if (rb[4:3] == 2'd0 || b_mem) b[31:0] <= bv;
 		s2 <= sub; op <= opn; m3 <= ext[9:8];
 		pk2 <= pk; bf <= opn == 6'h1D;
@@ -83,7 +100,7 @@ module ap68080_ammx
 		ls[9] <= b_mem;
 		v2  <= ex_v && !rst;
 		we2 <= sub inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_VPM, AM_TR2, AM_SEC};
-		d2  <= sub == AM_STR ? rv : {rd[4:1], rd[0] || sub == AM_SEC};
+		d2  <= sub == AM_STR ? {opw[8], opw[3:0]} : {rd[4:1], rd[0] || sub == AM_SEC};
 	end
 
 	//----------------------------------------------------------------------

@@ -12,7 +12,7 @@ this repository under the same paths (task T002).
 | Decoder and sequencer against the AP68040's (T014) | `tb/unit/tb_useq.sv`: `tb/run_unit.sh useq [X080=0] [+seed=<n>]` | Both cores decode the same 600,000 instructions, every operation word at least three times; what their micro-operations do must be equal. Before that a list of 237 instructions that must run or trap (`ISA.md` sections 3 and 4). A new 68080 row of `ISA.md` gets its line in that list. Both sides read the same microcode ROM and entry table: a wrong word in them is not found here but by the directed programs. | new |
 | cputest corpus replay (WinUAE cputest data for the 68040) | `tb/run_cputest.py`, `tb/tb_cputest.sv`, `tools/cputest/` | **The yardstick for "100 % 68040".** | bench port only |
 | Oracle (Musashi-style dump for comparison) | `tools/oracle/dump68k.cpp` | Seed of the reference model, section 3. | |
-| Random dual-issue programs | `tb/run_dualrand.sh`, `tools/dualrand/gen.py` | Becomes the pipe-count differential: the same random program with `PIPES=1` and `PIPES=2`, every checkpoint equal. | generator gets memory operands and fusable pairs |
+| Random dual-issue programs | `tb/run_dualrand.sh`, `tools/dualrand/gen.py` | Becomes the pipe-count differential: the same random program with `PIPES=1` and `PIPES=2`, every checkpoint equal. | generator gets memory operands and fusable pairs; `UNITS=1` (T028): lock step instead, with one pipe |
 | AMMX tests | `tb/asm/t_ammx*.s`, `tb/tools/gen_ammx.py`, `sw/ammxtest` | Unchanged; new rows for the instructions ISA.md marks "build". | |
 | FPU programs and the FPU pipe bench | `tb/asm/t_fp*.s`, `tb/tb_fpu_pipe.sv` | The import keeps them unchanged for the imported FPU, which stays as a reference. For the 53-bit FPU: section 2a. | expectations with more than 53 mantissa bits |
 | Benchmarks | `tb/run_bench.sh`, `tb/c/` | Dhrystone and Whetstone; the acceptance numbers of the performance tasks. | |
@@ -42,6 +42,10 @@ supervisor mode, with T1, T0 and without trace. Two parts of `t_exceptions` wait
 **Region maps.** `tb_ap68080.sv` has two (`$F180`, `+amiga`): all fast RAM, and an Amiga's: chip RAM at 0, fast RAM at `$01000000`, a device
 at `$00DFF000`. `t_region` (T020) uses the second and compares a log of the device's accesses. Any program can run with `+amiga`: then all its data
 is noncachable.
+**Units beside the pipeline** (T028). `tb/unit/tb_backend.sv` with one pipe: seed 0 has every kind of late result in front of every kind of reader or
+writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
+every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 14 loops: a wait too many fails as well as one too few.
+`UNITS=1 tb/run_dualrand.sh 1 200`: random programs with a third of unit instructions, in lock step.
 `int_all` (T016) adds the instructions with routines of their own. Their programs, `t_movem`, `t_bf`, `t_bcd`, `t_muldiv_mul`, `t_muldiv_div`, `t_cas`,
 `t_chk2`, `t_move16`, `t_frame` (LINK, UNLK, RTD, RTR, TAS, MOVEP) and `t_mix` (sequences of them), come from
 `tb/tools/gen_t_ucode.py`: every case loads all registers, runs one instruction and adds registers, CCR and 256 bytes round a

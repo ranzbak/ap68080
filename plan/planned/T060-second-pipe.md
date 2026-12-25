@@ -50,6 +50,9 @@ Under 8 % on Dhrystone: print the model's loss table for the same run (`study/mo
 
 ## Notes from other tasks
 
+From T028:
+- Late results (`ARCHITECTURE.md` section 3) are written for two pipes: `FW` = 1 in `ap68080_agen.sv`, the lookups run over all slots, a late uop must be alone in slot 0. Not run: units exist with one pipe only. The forwarding inputs `S_R1` and `F_WB1` belong to the second pipe then.
+
 From T017:
 - `ap68080_commit.sv` handles two slots (`tb_backend` with `PIPES=2`), but the units (SR, MOVEC, RTE, CHK) exist with one pipe only, so no exception routine has run with two.
 
