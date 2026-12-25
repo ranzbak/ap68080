@@ -74,3 +74,9 @@ Synth 8-6014\] .* element [emp]_reg was removed.*/ap68080_bf\.sv
 # Bit fields: the byte shift from memory is below 32; the field's first bit is always in its mask.
 Synth 8-3333\] propagating constant 0 across .*\(bf/\\mf_reg\[5\] \)
 Synth 8-3333\] propagating constant 1 across .*\(bf/\\top_reg\[31\] \)
+# T017, bits that are constant by design: the kind and the frame flag of an FPU exception; TT register bits outside the mask FFFFE364; T1 and S
+# of an exception's SR; bit 0 of the addition to the stacked PC.  `keep` has done its work in EX; units do not need `last`.
+Synth 8-3333\] propagating constant 0 across .*\((\\g_fpu\.fp_x_reg\[k\]\[1\]|\\tt_reg\[[0-3]\]\[12\]|wb/\\sr_d_reg\[15\]|wb/\\x_add_reg\[0\]) \)
+Synth 8-3333\] propagating constant 1 across .*\((\\g_fpu\.fp_x_reg\[fv\]|wb/\\sr_d_reg\[13\]) \)
+Synth 8-6014\] .* element c_ux_reg\[keep\] was removed.*/ap68080_commit\.sv
+Synth 8-7129\] Port x\[last\] in module ap68080_units

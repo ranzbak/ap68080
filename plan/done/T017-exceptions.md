@@ -153,3 +153,19 @@ every clock of `S_NEXT`, so the state must do that once only.
 
 **Not covered:** exceptions with two pipes (no units there, T060); interrupts while the FPU or AMMX is in a long sequence (T018, T032; `t_ammxirq` stays red); bus errors. `t_ec040`, `t_x080`, `t_integer`, `t_halt`,
 `t_xnest`, `t_xinv`, `audit_rte_natural_*`, `audit_rte_fault_*` stay red for T018 to T023, T031; `audit_iack_vector` and `t_snirq` are dropped programs.
+
+**Added by the main session, 2026-12-25 03:25**
+
+The open corpus run finished: `int_all_insn.txt` without NOEXC, X080=0: **6,569 of 6,585 slices pass, 16 fail as listed in `corpus_exceptions.txt`, no other
+failure**, no slice without a round. T015's 82,444 rounds are in it.
+
+Timing (VM, `syn/gate_t017.sh`):
+
+| Fit | T016 | T017 | Reaches | Margin at 8.815 ns |
+|---|---:|---:|---:|---:|
+| Core alone at 7.315 ns | +0.155 | +0.116 | 7.20 ns | +1.62 |
+| Full device (44,176 LUTs) at 7.815 ns | +0.523 | +0.210 | 7.61 ns | **+1.21** |
+
+The script says FAIL: 0.31 ns less than T016 in the full device (allowed 0.2) and 11 log messages. Accepted: the plan's gate is a margin of +0.5 ns, and the messages
+are constants by design (now waived by name). But the way down is to be watched: the worst paths are `issue/uw_raw` -> `issue/m` and `issue/h` -> `uw_raw` (the microcode's
+next address), 0.2 ns in front of all others. T063 or an earlier task shortens it if a gate falls under +1.0 ns. Size: 20,241 LUTs (19,382), `commit` 539.
