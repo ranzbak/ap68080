@@ -79,7 +79,7 @@ From T017:
 | `ref/test_x080`; `tb/lint.sh` | PASS, 1,534 tests; LINT PASS |
 | FILLG of T018's FPU corpus on the core, `X080=1 FINT_HW=0` (773 slices) | 717 pass, 56 as listed (C15), 0 other |
 
-All but the third line from the end (`X080=0` corpus, on the first tree) and the six on the model ran on e4e7e0f too.
+All lines but the big corpus run are from e4e7e0f or behind it (only documents came after).
 
 **The corpus run.** Every round of the core has exactly the mismatches of the model with the same option. It ran in parts, not in one command, on three
 trees, because main moved on (all have T021, T029 and T032): f06ace7 1,264 slices, 425,089 rounds; 3e2b1e5, with T022, 1,688 and 952,067; e4e7e0f, with T022, T023, T024 and T036, 3,840 and 169,289 (3,733 for the first time, 107 as a sample, 43 of them
