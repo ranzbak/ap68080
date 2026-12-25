@@ -61,6 +61,10 @@ From the main session, 2026-12-25:
 
 (dated lines, only added to)
 
+- 2026-12-25 21:59: **b6** loaded over JTAG, the backup copy of the SD card in the board. Paul: the core boots, xSysInfo shows 2.23 (same card and program: 1.11 with today's core, image qs1), so 2.01 times today's core; SysInfo's loop in simulation said 1.94.
+  Console: both drives are found with the same ATA commands as with qs1.
+  Not done yet: Ctrl-Amiga-Amiga, ten cold starts, ten keyboard resets, 3.1 and 3.2 (which one booted is not noted), `cpu`, ShowConfig, SetPatch with 68040.library, Set68080, a ROM load from the OSD.
+
 ## Result
 
 (test command, result, commit hash)
