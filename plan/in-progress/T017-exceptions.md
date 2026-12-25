@@ -111,7 +111,16 @@ Trace against interrupt: decided for the manual, see Progress.
 
 | Command | Result |
 |---|---|
-@@ROWS@@
+| `tb/run_tests.sh $(cat tb/sets/sup.txt)` | 22 programs, 4 port modes. First run: 85 of 88; `audit_irq_slowlo`, `t_ipendsr`, `t_movem_irq` failed with `+wait=rand +noburst +slowack=6`, all three for want of time in the test, not in the core (in lock step up to the end). Tests changed; these three and the two that share the change: 20 of 20 |
+| `tb/run_tests.sh $(cat tb/sets/int_all.txt)` | ALL PASSED: 31 programs, 4 port modes |
+| the same for `t_exceptions t_exc_places t_sr080 t_irq_fuzz t_move16u`, `X080=0` | ALL PASSED |
+| `tb/run_lock.sh`, each of the 53 programs, `+wait=0` and `+wait=rand` | 106 of 106 LOCK PASS |
+| `tb/run_lock.sh t_irq_fuzz +irq=rand +seeds=50`; 20 seeds with `+wait=rand +slowack=60` | LOCK PASS, 948,346 and 934,619 instructions; no interrupt lost or doubled |
+| Corpus, `tb/sets/sup_insn.txt`, `X080=0`, with ODD_EXC, ODD_IRQ, ODD_STK, IRQ, AE (before the merge of T016) | 497 slices: 474 PASS, 23 XFAIL as listed, 0 other |
+| the same, `X080=1` (before the merge) | 427 PASS, 23 XFAIL, 47 others, all of the 68080's part: odd displacements of Bcc.B, BSR.B, DBcc.W, operation words $06xx and $4Bxx, SR bit 11, MOVE from SR in user mode |
+| Corpus, DIVU, DIVS, DIVL, DIVUL, DIVSL, CHK2, RTR, `X080=0` (after the merge; the slices T016 could not run) | 45 slices: 37 PASS, 8 XFAIL (ODD_EXC DIV*), each with exactly the model's number of mismatches |
+| Corpus, `tb/sets/int_all_insn.txt` without `--noexc`, whole set | **NOT FINISHED** (6,585 slices; no result yet, neither way) |
+| `tb/run_unit.sh` `useq` (`X080` 1, 0), `backend` (`PIPES` 1, 2), `slow`, `alu`; `tb/build_decode.sh`; `tb/lint.sh` | PASS; DECODE PASS; LINT PASS |
 
 **What runs:** vectors 3 to 11, 14, 24 to 31, 32 to 47 with formats $0, $1, $2, $3 (odd addresses); interrupts with the M bit; T1 and T0; STOP, RESET, RTE, MOVEC, SR, USP; CHK2 and
 divide by zero. One place decides (ARCHITECTURE.md section 6). **What still stops the core** (`halted`, never vector 4): FSAVE, FRESTORE and FMOVEM with a list in Dn (T018), a double fault, a multiply-accumulate.
@@ -130,6 +139,9 @@ at once was entered again, as its store was still in the store buffer. Writes of
 | `t_exc_places` | odd address keeps the new SP; no trace behind a trap; T0 not behind RTE; T0 not on a taken branch; divide by zero drops (An)+; the store of an odd JSR stays; PC of an odd JMP (d8,An,Xn); VBR ignored |
 | `t_exceptions` | interrupt before trace |
 | `t_dblfault` | RESET does not wait for the bus |
+
+**T028's rule** (late results of units, its task file): no clash with the interrupt point. Its wait for `u_late` in `S_NEXT` needs one thing more: `x_add` is added to `x_pc` in
+every clock of `S_NEXT`, so the state must do that once only.
 
 **Defects in earlier work:**
 - T014, `ap68080_decode.sv`: FDBcc with displacement -1 or -2 went 128 KB back (`useq`, seeds 1 and 4). Fixed.

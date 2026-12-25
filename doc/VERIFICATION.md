@@ -38,7 +38,7 @@ checksum of both comes from the AP68040.
 
 `sup` (T017): the supervisor model. `t_irq_fuzz` raises interrupts at random clocks (`+irq=rand`; the bench counts them and fails when
 one is answered twice), `t_exc_places` has every kind of exception behind every kind of busy pipeline, in user and
-supervisor mode, with T1, T0 and without trace. Three parts of `t_exceptions` wait for their tasks (`HAVE_*` at its top).
+supervisor mode, with T1, T0 and without trace. Two parts of `t_exceptions` wait for their tasks (`HAVE_*` at its top).
 `int_all` (T016) adds the instructions with routines of their own. Their programs, `t_movem`, `t_bf`, `t_bcd`, `t_muldiv_mul`, `t_muldiv_div`, `t_cas`,
 `t_chk2`, `t_move16`, `t_frame` (LINK, UNLK, RTD, RTR, TAS, MOVEP) and `t_mix` (sequences of them), come from
 `tb/tools/gen_t_ucode.py`: every case loads all registers, runs one instruction and adds registers, CCR and 256 bytes round a
