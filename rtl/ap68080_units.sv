@@ -32,7 +32,7 @@ module ap68080_units
 	output logic  [2:0]      bf_nb,                 // for transfers that depend on a unit (rt_t)
 	output logic             cas2_eq,
 	// control registers
-	output logic             smode, master,
+	output logic             smode, master, sfc2, dfc2,   // the last two: FC2 of MOVES
 	output logic [31:0]      cacr, vbr,
 	output logic [15:8]      sr,
 	output uexc_t            ux,                    // with u_res
@@ -210,7 +210,8 @@ module ap68080_units
 	ap68080_ammx ammx (.clk, .rst, .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
 
 	//----------------------------------------------------------------------
-	// control registers; NOP; cache maintenance
+	// control registers; NOP; cache maintenance.  The instruction cache is emptied when CACR.IE is cleared: no fetch hits while it
+	// is off, and nothing old is in it when it is on again.  The data cache still serves and writes its lines without DE
 	//----------------------------------------------------------------------
 	wire logic   ct_v = u.un == U_CT;
 	// SR is written when the stores in front have reached the bus, and the instruction ends when the new mask has met the
@@ -226,13 +227,15 @@ module ap68080_units
 	logic [31:0] spr;
 	typedef enum logic [1:0] {M_IDLE, M_ST, M_REQ, M_INV} mst_t;
 	mst_t        ms;
-	logic        m_fin;
+	logic        m_fin, m_ic;                       // the instruction cache is to be invalidated
 	assign smode    = sr[13];
 	assign master   = sr[12];
+	assign sfc2     = sfc[2];
+	assign dfc2     = dfc[2];
 	assign inv_v    = ms == M_REQ;
-	assign inv_all  = u.imm_b[4];                   // all, or a page
+	assign inv_all  = u.op == OP_SPW || u.imm_b[4]; // all, or a page
 	assign inv_addr = ua[31:6];
-	assign m_fin    = (ms == M_ST && !st_busy && !(u.cond == 4'd3 && u.imm_b[7])) || (ms == M_INV && inv_done);
+	assign m_fin    = (ms == M_ST && !st_busy && !m_ic) || (ms == M_INV && inv_done);
 	assign ffmt = ua[15:12];
 	assign fbad = ffmt > 4'd3 && ffmt != 4'd7;
 	always_comb begin
@@ -261,11 +264,12 @@ module ap68080_units
 	end
 	always_ff @(posedge clk) begin
 		case (ms)
-			M_IDLE:  if (u1 && ct_v && u.op == OP_MISC) ms <= M_ST;
-			M_ST:    if (!st_busy) ms <= u.cond == 4'd3 && u.imm_b[7] ? M_REQ : M_IDLE;
+			M_IDLE:  if (u1 && ct_v && (u.op == OP_MISC || u.op == OP_SPW)) ms <= M_ST;
+			M_ST:    if (!st_busy) ms <= m_ic ? M_REQ : M_IDLE;
 			M_REQ:   if (inv_rdy) ms <= M_INV;
 			default: if (inv_done) ms <= M_IDLE;
 		endcase
+		if (u1) m_ic <= u.op == OP_SPW ? u.imm_b[7:0] == 8'h02 && cacr[15] && !ua[15] : u.cond == 4'd3 && u.imm_b[7];
 		if (u1 && ct_v && u.op == OP_SPW) case (u.imm_b)
 			8'h00:   sfc  <= ua[2:0];
 			8'h01:   dfc  <= ua[2:0];
@@ -296,7 +300,7 @@ module ap68080_units
 		if (fp_fin) ux <= fp_x;
 		else if (u.un == U_CT && u.op == OP_RTEF) begin ux.v <= fbad; ux.vec <= 8'd14; ux.next <= 1'b0; end
 		else if (u.un == U_CT && u.op == OP_RTE)  begin ux.v <= fmt1; ux.k <= X_RTE; end
-		else if (m_fin)                           begin ux.v <= u.cond == 4'd1 || u.cond == 4'd2; ux.k <= u.cond[0] ? X_RESET : X_STOP; end
+		else if (m_fin)                           begin ux.v <= u.op == OP_MISC && (u.cond == 4'd1 || u.cond == 4'd2); ux.k <= u.cond[0] ? X_RESET : X_STOP; end
 		else if (u.un == U_CM)                    begin ux.v <= cm_trap; ux.vec <= 8'd6; end
 		else if (!div0)                           ux.v <= 1'b0;
 		if (rst || !fin) ux.v <= 1'b0;

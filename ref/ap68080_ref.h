@@ -20,6 +20,7 @@ struct Bus {
 	virtual ~Bus() = default;
 	virtual bool read(u32 a, int size, int fc, u32 &d) = 0;
 	virtual bool write(u32 a, int size, int fc, u32 d) = 0;
+	virtual bool cached(u32) { return true; }      // the wrapper's regions: data there may be cached (doc/MEMORY.md section 1)
 	virtual void reset_out() {}                            // the RESET instruction
 };
 

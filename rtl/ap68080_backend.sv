@@ -14,7 +14,7 @@ module ap68080_backend
 	// D3
 	input  wire logic    [PIPES-1:0] in_v,         // slot 0 first; taken when in_rdy
 	input  wire uop_t    [PIPES-1:0] in_uop,
-	output logic                     in_rdy, in_room,
+	output logic                     in_rdy, in_room, empty,
 	output logic                     redir,        // everything in front dies; uops offered in this clock are dropped
 	output logic                     jump,         // ... and the front end continues at target.  Without it:
 	output logic                     hold,         // ... a level from the next clock on: nothing but this record
@@ -26,6 +26,7 @@ module ap68080_backend
 	// regions: the address in DC1, and in the clock after it whether it may be cached
 	output logic [31:0]              dc_addr,
 	input  wire logic                dc_cach,
+	input  wire logic                dc_de,        // the data cache may take new lines (CACR.DE)
 	// wide register file, for the 64-bit instructions (T030, T032)
 	input  wire logic                w_we,
 	input  wire logic [4:0]          w_wa,
@@ -102,7 +103,7 @@ module ap68080_backend
 	logic  [7:0]                 cp_exc;
 	logic [31:0]                 cp_pc, x_ipc;
 	logic  [2:0]                 bf_nb;
-	logic                        cas2_eq;
+	logic                        cas2_eq, sfc2, dfc2;
 	logic [31:0]                 ua, ub, u_res;
 	logic  [4:0]                 u_fl, u_fm;
 	assign redir   = kill && kredir;
@@ -112,13 +113,13 @@ module ap68080_backend
 	ap68080_rf #(.NW(PIPES + 1), .NR(2 * PIPES + 2), .DW(32)) low (.clk, .we(rf_we), .wa(rf_wa), .wd(rf_wd),
 		.ra({ra_ex, ra_ag}), .rd({rd_ex, rd_ag}));
 	ap68080_rf #(.NW(1), .NR(3), .DW(64)) wide (.clk, .we(w_we), .wa(w_wa), .wd(w_wd), .ra(w_ra), .rd(w_rd));
-	ap68080_agen #(.PIPES(PIPES)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .ra(ra_ag), .rd(rd_ag),
-		.commit, .kill, .redir(kredir), .wb_res, .go, .part_next, .solo, .u_fin(u_wfin), .u_dk, .bf_nb, .cas2_eq, .cp_bs, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
+	ap68080_agen #(.PIPES(PIPES)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .empty, .ra(ra_ag), .rd(rd_ag),
+		.commit, .kill, .redir(kredir), .wb_res, .go, .part_next, .solo, .u_fin(u_wfin), .u_dk, .bf_nb, .cas2_eq, .smode, .sfc2, .dfc2, .cp_bs, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
 `ifndef SYNTHESIS
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
-	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N)) dcache (.clk, .rst, .d1_v, .d1, .d1_cach(dc_cach),
+	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N)) dcache (.clk, .rst, .de(dc_de), .d1_v, .d1, .d1_cach(dc_cach),
 		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
 		.go, .part_next, .solo, .dw_v, .dw, .dw_data, .dw_rdy, .dr_v, .dr_fill, .dr,
 		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err));
@@ -141,11 +142,11 @@ module ap68080_backend
 	generate if (PIPES == 1) begin : g_units
 		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !ex_slow && !kill), .x(ux), .rd(ex_rd),
 			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .fin(u_fin), .fin_wait(u_wfin),
-			.u_res, .u_fl, .u_fm, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .smode, .master, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
+			.u_res, .u_fl, .u_fm, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done);
 	end
 	else begin : g_nounits                       // two slots: their uops go through the ALU, without a meaning
-		assign {u_fin, u_wfin, u_dk, u_tk, bf_nb, cas2_eq, u_res, u_fl, u_fm, master, cacr, vbr, sr, uexc, inv_v, inv_all, inv_addr} = '0;
+		assign {u_fin, u_wfin, u_dk, u_tk, bf_nb, cas2_eq, u_res, u_fl, u_fm, master, sfc2, dfc2, cacr, vbr, sr, uexc, inv_v, inv_all, inv_addr} = '0;
 		assign smode = 1'b1;
 		wire unused = &{1'b0, sr_we, sr_d, dw_busy};
 	end endgenerate

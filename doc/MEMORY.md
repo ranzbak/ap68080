@@ -11,7 +11,18 @@ Nothing in the core decides what is RAM. Three sources, in this order:
    fetches also chip RAM, slow RAM and the ROM (ICHIP). Everything else is never cached and never read
    speculatively: chipset and CIA registers, autoconfig, the RTG registers, undecoded space.
 2. **DTT0/1 and ITT0/1** (ISA.md section 4): cache mode and write protection per region, set by software.
-3. **CACR** DE and IE.
+3. **CACR** DE and IE. Without DE a miss brings no line in, but lines that are there still serve and take stores, as on the
+   68040. A MOVEC that clears IE invalidates the whole instruction cache; the instruction ends when that is done.
+
+**Never speculatively**, in full (`t_region`, `tb_fetch`):
+
+- Data: a noncachable load is killed in WB, where it is the oldest and nothing can stop it any more, read once behind every store in
+  front of it, and issued again with the value in the hold register. A misaligned one is split; the bytes come in ascending order.
+- Instructions: fetch runs ahead and D2 follows direct branches, on wrong paths too. That is allowed in memory only: fast, chip and slow RAM
+  and the ROM, cached or not (`region().mem`; chip RAM whatever `ichip_ena` says). A block anywhere else is asked for when nothing in
+  front of it is left, so that the program is sure to get there: 16 bytes at a time. Programs in cartridge or autoconfig space
+  run, slowly. Two things may still be read there that the program does not use: the rest of the 16 bytes, and the next 16
+  behind an instruction whose length the predecoder did not find (most have more than 5 words).
 
 A line is cached only if all three allow it. Data from chip RAM is never cached: the chipset changes it by DMA.
 An address inside both a fast RAM window and chip RAM counts as fast RAM, as in today's bridge: `tb/tb_ap68080.sv` maps
@@ -57,8 +68,9 @@ prefetcher is an ideas file (I202), not in the plan.
   If it holds every byte of the load it is forwarded (one and two groups ahead only with the same address and size),
   else the load is replayed until that store is in the cache or, when it holds the bytes, in the buffer.
 - Stores to noncachable regions and all device accesses are serialised: the store buffer drains first, and the
-  access goes to the bus only when its instruction is the oldest.
-- Copyback lines are pushed on eviction, CPUSH, and on a change of DTT or CACR.
+  access goes to the bus only when its instruction is the oldest. The function code travels with the access (`acc_t.su`): S may
+  have changed when a store leaves the buffer.
+- Copyback lines are pushed on eviction, CPUSH, and on a change of DTT.
 
 ## 4. Coherency
 

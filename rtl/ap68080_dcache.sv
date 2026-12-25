@@ -13,8 +13,10 @@
 // reaches the bus for a group that is not the oldest, and a noncachable load reads the bus exactly once.
 //
 //   miss             the line is filled, again              (the bus unit takes every store in the buffer first)
-//   noncachable load single reads into the hold register, again                             (the same)
-//   line crossing    a pass over the second line (`part`: address + 4) that notes its bytes and its way, then the access
+//   noncachable load (and a miss without DE)
+//                    single reads into the hold register, again                             (the same)
+//   line crossing    a pass over the second line (`part`: address + 4) that notes its bytes and its way, then the access;
+//                    in front of all that a noncachable load reads its bytes of the first line: addresses go up on the bus
 //   overlap          again at once: by then the store is in the store buffer, or gone
 //   buffer full      again when at most one store is left
 `default_nettype none
@@ -27,6 +29,7 @@ module ap68080_dcache
 	parameter int SB_N  = ap68080_pkg::SB_N       // a power of two
 )(
 	input  wire logic                  clk, rst,
+	input  wire logic                  de,         // a miss fills a line (CACR.DE); lines that are there serve and take stores without it
 	// DC1
 	input  wire logic                  d1_v,
 	input  wire ag_t                   d1,
@@ -93,7 +96,7 @@ module ap68080_dcache
 			hi = top[3] && 3'(l) <= top[2:0];
 			m1.a.be[l] = d1.part ? hi : lo || (hi && !m1.xline);
 		end
-		m1.a.ln = d1.ea[31:6]; m1.a.io = d1.ea[5:3]; m1.a.ie = d1.ie; m1.a.cach = 1'b0;
+		m1.a.ln = d1.ea[31:6]; m1.a.io = d1.ea[5:3]; m1.a.ie = d1.ie; m1.a.su = d1.su; m1.a.cach = 1'b0;
 	end
 
 	// a load against one older store: any byte the same; every byte there; the same bytes
@@ -152,6 +155,7 @@ module ap68080_dcache
 	logic [WAYS-1:0][TW:0]      tq;           // DC2
 	logic [IW:0]            sweep;
 	acc_t                   ra_q;             // the access being filled or read
+	logic                   ra_part;          // ... by the pass over the second line
 	logic                   filling;
 	wire logic fbeat = dr_beat && filling;
 	always_comb begin
@@ -262,7 +266,7 @@ module ap68080_dcache
 		ld_q <= r;
 		if (!ex_w) begin
 			waye <= way3;
-			ce   <= c3 == C_NONE && miss3 ? C_MISS : c3;
+			ce   <= c3 == C_NONE && miss3 ? (de ? C_MISS : C_READ) : c3;
 		end
 		// EX -> WB
 		wayw <= waye;
@@ -346,7 +350,7 @@ module ap68080_dcache
 					if (filling) vic <= {vic[WAYS-2:0], vic[WAYS-1]};
 					else begin
 						hold_be <= hold_be | ra_q.be;
-						if (part_next) begin part_next <= 1'b0; part_ok <= 1'b1; end
+						if (ra_part) begin part_next <= 1'b0; part_ok <= 1'b1; end
 					end
 				end
 				default: ;
@@ -358,7 +362,10 @@ module ap68080_dcache
 						part_next <= 1'b0; part_ok <= 1'b1;
 						if (mw.rd) hold_be <= (mw.hold ? hold_be : '0) | mw.a.be;
 					end
-					C_CROSS: part_next <= 1'b1;
+					C_CROSS: begin
+						part_next <= 1'b1;
+						if (mw.rd && !mw.a.cach) begin st <= W_BUS; go <= 1'b0; end
+					end
 					C_FULL:  begin st <= W_FULL;  go <= 1'b0; end
 					C_READ:  begin st <= W_BUS;  go <= 1'b0; end
 					C_MISS:  begin st <= W_BUS;  go <= 1'b0; filling <= 1'b1; end
@@ -366,7 +373,7 @@ module ap68080_dcache
 				endcase
 			end
 		end
-		if (replay) ra_q <= mw.a;
+		if (replay) begin ra_q <= mw.a; ra_part <= mw.part; end
 		if (v3 && m3.part) begin ha <= m3.a; hway <= way3; end
 		for (int l = 0; l < 8; l++)
 			if (v3 && m3.part && m3.a.be[l])                 hold_d[l] <= lane[l];

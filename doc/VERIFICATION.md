@@ -39,6 +39,9 @@ checksum of both comes from the AP68040.
 `sup` (T017): the supervisor model. `t_irq_fuzz` raises interrupts at random clocks (`+irq=rand`; the bench counts them and fails when
 one is answered twice), `t_exc_places` has every kind of exception behind every kind of busy pipeline, in user and
 supervisor mode, with T1, T0 and without trace. Two parts of `t_exceptions` wait for their tasks (`HAVE_*` at its top).
+**Region maps.** `tb_ap68080.sv` has two (`$F180`, `+amiga`): all fast RAM, and an Amiga's: chip RAM at 0, fast RAM at `$01000000`, a device
+at `$00DFF000`. `t_region` (T020) uses the second and compares a log of the device's accesses. Any program can run with `+amiga`: then all its data
+is noncachable.
 `int_all` (T016) adds the instructions with routines of their own. Their programs, `t_movem`, `t_bf`, `t_bcd`, `t_muldiv_mul`, `t_muldiv_div`, `t_cas`,
 `t_chk2`, `t_move16`, `t_frame` (LINK, UNLK, RTD, RTR, TAS, MOVEP) and `t_mix` (sequences of them), come from
 `tb/tools/gen_t_ucode.py`: every case loads all registers, runs one instruction and adds registers, CCR and 256 bytes round a
@@ -146,7 +149,7 @@ CORE=<directory> tb/run_lock.sh ...         # the rtl/ and tb/asm/ of another ch
 is compared when it is over: the whole register file as the commits have written it (temporaries left out), PC and
 operation word, the SR bits of `SR_MASK`, the vector, and the stores as a set of bytes, so the core may split and order
 them inside the instruction. The commits of the reset routine have PC 0 and only their register writes count. The bench's
-registers `$F100` to `$F2FF` read in the model as the core's bus last showed them.
+registers `$F100` to `$F3FF` read in the model as the core's bus last showed them.
 
 What a task that extends the commit port must do is in INTERFACES.md section 3. Until `last` exists the harness ends an
 instruction at the next commit with another PC and guesses for instructions that jump to themselves.

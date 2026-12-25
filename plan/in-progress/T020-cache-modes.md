@@ -49,11 +49,33 @@ From T003:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+Part 1, what a boot needs (handed back on its own):
+
+1. Data: nothing to build but one thing. A noncachable load already goes to the bus once, from WB, behind every store. New: a load over a
+   line end reads the lower line first. The function code (FC2) travels with every access from AG on (`ag_t.su`, `acc_t.su`), for MOVES from SFC, DFC.
+2. Instructions: fetch runs ahead of the program, also on wrong paths, and D2 follows direct branches it finds there. A block outside of all
+   memory (`region().mem` in `ap68080.sv`: neither fast, chip, slow RAM nor ROM) is fetched only when nothing is left in front of it: window of D1,
+   decode, issue and the back end's window empty for 8 clocks. Then its address is the program's.
+3. Bench: region map by `$F180` or `+amiga` (chip RAM at 0, fast RAM at $01000000, the bench page at $00DFF000 as a device), a log of the accesses to the device.
+4. `t_region.s`: every kind of access to the device, count and order; wrong paths; programs in the device's space. All sets again with `+amiga`.
+
+Part 2:
+
+5. DTT match in DC1 to registers for DC2: cached, copyback, protected. ITT match beside the fetch region.
+6. Copyback: dirty bits per 16 bytes beside the tags; a victim is written before the fill. A change of the mode of a cached line (DTT, DE): see Progress.
+7. Protection: a store or locked access that hits W is killed in WB like any other exception; format $7 by `EXC_FMT7`.
+8. TC, URP, SRP, MMUSR read 0 (`spr`); `t_ec040`, `t_ttmode`, `t_cache*`.
 
 ## Progress
 
 (dated lines, only added to)
+
+- 2026-12-25: part 1. `t_region` failed first on: instruction fetches in the device's space from wrong paths (fetch ahead, D2's direct branches);
+  a load over a line end that read the upper line first; FC2 of a store from SR at the time it left the buffer.
+- 2026-12-25: found while reading for part 1, fixed: without CACR.DE the data cache was not looked at, so a store went past a line that was there and the
+  old line served when DE came back. As on the 68040 DE only stops new lines. `t_region` 62-66.
+- 2026-12-25: found by T017, fixed: with IE cleared the instruction cache still hit. The MOVEC now invalidates it. `t_region` 67-69.
+- 2026-12-25: the condition "row a has nothing" in the quiet clocks of fetch changed no result when it was taken out in a copy: removed.
 
 ## Result
 

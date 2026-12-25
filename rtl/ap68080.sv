@@ -63,7 +63,7 @@ module ap68080
 	//----------------------------------------------------------------------
 	// what may be cached
 	//----------------------------------------------------------------------
-	typedef struct packed { logic data, code; } cach_t;
+	typedef struct packed { logic data, code, mem; } cach_t;      // mem: reading it has no side effect
 	function automatic cach_t region(input logic [31:16] a);
 		logic lo, fast, chip, slow, rom;
 		lo   = a[31:24] == 8'd0;
@@ -74,17 +74,26 @@ module ap68080
 		rom  = lo && (a[23:20] == 4'hF || a[23:19] == 5'b11100);
 		region.data = fast;
 		region.code = fast || chip || slow || rom;
+		region.mem  = fast || (lo && a[23:21] == 3'd0) || slow || rom;
 	endfunction
 	logic [31:0] dc_addr;
 	logic [31:4] fill_addr;
-	logic        dc_cach, fill_cach;
+	logic [31:16] miss_addr;
+	logic        dc_cach, fill_cach, miss_dev, iss_empty, be_empty, empty;
 	logic [31:0] cacr;
-	cach_t       dr, cr;
+	/* verilator lint_off UNUSEDSIGNAL */         // (each looks at its own fields)
+	cach_t       dr, cr, mr;
+	/* verilator lint_on UNUSEDSIGNAL */
 	always_comb begin
 		dr = region(dc_addr[31:16]);
 		cr = region(fill_addr[31:16]);
+		mr = region(miss_addr);
 	end
-	always_ff @(posedge clk) dc_cach <= dr.data && cacr[31];
+	always_ff @(posedge clk) begin
+		dc_cach  <= dr.data;
+		miss_dev <= !mr.mem;
+		empty    <= iss_empty && be_empty;
+	end
 	assign fill_cach = cr.code && cacr[15];
 
 	//----------------------------------------------------------------------
@@ -128,12 +137,12 @@ module ap68080
 	logic [31:0] fill_data;
 	ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB), .BTC_N(BTC_N), .BTC_WAYS(BTC_WAYS), .BHT_N(BHT_N), .RAS_N(RAS_N)) fetch (
 		.clk, .rst_n(!rst_f), .d1_v, .d1, .stall, .d1_nop, .ex_v(jump), .ex_pc(target[31:1]), .res,
-		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .fill_req, .fill_addr, .fill_v, .fill_data, .fill_last, .fill_keep,
+		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .miss_addr, .miss_dev, .empty, .fill_req, .fill_addr, .fill_v, .fill_data, .fill_last, .fill_keep,
 		.inv_v(sn_v || iv_v), .inv_all(sn_v ? sn_all : iv_all), .inv_addr(sn_v ? sn_addr : iv_addr),
 		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit);
 	ap68080_decode #(.X080(X080)) decode (.clk, .rst(rst_d), .flush(redir || hold), .d1_v, .d1(d1[0]), .stall, .d1_nop, .smode,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .r_v, .r, .tg);
-	ap68080_issue issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .room(u_room), .u_v, .u);
+	ap68080_issue issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .room(u_room), .empty(iss_empty), .u_v, .u);
 `ifndef SYNTHESIS
 	ap68080_pkg::commit_t [1:0] cmt;               // for the benches
 	logic trace;                                   // +cmt: every uop that commits
@@ -156,7 +165,7 @@ module ap68080
 	always_ff @(posedge clk) if (!rst && u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end
 `endif
 	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .FPU_ON(FPU), .X080_ON(X080)) backend (.clk, .rst,
-		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_cach,
+		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_cach, .dc_de(cacr[31]),
 		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
 		.fill_req, .fill_cach, .fill_addr, .fill_v, .fill_last, .fill_keep, .fill_data,
 		.smode, .master, .cacr, .vbr(vbr_out), .inv_v(iv_v), .inv_all(iv_all), .inv_addr(iv_addr), .inv_rdy(iv_rdy), .inv_done(iv_done),

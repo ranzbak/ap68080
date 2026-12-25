@@ -10,7 +10,7 @@ module ap68080_biu
 	import ap68080_pkg::acc_t;
 (
 	input  wire logic         clk, rst,
-	input  wire logic         sup,            // supervisor, for mem_fc
+	input  wire logic         sup,            // supervisor, for the FC of an instruction fetch
 	input  wire logic         quiet,          // RESET: start nothing but the stores that wait ...
 	output logic              idle,           // ... and nothing is under way
 	// data: store
@@ -107,7 +107,7 @@ module ap68080_biu
 			B_PREP: begin
 				beat      <= 2'd0;
 				mem_write <= wr; mem_instr <= ins; mem_cach <= a.cach;
-				mem_fc    <= {sup, ins, !ins};
+				mem_fc    <= {ins ? sup : a.su, ins, !ins};
 				mem_line  <= fill && !one;
 				mem_size  <= fill ? 2'd2 : psz;
 				mem_addr  <= fill ? {a.ln, word, 2'b00} : {a.ln, bank ? a.io : a.ie, bank, off};

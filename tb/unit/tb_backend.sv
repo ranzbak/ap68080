@@ -77,7 +77,8 @@ module tb_backend
 	//---------------------------------------------------------------- the design
 	logic [PIPES-1:0] in_v;
 	uop_t [PIPES-1:0] in_uop;
-	logic in_rdy, redir, cach;
+	logic in_rdy, redir, cach, dc_de;
+	int cur;
 	logic [31:0] target, dc_addr;
 	logic w_we; logic [4:0] w_wa; logic [63:0] w_wd; logic [2:0][4:0] w_ra; logic [2:0][63:0] w_rd;
 	logic fill_req, fill_cach, fill_v, fill_last, fill_keep;
@@ -88,10 +89,14 @@ module tb_backend
 	logic [31:0] mem_addr, mem_wdata, mem_rdata;
 	logic [2:0] mem_fc;
 	commit_t [1:0] cmt;
-	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB)) dut (.dc_cach(cach), .in_room(), .res(), .smode(), .master(), .cacr(), .vbr(),
+	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB)) dut (.dc_cach(cach), .in_room(), .empty(), .res(), .smode(), .master(), .cacr(), .vbr(),
 		.inv_v(), .inv_all(), .inv_addr(), .inv_rdy(1'b1), .inv_done(1'b1), .halted(), .dbg_pc(),
 		.jump(), .hold(), .x_v(), .x_rt(), .x_pc(), .ipl_n(3'b111), .nresetout(), .*);
-	always_ff @(posedge clk) cach <= !dc_addr[AW-1];
+	always_ff @(posedge clk) begin
+		cach <= !dc_addr[AW-1];
+		if (rst || cur == 0) dc_de <= 1'b1;
+		else if ($urandom % 256 == 0) dc_de <= !dc_de;      // it may change at any time here: a miss fills a line or does not
+	end
 
 	logic snoop_stb, xfer_v, xfer_rd, ev, ev_rd, ev_err;
 	logic [31:0] snoop_addr, xfer_addr, ev_addr, ev_data;
@@ -119,7 +124,6 @@ module tb_backend
 		errors <= errors + 1;
 		if (errors < 10) $display("FAIL backend: seed %0d group %0d clock %0d: %s", cur, ci, now, s);
 	endtask
-	int cur;
 	always_ff @(posedge clk) if (!rst && running) begin
 		idle <= int'($urandom % 16) < gap;
 		if (in_v[0] && in_rdy) begin

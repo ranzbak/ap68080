@@ -228,6 +228,7 @@ package ap68080_pkg;
 		logic  [2:0] ie;         // bits 5:3 of ea + 4: the double word whose bytes 0 to 3 the access uses
 		logic  [1:0] size;
 		logic        rd, wr;
+		logic        su;         // FC2: supervisor data
 		logic        sxw;        // sign-extend a word load
 		logic        nofw;       // its load cannot take a store's data in EX
 		logic        slot;       // the slot that owns the access
@@ -244,6 +245,7 @@ package ap68080_pkg;
 		logic [31:6] ln;
 		logic  [2:0] ie, io;
 		logic  [0:7] be;
+		logic        su;         // FC2
 		logic        cach;       // the memory port may cache it
 	} acc_t;
 

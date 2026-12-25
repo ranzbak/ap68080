@@ -39,8 +39,13 @@ If the compare against the pipeline costs timing: compare line addresses only (2
 ## Notes from other tasks
 
 From T017:
-- Set `HAVE_MOVESFC` to 1 in `tb/asm/t_exceptions.s` when MOVES shows its function code on the bus.
 - A write of SR, RTE, STOP and NOP wait for `dw_busy` of the bus unit (a store waiting or on the bus, not only taken). A copyback store that hits must not count as busy, or every RTE costs a push; a store to a serialised page must.
+
+From T020 (part 1):
+- MOVES shows its function code on the bus; `HAVE_MOVESFC` is 1 in `tb/asm/t_exceptions.s`.
+- A MOVEC that clears CACR.IE invalidates the instruction cache through the states CINV uses (`ms` in `ap68080_units.sv`).
+- While IE is set, a store into cached code still leaves the old words in the instruction cache, in chip RAM too: the core's own writes do not
+  come back on the snoop port.
 
 From T016:
 - `t_integer` (`tb/sets/int_wait.txt`) stores into the next instruction without CINV: in step for 910 of 956 instructions, then the core runs the old word.

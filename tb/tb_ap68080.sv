@@ -51,6 +51,13 @@
 //   $F178 long  a read counter: each read returns the reads so far         //
 //   $F17C       arm a one-shot bus error on the next write to +wtea=<hex>  //
 //               (default $8000)                                            //
+//   $F180 word  region map: 0 all is fast RAM (at reset); 1 (+amiga: at   //
+//               reset) an Amiga: chip RAM at 0, fast RAM at $01000000 (a   //
+//               mirror), a device at $00DFF000                             //
+//   $F184 long  instruction fetches at $00DFFxxx, in beats                 //
+//   $F188 long  data accesses at $00DFF400-$00DFF5FF, a write clears it;   //
+//               the first 64 are at $F300: bit 31 read, 27-24 byte lanes,  //
+//               15-0 address                                               //
 //   $F294 long  copied to $F2A8 when written                               //
 //   $F298 long  a write copies $F2DC into $F29C                            //
 //   $F2AC long  (read) the clock                                           //
@@ -70,7 +77,7 @@
 //                                                                          //
 // Plusargs: those of mem_port_model.sv, +timeout=<cycles>, +trace,         //
 // +slowlo=<n> (memory below $1000 waits n clocks more), +iplskew, +cap,    //
-// +wtea, +irq=rand.                                                        //
+// +wtea, +irq=rand, +amiga.                                                //
 //--------------------------------------------------------------------------//
 
 `timescale 1ns/1ps
@@ -109,6 +116,7 @@ logic        halted, nresetout;
 
 // (the bits in ipl_lagm a clock late: ipl_old is the level a clock ago)
 logic  [2:0] ipl_lvl, ipl_lagm, ipl_old;
+logic        amiga;                     // $F180
 wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
 
 ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FPU_DIV(`FPU_DIV)) dut (
@@ -116,8 +124,8 @@ ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FPU_D
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
-	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(1'b1), .z3ram_blk(16'd0), .z3ram_base2(8'd0),
-	.z3ram_ena2(1'b0), .ichip_ena(1'b1), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
+	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(16'd0), .z3ram_base2(8'd1),
+	.z3ram_ena2(amiga), .ichip_ena(1'b1), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
 	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr),
 	.ipl_n(~ipl_sk),
 	.cacr_out(), .vbr_out(vbr), .nresetout(nresetout), .cache_maint(),
@@ -132,7 +140,7 @@ logic        ev, ev_rd, ev_err;
 logic [31:0] ev_addr, ev_data;
 logic  [3:0] ev_be;
 logic  [2:0] ev_fc;
-mem_port_model #(.AW(20), .MIRROR01(1)) mem (
+mem_port_model #(.AW(20), .MIRROR01(1), .DEVICE(1)) mem (
 	.clk(clk), .nreset(rst_n),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_size(mem_size),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
@@ -259,6 +267,7 @@ always_ff @(posedge clk) begin
 		berr_arm <= 1'b1; fberr_arm <= 1'b0; dtea_arm <= 1'b0;
 		fetch_stall <= '0; trst_cnt <= '0;
 		irq_run <= 1'b0; irq_pend <= '0; irq_gap <= 0; irq_7 <= 0;
+		amiga <= $test$plusargs("amiga") != 0;
 	end
 	else begin
 		if (!nresetout && mem_req) begin
@@ -295,6 +304,14 @@ always_ff @(posedge clk) begin
 			if (wa == 16'hF140)                                berr_arm  <= 1'b0;
 			if (ev_code)                                       fberr_arm <= 1'b0;
 			if (ev_rd && !ev_code && wa[15:2] == dtea_a[15:2]) dtea_arm  <= 1'b0;
+		end
+		if (ev && !ev_err && ev_addr[31:12] == 20'h00DFF) begin
+			if (ev_code) mem.mem[16'hF184 >> 2] <= mem.mem[16'hF184 >> 2] + 1;
+			else if (ev_addr[11:9] == 3'd2) begin
+				if (mem.mem[16'hF188 >> 2] < 64)
+					mem.mem[(16'hF300 >> 2) + mem.mem[16'hF188 >> 2][5:0]] <= {ev_rd, 3'd0, ev_be, 8'd0, wa};
+				mem.mem[16'hF188 >> 2] <= mem.mem[16'hF188 >> 2] + 1;
+			end
 		end
 		if (ev && !ev_err && !ev_code) begin
 			if (ev_rd && wa[15:2] == 14'(16'hF178 >> 2)) mem.mem[16'hF178 >> 2] <= mem.mem[16'hF178 >> 2] + 1;
@@ -337,6 +354,8 @@ always_ff @(posedge clk) begin
 						if (ww[2:0] == 3'd7) irq_7 <= cycles;
 						if (!irq_pend[ww[2:0]]) begin errors <= errors + 1; $display("FAIL: interrupt %0d taken twice (cycle %0d)", ww[2:0], cycles); end
 					end
+				16'hF180: amiga <= ww[0];
+				16'hF188: mem.mem[16'hF188 >> 2] <= '0;
 				16'hF16E: begin ipl_lagm <= ww[2:0]; ipl_skw_lvl <= ww[6:4]; ipl_skw <= ww[15:8]; end
 				default: ;
 			endcase

@@ -231,17 +231,17 @@ void Ref::fault(const Acc &x, bool atc) {
 }
 
 // UM 3.4: the cache mode (0 write-through, 1 copyback, 2 noncachable serialized, 3 noncachable); no register
-// matches: write-through.  A write to a protected region is an access error.
+// matches: write-through.  A write to a protected region is an access error.  Data outside of fast RAM is never cached.
 int Ref::mode_of(const Acc &x, bool code) {
-	bool su = x.fc & 4;
+	bool su = x.fc & 4, nc = !code && !bus.cached(x.a);
 	for (int i = 0; i < 2; i++) {
 		u32 t = tt[i + (code ? 0 : 2)];
 		if (!(t & 0x8000) || ((t >> 14 & 1) == 0 && bool(t & 0x2000) != su)) continue;
 		if (((x.a ^ t) >> 24) & ~(t >> 16) & 0xFF) continue;
 		if ((t & 4) && (!x.rd || x.lock)) fault(x, true);
-		return t >> 5 & 3;
+		return nc ? 2 : t >> 5 & 3;
 	}
-	return 0;
+	return nc ? 2 : 0;
 }
 
 // Write a dirty line back.  The cache no longer has it, whatever happens (UM 8.4.6.6: the frame has the data).

@@ -24,6 +24,7 @@ module ap68080_agen
 	input  wire ap68080_pkg::uop_t [PIPES-1:0] in_uop,
 	output logic                               in_rdy,
 	output logic                               in_room,     // ... and for the uops of the next two clocks as well
+	output logic                               empty,       // every group has committed
 	// register file, base and index
 	output logic      [1:0][4:0]               ra,
 	input  wire logic [1:0][31:0]              rd,
@@ -38,6 +39,7 @@ module ap68080_agen
 	input  wire logic                          u_fin, u_dk, // a unit's last clock; its uop does not write its register
 	input  wire logic      [2:0]               bf_nb,       // rt_t: bytes that hold the bit field; CAS2 found its operands equal
 	input  wire logic                          cas2_eq,
+	input  wire logic                          smode, sfc2, dfc2,   // FC2 of the accesses; MOVES: of SFC, DFC
 	// the oldest group: in the clock it is in WB
 	output ap68080_pkg::bside_t                cp_bs,
 	output logic      [31:0]                   cp_pc,       // of its youngest uop, as the next three
@@ -67,6 +69,7 @@ module ap68080_agen
 		logic [31:0] disp;
 		logic  [7:0] amt;
 		rt_t         rt;
+		logic        sfc, dfc;     // MOVES
 	} adr_t;
 	typedef struct packed {
 		logic [PIPES-1:0]       v;
@@ -95,7 +98,7 @@ module ap68080_agen
 		           nofw: !(im.msz == SZ_L || im.msz == im.sz || (im.a_sxw && im.a_src == OS_MEM)) ||
 		                 (in_uop[0].un == U_FP && im.a_src != OS_MEM && im.b_src != OS_MEM),
 		           base: im.base, idx: im.idx, upd_reg: im.upd_reg, scale: im.scale, msz: im.msz,
-		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt};
+		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt, sfc: im.mfc == MFC_SFC, dfc: im.mfc == MFC_DFC};
 		for (int p = 0; p < PIPES; p++) begin
 			in_g.x[p] = '{op: iu[p].op, sz: iu[p].sz, cond: iu[p].cond, ccr_we: iu[p].ccr_we,
 			              a_src: iu[p].a_src, a_reg: iu[p].a_reg, a_sxw: iu[p].a_sxw, a_upd: iu[p].a_upd,
@@ -127,11 +130,12 @@ module ap68080_agen
 	always_ff @(posedge clk) begin
 		if (rst) begin
 			wp <= '0; rp <= '0; cp <= '0;
-			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; blk <= 1'b0; bad <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
+			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; blk <= 1'b0; bad <= 1'b0; empty <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
 		end
 		else begin
 			wp <= wp_n;
 			cp <= cp_n;
+			empty   <= wp_n == cp_n;
 			in_rdy  <= (QA+1)'(wp_n - cp_n) != (QA+1)'(QD);
 			in_room <= (QA+1)'(wp_n - cp_n) <= (QA+1)'(QD - 3);
 			if (kill) begin
@@ -260,7 +264,7 @@ module ap68080_agen
 		ag_udisp <= rr.a.pinc ? {{24{rr.a.amt[7]}}, rr.a.amt} : rr.a.disp;
 		ag_upd_reg <= rr.a.upd_reg;
 		ag <= '{ea: '0, ie: '0, size: rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W,
-		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,
+		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, su: rr.a.sfc ? sfc2 : rr.a.dfc ? dfc2 : smode, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,
 		        part: first && part_next, hold: first, upd_v: rr.a.upd_v, upd_reg: rr.a.upd_reg, upd_val: '0};
 		d1 <= ag; d1.ea <= ea; d1.ie <= e4[5:3]; d1.upd_val <= upd;
 	end

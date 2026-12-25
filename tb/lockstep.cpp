@@ -34,8 +34,10 @@ struct LockMem : Bus {
 	u32 pk_data = 0;
 	int pk_n = 1;
 	bool pk_snoop = false;
+	bool amiga = false;             // $F180
+	bool cached(u32 a) override { return !amiga || a >> 24 == 1; }
 
-	static bool map(u32 a, u32 &p) { p = a & 0xFFFFF; return a < 1 << 20 || a >> 16 == 0x100; }
+	static bool map(u32 a, u32 &p) { p = a >> 12 == 0xDFF ? a & 0xFFFF : a & 0xFFFFF; return a < 1 << 20 || a >> 16 == 0x100 || a >> 12 == 0xDFF; }
 	bool read(u32 a, int n, int, u32 &d) override {
 		u32 p;
 		if (!map(a, p)) return false;
@@ -51,6 +53,7 @@ struct LockMem : Bus {
 		u16 v = n == 4 ? d >> 16 : d;
 		switch (a & 0xFFFE) {
 		case 0xF130: m[0x3500] = v >> 8; m[0x3501] = v; m[0x3502] = m[0x3503] = 0; break;
+		case 0xF180: amiga = v & 1; break;
 		case 0xF2F4: pk_data = d; break;
 		case 0xF2FC: pk_n = v & 8 ? 64 : v & 4 ? 4 : 1; pk_snoop = v & 2; break;
 		case 0xF2F0:
@@ -70,6 +73,7 @@ public:
 	LockMem mem;
 	Ref  cpu;
 	std::string corrupt;            // +corrupt=
+	bool amiga = false;             // +amiga
 	u64  corrupt_at = 100, commits = 0, insns = 0;
 	bool failed = false, corrupted = false;
 	std::vector<std::pair<u32, bool>> berrs;   // where the core got bus errors since the last access error
@@ -85,15 +89,16 @@ public:
 	void reset() {
 		open = false;
 		boot = true;
+		mem.amiga = amiga;
 		cpu.reset();
 		sync();
 	}
-	// The core's bus read a long word, or got a bus error.  A register of the bench ($F100 to $F2FF) reads the same in
+	// The core's bus read a long word, or got a bus error.  A register of the bench ($F100 to $F3FF) reads the same in
 	// the model from now on (shortcut: two reads of one counting register in flight at once would need a queue).
 	void bus(u32 a, u32 d, bool rd, bool err) {
 		u32 p;
 		if (err) berrs.push_back({a, !rd});
-		else if (LockMem::map(a & ~3u, p) && p % 0x10000 >= 0xF100 && p % 0x10000 < 0xF300)
+		else if (LockMem::map(a & ~3u, p) && p % 0x10000 >= 0xF100 && p % 0x10000 < 0xF400)
 			for (int i = 0; i < 4; i++) mem.m[p + i] = d >> (24 - 8 * i);
 	}
 	// false: a difference, the run is over
@@ -258,7 +263,7 @@ struct Source : Bench {                 // tb_ap68080.sv with the model as the c
 	using Bench::Bench;
 	Lock *lock = nullptr;
 	bool read(u32 a, int n, int fc, u32 &d) override {
-		u32 w = getl(a & 0xFFFFC);
+		u32 w = getl(a >> 12 == 0xDFF ? a & 0xFFFC : a & 0xFFFFC);
 		bool ok = Bench::read(a, n, fc, d);
 		if (!ok || (fc != 2 && fc != 6)) lock->bus(a, w, true, !ok);
 		return ok;
@@ -336,11 +341,12 @@ int main(int argc, char **argv) {
 //------------------------------------------------------------------------------------------ the core: tb/lock_tap.sv
 static Lock *lock;
 extern "C" {
-void lock_init(const char *image, const char *corrupt, int corrupt_at, int sr_mask, svBit x080, svBit fint_hw) {
+void lock_init(const char *image, const char *corrupt, int corrupt_at, int sr_mask, svBit x080, svBit fint_hw, svBit amiga) {
 	Config c{.fp_bits = 53, .fint_hw = bool(fint_hw), .x080 = bool(x080)};
 	lock = new Lock(c, u16(sr_mask));
 	lock->corrupt = corrupt;
 	lock->corrupt_at = corrupt_at;
+	lock->amiga = amiga;
 	if (!lock->load(image)) { puts("LOCK FAIL: no image"); lock->failed = true; }
 }
 void lock_reset() { lock->reset(); }

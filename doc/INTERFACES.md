@@ -76,6 +76,9 @@ the window. `inv_v`, `inv_all`, `inv_addr` ask for an invalidation (CINV, CPUSH)
   words come with `fill_v`, gaps allowed, that block first, then on round the 64-byte line: 16 of them with
   `fill_keep` = 1 on the last, or, if the address may not be cached (region, ITT, CACR.IE), only the first 4 with
   `fill_keep` = 0: they are used once.
+- **Devices.** `miss_addr` is the address of the block that missed. One clock later `miss_dev` says that it lies outside of
+  all memory. Fetch then waits with `fill_req` until D1 has nothing to give out and `empty` (a register: no instruction in issue or
+  in the back end's window) has been high for 8 clocks, the time an instruction takes through decode. A redirect cancels the wait.
 - **Invalidation.** `inv_v` with `inv_addr` (a line) or `inv_all`, taken when `inv_rdy`; `inv_done` ends it, `inv_hit`
   says whether the line was there. What was fetched before stays in the pipeline: for self-modifying code the back end
   redirects after `inv_done`.
