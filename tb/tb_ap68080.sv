@@ -126,7 +126,12 @@ logic  [2:0] ipl_lvl, ipl_lagm, ipl_old;
 logic        amiga;                     // $F180
 wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
 
-ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FPU_DIV(`FPU_DIV)) dut (
+`ifdef NETLIST                                  // syn/netlist_regress.sh: the netlist and the RTL side by side
+`define CORE ap68080_pair
+`else
+`define CORE ap68080
+`endif
+`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FPU_DIV(`FPU_DIV)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(rst_req), .rst_ack(rst_ack),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
@@ -143,8 +148,12 @@ ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FPU_D
 logic        cb_all;
 logic [31:0] cb_a;
 initial cb_all = $test$plusargs("cb") != 0;
+`ifndef NETLIST
 always_ff @(posedge clk) cb_a <= dut.dc_addr;
 always @(negedge clk) if (cb_all) force dut.dc_cb = cb_a[15:12] != 4'hF;
+`else
+initial if ($test$plusargs("cb") != 0) $fatal(1, "FAIL: no +cb on the netlist");
+`endif
 
 logic        tea_req, hold;
 logic        xfer_v, xfer_rd;
@@ -275,6 +284,17 @@ logic  [2:0] irq_l;
 int          irq_gap, irq_7;            // clocks to the next one; the last answer to level 7
 string       irq_s;
 initial irq_rand = $value$plusargs("irq=%s", irq_s) && irq_s == "rand";
+// Its own random numbers (xorshift32): sharing $urandom with mem_port_model.sv's snoops, the order of the draws is the simulator's choice and
+// a seed differs from build to build; Verilator's $random(variable) seeds the shared one
+int unsigned irq_rs;
+initial begin
+	if (!$value$plusargs("seed=%d", irq_rs)) irq_rs = 1;
+	irq_rs = irq_rs * 32'd2654435761 | 32'd1;
+end
+function automatic int unsigned irq_r();
+	irq_rs ^= irq_rs << 13; irq_rs ^= irq_rs >> 17; irq_rs ^= irq_rs << 5;
+	return irq_rs;
+endfunction
 
 always_ff @(posedge clk) begin
 	cycles <= cycles + 1;
@@ -298,16 +318,16 @@ always_ff @(posedge clk) begin
 		if (irq_rand) begin
 			for (int l = 0; l < 8; l++) if (irq_pend[l]) ipl_lvl <= 3'(l);
 			if (irq_pend == '0) ipl_lvl <= '0;
-			irq_l = 3'($urandom);
+			irq_l = 3'(irq_r());
 			if (irq_gap != 0) begin if (irq_pend == '0 || cycles % 8 == 0) irq_gap <= irq_gap - 1; end      // (or slow memory gets nowhere)
 			else if (irq_run && irq_l != 0 && !irq_pend[irq_l] && (irq_l != 3'd7 || cycles > irq_7 + 16)) begin
 				irq_pend[irq_l] <= 1'b1;
 				mem.mem[16'hF174 >> 2] <= mem.mem[16'hF174 >> 2] + 1;
-				case ($urandom % 4)
-					0: irq_gap <= $urandom % 8;
-					1: irq_gap <= $urandom % 64;
-					2: irq_gap <= $urandom % 300;
-					default: irq_gap <= $urandom % 1500;
+				case (irq_r() % 4)
+					0: irq_gap <= irq_r() % 8;
+					1: irq_gap <= irq_r() % 64;
+					2: irq_gap <= irq_r() % 300;
+					default: irq_gap <= irq_r() % 1500;
 				endcase
 			end
 		end
@@ -449,6 +469,12 @@ initial begin
 		end
 		@(posedge clk);
 	end
+`ifdef NETLIST
+	if (dut.bad != 0) $display("FAIL %s: the netlist differs from the RTL in %0d clocks; the program itself: %s", prog, dut.bad,
+	                           result == 1 ? "passed" : result == 0 ? "no result" : "failed");
+	else if (result == 1 && errors == 0 && mem.bad == 0) $display("PASS %s compared=%0d cycles=%0d/netlist", prog, dut.clocks, cycles);
+	else
+`endif
 	if (result == 1 && errors == 0 && mem.bad == 0) $display("PASS %s cycles=%0d", prog, cycles);
 	else if (result == 0)
 		$display("FAIL %s: %s at pc=%h, last test %0d", prog, halted ? "halted" : "timeout", debug_pc,
