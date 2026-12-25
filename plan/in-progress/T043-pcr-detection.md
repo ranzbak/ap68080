@@ -69,4 +69,40 @@ From T003:
 
 ## Result
 
-(test command, result, commit hash)
+Core: 5ac7514 on `t043`, main merged in 39723b9. `Set68080`: db1a0bdb on `t043-080` of the superproject. The VM ran everything but lint, the model and the AP68040.
+
+| Command | Result |
+|---|---|
+| `DEFS="+define+PCR_MODE=<n>" tb/run_tests.sh t_pcr`, n = 0, 1, 2 | ALL PASSED three times, four memory modes each; with `X080=0` too |
+| the same with `tb/run_lock.sh t_pcr +wait=rand` | LOCK PASS 4,581, 4,645 and 4,802 instructions |
+| `tb/run_tests.sh` (all) | ALL PASSED; `t_fpmove_clk` WAITS (T068), as before |
+| `tb/run_lock.sh` t_conf_c10, t_ec040, t_reset, t_sr080 | LOCK PASS |
+| `tb/run_unit.sh useq`, and `X080=0` | PASS, PASS (597,184 instructions each) |
+| corpus, MOVEC2 and ILLEGAL, `--sample 300:24` | `X080=0`: 22 of 24 pass, 2 as listed (MMU); `X080=1`: 10 pass, 14 as listed; no other failure |
+| `build/ref/test_x080`; `ref/run_ref.sh t_pcr t_conf_c10`; `tb/lint.sh` | 1,535 tests, 0 failed; REF PASS; LINT PASS |
+| `sw/fpacc/run.sh 100` | FPACC RUN PASS; 68040.library 46.3 starts with PCR hidden, does not with PCR readable |
+| `make test` in `amiga_sw/Set68080` (model) | PASS four times |
+| the same program on the RTL | PASS on this core with `PCR_MODE` 0, 1, 2; on the AP68040 (`tb/ref040`) with AMMX and without |
+
+**AttnFlags** (superproject `sim/kick/run.sh AP080=1 +stop=4`, the real chipset and wrapper; no `tb/run_kick.sh`, for that bench answers the question):
+
+| ROM | `PCR_MODE=1` | `PCR_MODE=2` |
+|---|---|---|
+| exec 40.68 (3.1) | $804F after 73,043,968 clocks, 1,626,960 instructions | $804F, the same two numbers |
+| exec 47.115 (3.2) | @@ | $804F after 71,222,272 clocks, 1,588,572 instructions |
+
+The same instructions and clocks: exec does not touch PCR before AttnFlags is written, as T003 read. So Kickstart alone would allow `PCR_MODE=2`; 68040.library
+does not. D4 stays at the key.
+
+**What PCR reads**, and why: `doc/ISA.md` C11. $04400101 after the key: the PRM's id and its defaults, revision 1.
+
+**Paths** (nothing measured in Vivado): new, 32-bit compare of the operand register `ua` to `pcr_open`, `pcr_no`, `pcr_ess` (3 to 4 LUT levels, register to
+register; E). Longer by one input: `u.imm` through the control register multiplexer to `u_res`; `u_dk` to `ex_x.d_v` and `pv`; the exception vector `ux`; in decode the extension
+word through `mvx` to `s.exc`. None of them is on the list of critical paths.
+
+**For later tasks**
+- T060: ESS is stored and does nothing. With two pipes it may switch the second one off, as on a 68080; `pcr_ess` in `ap68080_units.sv` is there for it.
+- `make test` needs a `lib/AP68080` with this task in it.
+
+**Not checked:** the board; the netlist (`t_pcr` is among the programs of `syn/netlist_regress.sh`); SetPatch and a whole boot followed by `Set68080` and a reboot;
+programs that read PCR after the key and take any readable PCR for a 68060.
