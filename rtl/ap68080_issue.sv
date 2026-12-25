@@ -175,10 +175,8 @@ module ap68080_issue
 			if (ptr && ptr1)  ind1 <= 1'b1;
 			if (ptr && !ptr1) ind0 <= 1'b1;
 		end
-		if (!j_v) begin
-			j_c <= uw.last ? JC_ALWAYS : uw.jc;            // (looked at behind a jump and behind `post` only)
-			j_t <= uw.last ? (!h.wr[1] ? UA_POST_X : !h.wr[0] ? UA_POST_Y : UA_POST_XY) : uw.jc == JC_RT2 ? h.rt2 : uw.jt;
-		end
+		j_c <= uw.last ? JC_ALWAYS : uw.jc;                    // (looked at behind a jump and behind `post` only)
+		j_t <= uw.last ? (!h.wr[1] ? UA_POST_X : !h.wr[0] ? UA_POST_Y : UA_POST_XY) : uw.jc == JC_RT2 ? h.rt2 : uw.jt;
 		if (!s_v) begin s_use0 <= use0; s_use1 <= use1; end
 		if (h_free || flush || rst) begin j_v <= 1'b0; s_v <= 1'b0; ind0 <= 1'b0; ind1 <= 1'b0; end
 		if (flush) h_v <= 1'b0;

@@ -68,11 +68,22 @@ From T017 (corpus with X080=1 against the model, 2026-12-25):
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+(2026-12-25)
+1. DBcc.L with a 32-bit counter. 2. What the AP68040 has: MACL and the accumulators; the rest runs already. 3. The static count. 4. The "build" rows.
+- **Rows** in `tools/isa.py` with a mark `x080` (1: the AP68040 has it too, 2: new); both tables and the list of words to refuse with `X080=0` are made from it.
+- **BANK** is swallowed in stage Q of the decoder and becomes a part of the instruction behind it (PC, length).
+- **E and B registers**: no port to the wide file. The instruction runs its ordinary routine on two temporaries; short routines load them before and write
+  them back behind it (`doc/ARCHITECTURE.md` section 8). B0-B7 live in the unused lower halves of D0-D7's entries in the wide file.
+- **MOVEX, MOVEH, PERM**: one byte selector (`OP_PERM`) in the shift unit, with the flags of a MOVE. MOVE2, CLR8, CLR16: microcode.
+- **Tests**: the model's unit tests (`ref/test_x080.cpp`, values from the manual) printed and made into one program per row; a random program in lock step
+  that stores the wide registers, because the commit port does not show them.
 
 ## Progress
 
 (dated lines, only added to)
+
+- 2026-12-25: DBcc.L, `t_dbccl` green. MACL, MSAC, MASAC, MSSAC, MOVEC Rn,ACC: `t_x080` passes to test 246; 247 and 248 are bus errors in MOVE16 (T023).
+- 2026-12-25: the "build" rows, their programs, the random program; the first runs found the lost write back (Result).
 
 ## Result
 
