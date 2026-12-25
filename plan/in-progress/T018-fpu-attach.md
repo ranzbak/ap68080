@@ -121,7 +121,7 @@ are the same as before T028. The run before the merge had the T0 fix and passed 
 
 Every 68040 FPU instruction, its exceptions, all state frames, FSAVE, FRESTORE and FMOVEM run on the core. Timing is not measured: `syn/gate_t018.sh` waits for the VM.
 On commit 0376916 (T028 merged). After that main's change of level 7 came in (4d95347): there the lock step, the seeds, `fpu`, `sup`, `int_direct` and `backend PIPES=1` ran again and
-pass; `int_all` and the FPU corpus did not run again.
+pass; `int_all` and the FPU corpus did not run again. `whet_2` in lock step and `ref_fpu53` ran before T028 was merged only.
 Simulator Verilator, one pipe; FPU corpus and `t_fpu` with `X080=0`, `FINT_HW=0`.
 
 | Command | Result |
@@ -142,7 +142,7 @@ Simulator Verilator, one pipe; FPU corpus and `t_fpu` with `X080=0`, `FINT_HW=0`
 FADD to FSQRT are covered by T026's references (`fpu53`), `t_fpu` and Whetstone, not by BasicFPU. For the same reason the four BasicFPU lines of `tb/corpus_exceptions.txt` keep "? ?":
 the model has no data to count on.
 
-**Planted faults,** each in a copy, all found: the seven of the boot part and k-factor 4 (Progress), `+corrupt=fp`, and ties rounded up in the FPU: FSMOVE.D/0002 fails, so rule 2a does not hide a rounding fault.
+**Planted faults,** each in a copy, all found but one (RR's wait for the destination in `t_fpu_late`, see Progress): the seven of the boot part and k-factor 4 (Progress), `+corrupt=fp`, and ties rounded up in the FPU: FSMOVE.D/0002 fails, so rule 2a does not hide a rounding fault.
 
 **Defects in earlier work:**
 - T013, T026 (and `ap040_fpu.v`): `frame_cmd1` for every opclass; ETEMP of S and D denormals, normalised UNIMP operand, E1, DTAG, WBTE15, FSGLMUL overflow. Fixed.
