@@ -49,3 +49,8 @@ From T013:
 ## Result
 
 (test command, result, commit hash)
+
+From T023 (2026-12-25):
+- With `X080=1` (the default) 39 of the 234 `buserr_insn` slices fail: AE Bcc.B 14, DBcc.W 10, MOVES 10, MOVE16 5; all pass with `X080=0`. They are put down to the 68080's forms, which T031 lists; check that each stands there.
+- A DTT register's write protection looks at the first line of an access only (T020). Not changed: decide whether it matters.
+- `tb/run_unit.sh fetch` fails with its default of 10 seeds for its coverage threshold (299 device blocks of 1,000); `+seeds=60` passes. Lower the threshold or raise the default.
