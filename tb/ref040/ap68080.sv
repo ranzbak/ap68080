@@ -9,7 +9,8 @@ module ap68080 #(
 	parameter bit FINT_HW = 0,
 	parameter int FPU_DIV = 1
 )(
-	input  logic         clk, rst_n,
+	input  logic         clk, rst_n, rst_req,
+	output logic         rst_ack,
 
 	output logic         mem_req, mem_write, mem_instr, mem_line, mem_cach,
 	output logic   [1:0] mem_size,
@@ -34,6 +35,12 @@ module ap68080 #(
 	output logic  [31:0] debug_pc,
 	output logic [383:0] debug_fe
 );
+assign rst_ack = rst_req;                         // (its keyboard reset drops dirty lines)
+// what +cb of tb_ap68080.sv drives: no effect here
+/* verilator lint_off UNUSEDSIGNAL */
+wire logic [31:0] dc_addr = '0;
+logic dc_cb;
+/* verilator lint_on UNUSEDSIGNAL */
 ap68040_minimig #(.AMMX(X080), .DUAL(PIPES == 2), .POSTWR(0), .POSTBLT(0), .STOREBUF(0)) u (
 	.nreset(rst_n), .xinv_out(), .*
 );
