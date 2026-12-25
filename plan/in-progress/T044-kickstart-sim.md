@@ -62,6 +62,8 @@ From the main session, 2026-12-25:
   access at 1,793.53 ms. Next: on to the boot screen (`+stop=9`).
 - 2026-12-25 05:15: the same core with `+stop=9 +ide=0`: **KICK PASS** to the boot screen: DF0's head step at 1,894.54 ms, boot screen at 2,792.41 ms (AP080=0: 1,653.91 and 2,571.98), copper list
   001a88, BPLCON0 b200, 3,503,463 instructions. The first three exceptions 8 now come at three moments, as with AP080=0. Left for Result: one run of main once T018 and T020 are merged.
+- 2026-12-25 07:27: T018 and T020 complete (t020 at 11841db): **KICK PASS** to the boot screen, 2,792.42 ms, 3,503,046 instructions. With T020 in main this closes the task; main with
+  T030 and T021 gets a run of its own before T040.
 
 ## Result
 

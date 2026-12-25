@@ -67,7 +67,7 @@ module tb_decode;
 			t_op = 16'(op);
 			t_w  = pdw_t'(pd_rom[t_op[15:3]]);
 			#1;
-			if (t_pd !== t_pd_ref) begin
+			if (t_pd !== t_pd_ref && !(x080_only(t_op) && !t_pd.legal)) begin      // (what the AP68040 does not have is not in it)
 				bad++;
 				if (bad < 20) $display("op %04x: table predecode %h, the pattern decoder's %h", op, t_pd, t_pd_ref);
 			end

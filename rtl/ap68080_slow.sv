@@ -19,7 +19,9 @@ module ap68080_slow
 	input  wire logic  [5:0] cnt_n,               // bits 5:0 of operand a
 	// from T+1 on
 	input  wire logic  [6:0] op,
-	input  wire logic [15:0] a,                   // a shift by an immediate or a register: bits 5:0
+	input  wire logic [31:0] a,                   // a shift by an immediate or a register: bits 5:0
+	input  wire logic [11:0] sel,                 // PERM
+	input  wire logic  [1:0] pf,                  // ... its flags: of the upper half; else of a long word
 	input  wire logic [31:0] b,
 	input  wire logic  [4:0] ccr,
 	output logic             shift,               // not BCD, PACK, UNPK
@@ -128,6 +130,9 @@ module ap68080_slow
 		logic  [7:0] ad, sb, l, r;
 		logic        ac;
 		logic [15:0] pk;
+		logic [63:0] ab;
+		logic [31:0] pm;
+		ab  = {a, b};
 		lo  = {1'b0, b[3:0]} + {1'b0, a[3:0]} + {4'd0, x_in};
 		sum = {2'd0, b[7:0]} + {2'd0, a[7:0]} + {9'd0, x_in} + (lo > 5'd9 ? 10'd6 : 10'd0);
 		ac  = (sum & 10'h3F0) > 10'h090;
@@ -138,6 +143,7 @@ module ap68080_slow
 		cor = raw - ({1'b0, l[3:0]} < {1'b0, r[3:0]} + {4'd0, x_in} ? 10'd6 : 10'd0);
 		sb  = cor[7:0] - (raw[9] ? 8'h60 : 8'h00);
 		pk  = (op == OP_PACK ? b[15:0] : {4'd0, b[7:4], 4'd0, b[3:0]}) + a[15:0];
+		for (int i = 0; i < 4; i++) pm[8*i +: 8] = ab[{~sel[3*i +: 3], 3'b000} +: 8];
 		bcd_res = b;
 		bfl     = ccr;
 		case (op)
@@ -148,6 +154,11 @@ module ap68080_slow
 			OP_SBCD, OP_NBCD: begin
 				bcd_res[7:0] = sb;
 				bfl = {cor[9], ccr[3], ccr[2] && sb == 8'd0, ccr[1], cor[9]};
+			end
+			OP_PERM: begin
+				bcd_res = pm;
+				bfl = {ccr[4], pm[15] && !pf[1] && !pf[0] || pm[31] && (pf[1] || pf[0]),
+				       (pm[31:16] == 16'd0 || (!pf[1] && !pf[0])) && (pm[15:0] == 16'd0 || pf[1]), 2'b00};
 			end
 			OP_PACK: bcd_res[7:0] = {pk[11:8], pk[3:0]};
 			default: bcd_res[15:0] = pk;

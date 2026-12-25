@@ -2,6 +2,7 @@
 // Unit tests of the 68080 additions of the reference model (doc/ISA.md sections 3 and 6), one instruction each.
 // "manual" marks the example of the instruction's page in the 68080 manual (ApolloKnowledgeBase core/cpu-68080/prm/).
 // Every test compares the whole programmer's model and the whole memory: what is not expected to change must not.
+// With an argument: prints the tests instead, for tb/tools/gen_x080_rows.py, which makes programs for the core of them.
 #include "ap68080_ref.h"
 #include <cstdio>
 #include <cstdlib>
@@ -38,8 +39,9 @@ struct World {
 World in, out;
 Mem mem;
 Config cfg{.fp_bits = 53, .fint_hw = true, .x080 = true, .pcr_mode = 1};
-const char *name = "";
+const char *name = "", *part = "";
 int tests, failed;
+bool dump;
 
 // register numbers as AMMX has them: D0-D7 = 0 to 7, E0-E23 = 8 to 31
 constexpr int E0 = 8;
@@ -123,8 +125,31 @@ void compare(const Ref &c, const Step &s, int vec, u32 pc) {
 	if (vec < 0) eq("fpsr ", 0, c.fpsr, out.fpsr);
 	failed += bad;
 }
-void ok(W words, u32 pc = 0) { Ref *c = run(words); compare(*c, c->step(), -1, pc ? pc : CODE + 2 * u32(words.size())); }
-void trap(int vec, W words) { Ref *c = run(words); compare(*c, c->step(), vec, CODE); }
+// part|name|x080|vector|pc|words|registers in|out|memory in|out; the registers: SR, A0-A7, B0-B7, ACC0, ACC1, D0-E23
+void print(W words, int vec, u32 pc) {
+	printf("%s|%s|%d|%d|%x|", part, name, cfg.x080, vec, pc);
+	for (int v : words) printf("%04x ", v & 0xFFFF);
+	for (const World *x : {&in, &out}) {
+		printf("|%x ", x->sr);
+		for (int i = 8; i < 16; i++) printf("%x ", x->r[i]);
+		for (u32 v : x->w.b) printf("%x ", v);
+		for (int64_t v : x->w.acc) printf("%llx ", (unsigned long long)v & 0xFFFFFFFFFFFF);
+		for (int i = 0; i < 8; i++) printf("%x%08x ", x->w.hi[i], x->r[i]);
+		for (u64 v : x->w.e) printf("%llx ", (unsigned long long)v);
+	}
+	printf("|");
+	for (u32 i = 256; i < sizeof in.m; i++) if (in.m[i] != u8(i * 7 ^ i >> 8)) printf("%x:%x ", i, in.m[i]);
+	printf("|");
+	for (u32 i = 256; i < sizeof in.m; i++) if (in.m[i] != out.m[i]) printf("%x:%x ", i, out.m[i]);
+	printf("\n");
+}
+void ok(W words, u32 pc = 0) {
+	if (!pc) pc = CODE + 2 * u32(words.size());
+	if (dump) return print(words, -1, pc);
+	Ref *c = run(words);
+	compare(*c, c->step(), -1, pc);
+}
+void trap(int vec, W words) { if (dump) return print(words, vec, CODE); Ref *c = run(words); compare(*c, c->step(), vec, CODE); }
 
 // Operation word and extension word of an AMMX instruction: vea and registers with their real numbers
 struct Vea { int w; };                                           // bit 8 and bits 5 to 0
@@ -146,6 +171,7 @@ void op3(const char *n, int code, u64 va, u64 vb, u64 want, u64 old = 0x01234567
 
 //------------------------------------------------------------------------------------------------- AMMX
 void ammx() {
+	part = "ammx";
 	// load.md, ammx-format.md
 	test("LOAD.W #1234,d1 (manual)"); xq(1, 0x1234123412341234); ok({0xFF3C, 0x0101, 0x1234});
 	test("LOAD #quad"); xq(E0 + 23, 0x8001020304050607); ok({0xFE7C, 0x0F01, 0x8001, 0x0203, 0x0405, 0x0607});
@@ -327,6 +353,7 @@ void ammx() {
 
 //------------------------------------------------------------------------------------------------- integer
 void integer() {
+	part = "integer";
 	// addiw.md, cmpiw.md, moviw.md, extub-extuw.md
 	test("ADDIW.L (manual)"); d(0, 0x00123456); xd(0, 0x0011B457); xcc(0x11); ok({0x06C0, 0x8001});
 	test("ADDIW.L overflow, 2(a0)"); a(0, BUF); m(BUF + 2, 0x7FFFFFFF, 4); xm(BUF + 2, 0x80000000, 4); xcc(0x0A); ok({0x06E8, 1, 2});
@@ -498,6 +525,7 @@ void integer() {
 
 //------------------------------------------------------------------------------------------------- BANK (bank.md, integer-unit.md)
 void bank() {
+	part = "bank";
 	const u64 v = 0x1111222233334444;
 	test("MOVE.L e1,d0"); q(E0 + 1, v); xd(0, 0x33334444); xcc(0x10); ok({0x7104, 0x2001});
 	test("MOVE.L d1,e1"); d(1, 0x80000000); q(E0 + 1, v); xq(E0 + 1, 0x1111222280000000); xcc(0x18); ok({0x7101, 0x2201});
@@ -569,6 +597,7 @@ void bank() {
 
 //------------------------------------------------------------------------------------------------- FPU (fmove-dn.md, fmoverz.md, fdbcc-l.md)
 void fpu() {
+	part = "fpu";
 	const FpReg one{0x3FFF, 0x8000000000000000}, third{0xBFFD, 0xAAAAAAAAAAAAA800}, big{0x401E, 0xFFFFFFFF00000000};   // 1, -1/3, 2^32 - 1
 	auto f = [](int n, FpReg v) { in.fp[n] = out.fp[n] = v; };
 	auto fpsr = [](u32 v) { in.fpsr = out.fpsr = v; };
@@ -606,6 +635,7 @@ void fpu() {
 
 //------------------------------------------------------------------------------------------------- the switch off: a 68040
 void off() {
+	part = "off";
 	cfg.x080 = false;
 	cfg.fint_hw = false;
 	for (int c = 0; c < 256; c++) { test("AMMX, no 68080"); trap(11, {0xFE00, c}); }
@@ -615,7 +645,8 @@ void off() {
 		{4, 0xC381, 0, 0}, {4, 0x4E7A, 0x081C, 0}, {4, 0x4E7A, 0x0808, 0}, {4, 0x4E7B, 0x0808, 0}, {11, 0xF631, 0x1000, 0}, {11, 0xF200, 0x5480, 0},
 		{11, 0xF200, 0x7480, 0}, {3, 0x6001, 0, 0}, {3, 0x51C8, 0x0101, 0}, {3, 0xF248, 0, 0x0101}};
 	for (auto &x : t) { test("68080 word, no 68080"); trap(x[0], {x[1], x[2], x[3]}); }
-	static const int u[][2] = {{0x40C0, 0}, {0x007C, 0x0800}, {0x027C, 0xF7FF}, {0x4E7A, 0x0801}, {0x0E50, 0x2403}, {0x0E18, 0x081E}};
+	static const int u[][2] = {{0x40C0, 0}, {0x007C, 0x0800}, {0x027C, 0xF7FF}, {0x4E7A, 0x0801}, {0x0E50, 0x2403}, {0x0E18, 0x081E},
+		{0x0E58, 0x081E}, {0x0E50, 0x20D1}, {0x0E90, 0x2010}, {0x0E60, 0x1810}, {0x0E59, 0x3813}};
 	for (auto &x : u) { test("privileged, no 68080"); sr(0); trap(8, {x[0], x[1]}); }
 	cfg.pcr_mode = 2;
 	test("PCR always open, no 68080"); trap(4, {0x4E7A, 0x0808});
@@ -629,12 +660,14 @@ void off() {
 }
 }
 
-int main() {
+int main(int argc, char **) {
+	dump = argc > 1;
 	ammx();
 	integer();
 	bank();
 	fpu();
 	off();
+	if (dump) return 0;
 	printf("%s: %d tests, %d failed\n", failed ? "FAIL" : "PASS", tests, failed);
 	return failed != 0;
 }

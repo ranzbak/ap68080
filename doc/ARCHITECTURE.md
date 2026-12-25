@@ -33,7 +33,7 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 | 3 | F3 | I-cache way select: 16 bytes of the 64-byte line plus their predecode bits. | 8 words + 8 x 4 predecode bits |
 | 4 | F4 | Into the instruction window (two rows of 8 words) or the queue behind it (8 rows). An empty window takes the block one clock earlier, from F3. | window |
 | 5 | D1 | Instruction lengths from the predecode bits; pick the first instruction (and the second with `PIPES=2`); move the read pointer. | operation word, extension words, PC per slot |
-| 6-8 | D2 Q R S | (The operation word table, a block RAM, is read in D1, with the word D1 has just picked.) Q: the parts of a long instruction collected; decoder entry (the table's, or for 76 operation words another one, found from the word itself beside the table), lengths; attribute ROM (block RAM). R: words of both operand addresses, first micro-instruction, exceptions. S: operand addresses, branch target; redirect for a branch fetch did not know. Nothing here waits. | record per instruction (`drec_t`) into a queue of 16 |
+| 6-8 | D2 Q R S | (The operation word table, a block RAM, is read in D1, with the word D1 has just picked.) Q: the parts of a long instruction collected; decoder entry (the table's, or for 148 operation words another one, found from the word itself beside the table), lengths; attribute ROM (block RAM). A BANK prefix (68080) stops here and goes with the instruction behind it; `ap68080_x080.sv` finds what the 68080's integer additions need beside the table. R: words of both operand addresses, first micro-instruction, exceptions. S: operand addresses, branch target; redirect for a branch fetch did not know. Nothing here waits. | record per instruction (`drec_t`) into a queue of 16 |
 | 9-10 | D3 I1 I2 | I1: record and microcode word (block RAM) together: operand selectors, next word. I2: the uop: base, index, displacement, update, immediates, unit and its clocks. | uop into the window of 16 |
 | 11 | RR | Base and index read; the wait for address operands. Behind it nothing waits (section 3). | base, index |
 | 12 | AG | Address add: base + index x scale + displacement. One address per group. | effective address |
@@ -321,18 +321,26 @@ repairs nothing: what wrong-path blocks did to them stays until the next redirec
 
 ## 8. Register files
 
-- **Low file**: 32 entries x 32 bits (D0-D7, A0-A7 with the active stack pointer, B0-B7, 8 microcode
-  temporaries). Ports: a result per pipe and one address-register update (there is
+- **Low file**: 32 entries x 32 bits (D0-D7, A0-A7 with the active stack pointer, 14 microcode temporaries). Ports: a result per pipe and one address-register update (there is
   one address per group) to write; a and b per pipe, base and index to read: 2W 4R, or 3W 6R with two pipes.
   Built from distributed RAM with a last-writer table. Measured (E4, 32 bits wide): 573 LUTs for one pipe, 2,036 for
   two, and with 64 entries 3,180 for two and 7,226 for three.
-- **Wide file**: 32 entries x 64 bits: E0-E23 in full and the upper halves of D0-D7. 1 write and 3 reads.
+- **Wide file** (inside `ap68080_ammx.sv`): 32 entries x 64 bits: E0-E23 in full, the upper halves of D0-D7 and, in the lower
+  halves of those entries, B0-B7. The two halves have their own write enables. 1 write and 3 reads.
   Every instruction that touches it (BANK prefix, AMMX, the 64-bit integer forms) issues alone in slot 0, so the
   second pipe adds no port here. 332 LUTs (E4). This split is what keeps the files small: one 64-entry file
   with the ports of two pipes is 3,180 LUTs.
 - USP/ISP/MSP, VBR, SFC/DFC, CACR, ITT/DTT, PCR: plain registers in `ap68080_commit.sv`.
 
 Ordinary 68040 instructions never write the wide file (`ISA.md` C13).
+
+**E and B registers in integer instructions** (T030). The integer pipeline has no port to the wide file. An instruction with
+one or two such registers runs its ordinary microcode routine on temporaries, T4 for the first and T5 for the second:
+the record's `rt` is then a word or two that load them (`PRE_*`, an AMMX store of bits 31 to 0 into a temporary), the jump
+`RT2` leads to the routine (`rt2`), whose register fields are renamed (`ren`), and behind the routine's last word the
+sequencer goes on to `POST_*`, which writes back what `wr` names (an AMMX load of bits 31 to 0; the upper half stays).
+Exceptions come before the write back, interrupts and traces behind it. DBcc with an E register has a routine of its own
+that writes back before it branches. Cost: 1 or 2 uops in front, 1 or 2 and an empty clock behind, and the waits for them.
 
 ## 9. FPU
 

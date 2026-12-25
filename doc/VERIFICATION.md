@@ -9,11 +9,12 @@ this repository under the same paths (task T002).
 |---|---|---|---|
 | Directed programs, 117 files, 525 runs with the bus configurations | `tb/asm/*.s`, `tb/run_tests.sh` | The base regression. | The bench's bus slave is replaced by the core's new memory port (ARCHITECTURE "Memory port"). Programs that test the MMU, the 68040 bus pins or snooping by another master are dropped; the list is `tb/dropped.txt` (section 2). |
 | Exhaustive decoder check (every operation word against the pattern decoder) | `tb/build_decode.sh`, `tb/tb_decode.sv`, `tools/isa.py`, `tools/check_isa.py` | Unchanged for the 68040 table, and the same for the tables inside `ap68080_decode` with `X080` 1 and 0; extended with the 68080 forms of ISA.md. | new rows |
-| Decoder and sequencer against the AP68040's (T014) | `tb/unit/tb_useq.sv`: `tb/run_unit.sh useq [X080=0] [+seed=<n>]` | Both cores decode the same 600,000 instructions, every operation word at least three times; what their micro-operations do must be equal. Before that a list of 237 instructions that must run or trap (`ISA.md` sections 3 and 4). A new 68080 row of `ISA.md` gets its line in that list. Both sides read the same microcode ROM and entry table: a wrong word in them is not found here but by the directed programs. | new |
+| Decoder and sequencer against the AP68040's (T014) | `tb/unit/tb_useq.sv`: `tb/run_unit.sh useq [X080=0] [+seed=<n>]` | Both cores decode the same 600,000 instructions, every operation word at least three times; what their micro-operations do must be equal. Not compared: the 68080 forms the AP68040 does not have (`differs`), of which only the vector is checked. Before that a list of 259 instructions that must run or trap (`ISA.md` sections 3 and 4). A new 68080 row of `ISA.md` gets its line in that list. Both sides read the same microcode ROM and entry table: a wrong word in them is not found here but by the directed programs. | new |
 | cputest corpus replay (WinUAE cputest data for the 68040) | `tb/run_cputest.py`, `tb/tb_cputest.sv`, `tools/cputest/` | **The yardstick for "100 % 68040".** | bench port only |
 | Oracle (Musashi-style dump for comparison) | `tools/oracle/dump68k.cpp` | Seed of the reference model, section 3. | |
 | Random dual-issue programs | `tb/run_dualrand.sh`, `tools/dualrand/gen.py` | Becomes the pipe-count differential: the same random program with `PIPES=1` and `PIPES=2`, every checkpoint equal. | generator gets memory operands and fusable pairs; `UNITS=1` (T028): lock step instead, with one pipe |
 | AMMX tests | `tb/asm/t_ammx*.s`, `tb/tools/gen_ammx.py`, `sw/ammxtest` | Unchanged; new rows for the instructions ISA.md marks "build". | |
+| 68080 integer additions (T030) | `tb/asm/t_x080_<row>.s`, `t_x080_off.s` (`X080=0`) by `tb/tools/gen_x080_rows.py`; `t_x080_rnd.s` by `gen_x080_rnd.py [seed] [instructions]` | One program per row of ISA.md 3.1, made of the unit tests of the model (`ref/test_x080.cpp`, values from the manual): D, A, B, E registers, accumulators, flags, memory, vector and PC compared. The random program checks nothing itself: lock step, `+irq=rand`. | new |
 | FPU programs and the FPU pipe bench | `tb/asm/t_fp*.s`, `tb/tb_fpu_pipe.sv` | The import keeps them unchanged for the imported FPU, which stays as a reference. For the 53-bit FPU: section 2a. | expectations with more than 53 mantissa bits |
 | Benchmarks | `tb/run_bench.sh`, `tb/c/` | Dhrystone and Whetstone; the acceptance numbers of the performance tasks. | |
 | Out-of-context scripts | `syn/vivado_ooc.tcl`, `syn/paths_by_module.py` | Base of `syn/` here; `study/vm/ooc.tcl` is the small-module form. | |
@@ -99,7 +100,7 @@ The pipeline is new, so directed tests are not enough.
 
 | Command | What it shows | Run time |
 |---|---|---|
-| `ref/run_ref.sh all` | The directed programs on the model alone, 64 mantissa bits. The seven that use 68080 extensions run with them too (`name+x080`); without them six are named "tests nothing" and not counted. `TRACE=1 ref/run_ref.sh <program>` prints every instruction. | 3 s |
+| `ref/run_ref.sh all` | The directed programs on the model alone, 64 mantissa bits. Those that use 68080 extensions run with them too (`name+x080`); without them most are named "tests nothing" and not counted. `TRACE=1 ref/run_ref.sh <program>` prints every instruction. | 3 s |
 | `make -C ref test` | `ref/test_x080.cpp`: the 68080 instructions one by one, the manual's examples first; all registers and the memory compared, so a side effect fails too | 1 s |
 | `python3 ref/check_decode.py` | Which of the 65,536 operation words are legal, against `tools/isa.py` | 1 s |
 | `CPUTEST_SIM=$PWD/build/ref/ref_cputest tb/run_cputest.py <data040> --fp64 --full --sample 300:24 --work build/ref/cputest` | The cputest corpus on the model instead of the simulator | 40 min on 2 cores |
@@ -118,9 +119,8 @@ else, at the step `ref/run_ref.sh` knows; with that place changed in a copy they
 |---|---|
 | t_ammx, t_ammxi | a subset: line F for LOADI, STOREI, PMULA, BFLYB, MINTERM, LSLQ, LSRQ and B registers as a base; the AP68080 builds them |
 | t_ammxi, t_ammxirq, t_m16u, t_x080 | MOVE16 (AMMX) `$0ED8`, which ISA.md 3.1 does not build (section 8, 1) |
-| t_x080 | MASAC with one accumulator; MAC with E registers or An; MOVEC in user mode is a privilege violation (ISA.md C10: allowed) |
 
-T030 and T032 must change these expectations when they bring the programs over. Of the 68040 programs only `t_fpu` notices
+T032 must change these expectations when it brings the programs over. Of the 68040 programs only `t_fpu` notices
 the switch (a double in Dn).
 
 **Not modelled:** time (cycles, `$F108` stamps, the order of bus cycles, prefetch: a fetch error is

@@ -1,5 +1,5 @@
 # Programs that cannot run on the core yet: name, the task that must run them, why.
 t_integer T021 a store into the next instruction, no CINV (in step for 910 of 956 instructions)
 t_cacr_off T020 failure 7 = 1 (CACR.IE off: the instruction cache still hits) + 2 (DE off: a load does not hit) + 4 (DE off: a store leaves the old value in the line)
-t_dbccl T030 failure 1: DBcc.L (odd displacement word) compares and writes 16 bits of the counter
 t_fpmove_clk T020+I214 CINVL has no effect yet (failure 1187: the clock stands still); with T020 the stores and FMOVEM will miss their limits (T029: 17, 21 and 53 clocks for 8, 9 and 36)
+t_x080 T023 tests 247 and 248: a bus error in MOVE16; all in front of them pass (T030)

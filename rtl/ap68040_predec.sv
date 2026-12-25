@@ -145,7 +145,7 @@ always_comb begin
 	logic       isl;
 	s  = dec_sel(op);
 	a  = ent_attr_oh(s);
-	if (!AMMX && (op[15:9] == 7'h7F || op[15:6] == 10'h01B || op[15:6] == 10'h138 || op[15:3] == 13'h978 || op[15:3] == 13'h9B8)) a = '0;
+	if (!AMMX && x080_only(op)) a = '0;
 	i0 = a.ea0v ? ea_idx(op[5:3], op[2:0]) : EM_NONE;
 	i1 = a.ea1v ? ea_idx(op[8:6], op[11:9]) : EM_NONE;
 	sz = (a.szc == 2'd3) ? op[7:6] : a.szc;

@@ -13,7 +13,9 @@ module tb_slow;
 	logic [4:0] ccr, fl, ref_f;
 	logic [7:0] shk;
 	logic shift, sim_c;
-	ap68080_slow dut (.cnt_n(an[5:0]), .a(a[15:0]), .*);
+	logic [11:0] sel;
+	logic [1:0] pf = '0;
+	ap68080_slow dut (.cnt_n(an[5:0]), .*);
 	ap68040_alu_slow model (.op, .shk, .sz, .a, .b, .cnt(a[5:0]), .nx_q, .nx, .nxl_q, .nxl, .flags_in(ccr), .res(ref_r), .flags_out(ref_f), .sim_c);
 	always_comb shk = {op == OP_ROXR, op == OP_ROXL, op == OP_ROR, op == OP_ROL, op == OP_LSR, op == OP_ASR, op == OP_LSL, op == OP_ASL};
 	always_ff @(posedge clk) begin
@@ -36,6 +38,19 @@ module tb_slow;
 				         shift ? sh_res : bcd_res, fl, ref_r, ref_f);
 				$fatal(1);
 			end
+		end
+		// PERM: byte i of the result is the byte sel[i] of {a, b}; N and Z of the word, of the upper word (pf[1]), of the long word (pf[0])
+		for (int s = 0; s < seeds * 1000; s++) begin
+			logic [63:0] ab;
+			@(negedge clk);
+			op_n = OP_PERM; sz_n = SZ_L; an = $urandom & {32{s[0]}}; b = $urandom & {{16{s[1]}}, {16{s[2]}}};
+			ccr = 5'($urandom); sel = 12'($urandom); pf = 2'($urandom % 3); go = 1'b1;
+			@(negedge clk); go = 1'b0; an = $urandom;
+			#1 n++;
+			ab = {a, b};
+			for (int i = 0; i < 4; i++) begin ref_r = ref_r << 8; ref_r[7:0] = 8'(ab >> (56 - 8 * int'(sel[11 - 3*i -: 3]))); end
+			ref_f = {ccr[4], pf == 2'd0 ? ref_r[15] : ref_r[31], pf == 2'd0 ? ref_r[15:0] == '0 : pf == 2'd1 ? ref_r == '0 : ref_r[31:16] == '0, 2'b00};
+			if (bcd_res !== ref_r || fl !== ref_f || shift) $fatal(1, "FAIL slow: PERM %o of %h: %h %b, expected %h %b", sel, ab, bcd_res, fl, ref_r, ref_f);
 		end
 		$display("PASS slow: %0d operations", n);
 		$finish;
