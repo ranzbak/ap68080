@@ -108,11 +108,11 @@ A, B, D extend the register numbers to E0-E23. Operand `<vea>`: PRM `prm/address
 | Code | Instruction | Source | Doc | Status |
 |---|---|---|---|---|
 | 01 | LOAD <vea>,d | `prm/ammx/load.md` | full | have |
-| 01 (ext bit 12) | LOADi | `prm/ammx/loadi.md` | full; DS: discontinued | build (cheap, used by SAGA drivers only) |
+| 01 (ext bit 12) | LOADi | `prm/ammx/loadi.md` | full; DS: discontinued | have |
 | 01 (ext 4/C/8) | SPLATB, SPLATW, SPLATL | DS only | none | trap |
 | 02, 03 | TRANSHI, TRANSLO (and TRANSi-LO) | `prm/ammx/trans.md` | full for HI/LO; TRANSi none; DS: discontinued | have HI/LO; TRANSi trap |
 | 04 | STORE b,<vea> | `prm/ammx/store.md` | full | have |
-| 04 (ext bit 8) | STOREi | `prm/ammx/storei.md` | full; DS: discontinued | build |
+| 04 (ext bit 8) | STOREi | `prm/ammx/storei.md` | full; DS: discontinued | have |
 | 05 | STOREM | `prm/ammx/storem.md` | full | have |
 | 06 | PACKUSWB | `prm/ammx/packuswb.md` | full | have |
 | 07 | PACK3216 (DS: PACKPIX) | `prm/ammx/pack3216.md` | full for the PRM meaning; a changed meaning under the new name is not documented | have |
@@ -123,9 +123,9 @@ A, B, D extend the register numbers to E0-E23. Operand `<vea>`: PRM `prm/address
 | 14, 16 | PADDUSB, PSUBUSB | same | full | have |
 | 15, 17 | PADDUSW, PSUBUSW | same | **conflict**: PRM and vasm unsigned, DS "PADDss.W/PSUBss.W" signed | have, unsigned; section 6 |
 | 18 | PMUL88 | `prm/ammx/pmul.md` | full | have |
-| 19 | PMULA | `prm/ammx/pmula.md` | full | build |
+| 19 | PMULA | `prm/ammx/pmula.md` | full | have |
 | 1A, 1B | PMULH, PMULL | `prm/ammx/pmul.md` | full | have |
-| 1C | BFLYB | `prm/ammx/bfly.md` | full | build |
+| 1C | BFLYB | `prm/ammx/bfly.md` | full | have |
 | 1D | BFLYW | same | full | have |
 | 1E | UNPACK1632 (DS: UNPACKPIX) | `prm/ammx/unpack1632.md` | part: only components 0 and all-ones are shown | have |
 | 20-23 | PCMPEQB/W, PCMPHIB/W | `prm/ammx/pcmpccb.md`, `pcmpccw.md` | full | have |
@@ -134,14 +134,14 @@ A, B, D extend the register numbers to E0-E23. Operand `<vea>`: PRM `prm/address
 | 26 | STOREM3 | `prm/ammx/storem3.md` | part: bit 6 of the first word | have |
 | 28 | C2P | `prm/ammx/c2p.md` | part: a second operand is not defined | have |
 | 29 | BSEL | `prm/ammx/bsel.md` | full | have |
-| 2A | MINTERM | `prm/ammx/minterm.md` | full; DS: discontinued | build |
+| 2A | MINTERM | `prm/ammx/minterm.md` | full; DS: discontinued | have |
 | 2C-2F | PCMPGEB/W, PCMPGTB/W | `prm/ammx/pcmpccb.md`, `pcmpccw.md` | full | have |
 | 30-37 | PMINSB/W, PMINUB/W, PMAXSB/W, PMAXUB/W | `prm/ammx/pminb.md` ... | full | have |
-| 38, 39 | LSLQ, LSRQ | `prm/ammx/lsdq.md` (0 = left) | full; DS has the two the other way round (C22) | build |
+| 38, 39 | LSLQ, LSRQ | `prm/ammx/lsdq.md` (0 = left) | full; DS has the two the other way round (C22) | have |
 | 3E | TEX | `prm/ammx/tex.md` | part: it reads SAGA texture state | trap (belongs to the SAGA chipset, section 7) |
 | 3F | REX | `prm/ammx/rex.md` | part | trap |
 | - | VPERM #n,a,b,d | `prm/ammx/vperm.md` | full for registers | have, registers. No page gives an encoding for a memory form: not built |
-| | B registers as AMMX address registers | `prm/b-registers.md` | full | build |
+| | B registers as AMMX address registers | `prm/b-registers.md` | full | have |
 | | FREE codes 0D, 1F, 2B, 3A-3D | DS | - | trap |
 
 "Full AMMX" in this plan is every row marked have or build: the complete 64-bit AMMX of the PRM. That is the
@@ -285,13 +285,16 @@ the model.
 | # | Point | What the documents say | Model |
 |---|---|---|---|
 | 1 | MOVE16 (AMMX) (An)+,(An)+ `$0ED8 $541x` | Table 3.1: not built. But the AP68040 has it and three of its programs use it | CAS.L, as the 68040 |
-| 2 | MASAC with one accumulator for both (type 1, AcA = AcB) | `mac.md` has the single form for types 0 and 3 only | illegal instruction; the AP68040 adds once. The AP68080 does what the model does, here and in 3 to 19 but for AMMX (T032) |
+| 2 | MASAC with one accumulator for both (type 1, AcA = AcB) | `mac.md` has the single form for types 0 and 3 only | illegal instruction; the AP68040 adds once. The AP68080 does what the model does, here and in 3 to 19, AMMX included |
 | 3 | MAC with An as `<nea>`; with E registers | `<nea>` is `<ea>` plus a bank (`address-modes.md`) | both work; the AP68040 refuses both |
 | 4 | MAC: a product that overflows when scaled up; reading an accumulator whose overflow byte is in use | nothing | one bit more is kept, bits below 2^24 cut (floor); the read gives bits 39-8, no saturation, and clears all 48 (so bits 47-40 are never seen, and the core does not have them); a write (MOVEC Rn,ACC) sets the lower byte to 0 |
 | 5 | LOADI, STOREI: register numbers 24-39; A and B registers | numbers without a register; 64 bits into a 32-bit register | nothing is loaded, 0 is stored; the lower long word is loaded, the upper one is stored as 0 |
 | 6 | UNPACK1632, values between 0 and full | only 0 and all ones in the example | the upper bits again as the lower ones |
 | 7 | PACK3216 | the example has 0 and FF only | cut, not rounded |
 | 8 | PMULA | alpha 255 copies; the rest by formula | product divided by 256, cut; the result's alpha byte is 0, also for alpha 255 |
+| 8a | PMULA, the division of alpha x b | "alfa x b", 255 = 100 %; the example ($40 x $FF gives $3F) excludes rounding and division by 255 | the example's: cut at 1/256, so alpha 254 is 254/256 |
+| 8b | LOADI: number above 63; LOADI (An)+ or (Bn)+ into the same An or Bn | "modulo 64" is on STOREI's page only; nothing | modulo 64 too; the register keeps the value loaded |
+| 8c | Reserved bits: LOADI with ext bits 15-13 or bit 7 of the first word, STOREI with ext bits 11-9 or bit 6, MINTERM and C2P with a b register, A = 1 with mode 7 but for #imm.W, a pair that starts with an odd register | "0" in the encoding, or nothing | line F |
 | 9 | STOREM3 bit 6 of the first word; masks and a register as destination | undefined; "memory" only | bit 6 set: line F; to a register all bytes are written |
 | 10 | STOREC with a count above 8 or negative | nothing | 8 bytes; none |
 | 11 | BANK before an instruction that is not in the list of `integer-unit.md` (ADDQ, SUBQ, BCHG, ADDIW, CMPIW, ADD, ...) | "not correct yet" | illegal instruction at the prefix |

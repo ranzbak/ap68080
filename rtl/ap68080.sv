@@ -132,7 +132,8 @@ module ap68080
 	//----------------------------------------------------------------------
 	// the pipeline
 	//----------------------------------------------------------------------
-	logic        d1_v, stall, dec_v, redir, jump, hold, x_v, r_v, u_v, u_rdy, u_room, smode, master;
+	logic        d1_v, stall, dec_v, redir, jump, hold, x_v, r_v, u_v, u_rdy, u_room, smode, master, ix_v;
+	logic  [5:0] ix;
 	dslot_t      d1 [PIPES];
 	brk_t        dec_kind;
 	logic [15:3] d1_nop;
@@ -151,7 +152,7 @@ module ap68080
 		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit);
 	ap68080_decode #(.X080(X080)) decode (.clk, .rst(rst_d), .flush(redir || hold), .d1_v, .d1(d1[0]), .stall, .d1_nop, .smode,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .r_v, .r, .tg);
-	ap68080_issue issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .room(u_room), .empty(iss_empty), .u_v, .u);
+	ap68080_issue issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .ix_v, .ix, .room(u_room), .empty(iss_empty), .u_v, .u);
 `ifndef SYNTHESIS
 	ap68080_pkg::commit_t [1:0] cmt;               // for the benches
 	logic trace;                                   // +cmt: every uop that commits
@@ -177,7 +178,7 @@ module ap68080
 		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_de(cacr[31]),
 		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
 		.fill_req, .fill_cach, .fill_addr, .fill_v, .fill_last, .fill_keep, .fill_data,
-		.smode, .master, .cacr, .vbr(vbr_out), .tt, .inv_v(iv_v), .inv_all(iv_all), .inv_addr(iv_addr), .inv_rdy(iv_rdy), .inv_done(iv_done),
+		.smode, .master, .ix_v, .ix, .cacr, .vbr(vbr_out), .tt, .inv_v(iv_v), .inv_all(iv_all), .inv_addr(iv_addr), .inv_rdy(iv_rdy), .inv_done(iv_done),
 		.halted(debug_halted), .dbg_pc(debug_pc), .ipl_n, .nresetout,
 		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_size, .mem_addr, .mem_wdata, .mem_fc,
 		.mem_ack, .mem_burst, .mem_berr, .mem_rdata

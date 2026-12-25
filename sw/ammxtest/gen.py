@@ -80,6 +80,16 @@ def bsel(a, b, d):
     return r
 
 
+def pmula(a, b, d):
+    """32 bit colors: alpha 255: b; else a + alpha x b, saturated.  The alpha of d is 0"""
+    out = []
+    for i in (0, 4):
+        al, *x = bytes_(a)[i:i + 4]
+        y = bytes_(b)[i + 1:i + 4]
+        out += [0] + (list(y) if al == 255 else [min(255, p + al * q // 256) for p, q in zip(x, y)])
+    return from_bytes(out)
+
+
 # name: (opcode, result(a = <vea>, b, d), value class)
 ALU = {
     'LOAD':    (0x01, lambda a, b, d: a, 'bits'),
@@ -117,6 +127,9 @@ ALU = {
     'PMULL':   (0x1B, wordwise(lambda a, b: s16(a) * s16(b) & 0xFFFF), 'w'),          # bits 15..0
     'C2P':     (0x28, c2p, 'c2p'),
     'BSEL':    (0x29, bsel, 'bits'),
+    'PMULA':   (0x19, pmula, 'color'),
+    'LSLQ':    (0x38, lambda a, b, d: b << a % 64 & M64, 'shift'),
+    'LSRQ':    (0x39, lambda a, b, d: b >> a % 64, 'shift'),
 }
 NO_B = ('LOAD', 'C2P')
 
@@ -145,6 +158,10 @@ def bflyw(a, b):
     return ALU['PADDW'][1](a, b, 0), ALU['PSUBW'][1](a, b, 0)
 
 
+def bflyb(a, b):
+    return ALU['PADDB'][1](a, b, 0), ALU['PSUBB'][1](a, b, 0)
+
+
 def unpack1632(a, b):
     """expand 4 16 bit color into 2 x 2 32 bit color.  The page shows only
     components of 0 and all ones: any other value is tested as UNDEF"""
@@ -162,8 +179,18 @@ def trans(regs, lo):
     return from_words([x for x, _ in half]), from_words([y for _, y in half])
 
 
-PAIRS = {'BFLYW': (0x1D, bflyw), 'UNPACK1632': (0x1E, unpack1632)}
+PAIRS = {'BFLYW': (0x1D, bflyw), 'UNPACK1632': (0x1E, unpack1632), 'BFLYB': (0x1C, bflyb)}
 TRANS = {'TRANSHI': (0x02, 0), 'TRANSLO': (0x03, 1)}
+
+
+def minterm(a, b, c, t):
+    """a b c: the number of the bit in the table t"""
+    return sum((t >> (a >> i & 1) * 4 + (b >> i & 1) * 2 + (c >> i & 1) & 1) << i for i in range(64))
+
+
+# LOADI, STOREI: the number of register r; A0 is 8, B0 is 16
+def inum(r):
+    return r if r < 8 else r + 32
 
 
 # the stores: which of the 8 bytes, first one first (b, d: values; mode)
@@ -227,6 +254,8 @@ ex('FE00000000000007', '0', C2P='80 80 80 80 80 81 81 01')
 ex('0123456789ABCDEF', '000FFFC000CFFFF0', BSEL='55 53 45 55 55 9B CD E5')
 ex('000200200200FFFF', '1234123412341234', PMULH='00 00 00 02 00 24 FF FF', PMULL='24 68 46 80 68 00 ED CC',
    PMUL88='00 24 02 46 24 68 FF ED')
+ex('401062DC 401062DC', '00FF80B000FF80B0', PMULA='00 4F 82 FF 00 4F 82 FF')
+ex('000000000000000C', '0123456789ABCDEF', LSLQ='34 56 78 9A BC DE F0 00')
 E8 = 0xEEEEEEEEEEEEEEEE                          # the ".." of the store examples
 EB = 0x1122334455667788
 PRMST = [('STOREM', EB, 0x7C, 'EE 22 33 44 55 66 EE EE'), ('STOREILM', EB, 0x0101000101000001, 'EEEE33EEEE6677EE'),
@@ -255,6 +284,8 @@ def check_prm():
         assert merged(b, E8, STORES[n][1](b, d, d)) == h(r), (n, d)
     assert packuswb(*PKEX['PACKUSWB'][:2]) == PKEX['PACKUSWB'][2] and pack3216(*PKEX['PACK3216'][:2]) == PKEX['PACK3216'][2]
     assert unpack1632(h('F80007E0F81F001F'), 0) == (h('00FF00000000FF00'), h('00FF00FF000000FF'))
+    assert bflyb(h('0404040314040588'), h('00FF7F3374556677')) == (h('04038336 88596BFF'), h('FCFB7B30605161EF'))
+    assert minterm(h('0123456789ABCDEF'), h('000FFFC000CFFFF0'), h('5555555555555555'), 0xE2) == h('55534555559BCDE5')
     assert trans([h('0000000000112233'), h('0000000044556677'), h('000000008899AABB'), h('00000000CCDDEEFF')], 1) == \
         (h('001144558899CCDD'), h('22336677AABBEEFF'))
 
@@ -397,6 +428,14 @@ def values(cls, R):
         for k in range(8):                       # each byte alone
             out.append((0xFF << 8 * k, M64 ^ 0xFF << 8 * k if k & 1 else M64, q()))
         out += [(q(), q(), q()) for _ in range(12)]
+    elif cls == 'shift':                         # every count; the bits above it do not count
+        out = [(q() & ~63 | k, [M64, q(), 1 << 63 | 1][k % 3], q()) for k in range(64)]
+    elif cls == 'color':
+        AL = [0, 1, 0x40, 0x7F, 0x80, 0xFE, 0xFF]
+        for k in range(56):
+            a = [AL[k % 7], *(R.choice(CB) if k & 8 else R.randrange(256) for _ in 'rgb'), AL[(k + 1 + k // 7) % 7],
+                 *(R.choice(CB) if k & 16 else R.randrange(256) for _ in 'rgb')]
+            out.append((from_bytes(a), from_bytes([R.choice(CB) if k & 32 else R.randrange(256) for _ in range(8)]), q()))
     elif cls == 'c2p':
         out = [(1 << k, 0, q()) for k in range(64)]
         out += [(q(), 0, q()) for _ in range(4)]
@@ -417,6 +456,14 @@ def alu_file(name, seed):
             a, b, d = r[ea], r[rb], r[rd]
         elif rb == rd:
             d = b
+        if name == 'PMULA':                      # alpha 255 and an alpha in b as well: UNDEF
+            for i in (0, 32):
+                if a >> i + 24 & 255 == 255 and b >> i + 24 & 255:
+                    if ea == rb:
+                        a = b = a ^ 1 << i + 24
+                    else:
+                        b &= ~(255 << i + 24)
+                    d = a if ea == rd else b if rb == rd else d
         s.op(opc, ea, NONE if nob else rb, rd, a, 0 if nob else b, d, f(a, b, d), note=note)
     for a, b, d, r in PRM.get(name, []):
         one(0, 1, 2, a, b, d, "the PRM's example")
@@ -624,7 +671,10 @@ def pair_file(name, seed):
                 one(g + x, g + y, rd, q(), q(), 'the pair on the group' if j else '')
         return s
     n = NONE if name == 'UNPACK1632' else 0
-    if name == 'BFLYW':
+    if name == 'BFLYB':
+        vals = [(h('0404040314040588'), h('00FF7F3374556677'))] + \
+               [(from_bytes([CB[(k + 5 * j) % 6] for j in range(8)]), from_bytes([CB[(k // 6 + k + 3 * j + j // 2) % 6] for j in range(8)])) for k in range(15)]
+    elif name == 'BFLYW':
         vals = [(from_words([CW[(k + 3 * j) % 8] for j in range(4)]), from_words([CW[(k * 3 + 5 * j + k // 8) % 8] for j in range(4)])) for k in range(16)]
     else:                                                # only 0 and all ones in a component: what the page defines
         C = [0, 0xF800, 0x07E0, 0x001F, 0xFFE0, 0x07FF, 0xF81F, 0xFFFF]
@@ -644,31 +694,127 @@ def pair_file(name, seed):
     return s
 
 
+def minterm_file(name, seed):
+    """a group of four registers, two of them with values of their own, to d"""
+    s = File(name, seed)
+    q = lambda: s.R.getrandbits(64)
+    for g in range(0, 32, 4):
+        for j, rd in enumerate(((g + 9) % 32, (g + 18) % 32, (g + 31) % 32, g, g + 1, g + 2, g + 3)):
+            x, y = ((0, 3), (1, 3), (2, 3), (3, 0), (1, 2), (3, 1))[(g // 4 + j) % 6]
+            r = {i: bg(i) for i in range(32)}
+            a, b, d = q(), q(), q()
+            r[rd] = d                                    # aliases: the last one written wins
+            r[g + y], r[g + x] = b, a
+            s.raw([0xFE00 | g >> 4 << 8 | g & 15 | rd >> 4 << 6, (rd & 15) << 8 | 0x2A, JMP], r[g + x], r[g + y], r[rd],
+                  minterm(*(r[g + i] for i in range(4))), g + x, g + y, rd, rd, note='to a register of the group' if j > 2 else '')
+    for t in range(8):                                   # one row of the table
+        s.raw([0xFE04, 0x092A, JMP], q(), 1 << t, q(), 0, 5, 7, 9, 9)
+        rec, note = s.cases[-1]
+        a = struct.unpack('>Q', rec[24:32])[0]
+        s.cases[-1] = rec[:48] + struct.pack('>Q', minterm(bg(4), a, bg(6), 1 << t)) + rec[56:], 'row %d of the table alone' % t
+    return s
+
+
+def index_file(name, seed):
+    """LOADI, STOREI: the number of the register is in a register"""
+    s = File(name, seed)
+    R = s.R
+    q = lambda: R.getrandbits(64)
+    load = name == 'LOADI'
+
+    def one(ea, r, ri, note=''):
+        """r: the register, ri: the one with its number"""
+        v, old, n = q(), q(), inum(r)
+        if not load:
+            n |= q() & ~63                               # "value is modulo 64"
+        if r == ri:
+            v = v if load else n
+            old = n
+        reg = not isinstance(ea, Ea)
+        w = ea >> 4 << 8 | ea & 15 if reg else ea.w
+        code = [0xFE00 | w | ri >> 4 << (6 if load else 7), 0x1000 | (ri & 15) << 8 | 1 if load else (ri & 15) << 12 | 0x104]
+        code += [JMP] if reg else ea.ext + [JMP]
+        if load:
+            s.raw(code, v, old, n, v, ea if reg else NONE, r, ri, r, 0, None if reg else ea, note)
+        else:
+            s.raw(code, old, v, n, v, ea if reg else NONE, r, ri, ea if reg else NONE, 0, None if reg else ea, note)
+    for r in range(32):                                  # an index register of a memory operand keeps its value
+        ri = [9, 1, 16, 26, 4, 12, 0, 21][r % 8]
+        ea = MEM[(r * 5 + r // 16) % 16]
+        if r in (3, 6) and ea.ext:
+            ea = MEM[r % 3]
+        one(ea, r, ri if ri != r else 30)
+        if r % 3 == 0:
+            one((r + 13) % 32, r, ri if ri not in (r, (r + 13) % 32) else 31)
+    for r in (2, 13, 27):
+        one(MEM[r % 3], r, r, 'the register with its own number')
+    if load:                                             # An, Bn: the lower long word
+        for r in range(5):
+            v, d = q(), q()                              # exg d2,ar; loadi (a5),e4; exg d2,ar
+            s.raw([0xC588 | r, 0xFE15, 0x1C01, 0xC588 | r, JMP], v, 8 + r, d, d >> 32 << 32 | v & 0xFFFFFFFF, NONE, 12, 2, 2,
+                  0, Ea(2, 5), note='to a%d' % r)
+        for r in range(8):
+            v, d = q(), q()                              # loadi (a0)+,d1; move.l br,d2
+            s.raw([0xFE18, 0x1101, 0x1408 | r, JMP], v, 16 + r, d, d >> 32 << 32 | v & 0xFFFFFFFF, NONE, 1, 2, 2,
+                  F_NOCC, Ea(3, 0, delta=8, an=0), note='to b%d' % r)
+    return s
+
+
+def bbase_file(name, seed):
+    """a B register as the base of every addressing mode; it goes back to An afterwards"""
+    s = File(name, seed)
+    R = s.R
+    q = lambda: R.getrandbits(64)
+    n = 0
+    for o in ('LOAD', 'STORE', 'PADDB', 'STOREM', 'PMULA', 'PACKUSWB'):
+        for ea in MEM:
+            r, bn = ea.w & 7, n % 8                      # lea (ar),bn; op; exg d2,ar; move.l bn,d2; exg d2,ar
+            rb, rd = MREGS[(n + n // 16) % len(MREGS)]
+            n += 1
+            a, b, d = q(), q(), q()
+            if o in ALU:
+                opc, f, _ = ALU[o]
+                res, dst, w2 = f(a, b, d), rd, (0 if o in NO_B else rb & 15) << 12 | (rd & 15) << 8
+            else:
+                opc, f = {**STORES, **PACKS}[o]
+                res, dst, w2 = f(b, d) if o in PACKS else merged(b, a, f(b, d, 0)), NONE, (rb & 15) << 12 | (rd & 15) << 8
+            db = rb >> 4 << 7
+            if o == 'STORE':
+                w2 &= 0xF000
+            if o == 'LOAD':
+                db = 0
+            if o == 'PMULA':
+                a &= ~(1 << 56 | 1 << 24)                # no alpha 255
+                res = f(a, b, d)
+            s.raw([0x4150 | bn << 9 | r, 0xFF00 | db | (rd >> 4 << 6 if o != 'STORE' else 0) | ea.w & 0x38 | bn, w2 | opc] + ea.ext +
+                  [0xC588 | r, 0x1408 | bn, 0xC588 | r, JMP], a, b, d, res, NONE, rb, rd, dst, F_NOCC, ea, '%s, base b%d' % (o, bn))
+    return s
+
+
 def trap_file(name, seed):
     """forms outside the subset: line F, its frame, nothing changed"""
     s = File(name, seed)
     R = s.R
     L = []
     if name == 'TRAPOP':
-        for o in (0x00, 0x02, 0x03, 0x0D, 0x0E, 0x0F, 0x19, 0x1C, 0x1E, 0x1F, 0x27, 0x2A,
-                  0x2B, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x50, 0x60, 0x6C, 0x7F, 0x81, 0x84, 0x90,
+        for o in (0x00, 0x02, 0x03, 0x0D, 0x0E, 0x0F, 0x1E, 0x1F, 0x27, 0x2A,
+                  0x2B, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x50, 0x60, 0x6C, 0x7F, 0x81, 0x84, 0x90,
                   0xA8, 0xFF):
             m = [0x10, 0x01, 0x1C, 0x25][len(L) % 4]
             L.append(([0xFE00 | m, 0x1200 | o, 0x4E71, 0x4E71], 'opcode $%02X' % o))
-        L += [([0xFE10, 0x1101], 'LOADI (a0),1'), ([0xFE3C, 0x1201, 0, 1], 'LOADI #imm'), ([0xFE00, 0x1901], 'LOADI d0'),
+        L += [([0xFE90, 0x1101], 'LOADI, B set'), ([0xFE50, 0x1104], 'STOREI, D set'), ([0xFE3C, 0x1104, 0, 1], 'STOREI #imm'),
               ([0xFE10, 0x4101], 'SPLATB (a0),d1'), ([0xFE10, 0xC101], 'SPLATW'), ([0xFE10, 0x8101], 'SPLATL'),
-              ([0xFE10, 0x1104], 'STOREI d1,(a0)'), ([0xFE01, 0x1104], 'STOREI d1,d1'),
+              ([0xFE10, 0x1204], 'STORE, bit 9'), ([0xFE3A, 0x1104, 4], 'STOREI d16(pc)'),
               ([0xFE05, 0x0202], 'TRANSHI d5'), ([0xFE06, 0x0203], 'TRANSLO d6'), ([0xFE14, 0x0202], 'TRANSHI (a4)'),
               ([0xFE04, 0x0302], 'TRANSHI to d3'), ([0xFE84, 0x0203], 'TRANSLO, B set'), ([0xFE3C, 0x0203], 'TRANSLO #'),
               ([0xFE10, 0x131D], 'BFLYW to d3'), ([0xFE00, 0x131D], 'BFLYW to d3'), ([0xFE10, 0x031E], 'UNPACK1632 to d3'),
               ([0xFE80, 0x021E], 'UNPACK1632, B set'), ([0xFE04, 0x1203], 'TRANSILO'), ([0xFE3F, 0x1210, 0x0123, 0x4567], 'mode 7.7, opcode $10 (VPERM: 0a)'),
               ([0xFE3F, 0x1281, 0x0123, 0x4567], 'mode 7.7, opcode $81 (VPERM: 0a)'), ([0xFE30, 0x123E, 0x8000 | 0x1008], 'TEX'),
-              ([0xFE30, 0x123F, 0x8000 | 0x1008], 'REX'), ([0xFE18, 0x121C], 'BFLYB (a0)+'),
-              ([0xFE24, 0x1219], 'PMULA -(a4)'), ([0xFE1D, 0x122A], 'MINTERM (a5)+')]
+              ([0xFE30, 0x123F, 0x8000 | 0x1008], 'REX'), ([0xFE18, 0x131C], 'BFLYB to d3'),
+              ([0xFE01, 0x022A], 'MINTERM d1'), ([0xFE80, 0x022A], 'MINTERM, B set'), ([0xFE1D, 0x022A], 'MINTERM (a5)+')]
     elif name == 'TRAPBN':
-        for w, x in ((0x10, []), (0x18, []), (0x20, []), (0x28, [4]), (0x30, [0x1000]), (0x35, [0x9120, 0]), (0x1D, []),
-                     (0x24, []), (0x38, [0x1000]), (0x39, [0, 0x1000]), (0x3A, [4]), (0x3B, [0x1000])):
-            for o in (0x0201, 0x1210, 0x1229, 0x1004, 0x1225):
+        for w, x in ((0x38, [0x1000]), (0x39, [0, 0x1000]), (0x3A, [4]), (0x3B, [0x1000])):
+            for o in (0x0201, 0x1210, 0x1229, 0x1004, 0x1225, 0x1101, 0x1104):
                 L.append(([0xFF00 | w, o] + x, 'A = 1 with mode %d.%d, opcode $%02X' % (w >> 3, w & 7, o & 255)))
     else:
         for w, x, t in ((0x3A, [4], 'd16(pc)'), (0x3B, [0x1000], 'd8(pc,d1)'), (0x3B, [0x1120, 8], 'full (pc)'),
@@ -1014,6 +1160,22 @@ def undef_file(name, seed):
         o = rd + 1 - (k & 1)
         s.raw([0xFE00, (rd & 15) << 8 | 0x1E, 0xFE3C, (o & 15) << 8 | 1] + words_(bg(o)) + [JMP], a, 0, q(), r, 0, NONE, o ^ 1, o ^ 1,
               note='unpack1632 d0,%s:%s' % (NAMES[rd], NAMES[rd + 1]))
+    # PMULA, alpha 255: does b's alpha go to d?
+    for k in range(4):
+        a, b, d = q() | 0xFF << 56 | 0xFF << 24 * (k & 1), q() | 1 << 57 | 1 << 25, q()
+        s.raw([0xFE00, 0x1219, JMP], a, b, d, pmula(a, b, d), 0, 1, 2, 2, note='alpha 255, an alpha in b')
+    # LOADI, STOREI: a number without a register; An and Bn; LOADI's number modulo 64
+    for n in range(24, 40, 5):
+        a, d = q(), q()
+        s.raw([0xFE10, 0x1101, JMP], a, n, d, d, NONE, 1, 2, 2, note='loadi (a0), number %d' % n)
+        s.raw([0xFE10, 0x1104, JMP], a, n, d, 0, NONE, 1, 2, NONE, note='storei d1,(a0), number %d' % n)
+    for n in (8, 12, 17, 23):
+        a, v = q(), R.getrandbits(32)                      # move.l d2 to it (exg, movea), storei d1,(a5)
+        st = [0xFE15, 0x1104]
+        s.raw(([0xC588 | n - 8, *st, 0xC588 | n - 8] if n < 16 else [0x1042 | n - 16 << 9, *st]) + [JMP], a, n, v, v, NONE, 1, 2, NONE,
+              ea=Ea(2, 5), note='storei %s: the upper long word is 0' % ('a%d' % (n - 8) if n < 16 else 'b%d' % (n - 16)))
+    a, d = q(), q()
+    s.raw([0xFE10, 0x1101, JMP], a, 0x1000000C0 | inum(9), d, a, NONE, 1, 9, 9, note='loadi (a0), the number modulo 64')
     # CMPIW.L of a PC-relative operand, as the 68020's CMPI
     for ea in (PC16, PC8, PCF):
         x, n = R.choice(LONGS), R.choice(WORDS)
@@ -1046,10 +1208,9 @@ def trapmac_file(name, seed):
     """MULx.L words that are no MACL here: illegal instruction"""
     s = File(name, seed)
     q = lambda: s.R.getrandbits(64)
-    for w, x, note in [(0x4C00, 0x1020 | b, 'bit %d set' % n) for n, b in ((15, 0x8000), (9, 0x200), (8, 0x100), (7, 0x80),
-                                                                          (6, 0x40), (1, 2))] + \
+    for w, x, note in [(0x4C00, 0x1020 | b, 'bit %d set' % n) for n, b in ((15, 0x8000), (1, 2))] + \
                       [(0x4C00, 0x1820, 'type 2'), (0x4C00, 0x1830, 'type 2'), (0x4C00, 0x1028, 'scale 2'),
-                       (0x4C08, 0x1020, 'a0 as <ea>'), (0x4C1C, 0x1028, 'scale 2, (a4)+'), (0x4C25, 0x9020, 'bit 15, -(a5)')]:
+                       (0x4C08, 0x1120, 'a0 with a bank'), (0x4C00, 0x1420, 'MASAC, one accumulator'), (0x4C1C, 0x1028, 'scale 2, (a4)+'), (0x4C25, 0x9020, 'bit 15, -(a5)')]:
         s.raw([w, x, 0x4E71, 0x4E71, JMP], q(), q(), q(), 0, 0, 1, 2, NOREG, F_ILLEG, note=note)
     return s
 
@@ -1061,7 +1222,8 @@ def files():
         *([store_file, n] for n in STORES if n != 'STORE'), [mix_file, 'INTMIX'], *([mac_file, n] for n in MACS), \
         [dbcc_file, 'DBCCL'], [iw_file, 'ADDIWL'], [iw_file, 'CMPIWL'], [extu_file, 'EXTUBL'], [extu_file, 'EXTUWL'], \
         [move16_file, 'MOVE16'], [sr_file, 'SRBIT11'], [move16l_file, 'MOVE16L'], \
-        *([pack_file, n] for n in PACKS), *([pair_file, n] for n in (*TRANS, *PAIRS))
+        *([pack_file, n] for n in PACKS), *([pair_file, n] for n in (*TRANS, *PAIRS)), \
+        [minterm_file, 'MINTERM'], [index_file, 'LOADI'], [index_file, 'STOREI'], [bbase_file, 'BBASE']
     sub = [trap_file, 'TRAPOP'], [trap_file, 'TRAPBN'], [trap_file, 'TRAPEA'], [trapmac_file, 'TRAPMAC'], [trapint_file, 'TRAPINT'], \
         [undef_file, 'UNDEF']
     allf, sub = [[f(n, 'ammx ' + n) for f, n in l] for l in (allf, sub)]

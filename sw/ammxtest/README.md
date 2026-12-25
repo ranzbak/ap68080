@@ -11,7 +11,8 @@ An emulator cannot be the reference: UAE has no AMMX. There the program says `no
 Two lists:
 
 - `all`: only what the manual defines. A real 68080 must pass it too (not tried yet; MACL and the 68080's own MOVE16 need a
-  core from 12898 on and are not on a V2).
+  core from 12898 on and are not on a V2). LOADI, STOREI and MINTERM are in the manual but marked as discontinued: a later 68080 may lack them. The AP68040
+  has a subset: there BFLYB, PMULA, LSLQ, LSRQ, MINTERM, LOADI, STOREI and `BBASE` (a B register as base, in every addressing mode) end with `unexpected exception`.
 - `subset`: holds for this core only. Instructions a 68080 has and this core must refuse with an exception, and results the
   manual leaves open (`UNDEF`). A 68080 fails these.
 
@@ -60,7 +61,7 @@ ammxtest PADDB C2P
 
 `list data/#?.dat` shows the names. Return code 10 after a failure.
 
-`make ammxtest1` builds one file with the data inside (316 KB), used the same way, to send over a serial line:
+`make ammxtest1` builds one file with the data inside (355 KB), used the same way, to send over a serial line:
 ZMODEM into NComm at 38400 baud, or `SerRx BAUD=38400 COUNT=<size> TIMEOUT=60 SAVE=RAM:ammxtest1` on the Amiga.
 
 Or as a hard disk file that boots, runs both lists and logs each instruction to itself:

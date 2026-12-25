@@ -303,7 +303,7 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 | `ap68080_snoop.sv` | `ap68040_snoop.sv` | the queue of `MEMORY.md` |
 | `ap68080_fpu.sv` | new arithmetic, from `rtl/fpu/ap040_fpu.v` | section 9: 53-bit mantissa, full clock |
 | `ap68040_fpif.sv` | nearly unchanged | FPU instruction interface, frames, exceptions |
-| `ap68080_ammx.sv` | `ap68040_ammx.sv` | three clocks (T012; reference of `tb/unit/tb_ammx.sv`); to come: the remaining 64-bit instructions of `ISA.md` section 2 |
+| `ap68080_ammx.sv` | `ap68040_ammx.sv` | three clocks (T012; reference of `tb/unit/tb_ammx.sv`); PMULA, BFLYB, MINTERM, LSLQ, LSRQ (T032) |
 | `ap68080.sv` | new | top |
 
 `ap68040_atc.sv` and the table-walk part of `ap68040_dmu.sv` are not carried over.
@@ -420,4 +420,15 @@ frames as in `ap68040_fpif.sv`).
 
 Operands come from the low and wide files or from memory (64-bit load: two cache reads when the 8 bytes cross a
 line, else one read of the 64-bit lane). One AMMX uop per clock, alone in slot 0; which one waits for which: section 3. The multiply forms
-(PMULL, PMULH, PMADD) and a load are two uops. `ISA.md` section 2 is the list; nothing outside it is decoded.
+(PMULL, PMULH, PMUL88, PMULA) and a load are two uops. `ISA.md` section 3.2 is the list; nothing outside it is decoded.
+
+- **Logic** is one LUT per bit: a truth table of <vea>, b and a third value. It makes PAND, POR, PEOR, PANDN, LOAD, BSEL (d), the second
+  result of a pair, and MINTERM, whose table is the fourth register (TR2 reads c and the table, TR1 a and b).
+- **PMULA** uses PMUL's four multipliers, 25 x 18 bits: alpha times B and G in one, times R in the other. The sum with saturation is in BS2.
+- **BFLYB** takes the adder for d and BFLYW's subtracters, the borrow cut between the bytes, for d2.
+- **LSLQ, LSRQ**: one shifter to the right in four steps, the bits turned round before and behind it for the left.
+- **A B register as base** goes through section 8's wrapper: `PRE_X` loads it into T4, the record's `ba` puts T4 in the place of the address register,
+  `POST_X` writes it back after (Bn)+ and -(Bn).
+- **LOADI, STOREI**: the number of the register goes to the units (`LATCH`) and comes back to D3 as `ix`. The microcode waits for it (`JC_IX_WAIT`); `issue`
+  writes it into the record as if the instruction had named the register. So every wait and every forwarding path sees the real one.
+- **Register files**: three copies in distributed RAM (`ap68080_lutram`). Of the AP68040's description two became block RAM.

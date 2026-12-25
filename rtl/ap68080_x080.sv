@@ -127,6 +127,18 @@ module ap68080_x080
 			else if (an) q.ill = 1'b1;
 		end
 
+		//------------------------------------------------------------------ AMMX: a B register as base; the register that has LOADI's
+		// or STOREI's number (doc/ISA.md 8.4: bn, dn with bit 0 alone; others trap)
+		if (op[15:9] == 7'h7F && op[5:0] != 6'h3F) begin          // (3F: VPERM)
+			q.ba = op[8] && op[5:3] != 3'd0 && op[5:3] != 3'd1 && op[5:3] != 3'd7;
+			if (q.ba) begin
+				q.rd[0] = 1'b1; q.x = {2'd0, op[2:0]}; q.wr[0] = op[5:3] == 3'd3 || op[5:3] == 3'd4;
+			end
+			q.ix = x[12] && x[7:0] == 8'h01;
+			q.y  = q.ix ? {op[6], x[11:8]} : {op[7], x[15:12]};
+			q.rd[1] = q.y[4:3] != 2'd0 && (q.ix || (x[8] && x[7:0] == 8'h04)); q.ren[FX] = q.rd[1]; q.rny[FX] = 1'b1;
+		end
+
 		//------------------------------------------------------------------ $0E00: MOVES with a reserved second word
 		if (op[15:8] == 8'h0E && sz != 2'd3 && !pre) begin
 			out = x[11];

@@ -203,24 +203,29 @@ module ap68080_decode
 		end
 	endfunction
 	function automatic logic am_ok(input logic [15:0] o, input logic [15:0] x, input logic [3:0] m);
-		logic rg, ld, st, dp;
+		logic rg, ld, st, dp, bs, n4;
 		rg = (m == EM_DN) || (m == EM_AN);
 		dp = !x[8];                                   // d:d2, an even pair
-		ld = rg || (m == EM_IMM) || !o[8];
-		st = rg || (!o[8] && m <= EM_ABSL);
+		bs = !o[8] || m <= EM_AX;                     // a B register as base
+		n4 = x[15:12] == 4'd0 && !o[7] && o[1:0] == 2'd0;      // four registers, b is not used
+		ld = rg || (m == EM_IMM) || bs;
+		st = rg || (bs && m <= EM_ABSL);
 		casez (x[7:0])
-			8'h01:                      am_ok = ld && x[15:12] == 4'd0 && !o[7];   // LOAD
-			8'h04:                      am_ok = st && x[11:8] == 4'd0 && !o[6];    // STORE
-			8'h05, 8'h24, 8'h25, 8'h26,                   // STOREM STOREC STOREILM STOREM3
+			8'h01:                      am_ok = ld && x[15:13] == 3'd0 && !o[7];   // LOAD LOADI
+			8'h04:                      am_ok = st && x[11:9] == 3'd0 && !o[6];    // STORE STOREI
+			8'h05, 8'h24, 8'h25,                          // STOREM STOREC STOREILM
 			8'h06, 8'h07:               am_ok = st;       // PACKUSWB PACK3216
-			8'h02, 8'h03:               am_ok = rg && dp && x[15:12] == 4'd0 && !o[7] && o[1:0] == 2'd0;  // TRANSHI TRANSLO
-			8'h1D:                      am_ok = ld && dp;                                  // BFLYW
+			8'h26:                      am_ok = st && !o[6];           // STOREM3
+			8'h02, 8'h03:               am_ok = rg && dp && n4;        // TRANSHI TRANSLO
+			8'h2A:                      am_ok = rg && n4;              // MINTERM
+			8'h1C, 8'h1D:               am_ok = ld && dp;              // BFLYB BFLYW
+			8'h28:                      am_ok = ld && x[15:12] == 4'd0 && !o[7];           // C2P
 			8'h1E:                      am_ok = ld && dp && x[15:12] == 4'd0 && !o[7];     // UNPACK1632
 			8'b0000_10??, 8'h0C,                          // PAND POR PEOR PANDN, PAVGB
 			8'b0001_0???,                                 // PADD PSUB
 			8'b0010_00??, 8'b0010_11??, 8'b0011_0???,     // PCMPcc, PMIN PMAX
-			8'h28, 8'h29,                                 // C2P BSEL
-			8'h18, 8'h1A, 8'h1B:        am_ok = ld;       // PMUL88 PMULH PMULL
+			8'h29, 8'h38, 8'h39,                          // BSEL, LSLQ LSRQ
+			8'h18, 8'h19, 8'h1A, 8'h1B: am_ok = ld;       // PMUL88 PMULA PMULH PMULL
 			default:                    am_ok = 1'b0;
 		endcase
 	endfunction
@@ -229,9 +234,12 @@ module ap68080_decode
 		rg = (m == EM_DN) || (m == EM_AN) || (m == EM_IMM && o[8]);
 		st = (x[4:3] == 2'd0) && x[2];                // 04 05 24 25 26, 06 07
 		pk = (x[5:1] == 5'h03);                       // PACKUSWB PACK3216
-		tw = (x[5:0] == 6'h1D) || (x[5:0] == 6'h1E);  // BFLYW UNPACK1632: two results
+		tw = (x[5:2] == 4'h7);                        // BFLYB BFLYW UNPACK1632: two results
 		bs = (x[5:0] == 6'h29) || (x[5:3] == 3'b011); // (PMUL: two steps too)
 		if (x[5:1] == 5'h01) am_k = UA_AM_TR;         // TRANSHI TRANSLO
+		else if (x[5:0] == 6'h2A) am_k = UA_AM_MT;    // MINTERM
+		else if (x[5:0] == 6'h01 && x[12]) am_k = m == EM_IMM && !o[8] ? UA_AM_LQ : UA_AM_LI;
+		else if (x[5:0] == 6'h04 && x[8])  am_k = UA_AM_SI;
 		else if (pk) am_k = rg ? UA_AM_PR : UA_AM_PS;
 		else if (tw) am_k = rg ? UA_AM_2R : (m == EM_IMM) ? UA_AM_2Q : UA_AM_2M;
 		else if (st) am_k = rg ? UA_AM_SR : (x[5] || x[0]) ? UA_AM_SM : UA_AM_ST;
@@ -519,7 +527,7 @@ module ap68080_decode
 		r.rt   = s.ex ? UA_DEC_EXC : s.x.rd == 2'd0 ? s_rt : s.x.rd == 2'd1 ? UA_PRE_X : s.x.rd == 2'd2 ? UA_PRE_Y : UA_PRE_XY;
 		r.rt2  = s_rt;
 		r.wr   = s.x.wr; r.po = s.x.wr != 2'd0 && !s.ex;
-		r.wx   = s.x.x;  r.wy = s.x.y; r.ren = s.x.ren;
+		r.wx   = s.x.x;  r.wy = s.x.y; r.ren = s.x.ren; r.ba = s.x.ba;
 `ifndef SYNTHESIS
 		r.opc  = s.pre ? s_pop : s.w[0];
 `endif
@@ -552,6 +560,9 @@ module ap68080_decode
 		// 68080: registers of the wide file.  R_T0 + 4 and 5 are 6 and 7 with ren in front
 		if (s.x.pm) r.ext1[11:0]  = s.x.sel;
 		if (s.x.m2) r.ext2[15:12] = s.x.r2;
+		if (s.x.ix) r.ext1[15:12] = w1[11:8];
+		// STOREI to a register: d is <vea>, for the values that are no AMMX register
+		if (op[15:9] == 7'h7F && op[5:0] != 6'h3F && w1[8] && w1[7:0] == 8'h04) {r.opw[6], r.ext1[11:8]} = {op[8], op[3:0]};
 		if (s.x.ren[0]) begin r.opw[2:0] = {2'b11, s.x.rny[0]}; r.ea0.r = r.opw[2:0]; r.ea0.m = EM_DN; end
 		if (s.x.ren[1]) begin r.opw[11:9] = {2'b11, s.x.rny[1]}; r.ea1.r = r.opw[11:9]; end
 		if (s.x.ren[2]) r.ext1[15:12] = {3'b011, s.x.rny[2]};

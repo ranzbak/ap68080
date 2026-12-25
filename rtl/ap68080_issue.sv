@@ -32,6 +32,8 @@ module ap68080_issue
 	input  wire logic [31:0] x_pc,
 	output logic            stall,
 	input  wire logic       smode, master,
+	input  wire logic       ix_v,                 // LOADI, STOREI: the number of the register, which only its data register had
+	input  wire logic [5:0] ix,
 	input  wire logic       room,
 	output logic            empty,                // no record and no uop here
 	output logic            u_v,
@@ -105,6 +107,8 @@ module ap68080_issue
 	logic [9:0]  j_t;
 	logic        ind0, ind1, ptr, ptr1;           // the pointer of EA0 / EA1 is loaded; this uop loads one
 	logic        emit, done, jc;
+	logic        ixr;                             // the number has come: it is in the record now, as what the instruction says
+	logic [1:0]  ixk;                             // ... and is that of an 0 AMMX register, 1 An, 2 Bn, 3 none
 	logic        mv_act, mv_copy, mv_t11, mv_one, mv_an;  // MOVEM (below)
 	always_comb begin
 		logic [15:0] x;
@@ -136,6 +140,10 @@ module ap68080_issue
 			JC_FMT_8:    jc = x[12:10] == 3'd5;
 			JC_FMT_12:   jc = x[12:11] == 2'd1;
 			JC_FMT_7:    jc = x[12:10] == 3'd7;
+			JC_IX_WAIT:  jc = !ixr;
+			JC_IX_Q:     jc = ixk == 2'd0;
+			JC_IX_A:     jc = ixk == 2'd1;
+			JC_IX_B:     jc = ixk == 2'd2;
 			JC_CREG_RF:  jc = x[11:0] == 12'h800 || x[11:0] == 12'h803 || x[11:0] == 12'h804;
 			default:     jc = 1'b0;
 		endcase
@@ -170,6 +178,18 @@ module ap68080_issue
 			h    <= q_ne ? qo : r;
 			h_ix <= qr[QA-1:0];
 		end
+		if (ix_v) begin                            // D0-D7, A0-A7, B0-B7, 16 without a register, E0-E23
+			ixr <= 1'b1;
+			ixk <= ix[5:3] == 3'd0 || (ix[5] && ix[4:3] != 2'd0) ? 2'd0 : ix[5:3] == 3'd1 ? 2'd1 : ix[5:3] == 3'd2 ? 2'd2 : 2'd3;
+			h.wy <= {2'd0, ix[2:0]};
+			if (h.ext1[2]) begin h.opw[7] <= ix[4]; h.ext1[15:12] <= ix[3:0]; h.ren[2] <= 1'b0; end        // STOREI: b
+			else begin                             // LOADI: d; bits 7 and 6 for An, Bn and none: ap68080_ammx.sv
+				h.ext1[11] <= ix[3] && ix[5]; h.ext1[10:8] <= ix[2:0]; h.opw[6] <= ix[4] && ix[5];
+				h.ext1[7:6] <= ix[5:3] == 3'd1 ? 2'b01 : ix[5:3] == 3'd2 ? 2'b10 : {2{ix[5:3] == 3'd3 || ix[5:3] == 3'd4}};
+				if (h.ba && ix[5:3] == 3'd2 && ix[2:0] == h.wx[2:0]) h.po <= 1'b0;             // LOADI (Bn)+: Bn itself keeps what was loaded
+			end
+		end
+		if (h_free || flush || rst) ixr <= 1'b0;
 		if (step) begin
 			j_v  <= !j_v && (is_j || post);
 			if (post) h.po <= 1'b0;
@@ -349,6 +369,7 @@ module ap68080_issue
 		mn.oa  = opsel(uw.a, h, sp_reg, mv_n);
 		mn.ob  = opsel(uw.b, h, sp_reg, mv_n);
 		mn.od  = opsel(uw.d, h, sp_reg, mv_n);
+		if (ixr && h.ext1[7:6] == 2'b01 && uw.d == S_X1D) mn.od.r = areg(h.ext1[10:8], sp_reg);        // LOADI to An
 		mn.ia  = (uw.a == S_EA0) ? I_BD : (uw.a == S_IMM2) ? I_OD : (uw.a == S_IMM) ? I_IMM :
 		         (uw.a == S_NPC) ? I_NPC : (uw.a == S_PC) ? I_PC : I_SM;
 		case (mn.ia)
@@ -372,7 +393,7 @@ module ap68080_issue
 		mn.ren = h.ren[0];
 		mn.ptr = ptr;
 		mn.ind = mn.me1 ? ind1 : ind0;
-		mn.bre = areg(mn.me.r, sp_reg);
+		mn.bre = h.ba ? R_T0 + 5'd4 : areg(mn.me.r, sp_reg);
 		mn.xr  = mn.me.xa ? areg(mn.me.xr, sp_reg) : {2'b00, mn.me.xr};
 		mn.rb_v = uw.agb != S_NONE && uw.agb != S_ZERO;
 		case (uw.agb)
@@ -482,7 +503,7 @@ module ap68080_issue
 		if (m.sxw) nu.imm[31:16] = {16{nu.imm[15]}};
 		nu.imm_b = m.sb;
 		nu.d_v   = m.od.v && m.od.src == OS_REG; nu.d_reg = m.od.r;
-		if (m.op == OP_AM && ((m.cnd == AM_STR) ? (m.opw[8] || m.opw[3]) : (m.opw[6] || m.ext1[11]))) nu.d_v = 1'b0;
+		if (m.op == OP_AM && ((m.cnd == AM_STR) ? (m.opw[8] || m.opw[3]) : (m.opw[6] || m.ext1[11] || m.ext1[7]))) nu.d_v = 1'b0;
 		nu.ser   = m.ser;
 		nu.br    = nu.ser ? BR_IMM : m.uw.br;
 		nu.pred  = m.pred && m.uw.br != BR_NONE && !nu.ser;
@@ -640,7 +661,7 @@ module ap68080_issue
 		          r: m.cnd inside {AM_BS2, AM_MSK} ? rd : m.cnd == AM_VPM ? {m.opw[8], m.ext1[3:0]} : m.cnd == AM_TR2 ? {rv[4:2], 2'b10} : rv};
 		am_b  = '{v: !(m.cnd inside {AM_LDH, AM_MRH, AM_MRL, AM_SEC}),
 		          r: m.cnd inside {AM_TR1, AM_TR2} ? {rv[4:2], m.cnd == AM_TR2, 1'b1} : am_pk && m.cnd != AM_STH ? rd : {m.opw[7], m.ext1[15:12]}};
-		am_d  = '{v: m.cnd inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_VPM, AM_TR2, AM_SEC},
+		am_d  = '{v: m.cnd inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_VPM, AM_SEC} || m.cnd == (m.ext1[5:0] == 6'h2A ? AM_TR1 : AM_TR2),
 		          r: m.cnd == AM_STR ? rv : {rd[4:1], rd[0] || m.cnd == AM_SEC}};
 	end
 	wire logic odd = m.br_v && m.tg[0] && m.uw.br != BR_NONE;     // a direct branch to an odd address, taken or not
