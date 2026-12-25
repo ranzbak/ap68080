@@ -67,3 +67,10 @@ one clock later with every `!kill` of the commit stage changed).
 Test: `t_fpu_opnd.s`. Proof that nothing else has changed: the number of clocks of every program is the same before and after.
 
 ## Progress
+
+- 2026-12-25 13:30 started from ed6ea1d (T036). `t_fpu_opnd` passes on the old core: 1,149,092 clocks
+- 13:40 RTL done: `t_fpu_opnd` in lock step, the same 1,149,092 clocks
+- 13:55 thirteen planted faults, each in a copy: eleven found in lock step (`v`, `upd_v`, `att` (with `+irq=rand`), `redir`, `fp_v`, `frej`, `cw` left out; the test without b[31], a[22:20], the third long
+  word; the exponent without the carry). A zero that counts as denormal costs clocks only (1,151,502): the comparison of clocks finds it. `latch` never looked at was **not** found: the case (an immediate .X
+  operand, whose words come without a load) was missing, is in the test now, and the fault is found
+- 14:05 main (T023, T024) merged; the port lists of `ap68080_backend.sv` were the only conflict. New in simulation: a uop with a store, an exception or a branch that is rejected late ends the run
