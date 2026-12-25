@@ -23,8 +23,8 @@
 //
 // A store into code (doc/MEMORY.md section 4): what is on its way between the cache and WB came from a line that the tags name, so
 // the store's line is looked up in a second copy of them.  Other lines may be on their way too: those the tags have lost (a fill
-// takes their way, an invalidation), and blocks that are not kept.  gn_pg is the 4 KB they lie in, gn_all: they lie in more than
-// one.  Both are forgotten with a redirect, and when nothing is left in front of a miss.
+// takes their way, an invalidation), and blocks that are not kept.  They are noted by six bits of their address in a table (gn).  It is
+// forgotten by counting on gn_ep, with a redirect, and when nothing is left in front of a miss.
 `default_nettype none
 module ap68080_fetch import ap68080_pkg::*; #(
 	parameter int PIPES = ap68080_pkg::PIPES,
@@ -347,30 +347,30 @@ end
 tag_t [3:0]      st_q;
 logic [31:6]     st_a;
 logic            d1_unk;                          // D1 waits with an instruction of unknown length, and what follows it
-logic            busy_q, gn, gn_v, gn_all;
-logic [31:12]    gn_pg, gn_a;
-logic            f3_vv;                           // the tag in the way that a fill for F3 takes
-logic [TW-1:0]   f3_vt;
+logic            busy_q, gn_we, gn_clr, gn_all;
+logic [7:0]      gn_ep, gn_epn, gn_q;             // an entry counts if it has this number; after 256 numbers an old one counts by mistake
+logic [11:6]     gn_a;
+logic            f3_vv;                           // the way that a fill for F3 takes has a line
 ap68080_bram #(.AW(IW), .DW(4 * 27), .NP(4), .OREG(0)) u_stag (.clk, .we(tag_we), .wa(tag_wa), .wd({4{tag_wd}}),
 	.ra(st_ln[6 +: IW]), .q(st_q));
 always_comb begin
-	st_hit = ((busy || busy_q || force_x) && fl_a[31:6] == st_a) || gn_all || (gn_v && gn_pg == st_a[31:12]);
+	st_hit = ((busy || busy_q || force_x) && fl_a[31:6] == st_a) || gn_all || gn_q == gn_ep;
 	for (int i = 0; i < 4; i++) st_hit |= st_q[i].v && st_q[i].t == st_a[31 -: TW];
-	gn   = (inv_c2 && |hw_r) || (fl_inv && f3_vv) || (rp2 && force_x);
-	gn_a = inv_c2 ? inv_a[31:12] : 20'({fl_inv ? f3_vt : fl_a[31 -: TW], fl_a[6 +: IW]} >> (12 - 6));
+	gn_we  = (inv_c2 && |hw_r) || (fl_inv && f3_vv) || (rp2 && force_x);
+	gn_a   = inv_c2 ? inv_a[11:6] : fl_a[11:6];   // (a fill takes a line of its own set: IC_KB 16 or more)
+	gn_clr = ex_v || (&qc && !d1_unk);
+	gn_epn = gn_ep + 8'(gn_clr);
 end
+ap68080_lutram #(.AW(6), .DW(8)) u_gn (.clk, .we(gn_we), .wa(gn_a), .wd(gn_epn), .ra(st_a[11:6]), .q(gn_q));
 assign st_new = fl_inv;
 always_ff @(posedge clk) begin
 	st_a   <= st_ln;
 	busy_q <= busy;
-	if ((f2_v && !miss) || rp2) begin f3_vv <= tag_q[fl_rr].v; f3_vt <= tag_q[fl_rr].t; end
-	if (ex_v || (&qc && !d1_unk)) begin gn_v <= 1'b0; gn_all <= 1'b0; end
-	if (gn) begin
-		gn_v <= 1'b1; gn_pg <= gn_a;
-		if ((gn_v && gn_pg != gn_a) || (inv_c2 && rp2 && force_x)) gn_all <= 1'b1;
-	end
+	if ((f2_v && !miss) || rp2) f3_vv <= tag_q[fl_rr].v;
+	gn_ep  <= gn_epn;
+	gn_all <= (gn_all && !gn_clr) || (inv_c2 && rp2 && force_x);
 	if (sweep) gn_all <= 1'b1;
-	if (!rst_n) begin gn_v <= 1'b0; gn_all <= 1'b0; end
+	if (!rst_n) begin gn_all <= 1'b0; gn_ep <= '0; end
 end
 always_ff @(posedge clk) begin
 	cmp   <= rp1 ? f3_pc[31 -: TW] : inv_go ? inv_a[31 -: TW] : f1_pc[31 -: TW];

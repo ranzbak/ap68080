@@ -1,4 +1,5 @@
 # Programs that cannot run on the core yet: name, the task that must run them, why.
-t_integer T021 a store into the next instruction, no CINV (in step for 910 of 956 instructions)
+t_cache2 T023 tests 1 to 3 need a bus error on a line fill
+t_halt T023 98: phase 0 needs a bus error; its test 5 (the data cache over a reset) is t_reset here
 t_dbccl T030 failure 1: DBcc.L (odd displacement word) compares and writes 16 bits of the counter
 t_fpmove_clk FPU-overlap failure 1087: a load to the FPU takes 10 clocks, the limit is 7, because every FPU uop waits for the one before (ARCHITECTURE.md 9; after T028)

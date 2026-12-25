@@ -58,13 +58,13 @@ built, whose 56,349 LUTs filled 99.7 % of the slices. The clock rules it out bef
 | Use | Tiles | Basis |
 |---|---:|---|
 | Decoder attribute ROM, microcode, FPU constants, other (today's CPU without its caches) | 14.5 | M |
-| I-cache 32 KB with predecode bits and tags | 10.5 | M T010: 8 data + 1 predecode + 1.5 tags |
+| I-cache 32 KB with predecode bits and tags | 12 | M T010: 8 data + 1 predecode + 1.5 tags; T021: 1.5 for the copy of the tags that stores read |
 | BTC 1024 x 4 | 4 | M T010, E7 |
 | Direction table (the return stacks are LUT RAM) | 0.5 | M T010 |
 | D-cache 64 KB with tags | 18 | M E5/E10 |
 | D-cache 128 KB with tags | 34 | M E5 |
-| **Sum with 64 KB** | **47.5** | 18.5 tiles free |
-| **Sum with 128 KB** | **63.5** | 2.5 tiles free of 66 |
+| **Sum with 64 KB** | **49** | 17 tiles free |
+| **Sum with 128 KB** | **65** | 1 tile free of 66 |
 
 128 KB fits, with nothing left for anything else in the design. It removes under 3 % of the data misses of the
 64 KB cache on the traces (M, `study/results/cache.txt`). Default 64 KB; decision D2 in `FEASIBILITY.md`.

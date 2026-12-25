@@ -473,13 +473,14 @@ module ap68080_dcache
 	wire logic k_look = is == I_IDLE && if_v && st == W_GO && rdy && !replay && !cm;     // ... only the dirty bits
 	wire logic k_if   = is == I_STOP && still;
 	wire logic k_fl   = flush && !flushed && !frun && still && rdy && is != I_STOP;
-	assign if_ok = is == I_OK;
+	wire logic if_now = is == I_CHK && !dw_pend && (!if_dc || dirty == '0);
+	assign if_ok = if_now || is == I_OK;
 	always_ff @(posedge clk) begin
 		case (is)
-			I_IDLE:  if (if_v && !if_dc) is <= dw_pend ? I_IDLE : I_OK;
-			         else if (k_look) is <= I_CHK;
-			I_CHK:   if (replay || cm || k_fl) is <= I_IDLE;               // kln is taken
-			         else if (!dw_pend) is <= dirty == '0 ? I_OK : I_STOP;
+			I_IDLE:  if ((if_v && !if_dc) || k_look) is <= I_CHK;     // (a store that leaves EX with the fill's start is in the buffer then)
+			I_CHK:   if (if_now) is <= I_OK;
+			         else if (if_dc && (replay || cm || k_fl)) is <= I_IDLE;     // kln is taken
+			         else if (!dw_pend) is <= I_STOP;
 			I_STOP:  if (k_if) is <= I_RUN;
 			I_RUN:   if (rdy) is <= I_OK;
 			default: if (!if_v) is <= I_IDLE;
