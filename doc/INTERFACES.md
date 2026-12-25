@@ -136,7 +136,7 @@ operands `a`, `b`, load data and address: the uop will commit. `fin` in its last
 and `tk` (branch taken); `u_res`, `u_fl` and `u_fm` (which flags come from the unit) are registers, valid in the clock
 after. A uop carries its unit `un` and the number of clocks `n`: `fin` comes in T + `n` - 1. `n` = `N_WAIT` if the length is not
 known, if the uop may leave its register alone, or if it stores: then RR waits for `fin_wait` (the FPU's stores may have a fixed `n`: END is behind them). `n` = 0: the uop only writes
-the unit's state and does not wait. `rej` in T: the group is to be issued again and `go` stays 0; `rej_x`: and is to wait in EX then (FPU operations, ARCHITECTURE.md 9).
+the unit's state and does not wait. `rej` in T: the group is to be issued again and `go` stays 0; `rej_x`: and is to wait in EX then (FPU operations, ARCHITECTURE.md 9). `rej_d` says the same of the operand, later in the clock: `go` comes all the same, and the FPU does not see the uop.
 
 | Unit | Start | Done | Clocks |
 |---|---|---|---|
