@@ -114,28 +114,33 @@ Order: bench register and tests, dcache and biu, commit, microcode, fetch, MOVEM
 
 ## Result
 
-Bus errors of loads, stores, pushes and fetches give the 68040's format $7 frame, and RTE continues correctly. Timing is not measured: `syn/gate_t023.sh` waits for the VM.
+Bus errors of loads, stores, pushes and fetches give the 68040's format $7 frame, and RTE continues correctly. Timing: `syn/gate_t024.sh` ran on a tree with T023 (without T036): +1.39 ns at 8.815 ns
+in the full device (T024, Result). `syn/gate_t023.sh` has not run.
 
-Verilator, one pipe, on the VM, with T021, T029, T022 and T036 merged (main ed6ea1d); the corpus and the planted faults ran before T036 came in, the faults also before T022.
+Verilator, one pipe where nothing else is said. The trees: **A** 760c541 (T021, T029), **B** da85f67 (A with T022, the code of T023 that is in main), **C** ca7f730 (main dbe5b93 with T024 and T036 merged).
+The main session reports that all sets, units and lock steps passed on the merged tree in main; from here only the last row is of tree C.
 
-| Command | Result |
-|---|---|
-| `tb/run_tests.sh 't_berr*' audit_rte_fault_* audit_rte_natural_0000 audit_rte_natural_300c audit_push_frame audit_negx_1 audit_roxl_1`; `audit_push_frame +cb` | ALL PASSED, 4 port modes |
-| the same with `t_exceptions`, `t_halt`, `t_xnest` and `+snoop=3` (T022: a chipset write every 3 clocks) | ALL PASSED |
-| `tb/run_lock.sh t_berr_sweep` | LOCK PASS, 263,011 instructions |
-@@SETS@@
-| `tb/run_lock.sh`, `+wait=0` and `+wait=rand`: every program of `sup`, `mem`, `ammx`, `fpu`; again after the last change of the model: `t_berr`, `t_berr_sweep`, `t_exceptions`, `t_exc_places`, `t_dblfault`, `t_xnest`, `t_halt`, `t_ammx`, `t_ammx2`, `t_ammx_rand`, `audit_push_frame` | LOCK PASS, but `t_reset`, `t_m16u`, `t_fpu`, which fail on main too (T029), and `t_x080`, `t_ammxirq`, which end at MOVE16 `$0ED8` (VERIFICATION.md 3a) |
-| `make -C ref test`; `ref/run_ref.sh all` | 1532 tests PASS; 136 passed, 5 stop at a known difference, **3 failed: `t_cmodes`, `t_overlap`, `t_reset`, as on main** |
-| `tb/run_unit.sh` `useq`, `mem_port_model`, `slow`, `backend` and `snoop` (`PIPES` 1 and 2) | PASS |
-| `tb/run_unit.sh fetch +seeds=60` (`PIPES` 1 and 2) | PASS. With its default of 10 seeds it is **FAIL**, "only 299 device blocks" of 1,000, as on main |
-| `tb/lint.sh` | LINT PASS |
+| Command | Tree | Result |
+|---|---|---|
+| `tb/run_tests.sh` with `t_berr`, `t_berr_sweep`, `audit_rte_fault_*`, `audit_rte_natural_0000`, `audit_rte_natural_300c`, `audit_push_frame`, `audit_negx_1`, `audit_roxl_1`; `audit_push_frame +cb` | B | ALL PASSED, 4 port modes |
+| the same with `t_exceptions`, `t_halt`, `t_xnest` and `+snoop=3` (a chipset write every 3 clocks) | B | ALL PASSED |
+| `tb/run_lock.sh t_berr_sweep` | B | LOCK PASS, 263,011 instructions |
+| `tb/run_tests.sh`, sets `sup`, `mem`, `ammx`, `fpu`, `int_all` | A, B | ALL PASSED |
+| `tb/run_lock.sh`, `+wait=0` and `+wait=rand`: every program of `sup`, `mem`, `ammx`, `fpu` | B | LOCK PASS, but **FAIL** for `t_reset` and `t_fpu` (on main too, T029) and for `t_x080`, `t_ammxirq`, `t_m16u`, which end at MOVE16 `$0ED8` (VERIFICATION.md 3a) |
+| `DEFS=+define+X080=0 tb/run_cputest.py data040 --full --sample 300:24 --jobs 6 $(sed 's/^/--instruction /' tb/sets/buserr_insn.txt)` | B | **234 of 234 slices pass**, 269,237 rounds, 0 mismatches |
+| the same with `X080=1`, the default | A | **195 of 234 pass, 39 FAIL**: AE Bcc.B (14) and DBcc.W (10), MOVES (10), MOVE16 (5). All 39 pass with `X080=0`: these words mean something else on a 68080. Not compared with main |
+| `tb/run_unit.sh` `useq`, `mem_port_model`, `slow`, `backend` and `snoop` (`PIPES` 1 and 2) | B | PASS |
+| `tb/run_unit.sh fetch` (`PIPES` 1 and 2) | B | PASS with `+seeds=60`; **FAIL** with its default of 10 seeds, "only 299 device blocks" of 1,000, as on main |
+| `tb/lint.sh` | B | LINT PASS |
+| `ref/run_ref.sh all` | A | 136 passed, 5 stop at a known difference, **3 failed: `t_cmodes`, `t_overlap`, `t_reset`, as on main** |
+| `make -C ref test`; `ref/run_ref.sh` with `t_berr`, `t_berr_sweep`, `t_cache2`, `t_ammx`, `t_ammxirq`, `t_halt`, `t_xnest`, `t_fint`, `t_fpu` | C | 1,534 tests PASS; REF PASS |
 
 `audit_ae*` does not exist, here or in the AP68040; its place take `audit_rte_fault_*`, `audit_rte_natural_*`, `audit_push_frame`, `audit_negx_1`, `audit_roxl_1`. The corpus has no groups with bus errors
 (its AE groups are address errors): `tb/sets/buserr_insn.txt` has the instructions whose routine or restart T023 changed. No slice needs a write-back slot.
 
-`t_berr` and `t_berr_sweep` on the RTL of main: both FAIL at test 1. Clocks with `+wait=1` are those of main: `bench_kern` 38,301, `bench_insn` 365,467, `bench_loop` 44,389, `t_mix` 2,302,638, `t_ea` 2,171,896.
+`t_berr` and `t_berr_sweep` on the RTL of main: both FAIL at test 1. Before T022, clocks with `+wait=1` are those of main: `bench_kern` 38,301, `bench_insn` 365,467, `bench_loop` 44,389, `t_mix` 2,302,638, `t_ea` 2,171,896.
 
-**Planted faults,** each in a copy:
+**Planted faults,** each in a copy (tree A or earlier):
 
 | Fault | Found by |
 |---|---|
