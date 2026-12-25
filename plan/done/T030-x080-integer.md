@@ -148,3 +148,9 @@ operand numbers a selection each; units: PERM in the BCD result, the accumulator
 - If BANK is to be faster: a move with one E register needs one uop only.
 
 **Not checked:** two pipes; the clock; bus errors inside the new instructions. MOVE.L <ea>,En with an odd or line-crossing address runs only by chance in the random programs.
+
+### Gate on the VM (main session, 2026-12-25)
+
+`syn/gate_t030.sh`: skel_137 WNS +0.089 at 7.315 ns, full_128 +0.140 at 7.815 ns with 13 filler blocks: **+1.14 ns at 8.815 ns in a full device** (T018 the same). Core 21,921 LUTs
+(T018 21,018), 45.5 BRAM, 21 DSP. Worst path of the core alone: `dcache/ld_q` to `wb/kill`, not T030's. New log messages waived by name.
+To check once T020 is in main: Basic MOVEC2/0001 back at its listed 16 mismatches (25 now).

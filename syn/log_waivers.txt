@@ -89,3 +89,6 @@ Synth 8-6014\] .* element x3_reg\[0\]\[wst\] was removed.*/ap68080_exec\.sv
 # T018: FPU exception vectors are 48 to 55; bits 79 to 64 of an extended operand in memory are always 0; `nost` has done its work in EX.
 Synth 8-3333\] propagating constant 0 across .*\((\\exc_vec_reg\[7\]|\\sh_dst_reg\[79\]) \)
 Synth 8-6014\] .* element c_ux_reg\[nost\] was removed.*/ap68080_commit\.sv
+# T030: what the 68080 word table says is used up in D1; bit 7 of its micro-address offset is always 0.
+Synth 8-3333\] propagating constant 0 across .*\(decode/\\r_x_reg\[rt\]\[7\] \)
+Synth 8-6014\] .* element s_reg\[x\]\[(ill|k|lin|noi|rt)\] was removed.*/ap68080_decode\.sv
