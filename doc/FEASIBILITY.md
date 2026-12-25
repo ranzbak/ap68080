@@ -73,7 +73,7 @@ The peak says little: in our traces 80 to 89 % of the clocks issue a single inst
 | D2 | Data cache 64 KB instead of 128 KB. | 64 KB. Keep the 16 block RAM tiles for the rest of the design. | 64 KB |
 | D3 | Without the MMU, Enforcer, MuForce, MuGuardianAngel and virtual memory stop working. Today's AP68040 runs them. | Accept, and keep the AP68040 image available for whoever needs these tools. | accepted (it is your requirement) |
 | D4 | The PCR register identifies a 68080. If it is readable at boot, Kickstart may take the CPU for a 68060 and load the wrong library. | Readable only after `Set68080` has written a key. Task T043 first measures what Kickstart really does. | key |
-| D5 | PADDUSW and PSUBUSW: the manual and the assemblers say unsigned saturation; the decoder sheet of newer cores says signed. | Unsigned. Only a run of `ammxtest` on a real 68080 can settle it: do you know someone who has one? | unsigned |
+| D5 | PADDUSW and PSUBUSW: the manual, Apollo's AMMX.doc.txt (with C code) and the assemblers say unsigned saturation; the decoder sheet of newer development cores has a signed name. | **Decided (Paul, 2026-12-25): unsigned.** Looked at again only if a released core is seen to do otherwise (T048). | unsigned |
 | D6 | FPU: 80 bits at half the clock, or 64 bits like the 68080. | **DECIDED by Paul, 2026-12-24: 64 bits, like Apollo.** Our unit rounds FDIV and FSQRT to the full 53 bits and keeps the 68040's exponent range and memory format (`ARCHITECTURE.md` section 9). | decided |
 | D7 | The third pipe, 32 instruction bytes per clock, two memory addresses per clock are dropped. | Confirm. | dropped |
 | D8 | If two pipes do not fit or do not meet the clock (T062). | Paul wants two (D1): bring the measurements and the choices to Paul, do not settle for one without asking. | one pipe is used until Paul decides |
@@ -123,7 +123,7 @@ memory format in the FPU, trace mode (debuggers single-step), the
 68040's exception frames, and the 68040's privilege rules when `X080=0`.
 
 Also not checkable from here: no real 68080 was available, so every 68080 behaviour comes from documents. Where
-documents disagree the choice is listed (`ISA.md` section 6); D5 is the one case that only hardware can settle.
+documents disagree the choice is listed (`ISA.md` section 6); D5 is decided from the documents; only hardware could prove it.
 
 ## 5. Risks
 
