@@ -38,6 +38,14 @@ The 68040 completes some writes in the handler through the frame's write-back sl
 
 ## Notes from other tasks
 
+From T020:
+- Format $7 exists for write protection: `ex_flt` (data cache, EX) kills the group in WB, `wb_ea` and `wb_ssw` go to T11 and T13, routine `UA_EXC_FMT7`. A bus error can enter at the same place.
+  SSW now: ATC always set, LK, RW, SIZE, TM. Missing: CP, CU, CT, CM, MA, and SIZE and TT of MOVE16. The frame's effective address field is 0; the write-back slots are 0.
+- (An)+ or -(An) of an EARLIER uop of the faulting instruction is not put back (T014's note); of the same uop it is.
+- A protected address while an exception frame is stacked: the vector 2 frame gets the first exception's PC; if that faults too, the core halts (`nestf`). `t_dblfault` 5 has it with a DTT.
+- An error on a push is ignored (`audit_push_frame +cb` fails). A line whose fill had an error does not become valid and its load asks for it again, for ever. `t_cache2` stops at test 2, an error on a fill.
+  Its tests 5 to 7 count locked accesses as noncachable; here TAS, CAS and CAS2 use the cache, which no program can see.
+
 From T017:
 - `MISC 6` and the frame's fields for format $7 are out of the routines (T017 writes T8 to T12 in `ap68080_commit.sv`); RTE of a format $7 frame takes 60 bytes off and does nothing with the SSW (CM, CT, CU ignored).
 - A second exception that cannot be stacked halts (`t_dblfault`, on odd addresses; a bus error while stacking or reading the vector must join it). `tb/sets/sup.txt` runs `t_exceptions` with `+cap=3`, which leaves the tests with bus errors out: take it off. Red until then: `t_xnest`, `t_halt`, `audit_rte_natural_*`, `audit_rte_fault_*`.

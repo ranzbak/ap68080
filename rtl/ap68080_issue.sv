@@ -33,6 +33,7 @@ module ap68080_issue
 	output logic            stall,
 	input  wire logic       smode, master,
 	input  wire logic       room,
+	output logic            empty,                // no record and no uop here
 	output logic            u_v,
 	output ap68080_pkg::uop_t u
 );
@@ -416,7 +417,7 @@ module ap68080_issue
 			OP_AM:  begin mn.un = U_AM; mn.n = N_AM; end
 			OP_SPR, OP_RTEF: begin mn.un = U_CT; mn.n = acc ? N_ACC : 3'd2; end
 			OP_SRLOG, OP_RTE, OP_MDRES: begin mn.un = U_CT; mn.n = N_WAIT; end      // (MDRES may leave its register alone)
-			OP_SPW, OP_LATCH, OP_MDHI: begin mn.un = U_CT; if (acc) mn.n = N_ACC; end
+			OP_SPW, OP_LATCH, OP_MDHI: begin mn.un = U_CT; mn.n = acc ? N_ACC : mn.op == OP_SPW ? N_WAIT : mn.n; end
 			OP_MISC: begin mn.un = U_CT; mn.n = N_WAIT; mn.miss = mn.cnd > 4'd3; end
 			OP_BFSET: begin mn.un = U_BF; mn.n = 3'd2; end
 			OP_BF:  begin mn.un = U_BF; mn.n = mn.cnd[2:0] == 3'd7 ? 3'd5 : 3'd4; end
@@ -674,5 +675,6 @@ module ap68080_issue
 `endif
 	end
 	assign u_v = m_v && !flush;
+	assign empty = !h_v && !q_ne && !m_v;
 endmodule
 `default_nettype wire

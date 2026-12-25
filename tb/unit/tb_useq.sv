@@ -409,7 +409,7 @@ module tb_useq;
 		.smode, .dec_v, .dec_kind, .dec_last, .dec_target, .ras_top(31'h1234_5678), .r_v(r_vd), .r(rec_d), .tg);
 	assign r_v = r_vd || inj;
 	assign rec = inj ? rec_i : rec_d;
-	ap68080_issue di (.clk, .rst, .flush(1'b0), .r_v, .r(rec), .tg, .hold(1'b0), .x_v(1'b0), .x_rt('0), .x_pc('0), .stall(stall_d), .smode, .master, .room, .u_v, .u);
+	ap68080_issue di (.empty(), .clk, .rst, .flush(1'b0), .r_v, .r(rec), .tg, .hold(1'b0), .x_v(1'b0), .x_rt('0), .x_pc('0), .stall(stall_d), .smode, .master, .room, .u_v, .u);
 	int gap = 0;
 	ins_t fi;
 	logic [3:0] fo = 4'd0, fl = 4'd0;                // words given, words of the instruction

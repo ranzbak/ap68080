@@ -6,7 +6,9 @@
 // memory latencies, EX depths and invalidations of lines that did not change.
 // Checked: every instruction on the right path has the golden pc and length and the words that are in memory, in
 // order, none twice, none missing; also on wrong paths the words are memory's; a wrong prediction is only ever on a
-// branch's last word; returns are predicted (the return stack is repaired after flushes).
+// branch's last word; returns are predicted (the return stack is repaired after flushes); a block of a device (dev())
+// is asked for only when it holds words of the next instruction of the program, and D1 has given out all in front of it.
+// (For an instruction whose length the predecoder did not find D1 wants the block behind it too: that one may be read.)
 module tb_fetch import ap68080_pkg::*; #(
 	parameter int PIPES = 1, parameter int IC_KB = 32, parameter int BTC_N = 1024,
 	parameter int RETMIS = 6                          // returns mispredicted, percent, at most
@@ -19,6 +21,8 @@ logic rst_n = 0, stall = 0, ex_v = 0, dec_v = 0, fill_req, fill_v = 0, fill_last
 logic inv_v = 0, inv_all = 0, inv_rdy, inv_done, inv_hit;
 logic [PIPES-1:0] d1_v; dslot_t d1 [PIPES];
 logic [31:1] ex_pc = 0, dec_last = 0, dec_target = 0, ras_top; bres_t res = '0; brk_t dec_kind = BR_JUMP;
+int seed;
+logic [31:16] miss_addr; logic miss_dev = 0, empty = 0; int n_dev = 0;
 logic [31:4] fill_addr; logic [31:0] fill_data = 0; logic [31:6] inv_addr = 0;
 ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB), .BTC_N(BTC_N)) dut (.*);
 
@@ -27,10 +31,12 @@ typedef struct packed { logic v; logic [3:0] len; logic [2:0] kind; logic [31:0]
 logic [15:0] mem [1 << 18]; st_t stat [1 << 18];
 function automatic int ix(input logic [31:0] a); return {14'd0, a[26], a[17:1]}; endfunction
 
+function automatic logic dev(input logic [31:0] a); return a[17] && seed[0]; endfunction           // (not kept in the cache either)
+
 int f; int op, ra, rb, rc, rd;
 task automatic next(); if ($fscanf(f, "%h %h %h %h %h", op, ra, rb, rc, rd) != 5) begin op = 6; end endtask
 
-int seed, seeds, seed0, steps, now, idle, fails = 0;
+int t_dev = 0, seeds, seed0, steps, now, idle, fails = 0;
 int n_i, n_clk, n_ret, n_retmis, n_mis, n_br, n_long, n_smc, n_dec, n_bad, t_i = 0, t_clk = 0, t_ret = 0, t_retmis = 0, t_bad = 0, t_br = 0, t_mis = 0;
 int p_stall, lat_ex, lat_mem, p_gap, p_inv;
 task automatic fail(input string s);
@@ -77,7 +83,7 @@ always @(posedge clk) if (rst_n) begin : main
 	now++; n_clk++; idle++;
 	if (idle > 4000) fail("nothing executed for 4000 clocks");
 	ex_v <= 0; dec_v <= 0; res <= '0; inv_v <= 0; inv_all <= 0;
-	stall <= $urandom_range(99) < p_stall;
+	stall <= $urandom_range(99) < p_stall && idle < 100;       // (the back end does not stall when it has nothing)
 	nop_q <= d1_nop; st_q <= stall;
 	if (!st_q && d1_v[0] && d1[0].opw[15:3] != nop_q) fail("d1_nop is not the next operation word");
 	if (dec_v && !ex_v && q.size() > 0 && q[$].nxt == 32'hffffffff) q[$].nxt = {ras_top, 1'b0};
@@ -143,11 +149,19 @@ always @(posedge clk) if (rst_n) begin : main
 	else if (!stall && !ex_v && !dec_v) for (int s = 0; s < PIPES; s++) if (d1_v[s] && !red) d2(d1[s], red);
 	if (ex_v || dec_v) part = 0;
 
+	miss_dev <= dev({miss_addr, 16'd0});
+	empty    <= q.size() == 0 && !ex_v && !dec_v && !smc;
+
 	// memory.  The line is read at once: what is written while it is on its way comes too late.
 	fill_v <= 0; fill_last <= 0;
 	case (ms)
 		M_IDLE: if (fill_req && !fill_last) begin       // (fill_req falls behind fill_last)
 			ms = M_WAIT; mt = $urandom_range(lat_mem); ma = {fill_addr, 4'd0}; mn = 0;
+			if (dev(ma)) begin
+				n_dev++;
+				if (op == 4 && (q.size() != 0 || ma + 15 < ra || (ma >= ra + 2 * rb && !(dut.a_v && dut.a.pd[dut.rp].len == 0 && ma == ((ra + 16) & ~15)))))
+					fail($sformatf("device block %h read, the next instruction is %h, %0d words", ma, ra, rb));
+			end
 			for (int k = 0; k < 16; k++) line[k] = {mem[ix({ma[31:6], 4'(k), 2'b00})], mem[ix({ma[31:6], 4'(k), 2'b10})]};
 		end
 		M_WAIT: if (mt-- <= 0) ms = M_SEND;
@@ -206,8 +220,10 @@ initial begin
 		if ($test$plusargs("v")) $display("seed %0d: %0d instructions, %0d clocks, %0d branches, %0d wrong, %0d returns, %0d wrong, D2 %0d, D1 %0d, parts %0d, smc %0d; stall %0d ex %0d mem %0d",
 			seed, n_i, n_clk, n_br, n_mis, n_ret, n_retmis, n_dec, n_bad, n_long, n_smc, p_stall, lat_ex, lat_mem);
 		if (n_i != steps) fail($sformatf("%0d instructions of %0d", n_i, steps));
+		t_dev += n_dev; n_dev = 0;
 		t_i += n_i; t_clk += n_clk; t_ret += n_ret; t_retmis += n_retmis; t_bad += n_bad; t_br += n_br; t_mis += n_mis;
 	end
+	if (seeds >= 10 && t_dev < 1000) fail($sformatf("only %0d device blocks", t_dev));
 	$display("%0d instructions, %0d clocks, %0d of %0d branches mispredicted, %0d of %0d returns, %0d predictions refused in D1",
 		t_i, t_clk, t_mis, t_br, t_retmis, t_ret, t_bad);
 	if (t_ret >= 500 && t_retmis * 100 > t_ret * RETMIS) fail("too many returns mispredicted");
