@@ -1,2 +1,3 @@
-# Programs of the integer instructions that cannot run on the core yet: name, the task that must run them, why.
+# Programs that cannot run on the core yet: name, the task that must run them, why.
 t_integer T021 a store into the next instruction, no CINV (in step for 910 of 956 instructions)
+t_cacr_off T020 failure 7 = 1 (CACR.IE off: the instruction cache still hits) + 2 (DE off: a load does not hit) + 4 (DE off: a store leaves the old value in the line)
