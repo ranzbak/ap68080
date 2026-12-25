@@ -6,12 +6,13 @@
 ;   $03xxxxxx  no DTT: write-through
 ; assembled with vasmm68k_mot -Fbin -m68040 -no-opt
 ;   1-5   write-through: a store is in memory at once and the line stays cached
-;   10-19 copyback: only a push writes memory; a store that misses brings its line in; clean blocks are not written
+;   10-19 copyback: only a push writes memory; a store that misses brings its line in; clean blocks are not written; 20 CINVL
 ;   21-22 eviction
-;   24-27 a store over a line end; CPUSHP leaves the next page alone; CINVA drops
-;   30-34 a line that is there when its region becomes noncachable; 35-37 without CACR.DE
+;   24-28 a store over a line end; CPUSHP leaves the next page alone; CINVA drops
+;   30-34 a line that is there when its region becomes noncachable
+;   35-38 without CACR.DE
 ;   40-41 serialised: every access once, in order, none from a wrong path
-;   42-43 an ITT that makes code noncachable
+;   42-43 an ITT that makes code noncachable; 44-45 stores that only the cache takes between accesses of a device
 ;   50-   write protection: vector 2, format $7, nothing changed
 ;   90-93 random stores and loads against a copy
 
@@ -101,6 +102,14 @@ start:	setcr	$0200C020,dtt0
 	chkl	$20(a1),$A066A008,17
 	chkl	$24(a1),$A0A0A009,18
 	chkl	$10(a0),$77777777,19	; the push has made the line invalid
+	clr.l	$80(a1)
+	clr.l	$90(a1)
+	move.l	a0,$80(a0)
+	move.l	#$99999999,$90(a0)
+	lea	$80(a0),a2
+	cinvl	dc,(a2)			; these 16 bytes, not their neighbours
+	chkl	$80(a0),0,20
+	chkl	$90(a0),$99999999,20
 
 ;---------------------------------------- eviction: 12 lines of one set
 	lea	(CB+$240).l,a0
@@ -214,6 +223,31 @@ start:	setcr	$0200C020,dtt0
 	bne	fail
 	bra.s	.s5
 .s6:	chkl	(LOGN).l,(s_end-s_exp)/4,41
+
+;---------------------------------------- stores that only the cache takes, in the buffer between stores and a read of a device
+	setcr	$0200C020,dtt1
+	lea	(CB+$80).l,a2
+	clr.l	(a2)
+	nop
+	clr.l	(LOGN).l
+	nop
+	move.l	(a2),d1
+	move.l	d1,(a3)
+	move.b	d1,(a3)
+	move.l	d1,(a2)
+	move.l	d1,4(a2)
+	move.l	d1,(a2)
+	move.l	d1,4(a2)
+	move.l	d1,(a2)
+	move.b	d1,4(a3)
+	move.b	8(a3),d2
+	nop
+	lea	(LOG).l,a4
+	chkl	(a4)+,$0F00F400,44
+	chkl	(a4)+,$0800F400,44
+	chkl	(a4)+,$0800F404,44
+	chkl	(a4)+,$8800F408,44
+	chkl	(LOGN).l,4,45
 
 ;---------------------------------------- ITT: the code at $02xxxxxx is not kept in the cache
 	setcr	$0100C040,dtt1
