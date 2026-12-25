@@ -40,11 +40,21 @@ From T013:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+2026-12-25.
+
+1. `tb/vm_corpus.sh`: the corpus in pieces on the VM, continued by a later run; the sampled run with `X080=0 FINT_HW=0`, nine integer groups and the five FPU sets, on ff9b0bc (main with T046) from a frozen copy.
+2. Beside it: the two planted faults; every directed program with `X080=0 FINT_HW=0`; the red ends, each to its cause.
+3. The write protection of an operand's second part: manual, AP68040, test, fix. A gate script, for that is RTL.
+4. The whole corpus is started by the main session with the same script.
 
 ## Progress
 
-(dated lines, only added to)
+- 2026-12-25 16:03 the sampled corpus started on the VM (6 processes)
+- 16:06 `useq X080=0`: all 132 mismatches are one bit, `mlocke` on the loads of MOVE16 (T023's `l16`): the bench knows it now and demands it. PASS with two seeds; `X080=1` as before
+- 16:08 `t_reset`: the model did not write the data cache back in RESET and before a reset (MEMORY.md section 4). Changed; PASS on the model and in lock step
+- 16:09 `t_region` 72, red in `run_ref` since T024: the model cached code of a device. Changed; it still ends there, for it counts the 16-byte blocks. `t_cmodes`, `t_region`, `t_overlap` are now known stops, like `t_cache2`; all four pass in lock step
+- 16:12 protection: the core and the model looked at the first part only. The 68040 faults on the second with SSW.MA, the AP68040 too (its frames compared). `t_ttmode` 67-73 red on both, then fixed in both. Memory of the bench: the last megabyte of $01, $02 and $03 is there now, or there is no edge to test
+- 16:16 `run_unit.sh fetch`: 25 seeds by default, the threshold stays (it applies from 25 on)
 
 ## Result
 

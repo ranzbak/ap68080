@@ -213,7 +213,7 @@ block:	move.l	d5,-(sp)
 	sum	d1
 	move.l	#$01FF7F80,d0
 	move.l	#$02027F81,d1
-	dc.w	$FE00,$1210		; PADDB D0,D1,D2 (upper halves: 0)
+	bsr.w	paddb			; (as long as the PADDB itself: the checksum has addresses in it)
 	sum	d2
 	lsl.l	#5,d0
 	sum	d0
@@ -429,3 +429,9 @@ data:	dc.l	$8091A2B3,$C4D5E6F7,$08192A3B,$4C5D6E7F,$0F1E2D3C,$4B5A6978
 line:	dc.l	$99AABBCC
 	ds.b	124
 work:	ds.b	64
+
+paddb:	move.l	#$0301FE01,d2
+	btst	#3,($F2EB).l		; a 68040: the sum as a constant
+	beq.s	.n
+	dc.w	$FE00,$1210		; PADDB D0,D1,D2 (upper halves: 0)
+.n:	rts

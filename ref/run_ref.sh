@@ -9,7 +9,7 @@ progs=("$@")
 [ "$1" = all ] && progs=($(ls tb/asm/*.s | xargs -n1 basename -s .s | grep -vxFf <(sed 's/[ #].*//' tb/dropped.txt | grep .)))
 # These use the 68080 extensions: they run with them ("name+x080"), then without ($F2E8 bit 3 = 0), where most test nothing.
 rows="t_x080_have t_x080_moviw t_x080_perm t_x080_movex t_x080_moveh t_x080_move2 t_x080_clr8 t_x080_touch t_x080_breg t_x080_mac t_accst t_x080_bank t_x080_rnd t_x080_ammx t_x080_ammx2 t_x080_ammx3 t_x080_ammx_trap t_ammx_ops t_ammx_rand "
-ext=" t_conf_c7 t_conf_c8 t_conf_c9 t_conf_c10 t_conf_c15 t_conf_c21 t_ammx t_ammx2 t_ammxi t_ammxirq t_bccsx t_dbccl t_m16u t_x080 t_fint t_fmove_dn t_fmoverz t_fdbcc_l $rows"
+ext=" t_conf_c7 t_conf_c8 t_conf_c9 t_conf_c10 t_conf_c15 t_conf_c21 t_ammx t_ammx2 t_ammxi t_ammxirq t_bccsx t_dbccl t_m16u t_x080 t_fint t_fmove_dn t_fmoverz t_fdbcc_l t_skel t_berr_sweep $rows"
 empty=" t_ammx t_ammx2 t_ammxi t_ammxirq t_dbccl t_m16u t_x080 t_fint t_fmove_dn t_fmoverz t_fdbcc_l $rows"
 # With them four stop at the first thing the AP68040 has otherwise (doc/VERIFICATION.md 3a), after this many steps.
 # Four measure what the model does not have: t_cache2 and t_cmodes the beats of 64-byte lines, t_region (72) those of a
@@ -23,7 +23,7 @@ fail=0 pass=0 none=0 stop=0
 runs=()
 for p in "${progs[@]}"; do case "$ext" in *" $p "*) runs+=("$p+x080");; esac; runs+=("$p"); done
 out=$(printf '%s\n' "${runs[@]}" | xargs -P 2 -I{} bash -c '
-	case $1 in t_fint+x080) x="x080 fint";; t_skel|t_berr_sweep|*+x080) x=x080;; esac      # t_skel has one PADDB, t_berr_sweep MOVE2
+	case $1 in t_fint+x080) x="x080 fint";; *+x080) x=x080;; esac
 	build/ref/ref_main tb/build/${1%+x080}.hex $x ${TRACE:+trace} > build/ref/$1.log 2>&1
 	echo "$1 $(tail -1 build/ref/$1.log)"' _ {} | sort)
 [ -n "$TRACE" ] && for p in "${runs[@]}"; do cat "build/ref/$p.log"; done

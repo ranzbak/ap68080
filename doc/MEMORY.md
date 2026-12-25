@@ -103,7 +103,7 @@ is used once. Kickstart adds up its ROM that way: 111 ms instead of 960 (M, Kick
 - Two addresses of the same memory (a mirror): a noncachable load, and any load that misses, waits for all stores in front of it, so it sees them. A load that hits a line
   of the other address does not, as on every 68040. No region that data is cached from has a mirror on the Amiga.
 - Copyback lines are pushed on eviction, by CPUSH and CINVL's neighbours, and by a noncachable access.
-- A store, or the read of TAS, CAS and CAS2, that a DTT write protects changes nothing: no register, flag, line or bus access. Vector 2, format $7; the
+- A store, or the read of TAS, CAS and CAS2, that a DTT write protects, wholly or in its part over a 16 MB boundary, changes nothing: no register, flag, line or bus access. Vector 2, format $7; the
   stacked PC is the instruction's own.
 - A store with a bus error (T023): the cache may have its data, memory has not. The handler completes the write (`ISA.md` section 4.1). While commit reads the failed stores, no
   new one leaves the buffer (`we_frz`). A pushed line is clean then: its data is in the frame.
