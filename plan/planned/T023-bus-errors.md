@@ -42,7 +42,7 @@ From T020:
 - Format $7 exists for write protection: `ex_flt` (data cache, EX) kills the group in WB, `wb_ea` and `wb_ssw` go to T11 and T13, routine `UA_EXC_FMT7`. A bus error can enter at the same place.
   SSW now: ATC always set, LK, RW, SIZE, TM. Missing: CP, CU, CT, CM, MA, and SIZE and TT of MOVE16. The frame's effective address field is 0; the write-back slots are 0.
 - (An)+ or -(An) of an EARLIER uop of the faulting instruction is not put back (T014's note); of the same uop it is.
-- A protected address while an exception frame is stacked: the vector 2 frame gets the first exception's PC; if that faults too, the core halts (`nestf`). Not tested with a DTT.
+- A protected address while an exception frame is stacked: the vector 2 frame gets the first exception's PC; if that faults too, the core halts (`nestf`). `t_dblfault` 5 has it with a DTT.
 - An error on a push is ignored (`audit_push_frame +cb` fails). A line whose fill had an error does not become valid and its load asks for it again, for ever. `t_cache2` stops at test 2, an error on a fill.
   Its tests 5 to 7 count locked accesses as noncachable; here TAS, CAS and CAS2 use the cache, which no program can see.
 

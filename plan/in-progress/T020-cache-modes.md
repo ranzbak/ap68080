@@ -79,6 +79,13 @@ Part 2:
   relies on CPUSHA, which did nothing for the data cache; until then a cleared DE had hidden it. CINV and CPUSH now empty the data cache.
   `t_region` 70-71.
 - 2026-12-25: the condition "row a has nothing" in the quiet clocks of fetch changed no result when it was taken out in a copy: removed.
+- 2026-12-25: part 2. A change of a DTT does not sweep the cache (the plan left it open): the mode belongs to the access, and a noncachable one that finds a line writes it back
+  and invalidates it. CINV, CPUSH, eviction, that case and the reset sweep are one state machine that sends its addresses through AG; the hit compare and the RAMs stayed as they were.
+- 2026-12-25: lock step on `t_ttmode` found that a forbidden store still wrote its flags (the CCR in the frame): `v` in `ap68080_commit.sv` now leaves it out.
+- 2026-12-25: locked accesses use the cache like others. A 68040 takes them to the bus; no program sees the difference, `t_cache2` 5 to 7 count it.
+- 2026-12-25: two planted faults were not found at first. CINVL dropping its neighbours: `t_ttmode` 20 is new. A read that does not wait for stores only the cache takes: cannot
+  go wrong with `SB_N` = 4 (at most two of them wait, gone within one bus access); with `SB_N` = 8 `t_ttmode` 44 finds it.
+- 2026-12-25: main with T028 merged; ports of `agen` and `backend` joined.
 
 ## Result
 
