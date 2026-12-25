@@ -46,11 +46,26 @@ From T028:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+(2026-12-25)
+State at the start (on 766a350): nothing of what the AP68040 has is missing. `t_ammx` runs to 481, `t_ammx2` to 422, `t_ammxirq` to 301: their first bus error (T023).
+`t_ammxi` fails only in TRAPMAC, whose data expects MAC with An and E registers to trap (T030 built them). In lock step the masked stores differ: the core reads,
+merges and writes all eight bytes. Rows still to build: PMULA, BFLYB, MINTERM, LSLQ, LSRQ, LOADI, STOREI, B registers as base.
+
+1. **Tests.** `tb/tools/gen_x080_rows.py` makes `t_x080_ammx` out of the model's AMMX unit tests (values from the manual). `gen_ammx.py`: the new instructions;
+   `ops` = 1,000 operands for each instruction with a check sum computed from the definitions (`t_ammx_ops`); `rand` with B registers, LOADI, STOREI (`t_ammx_rand`).
+   `sw/ammxtest`: new rows in `all`. `enc` against vasm. The lock step accepts a byte that a masked store writes back unchanged.
+2. **Unit** (`rtl/ap68080_ammx.sv`): logic operations as a truth table of three inputs, which is MINTERM and BSEL too (q keeps <vea>); PMULA on the four
+   multipliers, each 25 x 18: alpha times two colour bytes side by side; BFLYB through the adder and BFLYW's subtracters; one 64-bit shifter for both directions.
+   Register file copies back to distributed RAM (`ap68080_lutram`).
+3. **B registers as base:** T030's wrapper (PRE_X, POST_X), the base alone renamed to T4.
+4. **LOADI, STOREI:** the number goes by LATCH into the unit; `issue` holds the instruction's next word until it is there, puts it into the record's register
+   field and goes on as LOAD or STORE. So every wait in RR sees the real register.
 
 ## Progress
 
 (dated lines, only added to)
+
+- 2026-12-25: documents, core, model and tests read; baseline run (see Plan).
 
 ## Result
 
