@@ -38,6 +38,11 @@ CAS2 and MOVEM with a bus error in the middle belong to T023; if they block here
 
 ## Notes from other tasks
 
+From T015:
+- `ucode` in `tools/isa.py` is 1 for the rows of this task and of T017, T018, T030, T032; `tb/cov_points.txt` needs this task's rows, `tb/cov_check.py` checks them.
+- The import has none of the programs named above (`t_movem*`, `t_bf*` ...); `audit_bf*`, `audit_cas2*`, `audit_push*` and `t_integer` are what there is. `t_ea.s`'s generator can take more instructions: `one()` and `case()`.
+- The corpus needs `--noexc` until T017; rounds with an exception (DIV by zero, CHK2) are not run by it.
+
 From T014:
 - Every instruction of this task already leaves D3 as the right micro-operations (`tb/run_unit.sh useq`). `miss` in `ap68080_issue.sv` holds back those whose operation has no unit: BF, BFSET, CAS, CAS2x, CHK2x, LATCH's users, CHKSR, MISC other than NOP and CINV/CPUSH, MACL. Take an operation out of `miss` when its unit is there.
 - `mfc` (MOVES), `mlock`/`mlocke`/`mwi` (TAS, CAS, CAS2) are in the uop; the back end ignores them so far.

@@ -356,8 +356,7 @@ initial begin
 	while (result == 0 && cycles < timeout) begin
 		if (trst_cnt == 16'd1) reset_core();
 		if (halted) begin
-			if (resets >= int'(halt_arm)) break;
-			quiet = 0;
+			quiet = 0;                       // its last stores leave the store buffer: a program may end in STOP
 			for (int i = 0; i < 400 && quiet < 64; i++) begin
 				@(posedge clk);
 				quiet = mem_req ? 0 : quiet + 1;
@@ -366,6 +365,7 @@ initial begin
 				errors++;
 				$display("FAIL: a halted core %s (cycle %0d)", halted ? "asks for memory" : "goes on", cycles);
 			end
+			if (resets >= int'(halt_arm)) break;
 			reset_core();
 		end
 		@(posedge clk);

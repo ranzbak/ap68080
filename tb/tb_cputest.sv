@@ -20,6 +20,14 @@
 // the job header), the synthetic vector table at CAPV (VBR), the monitor  //
 // and its mailbox.  Other addresses read zero and ignore writes.          //
 //                                                                          //
+// NOEXC=1 (run_cputest.py --noexc), until the core takes exceptions (T017):  //
+// a round enters through MOVE to SR and JMP and ends where the core stops, //
+// at the round's final ILLEGAL.  Registers and flags come from the commit  //
+// port, and a reset of the core comes before the next round.  Checked:     //
+// registers, CCR, the end's PC, memory; not SR's high byte, frames, traces //
+// (T1 and T0 are entered as 0).  Rounds with another exception, an         //
+// interrupt or the FPU are counted, not run.                               //
+//                                                                          //
 // Plusargs: +job= +lmem= +tmem= +mon= (the monitor binary), +limit=N,      //
 // +trace_round=N, +report=N (mismatch lines printed, default 40),         //
 // +watch=<hex address> (report the bench's writes to that byte), and those//
@@ -62,6 +70,9 @@ localparam logic [31:0] F_CHECK_FPIAR = 32'h0000_0020;
 `ifndef FPU_DIV
 `define FPU_DIV 1
 `endif
+`ifndef NOEXC
+`define NOEXC 0
+`endif
 
 logic clk = 1'b0;
 always #5 clk = ~clk;
@@ -73,6 +84,7 @@ logic [31:0] mem_addr, mem_wdata, mem_rdata;
 logic  [2:0] mem_fc;
 logic  [2:0] ipl;
 logic [31:0] dbg_pc;
+logic        halted;
 logic        snoop_stb;
 logic [31:0] snoop_addr;
 
@@ -87,7 +99,7 @@ ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FPU_D
 	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr),
 	.ipl_n(~ipl),
 	.cacr_out(), .vbr_out(), .nresetout(), .cache_maint(),
-	.debug_halted(), .debug_pc(dbg_pc), .debug_fe()
+	.debug_halted(halted), .debug_pc(dbg_pc), .debug_fe()
 );
 
 logic        xfer_v, ev, ev_rd, ev_err;
@@ -192,7 +204,7 @@ end
 // APR2 input
 //--------------------------------------------------------------------------
 int jf, jn;
-int errors, ran, mism, skipped, report_lim, trace_round;
+int errors, ran, mism, skipped, noexc, report_lim, trace_round;
 logic [31:0] flags, test_idx, round_idx;
 
 function automatic logic [7:0] jread8();
@@ -282,6 +294,17 @@ endtask
 //--------------------------------------------------------------------------
 // one round
 //--------------------------------------------------------------------------
+logic [31:0] sh [32];           // NOEXC: the registers and flags as committed
+logic  [4:0] sh_ccr;
+logic        booted = 1'b0;
+generate if (`NOEXC) begin : g_noexc
+	always @(posedge clk) if (dut.cmt[0].valid) begin
+		if (dut.cmt[0].upd_we) sh[dut.cmt[0].upd_reg[4:0]] = dut.cmt[0].upd_val;
+		if (dut.cmt[0].reg_we) sh[dut.cmt[0].rnum[4:0]] = dut.cmt[0].val[31:0];
+		sh_ccr = dut.cmt[0].sr[4:0];
+	end
+end endgenerate
+
 logic [31:0] cap_regs [16];
 logic [31:0] cap_sp, cap_msp;
 logic [15:0] cap_fe [8];
@@ -295,6 +318,14 @@ task automatic boot_core();
 	boot   = 1'b1;
 	repeat (16) @(posedge clk);
 	rst_n = 1'b1;
+	// after the first reset clear only the instruction cache's tags: the branch predictor keeps what the rounds before
+	// taught it, as in a run without resets, and the reset takes 450 clocks less
+	if (booted) begin
+		repeat (4) @(negedge clk);            // (the core delays its reset)
+		dut.fetch.sweep_all = 1'b0;
+		dut.fetch.sw = '1 << dut.fetch.IW;
+	end
+	booted = `NOEXC != 0;
 	// the first instruction fetch from the monitor ends the reset overlay
 	while (!(xfer_v && xfer_addr >= MONB && xfer_addr < MONB + 32'h2000)) @(posedge clk);
 	boot = 1'b0;
@@ -323,7 +354,7 @@ endtask
 
 task automatic check_final();
 	logic [15:0] sr;
-	logic [31:0] fsp;
+	logic [31:0] fsp, want_pc;
 	if (!(flags & F_IGNORE_EXC) && cap_vec !== e_exc) mismatch("exception", e_exc, cap_vec);
 	for (int i = 0; i < 16; i++)
 		if (cap_regs[i] !== e_regs[i])
@@ -331,9 +362,13 @@ task automatic check_final();
 	// the SR the exception saw: the stacked SR, the format $0 frame's on
 	// the master stack under a throwaway frame
 	fsp = (rdv(cap_sp + 6, 8'd1) >> 12 == 1) ? cap_msp : cap_sp;
-	sr  = rdv(fsp, 8'd1);
+	sr  = `NOEXC ? {e_sr[15:5], sh_ccr} : rdv(fsp, 8'd1);
 	if (((sr ^ e_sr[15:0]) & e_srmask[15:0]) != 16'd0) mismatch("SR", e_sr, {16'd0, sr});
-	if (frame_len != 0) begin
+	if (`NOEXC) begin
+		want_pc = frame_len != 0 ? {frame_b[2], frame_b[3], frame_b[4], frame_b[5]} : e_pc;
+		if (dbg_pc !== want_pc) mismatch("end PC", want_pc, dbg_pc);
+	end
+	else if (frame_len != 0) begin
 		for (int i = 0; i < frame_len; i++)
 			if (((rd8(cap_sp + i) ^ frame_b[i]) & frame_m[i]) != 8'd0) begin
 				if (mism < report_lim)
@@ -373,6 +408,10 @@ task automatic run_round();
 	int t, evt0, frm0, iack0;
 	logic saw_trace, done, trace_bits;
 	logic [31:0] tpc;
+	if (`NOEXC && (e_exc != 8'd4 || frame_len > 8 || i_level != 8'd0 || (flags & F_FPU))) begin
+		noexc++;
+		return;
+	end
 	// supervisor rounds: the corpus' stack image at the ISP the entry RTE
 	// leaves (as the native runner copies it)
 	if (i_sr[13])
@@ -380,9 +419,11 @@ task automatic run_round();
 	// the entry RTE frame below that ISP; restored once RTE has read it
 	frm_addr = i_ssp - 32'd8;
 	for (int i = 0; i < 8; i++) frm_save[i] = rd8(frm_addr + i);
-	wrv(frm_addr, 8'd1, i_sr);
-	wrv(frm_addr + 2, 8'd2, i_pc);
-	wrv(frm_addr + 6, 8'd1, 32'd0);
+	if (!`NOEXC) begin
+		wrv(frm_addr, 8'd1, i_sr);
+		wrv(frm_addr + 2, 8'd2, i_pc);
+		wrv(frm_addr + 6, 8'd1, 32'd0);
+	end
 	for (int i = 0; i < 15; i++) wrv(MBOX + 32'h004 + 4 * i, 8'd2, i_regs[i]);
 	wrv(MBOX + 32'h040, 8'd2, i_regs[15]);
 	wrv(MBOX + 32'h044, 8'd2, frm_addr);
@@ -424,6 +465,10 @@ task automatic run_round();
 	evt0  = evt_cnt;
 	frm0  = frm_cnt;
 	iack0 = iack_cnt;
+	wrv(MBOX + 32'h1E0, 8'd1, `NOEXC);
+	wrv(MBOX + 32'h1E2, 8'd1, i_sr & 32'h3FFF);
+	wrv(MBOX + 32'h1E4, 8'd2, i_pc);
+	wrv(MBOX + 32'h1E8, 8'd2, i_ssp);
 	wrv(MBOX, 8'd1, 32'd1);
 
 	trace_bits = (i_sr[15:14] != 2'd0) || (e_sr[15:14] != 2'd0);
@@ -433,6 +478,12 @@ task automatic run_round();
 	while (!done && t < EXEC_TIMEOUT) begin
 		@(posedge clk);
 		t++;
+		if (`NOEXC && halted) begin              // its last stores leave the store buffer
+			for (int q = 0; q < 32; q++) begin @(posedge clk); if (mem_req) q = 0; end
+			for (int i = 0; i < 16; i++) cap_regs[i] = sh[i];
+			cap_vec = 8'd4;
+			done = 1'b1;
+		end
 		if (frm_cnt != frm0) begin
 			for (int i = 0; i < 8; i++) wr8(frm_addr + i, frm_save[i]);
 			frm0 = frm_cnt;
@@ -489,11 +540,12 @@ task automatic run_round();
 		ipl = 3'd0;
 		return;
 	end
-	if (e_trace != 8'd0 && !saw_trace) mismatch("missing trace", 9, 0);
+	if (e_trace != 8'd0 && !saw_trace && !`NOEXC) mismatch("missing trace", 9, 0);
 	check_final();
 	ran++;
 	ipl = 3'd0;
-	command(16'd2);
+	if (`NOEXC) boot_core();
+	else command(16'd2);
 endtask
 
 //--------------------------------------------------------------------------
@@ -507,7 +559,7 @@ initial begin
 	int fd, got;
 	rst_n = 1'b0; boot = 1'b1; ipl = 3'd0;
 	frm_addr = 32'hFFFF_FFF0;
-	errors = 0; ran = 0; mism = 0; skipped = 0;
+	errors = 0; ran = 0; mism = 0; skipped = 0; noexc = 0;
 	if (!$value$plusargs("report=%d", report_lim)) report_lim = 40;
 	if (!$value$plusargs("trace_round=%d", trace_round)) trace_round = -1;
 	if (!$value$plusargs("limit=%d", limit)) limit = 32'h7FFF_FFFF;
@@ -580,6 +632,7 @@ initial begin
 	end
 	$display("cputest replay: %0d rounds, %0d skipped (no oracle), %0d mismatches, %0d harness errors",
 	         ran, skipped, mism, errors);
+	if (`NOEXC) $display("noexc: %0d rounds not run", noexc);
 	if (mem.bad != 0) begin $display("FAIL: %0d violations of the port's handshake", mem.bad); errors++; end
 	if (mism == 0 && errors == 0) $display("ALL TESTS PASSED");
 	else $display("TEST FAILED with %0d errors", mism + errors);

@@ -35,6 +35,10 @@ CAP_MSP	equ	MBOX+$148
 CAP_CR	equ	MBOX+$14C	; CACR TC ITT0 ITT1 DTT0 DTT1 of the test
 CAP_FP	equ	MBOX+$170	; FP0-FP7 at the handler entry, 96 bytes
 CAP_FC	equ	MBOX+$1D0	; FPCR FPSR FPIAR
+DIRECT	equ	MBOX+$1E0	; word: nonzero, enter without RTE (tb_cputest.sv NOEXC):
+IN_SR	equ	MBOX+$1E2	; ... with this SR,
+IN_PC	equ	MBOX+$1E4	; this PC
+IN_SSP	equ	MBOX+$1E8	; and this ISP
 CMD	equ	MBOX+$200	; word: bench -> monitor, 1 resume, 2 stop
 RDY	equ	MBOX+$204	; word: monitor -> bench, idle at mask 7 (the
 				; bench raises a round's IPL only after this)
@@ -144,6 +148,8 @@ iwait:
 	tst.w	(GO).l
 	beq.s	iwait
 	clr.w	(GO).l
+	tst.w	(DIRECT).l
+	bne	idirect
 	moveq	#0,d0
 	movec	d0,tc
 	movec	d0,itt0
@@ -170,4 +176,15 @@ inofp:
 	movem.l	(IN_D).l,d0-d7/a0-a6
 	move.l	(IN_FRM).l,a7
 	rte
+idirect:				; the control registers are as the reset left them
+	move.l	(IN_USP).l,a0
+	move.l	a0,usp
+	move.l	(IN_MSP).l,a0
+	movec	a0,msp
+	moveq	#0,d0
+	movec	d0,cacr
+	movem.l	(IN_D).l,d0-d7/a0-a6
+	move.l	(IN_SSP).l,a7
+	move.w	(IN_SR).l,sr
+	jmp	([IN_PC])
 nullf:	dc.l	0

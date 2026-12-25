@@ -1,0 +1,7 @@
+smoke
+t_btb
+t_s1fwd
+t_sbcnt
+bench_loop
+t_ea
+t_ea_line

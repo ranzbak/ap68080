@@ -30,6 +30,17 @@ Run with `X080=0` (ISA.md section 6), `FINT_HW=0`.
 | Directed programs | all that remain after T002 | 31 of 117 dropped, 86 kept (5 of them measurements, `bench_*`): `tb/dropped.txt` has the names and reasons (MMU faults and remapping; 68040 bus pins; another bus master). Six kept programs lost single tests, named in their first line: `t_exceptions`, `t_cache`, `t_cache2`, `t_cbsplit`, `t_btic`, `t_xinv`. The kept set passes on the AP68040 behind this port. `t_ec040` (T003) is new: on the AP68040 it passes with `X080=0`; with `X080=1` its 15 rows with user-mode MOVEC reads fail there, because the AP68040 allows those only for ACC0/1. |
 | Decoder check | DECODE PASS | none |
 
+Each integer task has its own part of these: the programs in `tb/sets/<name>.txt`, the corpus instructions in
+`tb/sets/<name>_insn.txt`. `int_direct` (T015): the rows of `tools/isa.py` with `ucode` = 0.
+`tb/asm/t_ea.s` (from `tb/tools/gen_t_ea.py`) has them with every addressing mode and size, and all forms of the full extension
+word; `tb/asm/t_ea_line.s` has operands, pointers, stack and long instructions over line and 4 KB boundaries. The final
+checksum of both comes from the AP68040.
+
+Until the core takes exceptions (T017) the corpus runs with `--noexc`: `tb/tb_cputest.sv` with `NOEXC=1` enters a round by
+JMP and ends it where the core stops, at the round's ILLEGAL. It checks registers, CCR, end PC and memory; not SR's high byte,
+frames and traces. Rounds that end in another exception, take an interrupt or use the FPU are counted and not run; a slice
+in which none is left prints EMPTY.
+
 With `X080=1` the same suites run again; the only slices that may differ are those of ISA.md rows C7, C8, C9,
 C10, C15, C21, listed by name in T031's result.
 
@@ -152,6 +163,7 @@ Gate: 100 % of the mutants caught. A surviving mutant is a missing test, written
 Verilator `--coverage` on the random runs: every decoder row of `tools/isa.py` committed at least once in each
 slot it may use, every forwarding source used for each operand, every stall and flush cause taken, every fused
 pair kind, every exception vector. The list is `tb/cov_points.txt`; a point never hit fails the milestone gate.
+Now it has the decoder rows of T015; `tb/cov_check.py <programs>` lists those that no program executes.
 
 ## 6. Gate-level and synthesis checks
 
