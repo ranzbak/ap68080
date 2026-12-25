@@ -106,4 +106,36 @@ the limits stay until the FPU overlaps, after T028. Clocks measured without the 
 
 ## Result
 
-(test command, result, commit hash)
+Every 68040 FPU instruction, its exceptions, all state frames, FSAVE, FRESTORE and FMOVEM run on the core. Timing is not measured: `syn/gate_t018.sh` waits for the VM.
+Simulator Verilator, one pipe; FPU corpus and `t_fpu` with `X080=0`, `FINT_HW=0`.
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh $(cat tb/sets/fpu.txt)` | ALL PASSED (values; the clocks are `t_fpmove_clk`, which fails, see Progress) |
+| The same programs in lock step, `+wait=0`, `+wait=rand`, `+cap=3`; `t_exceptions` | LOCK PASS, 30 runs |
+| `t_irq_fpu`, `t_irq_fuzz`, `+irq=rand +wait=rand` | LOCK PASS, 24 seeds each (before the T0 fix; `t_irq_fpu` 6 seeds after it) |
+| `tb/run_tests.sh` with `sup`, `int_direct` | ALL PASSED; `int_all`: ALL PASSED before the T0 fix |
+| `tb/run_cputest.py <FBASIC, FILLG, FINT, FPACK> --full --sample 300:24` | @A@ |
+| the same, FBASIC2 | @B@ |
+| the same, FBASIC2 with `X080=1`, for information | @C@ |
+| `tb/run_bench.sh` | Whetstone equals the host in double precision: 13.42 MWIPS, 845,535 clocks a loop; Dhrystone 57.19 DMIPS; `whet_2` LOCK PASS, 208,647 instructions |
+| `tb/run_unit.sh` `useq`, `backend` (PIPES 1 and 2), `fpu53 +seeds=5`; `ref_fpu53` | PASS, 0 mismatches, no list of known differences any more |
+| `ref/run_ref.sh all`; `tb/lint.sh`; `ref/check_decode.py` | 107 passed, 7 empty, 5 known stops, 0 failed; LINT PASS; DECODE PASS |
+
+**Not met: `--group BasicFPU` of a whole `data040.zip`.** No such corpus is here: the generator was stopped twice in that group and only FMOVE, FSMOVE and FDMOVE exist (18 containers).
+FADD to FSQRT are covered by T026's references (`fpu53`), `t_fpu` and Whetstone, not by BasicFPU. For the same reason the four BasicFPU lines of `tb/corpus_exceptions.txt` keep "? ?":
+the model has no data to count on.
+
+**Planted faults,** each in a copy, all found: the seven of the boot part and k-factor 4 (Progress), `+corrupt=fp`, and ties rounded up in the FPU: FSMOVE.D/0002 fails, so rule 2a does not hide a rounding fault.
+
+**Defects in earlier work:**
+- T013, T026 (and `ap040_fpu.v`): `frame_cmd1` for every opclass; ETEMP of S and D denormals, normalised UNIMP operand, E1, DTAG, WBTE15, FSGLMUL overflow. Fixed.
+- T014 (and the AP68040): T0 trace after FMOVE(M) of control registers to Dn or An. Fixed here; **the AP68040 still has it** (`ap68040_useq.sv`, `t0cof`).
+- `tools/cputest/replay_gen.py`: FPIAR after a byte result. Fixed.
+- T003's import: the clock rows of `t_fpmove` need a CINVL that works. Split off.
+
+**Paths made longer:** `fp_slots[slotk]` (8:1) and `fp_frame` through `none` to `ag_udisp` and `ag.rd/wr` in `agen`; `uw.dyn`, `dynk` to `u.rt` in `issue`; `ux.nost` to `st` in `commit`;
+two more OR inputs to WBTEMP's sticky bit in the FPU; two operation-word bits to `t0` in `decode`.
+
+**Not covered:** timing; two pipes (no units there); FINT, FINTRZ and FMOVE.D Dn in hardware (T036); FPU bus errors (T023); with a slow port (`+noburst +slowack=6`) most `t_irq_fpu` seeds reach the time
+limit, in step until then; the corpus step of the model runs with `X080=0` whatever the core has.
