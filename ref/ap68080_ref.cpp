@@ -449,7 +449,7 @@ u32 Ref::index(u32 base) {
 	else if ((e >> 4 & 3) == 3) base += fetch32();
 	int is = e & 7;
 	if (is && no_ind) illegal();
-	if (!is) return base + x;
+	if (!(is & 3)) return base + x;                 // (4 is reserved: no indirection, as in the core and the AP68040)
 	u32 od = 0;
 	if ((is & 3) == 2) od = sext(fetch(), 2);
 	else if ((is & 3) == 3) od = fetch32();

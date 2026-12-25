@@ -52,7 +52,7 @@ sys.path.insert(0, str(REPO / "tools" / "cputest"))
 from replay_gen import generate  # noqa: E402
 
 SIM = os.environ.get("CPUTEST_SIM")
-REF = REPO / "build" / "ref" / "ref_cputest"
+REF = Path(os.environ.get("CPUTEST_REF", REPO / "build" / "ref" / "ref_cputest"))
 MON = HERE / "build" / "cputest_mon.bin"
 # slice: (mismatches with X080=0, with X080=1)
 EXCEPTIONS = {l.split()[0]: l.split()[1:3] for l in (HERE / "corpus_exceptions.txt").read_text().splitlines()
@@ -163,6 +163,8 @@ def conflict_row(op, sr, what):
         return "C10"
     if w & 0xFFC0 == 0xF600 and w & 0x30 != 0x30:
         return "C21"
+    if w >> 8 == 0x0E and w & 0xC0 != 0xC0 and not x & 0x7FF:
+        return None                      # a MOVES without reserved bits
     for mask, val in ((0xFFF0, 0x7100), (0xFF00, 0x0E00), (0xFFC0, 0x06C0), (0xFFC0, 0x4E00), (0xFFF8, 0x4BC0), (0xFFF8, 0x4DC0),
                       (0xFE00, 0xFE00), (0xFFF0, 0xF630), (0xFFF0, 0x4CC0), (0xF1C0, 0x4140), (0xF1F8, 0x41C8), (0xF1F8, 0xC180),
                       (0xF0F8, 0x5008), (0xF1C0, 0x1040), (0xF038, 0x1008), (0xF03F, 0x303D)):
@@ -174,14 +176,14 @@ def conflict_row(op, sr, what):
 
 
 def rounds(out):
-    """The rounds that differ: {number: (opcode, SR, Counter of (what, expected, got))}; a FAIL has no values"""
+    """The rounds that differ: {number: (opcode, SR, Counter of (what, expected, got))}.  A branch into data can loop for ever"""
     r = {}
     for l in out.splitlines():
         m = re.match(r"MISMATCH j(\d+) t\d+ r\d+ (.*?): expected (\S+) got (\S+) \(op=(\S+) sr=(\S+)\)", l)
         if m:
             r.setdefault(int(m[1]), (m[5], int(m[6], 16), collections.Counter()))[2][m[2], m[3], m[4]] += 1
-        elif m := re.match(r"FAIL j(\d+) (.*)", l):
-            r[int(m[1])] = ("", 0, collections.Counter([re.sub(r"pc=\S+", "", m[2])]))
+        elif m := re.match(r"FAIL j(\d+) .*execution timeout.*\(op=(\S+) sr=(\S+)\)", l):
+            r[int(m[1])] = (m[2], int(m[3], 16), collections.Counter({("execution timeout", "0", "0"): 1}))
     return r
 
 
@@ -197,8 +199,6 @@ def check_x080(out, cmd, fint, timeout):
         c, m = (r[j][2] if j in r else collections.Counter() for r in (core, model))
         if c != m:
             bad.append("j%d op=%s: not as the model: core %s, model %s" % (j, (core.get(j) or model[j])[0][:12], dict(c - m), dict(m - c)))
-        elif not model[j][0]:
-            bad.append("j%d: %s" % (j, list(m)[0]))
         elif row := conflict_row(*model[j]):
             rows[row] += 1
         else:
@@ -255,9 +255,9 @@ def run(item, args):
             status = "xpass" if status == "pass" else "xfail"
         else:
             x080 = re.search(r"^cputest options: X080=([01])", out, re.M)
-            got = re.search(r" (\d+) mismatches, 0 harness errors", summ[0]) if summ else None
+            got = re.search(r" (\d+) mismatches, %s harness errors" % (r"\d+" if rows else "0"), summ[0]) if summ else None
             want = listed[int(x080[1])] if x080 else "?"
-            if got and got[1] == want and not re.search("^FAIL", out, re.M):
+            if got and got[1] == want and not re.search("^FAIL(?! j.*timeout)" if rows else "^FAIL", out, re.M):
                 status = "pass" if want == "0" else "xfail"
             else:
                 status = "fail"

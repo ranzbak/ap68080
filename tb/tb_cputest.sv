@@ -479,7 +479,8 @@ task automatic run_round();
 		end
 	end
 	if (!done) begin
-		$display("FAIL j%0d t%0d r%0d: execution timeout, pc=%08x", jr, test_idx, round_idx, dbg_pc);
+		$display("FAIL j%0d t%0d r%0d: execution timeout, pc=%08x (op=%04x%04x sr=%04x)", jr, test_idx, round_idx, dbg_pc,
+		         16'(rdv(i_pc, 8'd1)), 16'(rdv(i_pc + 2, 8'd1)), i_sr[15:0]);
 		errors++;
 		if (frm_addr != 32'hFFFF_FFF0)
 			for (int i = 0; i < 8; i++) wr8(frm_addr + i, frm_save[i]);

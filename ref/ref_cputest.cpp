@@ -234,7 +234,7 @@ int main(int argc, char **argv) {
 			}
 			differ -= mism;
 		}
-		if (!done) { printf("FAIL j%d t%u r%u: execution timeout, pc=%08x\n", jr, test_idx, round_idx, cpu->pc); errors++; apply(later); continue; }
+		if (!done) { printf("FAIL j%d t%u r%u: execution timeout, pc=%08x (op=%04x%04x sr=%04x)\n", jr, test_idx, round_idx, cpu->pc, rdn(in.pc, 2), rdn(in.pc + 2, 2), in.sr & 0xFFFF); errors++; apply(later); continue; }
 		if (e_trace && !saw) bad("missing trace", 9, 0);
 		if (vec != e_exc) bad("exception", e_exc, vec);
 		for (int i = 0; i < 16; i++) {
