@@ -17,6 +17,7 @@
 //   line crossing    a pass over the second line (`part`: address + 4) that notes its bytes and its way, then the access
 //   overlap          again at once: by then the store is in the store buffer, or gone
 //   buffer full      again when at most one store is left
+//   ex_rej           again at once (ap68080_units.sv)
 `default_nettype none
 module ap68080_dcache
 	import ap68040_pkg::*;
@@ -39,6 +40,7 @@ module ap68080_dcache
 	input  wire logic                  ex_w,       // the group stays in EX
 	output logic                       ex_rd,
 	output logic                       ex_slow, ex_st, ex_slot,
+	input  wire logic                  ex_rej,     // the group has to be issued again for another reason
 	output logic [31:0]                ex_ea,
 	output logic  [1:0]                ex_size,
 	// WB
@@ -266,7 +268,7 @@ module ap68080_dcache
 		end
 		// EX -> WB
 		wayw <= waye;
-		cw   <= ce == C_NONE && full ? C_FULL : ce;
+		cw   <= ce == C_NONE && full ? C_FULL : ce == C_NONE && ex_rej ? C_CONF : ce;
 	end
 
 	//----------------------------------------------------------------------

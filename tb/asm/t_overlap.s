@@ -119,7 +119,7 @@ loops:	begin	10			; DBRA alone
 	scs	d2
 	endr
 	finish	7,17
-	; an integer loop beside FADD: the FPU still holds the CPU
+	; an integer loop beside FADD, that does not wait for it
 	fmove.l	#1,fp0
 	fmove.l	#2,fp1
 	begin	8
@@ -127,7 +127,48 @@ loops:	begin	10			; DBRA alone
 	add.l	d1,d0
 	add.l	d1,d2
 	add.l	d1,d3
-	finish	8,13
+	finish	8,5
+	fmove.l	#3,fp3
+	fmove.l	#5,fp4
+	begin	14			; one FPU operation a clock
+	fadd.x	fp0,fp1
+	fmove.x	fp0,fp2
+	fmul.x	fp0,fp3
+	fsub.x	fp0,fp4
+	fmove.x	fp0,fp5
+	finish	14,6
+	begin	15			; each needs the one before: 5 clocks
+	fmove.x	fp0,fp1
+	fadd.x	fp0,fp1
+	fmul.x	fp1,fp1
+	finish	15,12
+	move.l	#$40000000,(a0)
+	begin	16			; operands from memory
+	fmove.d	(a0),fp2
+	move.l	(a0),d2
+	fadd.s	(a0),fp3
+	move.l	4(a0),d3
+	finish	16,6
+	begin	17			; divide: only the next one waits
+	fmove.x	fp0,fp1
+	fdiv.x	fp3,fp1
+	rept	8
+	add.l	d1,d2
+	endr
+	fsub.x	fp1,fp4
+	finish	17,83
+	; these hold the CPU
+	begin	18
+	fmove.s	fp0,(a0)
+	finish	18,19
+	begin	19
+	fmove.d	fp0,(a0)
+	finish	19,23
+	begin	24
+	fcmp.x	fp0,fp3
+	fbgt	.n
+	addq.l	#1,d2
+.n:	finish	24,17
 	; the FPU's instructions that only move data; the stack pointer is a0
 	lea	(BUF+$100).l,a0
 	begin	11			; FPSR to Dn

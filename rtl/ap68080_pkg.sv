@@ -142,6 +142,13 @@ package ap68080_pkg;
 		logic        v;
 		logic  [4:0] r;
 	} wreg_t;
+	// An FPU uop.  ov: it may leave EX at once, for all that can be known at issue.  The registers that it reads (s, d) and writes (d).
+	// lng: the FPU's state machine does it, nothing goes beside it.  sys: a uop that writes FPCR or takes a state frame
+	typedef struct packed {
+		logic        ov, lng, sys;
+		logic        s_v, d_v, w;
+		logic  [2:0] s, d;
+	} freg_t;
 	localparam logic [7:0] EXC_MISS = 8'hFF;     // uop_t.u.exc: not an exception, but nothing this core can do yet
 
 	// What a unit asks of write back, valid with its result: an exception (vec ...), or what STOP, RESET and the RTE of a
@@ -174,6 +181,7 @@ package ap68080_pkg;
 		logic  [1:0] frd;        // reads X; reads N, Z, V or C
 		wreg_t       wa, wb, wd; // AMMX: registers read and written
 		logic        wst;        // stores half of the wide register wb: no unit, DC2 reads it
+		freg_t       fp;
 		bside_t      bs;
 		logic        rb_hi;      // operand B also reads the wide file
 		logic  [2:0] fuse_kind;  // 0: not a fused pair

@@ -778,7 +778,7 @@ ap68040_muldiv #(.DSTEPS(DIV_STEPS)) md (
 // FPU: OP_FPU uops act once no older uop is in flight (WB empty)
 wire         ex_is_fp = (ex_u.op == OP_FPU);
 ap68040_fpif #(.FPU_REVISION(FPU_REVISION), .FPU_PIPE(FPU_PIPE)) fpif (
-	.clk(clk), .nreset(nreset),
+	.left(1'b0), .jam(), .slow(), .ns(), .clk(clk), .nreset(nreset),
 	.ex_v(ex_v && ex_is_fp && !ex_fault && ex_u.exc == 8'd0), .sub(ex_u.cond),
 	.fuse(ex_u.sz == SZ_W), .eal(ex_u.sz == SZ_B),
 	.imm(ex_u.imm[7:0]), .immb(ex_u.imm_b[7:0]),

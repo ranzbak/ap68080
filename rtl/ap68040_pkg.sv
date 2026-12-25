@@ -394,6 +394,19 @@ function automatic logic [1:0] opmode_class(input logic [6:0] op);
 	endcase
 endfunction
 
+// the opmodes the 68040 executes in hardware (the others: the FPSP)
+function automatic logic op_in_hw(input logic [6:0] op);
+	case (op)
+		7'h00, 7'h40, 7'h44, 7'h18, 7'h58, 7'h5C, 7'h1A, 7'h5A, 7'h5E,
+		7'h38, 7'h3A, 7'h22, 7'h62, 7'h66, 7'h28, 7'h68, 7'h6C,
+		7'h23, 7'h27, 7'h63, 7'h67, 7'h20, 7'h24, 7'h60, 7'h64,
+		7'h04, 7'h41, 7'h45:
+			op_in_hw = 1'b1;
+		default:
+			op_in_hw = 1'b0;
+	endcase
+endfunction
+
 // predecode of a queue word taken as an operation word (computed as the
 // word enters the instruction queue, so D1 never decodes in its loop)
 typedef struct packed {
