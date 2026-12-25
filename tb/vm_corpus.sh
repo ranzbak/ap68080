@@ -13,7 +13,7 @@
 # with a line is not run again, and other sources start from the beginning.  Logs of failed slices: logs/ in there, 200 KB of each.
 # Last line: CORPUS PASS, CORPUS FAIL, or CORPUS INCOMPLETE <slices left>.  RUN=0: only the summary of what is there.
 cd "$(dirname "$0")/.." || exit 1
-SAMPLE=${SAMPLE:-300:24} X080=${X080:-0} FINT_HW=${FINT_HW:-0} N=${N:-96}
+SAMPLE=${SAMPLE:-300:24} X080=${X080:-0} FINT_HW=${FINT_HW:-0} N=${N:-1000}
 export DEFS="+define+X080=$X080 +define+FINT_HW=$FINT_HW"
 shopt -s nullglob
 read -ra only <<< "$ONLY"
@@ -44,7 +44,7 @@ if [ "${RUN:-1}" != 0 ]; then
 			print("\n".join("%s--%s--%s" % (i["group"], i["instr"].replace("/", "_"), i["slice"]) for i in r.discover(r.corpus_root(pathlib.Path(sys.argv[1]), a.work), a)))
 		PY
 	done
-	for k in $(seq 0 $((N - 1))); do for s in "${sets[@]}"; do echo "$s $k"; done; done |
+	for k in $(seq 0 $((N - 1))); do for s in "${sets[@]}"; do [ "$k" -lt "$(wc -l < "$R/$(basename "$s").slices")" ] && echo "$s $k"; done; done |
 	timeout $((${MIN:-60} * 60)) xargs -P "${JOBS:-6}" -L1 bash -O nullglob -c '
 		n=$(basename "$0") skip=(); read -ra only <<< "$ONLY"
 		for f in "$R/$n".*.txt; do skip+=(--skip-log "$f"); done
@@ -61,7 +61,8 @@ for f in "$R"/*.slices; do
 		END {printf "%-10s %5d of %5d slices, %d rounds:", n, NR, all, r; for (i in c) printf " %s %d", i, c[i]; print ""}' <<< "$t"
 	left=$((left + $(wc -l < "$f") - $(grep -c . <<< "$t")))
 	grep -E '^(FAIL|ERROR|TIMEOU)' <<< "$t" > "$W/bad" && { bad=1; cut -c1-300 "$W/bad"; }
-	cat "$R/$n".*.txt /dev/null | awk '/^FP rounds/ {c += $3; m += $8; d += $13} /^FAIL: the corpus/ {print} END {if (c + m) print "           FP rounds: " c " by the corpus, " m " by the model, " d " mismatches between them (finished pieces)"}'
+	cat "$R/$n".*.txt /dev/null | awk '/^FP rounds/ {c += $3; m += $8; d += $13} END {if (c + m) print "           FP rounds: " c + 0 " by the corpus, " m + 0 " by the model, " d + 0 " mismatches between them (finished pieces)"
+		if (m && !c) {print "FAIL: the corpus decided no FP round"; exit 1}}' || bad=1
 done
 [ $bad = 1 ] && { echo "CORPUS FAIL"; exit 1; }
 [ $left = 0 ] || { echo "CORPUS INCOMPLETE $left"; exit 1; }

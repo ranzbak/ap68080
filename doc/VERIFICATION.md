@@ -72,7 +72,7 @@ instruction, a branch, a store, a late result or another FPU operation; it check
 `rand <seed>` gives more of them. `t_ammxi` tests every instruction case by case, also on a real machine (`sw/ammxtest`).
 `tb/sets/int_wait.txt` lists programs that wait for a later task, with its number. They run and may fail (`WAITS`) without failing the set; one that passes
 does fail it, until it is off the list.
-**The corpus as a long run** (T019): `tb/vm_corpus.sh`, sampled or whole, in 96 pieces. It stops after `MIN` minutes, and the next run, also on another VM, goes on
+**The corpus as a long run** (T019): `tb/vm_corpus.sh`, sampled or whole, in 1,000 pieces of about the same length. It stops after `MIN` minutes, and the next run, also on another VM, goes on
 where it stopped; its head has the commands. A change to the core, the bench or the model starts it from the beginning.
 
 
