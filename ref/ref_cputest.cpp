@@ -95,6 +95,9 @@ bool load(const char *name, std::vector<u8> &to) {
 }
 
 int main(int argc, char **argv) {
+	Config cfg;
+	cfg.fint_hw = false;
+	int by_corpus = 0, by_model = 0, differ = 0;
 	const char *jobf = nullptr, *expect = nullptr, *lf = nullptr, *tf = nullptr;
 	int trace_round = -1;
 	for (int i = 1; i < argc; i++) {
@@ -102,6 +105,8 @@ int main(int argc, char **argv) {
 		if (!strncmp(argv[i], "+expect=", 8)) expect = argv[i] + 8;
 		if (!strncmp(argv[i], "+lmem=", 6)) lf = argv[i] + 6;
 		if (!strncmp(argv[i], "+tmem=", 6)) tf = argv[i] + 6;
+		if (!strcmp(argv[i], "+x080")) cfg.x080 = true;
+		if (!strcmp(argv[i], "+fint_hw")) cfg.fint_hw = true;
 		if (!strncmp(argv[i], "+report=", 8)) report = atoi(argv[i] + 8);
 		if (!strncmp(argv[i], "+trace_round=", 13)) trace_round = atoi(argv[i] + 13);
 	}
@@ -116,10 +121,7 @@ int main(int argc, char **argv) {
 	if (magic != 0x41505232 || ver != 3 || !load(lf, lmem) || !load(tf, tmem)) { puts("FAIL: job, +lmem or +tmem"); return 1; }
 	for (int v = 0; v < 256; v++) wrn(STUBS + 16 * v, 4, 0x4E714E73);      // NOP, RTE
 	wrn(ENTRY, 2, 0x4E73);
-	Config cfg;
 	cfg.fp_bits = expect ? 53 : 64;
-	int by_corpus = 0, by_model = 0, differ = 0;
-	cfg.fint_hw = false;
 	static State ex;
 	for (jr = 0; jr < jn; jr++) {
 		if (get(4) != 0x524E4432) { puts("FAIL: record desync"); return 1; }
@@ -265,6 +267,7 @@ int main(int argc, char **argv) {
 		if (!o || fwrite(job.data(), 1, job.size(), o) != job.size() || fclose(o)) { puts("FAIL: +expect"); return 1; }
 		printf("fp rounds: %d by the corpus, %d by the model, %d mismatches between them\n", by_corpus, by_model, differ);
 	}
+	printf("cputest options: X080=%d FINT_HW=%d\n", cfg.x080, cfg.fint_hw);
 	printf("cputest replay: %d rounds, %d skipped (no oracle), %d mismatches, %d harness errors\n", ran, skipped, mism, errors);
 	puts(mism || errors ? "TEST FAILED" : "ALL TESTS PASSED");
 	return mism || errors;

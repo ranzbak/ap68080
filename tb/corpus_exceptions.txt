@@ -1,36 +1,43 @@
 # Slices of the WinUAE cputest corpus (68040, data version 24) that may fail, by name; tb/run_cputest.py reads this.
-# The list may only shrink.  <slice> <reason>
+# The list may only shrink.  <slice> <mismatches with X080=0> <with X080=1> <reason>
+# The numbers are the reference model's, for --sample 300:24 (FINT_HW makes no difference to them):
+#   CPUTEST_SIM=$PWD/build/ref/ref_cputest tb/run_cputest.py <data040> --full --sample 300:24 [--plusarg +x080] ...
+# Any other number fails the run, so that a listed reason cannot hide another defect (as it hid instruction cache hits
+# with CACR.IE off, T017).  ?: not known, always a failure.  T018 could not fill them in: no
+# corpus on this machine has these four slices.  The generator was stopped in BasicFPU before the arithmetic; FDMOVE,
+# FMOVE and FSMOVE are there.  With such a corpus: the command above without --fp64, X080=0; the count must be the same
+# with the core as CPUTEST_SIM.
 #
 # (a) Defects of the corpus generator: a real 68040 fails these too.  Described in the AP68040's
 #     doc/CPUTEST_UPSTREAM_REPORT.md.  A run with --sample 300:24 meets 23 of the 25.
 # Issue 1: the operand was placed at an address that is not the instruction's effective address.
-BasicFPU--FADD.L--0001 generator, issue 1: index scaled in 16 bits (test 114)
-BasicFPU--FNEG.B--0002 generator, issue 1: -(A7) with a byte operand (test 65)
-BasicFPU--FSNEG.S--0002 generator, issue 1: index scaled in 16 bits (test 83)
-BasicFPU--FSNEG.X--0007 generator, issue 1: index scaled in 16 bits (test 9)
+BasicFPU--FADD.L--0001 ? ? generator, issue 1: index scaled in 16 bits (test 114)
+BasicFPU--FNEG.B--0002 ? ? generator, issue 1: -(A7) with a byte operand (test 65)
+BasicFPU--FSNEG.S--0002 ? ? generator, issue 1: index scaled in 16 bits (test 83)
+BasicFPU--FSNEG.X--0007 ? ? generator, issue 1: index scaled in 16 bits (test 9)
 # Issue 2: a trace before the last instruction is expected although vector 9 is odd.
-ODD_EXC--CHK.L--0001 generator, issue 2: trace expected through an odd vector 9
-ODD_EXC--CHK.L--0002 generator, issue 2: trace expected through an odd vector 9
-ODD_EXC--CHK.W--0001 generator, issue 2: trace expected through an odd vector 9
-ODD_EXC--CHK.W--0002 generator, issue 2: trace expected through an odd vector 9
-ODD_EXC--DIVS.W--0001 generator, issue 2: trace expected through an odd vector 9
-ODD_EXC--DIVS.W--0002 generator, issue 2: trace expected through an odd vector 9
-ODD_EXC--DIVSL.L--0001 generator, issue 2: trace expected through an odd vector 9
-ODD_EXC--DIVSL.L--0002 generator, issue 2: trace expected through an odd vector 9
-ODD_EXC--DIVU.W--0001 generator, issue 2: trace expected through an odd vector 9
-ODD_EXC--DIVU.W--0002 generator, issue 2: trace expected through an odd vector 9
-ODD_EXC--DIVUL.L--0001 generator, issue 2: trace expected through an odd vector 9
-ODD_EXC--DIVUL.L--0002 generator, issue 2: trace expected through an odd vector 9
-ODD_EXC--TRAPV--0001 generator, issue 2: trace expected through an odd vector 9
-ODD_IRQ--EXT.B--0001 generator, issue 2: trace expected through an odd vector 9
-ODD_IRQ--EXT.B--0002 generator, issue 2: trace expected through an odd vector 9
-ODD_IRQ--EXT.L--0001 generator, issue 2: trace expected through an odd vector 9
-ODD_IRQ--EXT.L--0002 generator, issue 2: trace expected through an odd vector 9
-ODD_IRQ--EXT.W--0001 generator, issue 2: trace expected through an odd vector 9
-ODD_IRQ--EXT.W--0002 generator, issue 2: trace expected through an odd vector 9
-ODD_IRQ--SWAP.W--0001 generator, issue 2: trace expected through an odd vector 9
-ODD_IRQ--SWAP.W--0002 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--CHK.L--0001 628 628 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--CHK.L--0002 696 696 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--CHK.W--0001 536 536 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--CHK.W--0002 642 642 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--DIVS.W--0001 2226 2226 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--DIVS.W--0002 2202 2202 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--DIVSL.L--0001 744 744 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--DIVSL.L--0002 746 746 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--DIVU.W--0001 2230 2230 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--DIVU.W--0002 2312 2312 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--DIVUL.L--0001 740 740 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--DIVUL.L--0002 750 750 generator, issue 2: trace expected through an odd vector 9
+ODD_EXC--TRAPV--0001 128 128 generator, issue 2: trace expected through an odd vector 9
+ODD_IRQ--EXT.B--0001 16 16 generator, issue 2: trace expected through an odd vector 9
+ODD_IRQ--EXT.B--0002 16 16 generator, issue 2: trace expected through an odd vector 9
+ODD_IRQ--EXT.L--0001 16 16 generator, issue 2: trace expected through an odd vector 9
+ODD_IRQ--EXT.L--0002 16 16 generator, issue 2: trace expected through an odd vector 9
+ODD_IRQ--EXT.W--0001 16 16 generator, issue 2: trace expected through an odd vector 9
+ODD_IRQ--EXT.W--0002 16 16 generator, issue 2: trace expected through an odd vector 9
+ODD_IRQ--SWAP.W--0001 16 16 generator, issue 2: trace expected through an odd vector 9
+ODD_IRQ--SWAP.W--0002 16 16 generator, issue 2: trace expected through an odd vector 9
 #
 # (b) MMU registers, absent in this core (doc/ISA.md section 4).
-Basic--MOVEC2--0001 MMU: test 7 writes TC and expects $4000 back; TC reads zero here
-Default--MOVEC2--0001 MMU: test 7 writes TC and expects $4000 back; TC reads zero here
+Basic--MOVEC2--0001 16 731 MMU: test 7 writes TC and expects $4000 back; TC reads zero here; X080=1: also MOVEC in user mode (ISA.md C10)
+Default--MOVEC2--0001 4 292 MMU: test 7 writes TC and expects $4000 back; TC reads zero here; X080=1: also MOVEC in user mode (ISA.md C10)

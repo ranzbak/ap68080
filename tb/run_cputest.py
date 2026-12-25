@@ -17,8 +17,11 @@ puts the reference model's FP results into every round that needs more than 53
 (doc/VERIFICATION.md 2a; its messages come first in the slice's log).  --fp64
 leaves that out, for the AP68040 or the model as CPUTEST_SIM.
 
-A failing slice listed in corpus_exceptions.txt prints XFAIL and does not fail
-the run; one that passes prints XPASS: take it off the list.
+A slice listed in corpus_exceptions.txt must fail with exactly the number of
+mismatches written there, the reference model's (for --sample 300:24): it prints
+XFAIL and does not fail the run.  With any other number, 0 too, it is a FAIL: the
+listed reason hides something else, or the slice comes off the list.  With other
+rounds the numbers say nothing, and any failure of a listed slice is an XFAIL.
 """
 
 import argparse
@@ -45,7 +48,8 @@ from replay_gen import generate  # noqa: E402
 SIM = os.environ.get("CPUTEST_SIM")
 REF = REPO / "build" / "ref" / "ref_cputest"
 MON = HERE / "build" / "cputest_mon.bin"
-EXCEPTIONS = {l.split()[0] for l in (HERE / "corpus_exceptions.txt").read_text().splitlines()
+# slice: (mismatches with X080=0, with X080=1)
+EXCEPTIONS = {l.split()[0]: l.split()[1:3] for l in (HERE / "corpus_exceptions.txt").read_text().splitlines()
               if l.strip() and not l.startswith("#")}
 
 GROUPS = {
@@ -148,7 +152,7 @@ def run(item, args):
         cmd = [str(SIM), "+job=%s" % job, "+mon=%s" % MON,
                "+lmem=%s" % image(item["gdir"], "lmem.dat", args.work / "images"),
                "+tmem=%s" % image(item["gdir"], "tmem.dat", args.work / "images")]
-        if not args.fp64:
+        if not args.fp64:                # X080=0, FINT_HW=0: the processor of the corpus
             ref = subprocess.run([str(REF), "+expect=%s" % job] + cmd[1:2] + cmd[3:],
                                  stdout=subprocess.PIPE, text=True, timeout=args.timeout).stdout
             fp = re.search(r"fp rounds: (\d+) by the corpus, (\d+) by the model, (\d+) mism", ref)
@@ -171,6 +175,18 @@ def run(item, args):
         job.unlink()
     summ = [l for l in out.splitlines() if l.startswith("cputest replay")]
     first = [l for l in out.splitlines() if l.startswith(("MISMATCH", "FAIL"))][:1]
+    if name in EXCEPTIONS and status in ("pass", "fail"):
+        if args.sample != (300, 24) or args.round_limit is not None:
+            status = "xpass" if status == "pass" else "xfail"
+        else:
+            x080 = re.search(r"^cputest options: X080=([01])", out, re.M)
+            got = re.search(r" (\d+) mismatches, 0 harness errors", summ[0]) if summ else None
+            want = EXCEPTIONS[name][int(x080[1])] if x080 else "?"
+            if got and got[1] == want and not re.search("^FAIL", out, re.M):
+                status = "pass" if want == "0" else "xfail"
+            else:
+                status = "fail"
+                first = ["listed with %s mismatches | %s" % (want, "".join(first))]
     return dict(name=name, status=status, seconds=time.monotonic() - t0,
                 fps=fps, summary=summ[0] if summ else "", first=first[0] if first else "")
 
@@ -220,8 +236,6 @@ def main():
     results = []
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
         for r in ex.map(lambda it: run(it, args), items):
-            if r["name"] in EXCEPTIONS and r["status"] != "empty":
-                r["status"] = "xpass" if r["status"] == "pass" else "xfail"
             results.append(r)
             print("%-6s %-44s %s %s" % (r["status"].upper(), r["name"], r["summary"],
                                         ("| " + r["first"]) if r["first"] else ""),
