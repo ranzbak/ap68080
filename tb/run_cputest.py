@@ -170,6 +170,8 @@ def conflict_row(op, sr, what):
                       (0xF0F8, 0x5008), (0xF1C0, 0x1040), (0xF038, 0x1008), (0xF03F, 0x303D)):
         if w & mask == val:
             return "C15"
+    if w & 0xFFF8 == 0xF200 and x & 0xDC00 == 0x5400:
+        return "C15"                     # a double in Dn (doc/ISA.md 3.3, T036)
     if w & 0xFFC0 == 0x4C00 and x & 0x20 or w in (0x4E7A, 0x4E7B) and x & 0xFFE == 0x81C:
         return "C15"
     return None
@@ -189,7 +191,7 @@ def rounds(out):
 
 def check_x080(out, cmd, fint, timeout):
     """X080=1, round by round against the model: (the rows of the rounds that differ from the corpus, the first defect)"""
-    ref = subprocess.run([str(REF)] + cmd + ["+x080", "+report=1000000000"] + ["+fint_hw"] * fint,
+    ref = subprocess.run([str(REF)] + cmd + ["+x080", "+fp53", "+report=1000000000"] + ["+fint_hw"] * fint,
                          stdout=subprocess.PIPE, text=True, timeout=timeout).stdout
     core, model = rounds(out), rounds(ref)
     rows, bad = collections.Counter(), []
