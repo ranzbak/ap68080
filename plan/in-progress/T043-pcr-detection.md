@@ -37,6 +37,8 @@ If Kickstart ignores PCR on a CPU whose other tests say 68040, `PCR_MODE=2` is s
 
 ## Notes from other tasks
 
+From T027: 68040.library 46.3 (Paul's) refuses to install its FPSP when PCR can be read while it starts. PCR must stay hidden until SetPatch is done (`PCR_MODE=0` at boot, the key later); 40.2 looks the same.
+
 From T003:
 - Read from disassembly in T003, not run: the A1200 ROMs with exec 40.68 and 47.115 have no MOVEC of PCR; SetPatch 45.15 and 47.10 find a 68060 through CACR bit 14; MMULib's 68040.library 40.2 does test PCR. `t_ec040` expects vector 4 for a PCR write that is not the key.
 

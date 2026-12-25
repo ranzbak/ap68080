@@ -192,6 +192,8 @@ logic  [2:0] f_class, f_fmt, f_srcr, f_dstr, f_fmsel;
 logic  [7:0] f_okvn;          // the FPU's register-ready flags, next cycle
 logic        f_aok, f_bok;    // ... of the next source and destination
 logic  [6:0] f_opm;
+logic  [2:0] n_class, n_fmt;   // ... f_class, f_fmt and f_opm as they will be next cycle
+logic  [6:0] n_opm;
 // (f_din also carries FMOVEM's register data: an operation's instruction
 // waits until the FPU has taken its operand, so FMOVEM's writes come later)
 logic [95:0] f_din;
@@ -767,8 +769,7 @@ end
 // -- pdone, and with it the core's stall path -- starts from those
 // (and the operation's class, opmode and format: the FPU registers whether
 // the request can go into its pipeline from them, a cycle ahead)
-logic [2:0] n_srcr, n_dstr, n_class, n_fmt;
-logic [6:0] n_opm;
+logic [2:0] n_srcr, n_dstr;    // (n_class, n_fmt, n_opm: declared before the FPU, which reads them)
 always_comb begin
 	n_srcr  = mv_on ? cur_reg : f_srcr;
 	n_dstr  = f_dstr;

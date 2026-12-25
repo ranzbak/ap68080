@@ -128,6 +128,7 @@ The pipeline is new, so directed tests are not enough.
 | `python3 ref/check_decode.py` | Which of the 65,536 operation words are legal, against `tools/isa.py` | 1 s |
 | `CPUTEST_SIM=$PWD/build/ref/ref_cputest tb/run_cputest.py <data040> --fp64 --full --sample 300:24 --work build/ref/cputest` | The cputest corpus on the model instead of the simulator | 40 min on 2 cores |
 | `tb/run_unit.sh fpu53 +seeds=40 +notiming +dump=$PWD/build/ref/fpu53.txt; build/ref/ref_fpu53 build/ref/fpu53.txt` | The model with 53 mantissa bits against the references of T026: result, FPSR, vector, stored data, state frame of every instruction | 1 min |
+| `sw/fpacc/run.sh [calls per group]` | The functions that 68040.library emulates, run through its FPSP with 64 and 53 bits against exact values (mpmath). Needs the library (`$LIB68040`), else SKIPPED. First `sw/fixfpsp/FixFPSP`'s own cases (repair, second run, CHECK, 64 bits, no library, one bit changed). Then 64 bits: PASS; 53 bits: must FAIL; 53 bits after FixFPSP: PASS; the last line is `FPACC RUN PASS`. `tools/fpacc_ref.py run --sim`: on the RTL | 25 s |
 
 `ref/ap68080_ref.h` is the interface: `Bus` is the memory, `step()` executes one instruction with the exception it causes
 (or one pending trace, or one interrupt) and returns PC, operation word, vector, stores and FP register writes.
@@ -255,9 +256,31 @@ With a second pipe or fusing (T060) the list needs their points: the slot of eac
 | Check | Catches | Command (task T050) |
 |---|---|---|
 | Synthesis log scan | traps V1-V4 | `syn/check_log.sh build/<fit>/vivado.log` |
-| Netlist regression: post-synthesis functional netlist under the directed programs and 200 random seeds, lock-step with the model | V1-V3 and anything else synthesis changes | `syn/netlist_regress.sh` on the VM |
+| Netlist regression: the core synthesised with the image's options runs the directed programs and random ones; see below | V1-V3, V10 and anything else synthesis changes | `syn/netlist_regress.sh` on the VM |
 | RAM count gate | V4 | `syn/check_util.py build/<fit>/util.rpt budget.json` |
 | Second synthesiser | vendor neutrality; memories that become flip-flops on Intel; SystemVerilog that is not legal | `syn/quartus/run.sh [map\|fit]`: Quartus Prime Lite 20.1 for a Cyclone V, on the PC (T051). `syn/quartus/convert.py` writes legal forms that Quartus cannot read in older ones; `syn/quartus/same.sh` shows that the result does the same; `syn/test/quartus_test.sh` plants faults |
+
+### The netlist run (T050)
+
+`syn/netlist.tcl` writes Vivado's functional netlist, every module with the prefix `n_`. In `tb_ap68080` the netlist
+drives the bus and the RTL runs beside it on the same inputs (`syn/sim/ap68080_pair.sv`); every output is compared at every
+clock. So a difference is reported at its first clock, equal means equal in clock counts too, and the RTL can be in step
+with the reference model at the same time (random programs). With `NAME` and `SRC` the same is done to a copy of `rtl/`:
+`syn/test/netlist_test.sh` plants traps V1 and V10. A PASS of this bench says `cycles=<n>/netlist`; the script refuses any other, for without
+a simulator `run_tests.sh` and `run_rand.sh` build the RTL's and would pass on that.
+
+What differs between the two only because one is a simulation:
+
+| | |
+|---|---|
+| X at power-up | none: Verilator has two states. The netlist's registers and RAMs start at their INIT, as the device does after configuration; the RTL's start at 0. Outputs are compared from the end of reset on |
+| Races at the clock | none: one clock, every primitive a non-blocking assignment, no delays |
+| Block RAM, one address read and written in one clock by different ports | the device promises the old word only if the writing port is READ_FIRST; for any other mode the model returns the complement of the word and prints BLOCK RAM CLASH, so that a use of it shows |
+| Vivado's models | Verilator 5.032 refuses them (procedural `deassign` in FDRE). `syn/sim/prims.sv` has small ones, for the options that occur; any other option stops the run. `syn/test/prims_test.sh` compares them with Vivado's (iverilog) for every set of options and tied ports in the netlist |
+
+Not covered: the netlist is the core on its own. In the image Vivado moves logic across the core's boundary and ties inputs
+(`mem_berr`), and placement copies registers; the core cut out of the image's checkpoint no longer has the core's ports.
+`+cb` (a forced net) does not exist here; the programs' own copyback modes do.
 
 ## 7. On the board
 

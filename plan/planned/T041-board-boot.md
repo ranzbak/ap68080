@@ -67,6 +67,11 @@ From the main session, 2026-12-25:
 - 2026-12-25, b6, the same session: TBL Starstruck (AGA, written for a 68060 with FPU) runs clean from start to end (Paul). Mesh (RTG, FPU) was started before it; its result is not noted yet.
 - 2026-12-25, b6: `version 68040.library` says 46.3.
 - 2026-12-25 22:17, b6: Ink runs at 20 fps (Paul), 12.0 with qs1: 50 ms a picture instead of 83. Ink finds AMMX by itself, so its AMMX code should be the one running (STATS not read). A run of half an hour was started. The console shows the drives set up a second time after the first boot: one reset or reboot that came back.
+- 2026-12-25, b6, `Ink STATS TIME 60` (photo from Paul), Picasso96, SOFT; ms a picture:
+  AMMX 19.6 pictures/s: flow 6, ink 39, to the screen 4, rest 0. NOAMMX (FPU) 12.2 pictures/s: flow 9, ink 67, to the screen 4, rest 0.
+  So AMMX is found and used, and is worth 1.61. Which Ink build it is, and the same table on qs1, are not noted.
+- 2026-12-25 about 22:28, b6: reset right after Ink, no problem (Paul; how many times is not noted). Then Mesh HIRES LOOP started as the long run.
+  Picture and music in step (Paul); ended by Paul with F10 after about ten minutes, back in the system. So a long run is still open. Next: Settlers 2.
 
 ## Result
 
