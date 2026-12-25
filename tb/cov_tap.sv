@@ -14,27 +14,27 @@ module cov_tap;
 	bit h [1024];                                     // by line
 	bit op [2][65536], am [256], fp [128], vc [256];
 `define COV(n, c) if (!h[`__LINE__] && (c)) begin h[`__LINE__] = 1'b1; $fdisplay(fd, n); end
-`define BE tb_ap68080.dut.backend
+`define BE `DUT.backend
 `define AG `BE.agen
 `define EX `BE.exec
 `define DC `BE.dcache
 `define WB `BE.wb
-`define IS tb_ap68080.dut.issue
-`define FE tb_ap68080.dut.fetch
+`define IS `DUT.issue
+`define FE `DUT.fetch
 	wire logic clk = tb_ap68080.clk;
 
 	// instructions and vectors, from the commit port
 	always_ff @(posedge clk) if (fd != 0 && tb_ap68080.rst_n)
-		for (int i = 0; i < 2; i++) if (tb_ap68080.dut.cmt[i].valid) begin
-			automatic logic [15:0] w = tb_ap68080.dut.cmt[i].opw;
-			automatic logic [31:0] a = tb_ap68080.dut.cmt[i].pc + 32'd2;
+		for (int i = 0; i < 2; i++) if (`DUT.cmt[i].valid) begin
+			automatic logic [15:0] w = `DUT.cmt[i].opw;
+			automatic logic [31:0] a = `DUT.cmt[i].pc + 32'd2;
 			automatic logic [31:0] l = tb_ap68080.mem.mem[a[19:2]];          // shortcut: memory, not the instruction cache; good enough unless code is changed there
 			automatic logic [15:0] x = a[1] ? l[15:0] : l[31:16];
-			if (tb_ap68080.dut.cmt[i].exc) begin
-				if (!vc[tb_ap68080.dut.cmt[i].vec]) begin vc[tb_ap68080.dut.cmt[i].vec] = 1'b1; $fdisplay(fd, "vec %0d", tb_ap68080.dut.cmt[i].vec); end
+			if (`DUT.cmt[i].exc) begin
+				if (!vc[`DUT.cmt[i].vec]) begin vc[`DUT.cmt[i].vec] = 1'b1; $fdisplay(fd, "vec %0d", `DUT.cmt[i].vec); end
 				if (!op[1][w]) begin op[1][w] = 1'b1; $fdisplay(fd, "opx %h", w); end
 			end
-			else if (tb_ap68080.dut.cmt[i].last) begin
+			else if (`DUT.cmt[i].last) begin
 				if (!op[0][w]) begin op[0][w] = 1'b1; $fdisplay(fd, "op %h", w); end
 				if (w[15:9] == 7'h7F && w[5:0] != 6'h3F && !am[x[7:0]]) begin am[x[7:0]] = 1'b1; $fdisplay(fd, "am %h", x[7:0]); end
 				if (w[15:6] == 10'h3C8 && !x[15] && x[14:13] != 2'd3 && !(x[14] && x[12:10] == 3'd7) && !fp[x[6:0]]) begin fp[x[6:0]] = 1'b1; $fdisplay(fd, "fp %h", x[6:0]); end
