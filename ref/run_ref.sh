@@ -1,7 +1,7 @@
 #!/bin/bash
 # The directed programs of tb/asm/ on the reference model alone (64-bit FPU, as they expect a 68040).
 # Usage: ref/run_ref.sh <program> ... | all        all: every program but those of tb/dropped.txt
-# TRACE=1 prints every step.  Last line: REF PASS or REF FAIL.
+# TRACE=1 prints every step.  Last line: REF PASS or REF FAIL.  "name+x080": with the 68080 extensions.
 set -e
 cd "$(dirname "$0")/.."
 [ $# -gt 0 ] || { echo "usage: ref/run_ref.sh <program> ... | all" >&2; exit 2; }
@@ -10,11 +10,13 @@ progs=("$@")
 # These use the 68080 extensions: they run with them ("name+x080"), then without ($F2E8 bit 3 = 0), where most test nothing.
 ext=" t_ammx t_ammx2 t_ammxi t_ammxirq t_bccsx t_m16u t_x080 "
 empty=" t_ammx t_ammx2 t_ammxi t_ammxirq t_m16u t_x080 "
+# With them five stop at the first thing the AP68040 has otherwise (doc/VERIFICATION.md 3a), after this many steps:
+stops=" t_ammx+x080:5367 t_ammxi+x080:1970522 t_ammxirq+x080:45704 t_m16u+x080:3557 t_x080+x080:54 "
 mkdir -p build/ref
 tb/build_asm.sh "${progs[@]}" > build/ref/asm.log 2>&1 || { cat build/ref/asm.log; exit 1; }
 make -s -f ref/Makefile
 export TRACE
-fail=0 pass=0 none=0
+fail=0 pass=0 none=0 stop=0
 runs=()
 for p in "${progs[@]}"; do case "$ext" in *" $p "*) runs+=("$p+x080");; esac; runs+=("$p"); done
 out=$(printf '%s\n' "${runs[@]}" | xargs -P 2 -I{} bash -c '
@@ -23,10 +25,12 @@ out=$(printf '%s\n' "${runs[@]}" | xargs -P 2 -I{} bash -c '
 	echo "$1 $(tail -1 build/ref/$1.log)"' _ {} | sort)
 [ -n "$TRACE" ] && for p in "${runs[@]}"; do cat "build/ref/$p.log"; done
 while read -r p res; do
+	n=${res#*steps=}
+	case "$stops" in *" $p:${n%% *} "*) stop=$((stop + 1)); printf '%-24s %s\n' "$p" "stops where the AP68040 differs: $res"; continue;; esac
 	case "$empty" in *" $p "*) none=$((none + 1)); res="$res [tests nothing without the 68080 extensions]";; *)
 		case $res in PASS*) pass=$((pass + 1));; esac;; esac
 	case $res in PASS*) ;; *) fail=$((fail + 1));; esac
 	printf '%-24s %s\n' "$p" "$res"
 done <<< "$out"
-echo "$pass passed, $none empty, $fail failed"
+echo "$pass passed, $none empty, $stop stop at a known difference, $fail failed"
 if [ $fail = 0 ]; then echo "REF PASS"; else echo "REF FAIL"; exit 1; fi
