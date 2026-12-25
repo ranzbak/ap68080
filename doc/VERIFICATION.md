@@ -96,7 +96,7 @@ The pipeline is new, so directed tests are not enough.
 
 | Command | What it shows | Run time |
 |---|---|---|
-| `ref/run_ref.sh all` | The directed programs on the model alone, 64 mantissa bits. The seven that use 68080 extensions run with them too (`name+x080`); without them six are named "tests nothing" and not counted. `TRACE=1 ref/run_ref.sh <program>` prints every instruction. | 3 s |
+| `ref/run_ref.sh all` | The directed programs on the model alone, 64 mantissa bits. Those that use 68080 extensions run with them too (`name+x080`); without them most are named "tests nothing" and not counted. `TRACE=1 ref/run_ref.sh <program>` prints every instruction. | 3 s |
 | `make -C ref test` | `ref/test_x080.cpp`: the 68080 instructions one by one, the manual's examples first; all registers and the memory compared, so a side effect fails too | 1 s |
 | `python3 ref/check_decode.py` | Which of the 65,536 operation words are legal, against `tools/isa.py` | 1 s |
 | `CPUTEST_SIM=$PWD/build/ref/ref_cputest tb/run_cputest.py <data040> --full --sample 300:24 --work build/ref/cputest` | The cputest corpus on the model instead of the simulator | 40 min on 2 cores |
@@ -115,9 +115,8 @@ else, at the step `ref/run_ref.sh` knows; with that place changed in a copy they
 |---|---|
 | t_ammx, t_ammxi | a subset: line F for LOADI, STOREI, PMULA, BFLYB, MINTERM, LSLQ, LSRQ and B registers as a base; the AP68080 builds them |
 | t_ammxi, t_ammxirq, t_m16u, t_x080 | MOVE16 (AMMX) `$0ED8`, which ISA.md 3.1 does not build (section 8, 1) |
-| t_x080 | MASAC with one accumulator; MAC with E registers or An; MOVEC in user mode is a privilege violation (ISA.md C10: allowed) |
 
-T030 and T032 must change these expectations when they bring the programs over. Of the 68040 programs only `t_fpu` notices
+T032 must change these expectations when it brings the programs over. Of the 68040 programs only `t_fpu` notices
 the switch (a double in Dn).
 
 **Not modelled:** time (cycles, `$F108` stamps, the order of bus cycles, prefetch: a fetch error is
