@@ -148,3 +148,8 @@ tag compare to `miss3`, `ev3`; `loc` in the store buffer's pop; `ld_q` to the bu
 
 **Not covered:** bus errors on any access (T023); an address register changed by an EARLIER uop of a protected instruction (T023); protection with two pipes (T060); a dirty line at a
 reset; code that is only in a dirty line (T021).
+
+### Gate on the VM (main session, 2026-12-25)
+
+`syn/gate_t020.sh` on de65e15 (with T030): skel_137 WNS +0.292 at 7.315 ns, full_128 +0.435 at 7.815 ns with 13 filler blocks: **+1.44 ns at 8.815 ns in a full device** (before T030's
+merge, 11841db: +0.185 and +0.140). Core 22,515 LUTs, 45.5 BRAM, 21 DSP. New log messages waived by name. `t_cache` waits for T021, `t_cache2` for T023.
