@@ -49,6 +49,8 @@ From the main session, 2026-12-25:
 |---|---|---|---|---|---|---|
 | t022 | ded6dfab, 31305a3 | 42,373 | 14,330 (90.4 %) | 115 | 66 | **-0.569**, 17 end points / met |
 | t024 | 9d741642, 5e2e655 (T023, T024, T036) | 42,948 | 14,344 (90.5 %) | 115 | 66 | **+0.026** / +0.032, every clock met |
+| b1 | f6252a07, 57b7e44 (T031, resets of T040) | 42,931 | 14,468 (91.3 %) | 115 | 66 | **+0.042** / +0.055, every clock met |
+| b2 | f6252a07, 72923ba (T046) | 42,949 | 14,416 (91.0 %) | 115 | 66 | **+0.098** / +0.007, every clock met |
 
   Worst in t024: Agnus's `beamcon0` to `sdram/sdaddr` (+0.03, not the core's); the core's worst +0.23, `exec/sel_q` through the FPU operand test (T046).
 - `sim/kick` with 9d741642: Kickstart 3.1 to the boot screen 1,950.59 ms (2,792.4 with T022); with DDR3 the first disk access 819.61 ms (1,661.58). KICK PASS.
@@ -71,4 +73,4 @@ From the main session, 2026-12-25:
 - No false interrupt in the first clocks. The comments in TG68K.vhd are right now, and `sim/ap080_port/tg68k_rules.sv` checks five rules of the handshake at every clock.
 - `sim/ap080_bridge` and `sim/ap080_port`: every documented leg as it should be. The memory test `sim/kick/memtest.sh` (in the place of `sim/ddr3_cpu CPU=080`): 12 of 12 legs PASS, 6 of 6 planted faults found.
 - Kickstart 3.1 to its first disk access at the clock it had before: 1,052.88 ms, with DDR3 819.61 ms; with `AP080=0` the clock and the instruction count are the same as before.
-- **Not done: the image with these changes and its timing** (running).
+- The image with these changes meets every clock: b1 and b2 in the table above. Not on the board yet (T041).

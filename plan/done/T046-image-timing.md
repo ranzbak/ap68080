@@ -128,3 +128,15 @@ Behind the merge of T031 (no RTL in it, nor in T040's behind it): lint, `t_fpu_o
 
 `syn/check_log.sh`: clean. The rule stays as it is: the path is still among the 400, but it no longer sets the clock. `f_din` to `p1_ae` is no longer among the ten worst; the worst is now `issue/uw_raw` to `issue/m`.
 The filled device did not predict the whole image before (see Why), so the image decides about the merge.
+
+## The whole image
+
+2026-12-25, superproject f6252a07 with core 72923ba (this task; the same RTL as main behind the merge), image `b2`; beside it `b1` with main 57b7e44, without this task. Both built the same way at the same time.
+
+| Image | LUTs | Slices | WNS / WHS, all clocks | WNS of `clk_114` | Worst path of the core |
+|---|---|---|---|---|---|
+| b1 | 42,931 | 14,468 (91.3 %) | +0.042 / +0.055 | +0.247 | +0.247, `fetch/rp` to `fetch/b` |
+| b2 | 42,949 | 14,416 (91.0 %) | +0.098 / +0.007 | **+0.591** | **+0.591**, `issue/h` to `issue/uw_raw` |
+
+**Acceptance (no path of the core below +0.2 ns): met**, and `exec/sel_q` starts no path among those listed. b1 meets it too, so a part of the difference is placement, not this task.
+Merged although the gate's third rule was missed (see there). The worst paths of b2 are outside the core: `clk7_en_reg` to `kbd_mouse_stb` (+0.098), the DDR3 scheduler (+0.140), the HDMI up-sampler (+0.146).
