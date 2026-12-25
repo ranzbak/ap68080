@@ -447,7 +447,7 @@ build:	lea	(code).l,a5
 	bne	.r
 	move.w	#$4E75,(a5)
 	nop
-	cinva	bc
+	cpusha	bc
 	rts
 ; 80 tests of 24 instructions, each from any of the four tables
 chains:	moveq	#79,d4
@@ -475,7 +475,7 @@ chains:	moveq	#79,d4
 	dbra	d4,.t
 	move.w	#$4E75,(a5)
 	nop
-	cinva	bc
+	cpusha	bc
 	rts
 tables:	dc.l	ptab,rtab,itab,mtab
 ; item d0 (from 1) of table a6 to a5

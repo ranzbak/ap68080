@@ -39,6 +39,8 @@ module ap68080_units
 	output logic             u_late,                // one comes in a later clock than this: exceptions wait
 	input  wire logic  [4:0] wst_ra,                // an AMMX register to store
 	output logic      [63:0] wst_rd,
+	output logic             ix_v,                  // LOADI, STOREI: the register's number is in ix
+	output logic       [5:0] ix,
 	output logic             dk, tk,                // with fin: no register write; the branch is taken
 	output logic  [2:0]      bf_nb,                 // for transfers that depend on a unit (rt_t)
 	output logic             cas2_eq,
@@ -233,7 +235,11 @@ module ap68080_units
 	//----------------------------------------------------------------------
 	logic [31:0] latch, bf_res;
 	logic  [3:0] bf_fl;
-	always_ff @(posedge clk) if (u1 && u.op == OP_LATCH) latch <= ua;
+	always_ff @(posedge clk) begin
+		if (u1 && u.op == OP_LATCH) latch <= ua;
+		ix_v <= u1 && u.op == OP_LATCH && u.cond[0] && !rst;
+	end
+	assign ix = latch[5:0];
 	ap68080_bf bf (.clk, .go, .cond_n(x.cond), .set_v(u1 && u.un == U_BF && u.op == OP_BFSET), .set(u.op == OP_BFSET), .cond(u.cond), .a(ua), .b(ub),
 		.tail(latch[7:0]), .nb(bf_nb), .res(bf_res), .fl(bf_fl));
 

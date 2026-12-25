@@ -112,7 +112,9 @@ JC = {n: i for i, n in enumerate(
      # FPU: extension word opclass (15:13), format (12:10), direction (13)
      'FP_OC0', 'FP_OC2', 'FP_OC3', 'FP_OC45', 'FP_OC67', 'FMT_1', 'FMT_2',
      'FMT_8', 'FMT_12', 'FMT_7', 'EA0_APD', 'EA0_AIP', 'EXT13',
-     'RT2'])}                 # always, to the record's second routine
+     'RT2',                   # always, to the record's second routine
+     # LOADI, STOREI: the register's number is not there yet; it is a data register, An, Bn
+     'IX_WAIT', 'IX_Q', 'IX_A', 'IX_B'])}
 CCR = {'XNZVC': 0x1F, 'NZVC': 0x0F, 'Z': 0x04, 'ZC': 0x05, 'NONE': 0x00}
 
 
@@ -890,6 +892,19 @@ def _last(u):
     return u
 
 
+R('AM_MT', A('TR2', a='TS2', b='TS3'), A('TR1', a='EA0', b='TS1', d='X1D', last=1))    # MINTERM
+# LOADI, STOREI: the register's number out of the unit; ap68080_issue.sv puts it into the record, as if it had come with
+# the instruction.  An and Bn have 32 bits: STOREI writes 0 above them, and for a number without a register.
+_ixn = U(op='LATCH', cond=1, sz='L', a='X1DL')
+R('AM_LI', _ixn, U(jc='IX_WAIT', jt='AM_LI.1'), U(jc='EA0_MEM', jt='AM_M.0'), A('EX1', a='EA0', **_bd))
+R('AM_LQ', _ixn, U(jc='IX_WAIT', jt='AM_LQ.1'), U(jc='ALWAYS', jt='AM_Q.0'))
+R('AM_SI', _ixn, U(jc='IX_WAIT', jt='AM_SI.1'), U(jc='IX_Q', jt='AM_SI.13'), U(jc='IX_A', jt='AM_SI.7'), U(jc='IX_B', jt='AM_SI.9'),
+  U(op='MOV', sz='L', a='ZERO', d='T5'), U(jc='ALWAYS', jt='AM_SI.10'),
+  U(op='MOV', sz='L', a='X1R', d='T5'), U(jc='ALWAYS', jt='AM_SI.10'),
+  W('y', 0),
+  U(jc='EA0_MEM', jt='AM_SI.15'), A('LDH', a='ZERO'), A('EXM', a='T5', d='X1D', last=1),
+  U(jc='EA0_MEM', jt='AM_ST.0'), A('STR', b='X1DL', d='EA0', last=1),
+  U(op='MOV', sz='L', a='ZERO', mem='ST', **_ea0), U(op='MOV', sz='L', a='T5', mem='ST', last=1, **_ea4))
 R('PRE_X',   W('x', 0), U(jc='RT2'))
 R('PRE_Y',   W('y', 0), U(jc='RT2'))
 R('PRE_XY',  W('x', 0), W('y', 0), U(jc='RT2'))
@@ -1057,7 +1072,7 @@ def emit():
                   'FPU_K_IMM8', 'FPU_K_IMM12', 'FPU_K_OUTD', 'FPU_K_OUT1', 'FPU_K_OUT2',
                   'FPU_K_OUT4', 'FPU_K_OUT8', 'FPU_K_OUT12', 'FPU_KMV',
                   'SR_LOG', 'MOVE_FROM_SR', 'AM_GEN', 'AM_PM', 'AM_R', 'AM_M', 'AM_Q', 'AM_BR', 'AM_BM', 'AM_BQ', 'AM_SR', 'AM_ST', 'AM_SM',
-                  'AM_2R', 'AM_2M', 'AM_2Q', 'AM_TR', 'AM_PR', 'AM_PS',
+                  'AM_2R', 'AM_2M', 'AM_2Q', 'AM_TR', 'AM_PR', 'AM_PS', 'AM_MT', 'AM_LI', 'AM_LQ', 'AM_SI',
                   'PRE_X', 'PRE_Y', 'PRE_XY', 'POST_X', 'POST_Y', 'POST_XY', 'DBCC_E', 'MX_L', 'MX_LA', 'MX_S', 'MX_SA', 'MH_L', 'MH_LA',
                   'M2L_DD', 'M2L_DA', 'M2L_AD', 'M2L_AA', 'M2S', 'CLR8', 'CLR16']:
             f.write('localparam logic [9:0] UA_%s = 10\'d%d;\n' % (n, ENTRY[n]))

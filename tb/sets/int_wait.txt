@@ -2,3 +2,6 @@
 t_integer T021 a store into the next instruction, no CINV (in step for 910 of 956 instructions)
 t_fpmove_clk I214 clocks and limits (T029): FMOVE.S to memory 18/8, FMOVE.D 22/9, FMOVEM out and in 54/36 and 114/62; FADD.X #imm 13.5/11: the front end's steps for more than 5 words
 t_x080 T023 tests 247 and 248: a bus error in MOVE16; all in front of them pass (T030)
+t_ammx T023 test 483, a bus error in an AMMX load; the forms in front of it pass (T032)
+t_ammx2 T023 test 422, the same
+t_ammxirq T023 test 301, the same; its interrupts pass
