@@ -334,10 +334,10 @@ def d_int(p, num):
     # ... and in MOVE16's first store (to $F140): starts again
     p('\tclr.l\t(ben).l\n\tlea\t(BUF+128).l,a0\n\tlea\t($F140).l,a1\n\tmove.w\t#1,($F146-4).l')
     p(dcw((0x0ED8, 0x5419), 'move16, a fault in it'))
-    p('\tmove.w\t#%d,d7\n\tcmp.l\t#1,(ben).l\n\tbne\tfail\n\tcmp.l\t#BUF+144,a0\n\tbne\tfail\n\tcmp.l\t#$F150,a1\n\tbne\tfail' % num())
+    p('\tnop\n\tmove.w\t#%d,d7\n\tcmp.l\t#1,(ben).l\n\tbne\tfail\n\tcmp.l\t#BUF+144,a0\n\tbne\tfail\n\tcmp.l\t#$F150,a1\n\tbne\tfail' % num())
     p('\tclr.l\t(ben).l\n\tlea\t(BUF+129).l,a0\n\tlea\t($F140).l,a1\n\tmove.w\t#1,($F146-4).l')
     p(dcw((0xF620, 0x9000), 'the 68040 form from an odd address: refetched, then the fault, then again'))
-    p('\tmove.w\t#%d,d7\n\tcmp.l\t#1,(ben).l\n\tbne\tfail\n\tcmp.l\t#BUF+145,a0\n\tbne\tfail\n\tcmp.l\t#$F150,a1\n\tbne\tfail' % num())
+    p('\tnop\n\tmove.w\t#%d,d7\n\tcmp.l\t#1,(ben).l\n\tbne\tfail\n\tcmp.l\t#BUF+145,a0\n\tbne\tfail\n\tcmp.l\t#$F150,a1\n\tbne\tfail' % num())
 
 
 def d_ammx(p, num, ldr, chk, chkm, X):
@@ -483,7 +483,7 @@ def d_ammx(p, num, ldr, chk, chkm, X):
         p('\tclr.l\t(ben).l\n\tmove.l\t#$0F0E0D0C,($F13C).l\n\tmove.w\t#1,($F146-4).l')
         p('\tlea\t($F13C+%d).l,a0' % (8 if mode == 4 else 0))
         p(dcw(enc(op, (mode, 0, 0), rb, rd), op + ', a fault in it'))
-        p('\tmove.w\t#%d,d7\n\tcmp.l\t#1,(ben).l\n\tbne\tfail\n\tcmp.l\t#$F13C+%d,a0\n\tbne\tfail'
+        p('\tnop\n\tmove.w\t#%d,d7\n\tcmp.l\t#1,(ben).l\n\tbne\tfail\n\tcmp.l\t#$F13C+%d,a0\n\tbne\tfail'
           % (num(), 0 if mode == 4 else 8))
         p('\tlea\t(BUF).l,a1\n\tmove.l\t($F13C).l,(a1)\n\tmove.l\t($F140).l,4(a1)')
         if op in ('load', 'paddb', 'bsel'):
@@ -576,7 +576,7 @@ def d_two(p, num, ldr, chk, chkm):
         ldr(9, b); ldr(16, a)
         p('\tclr.l\t(ben).l\n\tmove.l\t#$0F0E0D0C,($F13C).l\n\tmove.w\t#1,($F146-4).l\n\tlea\t($F13C+%d).l,a0' % (8 if mode == 4 else 0))
         p(dcw(enc(op, (mode, 0, 0), 9 * (op != 'unpack1632'), 16 if op in PACKS else 4), op + ', a fault in it'))
-        p('\tmove.w\t#%d,d7\n\tcmp.l\t#1,(ben).l\n\tbne\tfail\n\tcmp.l\t#$F13C+%d,a0\n\tbne\tfail' % (num(), 0 if mode == 4 else 8))
+        p('\tnop\n\tmove.w\t#%d,d7\n\tcmp.l\t#1,(ben).l\n\tbne\tfail\n\tcmp.l\t#$F13C+%d,a0\n\tbne\tfail' % (num(), 0 if mode == 4 else 8))
         p('\tlea\t(BUF).l,a1\n\tmove.l\t($F13C).l,(a1)\n\tmove.l\t($F140).l,4(a1)')
         if op in PACKS: p('\tmove.w\t#%d,d7\n\tcmp.l\t#$%08X,(a1)\n\tbne\tfail' % (num(), pack(op, b, a) >> 32))
         else:                                       # the same without a fault
@@ -653,6 +653,30 @@ privv:	addq.l	#1,(lfn).l
 berr:	addq.l	#1,(ben).l
 	cmp.l	#1,(ben).l
 	bne	unexp
+	; the store that failed is done only when the handler has done it (MC68040UM 8.4.6): WB1, its data as on the bus
+	tst.b	19(sp)
+	bpl.s	.nowb
+	movem.l	d0-d1/a0,-(sp)
+	move.l	52(sp),a0
+	move.l	a0,d1
+	and.w	#3,d1
+	lsl.w	#3,d1
+	move.l	56(sp),d0
+	rol.l	d1,d0			; the first byte is on top
+	move.w	30(sp),d1
+	and.w	#$60,d1			; SIZE: 0 long, $20 byte, $40 word
+	beq.s	.wbl
+	swap	d0
+	cmp.w	#$40,d1
+	beq.s	.wbw
+	lsr.w	#8,d0
+	move.b	d0,(a0)
+	bra.s	.wbe
+.wbw:	move.w	d0,(a0)
+	bra.s	.wbe
+.wbl:	move.l	d0,(a0)
+.wbe:	movem.l	(sp)+,d0-d1/a0
+.nowb:
 	rte
 irq2:	bra	unexp
 	cnop	0,16

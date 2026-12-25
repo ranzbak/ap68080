@@ -4,3 +4,7 @@ t_x080_ammx3
 t_x080_ammx_trap
 t_ammx_ops
 t_ammx_rand
+t_ammx
+t_ammx2
+t_ammxirq
+t_x080

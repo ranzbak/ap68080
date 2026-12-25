@@ -23,6 +23,13 @@
 // change when they are read: it is used once, and asked for only when the program is sure to get there: every instruction in front of
 // it has committed, and D1 waits for this block (`sure`).
 //
+// A bus error in the 16 bytes that the held block wants, at its first word or behind it: they are asked for again when the program is
+// sure to get there (it was already if D1 has issued nothing since a redirect from EX), and if that fails too the back end gets an
+// exception (fe_v), until the redirect that it causes.  An error in the
+// other blocks of the line only means that the line is not kept.
+// shortcut: the instructions in front of the bad long word in its 16 bytes do not run before the exception; RTE starts them again
+// anyway.  Needs a mark per long word in the row if memory ever ends inside 16 bytes.
+//
 // A store into code (doc/MEMORY.md section 4): what is on its way between the cache and WB came from a line that the tags name, so
 // the store's line is looked up in a second copy of them.  Other lines may be on their way too: those the tags have lost (a fill
 // takes their way, an invalidation), blocks of kv that a fill has replaced, and those used once.  They are noted by six bits of their address in a table (gn).  It is
@@ -60,6 +67,9 @@ module ap68080_fetch import ap68080_pkg::*; #(
 	input  wire logic [31:0] fill_data,
 	input  wire logic        fill_last,           // the 16th, or the 4th if the address may not be cached
 	input  wire logic        fill_keep,           // with fill_last: a whole line that may be kept
+	input  wire logic        fill_bad,            // with fill_v: a bus error
+	output logic             fe_v,                // the next instruction, at fe_pc, cannot be read: a bus error at fe_fa
+	output logic [31:1]      fe_pc, fe_fa,
 	// invalidation: one at a time, taken with inv_rdy.  A redirect after inv_done never sees the old words.
 	input  wire logic        inv_v, inv_all,
 	input  wire logic [31:6] inv_addr,
@@ -432,16 +442,19 @@ xst_t        xs;
 logic [3:0]  sl;                                  // D1's steps for a long instruction (below); 0 idle
 logic        sl_act, sl_go;                       // ... it uses the predecoder
 logic        sure, x_hold;                        // nothing older is left; the miss waits for that
-logic        fl_own, fl_inv, fl_val;              // (fl_kill: drop the line); it is the held block's; tag writes that wait
+logic        fl_own, fl_inv, fl_val, fl_past;     // (fl_kill: drop the line); it is the held block's; tag writes that wait
 logic        fl_keep, fl_drain, fl_end;
 logic [1:0]  fl_rr;
 logic        inv_same, x_go;
+logic        fe_b, fe_1, none;                    // the fill for the held block had such an error; the program is sure to get
+                                                  // there, or was not when it asked before; nothing issued since ex_v
+logic        fl_bad;                              // the fill has had an error: what comes behind it is not used before the end
 logic [3:0]  hw_r;
 assign x_wait   = xs != X_IDLE;
 assign miss_addr = f3_pc[31:16];
-assign x_hold   = miss_dev && !sure;
+assign x_hold   = (miss_dev || fe_1) && !sure;
 assign fl_lost  = (fl_val && !inv_c2 && !sweep && (fl_kill || inv_same)) || (fl_end && !fl_keep);
-assign x_go     = xs == X_WAIT && (!busy || fg_p) && !sweep;       // (it may be another block of the line, then it waits on)
+assign x_go     = xs == X_WAIT && (!busy || fg_p) && !sweep && !fe_v;       // (it may be another block of the line, then it waits on)
 assign inv_same = (inv_pend || inv_c1 || inv_c2) && inv_a == fl_a[31:6];
 always_comb begin
 	tag_wa = sweep ? sw[IW-1:0] : inv_c2 ? inv_a[6 +: IW] : fl_a[6 +: IW];
@@ -455,7 +468,8 @@ always_ff @(posedge clk) begin
 	if (miss) xs <= (busy || f3_fb) ? X_WAIT : X_START;
 	else if (xs == X_START && !busy && !sl_act && !sweep && !x_hold) begin
 		xs <= X_WAIT; busy <= 1'b1; fl_a <= f3_pc[31:4]; fl_way <= fl_rr; fl_rr <= fl_rr + 1'b1;
-		fl_own <= 1'b1; fl_inv <= 1'b1; fl_kill <= 1'b0; fl_dev <= miss_dev; fg <= '0;
+		fl_own <= 1'b1; fl_inv <= 1'b1; fl_kill <= 1'b0; fl_dev <= miss_dev; fg <= '0; fl_bad <= 1'b0;
+		if (none && !a_v && !r_v) fe_1 <= 1'b1;
 	end else if (x_go) begin
 		xs <= X_IDLE; rp1 <= !flush;
 	end
@@ -464,22 +478,32 @@ always_ff @(posedge clk) begin
 	if (fill_v && fill_last) begin fill_req <= 1'b0; fl_keep <= fill_keep; end
 	if (busy && (inv_same || sweep)) fl_kill <= 1'b1;
 	if (fl_end) fl_val <= fl_keep;
-	// the held block goes on in any case: whoever invalidates sees to it that what has been fetched is fetched again
-	if (fl_end && !fl_keep) begin busy <= 1'b0; force_x <= fl_own; end
+	// the held block goes on in any case but a bus error: whoever invalidates sees to it that what has been fetched is fetched again
+	if (fl_end && !fl_keep) begin busy <= 1'b0; force_x <= fl_own && !fe_b; end
 	if (fl_val && !inv_c2 && !sweep) begin fl_val <= 1'b0; busy <= 1'b0; force_x <= fl_own && (fl_kill || inv_same); end
 	if (fl_inv && !inv_c2) kv[fl_way] <= 1'b0;
-	if (fl_end && !fl_keep && !fl_kill && !inv_same && !fl_dev) begin kv[fl_way] <= 1'b1; ka[fl_way] <= fl_a; end
-	if (rp2 && |kh) begin force_x <= 1'b0; fl_own <= 1'b0; end
-	fg_p <= ic_we;
-	if (ic_we) fg[ic_wa[1:0]] <= 1'b1;
-	if (flush) begin xs <= X_IDLE; fl_own <= 1'b0; force_x <= 1'b0; end
+	if (fl_end && !fl_keep && !fl_kill && !inv_same && !fl_dev && !fl_bad) begin kv[fl_way] <= 1'b1; ka[fl_way] <= fl_a; end
+	if (rp2 && |kh) begin force_x <= 1'b0; fl_own <= 1'b0; fe_1 <= 1'b0; end
+	if (fill_v && fill_bad) fl_bad <= 1'b1;
+	fg_p <= ic_we && !fl_bad;
+	if (ic_we && !fl_bad) fg[ic_wa[1:0]] <= 1'b1;
+	none <= ex_v || (none && !iv[0]);
+	if (fl_inv) fe_b <= 1'b0;
+	else if (fill_v && fill_bad && !fl_past && fl_ix[1:0] >= f3_pc[3:2] && !fe_b) begin
+		fe_b <= 1'b1; fe_fa <= fl_ix[1:0] == f3_pc[3:2] ? f3_pc : {f3_pc[31:4], fl_ix[1:0], 1'b0};
+	end
+	if (fl_inv) fl_past <= 1'b0;
+	else if (fill_v && fl_ix[1:0] == 2'd3) fl_past <= 1'b1;
+	if (fl_end && fl_own) begin fe_1 <= fe_b; fe_v <= fe_b && fe_1; end
+	if (flush) begin xs <= X_IDLE; fl_own <= 1'b0; force_x <= 1'b0; fe_1 <= 1'b0; fe_v <= 1'b0; end
 	if ((ex_v && !res.v) || sweep) kv <= '0;
 	if (!rst_n) begin
 		xs <= X_IDLE; rp1 <= 1'b0; rp2 <= 1'b0; busy <= 1'b0; fl_inv <= 1'b0; fl_val <= 1'b0; fill_req <= 1'b0;
-		fl_rr <= '0; force_x <= 1'b0; fl_own <= 1'b0; fl_kill <= 1'b0; kv <= '0;
+		fl_rr <= '0; force_x <= 1'b0; fl_own <= 1'b0; fl_kill <= 1'b0; kv <= '0; fe_1 <= 1'b0; fe_v <= 1'b0;
 	end
 end
 assign fill_addr = fl_a;
+assign fe_pc = sl_cont ? sl_pc : a_v && !exh ? {a.pc, rp} : f3_pc;
 
 always_ff @(posedge clk) begin                    // invalidation
 	inv_done <= 1'b0;
