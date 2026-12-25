@@ -341,10 +341,11 @@ class Gen:
         return None
 
     def ok(self, u):
-        if not u['mem']:
-            return True
-        ea = self.c.address(u)[0]
-        return ea + 8 <= TOP
+        ea = self.c.address(u)[0] if u['mem'] or u['br'] == BR_EA else 0
+        if u['mem'] and ea + 8 > TOP:
+            return False
+        # a jump to an odd address is an exception: the programs of tb/asm/ have those
+        return not (u['br'] in (BR_EA, BR_A, BR_B) and {BR_EA: ea, BR_A: self.c.load(ea, 4) if u['mem'] else 0, BR_B: self.c.r[u['b_reg']]}[u['br']] & 1)
 
     def group(self, us, dt=0):
         """the uops of one group in program order; what follows a wrong prediction does not commit"""
