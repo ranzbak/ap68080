@@ -8,6 +8,7 @@
 // order, none twice, none missing; also on wrong paths the words are memory's; a wrong prediction is only ever on a
 // branch's last word; returns are predicted (the return stack is repaired after flushes); a block of a device (dev())
 // is asked for only when it holds words of the next instruction of the program, and D1 has given out all in front of it.
+// The answer to stores (st_ln): never no for the line of an instruction that D1 has given out and that is not the next in EX.
 // (For an instruction whose length the predecoder did not find D1 wants the block behind it too: that one may be read.)
 module tb_fetch import ap68080_pkg::*; #(
 	parameter int PIPES = 1, parameter int IC_KB = 32, parameter int BTC_N = 1024,
@@ -18,7 +19,7 @@ always #5 clk = ~clk;
 logic [15:3] d1_nop, nop_q;
 logic st_q = 1;
 logic rst_n = 0, stall = 0, ex_v = 0, dec_v = 0, fill_req, fill_v = 0, fill_last = 0, fill_keep = 0;
-logic inv_v = 0, inv_all = 0, inv_rdy, inv_done, inv_hit;
+logic inv_v = 0, inv_all = 0, inv_rdy, inv_done, inv_hit, st_hit, st_new; logic [31:6] st_ln = 0; logic [1:0] st_c = 0;
 logic [PIPES-1:0] d1_v; dslot_t d1 [PIPES];
 logic [31:1] ex_pc = 0, dec_last = 0, dec_target = 0, ras_top; bres_t res = '0; brk_t dec_kind = BR_JUMP;
 int seed;
@@ -87,6 +88,14 @@ always @(posedge clk) if (rst_n) begin : main
 	nop_q <= d1_nop; st_q <= stall;
 	if (!st_q && d1_v[0] && d1[0].opw[15:3] != nop_q) fail("d1_nop is not the next operation word");
 	if (dec_v && !ex_v && q.size() > 0 && q[$].nxt == 32'hffffffff) q[$].nxt = {ras_top, 1'b0};
+
+	// a store to the line of an instruction behind it must count as one into code (two clocks from address to answer)
+	if (st_c[1] && !ex_v && !st_hit) fail($sformatf("an instruction of line %h is on its way, a store there is not noticed", {dut.st_a, 6'd0}));
+	st_c <= {st_c[0] && !ex_v, q.size() > 1 && !ex_v && !smc};
+	if (q.size() > 1) begin
+		automatic ex_t e = q[$urandom_range(q.size() - 1, 1)];
+		st_ln <= 26'((e.pc + 32'($urandom_range(e.len - 1) * 2)) >> 6);
+	end
 
 	// self-modifying code: memory changes, then the lines one by one (or all), then the redirect
 	if (smc && smc_wait > 0) begin
@@ -193,7 +202,7 @@ initial begin
 	if (!$value$plusargs("seed0=%d", seed0)) seed0 = 1;
 	if (!$value$plusargs("steps=%d", steps)) steps = 5000;
 	for (seed = seed0; seed < seed0 + seeds; seed++) begin
-		rst_n = 0; stall = 0; part = 0; smc = 0; smc_sent = 0; smc_wait = 0; inv_busy = 0; ms = M_IDLE; q.delete(); idle = 0; now = 0;
+		rst_n = 0; stall = 0; part = 0; smc = 0; smc_sent = 0; smc_wait = 0; inv_busy = 0; ms = M_IDLE; q.delete(); idle = 0; now = 0; st_c = 0;
 		ex_v = 0; dec_v = 0; res = '0; inv_v = 0; inv_all = 0; fill_v = 0; fill_last = 0;
 		n_i = 0; n_clk = 0; n_ret = 0; n_retmis = 0; n_mis = 0; n_br = 0; n_long = 0; n_smc = 0; n_dec = 0; n_bad = 0;
 		fn = $sformatf("build/unit/fetch_%0d_%0d_%0d_%0d_%0d.txt", PIPES, IC_KB, BTC_N, seed, $urandom_range(32'h7fffffff));

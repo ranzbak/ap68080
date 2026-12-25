@@ -50,6 +50,11 @@ Under 8 % on Dhrystone: print the model's loss table for the same run (`study/mo
 
 ## Notes from other tasks
 
+From T021:
+- A store into code must be the last uop of its group: with the store in slot 0 the uop in slot 1 can be the instruction it changes, and today both commit (`ex_code` in `ap68080_commit.sv`
+  stops behind the group). Either the group runs again with slot 0 alone (as for a mispredicted branch in slot 0, but slot 1 comes again), or issue puts a store in the last slot only.
+  Run `t_smc_near` with two pipes; `tb_fetch` and `tb_backend` pass with `PIPES=2` but do not have this case.
+
 From T020:
 - `ex_flt` of slot 1's access kills the whole group and stacks the younger uop's PC: the older one must commit first (replay the pair alone, `solo`, then fault). See `flt` in `ap68080_commit.sv`.
 

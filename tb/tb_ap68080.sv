@@ -108,6 +108,7 @@ module tb_ap68080;
 logic clk = 1'b0;
 always #5 clk = ~clk;
 logic rst_n = 1'b0;
+logic rst_req = 1'b0, rst_ack;
 
 logic        mem_req, mem_write, mem_line, mem_ack, mem_burst, mem_berr;
 logic  [1:0] mem_size;
@@ -124,7 +125,7 @@ logic        amiga;                     // $F180
 wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
 
 ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FPU_DIV(`FPU_DIV)) dut (
-	.clk(clk), .rst_n(rst_n),
+	.clk(clk), .rst_n(rst_n), .rst_req(rst_req), .rst_ack(rst_ack),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
@@ -396,7 +397,10 @@ int          timeout, cap, resets, quiet;
 
 // counted in $F15A
 task automatic reset_core();
-	rst_n = 1'b0;
+	rst_req = 1'b1;
+	for (int i = 0; i < 20000 && !rst_ack; i++) @(posedge clk);
+	if (!rst_ack) begin errors++; $display("FAIL: no rst_ack (cycle %0d)", cycles); end
+	rst_n = 1'b0; rst_req = 1'b0;
 	repeat (16) @(posedge clk);
 	resets++;
 	mem.mem[16'hF158 >> 2][15:0] = 16'(resets);

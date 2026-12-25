@@ -38,6 +38,11 @@ The 68040 completes some writes in the handler through the frame's write-back sl
 
 ## Notes from other tasks
 
+From T021:
+- `t_halt` stops with 98: phase 0 needs a bus error. Its test 5, the data cache over a reset, is `t_reset` here (MEMORY.md section 4, "Resets").
+- The RESET instruction and `rst_req` write dirty lines with the pushes of CPUSHA. An error on one is ignored like there; a memory that never answers holds `rst_ack` back for ever.
+- An instruction fill with an error must still end `fill_req`, or `is` in `ap68080_dcache.sv` waits for ever.
+
 From T020:
 - Format $7 exists for write protection: `ex_flt` (data cache, EX) kills the group in WB, `wb_ea` and `wb_ssw` go to T11 and T13, routine `UA_EXC_FMT7`. A bus error can enter at the same place.
   SSW now: ATC always set, LK, RW, SIZE, TM. Missing: CP, CU, CT, CM, MA, and SIZE and TT of MOVE16. The frame's effective address field is 0; the write-back slots are 0.
