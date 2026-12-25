@@ -60,6 +60,7 @@ From T017:
 - 2026-12-25: the model with `X080=1` over the whole corpus (6,792 slices, a quarter of an hour): 74 slices differ from the 68040, and the two of MOVEC2. Every round has a row.
 - 2026-12-25: core against model: 4 rounds of AE DBcc.W differed, all landings in data with reserved bits. The model was the odd one (below); changed.
 - 2026-12-25: main merged with T032 in it; the rest of the corpus runs on the merged tree.
+- 2026-12-25: the slices from before T021 and T029 run again; merges of T022, then T023, T024, T036. T036's double in Dn: the 56 FILLG slices are in the list now.
 
 ## Result
 
@@ -73,12 +74,17 @@ From T017:
 | `DEFS="+define+X080=1" tb/run_tests.sh 't_conf_*'` | ALL PASSED |
 | The six in lock step, both values, `+wait=0`, `+wait=rand`, `+cap=3` | 24 of 24 LOCK PASS |
 | The six on the model, both values | 12 passed |
-| `DEFS="+define+X080=1 +define+FINT_HW=0" tb/run_cputest.py <data040> --full --sample 300:24` | @1 |
+| `DEFS="+define+X080=1 +define+FINT_HW=0" tb/run_cputest.py <data040> --full --sample 300:24` | 6,792 slices, 1,546,445 rounds: 6,695 pass, 97 fail, exactly the 23 + 74 listed; 0 other failures. **In parts, on three trees, see below** |
 | `X080=0`: MOVEC2, ILLEGAL, MVSR2.W, all groups (33 slices) | 31 pass, 2 as listed: **Basic MOVEC2/0001 is back at 16 mismatches, Default at 4** |
-| `ref/test_x080`; `tb/lint.sh` | PASS, 1,532 tests; LINT PASS |
+| `ref/test_x080`; `tb/lint.sh` | PASS, 1,534 tests; LINT PASS |
+| FILLG of T018's FPU corpus on the core, `X080=1 FINT_HW=0` (773 slices) | 717 pass, 56 as listed (C15), 0 other |
 
-**The corpus run.** Every round of the core has exactly the mismatches of the model with the same option. @2
-Failing slices: the 21 of `corpus_exceptions.txt` that this corpus has (it has no BasicFPU) and the 74 of `tb/x080_slices.txt`:
+All but the third line from the end (`X080=0` corpus, on the first tree) and the six on the model ran on e4e7e0f too.
+
+**The corpus run.** Every round of the core has exactly the mismatches of the model with the same option. It ran in parts, not in one command, on three
+trees, because main moved on (all have T021, T029 and T032): f06ace7 1,264 slices, 425,089 rounds; 3e2b1e5, with T022, 1,688 and 952,067; e4e7e0f, with T022, T023, T024 and T036, 3,840 and 169,289 (3,733 for the first time, 107 as a sample, 43 of them
+listed slices).  **The large slices have not run with T023, T024 and T036 in the core.**
+Failing slices: the 23 of `corpus_exceptions.txt` that this corpus has (it has no BasicFPU) and the 74 of `tb/x080_slices.txt`:
 
 | Row | Slices | Rounds that differ |
 |---|---|---|
@@ -96,12 +102,11 @@ FMOVE of a control register with reserved bits set. The model took a memory indi
 **Red first and planted faults.** The programs were green on the core at once, so the faults show what they see: 22 of 22 found, each in a copy (12 with `X080=1`: a rule missing or too wide; 10 with `X080=0`: a rule that leaks into
 the 68040), every program at least twice. The runner: DBcc.L counting 16 bits (5,525 mismatches in the slice as before, 76 rounds wrong: a count alone does not see it), MOVEH treated as MOVES, ORI to SR too wide: 3 of 3 found.
 
-**FPU corpus** (T018's, FBASIC, FILLG, FINT, FPACK), the model alone with `X080=1`: 56 of 953 slices of FILLG differ, with a double in Dn as source (1,112 different instructions) and FMOVE.D FPn,Dn (40). They are the 68080's (section 3.3), but no row named them:
-**C15 does now; Paul may want to look at it.** The core does not have them before T036.
+**FPU corpus.** 56 slices of FILLG differ since T036: a double in Dn as source, and FMOVE.D FPn,Dn. They are the 68080's (section 3.3), but no row named them: **C15 does now; Paul may want to look at it.** They are in `tb/x080_slices.txt`.
 
 **For later tasks**
-- T036: with a double in Dn, 56 slices of FILLG join `tb/x080_slices.txt` (C15); `conflict_row` knows them. FMOVERZ and FDBcc.L may bring more.
+- T019: the 39 `buserr_insn` slices that fail with `X080=1` are in the list: AE Bcc.B and DBcc.W C7, MOVES C15, MOVE16 C21. It is the place for the whole corpus on one tree.
 - Everybody: `tb/run_cputest.py` with `X080=1` needs no manual comparison any more. The model alone gives a new list in a quarter of an hour (command in `x080_slices.txt`); `--shard K/N`, `--skip-log`.
 - The whole run took about 900 processor minutes here, not two hours with 6 cores: the groups AE, Basic and Default are 95% of the rounds.
 
-**Not checked:** two pipes; the corpus unsampled; the FPU corpus on the core with `X080=1`; bus errors in the new instructions (T023).
+**Not checked:** the whole corpus on one tree (above); `X080=0` beyond the 33 slices here (T023 ran 234); two pipes; the corpus unsampled; FBASIC, FINT and FPACK with this runner (T036 ran them); the lists with `FINT_HW=1`.
