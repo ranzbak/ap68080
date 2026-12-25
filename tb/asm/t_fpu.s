@@ -49,6 +49,12 @@ chkl	macro
 ok\@:
 	endm
 
+; where the core has it in hardware (bench word $F2E8: bit 4 FINT and FINTRZ, bit 3 the double in Dn of the 68080), it does not trap
+ifhw	macro	; \1=bit \2=label behind the case
+	btst	#\1,($F2EB).l
+	bne	\2
+	endm
+
 chkcnt	macro
 	move.w	(\1).l,d6
 	and.l	#$FFFF,d6
@@ -369,11 +375,15 @@ fs_idle_pd_ok:
 
 	; cputest FABS.D/0001: Dn cannot provide a double source.  This is
 	; another malformed FPU command and must also use the format-$0 F-line.
+	addq.w	#1,(cnt_fpline).l
+	ifhw	3,fabsd_e
+	subq.w	#1,(cnt_fpline).l
 	fmove.l	#88,fp1
 	dc.w	$F200,$5498	; invalid fabs.d d0,fp1 encoding
 	chkcnt	cnt_fpline,2,78
 	fmove.l	fp1,d0
 	chkl	d0,88,79
+fabsd_e:
 
 	; An invalid FMOVE-out DESTINATION is an F-line with no FPIAR side
 	; effect: opclass 011 records FPIAR only once the store's EA has been
@@ -393,18 +403,20 @@ fs_idle_pd_ok:
 	; Dn or An source.  FABS with the same EA stays a format-$0 F-line
 	; (tests 76-79 above) because FABS is hardware.
 	move.l	#$202C,(exp_fmt).l
-	dc.w	$F201,$4881	; fint.x a1,fp1 -- An source, FPSP opmode
+	dc.w	$F201,$4890	; fetox.x d1,fp1 -- Dn source, FPSP opmode
 	chkcnt	cnt_fpunimp,1,326
 	subq.w	#1,(cnt_fpunimp).l
 
 	; A store whose destination cannot hold the format is an F-line with
 	; no FPIAR side effect, exactly like the An/PC-relative destinations.
+	ifhw	3,moved_e
 	fmove.l	#-1,fpiar
 	dc.w	$F200,$7400	; fmove.d fp0,d0 -- Dn cannot take a double
 	chkcnt	cnt_fpline,3,327
 	fmove.l	fpiar,d0
 	chkl	d0,-1,328
 	subq.w	#1,(cnt_fpline).l
+moved_e:
 
 	; A packed STORE through (An)+ is post-instruction too: the address
 	; register update stands across the datatype fault.  It also MUST
@@ -460,6 +472,7 @@ packed_dynamic:
 
 	; An emulated opcode with the same packed source uses the short
 	; unimplemented frame, retaining E1 and the identical split payload.
+	ifhw	4,fintp_e
 	move.w	#1,(save_unimp).l
 	move.l	#$202C,(exp_fmt).l
 	fint.p	($3340).l,fp2
@@ -473,6 +486,7 @@ packed_dynamic:
 	chkl	d0,$01234567,665
 	subq.w	#1,(cnt_fpunimp).l
 	clr.w	(save_unimp).l
+fintp_e:
 
 	fmove.l	#7,fp0		; FPU in use again
 	move.l	#$202C,(exp_fmt).l
@@ -538,6 +552,9 @@ unimp_pd_ok:
 	; Memory-source software operations must capture the converted source,
 	; not merely the raw 32-bit input window.  FINT.L #5,fp2 is opclass 2,
 	; format long, destination FP2, opmode $01.
+	addq.w	#1,(cnt_fpunimp).l
+	ifhw	4,fintl_e
+	subq.w	#1,(cnt_fpunimp).l
 	dc.w	$F23C,$4101
 	dc.l	5
 	chkcnt	cnt_fpunimp,2,278
@@ -551,6 +568,7 @@ unimp_pd_ok:
 	chkl	d0,$40010000,282	; ETEMP = extended +5.0
 	move.l	(unimp_frame+$2C).l,d0
 	chkl	d0,$A0000000,283
+fintl_e:
 	fmovecr	#0,fp1		; constant ROM: also not hardware
 	chkcnt	cnt_fpunimp,3,44
 
@@ -560,6 +578,7 @@ unimp_pd_ok:
 ; FSAVEs an unimplemented instruction, so nothing else in this suite
 ; can see these fields changing.  XOR the whole 48-byte payload into
 ; one longword: any field drift moves it.
+	ifhw	4,fsig_e
 	fmove.l	#7,fp1
 	move.l	#$202C,(exp_fmt).l
 	move.w	#1,(save_unimp).l
@@ -577,6 +596,7 @@ fsig_lp:
 	and.l	#$FFFF,d0
 	chkl	d0,$0000F6CE,199	; FINTRZ unimp-frame signature
 	sub.w	#1,(cnt_fpunimp).l
+fsig_e:
 
 ;------------------------------------------- unimplemented-frame fields
 ; The FPSP DISPATCHES on these fields, and cputest never FSAVEs an
@@ -609,7 +629,9 @@ FRAMECHK	macro	; \1=extword \2=cmdreg3b \3=base test number
 
 	; FINTRZ.X FP1,FP2 -- AIBB's BeachBall converts with exactly this
 	; before FMOVE.L FPn,Dn, and it is what the hardware trace showed.
+	ifhw	4,fchk_e
 	FRAMECHK	$0503,$0103,200
+fchk_e:
 	; FTWOTOX.X FP0,FP0 -- opmode bit 4 exercises the >>1 half
 	FRAMECHK	$0011,$0009,204
 	; FETOX.X FP0,FP0
@@ -625,7 +647,7 @@ FRAMECHK	macro	; \1=extword \2=cmdreg3b \3=base test number
 	fmove.l	#7,fp0
 	move.l	#$202C,(exp_fmt).l
 	move.w	#1,(save_unimp).l
-	dc.w	$F200,$0503	; fintrz.x fp1,fp2: leaves a frame
+	dc.w	$F200,$0510	; fetox.x fp1,fp2: leaves a frame
 	frestore (unimp_frame).l	; hand it back
 	fsave	(frame_b).l		; and take it again
 	lea	(unimp_frame).l,a0
@@ -738,7 +760,7 @@ frt_ok:
 	move.w	#$A000,-(sp)	; S set, T1 set: enter the site single-stepping
 	rte
 t1site:
-	dc.w	$F200,$0503	; fintrz.x fp1,fp2: vector 11 with T1 pending
+	dc.w	$F200,$0510	; fetox.x fp1,fp2: vector 11 with T1 pending
 t1next:
 	nop			; the $202C frame resumes here, T1 restored
 t1after:
@@ -763,7 +785,7 @@ t1after:
 	move.w	#$A000,-(sp)
 	rte
 t2site:
-	dc.w	$F200,$0503	; fintrz.x fp1,fp2
+	dc.w	$F200,$0510	; fetox.x fp1,fp2
 	nop
 t2after:
 	clr.w	(restore_unimp).l
@@ -1248,13 +1270,21 @@ den_xadd_cont:
 ; register is never an FP operand.  The 68040 reports both as unimplemented
 ; FP INSTRUCTIONS (vector 11), not as integer illegal instructions.
 	move.l	#0,(cnt_fpline).l
+	addq.w	#1,(cnt_fpline).l
+	ifhw	3,moved2_e
+	subq.w	#1,(cnt_fpline).l
 	dc.w	$F200,$5400		; fmove.d d0,fp2: too wide for a data register
+moved2_e:
 	chkcnt	cnt_fpline,1,105
 	dc.w	$F209,$4800		; fmove.s a1,fp1: address register source
 	chkcnt	cnt_fpline,2,106
 	dc.w	$F209,$7480		; fmove.d fp1,a1: address register destination
 	chkcnt	cnt_fpline,3,107
+	addq.w	#1,(cnt_fpline).l
+	ifhw	3,moved3_e
+	subq.w	#1,(cnt_fpline).l
 	dc.w	$F200,$7400		; fmove.d fp2,d0: too wide for a data register
+moved3_e:
 	chkcnt	cnt_fpline,4,108
 
 ;----------------------------- NaN operands keep their sign through FABS/FNEG
