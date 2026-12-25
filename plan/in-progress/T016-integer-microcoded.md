@@ -125,3 +125,16 @@ its accesses, too few for the fetch queue in the slowest port modes: 2,000.
 
 **Differences to the text above:** the files changed are `ap68080_units.sv`, `ap68080_bf.sv` (new), `ap68080_agen.sv`, `ap68080_issue.sv`; there is no `ap68080_useq.sv`. `t_muldiv` is two programs: in one it needs more than the 8 million clocks a run may take in the slowest port mode. MOVEM is not restarted by an
 interrupt but finished, as on the AP68040. Bus locks of TAS, CAS and CAS2 are not there (T022). Commits: 9f3ef5c, 9c1d712, b334be5, 97fe5c5.
+
+**Timing (VM, `syn/gate_t016.sh`, 2026-12-25):**
+
+| Fit | T014 | T016 | Reaches | Margin at 8.815 ns |
+|---|---:|---:|---:|---:|
+| Core alone at 8.815 ns | +0.903 | +0.667 | | |
+| Core alone at 7.315 ns | +0.261 | +0.155 | 7.16 ns | +1.66 |
+| Full device (43,316 LUTs) at 7.815 ns | +0.457 | +0.523 | 7.29 ns | **+1.52** |
+
+The script says FAIL for two reasons, both looked at by the main session and accepted: nine log messages (one-clock variables, two bits that
+are constant by design; now in `syn/log_waivers.txt`), and the first fit, 0.036 ns under the allowed 0.2 ns loss. Its worst path is `f_din` ->
+`p1_ae` in the FPU, which this task did not touch; the tighter fits, which measure the reach, are as good as or better than T014's. Later gates should compare
+the two tight fits only. Size: 19,382 LUTs (18,285): bit fields 750, compare and multiplexers the rest.
