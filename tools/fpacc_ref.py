@@ -3,9 +3,10 @@
 """T027: the FPU functions a 68040 leaves to software, run through the FPSP of 68040.library in the reference model,
 against exact values from mpmath.
 
-  tools/fpacc_ref.py run --bits 64|53 [--n 400] [--only fsin,...] [--limit 1.0] [--patch] [--sim simulator] [--save file]
+  tools/fpacc_ref.py run --bits 64|53 [--n 400] [--only fsin,...] [--limit 1.0] [--fix] [--sim simulator] [--save file]
   tools/fpacc_ref.py plant         one bit of the library in the model's memory, one result by one unit: both must be found
   tools/fpacc_ref.py startup       what the library's start-up code does (also with a readable PCR)
+  tools/fpacc_ref.py tool          sw/fixfpsp/FixFPSP in all the cases in which it must change nothing
 
 The library is read from $LIB68040 (default ~/.cache/ap080-lib68040/68040.library-46.3); nothing of it is written outside
 build/.  Without it the answer is SKIPPED (exit code 77).  Errors are in units of the last place of a double at the exact
@@ -18,16 +19,17 @@ from mpmath import mp, mpf
 
 LIB = os.environ.get('LIB68040', os.path.expanduser('~/.cache/ap080-lib68040/68040.library-46.3'))
 DIR = 'build/fpacc/'
-BASE, RECS, CHUNK = 0x20000, 0x40000, 2000       # (ref_main stops after 20 million instructions; FMOD can take 8,000)
+TOOL = 'sw/fixfpsp/FixFPSP'
+BASE, TOOLBASE, RECS, CHUNK = 0x20000, 0x2C000, 0x40000, 2000       # (ref_main stops after 20 million instructions; FMOD can take 8,000)
 SIN_A1 = 0x2782D                 # bits 23 to 16 of the sine's coefficient -1/6 in 46.3
 INF, NAN = math.inf, math.nan
 mp.prec = 300
 
 
 # ------------------------------------------------------------------------------------------------- library, image, log
-def library():
-    """The hunks behind each other at BASE, relocated."""
-    d = open(LIB, 'rb').read()
+def library(name=None, at=BASE):
+    """The hunks of the library, or of another file, behind each other from `at`, relocated."""
+    d = open(name or LIB, 'rb').read()
     p = 0
 
     def long():
@@ -38,20 +40,22 @@ def library():
     n = long()
     long(), long()
     size = [4 * (long() & 0x3FFFFFFF) for _ in range(n)]
-    base = [BASE + sum(size[:i]) for i in range(n)]
+    base = [at + sum(size[:i]) for i in range(n)]
     img = bytearray(sum(size))
     h = 0
     while h < n:
         t = long() & 0x3FFFFFFF
         if t in (0x3E9, 0x3EA):
             c = 4 * long()
-            img[base[h] - BASE:base[h] - BASE + c] = d[p:p + c]
+            img[base[h] - at:base[h] - at + c] = d[p:p + c]
             p += c
+        elif t == 0x3EB:
+            long()
         elif t == 0x3EC:
             while c := long():
                 to = base[long()]
                 for _ in range(c):
-                    o = base[h] - BASE + long()
+                    o = base[h] - at + long()
                     struct.pack_into('>I', img, o, (struct.unpack_from('>I', img, o)[0] + to) & 0xFFFFFFFF)
         elif t == 0x3F2:
             h += 1
@@ -60,42 +64,13 @@ def library():
     return img
 
 
-def only_46_3():
-    """patch() and plant() know places in this version only"""
-    if hashlib.sha256(open(LIB, 'rb').read()).hexdigest() != '3759ffe74aad73bdaa08349a34f6118820e0820ac7d7f3d6069d5493306dbb28':
-        raise SystemExit('%s is not the 68040.library 46.3 of T027' % LIB)
-
-
-def ext53(x):
-    """x to 53 bits in the 68040's extended format, and what is left of it"""
-    m, e = mpmath.frexp(abs(x))
-    n = int(mpmath.nint(m * 2 ** 53))
-    return struct.pack('>HHQ', (x < 0) << 15 | (e + 16382), 0, n << 11), x - mpmath.sign(x) * mpmath.ldexp(n, e - 53)
-
-
-def patch(lib):
-    """An experiment: constants of the FPSP in 46.3 that count on 64 bits, replaced by such for 53 (T027, Result)."""
-    only_46_3()
-
-    def put(a, new):
-        lib[a - BASE:a - BASE + len(new)] = new
-    h = bytes.fromhex
-    for a in (0x22078, 0x220FC):                 # packed output: what is added for the cut quotient, one unit of it
-        put(a + 2, h('00000800'))
-        put(a + 10, h('fffff800'))
-    for a in (0x27B04, 0x285F4):                 # reduction above 15 pi: quotients of 21 bits, so that their products are exact
-        put(a + 2, h('00000014'))
-        put(a + 10, h('00000013'))
-    for a in (0x27B52, 0x28642):                 # and 2^52 in place of 2^63 rounds them to an integer
-        put(a + 2, h('59800000'))
-    with mp.workprec(300):
-        for n in range(-32, 33):                 # the table below 15 pi: N pi/2 = 53 bits + single
-            if n:
-                x, rest = ext53(n * mpmath.pi / 2)
-                a = 0x28214 + 16 * n - BASE
-                lib[a:a + 16] = x + struct.pack('>f', float(rest))
-        put(0x288E4, h('3f73441350900000'))       # FTENTOX: log10(2)/64 in 33 bits, times N of 20
-        lib[0x288EC - BASE:0x288F8 - BASE] = ext53(mpmath.log10(2) / 64 - mpf(undbl(0x3f734413, 0x50900000)))[0]
+def init_code(lib):
+    """The init function in the library's Resident (RTF_AUTOINIT)"""
+    for p in range(0, len(lib), 2):
+        if lib[p:p + 2] == b'\x4a\xfc' and struct.unpack_from('>I', lib, p + 2)[0] == BASE + p:
+            table, = struct.unpack_from('>I', lib, p + 22)
+            return struct.unpack_from('>I', lib, table - BASE + 12)[0]
+    raise SystemExit('no Resident in the library')
 
 
 def dbl(x):
@@ -116,14 +91,13 @@ class Call:
         return struct.pack('>HH12s8sI', s.code, s.k & 0xFF, a, dbl(s.b), s.fpcr)
 
 
-def model(calls, bits, poke=None, pcr=False, patched=False, sim=None):
-    """Fills in x, r, fpsr, traps, steps of every call; returns the long words of the start-up."""
+def model(calls, bits, poke=None, pcr=False, fix=0, check=0, nolib=False, sim=None):
+    """Fills in x, r, fpsr, traps, steps of every call; returns the long words of the start-up.
+    fix: run FixFPSP so often before the calls; what it said, its return code and whether the library changed: `said`."""
     head = None
     prog = open(DIR + 'fpacc.bin', 'rb').read()
-    global used
+    global used, said
     used = lib = library()
-    if patched:
-        patch(lib)
     if poke:
         lib[poke[0] - BASE] ^= poke[1]
     procs = []
@@ -132,7 +106,11 @@ def model(calls, bits, poke=None, pcr=False, patched=False, sim=None):
         m = bytearray(RECS + 28 * CHUNK)
         m[:len(prog)] = prog
         m[BASE:BASE + len(lib)] = lib
-        struct.pack_into('>II', m, 0x400, len(c), pcr)
+        entry = 0 if nolib else init_code(lib)
+        if fix:
+            t = library(TOOL, TOOLBASE)
+            m[TOOLBASE:TOOLBASE + len(t)] = t
+        struct.pack_into('>6I', m, 0x400, len(c), pcr, entry, TOOLBASE, fix, check)
         m[RECS:RECS + 28 * len(c)] = b''.join(x.rec() for x in c)
         name = '%simg%d_%d_%d.hex' % (DIR, os.getpid(), bits, i)
         with open(name, 'w') as f:
@@ -143,10 +121,21 @@ def model(calls, bits, poke=None, pcr=False, patched=False, sim=None):
             arg = [sim, '+prog=' + name, '+timeout=2000000000', '+wait=0']
         out = subprocess.run(arg, capture_output=True, text=True).stdout.split('\n')
         os.remove(name)
+        if out[-2].startswith('FAIL'):
+            raise SystemExit('the model stopped: %s after %s' % (out[-2], out[:12]))
         v = [int(l[6:], 16) for l in out if l.startswith('  log ')]
+        told = []
+        while v and v[0] != 0xC0DE0027:           # FixFPSP: its text between the sums of the library before and behind
+            n = next((i for i in range(2, len(v)) if v[i] >> 24 != 0x7E), len(v))
+            told.append((bytes(x & 0xFF for x in v[2:n]).decode('latin1'), v[n], v[1] != v[n + 1]) if n + 1 < len(v) else ('no end', 99, True))
+            v = v[n + 2:]
+        if i == 0:
+            said = told
+        if not v:
+            raise SystemExit('the model stopped: %s, FixFPSP said %s' % (out[-2:], told))
         if head is None:
             head = v[:12]
-        if (head[1] == 0 and not pcr) or not any(l.startswith('PASS') for l in out) or len(v) != 12 + 8 * len(c):
+        if (head[1] == 0 and not pcr and not nolib) or not any(l.startswith('PASS') for l in out) or len(v) != 12 + 8 * len(c):
             raise SystemExit('the model stopped: %s, start-up %s, %d of %d calls' % (out[-2], [hex(x) for x in head], (len(v) - 12) // 8, len(c)))
         for j, x in enumerate(c):
             w = v[12 + 8 * j:20 + 8 * j]
@@ -184,7 +173,7 @@ def own_pi(name, x):
         k = int(mpmath.nint(mpf(x) / PI2_LIB))
         r = mpf(x) - k * PI2_LIB
         if abs(x) < 15 * math.pi and k:
-            se, _, m, y2 = struct.unpack_from('>HHQf', used, 0x28214 + 16 * k - BASE)
+            se, _, m, y2 = struct.unpack_from('>HHQf', used, used.find(bytes.fromhex('c0040000c90fdaa22168c235')) + 16 * (k + 32))
             r = mpf(x) - mpf(m) * mpf(2) ** ((se & 0x7FFF) - 16446) * (-1) ** (se >> 15) - mpf(y2)
         k &= 3
         if name == 'ftan':
@@ -438,7 +427,9 @@ def plant():
     def bad(limit=1.0):
         res = [judge(c) for c in calls]
         return sum(w is not None for _, w in res), sum(e is not None and e > limit for e, _ in res)
-    only_46_3()
+    if hashlib.sha256(open(LIB, 'rb').read()).hexdigest() != '3759ffe74aad73bdaa08349a34f6118820e0820ac7d7f3d6069d5493306dbb28':
+        print('PLANT SKIPPED: the place of the planted bit is known for 46.3 only')
+        return 0
     calls = [c for c in corpus(200, ['fsin'], 1) if c.group in ('small', 'medium')]
     model(calls, 64)
     ok = [bad() == (0, 0)]
@@ -455,9 +446,32 @@ def plant():
     return 0 if all(ok) else 1
 
 
+def tool():
+    """FixFPSP: the cases in which it must not change anything, and the one in which it must"""
+    lib = library()
+    code = next(i for i in range(0, len(lib), 2) if lib[i:i + 8] == b'\xf2\x10\x48\x23\xf2\x3a\x48\xa3')
+    red = next(i for i in range(0, len(lib), 2) if lib[i:i + 6] == b'\x00\x82\x5f\x00\x00\x00')
+    cases = [('53 bits', dict(bits=53, fix=1), [(0, True, 'repaired. After: FSIN(100) = -0.50636564110975')]),
+             ('twice', dict(bits=53, fix=2), [(0, True, 'repaired'), (0, False, 'already')]),
+             ('CHECK', dict(bits=53, fix=1, check=1), [(5, False, 'WRONG')]),
+             ('64 bits', dict(bits=64, fix=1), [(0, False, 'Nothing to do')]),
+             ('no library', dict(bits=53, fix=1, nolib=True), [(10, False, 'No FPSP')])]
+    for name, at in (('table of pi/2', lib.find(bytes.fromhex('c0040000c90fdaa22168c235')) + 700),
+                     ('table of logarithms', lib.find(bytes.fromhex('3ffe0000fe03f80fe03f80fe')) + 2047), ('code', code + 13), ('2^63', red + 2)):
+        cases.append(('one bit in the ' + name, dict(bits=53, fix=1, poke=(BASE + at, 1)), [(10, False, 'not one that')]))
+    bad = 0
+    for name, arg, want in cases:
+        model([], **arg)
+        ok = len(said) == len(want) and all(rc == w[0] and ch == w[1] and w[2] in text for (text, rc, ch), w in zip(said, want))
+        bad += not ok
+        print('%-32s %s  %s' % (name, 'ok  ' if ok else 'FAIL', ' // '.join('%s(%d)' % (t.replace('\n', ' '), rc) for t, rc, _ in said)))
+    print('TOOL ' + ('FAIL' if bad else 'PASS'))
+    return bool(bad)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', choices=('run', 'plant', 'startup'))
+    ap.add_argument('what', choices=('run', 'plant', 'startup', 'tool'))
     ap.add_argument('--bits', type=int, default=64)
     ap.add_argument('--n', type=int, default=400)
     ap.add_argument('--seed', type=int, default=1)
@@ -465,7 +479,7 @@ def main():
     ap.add_argument('--limit', type=float)
     ap.add_argument('--save')
     ap.add_argument('--sim', help='run on the core: the simulator that tb/build_sim.sh made (clocks in place of instructions)')
-    ap.add_argument('--patch', action='store_true', help='with other constants in the FPSP: see patch()')
+    ap.add_argument('--fix', action='store_true', help='run sw/fixfpsp/FixFPSP first')
     a = ap.parse_args()
     if not os.path.exists(LIB):
         print('SKIPPED: no 68040.library at %s; nothing was tested' % LIB)
@@ -476,11 +490,15 @@ def main():
             print('PCR %s: result %08x, alert %08x, TC %x, ITT0 %08x, ITT1 %08x, DTT0 %08x, DTT1 %08x, CACR %08x, VBR %x, %d of 9 vectors in the library, AttnFlags %04x'
                   % (('readable' if pcr else 'an illegal instruction',) + tuple(h[1:11]) + (h[11] >> 16,)))
         return 0
+    if a.what == 'tool':
+        return tool()
     if a.what == 'plant':
         return plant()
     limit = a.limit or (1.0 if a.bits == 64 else 8.0)
     calls = corpus(a.n, [x for x in a.only.split(',') if x], a.seed)
-    model(calls, a.bits, patched=a.patch, sim=a.sim)
+    model(calls, a.bits, fix=a.fix, sim=a.sim)
+    for text, rc, changed in said:
+        print('FixFPSP: %sreturn code %d, the library in memory %s' % (text, rc, 'changed' if changed else 'as it was'))
     return 1 if report(calls, a.bits, limit, a.save) else 0
 
 
