@@ -121,7 +121,8 @@ The pipeline is new, so directed tests are not enough.
 
 `ref/ap68080_ref.h` is the interface: `Bus` is the memory, `step()` executes one instruction with the exception it causes
 (or one pending trace, or one interrupt) and returns PC, operation word, vector, stores and FP register writes.
-`inject_irq(level)` and `inject_berr(address, write)` count for the next step only. A store marked `undefined` has a value
+`inject_irq(level)` and `inject_berr(address)` count for the next step only. A store's bus error is raised at the next boundary, as in the core; in lock
+step `set_access_error(frame)` gives the core's time and frame instead. A store marked `undefined` has a value
 the manual does not define; `optional`: the 68040 may leave it out (CAS). A step that ends in a double bus fault has
 vector 2 and `halted`. `Config::x080` switches the 68080 part on; `w` has its registers, `q(n)` numbers them as AMMX does.
 
