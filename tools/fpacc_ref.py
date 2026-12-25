@@ -392,9 +392,8 @@ def report(calls, bits, limit, save=None):
     for (fn, group), v in rows.items():
         v.sort(key=lambda t: t[0])
         e, w = v[-1]
-        lim = limit if group != 'huge' else INF
         own = max(pis.get((fn, group), [INF]))
-        out = e > lim and own > lim                            # (above by the FPSP's short pi only: a 68040 is no better)
+        out = e > limit and own > limit                            # (above by the FPSP's short pi only: a 68040 is no better)
         fail += out
         a = '%r' % w.a if isinstance(w.a, float) else w.a.hex()
         if w.code < 0x3000 and fn in DYAD:
