@@ -119,6 +119,7 @@ From T013:
 | `t_cache2`, `t_halt` | FAIL, 2 and 98: bus errors (T023, `tb/sets/int_wait.txt`) |
 | cputest corpus, `--sample 300:24`, slices 0001: Basic, `X080=0` | 180 of 181 pass; MOVEC2 fails as listed (16 mismatches) |
 | ... MOVEC2, Default; both with `X080=1` | 4 mismatches; 731 and 292: the numbers of T020 |
+| main with T032 merged in: `mem`, `sup`, `int_all`, `fpu`, `ammx`; `t_smc_near`, `t_x080_rnd` in lock step, 6 seeds; backend, useq | ALL PASSED; LOCK PASS; PASS. The corpus, the planted faults, `tb_fetch` and `+cb` ran before that merge only |
 
 **Planted faults** (`tmp` scripts, each in a copy): 21. The one of the acceptance, a store never compared with what is fetched: `t_smc_near` FAILs at test 2. 20 found, by `t_smc_near`, `t_reset`, `t_xinv` or
 `tb_fetch`; one of them (a store in the clock behind a fill's last) by 8 or more of 75 random runs only. Not found: the state machine does not wait until the invalidation is done (`!xi_busy`). The invalidation goes when fetch has no use for the tag port, and fetch has filled its queue
