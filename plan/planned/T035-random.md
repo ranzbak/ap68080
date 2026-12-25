@@ -51,6 +51,71 @@ A failing seed is kept as `tb/asm/rand_<seed>.s` and becomes a directed test wit
 
 (dated lines, only added to)
 
+- 2026-12-25: generator, runner, final memory compare; the first seeds found defects on all three sides (list in Result).
+- 2026-12-25: coverage tap and `tb/cov_check.py`; two mutant series; two changes of rtl/ (BSUN, a protected second half).
+- 2026-12-25: `main` merged (T019, T051, the store buffer index). First long run on the VM (1466 seeds of the generator at 34cc4d5): 9 real
+  failures. One defect of the core (a double fault that was none), one of the model (a dropped dirty line written back at a reset), two holes of
+  the generator (pointers that became small numbers), and four programs that only needed more than 3 million clocks. Second start (819 seeds):
+  two more, both the model's or the comparison's (FMOVEM.X in an access error). Third (2276 seeds): one more, the model's (FPSR).
+- 2026-12-25: the interrupts' own random numbers from T050; run_rand.sh no longer builds a simulator when another one is given. Last start on the VM.
+
 ## Result
 
-(test command, result, commit hash)
+Commits d81f2e8, 34cc4d5, 86bedc6, 1b9c1fa, 6cabb54, 649be03, 243a0c7 (T050's random numbers for the interrupts, cherry-picked) and the one behind it, on branch t035.
+All results of random programs are from after 243a0c7, on the core with the three changes below.
+
+| Command | Result |
+|---|---|
+| `COV=1 tb/run_rand.sh 1 200` (this PC, JOBS=2, 3.5 minutes) | 200 seeds in step, 0 failed, 819,416 instructions, 35,276,045 clocks, RAND PASS |
+| `tb/cov_check.py` | 552 of 552 points hit |
+| VM: `tb/run_rand.sh 1 10000` | @R1@ |
+| VM: `GEN="--caches 0" tb/run_rand.sh 20001 1500` | @R2@ |
+| VM: `GEN="--caches 1" tb/run_rand.sh 20001 1500` (the same programs, caches on) | @R3@ |
+| `tb/run_tests.sh` | ALL PASSED (t_fpmove_clk WAITS for T068, as on main) |
+| `DEFS="+define+X080=0 +define+FINT_HW=0" tb/run_tests.sh` t_fbsun, t_wpframe, t_berr_two, t_berr, t_cache2, t_fp* | ALL PASSED |
+| `ref/run_ref.sh all`; `make -C ref test` | 161 passed, 8 stop at a known difference, 0 failed; 1534 tests, 0 failed |
+| `tb/run_lock.sh` t_fpexc t_fpiar_cc t_fpu t_fpu_dep t_ttmode t_berr t_x080_rnd t_fbsun t_wpframe t_berr_two t_cache2 t_smc_near t_xinv, `+wait=rand` | LOCK PASS each |
+| `tb/lint.sh`; `tb/run_unit.sh useq`, `backend` | LINT PASS; PASS |
+
+`FUSE=0/1`: not run, the core has no fusing yet. `PIPES=2`: `DEFS="+define+PIPES=2" tb/run_rand.sh ...` once T060 exists; the comparison of the wide and
+FP writes in `tb/lock_tap.sv` and the unit points of `tb/cov_tap.sv` are under `PIPES == 1` and need the second pipe's names.
+
+**Defects of the core** (rtl/ changed, the corpus run of T019 started without it):
+
+1. `rtl/ap68040_fpif.sv`: FScc and FDBcc that take BSUN (vector 48) had written their destination, the counter or memory. The exception is a
+   pre-instruction one. `t_fbsun`.
+2. `rtl/ap68080_dcache.sv`: a read-modify-write or a store over a line end whose second half DTT protects read or filled that half all the same; without memory there
+   the bus error hid the protection. `t_wpframe` 10, 11.
+3. `rtl/ap68080_commit.sv`: a store over a line end with no memory on either side gives two bus errors. If the first came in the very clock between the last
+   check for pending stores and the choice of the exception (an interrupt, a changed instruction cache), the second counted as an error in the processing of the first:
+   the core halted. `t_berr_two`; random seeds 588, 814, 922.
+
+**Defects of the model** (ref/): a pending FP exception comes before the illegal and line F vectors; SSW.TM of MOVES with FC 0, 3, 4, 7; the frame of a MOVE16 store; protection
+before the read of an operand that is written too, and before the FPU store's own exceptions; a dirty line that MOVE16 or CINV had dropped was written back at a RESET (`t_cache2` 30);
+the fault address of FMOVEM.X to -(An); FPSR behind an unimplemented instruction with an impossible operand (`t_fbsun` 9: no manual says it; the model
+now does what the core does, which passes the corpus). **Of the comparison:** forwarding from stores that failed; undefined frame bytes; FMOVEM.X that loads a register and then ends in an access
+error (the core keeps the register, RTE loads it again: doc/ISA.md 4.1).
+
+**Planted faults** (copies, 20 seeds each, `X=11`):
+
+| Fault | Seeds that fail |
+|---|---|
+| address update not forwarded to an operand (exec) | 20 |
+| store over a line end: second half with the first's rotation (dcache) | 20 |
+| ADDX, SUBX: Z not sticky (alu) | 15 |
+| predicted return address not checked (exec) | 11 |
+| FPU: round to minus infinity without the sticky bit | 9 |
+| AMMX: saturation of subtraction | 9 |
+| WB1S without its size (exception frame) | 4 |
+| late result not forwarded to the index (agen) | 3 |
+| trace frame with the next PC as its address; no trace behind TRAP #n (commit) | 20 each |
+| defect 1 put back | 2 (0 before the generator made BSUN more often) |
+| a store over a line end into code of the second line only (dcache) | **0**: `t_smc_near` 1011 finds it. In a random program the line in front of code is always code too |
+| trace frame's address from `x_ipc` instead of `tr_pc` | 0, believed equal: in one pipe both are the same instruction. T060 must look at it again |
+
+**Coverage.** Not in the list of points because nothing can reach them: two rows of `tools/isa.py` that are always illegal, vectors 24 and 57 to 63 (nothing raises them), a fused pair, the second pipe. One point
+(a push whose write fails) needs the bench's help and comes from `t_berr`, which `COV=1` runs with the seeds. The seeds that failed are not kept as `tb/asm/rand_<seed>.s`: each became
+a directed test with numbers (named above); the generator has changed since, so a seed number alone means nothing.
+
+**Not checked:** time (a program that is only slow passes), the corpus with the three changes of rtl/, timing. Longer paths: fpif's condition to `dkill` and `st_kill`; `np` (a flop and one LUT) into
+`miss3`, `ev3`, `fl3`, `c3` of the data cache; `st_busy` into `x_add`, `x_un` and `sx` of commit. `syn/gate_t019.sh` measures them unchanged.
