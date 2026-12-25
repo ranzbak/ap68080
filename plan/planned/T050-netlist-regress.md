@@ -62,4 +62,22 @@ If the netlist simulation is too slow for the whole set, run the directed set on
 
 ## Result
 
-(test command, result, commit hash)
+The netlist is that of the core of ed4bd6a (image b6) and of this branch: bit-identical. No difference to the RTL was found, in no clock of no run.
+
+| Run on the VM | Result |
+|---|---|
+| directed set, 158 programs, `+wait=rand +noburst +slowack=6` (two parts) | 157 PASS; `t_fpmove_clk` WAITS (T068), as on the RTL |
+| the same, `+wait=0` | 157 PASS, 1 WAITS; 80.9 M clocks |
+| the same, `+wait=1 +snoop=40` | 157 PASS, 1 WAITS; 92.4 M clocks |
+| the same, `+wait=rand` | 157 PASS, 1 WAITS; 93.1 M clocks |
+| random programs 1 to 200 in lock step (they are on branch t035: tree merged from t050 and t035 of about 19:45) | 200 PASS, 0 failed |
+| tree merged with t035 f95de75 (its fixes in `ap68080_commit`, `ap68080_dcache`, `ap68040_fpif`): 13 programs around them, four modes | 52 PASS |
+| the same tree, random programs 1 to 200 | 200 PASS, 0 failed, 671,238 instructions, 30.5 M clocks |
+| `syn/test/netlist_test.sh` (nosim, V1, V10) | PASS: with a broken netlist nothing runs; V1 and V10: the RTL alone passes 8 of 8 and 4 of 4, the netlist fails 8 of 8 and 4 of 4 |
+| `syn/test/prims_test.sh` | 463 option sets, 9,985 clocks, 0 differences; 5 planted faults seen |
+| `syn/test/check_log_test.sh` | PASS, 24 messages |
+
+Not run: the whole set in one command (the modes ran as four batches with `MODE=`), and the directed set on the tree with t035's fixes beyond the 13.
+
+When t035 is merged: `tb/cov_tap.sv` must say `` `DUT. `` (of `tb/lock_tap.sv`) for `tb_ap68080.dut.`, or the netlist's simulator with lock step does not
+compile (`sed -i 's/tb_ap68080\.dut\./`DUT./g' tb/cov_tap.sv`; done so in the runs above).
