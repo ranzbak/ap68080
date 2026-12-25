@@ -81,6 +81,7 @@ start:
 
 ;----------------------------------------------- D-cache and stale data
 	move.l	#$0D0D0001,($3500).l	; write-through (invalidates the set)
+	nop				; AP68080: or the store answers the load, and no line is filled
 	move.l	($3500).l,d0		; fills the D-cache line
 	chkl	d0,$0D0D0001,5
 	move.w	#$BEEF,(POKEREG).l	; TB pokes $3500 = $BEEF0000 by DMA

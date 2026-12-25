@@ -273,6 +273,7 @@ package ap68080_pkg;
 		logic        all, page;      // the whole cache; the 4 KB around the address; else the line
 		logic        push;           // dirty blocks are written; else they are dropped: for a line only the addressed 16 bytes
 		logic        vic;            // the way that a fill takes, of the address's set; it stays valid
+		logic        keep;           // the line stays valid
 	} dcop_t;
 
 	// One access as cache, store buffer and bus unit see it: at most 8 bytes inside one line.  Byte lane l holds the

@@ -320,7 +320,7 @@ module ap68080_units
 	assign inv_all  = u.op == OP_SPW || u.imm_b[4]; // all, or a page
 	assign inv_addr = ua[31:6];
 	assign cm_addr  = ua[31:4];
-	assign dc_op    = '{all: u.imm_b[4] && u.imm_b[3], page: u.imm_b[4], push: u.imm_b[5], vic: 1'b0};
+	assign dc_op    = '{all: u.imm_b[4] && u.imm_b[3], page: u.imm_b[4], push: u.imm_b[5], vic: 1'b0, keep: 1'b0};
 	assign m_fin    = (ms == M_ST && !st_busy && !m_ic && !m_dc) || (ms == M_DC && dc_rdy && !dc_do && !st_busy && !m_ic) ||
 	                   (ms == M_INV && inv_done);
 	assign ffmt = ua[15:12];

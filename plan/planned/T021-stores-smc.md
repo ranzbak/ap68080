@@ -67,7 +67,22 @@ From T013:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+1. **Is the store into code?** Found out before the store commits, so that the next instruction never gets out. A second copy of the instruction cache's tags
+   (written with the first, block RAM) is read with the store's address in DC2 and compared in DC3; the line that is being filled is compared too. The result is one
+   register in EX (`code`). Fetch keeps its own tag port.
+2. **Instructions fetched from a line that the tags no longer name** (its way was filled again, the chipset dropped it, or it was never valid because it may not be cached):
+   a flag `stale` in fetch, set by every tag write and by the use of a block that is not kept, cleared by a redirect and when nothing is left in front of fetch. While it is set
+   every store counts as one into code. That costs a flush too many now and then and saves a compare with every stage.
+3. **Then:** the store's line goes to the invalidation port of fetch at commit, in front of the snoop queue. At the end of the instruction the state machine of
+   `ap68080_commit.sv` takes over as for a trace or an interrupt with nothing to do, waits until the invalidation is done, and jumps to the next instruction.
+4. **Copyback:** an instruction line is asked for only when the store buffer is empty and no dirty block of the line is in the data cache. The dirty bits of its set
+   say so in one clock nearly always; if not, issue stops, `ks` writes the line back (it stays valid), and the fill goes on. So new code is seen however it was stored,
+   as in the reference model.
+5. **Resets.** 68040 UM 8.2.1: a reset leaves the data cache alone; the RESET instruction touches no cache. Here fast RAM is no longer at its address after either
+   (autoconfig), and the host may have written RAM meanwhile. So dirty lines go out before: the RESET instruction writes back and empties the data cache before `nresetout` falls,
+   and a new pair of ports (`rst_req`, `rst_ack`) lets the wrapper ask for the same before it pulls `rst_n`. A bare `rst_n` drops everything, in both caches.
+6. Tests: `t_smc_near` (stores 2 to 30 bytes ahead, in this and the next line, with and without a branch between, write-through and copyback, through MOVEM, MOVE16, a store over a line end),
+   `t_cpush`-like cases beside those of `t_ttmode`, `t_halt` 5 through the new ports, `tb/sets/mem.txt`.
 
 ## Progress
 

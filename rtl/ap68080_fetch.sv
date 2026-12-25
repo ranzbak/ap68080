@@ -20,6 +20,11 @@
 // An address that may not be cached is filled as 16 bytes, used once and not made valid.  One outside of all memory
 // (miss_dev) may be a device whose registers change when they are read: it is asked for only when the program is sure to get
 // there: every instruction in front of it has committed, and D1 waits for this block (`sure`).
+//
+// A store into code (doc/MEMORY.md section 4): what is on its way between the cache and WB came from a line that the tags name, so
+// the store's line is looked up in a second copy of them.  Other lines may be on their way too: those the tags have lost (a fill
+// takes their way, an invalidation), and blocks that are not kept.  gn_pg is the 4 KB they lie in, gn_all: they lie in more than
+// one.  Both are forgotten with a redirect, and when nothing is left in front of a miss.
 `default_nettype none
 module ap68080_fetch import ap68080_pkg::*; #(
 	parameter int PIPES = ap68080_pkg::PIPES,
@@ -57,7 +62,10 @@ module ap68080_fetch import ap68080_pkg::*; #(
 	input  wire logic        inv_v, inv_all,
 	input  wire logic [31:6] inv_addr,
 	output logic             inv_rdy, inv_done,
-	output logic             inv_hit              // with inv_done: the line was in the cache
+	output logic             inv_hit,             // with inv_done: the line was in the cache
+	// stores: the line of the one in DC2; a clock later whether code of it is in the cache or on its way to EX; a fill has begun
+	input  wire logic [31:6] st_ln,
+	output logic             st_hit, st_new
 );
 localparam int QW  = 3;                              // log2 of the queue's rows
 localparam int IW  = $clog2(IC_KB * 1024 / 4 / 64);  // log2 of the sets; four ways
@@ -285,6 +293,7 @@ logic [7:0]      f3_kn;
 logic            rp1, rp2;                        // the held block's second read: address, compare
 logic            f2_fb, inv_go;
 logic            busy;                            // a fill is running
+logic [2:0]      qc;                              // clocks without anything in front of the block that missed
 logic [31:4]     fl_a;                            // ... its address, first block first
 logic [1:0]      fl_way;
 logic            force_x;                         // the held block is in fl_way, but not valid (may not be cached)
@@ -333,6 +342,35 @@ always_comb begin
 	rn.pred_target = f3_tgt;
 	rn.way         = f3_bway;
 	rn.known       = f3_kn;
+end
+// the copy for the stores, and the line that is being filled (its tag is written in the last clock of busy)
+tag_t [3:0]      st_q;
+logic [31:6]     st_a;
+logic            d1_unk;                          // D1 waits with an instruction of unknown length, and what follows it
+logic            busy_q, gn, gn_v, gn_all;
+logic [31:12]    gn_pg, gn_a;
+logic            f3_vv;                           // the tag in the way that a fill for F3 takes
+logic [TW-1:0]   f3_vt;
+ap68080_bram #(.AW(IW), .DW(4 * 27), .NP(4), .OREG(0)) u_stag (.clk, .we(tag_we), .wa(tag_wa), .wd({4{tag_wd}}),
+	.ra(st_ln[6 +: IW]), .q(st_q));
+always_comb begin
+	st_hit = ((busy || busy_q || force_x) && fl_a[31:6] == st_a) || gn_all || (gn_v && gn_pg == st_a[31:12]);
+	for (int i = 0; i < 4; i++) st_hit |= st_q[i].v && st_q[i].t == st_a[31 -: TW];
+	gn   = (inv_c2 && |hw_r) || (fl_inv && f3_vv) || (rp2 && force_x);
+	gn_a = inv_c2 ? inv_a[31:12] : 20'({fl_inv ? f3_vt : fl_a[31 -: TW], fl_a[6 +: IW]} >> (12 - 6));
+end
+assign st_new = fl_inv;
+always_ff @(posedge clk) begin
+	st_a   <= st_ln;
+	busy_q <= busy;
+	if ((f2_v && !miss) || rp2) begin f3_vv <= tag_q[fl_rr].v; f3_vt <= tag_q[fl_rr].t; end
+	if (ex_v || (&qc && !d1_unk)) begin gn_v <= 1'b0; gn_all <= 1'b0; end
+	if (gn) begin
+		gn_v <= 1'b1; gn_pg <= gn_a;
+		if ((gn_v && gn_pg != gn_a) || (inv_c2 && rp2 && force_x)) gn_all <= 1'b1;
+	end
+	if (sweep) gn_all <= 1'b1;
+	if (!rst_n) begin gn_v <= 1'b0; gn_all <= 1'b0; end
 end
 always_ff @(posedge clk) begin
 	cmp   <= rp1 ? f3_pc[31 -: TW] : inv_go ? inv_a[31 -: TW] : f1_pc[31 -: TW];
@@ -611,9 +649,9 @@ always_ff @(posedge clk) begin
 end
 
 // D1 waits for the held block, and has for the time an instruction takes from D1 to the queue behind decode
-logic [2:0] qc;
 always_ff @(posedge clk) begin
-	if (xs == X_START && empty && !stall && !iv[0] && !(|d1_v) && !src_v && !sl_act && !flush && rst_n) begin
+	d1_unk <= a_v && wl[{1'b0, rp}] == 3'd0;
+	if (x_wait && empty && !stall && !iv[0] && !(|d1_v) && !src_v && !sl_act && !flush && rst_n) begin
 		if (!(&qc)) qc <= qc + 1'b1;
 		sure <= &qc;
 	end
