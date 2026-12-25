@@ -458,7 +458,7 @@ class Gen:
         t = r.getrandbits(20) & ~1
         u = uop(op='BCC', br=BR_COND, cond=r.randrange(16), target=t, pred=r.randrange(2), **k)
         if x < 0.15:
-            u.update(op=OP['DBCC'], b_src=REG, b_reg=D, d_v=1, d_reg=D)
+            u.update(op=OP['DBCC'], sz=1, b_src=REG, b_reg=D, d_v=1, d_reg=D)
         elif x < 0.25:                                      # BSR
             u.update(br=BR_IMM, op=OP['MOV'], a_src=IMM, imm=(k['pc'] + 4) & M32, mem=2)
             self.ea(u, 4, wrong)
