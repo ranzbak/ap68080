@@ -66,6 +66,11 @@ merges and writes all eight bytes. Rows still to build: PMULA, BFLYB, MINTERM, L
 (dated lines, only added to)
 
 - 2026-12-25: documents, core, model and tests read; baseline run (see Plan).
+- 2026-12-25: the new tests red on the old core: `t_x080_ammx` stops at test 228 (LOAD (b0)), `t_ammx_ops`, `t_ammx_rand` and `t_ammx` at their first new form.
+- 2026-12-25: all rows built. B registers as base with T030's wrapper; LOADI and STOREI put the number into the record. The lock step compares the wide registers.
+- 2026-12-25: the unit a second time, smaller: every logic operation through one truth table, the shifter in four steps, the files in distributed RAM.
+- 2026-12-25: `sw/ammxtest`: eight new files, the trap lists reduced to what still traps; `t_ammxi` passes. The model runs `t_ammx` to its end.
+- 2026-12-25: planted faults on the VM; main (T030 done) merged; the acceptance set.
 
 ## Result
 
