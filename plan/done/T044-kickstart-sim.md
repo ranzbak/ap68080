@@ -86,5 +86,6 @@ The A1200 ROMs 47.111 (3.2.2) and 47.115 (3.2.3) with the core of T022 (31305a3)
 | 3.2.2 | 1,934.95 | 1,674.80 | 2,812.43 | 2,571.95 |
 | 3.2.3 | 1,935.06 | 1,674.77 | 2,812.43 | 2,571.94 |
 
-The AP68080 was slower here for the ROM's checksum loop without the instruction cache, which T024 shortens; not measured again with 3.2 yet.
+The AP68080 was slower here for the ROM's checksum loop without the instruction cache, which T024 shortens. With T023, T024 and T036 (5e2e655) 3.2.3 is at its first disk access after 1113.34 ms
+and at the boot screen after 1990.66 ms, KICK PASS.
 

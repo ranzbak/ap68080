@@ -542,8 +542,7 @@ void Ref::fp_store(u16 x) {
 void Ref::fp_ctrl(u16 x) {
 	int list = x >> 10 & 7, m = op >> 3 & 7, ry = op & 7;
 	bool out = x & 0x2000;
-	if (x & 0x3FF) fline();
-	if (!list) list = 1;
+	if (!list) list = 1;                       // (bits 9-0 are reserved and ignored, as in the core and the AP68040)
 	int n = (list & 1) + (list >> 1 & 1) + (list >> 2);
 	if ((m == 0 && n > 1) || (m == 1 && list != 1) || (m == 7 && ry > (out ? 1 : 4))) fline();
 	fp_pending();

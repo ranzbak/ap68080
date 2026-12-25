@@ -336,9 +336,7 @@ task automatic check_final();
 	if (frame_len != 0) begin
 		for (int i = 0; i < frame_len; i++)
 			if (((rd8(cap_sp + i) ^ frame_b[i]) & frame_m[i]) != 8'd0) begin
-				if (mism < report_lim)
-					$display("  frame byte %0d at %08x mask=%02x", i, cap_sp + i, frame_m[i]);
-				mismatch("exception frame", frame_b[i], rd8(cap_sp + i));
+				mismatch($sformatf("exception frame byte %0d", i), frame_b[i], rd8(cap_sp + i));
 			end
 	end
 	else if (!(flags & F_IGNORE_EXC) && e_exc == 8'd4) begin
@@ -481,7 +479,8 @@ task automatic run_round();
 		end
 	end
 	if (!done) begin
-		$display("FAIL j%0d t%0d r%0d: execution timeout, pc=%08x", jr, test_idx, round_idx, dbg_pc);
+		$display("FAIL j%0d t%0d r%0d: execution timeout, pc=%08x (op=%04x%04x sr=%04x)", jr, test_idx, round_idx, dbg_pc,
+		         16'(rdv(i_pc, 8'd1)), 16'(rdv(i_pc + 2, 8'd1)), i_sr[15:0]);
 		errors++;
 		if (frm_addr != 32'hFFFF_FFF0)
 			for (int i = 0; i < 8; i++) wr8(frm_addr + i, frm_save[i]);

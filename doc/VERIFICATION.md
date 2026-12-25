@@ -74,7 +74,13 @@ instruction, a branch, a store, a late result or another FPU operation; it check
 
 
 With `X080=1` the same suites run again; the only slices that may differ are those of ISA.md rows C7, C8, C9,
-C10, C15, C21, listed by name in T031's result.
+C10, C15, C21, listed by name, with their mismatches and rows, in `tb/x080_slices.txt`. There the corpus is no yardstick any more, so `tb/run_cputest.py` runs the
+reference model on the same job (`+x080`) and compares **round by round**: every mismatch of the core must be one of the model with the same values. A
+round that differs from the corpus gets its row from its instruction (`conflict_row`); one without a row fails the slice, whatever is listed. The model carries the E, B and accumulator
+registers from round to round, as the core does: the monitor program does not know them.
+`--shard K/N` splits a run, `--skip-log` goes on where one stopped.
+
+The rows themselves: `t_conf_c7`, `c8`, `c9`, `c10`, `c15`, `c21` (frame: `tb/asm/conf.i`). Each has a 68040's and a 68080's expectation for every check: run them with `X080=0` and `X080=1`.
 
 ## 2a. The FPU (53 mantissa bits, decision D6)
 

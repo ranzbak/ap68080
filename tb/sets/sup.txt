@@ -39,3 +39,9 @@ audit_rte_fault_300c
 audit_push_frame
 audit_negx_1
 audit_roxl_1
+t_conf_c7
+t_conf_c8
+t_conf_c9
+t_conf_c10
+t_conf_c15
+t_conf_c21
