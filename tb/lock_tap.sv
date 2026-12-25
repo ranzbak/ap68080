@@ -12,7 +12,7 @@
 `define AMMX_U tb_ap68080.dut.backend.g_units.units.ammx
 module lock_tap;
 	import "DPI-C" function void lock_init(input string image, input string corrupt, input int corrupt_at, input int sr_mask,
-		input bit x080, input bit fint_hw);
+		input bit x080, input bit fint_hw, input bit amiga);
 	import "DPI-C" function void lock_reset();
 	import "DPI-C" function void lock_bus(input int a, input int d, input bit rd, input bit err);
 	import "DPI-C" function void lock_end();
@@ -34,7 +34,7 @@ module lock_tap;
 		if (!$value$plusargs("prog=%s", prog)) prog = "";
 		if (!$value$plusargs("corrupt=%s", corrupt)) corrupt = "";
 		if (!$value$plusargs("corrupt_at=%d", corrupt_at)) corrupt_at = 100;
-		lock_init(prog, corrupt, corrupt_at, 32'(SR_MASK), 1'(`X080), 1'(`FINT_HW));
+		lock_init(prog, corrupt, corrupt_at, 32'(SR_MASK), 1'(`X080), 1'(`FINT_HW), $test$plusargs("amiga") != 0);
 	end
 	// The commit port may be behind the core (rtl/ap68080_cmtq.sv): a bus event waits until what committed before it is reported
 	typedef struct packed { int unsigned n; int a, d; bit rd, err; } bev_t;

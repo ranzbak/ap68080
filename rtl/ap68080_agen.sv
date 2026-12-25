@@ -26,6 +26,7 @@ module ap68080_agen
 	input  wire ap68080_pkg::uop_t [PIPES-1:0] in_uop,
 	output logic                               in_rdy,
 	output logic                               in_room,     // ... and for the uops of the next two clocks as well
+	output logic                               empty,       // every group has committed
 	// register file, base and index
 	output logic      [1:0][4:0]               ra,
 	input  wire logic [1:0][31:0]              rd,
@@ -37,9 +38,12 @@ module ap68080_agen
 	input  wire logic                          go,          // RR may issue
 	input  wire logic                          part_next,   // the replayed group's first pass: its second line
 	input  wire logic                          solo,        // the replayed group runs alone until it has committed
+	input  wire logic                          mnt,         // nothing is under way: the long word at mnt_a goes through DC1 to DC3
+	input  wire logic      [31:2]              mnt_a,
 	input  wire logic                          u_fin, u_dk, // a unit's last clock; its uop does not write its register
 	input  wire logic      [2:0]               bf_nb,       // rt_t: bytes that hold the bit field; CAS2 found its operands equal
 	input  wire logic                          cas2_eq,
+	input  wire logic                          smode, sfc2, dfc2,   // FC2 of the accesses; MOVES: of SFC, DFC
 	input  wire logic      [7:0]               fp_slots,    // FMOVEM: the slots with a register; the kind of FPU state frame
 	input  wire logic      [1:0]               fp_frame,
 	input  wire logic                          ln_v,        // the late result that is written in the next clock
@@ -74,6 +78,8 @@ module ap68080_agen
 		logic [31:0] disp;
 		logic  [7:0] amt;
 		rt_t         rt;
+		logic        sfc, dfc;     // MOVES
+		logic        lk, wi;
 		logic  [2:0] slotk;
 		logic        late, res, wst; // res: it takes the units' result bus
 		logic  [1:0] frd;
@@ -106,7 +112,7 @@ module ap68080_agen
 		           nofw: !(im.msz == SZ_L || im.msz == im.sz || (im.a_sxw && im.a_src == OS_MEM)) ||
 		                 (in_uop[0].un == U_FP && im.a_src != OS_MEM && im.b_src != OS_MEM),
 		           base: im.base, idx: im.idx, upd_reg: im.upd_reg, scale: im.scale, msz: im.msz,
-		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt, slotk: im.dynk[2:0],
+		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt, sfc: im.mfc == MFC_SFC, dfc: im.mfc == MFC_DFC, slotk: im.dynk[2:0], lk: im.mlock, wi: im.mwi,
 		           late: in_uop[0].late, res: in_uop[0].late && (iu[0].d_v || iu[0].ccr_we != 5'd0), wst: in_uop[0].wst,
 		           frd: in_uop[0].frd, wa: in_uop[0].wa, wb: in_uop[0].wb, wd: in_uop[0].wd};
 		for (int p = 1; p < PIPES; p++) in_g.a.frd |= in_uop[p].frd & {2{in_v[p]}};
@@ -142,11 +148,12 @@ module ap68080_agen
 	always_ff @(posedge clk) begin
 		if (rst) begin
 			wp <= '0; rp <= '0; cp <= '0;
-			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; blk <= 1'b0; bad <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
+			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; blk <= 1'b0; bad <= 1'b0; empty <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
 		end
 		else begin
 			wp <= wp_n;
 			cp <= cp_n;
+			empty   <= wp_n == cp_n;
 			in_rdy  <= (QA+1)'(wp_n - cp_n) != (QA+1)'(QD);
 			in_room <= (QA+1)'(wp_n - cp_n) <= (QA+1)'(QD - 3);
 			if (kill) begin
@@ -343,8 +350,12 @@ module ap68080_agen
 		ag_udisp <= none ? 32'd0 : rr.a.pinc ? {{24{rr.a.amt[7]}}, rr.a.amt} : rr.a.disp;
 		ag_upd_reg <= rr.a.upd_reg;
 		ag <= '{ea: '0, ie: '0, size: rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W,
-		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,
+		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, su: rr.a.sfc ? sfc2 : rr.a.dfc ? dfc2 : smode, lk: rr.a.lk, wi: rr.a.wi, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,
 		        part: first && part_next, hold: first, upd_v: rr.a.upd_v, upd_reg: rr.a.upd_reg, upd_val: '0};
+		if (mnt) begin
+			ag_o <= '0; ag_s <= '0; ag_disp <= {mnt_a, 2'b00}; ag_de <= {mnt_a[5:2], 2'b00};
+			ag.size <= SZ_L; ag.part <= 1'b0; ag.hold <= 1'b0;
+		end
 		d1 <= ag; d1.ea <= ea; d1.ie <= e4[5:3]; d1.upd_val <= upd;
 	end
 

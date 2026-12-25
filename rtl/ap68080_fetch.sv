@@ -17,7 +17,9 @@
 // redirect from EX copies pointer, top and history from the second.
 //
 // A miss holds its block in the F3 registers until the line is in, reads it again, and fetch goes on behind it.
-// An address that may not be cached is filled as 16 bytes, used once and not made valid.
+// An address that may not be cached is filled as 16 bytes, used once and not made valid.  One outside of all memory
+// (miss_dev) may be a device whose registers change when they are read: it is asked for only when the program is sure to get
+// there: every instruction in front of it has committed, and D1 waits for this block (`sure`).
 `default_nettype none
 module ap68080_fetch import ap68080_pkg::*; #(
 	parameter int PIPES = ap68080_pkg::PIPES,
@@ -40,6 +42,10 @@ module ap68080_fetch import ap68080_pkg::*; #(
 	input  wire logic [31:1] dec_last,            // ... address of its last word
 	input  wire logic [31:1] dec_target,          // ... not used for BR_RET: that goes to ras_top
 	output logic [31:1]      ras_top,
+	// the block that missed; one clock later whether that is a device; a register: nothing is left behind D1
+	output logic [31:16]     miss_addr,
+	input  wire logic        miss_dev,
+	input  wire logic        empty,
 	// line fill: fill_req holds until fill_last
 	output logic             fill_req,
 	output logic [31:4]      fill_addr,
@@ -356,12 +362,15 @@ typedef enum logic [1:0] { X_IDLE, X_START, X_WAIT } xst_t;
 xst_t        xs;
 logic [3:0]  sl;                                  // D1's steps for a long instruction (below); 0 idle
 logic        sl_act, sl_go;                       // ... it uses the predecoder
+logic        sure, x_hold;                        // nothing older is left; the miss waits for that
 logic        fl_kill, fl_own, fl_inv, fl_val;     // drop the line; it is the held block's; tag writes that wait
 logic        fl_keep, fl_drain, fl_end;
 logic [1:0]  fl_rr;
 logic        inv_same;
 logic [3:0]  hw_r;
 assign x_wait   = xs != X_IDLE;
+assign miss_addr = f3_pc[31:16];
+assign x_hold   = miss_dev && !sure;
 assign inv_same = (inv_pend || inv_c1 || inv_c2) && inv_a == fl_a[31:6];
 always_comb begin
 	tag_wa = sweep ? sw[IW-1:0] : inv_c2 ? inv_a[6 +: IW] : fl_a[6 +: IW];
@@ -373,7 +382,7 @@ end
 always_ff @(posedge clk) begin
 	rp1 <= 1'b0; rp2 <= rp1 && !flush;
 	if (miss) xs <= (busy || f3_fb) ? X_WAIT : X_START;
-	else if (xs == X_START && !busy && !sl_act && !sweep) begin
+	else if (xs == X_START && !busy && !sl_act && !sweep && !x_hold) begin
 		xs <= X_WAIT; busy <= 1'b1; fl_a <= f3_pc[31:4]; fl_way <= fl_rr; fl_rr <= fl_rr + 1'b1;
 		fl_own <= 1'b1; fl_inv <= 1'b1; fl_kill <= 1'b0;
 	end else if (xs == X_WAIT && !busy && !sweep) begin
@@ -384,7 +393,7 @@ always_ff @(posedge clk) begin
 	if (fill_v && fill_last) begin fill_req <= 1'b0; fl_keep <= fill_keep; end
 	if (busy && (inv_same || sweep)) fl_kill <= 1'b1;
 	if (fl_end) fl_val <= fl_keep;
-	if (fl_end && !fl_keep) begin busy <= 1'b0; force_x <= fl_own && !fl_kill && !inv_same && !sweep; end
+	if (fl_end && !fl_keep) begin busy <= 1'b0; force_x <= fl_own && (miss_dev || (!fl_kill && !inv_same && !sweep)); end
 	if (fl_val && !inv_c2 && !sweep) begin fl_val <= 1'b0; busy <= 1'b0; end
 	if (rp2) begin force_x <= 1'b0; fl_own <= 1'b0; end
 	if (flush) begin xs <= X_IDLE; fl_own <= 1'b0; force_x <= 1'b0; end
@@ -457,6 +466,8 @@ end
 
 // ---------------------------------------------------------------- F4: queue and window
 fq_t           a, b, qo, src, nxt;
+logic          b_go;                              // what crosses out of row a need not wait: row b is there, or row a ends with
+                                                  // a branch, which then is none
 logic          a_v, b_v, src_v, a_free, adv, pop, q_ne, q_we;
 logic [QW:0]   q_w, q_r;
 logic [2:0]    rp;
@@ -536,7 +547,7 @@ generate for (g = 0; g < PIPES; g++) begin : g_slot
 	assign e5  = {1'b0, p} + {2'b0, len};
 	assign e   = e5[3:0];
 	assign crs = e5 > 5'd8;
-	assign v   = ok && !e5[4] && !(crs && !b_v);
+	assign v   = ok && !e5[4] && !(crs && !b_go);
 	assign iv[g] = v;
 	always_comb begin
 		logic [3:0] st;
@@ -581,6 +592,7 @@ always_ff @(posedge clk) begin
 	if (sl_patch) a.pd[rp] <= '{br: sl_br, len: sl_n};
 	if (a_free || !b_v) b <= src;
 	if (a_free) a_v <= b_v || src_v || byp;
+	b_go <= a_free ? (b_v && src_v) || nxt.pred_taken : b_v || src_v || a.pred_taken;
 	b_v <= a_free ? b_v && src_v : b_v || src_v;
 	if (flush || !rst_n) begin a_v <= 1'b0; b_v <= 1'b0; exh <= 1'b0; end
 end
@@ -598,6 +610,16 @@ always_ff @(posedge clk) begin
 	{bad_set, bad_way} <= a.pred_taken ? {a.pc[4 +: BW], a.way} : {b.pc[4 +: BW], b.way};
 end
 
+// D1 waits for the held block, and has for the time an instruction takes from D1 to the queue behind decode
+logic [2:0] qc;
+always_ff @(posedge clk) begin
+	if (xs == X_START && empty && !stall && !iv[0] && !(|d1_v) && !src_v && !sl_act && !flush && rst_n) begin
+		if (!(&qc)) qc <= qc + 1'b1;
+		sure <= &qc;
+	end
+	else begin qc <= '0; sure <= 1'b0; end
+end
+
 // ---------------------------------------------------------------- D1: instructions of more than 5 words, or of unknown length
 // One predecoder does the operation word again; then the words that decide are read one after the other.
 // sl: 1..8 the steps, 9 the length is known, 10 issue, 11 the next part
@@ -606,7 +628,7 @@ logic [15:0] sl_w;
 logic [2:0]  sl_ea0;
 logic        sl_brr;
 assign sl_act   = sl != 4'd0 && sl < 4'd9;
-assign sl_go    = sl == 4'd0 && a_v && b_v && !exh && wl[{1'b0, rp}] == 3'd0 && !busy && !sh && xs != X_START;
+assign sl_go    = sl == 4'd0 && a_v && b_go && !exh && wl[{1'b0, rp}] == 3'd0 && !busy && !sh && (xs != X_START || x_hold);
 assign sl_op    = {win[{2'b0, rp}], 16'd0};
 assign sl_n     = (sl_tot > 4'd5) ? 3'd5 : sl_tot[2:0];
 assign sl_br    = sl_brr && sl_tot <= 4'd5;

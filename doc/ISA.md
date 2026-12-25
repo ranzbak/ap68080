@@ -184,7 +184,7 @@ behaves as the 68040 in this table, except for the FPU rows. The test is `tb/asm
 | Other MOVEC registers | SFC, DFC, USP, VBR, MSP, ISP exist. CAAR ($802), BUSCR ($008), PCR ($808) and all others: illegal instruction, vector 4 | same | PCR, counters, ACC0/1; reading in user mode allowed | As the 68040, plus ACC0/1 (section 3.1). PCR: C11. | UM 8.2.4; PRM-M 6-23 (30-40, 50-57, 302) |
 | FSAVE, FRESTORE | NULL frame (one long word 0) after reset or FRESTORE of one, also after FNOP, FBcc and the like; then IDLE $41000000 | all FPU instructions: line F, format $4 (LC040 too) | not documented | As the 68040. exec 47.115 finds the FPU only if FSAVE after reset stores exactly four bytes (4.3). | UM 9.8, A.5.1, B.5.1 (112, 113, 305-309) |
 | RTE with a format $4 frame | format error, vector 14 | accepted | 68060 frames | Format error: this core has the FPU. | UM 8.4.5, B.5.2 (310, 311) |
-| Access errors | bus errors and MMU faults | bus errors and ACR write protection | 68060-style frames (`isa-notes-measured.md`) | Format $7, from bus errors and DTT write protection only. Protection: SSW.ATC set, RW clear, TM of the access; TAS and CAS fault too. | UM 8.2.1, 8.4.6, B.3.1, B.3.2 (330-385) |
+| Access errors | bus errors and MMU faults | bus errors and ACR write protection | 68060-style frames (`isa-notes-measured.md`) | Format $7, from bus errors and DTT write protection only. Protection: SSW.ATC set, TM of the access, RW clear for a store; TAS, CAS and CAS2 fault on their read, with RW and LK set. | UM 8.2.1, 8.4.6, B.3.1, B.3.2 (330-385) |
 
 ### 4.2 Vector and frame in the two modes
 

@@ -10,15 +10,16 @@ module ap68080_biu
 	import ap68080_pkg::acc_t;
 (
 	input  wire logic         clk, rst,
-	input  wire logic         sup,            // supervisor, for mem_fc
+	input  wire logic         sup,            // supervisor, for the FC of an instruction fetch
 	input  wire logic         quiet,          // RESET: start nothing but the stores that wait ...
 	output logic              idle,           // ... and nothing is under way
 	// data: store
+	input  wire logic         dw_pend,        // the data cache still has a store, for the bus or not
 	input  wire logic         dw_v,
 	input  wire acc_t         dw,
 	input  wire logic [31:0]  dw_data,        // lanes 0-3, the same on lanes 4-7
 	output logic              dw_rdy,
-	output logic              dw_busy,        // a store waits, or is on the bus
+	output logic              dw_busy,        // ... or a write is on the bus
 	// data: read, a level until dr_done
 	input  wire logic         dr_v, dr_fill,
 	input  wire acc_t         dr,
@@ -69,9 +70,9 @@ module ap68080_biu
 
 	logic  [0:7] be_q;                       // lanes of the piece on the port
 	assign dw_rdy = st == B_IDLE;
-	assign dw_busy = dw_v || (st != B_IDLE && wr);
+	assign dw_busy = dw_pend || (st != B_IDLE && wr);
 	always_ff @(posedge clk) begin
-		idle <= quiet && st == B_IDLE && !dw_v;
+		idle <= quiet && st == B_IDLE && !dw_pend;
 		dr_beat <= 1'b0; if_beat <= 1'b0; dr_done <= 1'b0; if_last <= 1'b0;
 		if (rst) begin
 			st <= B_IDLE; mem_req <= 1'b0;
@@ -107,7 +108,7 @@ module ap68080_biu
 			B_PREP: begin
 				beat      <= 2'd0;
 				mem_write <= wr; mem_instr <= ins; mem_cach <= a.cach;
-				mem_fc    <= {sup, ins, !ins};
+				mem_fc    <= {ins ? sup : a.su, ins, !ins};
 				mem_line  <= fill && !one;
 				mem_size  <= fill ? 2'd2 : psz;
 				mem_addr  <= fill ? {a.ln, word, 2'b00} : {a.ln, bank ? a.io : a.ie, bank, off};

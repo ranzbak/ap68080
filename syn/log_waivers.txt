@@ -92,3 +92,8 @@ Synth 8-6014\] .* element c_ux_reg\[nost\] was removed.*/ap68080_commit\.sv
 # T030: what the 68080 word table says is used up in D1; bit 7 of its micro-address offset is always 0.
 Synth 8-3333\] propagating constant 0 across .*\(decode/\\r_x_reg\[rt\]\[7\] \)
 Synth 8-6014\] .* element s_reg\[x\]\[(ill|k|lin|noi|rt)\] was removed.*/ap68080_decode\.sv
+# T020: flags of an access that a later stage does not need; exec does not look at the function code, lock and write-inhibit bits of an access.
+# SSW bit 10 (ATC) is always 1 until T023 brings bus errors, which deletes the first of these lines.
+Synth 8-3333\] propagating constant 1 across .*\(wb/\\x_ssw_reg\[10\] \)
+Synth 8-6014\] .* element (m2_reg\[(cb|flt)\]|m3_reg\[wi\]|me_reg\[wi\]|mw_reg\[(flt|wi)\]) was removed.*/ap68080_dcache\.sv
+Synth 8-7129\] Port d1\[(lk|su|wi)\] in module ap68080_exec

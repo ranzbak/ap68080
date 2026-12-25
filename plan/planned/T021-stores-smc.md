@@ -39,8 +39,21 @@ If the compare against the pipeline costs timing: compare line addresses only (2
 ## Notes from other tasks
 
 From T017:
-- Set `HAVE_MOVESFC` to 1 in `tb/asm/t_exceptions.s` when MOVES shows its function code on the bus.
 - A write of SR, RTE, STOP and NOP wait for `dw_busy` of the bus unit (a store waiting or on the bus, not only taken). A copyback store that hits must not count as busy, or every RTE costs a push; a store to a serialised page must.
+
+From T020:
+- MOVES shows its function code on the bus; `HAVE_MOVESFC` is 1 in `tb/asm/t_exceptions.s`.
+- A MOVEC that clears CACR.IE invalidates the instruction cache through the states CINV uses (`ms` in `ap68080_units.sv`).
+- CINV and CPUSH of the data cache are done in all scopes, with pushes of dirty blocks and CINVL's neighbours (`ks` in `ap68080_dcache.sv`, state `M_DC`; `t_ttmode`,
+  `t_ec040` 410-417). The corpus replay depends on CPUSHA (`cpusha dc` in `cputest_mon.s`). For the instruction cache every scope but the line still empties all of it.
+- An instruction fetch does not see a dirty line of the data cache. Copyback code needs CPUSH, as on the 68040; the compare of this task finds a store into cached
+  code, but the new words are then in the data cache only: push the line before the refetch, or say that it is the program's job.
+- A reset drops dirty lines (the sweep writes nothing). See T013's note below.
+- A copyback store that hits does not touch the bus, but it does count in `dw_busy` until it has left the buffer (one clock each).
+- `dr_v` waits for `!dw_pend`. With `SB_N` = 4 nothing can go wrong without it; with 8 a device's read overtakes a store (`t_ttmode` 44 finds it then).
+- `t_cache`: test 3 stores into cached code without CINV.
+- While IE is set, a store into cached code still leaves the old words in the instruction cache, in chip RAM too: the core's own writes do not
+  come back on the snoop port.
 
 From T016:
 - `t_integer` (`tb/sets/int_wait.txt`) stores into the next instruction without CINV: in step for 910 of 956 instructions, then the core runs the old word.
