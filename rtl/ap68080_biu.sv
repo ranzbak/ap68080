@@ -11,11 +11,14 @@ module ap68080_biu
 (
 	input  wire logic         clk, rst,
 	input  wire logic         sup,            // supervisor, for mem_fc
+	input  wire logic         quiet,          // RESET: start nothing but the stores that wait ...
+	output logic              idle,           // ... and nothing is under way
 	// data: store
 	input  wire logic         dw_v,
 	input  wire acc_t         dw,
 	input  wire logic [31:0]  dw_data,        // lanes 0-3, the same on lanes 4-7
 	output logic              dw_rdy,
+	output logic              dw_busy,        // a store waits, or is on the bus
 	// data: read, a level until dr_done
 	input  wire logic         dr_v, dr_fill,
 	input  wire acc_t         dr,
@@ -66,13 +69,15 @@ module ap68080_biu
 
 	logic  [0:7] be_q;                       // lanes of the piece on the port
 	assign dw_rdy = st == B_IDLE;
+	assign dw_busy = dw_v || (st != B_IDLE && wr);
 	always_ff @(posedge clk) begin
+		idle <= quiet && st == B_IDLE && !dw_v;
 		dr_beat <= 1'b0; if_beat <= 1'b0; dr_done <= 1'b0; if_last <= 1'b0;
 		if (rst) begin
 			st <= B_IDLE; mem_req <= 1'b0;
 		end
 		else case (st)
-			B_IDLE: if (dw_v || (dr_v && !dr_done) || if_v) st <= B_PREP;
+			B_IDLE: if (dw_v || (!quiet && ((dr_v && !dr_done) || if_v))) st <= B_PREP;
 			B_PREP: begin mem_req <= 1'b1; st <= B_REQ; end
 			B_REQ: if (ack) begin
 				if (!wr) begin dr_beat <= !ins; if_beat <= ins; if_last <= ins && left == 4'd0; end

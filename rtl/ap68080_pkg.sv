@@ -94,6 +94,9 @@ package ap68080_pkg;
 		         !d.imm ? {1'b0, d.l0} : d.fpg ? pd_fpimm(c) : d.amw ? 3'd1 : 3'd4;
 	endfunction
 
+	// Which PC the address error of a jump to an odd address stacks: the instruction's, 2 or 6 more, or the odd target
+	typedef enum logic [1:0] {JC_PC, JC_JMP, JC_JMPX, JC_JSR} jclass_t;
+
 	// What the fetch unit is told about a branch when it has been resolved (bres_t) and does not change on the way
 	typedef struct packed {
 		logic        v;            // the fetch unit knows this kind of instruction as a branch (pd_t.br)
@@ -104,6 +107,7 @@ package ap68080_pkg;
 		logic        wrong;        // fetch had another target; D2 corrected it
 		logic [31:1] last;         // address of the last word
 		logic [31:1] target;       // the one the front end continued at
+		jclass_t     jc;
 	} bside_t;
 
 	// D2 to D3: an instruction, its address fields worked out
@@ -116,7 +120,7 @@ package ap68080_pkg;
 		logic  [3:0] econd;
 		logic  [4:0] ccr;
 		logic  [1:0] sz;
-		logic  [7:0] exc;          // exception vector, 0: none
+		logic  [7:0] exc;          // exception vector, 0: none (D3 adds EXC_MISS)
 		logic [31:0] imm;
 		ap68040_pkg::ea_t ea0, ea1;
 		logic        mi;           // one of them goes through memory
@@ -130,6 +134,22 @@ package ap68080_pkg;
 	// clocks, N_WAIT if it is not known at issue: then RR waits for the unit.
 	typedef enum logic [2:0] {U_NONE, U_SH, U_MD, U_FP, U_AM, U_CT} unit_t;
 	localparam logic [2:0] N_WAIT = 3'd7;
+
+	localparam logic [7:0] EXC_MISS = 8'hFF;     // uop_t.u.exc: not an exception, but nothing this core can do yet
+
+	// What a unit asks of write back, valid with its result: an exception (vec ...), or what STOP, RESET and the RTE of a
+	// throwaway frame need after they have committed
+	typedef enum logic [1:0] {X_EXC, X_STOP, X_RESET, X_RTE} xkind_t;
+	typedef struct packed {
+		logic        v;
+		xkind_t      k;
+		logic  [7:0] vec;
+		logic        fv;         // fmt is the frame's format, else the vector says it
+		logic  [3:0] fmt;
+		logic        next;       // the stacked PC is the next instruction
+		logic        keep;       // the uop's address register update stands
+		logic [31:0] addr;       // the address field, with fv
+	} uexc_t;
 
 	// One micro-operation (D3 to WB, doc/INTERFACES.md section 2).  u: the AP68040's fields and their meaning.
 	typedef struct packed {
@@ -166,6 +186,7 @@ package ap68080_pkg;
 		logic [31:0] alt;        // where a wrong prediction of a Bcc continues; else the predicted target; FPU, AMMX: {ext1, opw}
 		unit_t       un;
 		logic  [2:0] n;
+		logic        last;       // of its instruction
 	} ex_t;
 
 	// ... and what of it is left in EX
@@ -182,6 +203,7 @@ package ap68080_pkg;
 		logic [31:0] alt;
 		unit_t       un;
 		logic  [2:0] n;
+		logic        last;
 	} ee_t;
 
 	// A uop at a unit: from the clock after its first one in EX until the unit has finished

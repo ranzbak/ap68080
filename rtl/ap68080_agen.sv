@@ -37,7 +37,10 @@ module ap68080_agen
 	input  wire logic                          u_fin, u_dk, // a unit's last clock; its uop does not write its register
 	// the oldest group: in the clock it is in WB
 	output ap68080_pkg::bside_t                cp_bs,
-	output logic      [31:0]                   cp_pc,
+	output logic      [31:0]                   cp_pc,       // of its youngest uop, as the next three
+	output logic       [3:0]                   cp_ilen,
+	output logic       [7:0]                   cp_exc,
+	output logic                               cp_t0,       // on the list for the T0 trace
 	output logic                               bad,         // the oldest uop has an exception, or the core cannot do it
 	// AG: to EX's pipeline; DC1: address
 	output logic      [PIPES-1:0]              ag_v,
@@ -94,7 +97,7 @@ module ap68080_agen
 			              a_src: iu[p].a_src, a_reg: iu[p].a_reg, a_sxw: iu[p].a_sxw, a_upd: iu[p].a_upd,
 			              b_src: iu[p].b_src, b_reg: iu[p].b_reg, b_upd: iu[p].b_upd,
 			              imm: iu[p].imm, imm_b: iu[p].imm_b, d_v: iu[p].d_v, d_reg: iu[p].d_reg,
-			              br: iu[p].br, pred: iu[p].pred, alt: iu[p].target, un: in_uop[p].un, n: in_uop[p].n};
+			              br: iu[p].br, pred: iu[p].pred, alt: iu[p].target, un: in_uop[p].un, n: in_uop[p].n, last: iu[p].last};
 			in_g.pc[p]   = iu[p].pc;
 			in_g.ilen[p] = iu[p].ilen;
 		end
@@ -142,7 +145,7 @@ module ap68080_agen
 			if (kill || u_fin) blk <= 1'b0;
 			else if (rr_go) blk <= rr.x[0].n != 3'd0;
 			else if (bn == 3'd1) blk <= 1'b0;
-			// an exception: T017.  For now the core stops
+			// an exception from the front end: the uop stops here and is taken once all in front of it have committed
 			bad <= rr_v && rr.bad && !kill && (QA+1)'(rp - cp) == (QA+1)'(1);
 		end
 		if (rr_go) bn <= rr.x[0].n;
@@ -255,12 +258,15 @@ module ap68080_agen
 	end
 
 	//----------------------------------------------------------------------
-	// beside the window: what the oldest group's branch tells the fetch unit, and its address
+	// beside the window: what the oldest group's branch tells the fetch unit, its address, and what an exception needs
 	//----------------------------------------------------------------------
-	logic [$bits(cp_bs)+31:0] sq;
-	ap68080_lutram #(.AW(QA), .DW($bits(cp_bs) + 32)) side (.clk, .we(in_fire), .wa(wp[QA-1:0]), .wd({in_uop[0].bs, iu[0].pc}),
-		.ra(cp_n[QA-1:0]), .q(sq));
-	always_ff @(posedge clk) {cp_bs, cp_pc} <= sq;
+	logic [$bits(cp_bs)+44:0] sq;
+	/* verilator lint_off UNUSEDSIGNAL */
+	wire uop_t iy = PIPES > 1 && in_v[PIPES-1] ? iu[PIPES-1] : iu[0];
+	/* verilator lint_on UNUSEDSIGNAL */
+	ap68080_lutram #(.AW(QA), .DW($bits(cp_bs) + 45)) side (.clk, .we(in_fire), .wa(wp[QA-1:0]),
+		.wd({in_uop[0].bs, iy.pc, iy.ilen, iy.exc, iy.t0cof}), .ra(cp_n[QA-1:0]), .q(sq));
+	always_ff @(posedge clk) {cp_bs, cp_pc, cp_ilen, cp_exc, cp_t0} <= sq;
 
 `ifndef SYNTHESIS
 	logic [PIPES-1:0][49:0] sim [QD];
