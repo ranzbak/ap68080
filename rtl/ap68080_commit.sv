@@ -124,8 +124,9 @@ module ap68080_commit
 			d_v[p]   <= ex_d_v[p];
 			d_reg[p] <= ex_d_reg[p];
 		end
-		// the access belongs to ex_slot.  A jump to an odd address leaves the stack pointer and pushes nothing
-		st    <= done && ex_st && !odd && !(PIPES > 1 && ex_slot && mis0);
+		// the access belongs to ex_slot.  A jump to an odd address leaves the stack pointer and pushes nothing; the FPU
+		// may take its store back
+		st    <= done && ex_st && !odd && !(ex_u && ux.nost) && !(PIPES > 1 && ex_slot && mis0);
 		upd_v <= (done && ex_upd_v && !odd && !(uxv && ux.k == X_EXC && !ux.keep) && !(PIPES > 1 && ex_slot && mis0)) || t_we;
 		upd_reg <= t_we ? t_reg : ex_upd_reg;
 		upd_val <= t_we ? t_val : ex_upd_val;

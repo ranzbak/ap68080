@@ -217,9 +217,23 @@ compare_second_unimp:
         fnop
         move.l  (COUNT+8).l,d0
         check   d0,1,37
+
+        ; An unimplemented instruction: the frame has all 64 mantissa bits of an extended operand in memory for the FPSP,
+        ; although the registers hold 53.
+        dc.w    $f239,$480e             ; FSIN.X wide,FP0
+        dc.l    wide
+        move.l  (FRAME).l,d0
+        check   d0,UNIMP,38
+        move.l  (FRAME+40+BIAS).l,d0
+        check   d0,$40010000,39
+        move.l  (FRAME+44+BIAS).l,d0
+        check   d0,$89abcdef,40
+        move.l  (FRAME+48+BIAS).l,d0
+        check   d0,$01234567,41
         check   sp,$e000,29
         move.w  #$600d,($f102).l
         bra.s   *
+wide:   dc.l    $40010000,$89abcdef,$01234567
 unimp_handler:
         addq.l  #1,(COUNT).l
         fsave   (FRAME).l

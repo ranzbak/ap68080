@@ -48,15 +48,15 @@ start:
         sqrtcase fssqrt,fp1,$200
         sqrtcase fdsqrt,fp1,$200
         sqrtcase fsqrt,fp1,$240
-        movecase fdmove,inexact,$200,inexact
-        movecase fmove,inexact,$280,inexact
+        movecase fdmove,tiny,$200,tiny      ; 64 bits: inexact (its bits below double are gone in 53)
+        movecase fmove,tiny,$280,tiny       ; 64 bits: inexact
         movecase fsmove,inexact,$200,inexact
         movecase fdmove,tiny,$800,tiny
         movecase fmove,tiny,$880,tiny
         fmovem.x inexact,fp1
-        movecase fdmove,fp1,$200,inexact
         movecase fsmove,fp1,$200,inexact
         fmovem.x tiny,fp1
+        movecase fdmove,fp1,$200,tiny       ; 64 bits: inexact
         movecase fdmove,fp1,$800,tiny
 
         ; A handler resumes a BUSY frame with CU_SAVEPC=$FE. Its saved
@@ -129,5 +129,5 @@ fail:
         move.w  #$bad0,($f102).l
         stop    #$2700
 two:    dc.l    $40000000,$80000000,0
-inexact: dc.l   $3fff0000,$80000080,$00000400
-tiny:   dc.l    $3c000000,$ffffffff,$fffffc00
+inexact: dc.l   $3fff0000,$80000080,$00000800      ; 64 bits: $00000400
+tiny:   dc.l    $3c000000,$ffffffff,$fffff800      ; 64 bits: $fffffc00

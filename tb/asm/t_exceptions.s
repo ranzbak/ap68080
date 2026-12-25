@@ -15,7 +15,7 @@
 ;   format $2: + address@8                      (12 bytes)
 
 ; AP68080: parts that wait for a later task; set to 1 there.  Bus errors (T023) are the bench's: +cap=3 leaves them out
-HAVE_FSAVE	equ	0	; T018: FSAVE, FRESTORE
+HAVE_FSAVE	equ	1	; T018: FSAVE, FRESTORE
 HAVE_CHK2	equ	1	; T016: CHK2
 HAVE_MOVESFC	equ	0	; T021: the function code of MOVES on the bus
 

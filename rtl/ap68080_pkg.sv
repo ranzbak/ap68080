@@ -149,11 +149,13 @@ package ap68080_pkg;
 		logic        next;       // the stacked PC is the next instruction
 		logic        keep;       // the uop's address register update stands
 		logic [31:0] addr;       // the address field, with fv
+		logic        nost;       // (also without v) the uop's store is not made
 	} uexc_t;
 
 	// Transfers that depend on what a unit has found (uop_t.rt): the bytes of a bit field at its first address (byte, word or long
-	// word) and the one behind them (or none); the first store of CAS2 (or none).  Settled between RR and AG
-	typedef enum logic [1:0] {RT_NONE, RT_HEAD, RT_TAIL, RT_CAS2} rt_t;
+	// word) and the one behind them (or none); the first store of CAS2 (or none); FMOVEM, the register in slot u.dynk; FSAVE and
+	// FRESTORE, words of the frames longer than IDLE, and of BUSY only.  Settled between RR and AG
+	typedef enum logic [2:0] {RT_NONE, RT_HEAD, RT_TAIL, RT_CAS2, RT_FMV, RT_FLONG, RT_FBUSY} rt_t;
 
 	// One micro-operation (D3 to WB, doc/INTERFACES.md section 2).  u: the AP68040's fields and their meaning.
 	typedef struct packed {

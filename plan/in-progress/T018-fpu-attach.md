@@ -66,11 +66,27 @@ From T013:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+1. Boot part, committed first. Transfers that depend on the FPU: `rt_t` gets RT_FMV (slot of a dynamic FMOVEM), RT_FLONG and RT_FBUSY
+   (words of an FSAVE/FRESTORE frame); a cancelled FMOVEM slot adds 0 to the address. The FPU can take a store back (`nost`).
+2. The model sees FP registers: the writes of the core's FPU as an ordered stream, compared with the model's, because an operation
+   may finish after its instruction committed.
+3. New program `t_irq_fpu`: task switches (FSAVE, FMOVEM, FRESTORE NULL and back) at random clocks.
+4. FMOVE.P k = 4 (`frame_cmd1`): test in `t_fpu_frame_cmd` first.
+5. Expectations of the FPU programs for 53 bits, sets `fpu.txt` and `fpu_insn.txt`, the corpus rule 2a, Whetstone.
+6. `syn/gate_t018.sh`; what overlapping the FPU needs (`doc/`), for the time after T028.
 
 ## Progress
 
-(dated lines, only added to)
+2026-12-25: 1 to 3 work in lock step. The round bit of WBTEMP differs between unit and model for a quotient below 1: the
+unit has 55 quotient bits, so only one true bit below the 53. Now both show guard and sticky only (ARCHITECTURE.md 9).
+
+2026-12-25, boot part: FSAVE, FRESTORE (all frames), FMOVEM (static, dynamic, control registers), pending and precise exceptions.
+In lock step, `+wait=0` and `+wait=rand`: `t_fpmove`, `t_fpexc`, `t_fpiar_cc`, `t_fmovecr_ea`, `t_fscale_int0`, `t_fpu_frames`, `_class`, `_cmd`, `_snan`,
+`t_fpu_resume`, `audit_fpu_ea`, `t_exceptions` (HAVE_FSAVE = 1), `t_irq_fuzz`, `t_irq_fpu`, and that with `+irq=rand` for 24 seeds (about 110,000 instructions
+each). `tb/run_tests.sh $(cat tb/sets/fpu.txt)`: ALL PASSED; the sets `sup` and `int_direct`: ALL PASSED. Lint: PASS.
+Planted faults, all found: wrong FMOVEM slot (`t_fpmove`), long frame words always written (`t_fpu_frames`), the store of a trapped FMOVE made (`t_fpexc`),
+FSAVE leaves the exception pending and the frame a word short, a cancelled slot moves the address, wrong WBTEMP (`t_irq_fpu`), k-factor 4 as before
+(`t_fpu_frame_cmd`), `+corrupt=fp`.
 
 ## Result
 

@@ -630,22 +630,15 @@ R('FPU_K_IMM8', U(op='MOV', sz='L', a='IMM2', d='T1'), FLAST(a='EA0', b='T1'))
 R('FPU_K_IMM12', U(op='LATCH', sz='L', a='IMM'), U(op='MOV', sz='L', a='IMM2', d='T1'),
   FLAST(a='EA0', b='T1'))
 # FPn to <ea>
+# (the stores are the FPU's own uops: it can take them back, ap68040_fpif's st_kill)
 R('FPU_OUT',
   U(jc='EA0_DN', jt='FPU_OUTD.0'),
   F('EAL', ag='FEA', agw='T11'),
-  F('DISP', d='T0'),
-  U(jc='FMT_12', jt='FPU_OUT12.0'),
-  U(jc='FMT_8', jt='FPU_OUT8.0'),
-  U(jc='FMT_2', jt='FPU_OUT2.0'),
-  U(jc='FMT_1', jt='FPU_OUT1.0'),
-  _fst('T0', 0),
-  F('END', ag='FUPD', last=1))
-R('FPU_OUT1', _fst('T0', 0, msz='B'), F('END', ag='FUPD', last=1))
-R('FPU_OUT2', _fst('T0', 0, msz='W'), F('END', ag='FUPD', last=1))
-R('FPU_OUT8', F('GET', a='CONST', const=4, d='T1'), _fst('T0', 0), _fst('T1', 4),
-  F('END', ag='FUPD', last=1))
-R('FPU_OUT12', F('GET', a='CONST', const=4, d='T1'), F('GET', a='CONST', const=8, d='T2'),
-  _fst('T0', 0), _fst('T1', 4), _fst('T2', 8), F('END', ag='FUPD', last=1))
+  U(jc='FMT_12', jt='FPU_K_OUT12.1'),
+  U(jc='FMT_8', jt='FPU_K_OUT8.1'),
+  U(jc='FMT_2', jt='FPU_K_OUT2.1'),
+  U(jc='FMT_1', jt='FPU_K_OUT1.1'),
+  U(jc='ALWAYS', jt='FPU_K_OUT4.1'))
 R('FPU_OUTD', F('DISP', b='EA0', d='EA0'), F('END', last=1))
 R('FPU_K_OUTD', FCHK(), F('DISP', b='EA0', d='EA0'), F('END', last=1))
 def _kout(n, msz='L'):

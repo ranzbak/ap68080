@@ -157,8 +157,10 @@ write their own state (FPU registers, AMMX registers, SR, latches) directly.
 | a unit's uop that stores | its own + 5 | |
 
 **Transfers that depend on a unit** (`rt` of the uop, T016): the bytes of a bit field in memory at its first address (byte, word,
-long word), the one behind them (or none), and the first store of CAS2 (or none). The microcode is the same for all; the
-back end corrects size, displacement and strobes between RR and AG, from two registers of the units (`bf_nb`, `cas2_eq`). The
+long word), the one behind them (or none), the first store of CAS2 (or none), the register of an FMOVEM slot (or none) and the
+words of an FSAVE or FRESTORE frame (all, those of UNIMP and BUSY, those of BUSY). The microcode is the same for all; the
+back end corrects size, displacement and strobes between RR and AG, from registers of the units (`bf_nb`, `cas2_eq`, `fp_slots`,
+`fp_frame`). A cancelled FMOVEM slot also leaves the address register. The
 unit's uop before them is `N_WAIT`, or two uops away, so that the registers are right by then.
 
 Other costs of D3 in clocks: a microcode jump 2 instead of 0, MOVEM one more at its start, a memory-indirect address one more per
@@ -317,9 +319,10 @@ range that 68040.library's FPSP works with. The 68080 has 11 exponent bits.
 
 - A NaN with ones below the 53 bits keeps one of them (bit 11 set), so it stays a NaN. The 68040's default NaN is
   all ones in 53 bits.
-- WBTEMP of a frame: 53 bits, then guard, round, sticky in bits 10..8, bit 0 = the result was rounded up; the
-  frame's GRS field is 0 for it. ETEMP of a denormal single or double from memory: its value in extended format
-  (exponent $3F81 or $3C01, integer bit 0); the 80-bit unit loses 16 bits of the operand there.
+- WBTEMP of a frame: 53 bits, bit 10 guard, bit 9 zero, bit 8 sticky (one in any place below the guard bit;
+  a quotient below 1 has no true round bit), bit 0 = the result was rounded up; the
+  frame's GRS field is 0 for it. ETEMP of a denormal single or double from memory: its fraction in extended
+  format, integer bit 0, under the exponent $3F80 or $3C00 as WinUAE (Motorola's FPSP puts in its own); the 80-bit unit loses 16 bits of the operand there.
 
 **Speed.** One pipeline: D reads the registers, P1 forwards, compares and swaps, P2 aligns or subtracts (nine 24 x 17
 products), P3 adds or counts leading zeros, P4 normalises, P5 rounds, P6 writes and forwards. FADD, FSUB, FCMP, FMUL,

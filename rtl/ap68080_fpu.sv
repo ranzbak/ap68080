@@ -219,7 +219,7 @@ function automatic logic [2:0] frame_tag(input logic n, input logic i, input log
 	frame_tag = z ? 3'd1 : u ? (sd ? 3'd5 : 3'd4) : n ? 3'd3 : i ? 3'd2 : 3'd0;
 endfunction
 function automatic logic [15:0] frame_cmd1(input logic [15:0] cmd);   // the 040 stores FSQRT as 5, not 4
-	frame_cmd1 = (cmd[6:0] == 7'h04) ? (cmd | 16'h0001) : cmd;
+	frame_cmd1 = (cmd[15:13] != 3'b011 && cmd[6:0] == 7'h04) ? (cmd | 16'h0001) : cmd;
 endfunction
 function automatic logic [15:0] frame_cmd3(input logic [15:0] c);
 	frame_cmd3 = (c & 16'h03C3) | ((c & 16'h0038) >> 1) | ((c & 16'h0004) << 3);
@@ -271,7 +271,8 @@ logic        w_s, w_up;
 logic [17:0] w_e;
 logic [52:0] w_m;
 logic  [2:0] w_g;
-wire  [95:0] w_img = {w_s, w_e[14:0], 16'd0, w_m, w_g, 7'd0, w_up};
+// (the round bit is shown in the sticky one: a quotient below 1 has only one true bit after its 53)
+wire  [95:0] w_img = {w_s, w_e[14:0], 16'd0, w_m, w_g[2], 1'b0, |w_g[1:0], 7'd0, w_up};
 
 // what S_INJ loads into P2
 logic        x_s, x_near, x_st, x_sgl, x_dv;
