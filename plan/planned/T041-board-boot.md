@@ -49,6 +49,10 @@ From the main session, 2026-12-25:
 - b4 (superproject 1946f173, core ed4bd6a): 42,832 LUTs, `clk_114` +0.594, but `clk_ddr` **-0.232**, 37 end points, all from `g_sched.u_core/wr_mode_q` of the DDR3 controller (unchanged; +0.10, +0.04, +0.14, +0.08 in the four images before).
   b5 (`IMPL_EFFORT=high`) and b6 (`OPT_DIRECTIVE=ExploreArea`) are the same source. If they miss as well, `wr_mode_q` needs a copy or a register: a change in the superproject, with the DDR3 benches.
 
+- **The image for the first try is b6**: superproject 1946f173, core ed4bd6a, `OPT_DIRECTIVE=ExploreArea`; 42,240 LUTs, 14,256 slices (89.9 %), 115 BRAM, 66 DSP; every clock met, WNS +0.022 (`clk_ddr`), `clk_114` +0.435, WHS +0.036.
+  `~/.cache/ap080-images/b6_1946f173_ed4bd6a.bit`, sha256 c8fd02a7. T050's first pass on this core: 157 of 157 programs equal on the netlist and the RTL (one memory mode; t_fpmove_clk waits for T068).
+  b5 came out exactly as b4: `IMPL_EFFORT=high` is what the project does anyway.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
@@ -56,6 +60,13 @@ From the main session, 2026-12-25:
 ## Progress
 
 (dated lines, only added to)
+
+- 2026-12-25 21:59: **b6** loaded over JTAG, the backup copy of the SD card in the board. Paul: the core boots, xSysInfo shows 2.23 (same card and program: 1.11 with today's core, image qs1), so 2.01 times today's core; SysInfo's loop in simulation said 1.94.
+  Console: both drives are found with the same ATA commands as with qs1.
+  Not done yet: Ctrl-Amiga-Amiga, ten cold starts, ten keyboard resets, 3.1 and 3.2 (which one booted is not noted), `cpu`, ShowConfig, SetPatch with 68040.library, Set68080, a ROM load from the OSD.
+- 2026-12-25, b6, the same session: TBL Starstruck (AGA, written for a 68060 with FPU) runs clean from start to end (Paul). Mesh (RTG, FPU) was started before it; its result is not noted yet.
+- 2026-12-25, b6: `version 68040.library` says 46.3.
+- 2026-12-25 22:17, b6: Ink runs at 20 fps (Paul), 12.0 with qs1: 50 ms a picture instead of 83. Ink finds AMMX by itself, so its AMMX code should be the one running (STATS not read). A run of half an hour was started. The console shows the drives set up a second time after the first boot: one reset or reboot that came back.
 
 ## Result
 
