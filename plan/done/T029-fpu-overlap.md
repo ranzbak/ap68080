@@ -156,3 +156,9 @@ The table of clocks per instruction is in ARCHITECTURE.md section 9.
 `u.fp` in `issue`.
 
 **Not covered:** two pipes (no units there); a bus error on the operand of an operation (T023: it must hold back `go`, as `rej` does, or the operation runs twice); `t_fpu_dep` checks FP results in lock step only.
+
+### Gate on the VM (main session, 2026-12-25)
+
+`syn/gate_t029.sh` on cd5ab5a: skel_137 WNS +0.160 at 7.315 ns, full_128 +0.085 at 7.815 ns with 13 filler blocks, 88 % of the LUTs: **+1.09 ns at 8.815 ns in a full device** (T021 +1.05).
+Core 23,595 LUTs (T021 23,224), 45 BRAM, 21 DSP. Worst path: `fstate_cmd1` to `fpsr`, inside the FPU. New log messages waived by name.
+Accepted without the model's Whetstone of 1.9 (1.71) and with `t_fpmove_clk` red: what is missing is I214 (stores) and I210 (divide), the overlap itself is done. Whetstone 14.15 to 21.72 MWIPS.
