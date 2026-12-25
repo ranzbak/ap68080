@@ -68,3 +68,9 @@ Synth 8-6014\] .* element g_ap040\.snp_(stb|addr)_held_reg was removed.*/TG68K\.
 
 # The decoder's exception vectors are 4, 8, 10, 11 and 32 to 47 (TRAP): bits 4, 6 and 7 are 0 (T014).
 Synth 8-3333\] propagating constant 0 .* \((decode/\\s_reg|issue/\\[hm]_reg)\[exc\]\[[467]\] \)
+# T016: variables of one clock's calculation in the compare unit and the bit field unit's step counter: written before they are read.
+Synth 8-6014\] .* element [dhlr]_reg was removed.*/ap68080_units\.sv
+Synth 8-6014\] .* element [emp]_reg was removed.*/ap68080_bf\.sv
+# Bit fields: the byte shift from memory is below 32; the field's first bit is always in its mask.
+Synth 8-3333\] propagating constant 0 across .*\(bf/\\mf_reg\[5\] \)
+Synth 8-3333\] propagating constant 1 across .*\(bf/\\top_reg\[31\] \)
