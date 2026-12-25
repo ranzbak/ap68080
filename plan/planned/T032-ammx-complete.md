@@ -72,6 +72,42 @@ merges and writes all eight bytes. Rows still to build: PMULA, BFLYB, MINTERM, L
 - 2026-12-25: `sw/ammxtest`: eight new files, the trap lists reduced to what still traps; `t_ammxi` passes. The model runs `t_ammx` to its end.
 - 2026-12-25: planted faults on the VM; main (T030 done) merged; the acceptance set.
 
+- 2026-12-25: main again (T020). `tb_backend` had failed in between, also without this task (T030, fixed with T020).
+
 ## Result
 
-(test command, result, commit hash)
+(2026-12-25, in simulation, with T020 and T030 merged; the clock and the LUTs are not measured: `syn/gate_t032.sh`)
+
+RESULTTABLE
+
+**All rows of ISA.md 3.2 marked "build" are in the core** (now "have"), with every operand form: registers, memory with all modes, `#imm.Q`, `#imm.W`, B registers
+as base. PMULA, BFLYB, LSLQ, LSRQ: as fast as PMUL, BFLYW, the logic operations. MINTERM: two uops. LOADI, STOREI wait until the register's number is there.
+Where the manual is silent the core does what the model does; section 8 of `ISA.md` has the points (8 to 10, new 8a to 8c). `$FE09,$1104` runs now.
+
+**C2P with a b register traps now** (the AP68040 ignores it): the page has 0 there and names no second operand.
+
+**Red first.** On the old core `t_x080_ammx` stops at its first B register, `t_ammx_ops`, `t_ammx_rand` and `t_ammx` at their first new form.
+
+**Planted faults** (each in a copy, with `t_x080_ammx`, `t_ammx_ops`, `t_ammx_rand` in lock step): saturation and alpha 255 of PMULA; BFLYB's borrow; MINTERM's bypass, index and
+wait; two in the shifter; LOADI to An, to no register, to E, to (Bn)+'s own Bn, D register write; STOREI's bank and register form; -(Bn); B as base: 17 of 18 found,
+3 of them by one of the three programs only. The other one (LOADI to A7 in supervisor mode) has a test now, which finds it. `tb_ammx`: a missing borrow in BFLYW found.
+
+**Unit.** yosys, both with distributed RAM: 3,093 LUTs, before 2,454 (+639). Vivado made about 1,710 of the old one, so 2,200 to 2,350 are expected (budget 2,500, limit 2,800).
+The register files are `ap68080_lutram` now, no vendor primitive: 2 RAMB36 less for about 90 LUTs.
+
+**Defects found**
+- The lock step never compared the wide registers (their writes were to come on the commit port, `rnum` >= 32, and never did). `tb/lock_tap.sv` takes them from the write port now.
+- `ref/test_x080.cpp` dumped no memory byte that a test sets to what was there before: such a test checked less on the core.
+- `tb_useq`, `tb_backend` are not in T030's list: `tb_backend` failed from T030 to T020 (DBcc.L).
+
+**Paths made longer:** issue: the jump condition has four terms more (`ixr`, `ixk`); the record's `ext1`, `opw`, `wy`, `ren`, `po` one more input (the number); the base's register
+number `mn.bre` a selection; the uop's `d_v` one term; LOADI's An. decode: `am_ok`, LOADI's and STOREI's register field in S. AMMX unit: a and b to the DSP inputs one LUT; `lt` (new
+register) from the operation and MINTERM's table, T+1; `lo` two terms more and a truth table instead of fixed logic; shifter about six levels (new). subt to `sel_q` is unchanged.
+
+**For later tasks**
+- T023: `t_ammx` (483), `t_ammx2` (422), `t_ammxirq` (301) stop at their first bus error in an AMMX access; everything in front of it passes.
+- T021: a masked store reads eight bytes, merges and writes all eight. Another bus master's write in between would be lost, and it costs a load. Byte enables in the store buffer would remove both.
+- T041: `sw/ammxtest` has eight new files; a real 68080 has not run them.
+- MOVE16 (AMMX) `$0ED8` (section 8, 1): the lock step of `t_ammxi` stops there; with it replaced by `$F620` the whole program is in step.
+
+**Not checked:** the clock and the LUTs; two pipes; bus errors inside the new instructions; a real 68080.
