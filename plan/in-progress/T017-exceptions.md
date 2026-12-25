@@ -61,11 +61,43 @@ From T013:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+One place recognises everything: the clock in which a group is in WB (`kill`, a register). Nothing speculative needs a cure of
+its own: the kill drops it as after a wrong prediction.
+
+1. `ap68080_commit.sv`: `kill` also for a boundary with something waiting (`x_any`, a register: an interrupt above the mask, T1 or
+   T0 in force, a trace that is due), for CHK/TRAPcc, for a unit's exception, STOP, RESET, a throwaway frame, and for the oldest
+   uop with `exc`. A state machine behind it collects cause, next PC, address, old SR, writes SR and T8 to T12 through the
+   address-update write port, and gives `ap68080_issue` a record with the routine's address. The front end stays flushed and
+   gets no address until the routine's last uop jumps.
+2. A boundary counts only when the group commits in its last clock (never on a replay), so no noncachable read is lost.
+3. An exception routine carries the PC of its instruction (an interrupt's and a trace's: the stacked PC), so the commit port has
+   the harness's rules without a table.
+4. Order at a boundary: the instruction's own exception; trace; interrupt; the interrupt also right behind an exception routine,
+   before its handler's first instruction. No order between two causes is left to timing.
+5. Address errors: a direct branch to an odd address becomes vector 3 in D3 (its uop does nothing); RTS, RTD, RTR, RTE, JMP and
+   JSR through a register: bit 0 of the target in EX, which also stops the update of the stack pointer and the push.
+6. A mask written by an instruction holds at that instruction's own boundary: MOVE to SR stays in EX until the comparison with
+   the pins has seen it.
+7. IPL: a level counts when two samples in a row are the same; level 7 by its edge and by comparison. Autovectors only, so
+   `IACKV` goes out of the microcode.
+8. RESET: the bus unit finishes what it has and starts nothing, then `nresetout` is low for 512 bus clocks of 4.
+9. What the core cannot do yet gets `exc` = $FF: the core halts, as before. Vector 4 is then a real one.
+10. Benches: SR with 16 bits, `exc`/`vec`; `+irq=rand` in `tb_ap68080.sv`; `t_irq_fuzz.s`, `t_exc.s` (exceptions in bad places), `t_trace`
+    cases; sets; then NOEXC out and T015's set again. Interrupt latency measured in the bench.
+
+Trace against interrupt: decided for the manual, see Progress.
 
 ## Progress
 
 (dated lines, only added to)
+
+- 2026-12-25: trace and interrupt at one boundary. UM 8.2.6: with an interrupt pending at the end of a traced instruction, the
+  trace comes first; table 8-4: trace is priority 6, interrupt 8; 8.3, first bullet: after the exception processing of the
+  first, that of the interrupt starts at once, before the first handler runs. The 68040 corpus says nothing: all 125 slices of
+  its groups IRQ and ODD_IRQ (sampled 300:24) give the same result on the model with either order (117 pass, 8 listed in both
+  runs). `t_exceptions` 142/143 pinned the order of the AP68040; their comment calls it an open divergence, its hardware
+  argument (a nested address error stacks the accepted mask) only says that the interrupt was accepted. So: trace first, its frame
+  below, PC = the next instruction; then the interrupt, PC = the trace handler. Model, core and 142/143 changed to this.
 
 ## Result
 
