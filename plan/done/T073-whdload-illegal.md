@@ -33,8 +33,11 @@ Whether the address is the same every time, whether other WHDLoad titles start, 
   DLL off. `findings/ddr3/step1-clk114.md` lists temperature drift as not checked. The code that failed lies in DDR3. Not proven. Second: the SDRAM read path; third: fast dips of VCCINT.
 - Test: load b6 again while the chip is hot (the calibration runs again, hot). Stable then without the fan = it is the read point.
 
-## Open
+## Closed
 
-The hot reload; the two programs on Vivado's netlist; WHDLoad's core dump.
+2026-12-26 00:20, Paul: with a fan the chip is at 46 C; the search stops here, the core goes on. No defect of the core was found. The netlist run of the two programs was stopped, WHDLoad's core
+dump was not made, and Frontier's start with the fan is not noted. What stays: why 68 C is too much for a machine that is specified for 85 C. See the idea I216 (the DDR3 read point follows the temperature).
 
 ## Result
+
+No change to the core. Tests `t_cpushcode` and `t_cpushpatch` stay in the directed set.
