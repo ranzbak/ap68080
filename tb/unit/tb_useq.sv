@@ -486,9 +486,13 @@ module tb_useq;
 		e.k = k; e.a = a; e.b = b; e.c = c; e.d = d;
 		q[s].push_back(e);
 	endtask
+	logic [1:0][2:0] crl;                            // the control registers of this FMOVEM
 	task automatic run(input int s, input uop_t x, input logic ser, input logic [2:0] br);
 		logic [31:0] ea, up, a, b, m, res, at;
-		logic        plain, andt;
+		logic        plain, andt, dv;
+		// differs: the core's CRR of a register that is not in the list writes nothing (the AP68040 cancels the write in EX)
+		if (x.op == OP_FPU && x.cond == FC_CHK) crl[s] = x.target[28:26] == 3'd0 ? 3'b001 : x.target[28:26];
+		dv = x.d_v && !(x.op == OP_FPU && x.cond == FC_CRR && !crl[s][2 - x.imm[1:0]]);
 		if (idx[s] == only)
 			$display("%s op %0d sz %0d cond %h ccr %b | a %0d r%0d sxw %b upd %b | b %0d r%0d upd %b | imm %h %h | ag %b base %b r%0d idx %b r%0d l %b *%0d disp %h dmv %b %h | pinc %b upd %b r%0d %h upd2 %b r%0d %h | mem %0d sz %0d fc %0d lock %b%b wi %b prog %b dyn %0d.%0d | d %b r%0d | br %0d %h ser %b t0 %b exc %h last %b",
 				s == 0 ? "ref" : "new", x.op, x.sz, x.cond, x.ccr_we, x.a_src, x.a_reg, x.a_sxw, x.a_upd, x.b_src, x.b_reg, x.b_upd, x.imm, x.imm_b, x.ag,
@@ -540,7 +544,7 @@ module tb_useq;
 		if (plain && x.sz == SZ_B) res = {b[31:8], res[7:0]};
 		if (plain && x.sz == SZ_W) res = {b[31:16], res[15:0]};
 		if (!plain || x.ccr_we != 5'd0)
-			put(s, E_OP, {plain ? 4'd0 : x.cond, x.op, x.sz, x.ccr_we, x.d_v, x.d_reg, 8'd0}, a, b,
+			put(s, E_OP, {plain ? 4'd0 : x.cond, x.op, x.sz, x.ccr_we, dv, x.d_reg, 8'd0}, a, b,
 			    (x.op == OP_FPU && x.cond == 4'd0) || x.op == OP_AM || (x.op == OP_MUL && x.cond[2]) ? {x.ilen == 4'd1 ? 16'd0 : x.target[31:16], x.target[15:0]} : 32'd0);
 		if (x.mem[1]) begin
 			if (x.msz == SZ_Q) for (int i = 0; i < 4; i++) put(s, E_ST, {ea[31:4], 2'(i), 2'b00}, at, line_[s][i], 0);
@@ -548,7 +552,7 @@ module tb_useq;
 		end
 		if (x.upd_v)  rg[s][x.upd_reg] = up;
 		if (x.upd2_v) rg[s][x.upd2_reg] = rg[s][x.upd2_reg] + {{24{x.upd2_amt[7]}}, x.upd2_amt};
-		if (x.d_v)    rg[s][x.d_reg] = res;
+		if (dv)       rg[s][x.d_reg] = res;
 		if (ser) put(s, E_SER, 0, 0, 0, 0);
 		if (br != BR_NONE)
 			put(s, E_BR, {29'd0, br}, br == BR_EA ? ea : br == BR_A ? a : br == BR_B ? b : x.target, 0, 0);
