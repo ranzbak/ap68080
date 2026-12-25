@@ -70,7 +70,7 @@
 //   $F2E0 long  every access to the long word at the written address ends in a //
 //               bus error (0 turns it off)                                 //
 //   $F2E8 long  (read) options: bit 1 reset empties the instruction cache, //
-//               bit 2 two pipes, bit 3 AMMX, bit 4 FINT                    //
+//               bit 2 two pipes, bit 3 AMMX, bit 4 FINT, bits 6:5 PCR_MODE //
 //   $F2F4 long  poke data;  $F2F0 long  poke: memory at the written        //
 //               address = the data, behind the core's back (DMA)           //
 //   $F2FC word  bit 1: a poke drives snoop_stb a clock after it lands;     //
@@ -100,6 +100,9 @@
 `endif
 `ifndef FINT_HW
 `define FINT_HW 1
+`endif
+`ifndef PCR_MODE
+`define PCR_MODE 1
 `endif
 `ifndef FPU_DIV
 `define FPU_DIV 1
@@ -131,7 +134,7 @@ wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
 `else
 `define CORE ap68080
 `endif
-`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FPU_DIV(`FPU_DIV)) dut (
+`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(rst_req), .rst_ack(rst_ack),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
@@ -449,7 +452,7 @@ initial begin
 	mem.mem[16'hF160 >> 2] = {cap[15:0], 16'h0000};
 	mem.mem[16'hF170 >> 2] = {15'd0, irq_rand, 16'd0};
 	mem.mem[16'hF174 >> 2] = '0;
-	mem.mem[16'hF2E8 >> 2] = {27'd0, 1'(`FINT_HW), 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
+	mem.mem[16'hF2E8 >> 2] = {25'd0, 2'(`PCR_MODE), 1'(`FINT_HW), 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
 	repeat (16) @(posedge clk);
 	rst_n = 1'b1;
 	while (result == 0 && cycles < timeout) begin

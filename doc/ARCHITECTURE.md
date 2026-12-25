@@ -20,6 +20,7 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 | `FUSE` | 0, 1 | 0 until task T061 | fused pairs |
 | `X080` | 0, 1 | 1 | 68080 behaviour where it conflicts with the 68040 (`ISA.md` section 6) |
 | `FINT_HW` | 0, 1 | 1 | FINT/FINTRZ in hardware |
+| `PCR_MODE` | 0, 1, 2 | 1 | PCR never readable, after the key, always (`ISA.md` C11) |
 | `DC_KB` | 16, 32, 64, 128 | 64 | data cache size |
 | `FPU_DIV` | 1, 2 | 1 | core clocks per FPU step; 2 is the fallback of task T026 |
 | `XC7` | 0, 1 | 0 | Artix-7 specific mapping (rule: vendor neutral by default) |
@@ -338,7 +339,7 @@ repairs nothing: what wrong-path blocks did to them stays until the next redirec
   Every instruction that touches it (BANK prefix, AMMX, the 64-bit integer forms) issues alone in slot 0, so the
   second pipe adds no port here. 332 LUTs (E4). This split is what keeps the files small: one 64-entry file
   with the ports of two pipes is 3,180 LUTs.
-- USP/ISP/MSP, VBR, SFC/DFC, CACR, ITT/DTT, PCR: plain registers in `ap68080_commit.sv`.
+- USP/ISP/MSP, VBR, SFC/DFC, CACR, ITT/DTT, PCR: plain registers in `ap68080_units.sv` (USP, ISP, MSP: register file). Whether PCR may be read or written is decided there too, not in decode: the key is data.
 
 Ordinary 68040 instructions never write the wide file (`ISA.md` C13).
 
