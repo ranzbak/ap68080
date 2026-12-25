@@ -239,7 +239,8 @@ Now it has the decoder rows of T015; `tb/cov_check.py <programs>` lists those th
 drives the bus and the RTL runs beside it on the same inputs (`syn/sim/ap68080_pair.sv`); every output is compared at every
 clock. So a difference is reported at its first clock, equal means equal in clock counts too, and the RTL can be in step
 with the reference model at the same time (random programs). With `NAME` and `SRC` the same is done to a copy of `rtl/`:
-`syn/test/netlist_test.sh` plants traps V1 and V10.
+`syn/test/netlist_test.sh` plants traps V1 and V10. A PASS of this bench says `netlist_cycles=`; the script refuses any other, for without
+a simulator `run_tests.sh` and `run_rand.sh` build the RTL's and would pass on that.
 
 What differs between the two only because one is a simulation:
 

@@ -36,8 +36,12 @@ sim() {
 	DEFS="+define+NETLIST=$name -Wno-IMPLICIT -Wno-ASCRANGE -Wno-UNOPTFLAT" INCS="-I$SRC/rtl -I$SRC/rtl/fpu" VJ=$JOBS \
 		SRCS="$files $R/syn/sim/prims.sv $R/syn/sim/ap68080_pair.sv $d/net.v" tb/build_sim.sh || { echo "NETLIST FAIL: no simulator"; exit 1; }
 }
-# Without a simulator run_tests.sh and run_rand.sh build that of the RTL: every PASS must be the netlist bench's own
-only_net() { ! grep ' PASS ' "$1" | grep -v netlist_cycles= || { echo "NETLIST FAIL: these did not run on the netlist"; rc=1; }; }
+# Without a simulator run_tests.sh and run_rand.sh build that of the RTL: every PASS must be the netlist bench's own.  A program that
+# waits (WAITS) may fail, but as it does on the RTL
+only_net() {
+	! grep ' PASS ' "$1" | grep -v netlist_cycles= || { echo "NETLIST FAIL: these did not run on the netlist"; rc=1; }
+	! grep 'netlist differs' "$1" || rc=1
+}
 seeds=${SEEDS:-$([ $# = 0 ] && echo 200 || echo 0)}
 if [ $# != 0 ] || [ "${DIRECTED:-1}" = 1 ]; then
 	s=$(sim) || { echo "$s"; exit 1; }
