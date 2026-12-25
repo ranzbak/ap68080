@@ -3,7 +3,7 @@
 ; of them no ordinary number: zero, denormal, infinite, NAN, far exponents; random rounding, and exceptions enabled in one test of eight.
 ; Every group runs twice from the same random number, the second time from the caches, and must give the same checksum; what is
 ; right says the lock step.  With +irq=rand interrupts switch tasks in between.  The first group runs once more with the T1 trace.
-; build writes a group's code.  The first groups (n above 14) are chains of 24 instructions, drawn from producers, readers and those in between.
+; build writes a group's code.  The first groups (n above 16) are chains of 24 instructions, drawn from producers, readers and those in between.
 ;   n  group n (1 = the first producer) gave another checksum      98  the trace took another number of instructions
 ;   99  an unexpected exception
 
@@ -82,6 +82,12 @@ produce	macro				; number; it writes fp1, or a control register
 	ifeq	\1-14
 	fsglmul.x fp0,fp1
 	endc
+	ifeq	\1-15
+	dc.w	$F200,$0081		; FINT.X FP0,FP1 (without it in the core: vector 11)
+	endc
+	ifeq	\1-16
+	dc.w	$F210,$5483		; FINTRZ.D (A0),FP1
+	endc
 	endm
 
 reader	macro				; number
@@ -141,7 +147,7 @@ reader	macro				; number
 	endc
 	endm
 NREAD	equ	17
-NPROD	equ	14
+NPROD	equ	16
 NCHAIN	equ	8
 code	equ	$10000
 
@@ -200,9 +206,8 @@ rnd	macro
 .n\@:
 	endm
 
-; a group starts with this.  No interrupt while the FPU is in its reset state: there FSAVE after a handler's FMOVEM to memory gives NULL,
-; and IDLE in the model
-clear:	move.w	#$2700,sr
+; a group starts with this
+clear:	move.w	#$2000,sr
 	moveq	#0,d6
 	moveq	#0,d3
 	moveq	#0,d4
@@ -210,7 +215,6 @@ clear:	move.w	#$2700,sr
 	clr.l	-(sp)
 	frestore (sp)+
 	fmove.l	#0,fpcr
-	move.w	#$2000,sr
 	rts
 
 ; the registers and operands of a test
@@ -491,7 +495,7 @@ copy:	movem.l	d1/a0,-(sp)
 	movem.l	(sp)+,d1/a0
 	rts
 
-ptab:	dc.w	p1-ptab,p2-ptab,p3-ptab,p4-ptab,p5-ptab,p6-ptab,p7-ptab,p8-ptab,p9-ptab,p10-ptab,p11-ptab,p12-ptab,p13-ptab,p14-ptab,p15-ptab
+ptab:	dc.w	p1-ptab,p2-ptab,p3-ptab,p4-ptab,p5-ptab,p6-ptab,p7-ptab,p8-ptab,p9-ptab,p10-ptab,p11-ptab,p12-ptab,p13-ptab,p14-ptab,p15-ptab,p16-ptab,p17-ptab
 p1:	produce	1
 p2:	produce	2
 p3:	produce	3
@@ -506,7 +510,9 @@ p11:	produce	11
 p12:	produce	12
 p13:	produce	13
 p14:	produce	14
-p15:
+p15:	produce	15
+p16:	produce	16
+p17:
 rtab:	dc.w	r1-rtab,r2-rtab,r3-rtab,r4-rtab,r5-rtab,r6-rtab,r7-rtab,r8-rtab,r9-rtab,r10-rtab,r11-rtab,r12-rtab,r13-rtab,r14-rtab,r15-rtab,r16-rtab,r17-rtab,r18-rtab
 r1:	reader	1
 r2:	reader	2

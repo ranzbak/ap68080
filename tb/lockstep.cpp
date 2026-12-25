@@ -11,6 +11,7 @@
 #include <cstdarg>
 #include <deque>
 #include <map>
+#include <optional>
 #ifndef LOCK_SELF
 #include "svdpi.h"
 #endif
@@ -78,7 +79,8 @@ public:
 	u64  corrupt_at = 100, commits = 0, insns = 0;
 	bool failed = false, corrupted = false;
 	size_t fp_tail = 1;             // FP writes that may still be under way when the program ends
-	std::vector<std::pair<u32, bool>> berrs;   // where the core got bus errors since the last access error
+	std::vector<u32> berrs;         // where the core's reads got bus errors since the last access error
+	std::optional<Ref::AccErr> frame;              // ... or the frame of a store's or a fetch's
 
 	bool load(const char *hex) {
 		FILE *f = fopen(hex, "r");
@@ -99,7 +101,8 @@ public:
 	// the model from now on (shortcut: two reads of one counting register in flight at once would need a queue).
 	void bus(u32 a, u32 d, bool rd, bool err) {
 		u32 p;
-		if (err) berrs.push_back({a, !rd});
+		if (!rd && !err) put(a, d);     // an address register that an access error puts back
+		else if (err) { if (rd) berrs.push_back(a); }
 		else if (LockMem::map(a & ~3u, p) && p % 0x10000 >= 0xF100 && p % 0x10000 < 0xF400)
 			for (int i = 0; i < 4; i++) mem.m[p + i] = d >> (24 - 8 * i);
 	}
@@ -261,12 +264,16 @@ private:
 		insns++;
 		if (spoil_now("sr")) { cur.sr ^= 0x10; spoiled(); }     // here: only the last commit's SR counts
 		if (exc && cur.vec == 2) {
-			for (auto [a, wr] : berrs) cpu.inject_berr(a, wr);
+			for (u32 a : berrs) cpu.inject_berr(a);
 			berrs.clear();
-		}
+			cpu.set_access_error(frame ? &*frame : nullptr);
+			frame.reset();
+		} else cpu.set_access_error(nullptr);
 		if (irq && !cpu.inject_irq(irq))
 			bad("  interrupt      level %d: not allowed here, the model's SR is %04x\n", irq, cpu.sr);
 		const Step &s = cpu.step();
+		// the model stops at the first write of a double fault's frame, the core when all are out: nothing may commit after this
+		if (cpu.halted && exc) return fp_match(FP_LATE);
 		if (cur.pc != s.pc) bad("  %-14s %18x %18x\n", "pc", cur.pc, s.pc);
 		else if (s.insn && cur.opw != s.opw && s.vec < 0) bad("  %-14s %18x %18x\n", "operation word", cur.opw, s.opw);
 		if ((exc ? cur.vec : -1) != s.vec) bad("  %-14s %18d %18d\n", "exception", exc ? cur.vec : -1, s.vec);
@@ -390,6 +397,7 @@ void lock_init(const char *image, const char *corrupt, int corrupt_at, int sr_ma
 }
 void lock_reset() { lock->reset(); }
 void lock_bus(int a, int d, svBit rd, svBit err) { lock->bus(a, d, rd, err); }
+void lock_frame(int fa, int ssw, int wb1s, int d0, int d1, int d2, int d3) { lock->frame = Ref::AccErr{u32(fa), u16(ssw), u16(wb1s), {u32(d0), u32(d1), u32(d2), u32(d3)}}; }
 void lock_end() { lock->end(); }
 svBit lock_fp(int reg, int se, long long m) { return lock->fp_write(reg, {u16(se), u64(m)}); }
 svBit lock_wide(int reg, int we, long long v) { return lock->wide_write(reg, we, u64(v)); }

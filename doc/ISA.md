@@ -153,9 +153,9 @@ set real software uses (survey of released programs in the AP68040's `doc/AMMX.m
 |---|---|---|
 | Three-operand FPU through BANK (FADD/FMUL with E registers as FP registers) | `prm/fpu-unit.md`, `prm/fpu/*-3op.md` | trap: Apollo has dropped BANK on FPU instructions for future cores (`bank-prefix.md`, G 2026-10-26) |
 | "3DNOW" FPU forms in the AMMX space, FP8-FP31 | DS `decoder/3dnow.md` | trap: encodings only, scalar or packed is not documented |
-| FMOVE.D between D0-D7 and FPn (64-bit Dn) | `prm/fpu/fmove-dn.md` | build (T036); the .X form traps: its layout in a 64-bit register is not documented |
-| FDBcc.L | `prm/fpu/fdbcc-l.md` | build (same rule as DBcc.L) |
-| FMOVERZ | `prm/fpu/fmoverz.md` | build |
+| FMOVE.D between D0-D7 and FPn (64-bit Dn) | `prm/fpu/fmove-dn.md` | done (T036); the .X form traps: its layout in a 64-bit register is not documented |
+| FDBcc.L | `prm/fpu/fdbcc-l.md` | done (T036; same rule as DBcc.L) |
+| FMOVERZ, FMOVEURZ | `prm/fpu/fmoverz.md` | done (T036) |
 
 ## 4. No MMU: what each instruction and register does
 
@@ -184,7 +184,15 @@ behaves as the 68040 in this table, except for the FPU rows. The test is `tb/asm
 | Other MOVEC registers | SFC, DFC, USP, VBR, MSP, ISP exist. CAAR ($802), BUSCR ($008), PCR ($808) and all others: illegal instruction, vector 4 | same | PCR, counters, ACC0/1; reading in user mode allowed | As the 68040, plus ACC0/1 (section 3.1). PCR: C11. | UM 8.2.4; PRM-M 6-23 (30-40, 50-57, 302) |
 | FSAVE, FRESTORE | NULL frame (one long word 0) after reset or FRESTORE of one, also after FNOP, FBcc and the like; then IDLE $41000000 | all FPU instructions: line F, format $4 (LC040 too) | not documented | As the 68040. exec 47.115 finds the FPU only if FSAVE after reset stores exactly four bytes (4.3). | UM 9.8, A.5.1, B.5.1 (112, 113, 305-309) |
 | RTE with a format $4 frame | format error, vector 14 | accepted | 68060 frames | Format error: this core has the FPU. | UM 8.4.5, B.5.2 (310, 311) |
-| Access errors | bus errors and MMU faults | bus errors and ACR write protection | 68060-style frames (`isa-notes-measured.md`) | Format $7, from bus errors and DTT write protection only. Protection: SSW.ATC set, TM of the access, RW clear for a store; TAS, CAS and CAS2 fault on their read, with RW and LK set. | UM 8.2.1, 8.4.6, B.3.1, B.3.2 (330-385) |
+| Access errors | bus errors and MMU faults | bus errors and ACR write protection | 68060-style frames (`isa-notes-measured.md`) | Format $7, from bus errors and DTT write protection only. Protection: SSW.ATC set, TM of the access, RW clear for a store; TAS, CAS and CAS2 fault on their read, with RW and LK set. Bus errors (ATC clear): next paragraph. | UM 8.2.1, 8.4.6, B.3.1, B.3.2 (330-385) |
+
+**Bus errors** (T023; MC68040UM 8.4.6). A load or an instruction fetch is precise: the stacked PC is the instruction's own, no register has changed, and
+RTE starts it again from its beginning, MOVEM too. What it has stored by then is stored again. FA is the operand's address, for MOVE16 its line's, for a
+fetch that of the first bad long word. A store has left its instruction when the error comes ("normal write physical bus error"): the exception is taken at a later instruction
+boundary (behind a NOP at the latest), the stacked PC is the next instruction's, RW is clear, and WB1S, WB1A and WB1D hold the write: **the handler must do it**, as on the 68040. Each
+store that fails gets a frame of its own; if there are several, the handler sees them in program order. No load reads the old memory in between. A line that is pushed: SIZE = line,
+TT = TM = 0, PD0 to PD3. An error in the long words of a line that the operand does not need counts only when the program uses them. The core halts on an error in the processing of an
+access error, address error or reset, or on the fetch of its handler's first instruction. C23 in section 6 has the differences from the 68040.
 
 ### 4.2 Vector and frame in the two modes
 
@@ -218,7 +226,7 @@ The rows marked "read" are from the code of the file named (disassembled in T003
 
 | Item | Who needs it | Decision |
 |---|---|---|
-| FINT, FINTRZ in hardware | Code built with `-m68060` (mpega.library, faad: project notes of 2026-12-23). On a 68040 they trap and 68040.library emulates them: same result, about 100 times slower. | Execute in hardware. Invisible to 68040 software except for speed. Parameter `FINT_HW`, default 1; with 0 they trap as on the 68040 (needed for the cputest FINT groups, which pin the trap frames). |
+| FINT, FINTRZ in hardware | Code built with `-m68060` (mpega.library, faad: project notes of 2026-12-23). On a 68040 they trap and 68040.library emulates them: same result, about 100 times slower. | Execute in hardware. Invisible to 68040 software except for speed. Parameter `FINT_HW`, default 1; with 0 they trap as on the 68040 (needed for the cputest FINT groups, which pin the trap frames). The result has extended precision whatever the FPCR says (PRM, WinUAE, FPSP), the only exceptions are INEX2 and SNAN; a denormal operand traps to vector 55 as for FMOVE, so 68040.library still sees those. |
 | MOVEC PCR ($808) | 68080 programs and tools read the 68080 id $0440 (PRM `prm/integer/movec.md`) | Section 6, row "PCR". |
 | LPSTOP | Listed as kept on the 68080 (`core-at-a-glance.md`); ApolloOS idle | Not built: no Amiga software found that needs it; it traps (line F) as on the 68040. Ideas file I203. |
 | PLPA, HALT, PULSE, BUSCR, the 68060 exception frames, the 68060 FPU frames, removal of MOVEP/CAS2/CHK2/64-bit MUL/DIV | Nothing that runs on a 68040 or a 68080 | Not built. The removed instructions stay, as on the 68040. |
@@ -256,6 +264,7 @@ what the cputest corpus runs against).
 | C20 | Misaligned and PC-relative destinations | PC-relative destinations illegal | some allowed (`prm/integer-unit.md`), with a known fault (`pitfalls/pc-relative-destination.md`) | 68080 code that writes PC-relative | trap as the 68040; ideas file I204. |
 | C21 | MOVE16 with address bits 3-0 not zero | bits ignored: the 16-byte line that holds the address (PRM 4-126) | moves 16 bytes at any address | 68080 copy loops; 68040 code that relies on the masking; cputest MOVE16 | 68080 under the switch. |
 | C22 | LSLQ and LSRQ (codes 38, 39) | - | PRM `lsdq.md`: bit 0 of the code 0 = left; vasm 2.0f the same; DS and the comments in the AP68040's tests the other way round | Any program that uses them | As the PRM and the assembler: 38 left, 39 right. |
+| C23 | Access error frame | CM with the effective address: MOVEM goes on where it was; CU, CT, CP with a pending exception; write-backs in WB1 to WB3; MA for the second page | 68060 style frames | Virtual memory handlers (none without an MMU), debuggers that read the frame | Format $7, but CM, CU, CT and CP are never set, EA is 0, WB2S and WB3S are 0: MOVEM starts again, a trap or trace is stacked in front of the access error's handler or after it, and every failed store has its own frame with WB1. A MOVE16 store is reported as one long word (SIZE long, TT 0). MA is not set for an operand over the end of a page: FA is the operand's. RTE ignores the SSW. |
 
 C7, C8, C9, C10, C15 and C21 each have a program with both expectations, `tb/asm/t_conf_c*.s`; the corpus slices that change with the switch, each with its rows, are in `tb/x080_slices.txt`
 (`VERIFICATION.md` section 2). No slice of the corpus differs for another reason.

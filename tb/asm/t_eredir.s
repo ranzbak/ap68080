@@ -5,9 +5,9 @@
 ; front end round as it leaves EX; the stages behind it are flushed when it
 ; completes at WB.  Each case puts a mispredicted branch next to something
 ; that could overtake or undo that early redirect:
-;   1-4    a store that takes a bus error just before the branch (format $7,
-;          the store restarted, the branch then taken, its fall-through never
-;          executed), at four alignments
+;   1-4    a store that takes a bus error just before the branch (format $7:
+;          AP68080: at a boundary behind it, WB1 done by the handler; the
+;          branch taken, its fall-through never executed), at four alignments
 ;   5-6    the same with a load
 ;   7-9    trace on every instruction across a mispredicted branch: the
 ;          frames' PCs, in order
@@ -95,7 +95,8 @@ sbe	macro
 .st\@:	move.l	d0,(BERRREG).l
 	beq.s	.tk\@
 	failt	\2
-.tk\@:	chkm	berr_pc,.st\@,\2
+.tk\@:	nop
+	chkm	BERRREG,0,\2
 	endm
 
 	sbe	0,1
@@ -266,6 +267,30 @@ h_berr:
 	addq.l	#1,(nberr).l
 	move.l	2(sp),(berr_pc).l
 	move.l	$14(sp),(berr_fa).l
+	; the store that failed is done only when the handler has done it (MC68040UM 8.4.6): WB1, its data as on the bus
+	tst.b	19(sp)
+	bpl.s	.nowb
+	movem.l	d0-d1/a0,-(sp)
+	move.l	52(sp),a0
+	move.l	a0,d1
+	and.w	#3,d1
+	lsl.w	#3,d1
+	move.l	56(sp),d0
+	rol.l	d1,d0			; the first byte is on top
+	move.w	30(sp),d1
+	and.w	#$60,d1			; SIZE: 0 long, $20 byte, $40 word
+	beq.s	.wbl
+	swap	d0
+	cmp.w	#$40,d1
+	beq.s	.wbw
+	lsr.w	#8,d0
+	move.b	d0,(a0)
+	bra.s	.wbe
+.wbw:	move.w	d0,(a0)
+	bra.s	.wbe
+.wbl:	move.l	d0,(a0)
+.wbe:	movem.l	(sp)+,d0-d1/a0
+.nowb:
 	rte
 hb_bad:	failt	97
 

@@ -14,6 +14,7 @@
 ;   62-66 CACR.DE clear: a line that is there serves and takes stores, no new one comes
 ;   67-69 CACR.IE cleared: nothing old runs, then or later
 ;   70-71 CPUSH and CINV of the data cache: memory is read again
+;   72    a loop in the device's space: its 16 bytes are read again in every round
 
 FAILREG	equ	$F100
 DONEREG	equ	$F102
@@ -642,6 +643,22 @@ x	set	x+4
 	cinva	dc
 	move.l	(a2),d1
 	chkl	d1,$AAAAAAAA,71
+
+	move.l	#$528251CB,($F680).l	; addq.l #1,d2; dbra d3,*-2; rts
+	move.l	#$FFFC4E75,($F684).l
+	nop
+	moveq	#0,d2
+	moveq	#9,d3
+	move.l	(FETCHES).l,d4
+	jsr	($00DFF680).l
+	chkl	d2,10,72
+	move.l	(FETCHES).l,d2
+	sub.l	d4,d2
+	cmp.l	#40,d2
+	bcc.s	.c4
+	move.w	#72,(num).l
+	bra	fail
+.c4:
 	move.w	#$600D,(DONEREG).l
 	bra.s	*
 

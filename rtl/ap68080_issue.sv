@@ -12,16 +12,20 @@
 // An exception enters as a record with the address of its routine and zeros else, as the reset does.
 //
 // Other than in the AP68040: an update of the first address is made at once, never deferred into a later uop, and MOVEM
-// loads its registers in order from a copy of the address: without an MMU no instruction is restarted in its middle.
+// loads its registers in order.  After a bus error the instruction starts again from its beginning, so what gives the address must
+// not be loaded before the last read is done: such a register waits in T2 (base) or T3 (index).
 `default_nettype none
 module ap68080_issue
 	import ap68040_pkg::*, ap68040_upkg::*;
 	import ap68080_pkg::drec_t, ap68080_pkg::unit_t, ap68080_pkg::N_WAIT;
 	import ap68080_pkg::U_NONE, ap68080_pkg::U_SH, ap68080_pkg::U_MD, ap68080_pkg::U_FP, ap68080_pkg::U_AM, ap68080_pkg::U_CT;
-	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX, ap68080_pkg::N_AM, ap68080_pkg::N_MUL, ap68080_pkg::N_ACC, ap68080_pkg::X080;
+	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX, ap68080_pkg::N_AM, ap68080_pkg::N_MUL, ap68080_pkg::N_ACC;
 	import ap68080_pkg::U_BF, ap68080_pkg::U_CM, ap68080_pkg::RT_NONE, ap68080_pkg::RT_HEAD, ap68080_pkg::RT_TAIL, ap68080_pkg::RT_CAS2;
 	import ap68080_pkg::RT_FMV, ap68080_pkg::RT_FLONG, ap68080_pkg::RT_FBUSY;
-(
+#(
+	parameter bit X080    = ap68080_pkg::X080,
+	parameter bit FINT_HW = ap68080_pkg::FINT_HW
+)(
 	input  wire logic       clk, rst, flush,
 	input  wire logic       r_v,
 	input  wire drec_t      r,
@@ -207,12 +211,13 @@ module ap68080_issue
 
 	//----------------------------------------------------------------------
 	// MOVEM: the first clock takes the mask and, where the transfers cannot use the address register itself, copies the
-	// address into T11; then one transfer a clock.  -(An): mask bit 0 is A7, addresses go down
+	// address into T11; then one transfer a clock.  -(An): mask bit 0 is A7, addresses go down.  Bits 16 and 17 of the mask: the
+	// base or the index is on the list; at the end it takes what was loaded for it
 	//----------------------------------------------------------------------
-	logic [15:0] mv_mask, mv_low, mv_rest;
+	logic [17:0] mv_mask, mv_low, mv_rest;
 	logic  [3:0] mv_n;
 	logic  [6:0] mv_off, mv_add;
-	logic        mv_pd, mv_pi, mv_ld;
+	logic        mv_pd, mv_pi, mv_ld, mv_tb, mv_ti;
 	always_comb begin
 		logic [3:0] bi;
 		mv_pd = h.ea0.m == EM_APD; mv_pi = h.ea0.m == EM_AIP;
@@ -220,17 +225,20 @@ module ap68080_issue
 		bi = 4'd0;
 		for (int i = 15; i >= 0; i--) if (mv_mask[i]) bi = 4'(i);
 		mv_n    = bi ^ {4{mv_pd}};
-		mv_low  = mv_mask & (~mv_mask + 16'd1);
+		mv_low  = mv_mask & (~mv_mask + 18'd1);
 		mv_rest = mv_mask & ~mv_low;
-		mv_one  = mv_rest == 16'd0;
+		mv_one  = mv_rest == 18'd0;
 		mv_an   = mv_n == {1'b1, h.ea0.r};
 		mv_add  = (h.sz == SZ_L) ? 7'd4 : 7'd2;
-		mv_copy = !mv_pd && !mv_pi && !(h.ea0.m == EM_AI && !(mv_ld && h.ext1[{1'b1, h.ea0.r}]));
+		mv_copy = !mv_pd && !mv_pi && h.ea0.m != EM_AI;
+		mv_tb   = mv_ld && (h.ea0.m == EM_AI || h.ea0.m == EM_AD16 || (h.ea0.m == EM_AX && !h.ea0.bs)) && h.ext1[{1'b1, h.ea0.r}];
+		mv_ti   = mv_ld && (h.ea0.m == EM_AX || h.ea0.m == EM_PCX) && !h.ea0.is && h.ext1[{h.ea0.xa, h.ea0.xr}] &&
+		          !(mv_tb && {h.ea0.xa, h.ea0.xr} == {1'b1, h.ea0.r});
 	end
 	always_ff @(posedge clk) begin
 		if (step && uw.loop && !j_v && !(h.mi && !s_v) && !ptr) begin
 			mv_act  <= 1'b1;
-			mv_mask <= mv_act ? mv_rest : h.ext1;
+			mv_mask <= mv_act ? mv_rest : {mv_ti, mv_tb, h.ext1};
 			mv_off  <= mv_act ? mv_off + (mv_pd ? -mv_add : mv_add) : mv_pd ? -mv_add : 7'd0;
 			mv_t11  <= mv_copy;
 		end
@@ -323,6 +331,7 @@ module ap68080_issue
 		logic         [4:0] bre, xr, rb, rw;
 		logic               rb_v;
 		logic               mv, mv1, mvl, mv_t11, mv_an, mv_ld;   // MOVEM: its first clock; the last transfer
+		logic               mv_x, mv_t2, mv_t3;   // ... the base or index gets its value; its load goes to T2, T3
 		logic         [6:0] mv_off, mv_add;
 		logic         [4:0] sp;
 		logic        [31:0] tg;
@@ -382,9 +391,9 @@ module ap68080_issue
 		mn.sa  = small_(uw.a, h, uw.cval);
 		mn.sb  = small_(uw.b, h, uw.cval);
 		mn.imm = h.imm; mn.opw = h.opw; mn.ext1 = h.ext1;
-		if (uw.cond_inst == 3'd7) begin        // AMMX STORE and LOAD between a temporary and register wx or wy; bit 7: ap68080_ammx.sv
+		if (uw.cond_inst == 3'd7) begin        // AMMX STORE and LOAD between a temporary and register wx or wy (cval bit 0); bit 7: ap68080_ammx.sv
 			mn.opw  = {8'hFE, {2{wn[4]}}, 6'd0};
-			mn.ext1 = {{2{wn[3:0]}}, 8'h81};
+			mn.ext1 = {{2{wn[3:0]}}, !uw.cval[1], 7'h01};
 		end
 		mn.sxw = uw.sxw == 2'd1 || (uw.sxw == 2'd2 && h.sz == SZ_W);
 		mn.me1 = h.mi ? s_use1 && !(ptr && !ptr1) : use1;
@@ -412,6 +421,9 @@ module ap68080_issue
 			default: mn.rw = 5'(uw.agw - 6'd25);
 		endcase
 		mn.mv = uw.loop; mn.mv1 = uw.loop && !mv_act; mn.mvl = mv_one; mn.mv_t11 = mv_t11; mn.mv_an = mv_an; mn.mv_ld = mv_ld;
+		mn.mv_x  = mv_mask[15:0] == 16'd0;
+		mn.mv_t2 = mv_mask[16] && (mn.mv_x || mv_an);
+		mn.mv_t3 = mv_mask[17] && !mn.mv_t2 && (mn.mv_x || mv_n == {h.ea0.xa, h.ea0.xr});
 		mn.mv_off = mv_off; mn.mv_add = mv_add;
 		mn.sp  = sp_reg;
 		mn.tg  = h_tg;
@@ -513,7 +525,7 @@ module ap68080_issue
 		if (m.sxw) nu.imm[31:16] = {16{nu.imm[15]}};
 		nu.imm_b = m.sb;
 		nu.d_v   = m.od.v && m.od.src == OS_REG; nu.d_reg = m.od.r;
-		if (m.op == OP_AM && ((m.cnd == AM_STR) ? (m.opw[8] || m.opw[3]) : (m.opw[6] || m.ext1[11] || m.ext1[7]))) nu.d_v = 1'b0;
+		if (m.op == OP_AM && ((m.cnd == AM_STR || m.cnd == AM_STH) ? (m.opw[8] || m.opw[3]) : (m.opw[6] || m.ext1[11] || m.ext1[7]))) nu.d_v = 1'b0;
 		nu.ser   = m.ser;
 		nu.br    = nu.ser ? BR_IMM : m.uw.br;
 		nu.pred  = m.pred && m.uw.br != BR_NONE && !nu.ser;
@@ -641,6 +653,12 @@ module ap68080_issue
 					nu.upd_v = 1'b1; nu.upd_reg = m.bre; nu.pinc = pi; nu.upd_amt = {m.mv_off[6], m.mv_off} + {1'b0, m.mv_add};
 				end
 				if (m.mv_ld && pi && m.mv_an) nu.d_v = 1'b0;         // (An)+ wins over a loaded An
+				if (m.mv_x) begin
+					nu.d_reg = m.mv_t2 ? m.bre : m.xr;
+					nu.a_src = OS_REG; nu.a_reg = R_T0 + (m.mv_t2 ? 5'd2 : 5'd3); nu.a_sxw = 1'b0;
+					nu.base_v = 1'b0; nu.ag = 1'b0; nu.mem = M_NONE;
+				end
+				else if (m.mv_t2 || m.mv_t3) nu.d_reg = R_T0 + (m.mv_t2 ? 5'd2 : 5'd3);
 				if (pd && m.mv_an) begin          // -(An) stores An - size
 					nu.op = OP_SUB; nu.sz = SZ_L;
 					nu.a_src = OS_IMM; nu.imm = {25'd0, m.mv_add};
@@ -686,9 +704,9 @@ module ap68080_issue
 		dn  = m.opw[5:3] == 3'd0;
 		o   = m.ext1[6:0]; f = m.ext1[12:10];
 		i   = f == 3'd0 || f == 3'd4 || f == 3'd6;
-		ari = m.ext1[15:13] == 3'b000 || (m.ext1[15:13] == 3'b010 && f != 3'd3 && f != 3'd7 && !(dn && !i && f != 3'd1) && m.opw[5:3] != 3'd1);
-		mem = m.opw[5:4] != 2'd0 ? m.opw[5:3] != 3'd7 || m.opw[2:1] == 2'd0 : dn && (i || f == 3'd1);      // data alterable
-		fr.ov  = m.un == U_FP && m.cnd == FC_CHK && (m.sz == SZ_W ? gen && ari && op_in_hw(o) :
+		ari = m.ext1[15:13] == 3'b000 || (m.ext1[15:13] == 3'b010 && f != 3'd3 && f != 3'd7 && !(dn && !i && f != 3'd1 && !(X080 && f == 3'd5)) && m.opw[5:3] != 3'd1);
+		mem = m.opw[5:4] != 2'd0 ? m.opw[5:3] != 3'd7 || m.opw[2:1] == 2'd0 : dn && (i || f == 3'd1 || (X080 && f == 3'd5));      // data alterable
+		fr.ov  = m.un == U_FP && m.cnd == FC_CHK && (m.sz == SZ_W ? gen && ari && (op_in_hw(o) || (FINT_HW && (o == 7'h01 || o == 7'h03))) :
 		         gen ? m.ext1[15:13] == 3'b011 && mem : m.opw[8] == 1'b0);
 		fr.sys = m.un == U_FP && (m.cnd == FC_CRW || (m.cnd == FC_END && !gen));
 		fr.s_v = fr.ov && m.sz == SZ_W && m.ext1[15:13] == 3'b000;

@@ -8,7 +8,8 @@ module ap68080_backend
 	parameter int DC_KB = ap68080_pkg::DC_KB,
 	parameter int SB_N  = ap68080_pkg::SB_N,
 	parameter bit FPU_ON  = ap68080_pkg::FPU,
-	parameter bit X080_ON = ap68080_pkg::X080
+	parameter bit X080_ON = ap68080_pkg::X080,
+	parameter bit FINT_ON = ap68080_pkg::FINT_HW
 )(
 	input  wire logic                clk, rst,
 	// D3
@@ -39,8 +40,10 @@ module ap68080_backend
 	input  wire logic                fill_req, fill_cach,
 	input  wire logic                fill_dc,      // the data cache may have it
 	input  wire logic [31:4]         fill_addr,
-	output logic                     fill_v, fill_last, fill_keep,
+	output logic                     fill_v, fill_last, fill_keep, fill_bad,
 	output logic [31:0]              fill_data,
+	input  wire logic                fe_v,         // a bus error instead of the next instruction
+	input  wire logic [31:1]         fe_pc, fe_fa,
 	// control registers; instruction cache invalidation (ap68080_units.sv)
 	output logic                     smode, master,
 	output logic                     ix_v,         // LOADI, STOREI: a register's number
@@ -96,12 +99,16 @@ module ap68080_backend
 	logic  [1:0]                 ex_size;
 	logic                        ex_upd_v, ccr_load;
 	logic  [4:0]                 ex_upd_reg, ccr, ccr_arch;
-	logic                        dw_v, dw_rdy, dr_v, dr_fill, dr_beat, dr_done;
+	logic                        dw_v, dr_v, dr_fill, dr_beat, dr_done;
 	acc_t                        dw, dr;
 	logic [31:0]                 dw_data;
 	logic  [0:7]                 rd_be;
 	logic  [3:0]                 rd_word;
 	logic                        rd_err;
+	winfo_t                      dw_i;
+	logic                        w_end, w_bad, we_v, we_st, we_over, we_pop, we_push, we_frz, we_ld, dw_go, dw_free;
+	logic [31:0]                 w_addr, w_data, we_fa, we_data;
+	logic  [9:0]                 we_ssw;
 `ifndef SYNTHESIS
 	logic [PIPES-1:0][31:0]      cp_pcs;
 	logic [PIPES-1:0][15:0]      cp_opw;
@@ -168,12 +175,15 @@ module ap68080_backend
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
-	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N)) dcache (.clk, .rst, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .mnt(dc_mnt), .mnt_a,
+	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N)) dcache (.clk, .rst, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .mnt(dc_mnt), .mnt_a,
 		.st_ln, .st_hit, .st_new, .ex_code, .st_code, .xi_v, .xi_ln, .if_v(fill_req), .if_dc(fill_dc), .if_ln(fill_addr[31:6]), .if_ok, .clear, .flush(rst_req || quiet), .flushed,
 		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
 		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ex_w, .ex_rd, .ex_slow, .ex_rej(rej), .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
-		.go, .part_next, .solo, .dw_v, .dw, .dw_data, .dw_rdy, .dr_v, .dr_fill, .dr,
-		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err));
+		.go, .part_next, .solo, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy(dw_free && !we_frz), .dr_v, .dr_fill, .dr,
+		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err), .dr_bad(fill_bad));
+	assign dw_go = dw_v && !we_frz;
+	ap68080_werr werr (.clk, .rst, .dw_take(dw_go && dw_free), .dw_su(dw.su), .dw_be({dw.be[2], dw.be[1]}), .dw_i, .w_end, .w_bad, .w_addr, .w_data, .v(we_v), .st(we_st), .over(we_over), .pop(we_pop),
+		.push(we_push), .fa(we_fa), .data(we_data), .ssw(we_ssw));
 	ap68080_exec #(.PIPES(PIPES)) exec (.clk, .rst, .kill, .ag_v, .ag_x, .d1, .ra(ra_ex), .rd(rd_ex),
 		.ld_q, .ld_ex, .ld_wb, .st_ex_slot(ex_slot), .st_wb_slot(wb_slot), .ex_ea,
 		.ex_w, .ex_first, .ux, .ua, .ub, .u_fin, .u_dk, .u_tk, .u_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .now, .wst_ra, .wst_rd, .commit, .l_arch, .ex_taken, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ex_last,
@@ -184,15 +194,15 @@ module ap68080_backend
 		);
 	ap68080_commit #(.PIPES(PIPES)) wb (.clk, .rst, .ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt,
 		.ex_w, .ex_taken, .ex_last, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ux(uexc), .cp_bs, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad,
-		.res, .ex_slow(again), .ex_flt, .wb_ea, .wb_ssw, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .jump, .hold, .target, .commit, .st_push, .ex_code, .st_code, .xi_busy, .refetch, .flushed, .ccr_load, .ccr_arch, .l_arch, .l_f(lw.f), .u_late,
+		.res, .ex_slow(again), .ex_flt, .wb_ea, .wb_ssw, .fe_v, .fe_pc, .fe_fa, .st_busy(dw_busy), .we_v, .we_st, .we_push, .we_over, .we_fa, .we_data, .we_ssw, .we_pop, .we_frz, .we_ld, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .jump, .hold, .target, .commit, .st_push, .ex_code, .st_code, .xi_busy, .refetch, .flushed, .ccr_load, .ccr_arch, .l_arch, .l_f(lw.f), .u_late,
 		.rf_we(cm_we), .rf_wa(cm_wa), .rf_wd(cm_wd), .ipl_n, .sr, .vbr, .sr_we, .sr_d, .x_v, .x_rt, .x_rpc(x_pc), .quiet, .nresetout, .idle, .halted, .x_ipc
 `ifndef SYNTHESIS
 		, .ccr_s0, .ex_ea, .ex_size, .cp_pcs, .cp_opw, .cp_fused, .cp_last, .cmt(cmt_wb)
 `endif
 		);
 	generate if (PIPES == 1) begin : g_units
-		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
-			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .fin(u_fin), .fin_wait(u_wfin),
+		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON), .FINT_ON(FINT_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
+			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .we_v, .fin(u_fin), .fin_wait(u_wfin),
 			.u_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_slow, .rej(u_rej), .rej_x, .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .cm_addr, .dc_do, .dc_op, .dc_rdy, .tt);
 	end
@@ -201,9 +211,9 @@ module ap68080_backend
 		assign smode = 1'b1;
 		wire unused = &{1'b0, sr_we, sr_d, dw_busy, dc_rdy};
 	end endgenerate
-	ap68080_biu biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_pend, .dw_v, .dw, .dw_data, .dw_rdy, .dw_busy, .dr_v, .dr_fill, .dr,
+	ap68080_biu biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_pend, .dw_v(dw_go), .dw, .dw_data, .w_end, .w_bad, .w_addr, .w_data, .dw_rdy(dw_free), .dw_busy, .dr_v, .dr_fill, .dr,
 		.if_v(fill_req && if_ok), .if_addr(fill_addr), .if_cach(fill_cach), .dr_beat, .if_beat(fill_v), .if_last(fill_last), .if_keep(fill_keep), .rd_word, .rd_be,
-		.rd_data(fill_data), .dr_done, .rd_err,
+		.rd_data(fill_data), .dr_done, .rd_err, .rd_bad(fill_bad),
 		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_size, .mem_addr, .mem_wdata, .mem_fc,
 		.mem_ack, .mem_burst, .mem_berr, .mem_rdata);
 endmodule

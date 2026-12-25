@@ -15,6 +15,7 @@ this repository under the same paths (task T002).
 | Random dual-issue programs | `tb/run_dualrand.sh`, `tools/dualrand/gen.py` | Becomes the pipe-count differential: the same random program with `PIPES=1` and `PIPES=2`, every checkpoint equal. | generator gets memory operands and fusable pairs; `UNITS=1` (T028): lock step instead, with one pipe |
 | AMMX tests | `tb/asm/t_ammx*.s`, `tb/tools/gen_ammx.py`, `sw/ammxtest` | Unchanged; new rows for the instructions ISA.md marks "build". | |
 | 68080 integer additions (T030) | `tb/asm/t_x080_<row>.s`, `t_x080_off.s` (`X080=0`) by `tb/tools/gen_x080_rows.py`; `t_x080_rnd.s` by `gen_x080_rnd.py [seed] [instructions]` | One program per row of ISA.md 3.1, made of the unit tests of the model (`ref/test_x080.cpp`, values from the manual): D, A, B, E registers, accumulators, flags, memory, vector and PC compared. The random program checks nothing itself: lock step, `+irq=rand`. | new |
+| FINT, FMOVERZ (T036) | `t_fint.s`, `t_fmoverz.s` by `tb/tools/gen_fint.py [rz]` | Results by exact fractions on the host: every place of the binary point, ties and their neighbours, special values, in the four modes; FPSR, `INEX2` enabled, denormal operands. `$F2E8` bit 4 tells a program that the core has FINT. | new |
 | FPU programs and the FPU pipe bench | `tb/asm/t_fp*.s`, `tb/tb_fpu_pipe.sv` | The import keeps them unchanged for the imported FPU, which stays as a reference. For the 53-bit FPU: section 2a. | expectations with more than 53 mantissa bits |
 | Benchmarks | `tb/run_bench.sh`, `tb/c/` | Dhrystone and Whetstone; the acceptance numbers of the performance tasks. | |
 | Out-of-context scripts | `syn/vivado_ooc.tcl`, `syn/paths_by_module.py` | Base of `syn/` here; `study/vm/ooc.tcl` is the small-module form. | |
@@ -45,8 +46,13 @@ at `$00DFF000`. `t_region` (T020) uses the second and compares a log of the devi
 is noncachable.
 **Cache modes** (T020). The bench's memory is there again at `$01000000`, `$02000000` and `$03000000`, the whole megabyte. `t_ttmode` gives each copy its own mode and so sees
 what memory holds and what the cache does. It must not ask which line was evicted: the reference model has 16-byte lines. `+cb`: everything but the bench's
-page is copyback; `t_sbcnt` (looks at memory through an alias) and `audit_push_frame` (a bus error on a push, T023) fail with it. `tb_backend` draws the mode of every access
+page is copyback; `t_sbcnt` (looks at memory through an alias) fails with it. `tb_backend` draws the mode of every access
 at random, and DE, and ends every seed with a push of all lines and a compare of memory.
+**Bus errors** (T023). `$F2E0` = an address: every access to that long word ends in a bus error until the register is 0. `t_berr` has the frames; `t_berr_sweep` runs 30 small programs
+once for each long word of their data and code with an error there, in three cache modes, and compares registers, flags, FPU and memory with the run without an error; its table says which
+long words must give an error. The cputest corpus has no bus errors (its AE groups are address errors): `tb/sets/buserr_insn.txt` runs the instructions whose routines or restart T023 changed.
+**Line fills** (T024). `tb_fill` is the whole core with random programs of loads, stores, CPUSH and CINV on a few lines, most of one set, with chipset writes to the line that is on the bus and
+with bus errors that come once: an access error may name only an operand that holds the bad long word. `bench_miss` and `bench_nocache` are measurements that check their sums: clocks of loops that miss, and without the caches.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv` with one pipe: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
 every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 24 loops: a wait too many fails as well as one too few.
@@ -124,7 +130,8 @@ The pipeline is new, so directed tests are not enough.
 
 `ref/ap68080_ref.h` is the interface: `Bus` is the memory, `step()` executes one instruction with the exception it causes
 (or one pending trace, or one interrupt) and returns PC, operation word, vector, stores and FP register writes.
-`inject_irq(level)` and `inject_berr(address, write)` count for the next step only. A store marked `undefined` has a value
+`inject_irq(level)` and `inject_berr(address)` count for the next step only. A store's bus error is raised at the next boundary, as in the core; in lock
+step `set_access_error(frame)` gives the core's time and frame instead. A store marked `undefined` has a value
 the manual does not define; `optional`: the 68040 may leave it out (CAS). A step that ends in a double bus fault has
 vector 2 and `halted`. `Config::x080` switches the 68080 part on; `w` has its registers, `q(n)` numbers them as AMMX does.
 
@@ -136,7 +143,7 @@ else, at the step `ref/run_ref.sh` knows; with that place changed in a copy they
 | t_ammxi, t_ammxirq, t_m16u, t_x080 | MOVE16 (AMMX) `$0ED8`, which ISA.md 3.1 does not build (section 8, 1) |
 
 `t_ammxi`, `t_ammx` and `t_ammxirq` have the whole list of `ISA.md` 3.2 since T032 and expect traps only where that table has them. Of the 68040 programs only `t_fpu` notices
-the switch (a double in Dn).
+the switches (a double in Dn, FINT): it leaves those traps out where the bench word `$F2E8` says the hardware does it.
 
 **Not modelled:** time (cycles, `$F108` stamps, the order of bus cycles, prefetch: a fetch error is
 seen when the word is executed); MMU translation (ISA.md section 4); the replacement choice of the caches (a round robin

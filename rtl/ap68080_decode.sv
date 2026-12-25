@@ -174,7 +174,7 @@ module ap68080_decode
 	                                    input logic [9:0] dflt);
 		fpu_k = dflt;
 		if (fp_ld(x) && m != EM_AN) begin
-			if (m == EM_DN) fpu_k = UA_FPU_K_LD4;
+			if (m == EM_DN) fpu_k = X080 && x[12:10] == 3'd5 ? UA_FPU_K_LDQ : UA_FPU_K_LD4;
 			else case (x[12:10])
 				3'd6:       fpu_k = (m == EM_IMM) ? UA_FPU_K_LD4 : UA_FPU_K_LD1;
 				3'd4:       fpu_k = (m == EM_IMM) ? UA_FPU_K_LD4 : UA_FPU_K_LD2;
@@ -184,7 +184,7 @@ module ap68080_decode
 			endcase
 		end
 		else if (x[15:13] == 3'b011 && m != EM_AN) begin
-			if (m == EM_DN) fpu_k = UA_FPU_K_OUTD;
+			if (m == EM_DN) fpu_k = X080 && x[12:10] == 3'd5 ? UA_FPU_K_OUTQ : UA_FPU_K_OUTD;
 			else case (x[12:10])
 				3'd0, 3'd1: fpu_k = UA_FPU_K_OUT4;
 				3'd6:       fpu_k = UA_FPU_K_OUT1;
@@ -445,13 +445,13 @@ module ap68080_decode
 		sn.kind   = sn.ret ? BR_RET : (jsr || (bcc && op[11:8] == 4'h1)) ? BR_CALL :
 		            (jmp || (bcc && op[11:8] == 4'h0)) ? BR_JUMP : ap68080_pkg::BR_COND;
 		sn.abs    = (jmp || jsr) && sn.i0 != EM_PC16;
-		// (68080: an odd 8-bit displacement has twice the range; an odd one of DBcc says the counter is a long)
+		// (68080: an odd 8-bit displacement has twice the range; an odd one of DBcc, FDBcc says the counter is a long)
 		if (bcc && op[7:0] != 8'h00 && op[7:0] != 8'hFF)
 			sn.bd = {{24{op[7]}}, op[7] ^ (X080 && op[0]), op[6:1], op[0] && !X080};
-		else if (fdbcc) sn.bd = {{15{fd[16]}}, fd};
+		else if (fdbcc) sn.bd = {{15{fd[16]}}, fd[16:1], fd[0] && !X080};
 		else if ((bcc && op[0]) || (fbcc && op[6]) || (sn.i0 == EM_ABSL && !bcc && !dbcc && !fbcc)) sn.bd = {w1, w2};
 		else sn.bd = {{16{w1[15]}}, w1[15:1], w1[0] && !(X080 && dbcc)};
-		sn.dbl    = X080 && dbcc && w1[0];
+		sn.dbl    = X080 && ((dbcc && w1[0]) || (fdbcc && w2[0]));
 		sn.d2     = r_pr.target - (sn.abs ? 31'd0 : r_pc2);
 		sn.m16   = op[15:6] == 10'b1111_0110_00 && op[5:4] != 2'd3;
 		sn.x = r_x; sn.pre = r_pre; sn.ppc = r_ppc;

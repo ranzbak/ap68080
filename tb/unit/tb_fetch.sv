@@ -26,7 +26,7 @@ logic [3:0] tag_we; logic tag_wv, fl_on, fl_kill, sn_gone; logic [31:6] tag_ln; 
 int seed;
 logic [31:16] miss_addr; logic miss_dev = 0, empty = 0; int n_dev = 0;
 logic [31:4] fill_addr; logic [31:0] fill_data = 0; logic [31:6] inv_addr = 0;
-ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB), .BTC_N(BTC_N)) dut (.*);
+ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB), .BTC_N(BTC_N)) dut (.fill_bad(1'b0), .fe_v(), .fe_pc(), .fe_fa(), .*);
 
 // memory: 64 MB apart, two times 256 KB
 typedef struct packed { logic v; logic [3:0] len; logic [2:0] kind; logic [31:0] tgt; } st_t;

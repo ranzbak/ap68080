@@ -12,7 +12,7 @@
 namespace ap68080 {
 class Bench : public Bus {
 public:
-	explicit Bench(Config c = {}) : cpu(*this, c), m(1 << 20), x080(c.x080) {}
+	explicit Bench(Config c = {}) : cpu(*this, c), m(1 << 20), x080(c.x080), fint(c.fint_hw) {}
 	Ref  cpu;
 	int  result = 0;                // 0 running, 1 passed, 2 failed
 	int  errors = 0;
@@ -32,7 +32,7 @@ public:
 		for (u32 a = 0; a + 1 < m.size() && fscanf(f, "%x", &w) == 1; a += 2) { m[a] = w >> 8; m[a + 1] = w; }
 		fclose(f);
 		setl(0xF160, 7 << 16);      // +cap=7
-		setl(0xF2E8, x080 ? 10 : 2);        // reset empties the instruction cache; one pipe; bit 3: 68080 extensions
+		setl(0xF2E8, 2 | x080 << 3 | fint << 4);     // reset empties the instruction cache; one pipe; bit 3: 68080 extensions; 4: FINT
 		return true;
 	}
 	void reset() {
@@ -41,6 +41,7 @@ public:
 		ipl = rst7 ? 7 : 0;
 		pulse = rst7 == 255 ? 0 : rst7;
 		berr = true;
+		setl(0xF2E0, 0);
 		fberr = dtea = snoop = four = many = false;
 		pk_dly = pk_wait = pk_cnt = 0;
 		cpu.set_ipl(ipl);
@@ -87,7 +88,7 @@ public:
 		bool code = fc == 2 || fc == 6;
 		u32 p, w = a & 0xFFFC;
 		if (!map(a, p) || (berr && !code && (a & 0xFFFF) == 0xF140) || (code && fberr && w == (fberr_a & 0xFFFC)) ||
-		    (code && fbk && (a & ~3u) == (fbk & 0xFFFCu)) || (dtea && !code && w == (dtea_a & 0xFFFC))) {
+		    (code && fbk && (a & ~3u) == (fbk & 0xFFFCu)) || (dtea && !code && w == (dtea_a & 0xFFFC)) || bel(a)) {
 			if ((a & 0xFFFF) == 0xF140) berr = false;
 			if (code) fberr = false;
 			else if (w == (dtea_a & 0xFFFC)) dtea = false;
@@ -107,7 +108,7 @@ public:
 	}
 	bool write(u32 a, int n, int fc, u32 d) override {
 		u32 p, w = a & 0xFFFF;
-		if (!map(a, p) || (berr && w == 0xF140) || (wtea && a == wtea_a)) {
+		if (!map(a, p) || (berr && w == 0xF140) || (wtea && a == wtea_a) || bel(a)) {
 			if (w == 0xF140) berr = false;
 			if (a == wtea_a) wtea = false;
 			if (trace) printf("        BERR write %08x fc=%d\n", a, fc);
@@ -155,13 +156,14 @@ public:
 
 private:
 	std::vector<u8> m;
-	bool x080;
+	bool x080, fint;
 	bool berr = true, fberr = false, dtea = false, wtea = false, snoop = false, four = false, many = false;
 	u16  fberr_a = 0, dtea_a = 0, fbk = 0;
 	int  ipl = 0, pulse = 0, stepc = 0, next = 0, skew = 0, skew_lvl = 0, irq_exc = 0, trst = 0, delay = 0, rst7 = 0;
 	int  halt_arm = 0, resets = 0, pk_dly = 0, pk_wait = 0, pk_cnt = 0;
 	u32  pk_data = 0, pk_addr = 0;
 
+	bool bel(u32 a) const { return getl(0xF2E0) && !((a ^ getl(0xF2E0)) & ~3u); }
 	static bool map(u32 a, u32 &p) {
 		p = a >> 12 == 0xDFF ? a & 0xFFFF : a & 0xFFFFF;
 		return !(a & 0xFCF00000) || a >> 12 == 0xDFF;

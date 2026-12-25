@@ -446,9 +446,10 @@ R('CAS',
 # MOVE16 (Ay)+,(Ax)+ at any address (68080; D1 finds it in CAS.L's extension
 # word and puts Ax where X1R reads it).  All reads first; the registers move
 # with the last uop
+# (locke without lock marks the reads: the SSW of a bus error says a line)
 R('M16U',
   U(ag='ADDC', agb='X1R', agw='T10', const=16),
-  *[U(op='MOV', sz='L', a='LD', d='T%d' % k, ag='BASED', agb='AY', const=4 * k, msz='L', mem='LD') for k in range(4)],
+  *[U(op='MOV', sz='L', a='LD', d='T%d' % k, ag='BASED', agb='AY', const=4 * k, msz='L', mem='LD', locke=1) for k in range(4)],
   *[U(op='MOV', sz='L', a='T%d' % k, ag='BASED', agb='X1R', const=4 * k, msz='L', mem='ST') for k in range(4)],
   U(op='MOV', sz='L', msz='Q', a='T10', d='X1R', ag='ADDC', agb='AY', agw='AY', const=16, last=1))
 # the 68040's MOVE16 when an address is not a line's (68080): D1 takes M16U or
@@ -456,7 +457,7 @@ R('M16U',
 # the back end judges the addresses again there
 # shortcut: the absolute forms never clear m16_un, so aligned ones after them are slower until a (Ay)+,(Ax)+
 def _m16(src, dst, name):
-    ld = dict(ag='BASED', msz='L', mem='LD', sz='L', op='MOV', a='LD')
+    ld = dict(ag='BASED', msz='L', mem='LD', sz='L', op='MOV', a='LD', locke=1)
     st = dict(ag='BASED', msz='L', mem='ST', sz='L', op='MOV')
     return ([U(d='T%d' % k, const=4 * k, **src, **ld) for k in range(4)] +
             [U(a='T%d' % k, const=4 * k, **dst, **st) for k in range(4)] +
@@ -467,7 +468,7 @@ R('M16L', *_m16(_M16A, dict(agb='AY'), 'M16L'))       # abs.L,(Ay)[+]
 # X080=0: the same for whole lines, bits 3-0 of both addresses ignored (the decoder clears the absolute one's)
 _line = lambda r, t: U(op='AND', sz='L', a='CONST', const=0xFFF0, b=r, d=t)
 R('M16UA', _line('AY', 'T8'), _line('X1R', 'T9'), U(ag='ADDC', agb='X1R', agw='T10', const=16),
-  *[U(op='MOV', sz='L', a='LD', d='T%d' % k, ag='BASED', agb='T8', const=4 * k, msz='L', mem='LD') for k in range(4)],
+  *[U(op='MOV', sz='L', a='LD', d='T%d' % k, ag='BASED', agb='T8', const=4 * k, msz='L', mem='LD', locke=1) for k in range(4)],
   *[U(op='MOV', sz='L', a='T%d' % k, ag='BASED', agb='T9', const=4 * k, msz='L', mem='ST') for k in range(4)],
   U(op='MOV', sz='L', a='T10', d='X1R', ag='ADDC', agb='AY', agw='AY', const=16, last=1))
 def _m16a(src, dst, name):
@@ -502,14 +503,19 @@ R('CHK2',
 # RTE: SR, PC and the format word; RTEF turns the format into the frame
 # length (exception 14 on an unknown format), SP += length, then RTE loads SR
 # and jumps.  Behind a throwaway frame (format $1) it does not jump: the back
-# end starts this routine again, on the stack the new SR selects.  What else
-# a format $7 frame has for the CPU (SSW CM, UM 8.4.6.5): T023
+# end starts this routine again, on the stack the new SR selects.  Nothing in
+# a format $7 frame is for the CPU: CP, CU, CT and CM are never set (doc/ISA.md 4.1).
+# But it is read before the stack pointer moves, for the read may have a bus error
 R('RTE',
   U(op='MOV', sz='W', msz='W', a='LD', d='T1', ag='BASED', agb='SP', const=0, mfc='SUP'),
   U(op='MOV', sz='L', msz='L', a='LD', d='T2', ag='BASED', agb='SP', const=2, mfc='SUP'),
   U(op='MOV', sz='W', msz='W', a='LD', d='T3', ag='BASED', agb='SP', const=6, mfc='SUP'),
   U(op='RTEF', sz='L', a='T3', d='T0'),
   U(ag='ADDT0', agb='SP', agw='SP'),
+  U(op='RTE', sz='L', a='T1', b='T2', ccr='XNZVC', br='B', last=1))
+R('RTE7',
+  U(op='MOV', sz='L', msz='L', a='LD', d='T3', ag='BASED', agb='SP', const=10, mfc='SUP'),       # half of EA; SSW
+  U(ag='ADDC', agb='SP', agw='SP', const=60),
   U(op='RTE', sz='L', a='T1', b='T2', ccr='XNZVC', br='B', last=1))
 # RTR: CCR = (SP)+ word, PC = (SP)+ long
 R('RTR',
@@ -729,7 +735,7 @@ ALIGN = {'FPU_KMV': 32}                  # (D1 forms the address without an adde
 # FBcc, FScc, FDBcc, FTRAPcc
 R('FBCC',    FCHK(), F('COND', br='COND', last=1))
 R('FSCC',    FCHK(), F('COND', sz='B', b='EA0R', d='EA0', last=1))
-R('FDBCC',   FCHK(), F('DBCC', b='DY', d='DY', br='COND', last=1))
+R('FDBCC',   FCHK(), F('DBCC', sz='S', b='DY', d='DY', br='COND', last=1))
 R('FTRAPCC', FCHK(), F('COND', last=1))
 # FSAVE: the frame by the FPU state (NULL, IDLE, UNIMP, BUSY); -(An)
 # writes below An and moves An once every word is out
@@ -784,24 +790,17 @@ R('EXC_FMT2',
   U(op='MOV', sz='W', a='T10', ag='BASEDU', agb='SSP', const=-12, msz='W', mem='ST', mfc='SUP'),
   U(op='MOV', sz='L', ag='BASED', agb='T8', const=0, msz='L', mem='LD', mfc='SUP',
     a='LD', br='A', cond=15, last=1))     # cond 15: the handler fetch
-_f7 = [U(op='MOV', sz='L', a='ZERO', ag='BASED', agb='SSP', const=-4 * (k + 1),
-         msz='L', mem='ST', mfc='SUP') for k in range(10)]
-# PD3..PD0 (-4..-16): a failed push's line, T3..T0 (zeros otherwise; PD0 is
-# WB1D, unused: the instruction restarts)
-for _k in range(4):
-    _f7[_k] = U(op='MOV', sz='L', a='T%d' % (3 - _k), ag='BASED', agb='SSP', const=-4 * (_k + 1),
-                msz='L', mem='ST', mfc='SUP')
-_f7[7] = U(op='MOV', sz='L', a='T7', ag='BASED', agb='SSP', const=-32,
-          msz='L', mem='ST', mfc='SUP')                    # WB3D
-_f7[8] = U(op='MOV', sz='L', a='T6', ag='BASED', agb='SSP', const=-36,
-          msz='L', mem='ST', mfc='SUP')                    # WB3A
+# format $7 (MC68040UM 8.4.6): T7 = WB2S (0) and WB1S, T0 to T3 = PD0 (WB1D) to PD3; WB1A is the fault address again, for only a
+# store that has left its instruction needs the handler to finish it.  No WB2, no WB3, no effective address (SSW CM is never set)
+_f7 = [U(op='MOV', sz='L', a='T%d' % (3 - k) if k < 4 else 'T11' if k == 4 else 'ZERO', ag='BASED', agb='SSP', const=-4 * (k + 1),
+         msz='L', mem='ST', mfc='SUP') for k in range(9)]
 R('EXC_FMT7',
   *_f7,                                                     # PD3..WB3A area
   U(op='MOV', sz='L', a='T11', ag='BASED', agb='SSP', const=-40, msz='L', mem='ST', mfc='SUP'),  # FA
-  U(op='MOV', sz='L', a='ZERO', ag='BASED', agb='SSP', const=-44, msz='L', mem='ST', mfc='SUP'), # WB2S WB1S
+  U(op='MOV', sz='L', a='T7', ag='BASED', agb='SSP', const=-44, msz='L', mem='ST', mfc='SUP'), # WB2S WB1S
   U(op='MOV', sz='W', a='ZERO', ag='BASED', agb='SSP', const=-46, msz='W', mem='ST', mfc='SUP'), # WB3S
   U(op='MOV', sz='W', a='T13', ag='BASED', agb='SSP', const=-48, msz='W', mem='ST', mfc='SUP'),  # SSW
-  U(op='MOV', sz='L', a='T5',  ag='BASED', agb='SSP', const=-52, msz='L', mem='ST', mfc='SUP'),  # EA
+  U(op='MOV', sz='L', a='ZERO', ag='BASED', agb='SSP', const=-52, msz='L', mem='ST', mfc='SUP'),  # EA
   U(op='MOV', sz='W', a='T12', ag='BASED', agb='SSP', const=-54, msz='W', mem='ST', mfc='SUP'),
   U(op='MOV', sz='L', a='T9',  ag='BASED', agb='SSP', const=-58, msz='L', mem='ST', mfc='SUP'),
   U(op='MOV', sz='W', a='T10', ag='BASEDU', agb='SSP', const=-60, msz='W', mem='ST', mfc='SUP'),
@@ -887,6 +886,17 @@ def W(reg, write, src=None):
              **{'a' if write else 'd': src or 'T%d' % (4 + 'xy'.index(reg))})
 
 
+# FMOVE.D and the others with a double in Dn: its upper half (register x, const bit 1), its lower half in the integer file.
+# T0 has the old upper half until the FPU has the result: a store that traps writes that one back
+def WU(sub, **kw):
+    return U(op='AM', sz='L', cond=AC[sub], wide=1, const=2, **kw)
+
+
+R('FPU_K_LDQ',  WU('STH', d='T0'), FLAST(a='T0', b='DY'))
+R('FPU_K_OUTQ', WU('STH', d='T0'), FCHK(), F('DISP', d='T0'), F('GET', a='CONST', const=4, d='DY'),
+  A('LDH', a='T0'), WU('EXM', a='DY'), F('END', last=1))
+
+
 def _last(u):
     u.f['last'] = 1
     return u
@@ -931,19 +941,23 @@ R('MX_S',    U(a='X1R', b='EA0R', d='EA0', ccr='NZVC', last=1, **_pm))
 R('MX_SA',   U(a='X1R', d='T0', **_pm), U(op='MOV', sz='L', sxw='SW', a='T0', d='EA0', last=1))
 R('MH_L',    U(cond=1, a='EA0', b='X1R', d='X1R', ccr='NZVC', last=1, **_pm))
 R('MH_LA',   U(a='EA0', b='X1R', d='X1R', last=1, **_pm))
-# MOVE2, CLR8, CLR16: the address to T11, An at once if registers are loaded, else last
-_fea, _fup = U(ag='FEA', agw='T11'), U(ag='FUPD')
+# MOVE2, CLR8, CLR16: the address to T11.  Loads go to T0 and T1, and the registers get them when both are there, for the second
+# may have a bus error and the first may load An; An moves in front of the loaded registers, for stores last
+_fea = U(ag='FEA', agw='T11')
 _m2 = dict(op='MOV', ag='BASED', agb='T11')
 
 
-def _m2l(r, an, **kw):
+def _m2l(r, an, t, **kw):
     if an:
-        return U(sz='L', msz='S', sxw='SW', a='LD', d=r, mfc='EAP', **_m2, **kw)
-    return U(a='LD', b=r, d=r, ccr='NZVC', mfc='EAP', **_m2, **kw)
+        return U(sz='L', msz='S', sxw='SW', a='LD', d=t, mfc='EAP', **_m2, **kw)
+    return U(a='LD', b=r, d=t, mfc='EAP', **_m2, **kw)
 
 
+_MVA = (dict(ccr='NZVC'), dict(sz='L'))              # to Dn, to An
 for _n, _x, _y in (('DD', 0, 0), ('DA', 0, 1), ('AD', 1, 0), ('AA', 1, 1)):
-    R('M2L_' + _n, _fea, _fup, _m2l('X1R', _x), _m2l('X2R', _y, dsel='SZB', last=1))
+    R('M2L_' + _n, _fea, _m2l('X1R', _x, 'T0'), _m2l('X2R', _y, 'T1', dsel='SZB'),
+      U(op='MOV', a='T0', d='X1R', ag='FUPD', **_MVA[_x], **({} if _x else dict(b='X1R'))),
+      U(op='MOV', a='T1', d='X2R', last=1, **_MVA[_y], **({} if _y else dict(b='X2R'))))
 R('M2S', _fea, U(a='X1R', mem='ST', **_m2), U(a='X2R', mem='ST', dsel='SZB', ccr='NZVC', **_m2), U(ag='FUPD', last=1))
 for _n in (8, 16):
     R('CLR%d' % _n, _fea, *[U(sz='L', msz='L', a='ZERO', mem='ST', const=_k, **_m2) for _k in range(0, _n, 4)],
@@ -1064,11 +1078,11 @@ def emit():
             f.write('localparam logic [2:0] DS_%s = 3\'d%d;\n' % (n, i))
         for n, i in JC.items():
             f.write('localparam logic [5:0] JC_%s = 6\'d%d;\n' % (n, i))
-        for n in ['EXC_FMT0', 'EXC_FMT2', 'EXC_FMT7', 'EXC_RESET', 'EXC_IRQ', 'EXC_IRQM', 'EXC_RESUME', 'RTE',
+        for n in ['EXC_FMT0', 'EXC_FMT2', 'EXC_FMT7', 'EXC_RESET', 'EXC_IRQ', 'EXC_IRQM', 'EXC_RESUME', 'RTE', 'RTE7',
                   'DEC_EXC', 'BCC', 'BSR', 'DBCC', 'FBCC', 'FDBCC', 'FPU_GEN',
                   'TRAP', 'ILLEGAL', 'MOVEM_RM', 'MOVEM_MR',
                   'MULL', 'MACL', 'CAS', 'M16U', 'M16S', 'M16L', 'M16UA', 'M16SA', 'M16LA', 'MOVEC_RD', 'MOVEC_WR', 'JSR', 'JSR_K', 'JMP', 'RTS',
-                  'FPU_K_LD1', 'FPU_K_LD2', 'FPU_K_LD4', 'FPU_K_LD8', 'FPU_K_LD12',
+                  'FPU_K_LD1', 'FPU_K_LD2', 'FPU_K_LD4', 'FPU_K_LD8', 'FPU_K_LD12', 'FPU_K_LDQ', 'FPU_K_OUTQ',
                   'FPU_K_IMM8', 'FPU_K_IMM12', 'FPU_K_OUTD', 'FPU_K_OUT1', 'FPU_K_OUT2',
                   'FPU_K_OUT4', 'FPU_K_OUT8', 'FPU_K_OUT12', 'FPU_KMV',
                   'SR_LOG', 'MOVE_FROM_SR', 'AM_GEN', 'AM_PM', 'AM_R', 'AM_M', 'AM_Q', 'AM_BR', 'AM_BM', 'AM_BQ', 'AM_SR', 'AM_ST', 'AM_SM',

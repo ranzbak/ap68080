@@ -217,13 +217,13 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 		else if (k != 0x3A && !is_inf(src)) { x = fp_unpack(res); round(prec); }
 		break;
 	}
-	case 0x01: case 0x03: {                                   // FINT, FINTRZ
+	case 0x01: case 0x03: {                                   // FINT, FINTRZ: extended, whatever the FPCR's precision (PRM; WinUAE; FPSP)
 		res = src;
 		if (is_zero(src)) res = make(ss, 0, 0);
 		if (is_inf(src) || is_zero(src)) break;
 		x = fp_unpack(src);
 		int f = 16383 + 63 - x.e;                             // bits of the 64 below the binary point
-		if (f <= 0) { round(prec); break; }
+		if (f <= 0) break;
 		int rm = k == 3 ? 1 : fpcr >> 4 & 3;
 		u128 ip = f >= 64 ? 0 : (x.m >> 64) >> f, rest = f > 64 ? 1 : (x.m >> 64) - (ip << f), half = f > 64 ? 2 : (u128)1 << (f - 1);
 		bool up = rm == 0 ? rest > half || (rest == half && (ip & 1)) : rm == 1 ? false : rest && (rm == 2) == ss;
@@ -232,7 +232,7 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 		if (!ip) { res = make(ss, 0, 0); break; }
 		x = {ss, 16383 + 127, ip, false};
 		while (!(x.m >> 127)) { x.m <<= 1; x.e--; }
-		round(prec);
+		res = make(ss, x.e, u64(x.m >> 64));
 		break;
 	}
 	case 0x04: {

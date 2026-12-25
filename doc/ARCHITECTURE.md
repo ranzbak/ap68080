@@ -210,7 +210,7 @@ Flushes (all take effect on a clock edge; the redirect address is a register):
 | Instruction cache miss | F3 | F1, F2 | after the fill the block is read again, fetch goes on behind it |
 | Mispredicted direction or target | EX (registered: acts in WB) | F1..EX younger than the branch | correct address |
 | RTE, MOVE to SR, CINV, MOVEC, NOP | WB, as a jump | everything | the address popped, or next instruction |
-| Exception, trace, interrupt, STOP, RESET | WB | everything; the front end then stays empty (`hold`) | nothing: the microcode of `ap68080_commit.sv`'s choice comes from D3's queue; its last uop jumps |
+| Exception, access error, trace, interrupt, STOP, RESET | WB | everything; the front end then stays empty (`hold`) | nothing: the microcode of `ap68080_commit.sv`'s choice comes from D3's queue; its last uop jumps |
 | Store into a line of code that is in the I-cache or on its way (MEMORY.md section 4) | WB, at the end of the instruction | everything; through `ap68080_commit.sv` as an interrupt | next instruction, when the line is invalid |
 
 A branch is resolved in EX from the **registered** flags. A compare and its branch in the same group are only
@@ -252,10 +252,17 @@ with a trace bit set, when the second instruction is a branch target in the BTC.
 
 Nothing changes architectural state before WB: registers, CCR/SR, memory (stores wait in the store buffer and
 leave it only after their instruction has committed), the address-register updates of predecrement and
-postincrement (carried with the uop, written in WB). Bus errors and write-protect faults are attached to the uop
-and taken in WB. This is what makes the 68040 format $7 frame simple here: the faulting instruction has changed
-nothing and is restarted; the frame's continuation fields are written as the 68040 writes them for a restart
-(`ISA.md` section 4, task T023).
+postincrement (carried with the uop, written in WB). Write-protect faults and bus errors of loads are attached to the uop
+and taken in WB. This is what makes the 68040 format $7 frame simple here: the faulting instruction is restarted from its beginning
+(`ISA.md` section 4).
+
+**Access errors** (T023). The error flag of a read ends in a register of the data cache; the group is issued again as after every slow access, and only then the flag joins
+the write-protect fault on its way to WB. The restart needs three things. The (An)+ or -(An) of an earlier uop is put back: one entry in `ap68080_commit.sv` (`un_*`). MOVEM and MOVE2 write a loaded
+base or index last. And registers that MOVEM has loaded are loaded again.
+A posted store is over for its instruction when its error comes. `ap68080_werr.sv` keeps it (32 long words), `x_any` stops the program at the next boundary, and the state machine puts it into the
+frame's WB1 or PD0 to PD3. A load that had to wait for stores ends there too (`we_ld`): it would see the old memory. S_NEXT waits for the bus in front of an access or address
+error's frame and of STOP. Order at a boundary: the instruction's own exception, RESET, trace, a store's error, interrupt, STOP.
+A fetch error is asked for a second time when the program is sure to get there, then `fe_v` goes to WB beside the window, which is empty.
 
 Interrupts are taken in WB between two instructions, never between the halves of a fused pair and never inside a
 microcode sequence. (The AP68040 also takes them inside MOVEM, MOVE16 and bit fields; not built, for they are done in tens of
@@ -267,7 +274,7 @@ does. The state machine behind it needs three clocks (cause, next PC, choice) an
 write port of address updates, while the routine is already on its way through D3. Nothing of this is in the path of issue
 or forwarding; EX to `kill` has one more term.
 
-The order (UM table 8-4): the instruction's own exception, RESET, trace, interrupt, STOP. After an exception's routine the
+The order (UM table 8-4): the instruction's own exception, RESET, trace, a store's bus error, interrupt, STOP. After an exception's routine the
 same choice is made again before the handler's first instruction: an interrupt that waits comes there, as the UM (8.3) says, and a
 trace of the instruction that trapped (T1; CHK, TRAPV, TRAPcc, divide by zero, TRAP, format error).
 
@@ -299,6 +306,7 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 | `ap68080_units.sv` | new, around the next two, the multiplier, `ap68040_muldiv.sv` (divide only) and the FPU | only in pipe 0 |
 | `ap68080_slow.sv` | `ap68040_alu_slow.sv` | shifts, BCD, PACK; the shifter is one right funnel whose amount is formed one clock earlier. Reference of `tb/unit/tb_slow.sv` |
 | `ap68080_bf.sv` | new; function of `ap68040_backend.sv` | bit fields: one rotator of 40 bits used two or three times (T016) |
+| `ap68080_werr.sv` | new | the stores that had a bus error, until commit has made their frames |
 | `ap68080_commit.sv` | new, exception sequencing taken from `ap68040_backend.sv` | WB, frames, interrupts, trace, control registers |
 | `ap68080_cmtq.sv` | new | simulation only: the commit port in program order (`INTERFACES.md` section 3) |
 | `ap68080_biu.sv` | `ap68040_biu.sv` | speaks the memory port of `MEMORY.md` directly; 64-byte fills |
@@ -386,6 +394,16 @@ Ink AMMX (`study/README.md` E12).
 
 An FPU instruction issues alone in slot 0. Its exceptions are taken in WB (pre- and post-instruction
 frames as in `ap68040_fpif.sv`).
+
+**FINT, FINTRZ** (`FINT_HW`) are moves in the same pipeline, one a clock, a dependent operation 5 clocks later: only the place at which they round is another one. The
+mantissa is not shifted. P2 counts the bits below the binary point from the exponent, P3 makes a mask of them and decides (guard, sticky, mode), P5's incrementer adds
+one below the last place, the carry running through the masked bits, and clears those. A value below 1 enters P4 with the exponent of 0.5 and all bits masked: it is 0,
+or 1 by the carry. The same mask is the 29 low bits of a single result. FMOVERZ and FMOVEURZ are integer stores with the mode RZ in front of P5 (`p5_rm`).
+An enabled INEX2 of FINT leaves FPTEMP of the frame 0.
+
+**A double in Dn** (X080) is two halves in two register files. `FPU_K_LDQ` gets the upper one out of the wide file as an AMMX store does, then runs the operation with
+T0 and Dn; `FPU_K_OUTQ` stores into T0 and Dn and loads T0 back into the wide file. T0 has the old upper half until the result comes, and a GET of a store that
+traps writes nothing, so Dn is unchanged then.
 
 **Beside other instructions** (T029). An *operation* (FMOVE, FADD, FCMP ... to a register: the fused CHK) that cannot trap leaves EX after one clock and commits; the
 FPU works on alone. FP registers are not in the commit port, so nothing else has to know when it is done.

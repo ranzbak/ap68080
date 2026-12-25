@@ -128,3 +128,5 @@ jump's own RESUME). The 16 bytes the program waits for are used when their own f
 
 `syn/gate_t022.sh` on 59d66e2: GATE T022 PASS. skel_137 WNS +0.104 at 7.315 ns, full_128 +0.327 at 7.815 ns with 13 filler blocks, 88 % of the LUTs: **+1.33 ns at 8.815 ns in a full device**
 (T029 +1.09). Core 23,716 LUTs (T029 23,595), 46.5 BRAM (45), 21 DSP. Log clean.
+
+Kickstart 3.1 in simulation with this core (25 December 2026, kick2, `AP080=1`): boot screen at 2,792.4 ms, KICK PASS; with Fast RAM in DDR3 (`DDR3=1 +fast=3`) first disk access at 1,661.6 ms, KICK PASS.

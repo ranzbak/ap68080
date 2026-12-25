@@ -77,3 +77,14 @@ Bench: superproject branch `kicksim`, `sim/kick/` (its README has the options). 
 
 The AP68080 is 9 % later at the boot screen; almost all of it is the ROM checksum with the caches off (T024). Not covered: a disk with data, IDE commands, DOS, Fast RAM with this core, the board.
 
+## Kickstart 3.2 (2026-12-25)
+
+The A1200 ROMs 47.111 (3.2.2) and 47.115 (3.2.3) with the core of T022 (31305a3), `+stop=9 +ide=0 +w_ms=6000`; both KICK PASS up to the boot screen. Milliseconds of Amiga time:
+
+| ROM | First disk access, AP68080 | AP68040 | Boot screen, AP68080 | AP68040 |
+|---|---|---|---|---|
+| 3.2.2 | 1,934.95 | 1,674.80 | 2,812.43 | 2,571.95 |
+| 3.2.3 | 1,935.06 | 1,674.77 | 2,812.43 | 2,571.94 |
+
+The AP68080 was slower here for the ROM's checksum loop without the instruction cache, which T024 shortens; not measured again with 3.2 yet.
+
