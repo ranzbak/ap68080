@@ -39,6 +39,10 @@ The first milestone that differs gives the window; compare the two cores' commit
 
 ## Notes from other tasks
 
+From the main session, 2026-12-25:
+- IDE comes before the boot screen (scsi.device runs before strap), so the picture is not on the way to the first disk access; it is milestone 9 of the bench (`+stop=9`).
+- A head step of DF0 counts with the motor off too: without a disk the ROM steps with the motor off only.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
@@ -46,6 +50,10 @@ The first milestone that differs gives the window; compare the two cores' commit
 ## Progress
 
 (dated lines, only added to)
+
+- 2026-12-25: the bench is done, superproject branch `kicksim` 2751c080, `sim/kick/`. AP080=0: KICK PASS, unmodified 40.68, first disk access (Gayle's IDE task file) at 1,551.71 ms;
+  without IDE DF0's head step at 1,653.91 ms and the boot screen at 2,571.98 ms; with DDR3 and Fast RAM at 1,357.36 ms. Four planted faults end in KICK FAIL at the right place.
+  AP080=1 with T014's core: milestones 1 and 2, then it halts at `FSAVE -(A7)` in the ROM's CPU detection (T018).
 
 ## Result
 

@@ -61,6 +61,11 @@ github.com/ApolloTeam-dev/ApolloSoftware use (DOpusUltimate, iGame 68080 build, 
 From T014:
 - All "have" rows of ISA.md section 3 decode, with `X080`=0 as on the 68040: the list at the top of `tb/unit/tb_useq.sv`; new rows get a line there. `t_bccsx` runs to its end, `t_x080` stops at the first MACL: OP_MUL with `cond[2]` needs the accumulators (`u.target` has the extension word), and MOVEC from ACC0/ACC1 reads 0 until then.
 
+From T017 (corpus with X080=1 against the model, 2026-12-25):
+- Defect: DBcc.L (odd displacement) compares and writes only 16 bits of its counter (`ap68080_exec.sv`): it miscounts silently. Today's AP68040 has it right. `t_dbccl.s` is red until this
+  is fixed (1,614 differing DBcc rounds). It is the first thing to do here.
+- 13 of the 47 X080=1 slices do not have the model's mismatch count: 8 are DBcc.W with odd displacements, 5 are ILLEGAL (instructions not built yet).
+
 ## Plan
 
 (the implementer writes the plan here before starting)

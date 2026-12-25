@@ -35,6 +35,12 @@ The slices failing in the last run are exactly `tb/corpus_exceptions.txt` plus `
 
 A slice that differs and belongs to no conflict row is a new row for `doc/ISA.md` section 6 and a question for Paul.
 
+## Notes from other tasks
+
+From T017:
+- Compare the corpus with X080=1 round by round with the model, not by count: all 14 AE Bcc.B slices (368 rounds; the core takes vector 8, the model 4, on MOVE2 `$0E5x` in user mode)
+  and DBcc.W/0005 have equal counts and different rounds. About 60 DBcc.W and 9 CMPIW.L rounds are not explained yet.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
