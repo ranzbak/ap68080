@@ -201,21 +201,21 @@ module ap68080_units
 	mac_t        g2, g3, g4;                        // valid; subtract from the first, the second; which ones
 	logic  [1:0] gs2, gs3;                          // the scale
 	logic        acw, acr;
-	logic [47:0] mv;
-	logic [1:0][47:0] acc;
+	logic [39:0] mv;
+	logic [1:0][39:0] acc;                          // bits 47-40 of the manual's 48 can not be read and change nothing
 	assign acr = u.un == U_CT && c == 3'd1 && u.op == OP_SPR && u.imm[7:1]   == 7'h0E;
 	assign acw = u.un == U_CT && c == 3'd1 && u.op == OP_SPW && u.imm_b[7:1] == 7'h0E;
 	always_ff @(posedge clk) begin
 		g2 <= '{v: X080_ON && u1 && u.op == OP_MUL && u.cond[2], as: u.w[27:26] == 2'd3, bs: u.w[27:26] != 2'd0, a: u.w[16], b: u.w[20]};
 		g3 <= g2; g4 <= g3;
 		gs2 <= u.w[19:18]; gs3 <= gs2;
-		mv <= 48'($signed(p3) >>> (gs3 == 2'd1 ? 23 : gs3 == 2'd3 ? 25 : 24));
+		mv <= 40'($signed(p3) >>> (gs3 == 2'd1 ? 23 : gs3 == 2'd3 ? 25 : 24));
 		for (int i = 0; i < 2; i++) begin
 			logic fst;
 			fst = g4.a == 1'(i);
-			if (g4.v && (fst || g4.b == 1'(i))) acc[i] <= acc[i] + (mv ^ {48{fst ? g4.as : g4.bs}}) + 48'(fst ? g4.as : g4.bs);
+			if (g4.v && (fst || g4.b == 1'(i))) acc[i] <= acc[i] + (mv ^ {40{fst ? g4.as : g4.bs}}) + 40'(fst ? g4.as : g4.bs);
 			if (acr && u.imm[0]   == 1'(i)) acc[i] <= '0;
-			if (acw && u.imm_b[0] == 1'(i)) acc[i] <= {{8{ua[31]}}, ua, 8'd0};
+			if (acw && u.imm_b[0] == 1'(i)) acc[i] <= {ua, 8'd0};
 		end
 		if (rst) begin acc <= '0; {g2.v, g3.v, g4.v} <= 3'd0; end
 	end

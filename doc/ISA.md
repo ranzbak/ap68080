@@ -284,7 +284,7 @@ the model.
 | 1 | MOVE16 (AMMX) (An)+,(An)+ `$0ED8 $541x` | Table 3.1: not built. But the AP68040 has it and three of its programs use it | CAS.L, as the 68040 |
 | 2 | MASAC with one accumulator for both (type 1, AcA = AcB) | `mac.md` has the single form for types 0 and 3 only | illegal instruction; the AP68040 adds once. The AP68080 does what the model does, here and in 3 to 19 but for AMMX (T032) |
 | 3 | MAC with An as `<nea>`; with E registers | `<nea>` is `<ea>` plus a bank (`address-modes.md`) | both work; the AP68040 refuses both |
-| 4 | MAC: a product that overflows when scaled up; reading an accumulator whose overflow byte is in use | nothing | one bit more is kept, bits below 2^24 cut (floor); the read gives bits 39-8, no saturation, and clears all 48; a write (MOVEC Rn,ACC) sets the lower byte to 0 |
+| 4 | MAC: a product that overflows when scaled up; reading an accumulator whose overflow byte is in use | nothing | one bit more is kept, bits below 2^24 cut (floor); the read gives bits 39-8, no saturation, and clears all 48 (so bits 47-40 are never seen, and the core does not have them); a write (MOVEC Rn,ACC) sets the lower byte to 0 |
 | 5 | LOADI, STOREI: register numbers 24-39; A and B registers | numbers without a register; 64 bits into a 32-bit register | nothing is loaded, 0 is stored; the lower long word is loaded, the upper one is stored as 0 |
 | 6 | UNPACK1632, values between 0 and full | only 0 and all ones in the example | the upper bits again as the lower ones |
 | 7 | PACK3216 | the example has 0 and FF only | cut, not rounded |
