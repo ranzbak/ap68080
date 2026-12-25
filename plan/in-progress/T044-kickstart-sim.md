@@ -58,6 +58,10 @@ From the main session, 2026-12-25:
   (Gayle's IDE task file) at 1,793.48 ms. The 242 ms more are one loop: Kickstart's checksum of its ROM (caches off) ends at 979.7 instead of 711.8 ms; from there to exec both need the same time.
   Why the AP68080 fetches 38 % slower with the instruction cache off is not known yet (T024). First run (without the NMI trial): a false level 7 interrupt after reset, see T017.
   This opens stage 4. The bench counted an exception once for each store of its frame; fixed on `kicksim`. Still to do: the run of the merged main with T020's cache rules.
+- 2026-12-25 04:46: AP080=1 with T018's and T020's boot parts merged and the NMI trial (branch `boot`, 3e2ab95): **KICK PASS**, the same milestones in the same order, first disk
+  access at 1,793.53 ms. Next: on to the boot screen (`+stop=9`).
+- 2026-12-25 05:15: the same core with `+stop=9 +ide=0`: **KICK PASS** to the boot screen: DF0's head step at 1,894.54 ms, boot screen at 2,792.41 ms (AP080=0: 1,653.91 and 2,571.98), copper list
+  001a88, BPLCON0 b200, 3,503,463 instructions. The first three exceptions 8 now come at three moments, as with AP080=0. Left for Result: one run of main once T018 and T020 are merged.
 
 ## Result
 
