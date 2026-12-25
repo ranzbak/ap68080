@@ -13,6 +13,10 @@
 ;   1006    code written to a place that was never executed, called at once, two lines of it; then the same place again
 ;   1007    the instruction is in the pipe but its line has left the cache: DIV holds the store back while fetch runs through six lines of one set
 ;   1008    the store's line and the next one, changed by a loop that runs in a third
+;   1009    fresh code whose store waits in the buffer behind six write-through stores
+;   1010    a long word over a line end, of which only the first line is in the cache; 1011 only the second
+;   1012    the line comes into the cache while a store of the FPU waits for its data
+;   1013    a load misses at every distance from the call of new code
 
 FAILREG	equ	$F100
 DONEREG	equ	$F102
@@ -248,6 +252,137 @@ movm	macro				; place, test
 	ok	1008
 	eor.l	#$01000100,d1
 	dbra	d5,.l8
+
+;---------------------------------------- 1009 the store of the code is the last of seven that wait
+	lea	(BUF+$1000).l,a1
+	lea	(BUF+$01000000+$1800).l,a2
+	move.l	#$70004E75,d1		; moveq #0,d0; rts
+	moveq	#7,d5
+	move.l	d1,(a1)
+.l9:	jsr	(a1)
+	tst.l	(a1)			; the data cache has the line: the store stays there
+	add.l	#$00010000,d1
+	dc.w	$F489			; cinvl ic,(a1): the store finds no code there
+	rept	6
+	move.l	d1,(a2)+
+	endr
+	move.l	d1,(a1)
+	jsr	(a1)
+	swap	d1
+	cmp.b	d1,d0
+	ok	1009
+	swap	d1
+	dbra	d5,.l9
+
+;---------------------------------------- 1010, 1011 over a line end, one of the lines is in the cache
+	lea	.ta+2(pc),a1
+	move.l	#$60EE0000,d1		; bra.s .b10
+	moveq	#7,d5
+.l10:	moveq	#5,d4
+.w10:	bsr	.ta			; (the prediction learns to stay in this line)
+	dbra	d4,.w10
+	dc.w	$F489			; cinvl ic,(a1): the line behind it
+	moveq	#0,d0
+	move.l	d1,-2(a1)
+	bsr	.ta
+	moveq	#1,d2
+	btst	#17,d1
+	beq.s	.c10
+	moveq	#2,d2
+.c10:	cmp.l	d2,d0
+	ok	1010
+	eor.l	#$001A0000,d1		; $60F4: bra.s .a10
+	dbra	d5,.l10
+	bra	.x10
+	cnop	0,64
+	dcb.w	46/2,$4E71
+.b10:	moveq	#2,d0
+	rts
+	nop
+.a10:	moveq	#1,d0
+	rts
+	nop
+	nop
+	nop
+.ta:	bra.s	.a10
+	dc.w	0
+	cnop	0,64
+.x10:	lea	.tb(pc),a1
+	move.l	#$4E717001,d1		; moveq #1,d0 in the second line
+	moveq	#7,d5
+	bra	.l11
+	cnop	0,64
+	dcb.b	64+62,0
+	dc.w	0
+.tb:	moveq	#0,d0
+	rts
+	cnop	0,64
+.l11:	bsr	.tb
+	move.l	d1,-2(a1)
+	bsr	.tb
+	cmp.b	d1,d0
+	ok	1011
+	addq.b	#1,d1
+	dbra	d5,.l11
+
+;---------------------------------------- 1012 the line comes into the cache while the store waits in EX
+fpst	macro				; words between the store and the call
+	moveq	#3,d5
+.k\@:	moveq	#0,d1			; the new word, $7010 + d5, from the FPU
+	move.w	d5,d1
+	add.w	#$7010+\1,d1
+	move.w	d1,d2
+	mulu.w	#7,d2
+	fmove.l	d2,fp0
+	dc.w	$F489			; cinvl ic,(a1)
+	fdiv.w	#7,fp0
+	fmove.w	fp0,(a1)
+	dcb.w	\1,$7600		; moveq #0,d3
+	jsr	(a1)
+	cmp.b	d1,d0
+	ok	1012
+	dbra	d5,.k\@
+	endm
+	lea	(BUF+$2000).l,a1
+	move.l	#$70004E75,(a1)		; moveq #0,d0; rts
+	jsr	(a1)
+k	set	0
+	rept	16
+	fpst	k
+k	set	k+4
+	endr
+
+;---------------------------------------- 1013 a load misses at every distance from the call of new code, stores wait
+missld	macro				; words between the load and the call
+	moveq	#3,d5
+.k\@:	add.l	#$00010000,d1
+	and.l	#$707FFFFF,d1
+	tst.l	(a1)
+	move.l	d1,(a1)
+	dc.w	$F489			; cinvl ic,(a1)
+	lea	64(a2),a2		; a line of its own each time
+	move.l	d1,(a3)			; write-through
+	move.l	d1,(a3)
+	tst.l	(a2)
+	dcb.w	\1,$7600		; moveq #0,d3
+	jsr	(a1)
+	swap	d1
+	cmp.b	d1,d0
+	ok	1013
+	swap	d1
+	dbra	d5,.k\@
+	endm
+	lea	(BUF+$3000).l,a1
+	lea	(BUF+$4000).l,a2
+	lea	(BUF+$01000000+$1800).l,a3
+	add.w	d6,a2
+	move.l	#$70004E75,d1
+	move.l	d1,(a1)
+k	set	0
+	rept	32
+	missld	k
+k	set	k+1
+	endr
 
 	add.w	#10000,d6
 	cmp.w	#30000,d6

@@ -88,6 +88,16 @@ From T013:
 
 (dated lines, only added to)
 
+- 2026-12-25: `t_smc_near` first: red on the core of T020 (test 2), green on the reference model. Then items 1 to 5 of the plan.
+- 2026-12-25: item 2 with one flag was too coarse: nearly every program has a fill of a way that was in use, and from there to the next redirect every store ended its instruction with a jump
+  (`t_exceptions` failed 142, it counts on a loop). With "the 4 KB they lie in, two such regions count as all": `t_mix` 14 %, `t_ea` 18 % slower, 7,281 false hits. Now six bits of the
+  line's address in a table (64 entries of 8 bits, forgotten all at once by counting): the false hits are gone.
+- 2026-12-25: found while the code was read, not by a test: a block that is not kept is used some clocks after its fill, and was compared with nothing in them. `tb_fetch` has a check now
+  that every store into the line of an instruction behind it is noticed (seeds 1 to 200); it found that the table was forgotten too early while D1 waits with half an instruction.
+- 2026-12-25: T030 merged. OP_SPW in `ap68080_issue.sv`: both changes kept (an accumulator needs N_ACC, everything else waits).
+- 2026-12-25: planted faults: seven of 21 were not found at first. New tests 1009 (a store waits in the buffer while its line is asked for), 1010, 1011 (a long word over a line end, one of
+  the lines in the cache) find two of them.
+
 ## Result
 
 (test command, result, commit hash)
