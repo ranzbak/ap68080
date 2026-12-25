@@ -459,7 +459,7 @@ void Ref::fp_command() {
 	if (soft) {
 		if (!bad) fp_frame(0x30, x, src, stag, dst, tag_of(dst), stag == PACKED ? E1 : 0, u16(w[0]));
 		fp_pend = 0;
-		if (!constant) fpsr &= ~0xFF00u;                        // t_fpu 158
+		if (!constant && !bad) fpsr &= ~0xFF00u;                // t_fpu 158, t_fbsun 9
 		throw Trap{11, 2, pc, addr};
 	}
 	bool two = dyadic_op(kind_of(opm));

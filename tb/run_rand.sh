@@ -5,7 +5,7 @@
 # Every seed has its own program, options of the core (X080, FINT_HW) and mode of the memory port, see opts below; a plusarg
 # goes to every run, in front of the seed's.  JOBS=<n> (2) at a time.  DEFS="+define+PIPES=2 ...": for every build.
 # X=<X080><FINT_HW>: all seeds with these options ("11").  CORE=<directory>: another checkout's rtl/.  GEN="--drop 3,7-9": to gen.py.
-# SIM11=<simulator>, SIM00, SIM10, SIM01: no build.
+# SIM11=<simulator>, SIM00, SIM10, SIM01: no build; if one is given, every one that is needed must be there (or X=).
 # COV=1: what every run covered, in build/rand/cov/ (tb/cov_check.py); t_berr too, for a push that fails needs the bench's help.  KEEP=1: the .hex files of passed seeds stay.
 # Last line: RAND PASS or RAND FAIL.  build/rand/summary.txt has a line for each seed, build/rand/<seed>.log the end of a failure.
 set -e
@@ -16,10 +16,11 @@ export VASM=${VASM:-/opt/amiga-cc/vbcc/bin/vasmm68k_mot} GEN COV KEEP X
 export D=${D:-build/rand}
 mkdir -p "$D/cov"
 [ -z "$CORE" ] || export SRCS="$("$CORE/tools/rtl_files.sh" | tr '\n' ' ' | sed "s#rtl/#$CORE/rtl/#g")" INCS="-I$CORE/rtl -I$CORE/rtl/fpu"
+given=$SIM11$SIM00$SIM10$SIM01
 for x in ${X:-11 00 10 01} ${COV:+11}; do
 	v=SIM$x
-	[ -n "${!v}" ] || printf -v "$v" %s "$(LOCK=1 DEFS="$DEFS +define+X080=${x:0:1} +define+FINT_HW=${x:1}" tb/build_sim.sh)"
-	[ -x "${!v}" ] || { echo "RAND FAIL: no simulator"; exit 1; }
+	[ -n "${!v}$given" ] || printf -v "$v" %s "$(LOCK=1 DEFS="$DEFS +define+X080=${x:0:1} +define+FINT_HW=${x:1}" tb/build_sim.sh)"
+	[ -x "${!v}" ] || { echo "RAND FAIL: no simulator $v ${!v}"; exit 1; }
 	export "$v"
 done
 # the seed's options: bits of a hash

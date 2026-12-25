@@ -7,6 +7,7 @@
 ;   7     the same FSNGLE without the enable bit does write
 ;   8     an exception that waits (overflow, enabled) is taken in front of the illegal FPU word behind it, whose own comes
 ;         when it is there again (MC68040UM table 8-4: priority 2 and 3; seeds 14, 36, 50)
+;   9     FSIN.X D0, FSINCOS.D D0 (no place for that operand, no instruction of the FPU): line F, FPSR as it was (seed 2186)
 ;   98    an unexpected exception
 
 FAILREG	equ	$F100
@@ -24,7 +25,11 @@ check	macro				; number, D or A register, value, memory expected
 
 	org	0
 	dc.l	$3400,start,unexp,unexp,h_ill
-	rept	43
+	rept	6
+	dc.l	unexp
+	endr
+	dc.l	h_fl				; 11
+	rept	36
 	dc.l	unexp
 	endr
 	dc.l	h_bsun				; 48
@@ -70,6 +75,16 @@ start:	move.l	#$11223344,(buf).l
 	dc.w	$F200,$007F
 	cmp.l	#$00530004,d6
 	bne	fail_8
+	fmove.l	#0,fpcr				; 9
+	fmove.l	#$0208,fpsr
+	clr.l	d6
+	dc.w	$F200,$480E
+	dc.w	$F200,$54B7
+	cmp.l	#2,d6
+	bne	fail_9
+	fmove.l	fpsr,d0
+	cmp.l	#$0208,d0
+	bne	fail_9
 	move.w	#$600D,(DONEREG).l
 	bra.s	*
 
@@ -93,6 +108,8 @@ h_ovfl:	fsave	-(sp)
 	move.w	#$53,d6
 	swap	d6
 	rte
+h_fl:	addq.l	#1,d6
+	rte
 h_ill:	addq.l	#4,d6
 	addq.l	#4,2(sp)
 	rte
@@ -112,6 +129,8 @@ fail_6:	moveq	#6,d7
 fail_7:	moveq	#7,d7
 	bra.s	fail
 fail_8:	moveq	#8,d7
+	bra.s	fail
+fail_9:	moveq	#9,d7
 	bra.s	fail
 unexp:	moveq	#98,d7
 fail:	move.w	d7,(FAILREG).l

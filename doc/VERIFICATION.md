@@ -164,7 +164,7 @@ address error frame has the vector offset without VBR (corpus, generated with VB
 (`fpp.cpp`): GRS 1 or 7 and WBTE15 of an E1 frame, WBTE15 of a BUSY frame = UNFL, E1 = 1 for a packed operand and no DTAG, a denormal
 single or double under exponent $3F80 or $3C00 in a data type frame, not normalised in an UNIMP frame. Two things are ours: the low bits
 of WBTEMP (ARCHITECTURE.md section 9), and an IDLE frame, not UNIMP, when an unimplemented instruction names an impossible operand
-(FINT.X A1).
+(FSIN.X A1); FPSR stays as it was too (`t_fbsun` 9).
 
 ### 3b. Lock step
 
