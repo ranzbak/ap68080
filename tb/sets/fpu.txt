@@ -21,3 +21,4 @@ t_fint
 t_fmoverz
 t_fmove_dn
 t_fdbcc_l
+t_fpu_opnd

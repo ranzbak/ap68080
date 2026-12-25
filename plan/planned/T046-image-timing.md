@@ -49,3 +49,21 @@ Second, from T036's gate: `fpif/f_din` to `fpu/p1_ae`, 23 levels with the carry 
 ## If the gate fails
 
 Report the path; do not add a pipeline stage without the main session.
+
+## Plan
+
+2026-12-25.
+
+1. `den` (EX: the operand is denormal or unnormal) leaves `rej`, and with it `again`. A group whose operand traps is replayed as before, in the same clock as before; but `den` goes only
+   where that needs it: `kill`, `redir`, `att`, `v`, `upd_v` in `ap68080_commit.sv` (one override behind the ordinary logic, so the late signal has the last LUT), `frej`, and `fp_v` in the units. Everything else that
+   `again` reaches does not have to know: the units take the uop, but `fp_v` stays low, so the FPU never sees it; such a uop has no store, no trap, no branch. The data cache's `cw` no longer asks for the reason
+   (a group that is killed for none of the cache's reasons is issued again at once).
+   The test itself is flat: every group of bits against zero beside the others. No clock changes, not even for an operand that traps.
+2. FPU P1: the exponent of an extended operand from memory goes up by one when its fraction overflows in rounding: both exponents are formed, the fraction's carry selects (no second carry chain behind the first).
+
+Not chosen: a test in front of the multiplexer (load data are known at the end of DC3 only, the critical path there); a kill in WB from a register (one LUT more on `kill` and `commit`, which go everywhere, or
+one clock later with every `!kill` of the commit stage changed).
+
+Test: `t_fpu_opnd.s`. Proof that nothing else has changed: the number of clocks of every program is the same before and after.
+
+## Progress

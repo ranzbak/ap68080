@@ -449,6 +449,7 @@ wire  [31:0] q_in = (q_i ^ {32{din[95]}}) + {31'd0, din[95]};
 wire         q_xs = &din[94:80];
 wire         q_xu = !q_xs && round_up(rnd_mode, din[95], din[11], din[10], |din[9:0]);
 wire  [53:0] q_xm = {1'b0, din[63:11]} + {53'd0, q_xu};
+wire  [16:0] q_e1 = {2'd0, din[94:80]} + 17'd1;
 wire         q_int = (src_fmt == 3'd0) || (src_fmt == 3'd4) || (src_fmt == 3'd6);
 always_comb
 	case (src_fmt)
@@ -465,7 +466,7 @@ always_comb
 			q_m = {q_in, 21'd0};
 		end
 		default: begin
-			q_e = {2'd0, din[94:80]} + (q_xm[53] ? 17'd1 : 17'd0);
+			q_e = q_xm[53] ? q_e1 : {2'd0, din[94:80]};    // (not a second carry chain behind the first)
 			q_m = {q_xm[52] | q_xm[53], q_xm[51:1], q_xm[0] | (q_xs && |din[10:0])};
 		end
 	endcase

@@ -410,6 +410,10 @@ FPU works on alone. FP registers are not in the commit port, so nothing else has
 | Its operand is denormal or unnormal (memory operand, or `ns` of the register), so it traps | EX | **replay**: killed in WB, issued again, and then it blocks (`frej`, `frq`) |
 | `fp_jam` came while it was on its way | EX | replay |
 
+The operand itself is known late in EX, behind the forwarding multiplexer, so its test (`rej_d`) is not in `again`, the signal that keeps the group from everything it would do (T046). It
+goes to what must know in this clock: `kill`, `att`, `redir`, `v` and `upd_v` of the commit stage, `frej`, and the valid bit of the units' FPU uop. The rest takes the uop as if it left EX; without
+that valid bit nothing comes of it. Such a uop has no store, no branch and no trap of its own: whoever gives it one must look here.
+
 A replay costs 10 clocks and is the only way back; once an operation has left EX it is never taken back and never traps (simulation stops if it does).
 What a kill leaves in `fv`, `fl` and `fc` ages out: it can cost clocks, not order. Operations wait for the FPU's request registers in a queue of four; two is the most there can be.
 

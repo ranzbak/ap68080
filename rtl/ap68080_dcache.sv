@@ -21,7 +21,7 @@
 //                    in front of all that a noncachable load reads its bytes of the first line: addresses go up on the bus
 //   overlap          again at once: by then the store is in the store buffer, or gone
 //   buffer full      again when at most one store is left
-//   ex_rej           again at once (ap68080_units.sv)
+//   no reason here   again at once (rej, rej_d in ap68080_units.sv)
 //
 // An access that DTT0 or DTT1 forbids is no replay: its group is killed for good (ex_flt, ap68080_commit.sv).
 //
@@ -61,7 +61,6 @@ module ap68080_dcache
 	input  wire logic                  ex_w,       // the group stays in EX
 	output logic                       ex_rd,
 	output logic                       ex_slow, ex_st, ex_slot,
-	input  wire logic                  ex_rej,     // the group has to be issued again for another reason
 	output logic                       ex_flt,     // (also ex_slow) the access is forbidden
 	output logic [31:0]                ex_ea,
 	output logic  [1:0]                ex_size,
@@ -322,7 +321,7 @@ module ap68080_dcache
 		end
 		// EX -> WB
 		wayw <= waye;
-		cw   <= ce == C_NONE && full ? C_FULL : ce == C_NONE && ex_rej ? C_CONF : ce;
+		cw   <= ce == C_NONE && full ? C_FULL : ce == C_NONE && !me.part ? C_CONF : ce;
 	end
 
 	//----------------------------------------------------------------------

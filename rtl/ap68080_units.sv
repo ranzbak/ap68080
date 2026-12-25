@@ -48,8 +48,9 @@ module ap68080_units
 	output logic  [7:0]      fp_slots,
 	output logic  [1:0]      fp_frame,
 	// FPU operations that do not wait in EX: jam, slow as in ap68040_fpif.sv; rej: the one in EX has to be issued again,
-	// rej_x: ... and must wait then, for its operands may trap (both only with a uop in EX)
-	output logic             fp_jam, fp_slow, rej, rej_x,
+	// rej_x: ... and must wait then, for its operands may trap; rej_d: the same for an operand that comes with the uop, known late
+	// in the clock (all only with a uop in EX; rej_d without rej, which wins)
+	output logic             fp_jam, fp_slow, rej, rej_x, rej_d,
 	// control registers
 	output logic             smode, master, sfc2, dfc2,   // the last two: FC2 of MOVES
 	output logic [31:0]      cacr, vbr,
@@ -311,7 +312,7 @@ module ap68080_units
 			.safe(1'b1), .adv(!hold), .kill(1'b0), .hold, .res, .dkill, .taken, .xvec, .xfmt, .xnext, .xaddr, .xcommit, .st_kill,
 			.mv_slots(fp_slots), .cr_slots(), .sv_words(), .rs_words(), .fr_kind(fp_frame));
 		always_ff @(posedge clk) begin
-			fp_v   <= !rst && (go ? x.un == U_FP : fp_v && hold);
+			fp_v   <= !rst && (go ? x.un == U_FP && !rej_d : fp_v && hold);
 			if (go) n0 <= x.n == 3'd0;
 			fp_fin <= !rst && fp_v && !hold && !n0;
 			fp_res <= res; fp_dk <= dkill; fp_tk <= taken;
@@ -320,18 +321,20 @@ module ap68080_units
 		// EX: a memory operand that is denormal or unnormal; a register that may be
 		always_comb begin
 			logic [2:0]  f;
-			logic        fz, bz, den, l;
+			logic        fz, bz, cz, den, l;
 			f   = x.alt[28:26];
-			fz  = (f == 3'd1 ? a[22:0] : {3'd0, a[19:0]}) == 23'd0;
-			bz  = b[30:0] == 31'd0 && !(b[31] && f == 3'd5);
+			fz  = a[19:0] == 20'd0;                       // the groups of bits beside each other, not one behind the other
+			bz  = b[30:0] == 31'd0;
+			cz  = (rd ? ld : latch) == 32'd0;
 			case (f)
-				3'd1:    den = a[30:23] == 8'd0 && !fz;
-				3'd5:    den = a[30:20] == 11'd0 && !(fz && bz);
-				3'd2:    den = a[30:16] != 15'h7FFF && !b[31] && !(bz && (rd ? ld : latch) == 32'd0);
+				3'd1:    den = a[30:23] == 8'd0 && !(fz && a[22:20] == 3'd0);
+				3'd5:    den = a[30:20] == 11'd0 && !(fz && bz && !b[31]);
+				3'd2:    den = a[30:16] != 15'h7FFF && !b[31] && !(bz && cz);
 				default: den = 1'b0;
 			endcase
 			l     = x.un == U_FP && x.cond == FC_CHK && x.sz == SZ_W && x.n == 3'd0;
-			rej_x = l && ((x.alt[31:29] == 3'b000 ? ns[f] : den) || (x.alt[21] && ns[x.alt[25:23]]));       // (opmode bit 5: two operands)
+			rej_x = l && ((x.alt[31:29] == 3'b000 && ns[f]) || (x.alt[21] && ns[x.alt[25:23]]));       // (opmode bit 5: two operands)
+			rej_d = l && x.alt[31:29] != 3'b000 && den;
 			rej   = rej_x || (l && fp_jam);
 		end
 `ifndef SYNTHESIS
@@ -345,7 +348,7 @@ module ap68080_units
 `endif
 	end
 	else begin : g_nofpu
-		assign {fp_v, fp_dk, fp_tk, fp_x, fp_res, fp_slots, fp_frame, fp_jam, fp_slow, rej, rej_x} = '0;
+		assign {fp_v, fp_dk, fp_tk, fp_x, fp_res, fp_slots, fp_frame, fp_jam, fp_slow, rej, rej_x, rej_d} = '0;
 		always_ff @(posedge clk) fp_fin <= u1 && u.un == U_FP;
 	end endgenerate
 

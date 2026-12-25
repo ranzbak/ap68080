@@ -42,6 +42,7 @@ module ap68080_commit
 	input  wire logic      [PIPES-1:0]         ex_mis,
 	input  wire logic      [PIPES-1:0][31:0]   ex_tgt,
 	input  wire logic                          ex_w,        // not the last clock of the group in EX
+	input  wire logic                          ex_rejd,     // the units want the group again; late in the clock, and it has no store, no exception, no branch
 	input  wire logic                          ex_taken,
 	input  wire logic                          ex_slow,     // the memory access cannot complete now
 	input  wire logic                          ex_flt,      // ... and never will: an access error; its address and SSW are there in WB
@@ -145,6 +146,9 @@ module ap68080_commit
 		upd_v <= (done && ex_upd_v && !odd && !(uxv && ux.k == X_EXC && !ux.keep) && !(PIPES > 1 && ex_slot && mis0)) || t_we;
 		upd_reg <= t_we ? t_reg : ex_upd_reg;
 		upd_val <= t_we ? t_val : ex_upd_val;
+		if (ex_rejd && !kill) begin                            // (nothing is in EX while t_we is set)
+			kill <= !rst; redir <= 1'b0; att <= 1'b0; v <= '0; upd_v <= 1'b0;
+		end
 		ccr_load <= kill || rst;
 		if (rst) ccr_arch <= '0;
 		else begin
