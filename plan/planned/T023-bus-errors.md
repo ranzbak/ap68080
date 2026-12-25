@@ -109,20 +109,24 @@ Order: bench register and tests, dcache and biu, commit, microcode, fetch, MOVEM
 - 2026-12-25: `t_berr_sweep` found a fetch error that was taken while the instructions in front of it were still on their way (`none` in fetch, CAS.W at the end of a block);
   `t_berr` 23 found that a STOP behind a failing store had already loaded the SR, so its interrupt could be lost in the handler: the STOP does nothing then and comes again.
 - 2026-12-25: merged with main (T021, T029). The model alone still took a store's error as precise: it takes it at the next boundary now, like the core; its bench has `$F2E0`.
+- 2026-12-25: merged with main again (T022): the held block goes on behind an invalidation, but not behind a bus error (`force_x` in fetch).
 
 ## Result
 
 Bus errors of loads, stores, pushes and fetches give the 68040's format $7 frame, and RTE continues correctly. Timing is not measured: `syn/gate_t023.sh` waits for the VM.
 
-Verilator, one pipe, on the VM, with T021 and T029 merged (main 59cd0b4).
+Verilator, one pipe, on the VM, with T021, T029 and T022 merged (main 31305a3).
 
 | Command | Result |
 |---|---|
-@@TABLE@@
+| `tb/run_tests.sh 't_berr*' audit_rte_fault_* audit_rte_natural_0000 audit_rte_natural_300c audit_push_frame audit_negx_1 audit_roxl_1`; `audit_push_frame +cb` | ALL PASSED, 4 port modes |
+| the same with `t_exceptions`, `t_halt`, `t_xnest` and `+snoop=3` (T022: a chipset write every 3 clocks) | ALL PASSED |
+| `tb/run_lock.sh t_berr_sweep` | LOCK PASS, 263,011 instructions |
+@@SETS@@
 | `tb/run_lock.sh`, `+wait=0` and `+wait=rand`: every program of `sup`, `mem`, `ammx`, `fpu`; again after the last change of the model: `t_berr`, `t_berr_sweep`, `t_exceptions`, `t_exc_places`, `t_dblfault`, `t_xnest`, `t_halt`, `t_ammx`, `t_ammx2`, `t_ammx_rand`, `audit_push_frame` | LOCK PASS, but `t_reset`, `t_m16u`, `t_fpu`, which fail on main too (T029), and `t_x080`, `t_ammxirq`, which end at MOVE16 `$0ED8` (VERIFICATION.md 3a) |
 | `make -C ref test`; `ref/run_ref.sh all` | 1532 tests PASS; 136 passed, 5 stop at a known difference, **3 failed: `t_cmodes`, `t_overlap`, `t_reset`, as on main** |
-| `tb/run_unit.sh` `useq`, `mem_port_model`, `slow`, `backend` (`PIPES` 1 and 2) | PASS |
-| `tb/run_unit.sh fetch` (`PIPES` 1 and 2) | **FAIL**, seed 11 clock 47618, "only 299 device blocks": a coverage threshold of the bench; with one pipe main fails at the same clock |
+| `tb/run_unit.sh` `useq`, `mem_port_model`, `slow`, `backend` and `snoop` (`PIPES` 1 and 2) | PASS |
+| `tb/run_unit.sh fetch +seeds=60` (`PIPES` 1 and 2) | PASS. With its default of 10 seeds it is **FAIL**, "only 299 device blocks" of 1,000, as on main |
 | `tb/lint.sh` | LINT PASS |
 
 `audit_ae*` does not exist, here or in the AP68040; its place take `audit_rte_fault_*`, `audit_rte_natural_*`, `audit_push_frame`, `audit_negx_1`, `audit_roxl_1`. The corpus has no groups with bus errors
@@ -150,11 +154,11 @@ Verilator, one pipe, on the VM, with T021 and T029 merged (main 59cd0b4).
 
 **Limits:** `ap68080_werr.sv` keeps 32 long words (CPUSHA with more than 8 failing 16-byte blocks before one boundary halts); a fetch error's FA is good to 16 bytes.
 
-**Defects in earlier work:** `run_unit.sh fetch` and `ref/run_ref.sh all` fail on main (above). DTT write protection looks at the first line of an access only (T020); not changed.
+**Defects in earlier work:** `run_unit.sh fetch` with its default seeds and `ref/run_ref.sh all` fail on main (above). DTT write protection looks at the first line of an access only (T020); not changed.
 
 **Paths made longer or added:** `m3.flt` (`aerr`, `we_ld`) in the data cache; `dw_go`, `dw_rdy` with the freeze of a failed store; `dw_busy` in the bus unit; `x_any`, `kill`, `att` with the fetch
 error; `t_val`, `x_pc` in commit; `x_hold` in fetch; MOVEM's mask, 18 bits; the SR enable of STOP in the units. The error itself comes out of a register.
 
 **Not covered:** `PIPES=2` beyond the unit benches; a bus error on the real bus of the Amiga (the pin is tied off).
 
-**For later tasks:** T022: an invalidation must not clear `aerr` of a load that waits. T031: C23 is where this core differs from the 68040.
+**For later tasks:** T031: C23 is where this core differs from the 68040.
