@@ -593,9 +593,17 @@ void Ref::fp_movem(u16 x) {
 	}
 	// The walk through the registers and their long words depends on the mode in the command word, the direction in
 	// memory on the effective address; they fit each other in legal programs only (t_fpu 168-177).
-	for (int i = 0; i < 8; i++) if (list & 0x80 >> i) {
+	// -(An): from the lowest address up; an access error's address is the first byte of the lowest register.
+	const u32 end = a - 12 * n;
+	const bool up = down && !post;
+	if (up) a = end;
+	for (int j = 0; j < 8; j++) if (int i = up ? 7 - j : j; list & 0x80 >> i) {
 		const FpReg &v = fp[post ? i : 7 - i];
 		u32 w[3] = {u32(v.se) << 16, u32(v.m >> 32), u32(v.m)};
+		if (up) {
+			for (u32 q : w) { wr(a, 4, q); a += 4; }
+			continue;
+		}
 		if (!post) std::swap(w[0], w[2]);
 		for (u32 q : w) {
 			if (down) a -= 4;
@@ -603,8 +611,7 @@ void Ref::fp_movem(u16 x) {
 			if (!down) a += 4;
 		}
 	}
-	(void)n;
-	if (down) r[8 + ry] = a;
+	if (down) r[8 + ry] = end;
 }
 
 //------------------------------------------------------------------------------------------------- conditionals

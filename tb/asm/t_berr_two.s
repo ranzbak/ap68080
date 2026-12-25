@@ -6,6 +6,8 @@
 ;
 ;   1-128    an interrupt 1 to 128 clocks after the store: the access errors, one interrupt
 ;   201-216  CINVL 0 to 15 instructions behind the store: the access errors
+;   301-304  FMOVEM.X (A2),FP0/FP1 whose second register lies where no memory is, a list and a list in D3, and FMOVEM.X FP0/FP1,-(A2)
+;            into a protected region: the fault address (the first byte of a register, with -(An) of the lowest one), FP1 as it was
 ;   998      an unexpected exception
 
 FAILREG	equ	$F100
@@ -69,13 +71,55 @@ start:	move.l	#$80008000,d0
 	cmp.w	#217,d7
 	bne.s	.ci
 
+	lea	(.r1,pc),a5
+	fmove.w	#7,fp1
+	move.w	#301,d7
+	lea	($03FFFFF4).l,a2
+	fmovem.x (a2),fp0/fp1
+	bra	fail
+.r1:	cmp.l	#$04000000,d1
+	bne	fail
+	fcmp.w	#7,fp1
+	fbne	fail
+	addq.w	#1,d7
+	lea	(.r2,pc),a5
+	move.l	#$C0,d3
+	fmovem.x (a2),d3
+	bra	fail
+.r2:	cmp.l	#$04000000,d1
+	bne	fail
+	fcmp.w	#7,fp1
+	fbne	fail
+	addq.w	#1,d7
+	move.l	#$0200C004,d0
+	movec	d0,dtt1
+	lea	(.r3,pc),a5
+	lea	($02000101).l,a2
+	fmovem.x fp0/fp1,-(a2)
+	bra	fail
+.r3:	cmp.l	#$020000E9,d1
+	bne	fail
+	addq.w	#1,d7
+	lea	(.r4,pc),a5
+	move.l	#$03,d3
+	fmovem.x d3,-(a2)
+	bra	fail
+.r4:	cmp.l	#$020000E9,d1
+	bne	fail
+	cmp.l	#$02000101,a2
+	bne	fail
+
 	move.w	#$600D,(DONEREG).l
 	bra	*
 
 h_acc:	cmp.w	#$7008,(6,sp)
 	bne	unexp
 	addq.l	#1,d5
-	rte
+	cmp.w	#300,d7
+	bls.s	.r
+	move.l	(20,sp),d1			; FA
+	move.l	a5,(2,sp)
+.r:	rte
 h_irq:	move.w	#0,(IPLREG).l
 	addq.l	#1,d6
 	rte

@@ -312,6 +312,10 @@ private:
 			else if (it->second.second) { u32 p; if (LockMem::map(a, p)) { mem.m[p] = v; cpu.poke(a, v); } }     // undefined: the core's value counts
 		}
 		for (auto &[a, v] : want) if (!stores.count(a) && !v.second) bad("  store %08x %18s %18x\n", a, "none", v.first);
+		// FMOVEM.X (ea),list that ends in an access error has loaded the registers in front of it (doc/ISA.md 4.1): RTE does all again
+		u32 xw;
+		if (exc && cur.vec == 2 && cur.opw >> 6 == 0xF200 >> 6 && fp_model.empty() && LockMem::map(cur.pc + 2, xw) && mem.m[xw] >> 5 == 6)
+			for (; !fp_core.empty(); fp_core.pop_front()) cpu.fp[fp_core.front().w.reg] = fp_core.front().w.val;
 		for (auto &w : s.fps) fp_model.push_back({w, cur.pc});
 		return fp_match(FP_LATE);
 	}
