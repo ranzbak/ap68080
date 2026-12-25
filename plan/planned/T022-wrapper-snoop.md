@@ -74,4 +74,52 @@ From T016:
 
 ## Result
 
-RESULT
+2026-12-25, `PIPES=1` where nothing else is said, on the VM. The timing gate `syn/gate_t022.sh` has not run yet. The bench has no Makefile (its model `sim/ap040_bridge` has none): `SNGAP=1 ./run.sh`.
+Until the superproject's `lib/AP68080` points to a core with T022, it needs `CORE=<core checkout>`.
+
+| Check | Result |
+|---|---|
+| Before (core of T021, 5c0eca1): `sim/ap080_bridge/run.sh`; `SNGAP=1` | FAIL in tests 3, 10, 12, 13; stops for good, stalled 19,995,762 of 20,000,019 clocks |
+| `SNGAP=1 sim/ap080_bridge/run.sh` (acceptance) | PASS; stalled 0 of 1,350,752 clocks. Without the stream 1,344,585, with a write every 16 clocks 1,351,609 |
+| ... with the writes into the program's own lines (`SNBASE=600`), every clock; every 16 | PASS; stalled 0 of 10,270,843; 0 of 8,583,091. Slower 7.6 and 6.4 times, but it goes on |
+| ... `IRQ=1 SNGAP=16`; `PROG=t_ddr3 Z3BLK=16 DDRLAT=20` | PASS, 1,158 interrupts, stalled 164 of 3,354,041; PASS |
+| ... `MUTANT=nosnoop`; the core without `refetch`; with `refetch` at RESUME too | FAIL (3, 10, 12, 13); FAIL (3, 12, 13); stops: as wanted (the last two before the final edit of `gone`) |
+| `tb/run_unit.sh snoop`, 3 seeds with `PIPES=1`, 2 with `PIPES=2`, 1 with `IC_KB=16` | PASS; e.g. 1.5 M clocks, 577,000 writes, 14 overflows, longest pause 599 clocks |
+| `tb/run_unit.sh fetch`, 100 seeds, 50 with `PIPES=2`; `backend`, `PIPES=1` and `2`; `tb/lint.sh` | PASS |
+| `mem`, `sup`, `int_all`, `fpu`, `ammx` | ALL PASSED |
+| `mem`, `sup`, `fpu` with `+snoop=1` (a write at every clock into the program's lines) | nothing stops; FAIL as they must: `t_reset` (2 modes of 4), `t_xinv` (1), `t_overlap` (it counts clocks) |
+| Lock step, 6 seeds: `t_smc_near` (`+snoop=5`, `20`, `20 +cb`), `t_integer +snoop=1`, `t_x080_rnd +snoop=9`, `t_irq_fuzz +irq=rand +snoop=9`, `t_exceptions +snoop=3`, `t_fpu_late +snoop=3`, `t_fpu_dep +snoop=5` | LOCK PASS |
+| cputest corpus, Basic, slices 0001, `--sample 300:24` | no new mismatch. Two runs: the first (`X080=1`) hit its time limit behind MVPRM; the rest, and what differs with `X080=1` (ILLEGAL, MOVE16, MOVES, MOVE to SR), pass with `X080=0`; MOVEC2 fails as listed (16). MOVE to SR with `X080=1` has its 69 mismatches on main too |
+| GHDL reads `TG68K.vhd` with the AP68080 and with the AP68040 | both build, the snoop ports are connected |
+
+"Stalled" counts the clocks beyond 3,584 (four line fills from chip RAM) in one pause without an instruction.
+
+**Planted faults** in `tb_snoop` (`tmp` script, each in a copy, 6 seeds): 15, 13 found: the line being filled not compared (`nofill`), or only in part of its time (`noflq`, `force_unseen`), or not noticed as killed (`notkill`); lines gone not compared
+(`nogone`, `nofillgone`, `gns_late`); tags not compared, or three ways of the four; no emptying at an overflow; `refetch` not repeated after the invalidation, or before it only; the held block not used (`noforce`: it stops).
+Not found, and they cost time only: the queue keeps its entries over an emptying; `own` stays set, so other invalidations ask for a fetch too.
+They, `tb_fetch` and part of the lock step ran before the merge of T029; `snoop`, `backend`, lint, the bridge bench, all sets and four of the lock step runs were repeated after it.
+
+**How it goes on under any stream**: writes that match no line cost nothing. A match ends one instruction early, and the next match can do that only after another one has committed (`refetch` is not looked at in the
+jump's own RESUME). The 16 bytes the program waits for are used when their own fill ends, whatever was written meanwhile: one fill is enough. `tb_snoop` stops with an error after 2,000 clocks without an instruction.
+
+**The notes from other tasks**
+- T021: `rst_req` is tied low, `rst_ack` open (T040 uses them). The queue stays behind the core's own stores. `+snoop=1` runs. `t_reset` 3 and `t_xinv` 1 still fail with a dense stream and must: the bench's stream
+  goes into their own lines, and they count on a line that stays. False hits after a sweep: fewer (`gn_dn`); the sweep itself is now rare.
+- T017: the wrapper's comment is corrected; `IRQ=1` in the bench; `nresetout` needs nothing here.
+- T016: the bus has no lock signal, so TAS and CAS stay unlocked against the chipset; the wrapper's header says so.
+
+**Defects of earlier tasks**
+- Stale code after a wait loop whose end was predicted: the old instructions came out of the cache before the write (T021 and before).
+- `gn_ep` ran through its 256 numbers in one long wait, and lines gone long ago counted as fresh. Costs time only.
+- The core stopped under a stream of writes (known; TRAPS B8).
+
+**Paths made longer or new** (for the gate): the tags' write to a third block RAM; `u_tag` -> four compares -> `hit`; `fl_ln` = `s1` -> `hit`, `gone`; `s1` -> `u_gns` -> `gone`; `fl_kill`/`inv_same` -> `force_x`;
+`refetch` and `rtn` -> `x_any` (two inputs more); `gn_ep`'s enable (one input more). 1.5 block RAM tiles more.
+
+**Cost**: a write into a line that runs costs about 50 clocks and the fill.
+
+**Not checked**: timing; Kickstart in simulation; `PIPES=2` beyond the unit benches (the core has one pipe).
+
+**For later tasks**
+- Superproject: move `lib/AP68080` to a core with T021 and T022 together with the merge of `t022-bridge`: the wrapper has the new ports. The copy of the wrapper in the Kickstart bench's branch needs them too.
+- T019 and later: a test that counts clocks must run without chipset writes (`t_overlap`).
