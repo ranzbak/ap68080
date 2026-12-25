@@ -386,7 +386,8 @@ module ap68080_issue
 			OP_BFSET: begin mn.un = U_BF; mn.n = 3'd2; end
 			OP_BF:  begin mn.un = U_BF; mn.n = mn.cnd[2:0] == 3'd7 ? 3'd5 : 3'd4; end
 			OP_CHK2B: begin mn.un = U_CM; mn.n = 3'd3; end
-			OP_CAS, OP_CAS2W, OP_CAS2R: begin mn.un = U_CM; mn.n = N_WAIT; end
+			OP_CAS, OP_CAS2W: begin mn.un = U_CM; mn.n = N_WAIT; end
+			OP_CAS2R: begin mn.un = U_CM; mn.n = 3'd2; end
 			OP_CAS2C: begin mn.un = U_CM; mn.n = N_WAIT; end      // RT_CAS2 needs its result in RR
 			OP_CHKSR, OP_RTEF, OP_RTE, OP_IACKV: mn.miss = 1'b1;
 			default: ;

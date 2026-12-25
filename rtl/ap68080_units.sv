@@ -161,11 +161,11 @@ module ap68080_units
 		if (chk2) cm_fl[0] = !z && (le ? lt || gtu : lt && gtu);
 		if (u.op == OP_CAS2C && u.cond[0] && !cas2_eq) cm_fl = ccr;
 		cm_trap = chk2 && u.cond[0] && cm_fl[0];
-		cm_dk   = u.op == OP_CAS ? eq : u.op == OP_CAS2R && cas2_eq;
+		cm_dk   = u.op == OP_CAS && eq;
 		case (u.op)
 			OP_CAS:   cm_res = eq ? ua : low(ub, latch[31:8], u.sz);
 			OP_CAS2W: cm_res = cas2_eq ? ua : ub;
-			default:  cm_res = low(ua, ub[31:8], u.sz);         // CAS2R
+			default:  cm_res = low(ua, ub[31:8], u.sz);         // CAS2R: no change if the operands were equal
 		endcase
 	end
 
