@@ -80,18 +80,42 @@ as 38. Neither alone reaches 1.9 and the stores need a second way through the pi
 2026-12-25: the acceptance run found a second fault: `t_exc_places` (set `sup`) with FDIV in front of a TRAP. `rej` was looked at also in clocks without a uop in EX; the data cache then noted a replay,
 and the exception that the front end had handed over was taken for one: its frame got the SR of the second try. Fixed in `ap68080_backend.sv`. `t_overlap`'s loops with stores missed their limit on the
 slowest memory port, because the port cannot take the stores; they now have additions beside them.
+- 2026-12-25: T030 and T020 merged. A forbidden access (`ex_flt`) wins over a replay in `ap68080_commit.sv`, and `go` stays off for it; `t_fpu_wp` tests that.
 
 ## Result
 
 FPU operations that cannot trap run beside everything else, one a clock; stores, conditions, control registers, FMOVEM, frames, and all operations while an exception is enabled wait in EX as after T018.
-**Two points of the acceptance are not met:** the model's Whetstone is 1.71, not 1.9 (divides and stores, see Progress), and `t_fpmove_clk` cannot run before T020 and will then miss the limits of
-FMOVE.S and FMOVE.D to memory (17 and 21 clocks, limits 8 and 9) and of FMOVEM (53, limit 36). Ideas I214 and I210. Timing is not measured: `syn/gate_t029.sh` waits for the VM.
+**Two points of the acceptance are not met:** the model's Whetstone is 1.71, not 1.9 (divides and stores, see Progress), and `t_fpmove_clk` fails (below; ideas I214, I210).
+Timing is not measured: `syn/gate_t029.sh` waits for the VM.
 
-Verilator, one pipe. The runs marked * are on the tree before T030 came in with main, the others behind it.
+Verilator, one pipe, on the tree with T018, T030 and T020 merged (acb7c24), on the VM. What ran again after T032 came in: below the table.
 
 | Command | Result |
 |---|---|
-@@ROWS@@
+| `tb/run_tests.sh +cap=3`, sets `fpu`, `sup`, `int_direct`, and `t_overlap` | all PASS, 4 port modes |
+| `tb/run_tests.sh t_fpmove_clk` | **FAIL**, 1090 first; the table below |
+| `tb/run_lock.sh`, `+wait=0` and `+wait=rand`: every program of `fpu`, `t_overlap`, `t_ttmode`, `t_region`, `t_accst`, `t_movem_irq`, `t_exceptions` | LOCK PASS, but `t_fpu`: it is written for a 68040; with `X080=0 FINT_HW=0` LOCK PASS, 10,016 instructions |
+| `tb/run_lock.sh +irq=rand +wait=rand +seeds=24`: `t_irq_fpu`, `t_fpexc`, `t_irq_fuzz` | LOCK PASS, 2,320,910, 6,672 and 440,398 instructions |
+| the same with `t_fpu_dep` | 24 seeds LOCK PASS before T030 and T020 (44,141,336 instructions), 6 seeds LOCK PASS behind them (11,042,815) |
+| `tb/run_tests.sh`, set `int_all`; set `fpu` with `+cb` and with `+amiga` | `int_all` ALL PASSED; `+cb` and `+amiga` failed in `t_fpu_dep` only, both the test's fault: it dropped its generated code with CINVA (now CPUSHA; passes, and in lock step with `+cb`), and with `+amiga` and the slowest port it needs 22.9 million clocks, the script allows 20 (passes with more) |
+| FPU corpus as in T018 | 905 of 905 slices (223,620 rounds decided by the corpus, 81,892 by the model) and 48 of 48 (22,185, 3,901), 0 mismatches |
+| `tb/run_unit.sh useq` (`X080` 1 and 0), `backend` (`PIPES` 1 and 2), `fpu53 +seeds=5` | PASS; fpu53 0 mismatches in 100,006 commands |
+| `tb/lint.sh` | LINT PASS |
+
+Again on the tree with T032 (f252bf9): `run_tests.sh` with `fpu`, `sup`, `int_direct`, `ammx`, `t_overlap`, and `fpu` with `+cb`: ALL PASSED. Lock step of `fpu`, `t_overlap`, `t_exc_places`, `t_exceptions` with
+`+wait=rand`: PASS but `t_fpu`; `t_irq_fpu` and `t_irq_fuzz` with 24 seeds: PASS. `useq`, `backend`: PASS. Not again: corpus, `int_all`, `fpu53`.
+@T021@
+
+`t_fpmove_clk`, clocks of each move (its loop with the limits taken out, in a copy):
+
+| Row | T029 | Limit |
+|---|---:|---:|
+| 1087 FMOVE.D (An),FPn; 1088 FMOVE.S; 1089 FMOVE.L Dn,FPn | 2.5; 2.2; 2.2 | 7; 6; 9 |
+| 1090 FADD.X #1.5,FP1 | **13.5** | 11 |
+| 1091 FMOVE.D FPn,(An); 1092 FMOVE.S | **22.5; 18.5** | 9; 8 |
+| 1093 FMOVEM of 2 registers out and in; 1094 of 6 | **54.5; 114.5** | 36; 62 |
+
+1090 is not the FPU: an instruction of more than 5 words goes through D1 in steps (`sl` in `ap68080_fetch.sv`) and comes 13 clocks after the one in front; FMOVE.D #imm takes the same.
 
 | Clocks a loop | T018 | T029 |
 |---|---:|---:|
@@ -110,6 +134,7 @@ The table of clocks per instruction is in ARCHITECTURE.md section 9.
 | Blocking uops do not wait for the queue, or for the state machine; a queued request marked as an ordinary one | `t_fpu_dep` |
 | No wait behind a write of FPCR; `slow` without the released operation | the simulation's own checks (`t_fpu_dep`, `t_fpu_resume`) |
 | `go` in spite of a kill; `go` in spite of `rej` | `t_fpu_dep` |
+| `go` in spite of a refused access | `t_fpu_wp` (new: FPU stores to a write-protected region, T020) |
 | Not cleared by a kill: `fv`, `fl`, `frq` (3 faults) | not found, and no fault: what is left ages out or makes one group block, 0 to 5,500 clocks in 6.6 million |
 | `fl` missing; `jam` without the queue; no `f_pbusy` wait in the CHK of FMOVEM; `slow` without `pend`; `fr_ns` not pessimistic behind the state machine | not found: another condition covers each (the replay by `fp_jam`; `hv`; the CHK takes longer than the pipeline; a pending exception is an enabled one; `fp_jam` ends later) |
 
@@ -117,7 +142,9 @@ The table of clocks per instruction is in ARCHITECTURE.md section 9.
 - T018: FSAVE gives NULL after FMOVEM to memory (or FMOVE from a control register) as the first FPU instruction after a reset or a NULL frame; the model gives IDLE. Seen by a second interrupt inside
   a handler. Left as it is ("frames exactly as after T018"); `t_fpu_dep` keeps out of it. The model is right by WinUAE (`fpuop_arithmetic` sets the state for every
   such instruction): `fpu_used` in `ap68080_fpu.sv` has to be set by these two as well.
-- T030: `tb_backend` failed on main (30 errors with one pipe, 54 with two): its DBcc had no size, which now means DBcc.L. Fixed here in the bench.
+- T030: `tb_backend` failed on main (its DBcc had no size, which now means DBcc.L); T020 has fixed the bench on main in the same way.
+- T018/T020: FMOVEM.X FP1-FP3,-(An) to a write-protected region: the core's frame has the lowest address of the operand as EA ($9FE8), the model the first long word it writes ($A008).
+  The same on main without T029. Not decided which is right, nothing changed; `t_fpu_wp` leaves this form out. For T023.
 - T018's model row: `skeleton.py` takes a divide as free. Whetstone on the core was 0.99 times today's core, not 1.48; now 1.49 (model 1.71).
 
 **Paths made longer:** EX operands a and b, load data, latch to the test for a denormal, `rej`, and from there `kill`, `go` of the units, `cw` in the data cache (6 LUT levels in a model of the cone, yosys);
