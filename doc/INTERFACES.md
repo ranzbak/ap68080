@@ -78,7 +78,7 @@ Between units and data cache: `dc_do` (a pulse) starts `dc_op` (`dcop_t`: `all`,
 - **Line fill** (bus unit). `fill_req` holds until `fill_last`; `fill_addr` is the 16-byte block that missed. Long
   words come with `fill_v`, gaps allowed, that block first, then on round the 64-byte line: 16 of them with
   `fill_keep` = 1 on the last, or, if the address may not be cached (region, ITT, CACR.IE), only the first 4 with
-  `fill_keep` = 0: they are used once.
+  `fill_keep` = 0: fetch keeps them for itself until the next redirect that no branch asks for (MEMORY.md section 2).
 - **Devices.** `miss_addr` is the address of the block that missed. One clock later `miss_dev` says that it lies outside of
   all memory. Fetch then waits with `fill_req` until D1 has nothing to give out and `empty` (a register: no instruction in issue or
   in the back end's window) has been high for 8 clocks, the time an instruction takes through decode. A redirect cancels the wait.

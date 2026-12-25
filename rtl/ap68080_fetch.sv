@@ -17,9 +17,10 @@
 // redirect from EX copies pointer, top and history from the second.
 //
 // A miss holds its block in the F3 registers until the line is in, reads it again, and fetch goes on behind it.
-// An address that may not be cached is filled as 16 bytes, used once and not made valid.  One outside of all memory
-// (miss_dev) may be a device whose registers change when they are read: it is asked for only when the program is sure to get
-// there: every instruction in front of it has committed, and D1 waits for this block (`sure`).
+// An address that may not be cached is filled as 16 bytes.  The last such block of each way serves until a redirect that no branch
+// asks for (kv, ka), so a short loop runs without the bus.  A block outside of all memory (miss_dev) may be a device whose registers
+// change when they are read: it is used once, and asked for only when the program is sure to get there: every instruction in front of
+// it has committed, and D1 waits for this block (`sure`).
 //
 // A bus error in the 16 bytes that the held block wants, at its first word or behind it: they are asked for again when the program is
 // sure to get there (it was already if D1 has issued nothing since a redirect from EX), and if that fails too the back end gets an
@@ -30,7 +31,7 @@
 //
 // A store into code (doc/MEMORY.md section 4): what is on its way between the cache and WB came from a line that the tags name, so
 // the store's line is looked up in a second copy of them.  Other lines may be on their way too: those the tags have lost (a fill
-// takes their way, an invalidation), and blocks that are not kept.  They are noted by six bits of their address in a table (gn).  It is
+// takes their way, an invalidation), blocks of kv that a fill has replaced, and those used once.  They are noted by six bits of their address in a table (gn).  It is
 // forgotten by counting on gn_ep, with a redirect, and when nothing is left in front of a miss.
 `default_nettype none
 module ap68080_fetch import ap68080_pkg::*; #(
@@ -321,6 +322,10 @@ logic [TW-1:0]   tag_wt;
 typedef struct packed { logic [25-TW:0] z; logic v; logic [TW-1:0] t; } tag_t;    // three times nine bits (V4)
 tag_t [3:0]      tag_q;
 logic [3:0]      hw;
+logic [3:0]      kv, kh;                          // the block in this way that may not be cached is good; ... is the one in F2
+logic [31:4]     ka [4];                          // its address
+logic            fl_dev;                          // the fill reads a device
+logic            kr;                              // the fill that begins replaces such a block
 always_comb begin
 	inv_go = inv_pend && !f1_v && !rp1 && !sweep;
 	tag_ra = rp1 ? f3_pc[6 +: IW] : inv_go ? inv_a[6 +: IW] : f1_pc[6 +: IW];
@@ -372,15 +377,19 @@ ap68080_bram #(.AW(IW), .DW(4 * 27), .NP(4), .OREG(0)) u_stag (.clk, .we(tag_we)
 	.ra(st_ln[6 +: IW]), .q(st_q));
 always_comb begin
 	st_hit = ((busy || busy_q || force_x) && fl_a[31:6] == st_a) || gn_all || gn_q == gn_ep;
-	for (int i = 0; i < 4; i++) st_hit |= st_q[i].v && st_q[i].t == st_a[31 -: TW];
-	gn_we  = (inv_c2 && |hw_r) || (fl_inv && f3_vv) || (rp2 && force_x);
-	gn_a   = inv_c2 ? inv_a[11:6] : fl_a[11:6];   // (a fill takes a line of its own set: IC_KB 16 or more)
+	for (int i = 0; i < 4; i++) st_hit |= (st_q[i].v && st_q[i].t == st_a[31 -: TW]) || (kv[i] && ka[i][31:6] == st_a);
+	kr     = fl_inv && kv[fl_way];
+	gn_we  = (inv_c2 && |hw_r) || (fl_inv && f3_vv) || kr || (rp2 && force_x);
+	gn_a   = inv_c2 ? inv_a[11:6] : kr ? ka[fl_way][11:6] : fl_a[11:6];   // (a fill takes a line of its own set: IC_KB 16 or more)
 	gn_clr = ex_v || (&qc && !d1_unk && !gn_dn);  // (once in a wait: it must not run through all numbers)
 	gn_epn = gn_ep + 8'(gn_clr);
 end
 ap68080_lutram #(.AW(6), .DW(8)) u_gn (.clk, .we(gn_we), .wa(gn_a), .wd(gn_epn), .ra(st_a[11:6]), .q(gn_q));
 ap68080_lutram #(.AW(6), .DW(8)) u_gns (.clk, .we(gn_we), .wa(gn_a), .wd(gn_epn), .ra(sn_ln), .q(gn_sq));
-assign sn_gone = gn_all || gn_sq == gn_ep;
+always_comb begin                                 // (six bits of a block in kv are enough: the redirect that follows drops it)
+	sn_gone = gn_all || gn_sq == gn_ep;
+	for (int i = 0; i < 4; i++) sn_gone |= kv[i] && ka[i][11:6] == sn_ln;
+end
 assign fl_on   = busy || force_x;
 assign st_new = fl_inv;
 always_ff @(posedge clk) begin
@@ -389,16 +398,18 @@ always_ff @(posedge clk) begin
 	if ((f2_v && !miss) || rp2) f3_vv <= tag_q[fl_rr].v;
 	gn_ep  <= gn_epn;
 	gn_dn  <= &qc && (gn_dn || !d1_unk);
-	gn_all <= (gn_all && !gn_clr) || (inv_c2 && rp2 && force_x);
+	gn_all <= (gn_all && !gn_clr) || (inv_c2 && rp2 && force_x) || (kr && f3_vv);
 	if (sweep) gn_all <= 1'b1;
 	if (!rst_n) begin gn_all <= 1'b0; gn_ep <= '0; end
 end
 always_ff @(posedge clk) begin
 	cmp   <= rp1 ? f3_pc[31 -: TW] : inv_go ? inv_a[31 -: TW] : f1_pc[31 -: TW];
+	for (int i = 0; i < 4; i++)
+		kh[i] <= rp1 && force_x ? fl_way == 2'(i) : kv[i] && ka[i] == (rp1 ? f3_pc[31:4] : f1_pc[31:4]);
 	f2_fb <= busy;
 	if (f2_v || rp2) begin
-		f3_hit <= |hw || (rp2 && force_x);
-		f3_way <= (rp2 && force_x) ? fl_way : {hw[3] | hw[2], hw[3] | hw[1]};
+		f3_hit <= |hw || |kh;
+		f3_way <= |kh ? {kh[3] | kh[2], kh[3] | kh[1]} : {hw[3] | hw[2], hw[3] | hw[1]};
 		f3_fb  <= f2_fb || busy;
 	end
 	if (f2_v && !miss) begin
@@ -428,6 +439,7 @@ logic [1:0]  fl_rr;
 logic        inv_same;
 logic        fe_b, fe_1, none;                    // the fill for the held block had such an error; the program is sure to get
                                                   // there, or was not when it asked before; nothing issued since ex_v
+logic        fl_bad;                              // the fill has had an error
 logic [3:0]  hw_r;
 assign x_wait   = xs != X_IDLE;
 assign miss_addr = f3_pc[31:16];
@@ -445,7 +457,7 @@ always_ff @(posedge clk) begin
 	if (miss) xs <= (busy || f3_fb) ? X_WAIT : X_START;
 	else if (xs == X_START && !busy && !sl_act && !sweep && !x_hold) begin
 		xs <= X_WAIT; busy <= 1'b1; fl_a <= f3_pc[31:4]; fl_way <= fl_rr; fl_rr <= fl_rr + 1'b1;
-		fl_own <= 1'b1; fl_inv <= 1'b1; fl_kill <= 1'b0;
+		fl_own <= 1'b1; fl_inv <= 1'b1; fl_kill <= 1'b0; fl_dev <= miss_dev; fl_bad <= 1'b0;
 		if (none && !a_v && !r_v) fe_1 <= 1'b1;
 	end else if (xs == X_WAIT && !busy && !sweep && !fe_v) begin
 		xs <= X_IDLE; rp1 <= !flush;
@@ -458,7 +470,10 @@ always_ff @(posedge clk) begin
 	// the held block goes on in any case but a bus error: whoever invalidates sees to it that what has been fetched is fetched again
 	if (fl_end && !fl_keep) begin busy <= 1'b0; force_x <= fl_own && !fe_b; end
 	if (fl_val && !inv_c2 && !sweep) begin fl_val <= 1'b0; busy <= 1'b0; force_x <= fl_own && (fl_kill || inv_same); end
+	if (fl_inv && !inv_c2) kv[fl_way] <= 1'b0;
+	if (fl_end && !fl_keep && !fl_kill && !inv_same && !fl_dev && !fl_bad) begin kv[fl_way] <= 1'b1; ka[fl_way] <= fl_a; end
 	if (rp2) begin force_x <= 1'b0; fl_own <= 1'b0; end
+	if (fill_v && fill_bad) fl_bad <= 1'b1;
 	none <= ex_v || (none && !iv[0]);
 	if (fl_inv) fe_b <= 1'b0;
 	else if (fill_v && fill_bad && !fl_past && fl_ix[1:0] >= f3_pc[3:2] && !fe_b) begin
@@ -468,9 +483,10 @@ always_ff @(posedge clk) begin
 	else if (fill_v && fl_ix[1:0] == 2'd3) fl_past <= 1'b1;
 	if (fl_end && fl_own) begin fe_1 <= fe_b; fe_v <= fe_b && fe_1; end
 	if (flush) begin xs <= X_IDLE; fl_own <= 1'b0; force_x <= 1'b0; fe_1 <= 1'b0; fe_v <= 1'b0; end
+	if ((ex_v && !res.v) || sweep) kv <= '0;
 	if (!rst_n) begin
 		xs <= X_IDLE; rp1 <= 1'b0; rp2 <= 1'b0; busy <= 1'b0; fl_inv <= 1'b0; fl_val <= 1'b0; fill_req <= 1'b0;
-		fl_rr <= '0; force_x <= 1'b0; fl_own <= 1'b0; fl_kill <= 1'b0; fe_1 <= 1'b0; fe_v <= 1'b0;
+		fl_rr <= '0; force_x <= 1'b0; fl_own <= 1'b0; fl_kill <= 1'b0; kv <= '0; fe_1 <= 1'b0; fe_v <= 1'b0;
 	end
 end
 assign fill_addr = fl_a;
