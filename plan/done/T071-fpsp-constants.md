@@ -72,3 +72,5 @@ Limits:
 - The tool prints FSIN(100); it does not test the other functions on the Amiga.
 
 Not checked: the tool on an Amiga (real exec, dos, SetPatch, mmu.library with the MMU on); a debugger or monitor that puts its own handler on vector 55 (the tool then refuses); the cosine of FSINCOS; FPCR other than round to nearest; the RTL with 40.2 and 37.30.
+
+**2026-12-25, Paul's decision:** the library is not patched; sine and cosine go into the core with block RAM (T072). FixFPSP is finished but not used and not handed to anybody. Its methods, constants and the bench `sw/fpacc` are the base of T072. The board test is dropped.
