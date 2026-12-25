@@ -58,6 +58,7 @@ class Ref {
 public:
 	Ref(Bus &b, Config c = {}) : bus(b), cfg(c) {}
 	void reset();
+	void reset_req();                              // rst_req: the bench asks for a reset (doc/MEMORY.md section 4)
 	const Step &step();
 
 	// Alone: the level on the IPL pins; the model takes the interrupt by the rules of MC68040UM 8.2.9.

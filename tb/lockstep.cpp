@@ -93,6 +93,7 @@ public:
 	void reset() {
 		open = false;
 		boot = true;
+		cpu.reset_req();                // (the bench always raises rst_req first)
 		mem.amiga = amiga;
 		cpu.reset();
 		sync();

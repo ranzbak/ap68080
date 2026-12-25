@@ -184,6 +184,7 @@ private:
 		resets++;
 		m[0xF15A] = resets >> 8;
 		m[0xF15B] = resets;
+		cpu.reset_req();
 		reset();
 	}
 };

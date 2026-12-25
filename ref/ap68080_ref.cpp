@@ -29,12 +29,15 @@ void Ref::set_sr(u16 v) {
 	r[15] = sp[bank(sr)];
 }
 
-// UM 8.2.1: the data cache keeps its lines (t_halt 5).  The core empties the instruction cache (doc/MEMORY.md 4).
+// doc/MEMORY.md section 4, "Resets": before the pins' reset and in the RESET instruction the data cache is written back and emptied;
+// a reset empties both caches and writes nothing.  (A 68040 keeps its data cache in both, UM 8.2.1.)
+void Ref::reset_req() { for (auto &set : dc.l) for (Line &x : set) { push(x, 5); x.v = false; } }
+
 void Ref::reset() {
 	set_sr(0x2700);
 	vbr = cacr = 0;
 	for (u32 &t : tt) t &= ~0x8000u;
-	ic = Cache{};
+	ic = dc = Cache{};
 	stopped = halted = trace_pend = false;
 	acc_errs.clear();
 	irq_force = 0;
@@ -887,7 +890,7 @@ void Ref::op4() {
 	}
 	}
 	switch (reg) {
-	case 0: super(); bus.reset_out(); return;
+	case 0: super(); reset_req(); bus.reset_out(); return;
 	case 1: flow = true; return;                     // NOP
 	case 2: super(); set_sr(fetch()); stopped = true; flow = true; return;
 	case 3: super(); rte(); return;
