@@ -66,6 +66,10 @@ module ap68080_fpu
 	input  wire   [6:0] opmode_n,    // with sel_x: the command as it will be next clock
 	input  wire   [2:0] op_class_n,
 	input  wire   [2:0] src_fmt_n,
+	input  wire         n_ld,        // ... they change with this edge
+	output wire         taken,       // the request is no longer needed after this clock (pdone, or the state machine has it)
+	output logic  [7:0] fr_ns,       // register r may hold a denormal or unnormal: an operation that reads it may trap
+	output logic        en0,         // no exception is enabled
 	output wire         pbusy,
 	output logic        fstate_unimp,
 	output logic [15:0] fstate_cmd1,
@@ -238,7 +242,6 @@ endfunction
 //------------------------------------------------------------------------------------------------ state
 
 logic [31:0] fpcr, fpsr, fpiar;
-logic        en0;                  // no exception enabled (kept with fpcr)
 logic  [7:0] fr_valid, fr_nice;
 wire   [1:0] rnd_mode = fpcr[5:4];
 
@@ -370,7 +373,7 @@ assign fm_rdata = ximg(rf_a[68], rf_a[67:53], rf_a[52:0]);
 logic        req_pend;
 wire         rq = req || req_pend;
 logic  [2:0] qs_q;
-always_ff @(posedge clk) qs_q <= q_static(opmode_n, op_class_n, src_fmt_n);
+always_ff @(posedge clk) if (n_ld) qs_q <= q_static(opmode_n, op_class_n, src_fmt_n);
 wire   [2:0] qs = sel_x ? qs_q : q_static(opmode, op_class, src_fmt);
 logic  [7:0] okv, okv_n;           // register r may be read by an instruction issued now
 wire         q_aok = qs[1] ? din_nice : sel_x ? aok_x : okv[src_r];
@@ -381,6 +384,7 @@ assign pdone    = pipe_issue;
 assign okv_next = okv_n;
 wire         go_res = frestore_unimp && frestore_resume;
 wire         fsm_acc = rq && idle_r && !pbusy && !pipe_issue && !cls_v && !go_res;
+assign taken    = pipe_issue || fsm_acc;
 
 // registers with a write in P1-P4, in P5, in P6 next clock (FCMP and FTST write none)
 logic  [7:0] pb5;                  // ... in P5 now
@@ -404,7 +408,7 @@ always_comb
 always_ff @(posedge clk)
 	if (!nreset) begin
 		p1_v <= 1'b0; p2_v <= 1'b0; p3_v <= 1'b0; p4_v <= 1'b0; p5_v <= 1'b0; p6_v <= 1'b0;
-		pb5 <= 8'd0; okv <= 8'd0; fr_nice <= 8'd0; fr_valid <= 8'd0;
+		pb5 <= 8'd0; okv <= 8'd0; fr_nice <= 8'd0; fr_ns <= 8'd0; fr_valid <= 8'd0;
 		req_pend <= 1'b0;
 	end
 	else if (ce) begin
@@ -412,9 +416,9 @@ always_ff @(posedge clk)
 		pb5 <= pb5_n;
 		okv  <= okv_n;
 		req_pend <= rq && !pipe_issue && !fsm_acc;
-		if (cls_v) fr_nice[pend_wa] <= pend_nice;
-		if (rf_we) begin fr_nice[rf_wa] <= p6_w && p6_nice; fr_valid[rf_wa] <= 1'b1; end
-		if (fp_reset) begin fr_nice <= 8'd0; fr_valid <= 8'd0; end
+		if (cls_v) begin fr_nice[pend_wa] <= pend_nice; fr_ns[pend_wa] <= !pend_wd[52] && |pend_wd[51:0] && pend_wd[67:53] != 15'h7FFF; end
+		if (rf_we) begin fr_nice[rf_wa] <= p6_w && p6_nice; fr_ns[rf_wa] <= !p6_w; fr_valid[rf_wa] <= 1'b1; end
+		if (fp_reset) begin fr_nice <= 8'd0; fr_ns <= 8'd0; fr_valid <= 8'd0; end
 	end
 
 //------------------------------------------------------------------------------------------------ D: the operands

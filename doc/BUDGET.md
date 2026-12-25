@@ -172,6 +172,12 @@ of the plan: the clock first, the second pipe after.
 | Units overlapped (T028), FPU as planned: the plan | 1.80 | 3.13 | 2.03 | 1.94 | 2.00 |
 | T028 with the clocks measured by `t_overlap`, FPU as planned | 1.84 | 3.07 | 2.45 | 2.03 | 2.02 |
 | T028 as it is: the FPU still holds the pipeline | 1.84 | 3.07 | 2.42 | 1.94 | 1.48 |
+| T029, with the FPU's clocks measured by `t_overlap` | 1.84 | 3.07 | 2.72 | 2.02 | 1.71 |
+| the same, FDIV and FSQRT in 38 clocks instead of 71 | 1.84 | 3.07 | 2.72 | 2.02 | 1.88 |
+| the same, FPU stores in 2 to 4 clocks instead of 17 to 25 | 1.84 | 3.07 | 2.72 | 2.09 | 1.82 |
+
+On Whetstone these rows are too good. The same image takes 830,729 clocks on today's core and 1,116,526 on this one: 1.49 times as fast at twice the clock, after 0.99 with T018. The rows
+before T029 counted a divide as if nobody waited for its result and a store as 5 clocks.
 
 The two clocks more per wrong prediction and the later decoder redirect cost at most 1 %. The waiting for units is the loss.
 The T028 rows also know the AMMX registers a uop waits for (without that mpega would be 3.24).

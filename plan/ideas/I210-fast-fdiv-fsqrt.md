@@ -38,4 +38,5 @@ n/a
 
 ## Result
 
-A table for the first approximation and Newton steps on the FPU's own multiplier, with a last step that makes the result correctly rounded. 170 DSP blocks are free. Two bits a clock is the smaller step: about 40 clocks (E), but it puts two subtractions in one clock, the path that held the 80-bit unit at 97 MHz. Worth it only if the board shows that divides cost time: measure their share in Ink and AIBB first.
+A table for the first approximation and Newton steps on the FPU's own multiplier, with a last step that makes the result correctly rounded. 170 DSP blocks are free. Two bits a clock is the smaller step: about 40 clocks (E), but it puts two subtractions in one clock, the path that held the 80-bit unit at 97 MHz. Worth it only if the board shows that divides cost time: measure their share in Ink and AIBB first. (T029: with the FPU beside the
+integer pipeline the model gives Whetstone 1.88 instead of 1.71 for 38 clocks.)
