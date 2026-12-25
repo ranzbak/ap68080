@@ -75,3 +75,5 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'ex_rd'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'ex_first'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'inv_*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_exec.sv" -match "*'tr'*"
+// what the snoop unit reads of fetch is left open here: the core's own fit measures it
+lint_off -rule PINCONNECTEMPTY -file "*/fetch_fit.sv"

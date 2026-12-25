@@ -46,6 +46,7 @@ ap68080_fetch #(.PIPES(PIPES)) u (.clk, .rst_n(rst_n_r), .d1_v(d1_v_w), .d1(d1_w
 	.dec_target(dec_target_r), .ras_top(ras_top_w), .miss_addr(miss_addr_w), .miss_dev(miss_dev_r), .empty(empty_r), .fill_req(fill_req_w), .fill_addr(fill_addr_w), .fill_v(fill_v_r),
 	.fill_data(fill_data_r), .fill_last(fill_last_r), .fill_keep(fill_keep_r), .inv_v(inv_v_r), .inv_all(inv_all_r),
 	.inv_addr(inv_addr_r), .inv_rdy(inv_rdy_w), .inv_done(inv_done_w), .inv_hit(inv_hit_w),
-	.st_ln(st_ln_r), .st_hit(st_hit_w), .st_new(st_new_w), .fill_bad(fill_bad_r), .fe_v(fe_v_w), .fe_pc(fe_pc_w), .fe_fa(fe_fa_w));
+	.st_ln(st_ln_r), .st_hit(st_hit_w), .st_new(st_new_w),
+	.tag_we(), .tag_wv(), .tag_ln(), .fl_on(), .fl_kill(), .sn_ln(st_ln_r[11:6]), .sn_gone(), .fill_bad(fill_bad_r), .fe_v(fe_v_w), .fe_pc(fe_pc_w), .fe_fa(fe_fa_w));
 endmodule
 `default_nettype wire

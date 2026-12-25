@@ -9,7 +9,7 @@
 //
 // att comes with the last clock of a group that commits, if
 //   - it ends an instruction and x_any is set (a register): an interrupt above the mask, T1 or T0 in force, a trace that is due, a
-//     store into code: then there may be nothing to do but to fetch again
+//     store into code, a chipset write into code: then there may be nothing to do but to fetch again
 //   - it brings an exception of its own, or is STOP, RESET or the RTE of a throwaway frame or an access error's
 // and for the oldest uop with an exception from the front end (`bad`), one whose access is forbidden or had a bus error (ex_flt), and an
 // instruction that could not be fetched (fe_v): these do not commit.
@@ -86,6 +86,7 @@ module ap68080_commit
 	input  wire logic                          ex_code,     // ... and may be one into code that is cached or on its way: its line is
 	output logic                               st_code,     // invalidated, and what follows the instruction is fetched again after that
 	input  wire logic                          xi_busy,     // ... under way
+	input  wire logic                          refetch,     // the chipset has written into code that may be on its way, until redir
 	input  wire logic                          flushed,     // RESET: the data cache is empty
 	output logic                               ccr_load,
 	output logic      [4:0]                    ccr_arch,
@@ -261,7 +262,7 @@ module ap68080_commit
 		c_bad <= bad; c_trap <= done && ex_trap; c_chk <= ex_chk; c_odd <= done && odd; c_flt <= flt; c_fe <= fe;
 		c_ux  <= ux; c_ux.v <= done && uxv;
 		cs    <= cs_n;
-		x_any <= irq || tb != 2'd0 || tr || cs_n || we_v || vx;
+		x_any <= irq || tb != 2'd0 || tr || cs_n || we_v || vx || (refetch && rtn != R_RESUME);     // (one instruction at least between two)
 		x_v   <= 1'b0; sr_we <= 1'b0; t_we <= 1'b0;
 		vbad  <= vx && (vbad || we_st);
 		we_ld <= we_v && rtn != R_EXC && rtn != R_RESET;

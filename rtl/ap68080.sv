@@ -111,21 +111,20 @@ module ap68080
 
 	//----------------------------------------------------------------------
 	// instruction cache invalidation: stores into code (one line may wait; another one, and the whole cache is emptied), chipset
-	// writes (16 may wait; the same), CINV and CPUSH
+	// writes (ap68080_snoop.sv), CINV and CPUSH
 	//----------------------------------------------------------------------
 	logic        sn_v, sn_all, own_sn, iv_v, iv_all, iv_rdy, iv_done, in_rdy, in_done;
-	logic  [4:0] sn_w, sn_r;
-	logic [31:6] sn_addr, iv_addr;
-	wire logic   sn_full = (sn_w ^ sn_r) == 5'h10;
+	logic [31:6] sn_addr, iv_addr, tag_ln;
+	logic [11:6] sn_ln;
+	logic  [3:0] tag_we;
+	logic        tag_wv, fl_on, fl_kill, sn_gone, refetch;
 	logic        xi_v, xh_v, xh_all, own_xh;
 	logic [31:6] xi_ln, xh_ln;
-	ap68080_lutram #(.AW(4), .DW(26)) snq (.clk, .we(snoop_stb && !sn_full), .wa(sn_w[3:0]), .wd(snoop_addr[31:6]),
-		.ra(sn_r[3:0]), .q(sn_addr));
-	assign sn_v    = sn_all || sn_w != sn_r;
+	ap68080_snoop #(.IC_KB(IC_KB)) snoop (.clk, .rst, .stb(snoop_stb), .addr(snoop_addr[31:6]), .tag_we, .tag_wv, .tag_ln,
+		.fl_on, .fl_kill, .fl_ln(fill_addr[31:6]), .sn_ln, .sn_gone, .redir, .refetch, .v(sn_v), .all(sn_all), .ln(sn_addr), .own(own_sn), .rdy(in_rdy && !xh_v), .done(in_done));
 	assign iv_rdy  = in_rdy && !sn_v && !xh_v;
 	assign iv_done = in_done && !own_sn && !own_xh;
 	always_ff @(posedge clk) begin
-		if (snoop_stb && !sn_full) sn_w <= sn_w + 1'b1;
 		if (in_done) own_xh <= 1'b0;
 		if (in_rdy) begin
 			own_xh <= xh_v; xh_v <= 1'b0; xh_all <= 1'b0;
@@ -134,14 +133,7 @@ module ap68080
 			xh_v <= 1'b1; xh_ln <= xi_ln;
 			if (xh_v && !in_rdy && xh_ln != xi_ln) xh_all <= 1'b1;
 		end
-		if (in_rdy && !xh_v) begin
-			own_sn <= sn_v;
-			sn_all <= 1'b0;
-			if (sn_all) sn_r <= sn_w;              // they go with the rest
-			else if (sn_v) sn_r <= sn_r + 1'b1;
-		end
-		if (snoop_stb && sn_full) sn_all <= 1'b1;
-		if (rst) begin sn_w <= '0; sn_r <= '0; sn_all <= 1'b0; xh_v <= 1'b0; xh_all <= 1'b0; own_xh <= 1'b0; end
+		if (rst) begin xh_v <= 1'b0; xh_all <= 1'b0; own_xh <= 1'b0; end
 	end
 
 	//----------------------------------------------------------------------
@@ -166,7 +158,7 @@ module ap68080
 		.clk, .rst_n(!rst_f), .d1_v, .d1, .stall, .d1_nop, .ex_v(jump), .ex_pc(target[31:1]), .res,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .miss_addr, .miss_dev, .empty, .fill_req, .fill_addr, .fill_v, .fill_data, .fill_last, .fill_keep, .fill_bad, .fe_v, .fe_pc, .fe_fa,
 		.inv_v(xh_v || sn_v || iv_v), .inv_all(xh_v ? xh_all : sn_v ? sn_all : iv_all), .inv_addr(xh_v ? xh_ln : sn_v ? sn_addr : iv_addr),
-		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit, .st_ln, .st_hit, .st_new);
+		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit, .st_ln, .st_hit, .st_new, .tag_we, .tag_wv, .tag_ln, .fl_on, .fl_kill, .sn_ln, .sn_gone);
 	ap68080_decode #(.X080(X080)) decode (.clk, .rst(rst_d), .flush(redir || hold), .d1_v, .d1(d1[0]), .stall, .d1_nop, .smode,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .r_v, .r, .tg);
 	ap68080_issue issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .ix_v, .ix, .room(u_room), .empty(iss_empty), .u_v, .u);
@@ -194,7 +186,7 @@ module ap68080
 	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .FPU_ON(FPU), .X080_ON(X080)) backend (.clk, .rst,
 		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_de(cacr[31]),
 		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
-		.rst_req, .rst_ack, .st_ln, .st_hit, .st_new, .xi_v, .xi_ln, .xi_busy(xh_v || own_xh),
+		.rst_req, .rst_ack, .st_ln, .st_hit, .st_new, .xi_v, .xi_ln, .xi_busy(xh_v || own_xh), .refetch,
 		.fill_req, .fill_cach, .fill_dc, .fill_addr, .fill_v, .fill_last, .fill_keep, .fill_bad, .fill_data, .fe_v, .fe_pc, .fe_fa,
 		.smode, .master, .ix_v, .ix, .cacr, .vbr(vbr_out), .tt, .inv_v(iv_v), .inv_all(iv_all), .inv_addr(iv_addr), .inv_rdy(iv_rdy), .inv_done(iv_done),
 		.halted(debug_halted), .dbg_pc(debug_pc), .ipl_n, .nresetout,

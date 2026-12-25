@@ -4,7 +4,7 @@
 #   skel_137            the core alone at 7.315 ns
 #   full_128            the core in a device filled like the final image (13 filler blocks, as in T012), at 7.815 ns
 # The tight fits only: they measure the reach.  Exit 1 if one or a check fails, or if the full device does not reach 8.315 ns
-# (+0.5 ns at 8.815 ns).  T029 is printed beside it (+1.09 ns in the full device).
+# (+0.5 ns at 8.815 ns).  T022 is printed beside it (+1.33 ns in the full device).
 cd "$(dirname "$0")/.." || exit 1
 export TMO=${TMO:-10800}
 THREADS=3 syn/ooc.sh skel_137 ap68080 7.315 PIPES=1 &
@@ -20,7 +20,7 @@ echo "full_128: $n filler blocks in hier.rpt, ${l:-no} LUTs"
 for t in skel_137:7.315:8.315 full_128:7.815:8.315; do
 	IFS=: read -r n p r <<< "$t"
 	awk -v w="$(wns $n)" -v n=$n -v p=$p -v r=$r 'BEGIN {ok = w != "" && p - w <= r
-		printf "%s: WNS %s at %s ns: reaches %.2f ns; %.2f ns left at 8.815 (T029, full: 1.09): %s\n", n, w == "" ? "none" : w, p, p - w, 8.815 - p + w, ok ? "OK" : "TOO SLOW"; exit !ok}' || rc=1
+		printf "%s: WNS %s at %s ns: reaches %.2f ns; %.2f ns left at 8.815 (T022, full: 1.33): %s\n", n, w == "" ? "none" : w, p, p - w, 8.815 - p + w, ok ? "OK" : "TOO SLOW"; exit !ok}' || rc=1
 done
 syn/check_log.sh build/syn/skel_137/vivado.log || rc=1
 echo "== the core's modules (new in T023: werr, the frame's fields and the undo entry in commit, fe_* in fetch)"
