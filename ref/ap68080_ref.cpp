@@ -287,7 +287,7 @@ void Ref::rd_part(const Acc &x, int mode, u32 a, int n, u8 *out) {
 		for (int i = 0; i < 4 && ok; i++) {
 			int w = ((a >> 2) + i) & 3;
 			u32 d;
-			ok = brd((a & ~15u) + 4 * w, 4, x.fc, d);
+			ok = bus.read((a & ~15u) + 4 * w, 4, x.fc, d);        // (an injected error waits for its operand)
 			if (ok) for (int k = 0; k < 4; k++) n1.b[4 * w + k] = d >> (24 - 8 * k);
 			else if (w >= int(a >> 2 & 3) && w <= int((a + n - 1) >> 2 & 3)) fault(x, false);
 		}

@@ -292,9 +292,8 @@ r27b:	nop
 	lea	(r28).l,a0
 	jmp	(a0)
 	cnop	0,64
-	dcb.w	18,$4E71
-r28:	cas.l	d0,d1,(A).l		; 28 bytes
-	cas.b	d1,d0,(A).l
+	dcb.w	22,$4E71
+r28:	cas.l	d0,d1,(A).l		; 20 bytes; the first instruction needs the next 16 too
 	cas.w	d1,d0,(A+4).l
 	addq.l	#1,d2
 	moveq	#5,d3

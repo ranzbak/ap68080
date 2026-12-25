@@ -58,6 +58,24 @@ From T017:
 From T014:
 - Address registers move with the uop that uses them, never later (the AP68040 delays them): if the second access of MOVE (A0)+,<ea>, ADDX, SBCD, CMPM, PACK or UNPK faults, one register, that of the first uop, must be put back for the restart. MOVEM loads in order; a restart in its middle needs the stacked address (SSW CM), as on the 68040.
 
+From T029:
+- A bus error on the operand of an FPU operation must hold back `go`, as `rej` does, or the operation runs twice. FMOVEM.X FP1-FP3,-(An) to a write-protected region: the core's
+  frame has the lowest address of the operand as FA, the model the first long word it writes.
+
+### Answers
+
+- **T014**, the second of two address updates: one undo entry in `ap68080_commit.sv` puts the earlier one back (`t_berr_sweep` p_adx, p_cpm, p_mm). MOVEM: starts again from its beginning; a base or index in the
+  list is loaded through T2 and T3 and written last, so CM is not needed (p_mmb, p_mmi; `t_movem`).
+- **T017**, frame fields: `UA_EXC_FMT7` writes WB1S, WB1A, WB1D, PD0 to PD3; RTE of format $7 reads the EA and the last long word, ignores the SSW and restarts. A bus error while stacking or reading the vector of
+  another exception is an access error of its own (`t_berr` 29, 30), in the routine of an access or address error or the reset it halts (`t_halt`, `t_dblfault`). `+cap=3` is off all sets. `t_xnest`, `t_halt`,
+  `audit_rte_natural_*`, `audit_rte_fault_*` pass and are in `sup`.
+- **T020**, the same entry: bus errors of reads use `ex_flt`. SSW: ATC is clear for a bus error, SIZE and TT of MOVE16 are there; CP, CU, CT, CM, MA are never set (`doc/ISA.md` C23). An earlier uop's (An)+ is put back.
+  `nestf` holds for bus errors too. A push that fails is taken (`t_berr` 25, `audit_push_frame +cb`). A fill with an error is asked for once, the load that needs the bad long word ends in the exception. `t_cache2`: the tests on
+  locked accesses expect what this core does (they use the cache), and it is in `mem`.
+- **T021**: `t_halt` passes. An error on RESET's or `rst_req`'s pushes: `rst_req` ignores it (the core is reset); behind the RESET instruction it is an access error at the next boundary. A fill with an error ends `fill_req` like any other.
+- **T029**: `ex_flt` is always also `ex_slow`, so `go` is held back (`t_berr_sweep` p_fpr, p_fpd with the overlap). FMOVEM's FA: the UM does not give the order of the accesses inside the operand, both addresses are ones that
+  were refused; left as it is.
+
 ## Plan
 
 Two kinds, because stores are posted (the store buffer is what makes the core fast; chip RAM is CM=10 on the Amiga):

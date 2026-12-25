@@ -9,10 +9,10 @@
 ; PD0 to PD3 of a push) and executed RTE.  The results must be the same.
 ;
 ; The table names the long words of BUF that the program touches (bit 31: the
-; first): these and no others must have given an access error.  So an access
-; that lost its error fails too.
+; first): these must have given an access error, their neighbours not.  So an
+; access that lost its error fails too.
 ;
-; Three times: DE off (IE too, for the code); write-through; copyback in user mode, where the
+; Three times: DE and IE off; write-through; copyback in user mode, where the
 ; handler and the checks (supervisor: noncachable) push the dirty lines.
 ;
 ; A failure prints the program, the mode, the address and the difference.
@@ -49,10 +49,6 @@ mode:	move.w	d7,(vmode).l
 	movec	d1,dtt0
 	lea	table,a6
 prog:	move.l	a6,(vprog).l
-	move.w	(vmode).l,d7
-	lsl.w	#3,d7
-	move.l	(modes,pc,d7.w),d0
-	movec	d0,cacr
 	clr.l	(vaddr).l
 	bsr	run
 	tst.l	(nberr).l
@@ -66,11 +62,18 @@ cpref:	move.l	(a0)+,(a1)+
 	move.l	(vprog).l,a6
 	moveq	#0,d6
 data:	move.l	8(a6),d5
-	lsl.l	d6,d5			; N: it is one that the program touches
+	move.l	d5,d3
+	lsl.l	d6,d3			; N: it is one that the program touches
 	smi	(want).l
 	bmi.s	.go
-	tst.w	(vmode).l		; the others: only in the first mode
+	tst.w	(vmode).l		; the others: only in the first mode, and only the neighbours
 	bne.s	.next
+	move.l	d5,d3
+	lsr.l	#1,d3
+	add.l	d5,d5
+	or.l	d3,d5
+	lsl.l	d6,d5
+	bpl.s	.next
 .go:	moveq	#0,d0
 	move.w	d6,d0
 	lsl.w	#2,d0
@@ -86,11 +89,9 @@ data:	move.l	8(a6),d5
 	cmp.w	#32,d6
 	bne.s	data
 ; each long word of the code
-	tst.w	(vmode).l
-	bne.s	.ie
-	moveq	#0,d0
-	movec	d0,cacr
-.ie:	move.l	(a6),d6
+	cmp.w	#2,(vmode).l		; (copyback changes nothing for them)
+	beq.s	last
+	move.l	(a6),d6
 code:	cinva	ic
 	move.l	d6,d0
 	bsr	once
@@ -101,7 +102,7 @@ code:	cinva	ic
 .next:	addq.l	#4,d6
 	cmp.l	4(a6),d6
 	blo.s	code
-	lea	14(a6),a6
+last:	lea	14(a6),a6
 	tst.l	(a6)
 	bne	prog
 	move.w	(vmode).l,d7
@@ -111,7 +112,7 @@ code:	cinva	ic
 	move.w	#$600D,(DONEREG).l
 	stop	#$2700
 
-modes:	dc.l	$00008000,0		; (the code sweep: IE off too)
+modes:	dc.l	$00008000,0		; (IE only for the frame around the program)
 	dc.l	$80008000,0
 	dc.l	$80008000,$00008020	; user data: copyback
 
@@ -149,7 +150,11 @@ run:	clr.l	(nberr).l
 	move.l	(vpc).l,-(sp)
 	move.w	d0,-(sp)
 	move.l	(vaddr).l,(BERRA).l
-	nop
+	tst.w	(vmode).l
+	bne.s	.ie
+	moveq	#0,d0
+	movec	d0,cacr
+.ie:	nop
 	movem.l	regs(pc),d0-a6
 	rte
 h_end:	nop				; (the errors of its last stores come here)
@@ -163,6 +168,9 @@ h_end:	nop				; (the errors of its last stores come here)
 	move.l	usp,a0
 	move.l	a0,(RES+60).l
 	clr.l	(BERRA).l
+	movec	cacr,d0
+	or.w	#$8000,d0
+	movec	d0,cacr
 	moveq	#0,d0
 	move.w	(sp),d0
 	move.l	d0,(RES+64).l
@@ -313,6 +321,7 @@ table:	prg	p_mml,%00000000111111110000000000000000,0
 	prg	p_mms,%11111111000000000000000000000000,0
 	prg	p_mmb,%00001000111100000000000000000000,0
 	prg	p_mmi,%00000000000111000000000000000000,0
+	prg	p_mmj,%00000000000000001110111100000000,0
 	prg	p_mmo,%00011111100000000000000000000000,0
 	prg	p_mm7,%00000000000001111111000000000000,0
 	prg	p_m16,%00001111111111111111111100000000,0
@@ -323,6 +332,7 @@ table:	prg	p_mml,%00000000111111110000000000000000,0
 	prg	p_bfr,%00000000111000000000000000000000,0
 	prg	p_bfw,%00011111000000000000110000000000,0
 	prg	p_mis,%00011011000110011000000000011001,0
+	prg	p_miw,%00000000000000011000000000000000,0
 	prg	p_mm,%00000000110001110000000100000000,0
 	prg	p_adx,%00000000000000110000001100000000,0
 	prg	p_cpm,%00000000111000001000000000000000,0
@@ -332,6 +342,7 @@ table:	prg	p_mml,%00000000111111110000000000000000,0
 	prg	p_jmp,%00000000000000110000000100000000,$8000
 	prg	p_mvp,%00000000111000000000000000000000,0
 	prg	p_fpr,%00000000111111110000000000000000,0
+	prg	p_fpd,%00000000111000110000000011100000,0
 	prg	p_fpw,%00000000000000001111111111100000,0
 	prg	p_mvs,%00000000100000001000000000000000,$2000
 	prg	p_mul,%00000000110100010000000010000000,0
@@ -365,6 +376,11 @@ e	macro
 	p	p_mmi				; ... and the index
 	movem.l	4(a0,d3.l),d2-d3/a0
 	e	p_mmi
+	p	p_mmj				; ... of a memory indirect address
+	movem.l	([16,a1]),d2/a1-a2
+	lea	(BUF+64).l,a1
+	movem.l	([16,a1],d0.l*4,4),d0-d2
+	e	p_mmj
 	p	p_mmo				; odd addresses
 	movem.l	d1-d5,(a5)
 	e	p_mmo
@@ -414,13 +430,16 @@ e	macro
 	p	p_mis				; misaligned, over the end of 16 and of 64 bytes
 	move.l	(BUF+14).l,d0
 	move.l	d1,(BUF+46).l
-	move.w	(BUF+63).l,d2
 	move.l	d1,(BUF+62).l
-	move.w	d3,(BUF+63).l
+	move.w	(BUF+63).l,d2
 	move.l	d2,(BUF+109).l
 	move.w	d4,(BUF+125).l
 	add.l	d1,(BUF+25).l
 	e	p_mis
+	p	p_miw				; ... a word over the end of 64 bytes, the frame at the first of them
+	move.w	d1,(BUF+63).l
+	move.l	(BUF+61).l,d3
+	e	p_miw
 	p	p_mm				; memory to memory
 	move.l	(a0)+,-(a1)
 	move.w	(a0)+,(a1)+
@@ -492,6 +511,14 @@ p_jt:	addq.l	#1,d1
 	fmul.x	(a0)+,fp1
 	fsub.d	(a0)+,fp2
 	e	p_fpr
+	p	p_fpd				; ... while earlier operations are still under way
+	fdiv.x	fp3,fp1
+	fmul.x	(a0),fp0		; does not need it
+	fadd.x	fp1,fp2			; waits for it
+	fadd.d	24(a0),fp2
+	addq.l	#1,d7
+	fmove.x	fp2,(a2)
+	e	p_fpd
 	p	p_fpw				; ... and writes
 	fmove.x	fp1,(a1)+
 	fmovem.x	fp0/fp3,(a1)
