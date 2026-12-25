@@ -115,3 +115,16 @@ new field `l16`, so probably the bench has to learn it and the core is right (E)
 **Not checked:** timing (gate), two pipes (no units there), hardware.
 
 Behind the merge of T031 (no RTL in it, nor in T040's behind it): lint, `t_fpu_opnd` and `t_fpu` in lock step PASS.
+
+## Gate on the VM
+
+2026-12-25, `syn/gate_t046.sh` on ff9b0bc: **FAIL, by one rule of three**.
+
+| Check | Wanted | Result |
+|---|---|---|
+| `skel_137`, core alone at 7.315 ns | reaches 8.315 ns | WNS +0.092, 24,508 LUTs (T024 with T023: 24,267), 46.5 BRAM, 21 DSP; 1.59 ns left at 8.815: OK |
+| `full_128`, filled device at 7.815 ns | WNS at least +0.3 | WNS **+0.456**; 1.46 ns left at 8.815 (T036: 1.10): OK |
+| No path through the operand's test among the 400 worst | none | **one group is there**: `dcache/ld_q` to `wb/v`, 9 levels, +0.834 (1.83 ns left at 8.815) |
+
+`syn/check_log.sh`: clean. The rule stays as it is: the path is still among the 400, but it no longer sets the clock. `f_din` to `p1_ae` is no longer among the ten worst; the worst is now `issue/uw_raw` to `issue/m`.
+The filled device did not predict the whole image before (see Why), so the image decides about the merge.
