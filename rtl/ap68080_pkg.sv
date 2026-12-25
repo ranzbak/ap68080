@@ -110,6 +110,22 @@ package ap68080_pkg;
 		jclass_t     jc;
 	} bside_t;
 
+	// 68080: what ap68080_x080.sv says about an instruction
+	typedef struct packed {
+		logic        ill, lin;     // vector 4, 11
+		logic        user;         // not privileged
+		logic        noi;          // ... and without memory-indirect addresses
+		logic        k;            // its routine is rt, not the table's
+		logic  [9:0] rt;
+		logic  [4:0] x, y;         // registers of the wide file that it runs on T4, T5 for
+		logic  [1:0] rd, wr;       // load, write back: {y, x}
+		logic  [3:0] ren, rny;     // these register fields are T4, T5: op[2:0], op[11:9], ext1[14:12], ext2[14:12]
+		logic        pm;           // ext1[11:0] = sel
+		logic [11:0] sel;
+		logic        m2;           // ext2[15:12] = r2
+		logic  [3:0] r2;
+	} x80_t;
+
 	// D2 to D3: an instruction, its address fields worked out
 	typedef struct packed {
 		logic [31:0] pc, npc;
@@ -128,6 +144,15 @@ package ap68080_pkg;
 		logic        br_v, pred, known, wrong;
 		brk_t        kind;
 		logic  [1:0] way;
+		// 68080, registers of the wide file (x80_t).  rt loads them and goes on at rt2; po: POST_* follows, by wr
+		logic  [9:0] rt2;
+		logic        po;
+		logic  [1:0] wr;
+		logic  [3:0] ren;
+		logic  [4:0] wx, wy;
+`ifndef SYNTHESIS
+		logic [15:0] opc;          // for the commit port: opw, or the prefix in front of it
+`endif
 	} drec_t;
 
 	// Units beside the ALU (ap68080_units.sv).  Their uops stay in EX until the result is there; n is the number of
@@ -138,6 +163,7 @@ package ap68080_pkg;
 	// A uop whose result comes `late`, after its commit: it leaves EX at once and RR lets the next one follow.  n is then the
 	// clocks from EX to the clock in which the result stands in the register and is written: 2 to 4
 	localparam logic [2:0] N_SH = 3'd2, N_ROX = 3'd3, N_AM = 3'd4, N_MUL = 3'd4;
+	localparam logic [2:0] N_ACC = 3'd5;          // MOVEC from or to an accumulator: the MACL right before it has finished
 	typedef struct packed {        // a register of the wide file (AMMX)
 		logic        v;
 		logic  [4:0] r;

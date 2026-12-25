@@ -29,3 +29,16 @@ audit_negx_0
 audit_push_0
 audit_push_frame
 audit_roxl_0
+t_x080_have
+t_x080_moviw
+t_x080_perm
+t_x080_movex
+t_x080_moveh
+t_x080_move2
+t_x080_clr8
+t_x080_touch
+t_x080_breg
+t_x080_mac
+t_x080_bank
+t_x080_rnd
+t_dbccl
