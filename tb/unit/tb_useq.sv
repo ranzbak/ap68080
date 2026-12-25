@@ -98,8 +98,8 @@ module tb_useq;
 		'{"MOVEC D1,SRP", 48'h4e7b_1807_0000, 8'd0, 8'd8, 8'd0, 8'd8},
 		'{"MOVEC CAAR,D1", 48'h4e7a_1802_0000, 8'd4, 8'd8, 8'd4, 8'd8},
 		'{"MOVEC D1,CAAR", 48'h4e7b_1802_0000, 8'd4, 8'd8, 8'd4, 8'd8},
-		'{"MOVEC PCR,D1", 48'h4e7a_1808_0000, 8'd4, 8'd8, 8'd4, 8'd8},
-		'{"MOVEC D1,PCR", 48'h4e7b_1808_0000, 8'd4, 8'd8, 8'd4, 8'd8},
+		'{"MOVEC PCR,D1", 48'h4e7a_1808_0000, 8'd0, 8'd0, 8'd4, 8'd8},          // (the unit refuses it when PCR is hidden: t_pcr)
+		'{"MOVEC D1,PCR", 48'h4e7b_1808_0000, 8'd0, 8'd8, 8'd4, 8'd8},
 		'{"MOVEC BUSCR,D1", 48'h4e7a_1008_0000, 8'd4, 8'd8, 8'd4, 8'd8},
 		'{"MOVEC D1,BUSCR", 48'h4e7b_1008_0000, 8'd4, 8'd8, 8'd4, 8'd8},
 		'{"MOVE16 (A0)+,(A1)+", 48'hf620_9000_0000, 8'd0, 8'd0, 8'd0, 8'd0},
@@ -590,7 +590,8 @@ module tb_useq;
 			4'h3:    differs = o[5:0] == 6'h3D;                                                            // MOVIW
 			4'h4:    differs = o[8:6] == 3'd5 || o[8:3] == 6'o71 ||                                        // LEA <ea>,Bn, LEA (Bn),An
 			                   o[11:4] == 8'hCC || (o[11:6] == 6'h30 && x[5]) ||                           // PERM; MACL with An, banks
-			                   (o == 16'h4E7B && x[11:1] == 11'h40E);                                      // MOVEC Rn,ACC
+			                   (o == 16'h4E7B && x[11:1] == 11'h40E) ||                                    // MOVEC Rn,ACC
+			                   (o[15:1] == 15'h273D && x[11:0] == 12'h808);                                // MOVEC with PCR
 			4'h5:    differs = o[7:3] == 5'd1;                                                             // ADDQ, SUBQ #,Bn
 			4'hC:    differs = o[8:3] == 6'o60;                                                            // CMP.L Bn,Dn
 			4'hF:    differs = o[11:3] == 9'o306 ||                                                        // TOUCH

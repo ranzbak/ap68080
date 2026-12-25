@@ -38,6 +38,7 @@ Each integer task has its own part of these: the programs in `tb/sets/<name>.txt
 word; `tb/asm/t_ea_line.s` has operands, pointers, stack and long instructions over line and 4 KB boundaries. The final
 checksum of both comes from the AP68040.
 
+`t_pcr` (T043) has the same rows for a hidden and a visible PCR and reads from `$F2E8` which it is: run it with `DEFS="+define+PCR_MODE=<0, 1, 2>"`.
 `sup` (T017): the supervisor model. `t_irq_fuzz` raises interrupts at random clocks (`+irq=rand`; the bench counts them and fails when
 one is answered twice), `t_exc_places` has every kind of exception behind every kind of busy pipeline, in user and
 supervisor mode, with T1, T0 and without trace.
