@@ -8,7 +8,7 @@ set gen [lassign $argv O TOP PER THR FILES]
 file mkdir $O
 set_param general.maxThreads $THR
 # syn/check_log.sh must see every one of its messages: the default stops at 100 of a kind
-foreach i {8-3848 8-11241 8-3331 8-7129 8-3332 8-3333 8-6014 8-223 8-7257 8-327} { set_msg_config -id "Synth $i" -limit 1000000 }
+set_param messaging.defaultLimit 1000000
 foreach f $FILES { if {[string match *.v $f]} { read_verilog $f } else { read_verilog -sv $f } }
 set incs {}; foreach f $FILES { lappend incs [file dirname $f] }
 if {[llength $gen]} { synth_design -top $TOP -part xc7a100tfgg676-2 -mode out_of_context -include_dirs [lsort -unique $incs] -generic $gen

@@ -8,9 +8,14 @@
 `ifndef FINT_HW
 `define FINT_HW 1
 `endif
-`define FPU_U tb_ap68080.dut.backend.g_units.units.g_fpu.fpif.fpu
-`define WB_U tb_ap68080.dut.backend.wb
-`define AMMX_U tb_ap68080.dut.backend.g_units.units.ammx
+`ifdef NETLIST                                  // syn/sim/ap68080_pair.sv: the RTL beside the netlist
+`define DUT tb_ap68080.dut.rtl
+`else
+`define DUT tb_ap68080.dut
+`endif
+`define FPU_U `DUT.backend.g_units.units.g_fpu.fpif.fpu
+`define WB_U `DUT.backend.wb
+`define AMMX_U `DUT.backend.g_units.units.ammx
 module lock_tap;
 	import "DPI-C" function void lock_init(input string image, input string corrupt, input int corrupt_at, input int sr_mask,
 		input bit x080, input bit fint_hw, input bit amiga);
@@ -52,35 +57,35 @@ module lock_tap;
 		if (tb_ap68080.rst_n && !up) lock_reset();
 		if (tb_ap68080.rst_n) begin
 			if (tb_ap68080.ev && !tb_ap68080.ev_err && tb_ap68080.ev_rd && !tb_ap68080.ev_code)
-				bq.push_back('{n: tb_ap68080.dut.backend.cmtq.np, a: tb_ap68080.ev_addr, d: tb_ap68080.ev_data, rd: 1'b1, err: 1'b0});
+				bq.push_back('{n: `DUT.backend.cmtq.np, a: tb_ap68080.ev_addr, d: tb_ap68080.ev_data, rd: 1'b1, err: 1'b0});
 			if (`WB_U.kill && `WB_U.att) begin
 				fe = `WB_U.c_fe;
-				if (`WB_U.c_flt && !`WB_U.we_ldx && !`WB_U.wb_ssw[10]) bq.push_back('{n: tb_ap68080.dut.backend.cmtq.np, a: tb_ap68080.dut.backend.dcache.mw.ea, d: 0, rd: 1'b1, err: 1'b1});
+				if (`WB_U.c_flt && !`WB_U.we_ldx && !`WB_U.wb_ssw[10]) bq.push_back('{n: `DUT.backend.cmtq.np, a: `DUT.backend.dcache.mw.ea, d: 0, rd: 1'b1, err: 1'b1});
 			end
 			// (neither read nor error: an address register that is put back)
-			if (`WB_U.t_we && `WB_U.t_reg < 5'd18) bq.push_back('{n: tb_ap68080.dut.backend.cmtq.np, a: 32'(`WB_U.t_reg), d: `WB_U.t_val, rd: 1'b0, err: 1'b0});
+			if (`WB_U.t_we && `WB_U.t_reg < 5'd18) bq.push_back('{n: `DUT.backend.cmtq.np, a: 32'(`WB_U.t_reg), d: `WB_U.t_val, rd: 1'b0, err: 1'b0});
 			if (`WB_U.sx == 3'd3 && `WB_U.f_fmt == 4'd7 && (fe || `WB_U.f_st)) begin       // S_FRAME
 				if (`WB_U.n == 4'd6) begin fr.fa = `WB_U.f_adr; fr.ssw = 32'(`WB_U.x_ssw); fr.wb1s = `WB_U.f_st && !`WB_U.we_push ? 32'(8'h80 | `WB_U.x_ssw[6:0]) : 0; end
 				if (`WB_U.n >= 4'd7) fr.d[2'(4'd10 - `WB_U.n)] = `WB_U.we_data;
-				if (`WB_U.n == 4'd10) begin fr.n = tb_ap68080.dut.backend.cmtq.np; fq.push_back(fr); fe = 1'b0; end
+				if (`WB_U.n == 4'd10) begin fr.n = `DUT.backend.cmtq.np; fq.push_back(fr); fe = 1'b0; end
 			end
-			while (fq.size() != 0 && int'(fq[0].n - tb_ap68080.dut.backend.cmtq.ne) <= 0) begin
+			while (fq.size() != 0 && int'(fq[0].n - `DUT.backend.cmtq.ne) <= 0) begin
 				lock_frame(fq[0].fa, fq[0].ssw, fq[0].wb1s, fq[0].d[0], fq[0].d[1], fq[0].d[2], fq[0].d[3]);
 				void'(fq.pop_front());
 			end
-			while (bq.size() != 0 && int'(bq[0].n - tb_ap68080.dut.backend.cmtq.ne) <= 0) begin
+			while (bq.size() != 0 && int'(bq[0].n - `DUT.backend.cmtq.ne) <= 0) begin
 				lock_bus(bq[0].a, bq[0].d, bq[0].rd, bq[0].err);
 				void'(bq.pop_front());
 			end
 			for (int i = 0; i < 2; i++)
-				if (tb_ap68080.dut.cmt[i].valid && ok) begin
-					ok = lock_commit(tb_ap68080.dut.cmt[i].pc, 32'(tb_ap68080.dut.cmt[i].opw), 32'(tb_ap68080.dut.cmt[i].sr),
-						1'b1, tb_ap68080.dut.cmt[i].last,
-						tb_ap68080.dut.cmt[i].reg_we, 32'(tb_ap68080.dut.cmt[i].rnum), tb_ap68080.dut.cmt[i].val,
-						tb_ap68080.dut.cmt[i].upd_we, 32'(tb_ap68080.dut.cmt[i].upd_reg), tb_ap68080.dut.cmt[i].upd_val,
-						tb_ap68080.dut.cmt[i].store, tb_ap68080.dut.cmt[i].st_addr, 32'(tb_ap68080.dut.cmt[i].st_size),
-						tb_ap68080.dut.cmt[i].st_data,
-						tb_ap68080.dut.cmt[i].exc, 32'(tb_ap68080.dut.cmt[i].vec));
+				if (`DUT.cmt[i].valid && ok) begin
+					ok = lock_commit(`DUT.cmt[i].pc, 32'(`DUT.cmt[i].opw), 32'(`DUT.cmt[i].sr),
+						1'b1, `DUT.cmt[i].last,
+						`DUT.cmt[i].reg_we, 32'(`DUT.cmt[i].rnum), `DUT.cmt[i].val,
+						`DUT.cmt[i].upd_we, 32'(`DUT.cmt[i].upd_reg), `DUT.cmt[i].upd_val,
+						`DUT.cmt[i].store, `DUT.cmt[i].st_addr, 32'(`DUT.cmt[i].st_size),
+						`DUT.cmt[i].st_data,
+						`DUT.cmt[i].exc, 32'(`DUT.cmt[i].vec));
 					if (!ok) $finish;
 				end
 		end
@@ -107,20 +112,20 @@ module lock_tap;
 	logic [15:0]     sr = 16'h2700;
 	always_ff @(posedge tb_ap68080.clk) if (tb_ap68080.rst_n) begin
 		if (!wt && !ex && tb_ap68080.ipl_lvl > mask) begin wt = 1'b1; t0 = tb_ap68080.cycles; ti = 0; end
-		for (int i = 0; i < 2; i++) if (tb_ap68080.dut.cmt[i].valid) begin
-			sr = tb_ap68080.dut.cmt[i].sr;
-			if (tb_ap68080.dut.cmt[i].exc && tb_ap68080.dut.cmt[i].vec > 24 && tb_ap68080.dut.cmt[i].vec < 32) begin
+		for (int i = 0; i < 2; i++) if (`DUT.cmt[i].valid) begin
+			sr = `DUT.cmt[i].sr;
+			if (`DUT.cmt[i].exc && `DUT.cmt[i].vec > 24 && `DUT.cmt[i].vec < 32) begin
 				if (wt) begin
 					n++; sum += tb_ap68080.cycles - t0; wt = 1'b0; ex = 1'b1;
 					if (tb_ap68080.cycles - t0 > mx) mx = tb_ap68080.cycles - t0;
 					if (ti > mxi) mxi = ti;
 				end
-				if (ex && tb_ap68080.dut.cmt[i].last) begin
+				if (ex && `DUT.cmt[i].last) begin
 					sume += tb_ap68080.cycles - t0; ex = 1'b0;
 					if (tb_ap68080.cycles - t0 > mxe) mxe = tb_ap68080.cycles - t0;
 				end
 			end
-			else if (tb_ap68080.dut.cmt[i].last) ti++;
+			else if (`DUT.cmt[i].last) ti++;
 		end
 		if (wt && tb_ap68080.ipl_lvl <= sr[10:8]) wt = 1'b0;        // masked or withdrawn
 	end
