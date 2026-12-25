@@ -271,7 +271,7 @@ always_ff @(posedge clk) begin
 			for (int l = 0; l < 8; l++) if (irq_pend[l]) ipl_lvl <= 3'(l);
 			if (irq_pend == '0) ipl_lvl <= '0;
 			irq_l = 3'($urandom);
-			if (irq_gap != 0) irq_gap <= irq_gap - 1;
+			if (irq_gap != 0) begin if (irq_pend == '0 || cycles % 8 == 0) irq_gap <= irq_gap - 1; end      // (or slow memory gets nowhere)
 			else if (irq_run && irq_l != 0 && !irq_pend[irq_l] && (irq_l != 3'd7 || cycles > irq_7 + 16)) begin
 				irq_pend[irq_l] <= 1'b1;
 				mem.mem[16'hF174 >> 2] <= mem.mem[16'hF174 >> 2] + 1;
