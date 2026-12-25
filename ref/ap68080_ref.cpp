@@ -260,7 +260,7 @@ int Ref::mode_of(const Acc &x, bool code, int off) {
 
 // Write a dirty line back.  It is clean then, whatever happens (UM 8.4.6.6: the frame has the data).
 void Ref::push(Line &x, int) {
-	bool d = x.d;
+	bool d = x.v && x.d;
 	x.d = false;
 	if (!d) return;
 	u32 pd[4];

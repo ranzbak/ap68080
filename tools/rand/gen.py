@@ -521,7 +521,7 @@ def g_fresh():
     elif k == 5: pre = [I(0x203C | d << 9, *hl(c - 0x1234)), I(0x287C, *hl(0x1234)), I(0xD9C0 | d)]
     elif k == 6: pre = [I(0x203C | d << 9, *hl(c)), I(0xC188 | d << 9 | 4)]
     elif k == 7: pre = [I(0x2848 | rnd(4)), I(0x584C)]
-    else: pre = [I(0x23FC, *hl(c), *hl(WORK + 0x7F8)), I(0x2879, *hl(WORK + 0x7F8))]
+    else: pre = [I(0x23FC, *hl(c), *hl(a)), I(0x2879, *hl(a))]           # (a protected store: the table has a pointer already)
     with keep(12):
         t = pre + [row() for _ in range(pick([0, 0, 0, 1, 1, 2, 3]))]
         for _ in range(rnd(1, 4)): t += [row(None, 4)]
@@ -617,7 +617,7 @@ def g_trap():
     if k < 3: return [junk()]
     if k == 3: return [I(0x4E40 | rnd(1, 16))]
     if k == 4: d = dn(); return [I(0x7000 | d << 9), row(pick([r for r in ROWS if r.e.rt in ('DIVW',)])) if chance(.5) else I(0x80C0 | pick([0, 0x100]) | dn() << 9 | d)]
-    if k == 5: return [I(*[v & 0xFFFF for v in pick(x080.ILLEGAL)])]
+    if k == 5: return [I(*[v & 0xFFFF for v in pick([w for w in x080.ILLEGAL if w[:2] != [0x0E10, 0xA403]])])]     # (without X080 that is MOVES to A2)
     if k == 6: return [I(0x023C, rnd(32)), I(0x4E76)]             # TRAPV
     l = L(); return [I(0x487A, Ref(l, lambda t, a: t - a - 1)), I(0x4E75), l, I(0x588F)] if not S.bracket else [junk()]       # RTS to an odd address; ADDQ #4,SP
 
