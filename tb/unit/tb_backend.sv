@@ -93,7 +93,7 @@ module tb_backend
 	commit_t [1:0] cmt;
 	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB)) dut (.dc_cach(cach), .in_room(), .empty(), .res(), .smode(), .master(), .cacr(), .vbr(), .tt(), .dc_su(), .dc_wp(1'b0),
 		.inv_v(), .inv_all(), .inv_addr(), .inv_rdy(1'b1), .inv_done(1'b1), .fill_dc(1'b1), .st_ln(), .st_hit(1'b0), .st_new(1'b0), .xi_v(), .xi_ln(), .xi_busy(1'b0), .rst_req(1'b0), .rst_ack(), .halted(), .dbg_pc(),
-		.jump(), .hold(), .x_v(), .x_rt(), .x_pc(), .ipl_n(3'b111), .nresetout(), .*);
+		.jump(), .hold(), .x_v(), .x_rt(), .x_pc(), .ix_v(), .ix(), .ipl_n(3'b111), .nresetout(), .*);
 	always_ff @(posedge clk) begin
 		cach  <= dc_mnt || (!dc_addr[AW-1] && !(cur % 4 == 3 && $urandom % 16 == 0));
 		dc_cb <= cur != 0 && $urandom % 4 != 0;

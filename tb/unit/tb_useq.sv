@@ -22,7 +22,7 @@ module tb_useq;
 	// What must run and what must trap, by doc/ISA.md sections 3 (every row marked "have") and 4: the instruction's words, its vector
 	// (0: it runs) in supervisor and user mode, the same for X080=0.  These come first, all in one mode, then in the other
 	typedef struct {string name; logic [47:0] w; logic [7:0] s1, u1, s0, u0;} row_t;
-	localparam int NR = 259;
+	localparam int NR = 276;
 	row_t rows [NR] = '{
 		'{"MOVIW.L", 48'h323d_8001_0000, 8'd0, 8'd0, 8'd4, 8'd4},
 		'{"MOVIW.L to A0", 48'h307d_8001_0000, 8'd4, 8'd4, 8'd4, 8'd4},
@@ -201,9 +201,9 @@ module tb_useq;
 		'{"STOREILM (A1)+", 48'hfe19_1225_0000, 8'd0, 8'd0, 8'd11, 8'd11},
 		'{"STOREM3 D1", 48'hfe01_1226_0000, 8'd0, 8'd0, 8'd11, 8'd11},
 		'{"STOREM3 (A1)+", 48'hfe19_1226_0000, 8'd0, 8'd0, 8'd11, 8'd11},
-		'{"C2P D1", 48'hfe01_1228_0000, 8'd0, 8'd0, 8'd11, 8'd11},
-		'{"C2P (A1)+", 48'hfe19_1228_0000, 8'd0, 8'd0, 8'd11, 8'd11},
-		'{"C2P #", 48'hfe3c_1228_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"C2P D1", 48'hfe01_0228_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"C2P (A1)+", 48'hfe19_0228_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"C2P #", 48'hfe3c_0228_0000, 8'd0, 8'd0, 8'd11, 8'd11},
 		'{"BSEL D1", 48'hfe01_1229_0000, 8'd0, 8'd0, 8'd11, 8'd11},
 		'{"BSEL (A1)+", 48'hfe19_1229_0000, 8'd0, 8'd0, 8'd11, 8'd11},
 		'{"BSEL #", 48'hfe3c_1229_0000, 8'd0, 8'd0, 8'd11, 8'd11},
@@ -248,11 +248,28 @@ module tb_useq;
 		'{"VPERM", 48'hfe3f_1203_0123, 8'd0, 8'd0, 8'd11, 8'd11},
 		'{"AMMX code $0E, not built", 48'hfe01_120e_0000, 8'd11, 8'd11, 8'd11, 8'd11},
 		'{"AMMX code $0F, not built", 48'hfe01_120f_0000, 8'd11, 8'd11, 8'd11, 8'd11},
-		'{"AMMX code $19, not built", 48'hfe01_1219_0000, 8'd11, 8'd11, 8'd11, 8'd11},
-		'{"AMMX code $1C, not built", 48'hfe01_121c_0000, 8'd11, 8'd11, 8'd11, 8'd11},
-		'{"AMMX code $2A, not built", 48'hfe01_122a_0000, 8'd11, 8'd11, 8'd11, 8'd11},
-		'{"AMMX code $38, not built", 48'hfe01_1238_0000, 8'd11, 8'd11, 8'd11, 8'd11},
-		'{"AMMX code $39, not built", 48'hfe01_1239_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"PMULA", 48'hfe01_1219_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"BFLYB", 48'hfe01_121c_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"MINTERM D0-D3,D2", 48'hfe00_022a_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"MINTERM, b", 48'hfe00_122a_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"MINTERM D1", 48'hfe01_022a_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"MINTERM (A0)", 48'hfe10_022a_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"LOADI (A0),D1", 48'hfe10_1101_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"LOADI, B", 48'hfe90_1101_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"LOADI #", 48'hfe3c_1101_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"SPLATB (A0),D1", 48'hfe10_4101_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"STOREI D1,(A0)", 48'hfe10_1104_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"STOREI, D", 48'hfe50_1104_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"STOREI D1,#", 48'hfe3c_1104_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"BFLYB to an odd pair", 48'hfe01_131c_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"C2P, b", 48'hfe01_1228_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"STOREM3, D", 48'hfe50_1226_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"PADDB (B1)+", 48'hff19_1210_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"STORE D1,(B1)", 48'hff11_1004_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"PADDB (xxx).W, A", 48'hff38_1210_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"PADDB (d16,PC), A", 48'hff3a_1210_0000, 8'd11, 8'd11, 8'd11, 8'd11},
+		'{"LSLQ", 48'hfe01_1238_0000, 8'd0, 8'd0, 8'd11, 8'd11},
+		'{"LSRQ", 48'hfe01_1239_0000, 8'd0, 8'd0, 8'd11, 8'd11},
 		'{"AMMX code $3E, not built", 48'hfe01_123e_0000, 8'd11, 8'd11, 8'd11, 8'd11},
 		'{"AMMX code $3F, not built", 48'hfe01_123f_0000, 8'd11, 8'd11, 8'd11, 8'd11},
 		'{"AMMX code $0D, not built", 48'hfe01_120d_0000, 8'd11, 8'd11, 8'd11, 8'd11},
@@ -409,7 +426,9 @@ module tb_useq;
 		.smode, .dec_v, .dec_kind, .dec_last, .dec_target, .ras_top(31'h1234_5678), .r_v(r_vd), .r(rec_d), .tg);
 	assign r_v = r_vd || inj;
 	assign rec = inj ? rec_i : rec_d;
-	ap68080_issue di (.empty(), .clk, .rst, .flush(1'b0), .r_v, .r(rec), .tg, .hold(1'b0), .x_v(1'b0), .x_rt('0), .x_pc('0), .stall(stall_d), .smode, .master, .room, .u_v, .u);
+	logic ix_v = 1'b0;                               // LOADI, STOREI: the units would give the number of a register
+	always_ff @(posedge clk) ix_v <= u_v && u.u.op == OP_LATCH && u.u.cond[0];
+	ap68080_issue di (.empty(), .clk, .rst, .flush(1'b0), .r_v, .r(rec), .tg, .hold(1'b0), .x_v(1'b0), .x_rt('0), .x_pc('0), .stall(stall_d), .smode, .master, .ix_v, .ix(6'd1), .room, .u_v, .u);
 	int gap = 0;
 	ins_t fi;
 	logic [3:0] fo = 4'd0, fl = 4'd0;                // words given, words of the instruction
@@ -569,7 +588,10 @@ module tb_useq;
 			                   (o == 16'h4E7B && x[11:1] == 11'h40E);                                      // MOVEC Rn,ACC
 			4'h5:    differs = o[7:3] == 5'd1;                                                             // ADDQ, SUBQ #,Bn
 			4'hC:    differs = o[8:3] == 6'o60;                                                            // CMP.L Bn,Dn
-			4'hF:    differs = o[11:3] == 9'o306;                                                          // TOUCH
+			4'hF:    differs = o[11:3] == 9'o306 ||                                                        // TOUCH
+			                   (o[11:9] == 3'd7 && o[5:0] != 6'h3F && ((o[8] && o[5:3] inside {[2:6]}) ||  // AMMX: B registers; new words (T032)
+			                    x[7:0] inside {8'h19, 8'h1C, 8'h2A, 8'h38, 8'h39} || (x[7:0] inside {8'h01, 8'h04} && x[15:8] != 8'd0) ||
+			                    (x[7:0] == 8'h28 && (x[15:12] != 4'd0 || o[7])) || (x[7:0] == 8'h26 && o[6])));
 			default: differs = 1'b0;
 		endcase
 		if (!X080) differs = 1'b0;

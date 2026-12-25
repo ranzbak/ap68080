@@ -3,3 +3,6 @@ t_cache2 T023 failure 2: a bus error on a line fill
 t_halt T023 98: phase 0 needs a bus error; its test 5 (the data cache over a reset) is t_reset here
 t_x080 T023 tests 247 and 248: a bus error in MOVE16; all in front of them pass (T030)
 t_fpmove_clk FPU-overlap failure 1087: a load to the FPU takes 10 clocks, the limit is 7, because every FPU uop waits for the one before (ARCHITECTURE.md 9; after T028)
+t_ammx T023 test 483, a bus error in an AMMX load; the forms in front of it pass (T032)
+t_ammx2 T023 test 422, the same
+t_ammxirq T023 test 301, the same; its interrupts pass

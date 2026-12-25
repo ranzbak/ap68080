@@ -122,6 +122,7 @@ package ap68080_pkg;
 		logic  [3:0] ren, rny;     // these register fields are T4, T5: op[2:0], op[11:9], ext1[14:12], ext2[14:12]
 		logic        pm;           // ext1[11:0] = sel
 		logic [11:0] sel;
+		logic        ba, ix;       // the operand's base, and nothing else, is x; LOADI: ext1[15:12] = ext1[11:8]
 		logic        m2;           // ext2[15:12] = r2
 		logic  [3:0] r2;
 	} x80_t;
@@ -149,6 +150,7 @@ package ap68080_pkg;
 		logic        po;
 		logic  [1:0] wr;
 		logic  [3:0] ren;
+		logic        ba;
 		logic  [4:0] wx, wy;
 `ifndef SYNTHESIS
 		logic [15:0] opc;          // for the commit port: opw, or the prefix in front of it

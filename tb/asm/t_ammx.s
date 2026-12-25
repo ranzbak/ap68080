@@ -3883,7 +3883,7 @@ f11_14:
 	clr.l	(lfn).l
 	move.l	#b0,(lfpc).l
 	move.l	#b0n,(lfnx).l
-b0:	dc.w	$FE10,$1101	; loadi
+b0:	dc.w	$FE90,$1101	; loadi, B
 b0n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -3919,7 +3919,7 @@ b1n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b2,(lfpc).l
 	move.l	#b2n,(lfnx).l
-b2:	dc.w	$FE10,$1104	; storei
+b2:	dc.w	$FE50,$1104	; storei, D
 b2n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -3937,7 +3937,7 @@ b2n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b3,(lfpc).l
 	move.l	#b3n,(lfnx).l
-b3:	dc.w	$FE01,$0202	; transhi d1-d4
+b3:	dc.w	$FE00,$1128	; c2p, b
 b3n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -3955,7 +3955,7 @@ b3n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b4,(lfpc).l
 	move.l	#b4n,(lfnx).l
-b4:	dc.w	$FE02,$0203	; translo d2-d5
+b4:	dc.w	$FE50,$1226	; storem3, D
 b4n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -3973,7 +3973,7 @@ b4n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b5,(lfpc).l
 	move.l	#b5n,(lfnx).l
-b5:	dc.w	$FE00,$0302	; transhi to d3:d4
+b5:	dc.w	$FE01,$0202	; transhi d1-d4
 b5n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -3991,7 +3991,7 @@ b5n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b6,(lfpc).l
 	move.l	#b6n,(lfnx).l
-b6:	dc.w	$FE00,$1202	; transhi, b
+b6:	dc.w	$FE02,$0203	; translo d2-d5
 b6n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4009,7 +4009,7 @@ b6n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b7,(lfpc).l
 	move.l	#b7n,(lfnx).l
-b7:	dc.w	$FE80,$0203	; translo, B
+b7:	dc.w	$FE00,$0302	; transhi to d3:d4
 b7n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4027,7 +4027,7 @@ b7n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b8,(lfpc).l
 	move.l	#b8n,(lfnx).l
-b8:	dc.w	$FE10,$0202	; transhi (a0)
+b8:	dc.w	$FE00,$1202	; transhi, b
 b8n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4045,7 +4045,7 @@ b8n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b9,(lfpc).l
 	move.l	#b9n,(lfnx).l
-b9:	dc.w	$FE3C,$0203	; translo #
+b9:	dc.w	$FE80,$0203	; translo, B
 b9n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4063,7 +4063,7 @@ b9n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b10,(lfpc).l
 	move.l	#b10n,(lfnx).l
-b10:	dc.w	$FE3C,$1206	; packuswb to #
+b10:	dc.w	$FE10,$0202	; transhi (a0)
 b10n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4081,7 +4081,7 @@ b10n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b11,(lfpc).l
 	move.l	#b11n,(lfnx).l
-b11:	dc.w	$FF3C,$1207	; pack3216 to #.w
+b11:	dc.w	$FE3C,$0203	; translo #
 b11n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4099,7 +4099,7 @@ b11n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b12,(lfpc).l
 	move.l	#b12n,(lfnx).l
-b12:	dc.w	$FE3A,$1206	; packuswb d16(pc)
+b12:	dc.w	$FE3C,$1206	; packuswb to #
 b12n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4117,7 +4117,7 @@ b12n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b13,(lfpc).l
 	move.l	#b13n,(lfnx).l
-b13:	dc.w	$FF10,$1207	; pack3216 (b0)
+b13:	dc.w	$FF3C,$1207	; pack3216 to #.w
 b13n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4135,7 +4135,7 @@ b13n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b14,(lfpc).l
 	move.l	#b14n,(lfnx).l
-b14:	dc.w	$FE00,$131D	; bflyw to d3:d4
+b14:	dc.w	$FE3A,$1206	; packuswb d16(pc)
 b14n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4153,7 +4153,7 @@ b14n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b15,(lfpc).l
 	move.l	#b15n,(lfnx).l
-b15:	dc.w	$FF10,$121D	; bflyw (b0)
+b15:	dc.w	$FE00,$131D	; bflyw to d3:d4
 b15n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4171,7 +4171,7 @@ b15n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b16,(lfpc).l
 	move.l	#b16n,(lfnx).l
-b16:	dc.w	$FE00,$031E	; unpack1632 to d3:d4
+b16:	dc.w	$FE00,$131C	; bflyb to d3:d4
 b16n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4189,7 +4189,7 @@ b16n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b17,(lfpc).l
 	move.l	#b17n,(lfnx).l
-b17:	dc.w	$FE00,$121E	; unpack1632, b
+b17:	dc.w	$FE00,$031E	; unpack1632 to d3:d4
 b17n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4207,7 +4207,7 @@ b17n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b18,(lfpc).l
 	move.l	#b18n,(lfnx).l
-b18:	dc.w	$FE80,$021E	; unpack1632, B
+b18:	dc.w	$FE00,$121E	; unpack1632, b
 b18n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4225,7 +4225,7 @@ b18n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b19,(lfpc).l
 	move.l	#b19n,(lfnx).l
-b19:	dc.w	$FE10,$121F	; free
+b19:	dc.w	$FE80,$021E	; unpack1632, B
 b19n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4243,7 +4243,7 @@ b19n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b20,(lfpc).l
 	move.l	#b20n,(lfnx).l
-b20:	dc.w	$FE10,$120D	; free
+b20:	dc.w	$FE10,$121F	; free
 b20n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4261,7 +4261,7 @@ b20n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b21,(lfpc).l
 	move.l	#b21n,(lfnx).l
-b21:	dc.w	$FE10,$120E	; pabsb
+b21:	dc.w	$FE10,$120D	; free
 b21n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4279,7 +4279,7 @@ b21n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b22,(lfpc).l
 	move.l	#b22n,(lfnx).l
-b22:	dc.w	$FE3F,$1210	; vperm bit 4
+b22:	dc.w	$FE10,$120E	; pabsb
 b22n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4297,7 +4297,7 @@ b22n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b23,(lfpc).l
 	move.l	#b23n,(lfnx).l
-b23:	dc.w	$FE3D,$1210	; mode 7.5
+b23:	dc.w	$FE3F,$1210	; vperm bit 4
 b23n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4315,7 +4315,7 @@ b23n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b24,(lfpc).l
 	move.l	#b24n,(lfnx).l
-b24:	dc.w	$FE10,$1219	; pmula
+b24:	dc.w	$FE3D,$1210	; mode 7.5
 b24n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4333,7 +4333,7 @@ b24n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b25,(lfpc).l
 	move.l	#b25n,(lfnx).l
-b25:	dc.w	$FE10,$121C	; bflyb
+b25:	dc.w	$FE01,$062A	; minterm d1-d4
 b25n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4351,7 +4351,7 @@ b25n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b26,(lfpc).l
 	move.l	#b26n,(lfnx).l
-b26:	dc.w	$FE00,$062A	; minterm
+b26:	dc.w	$FE10,$062A	; minterm (a0)
 b26n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4369,7 +4369,7 @@ b26n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b27,(lfpc).l
 	move.l	#b27n,(lfnx).l
-b27:	dc.w	$FE10,$1238	; lsrq
+b27:	dc.w	$FE00,$162A	; minterm, b
 b27n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4387,7 +4387,7 @@ b27n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b28,(lfpc).l
 	move.l	#b28n,(lfnx).l
-b28:	dc.w	$FE10,$123E	; tex
+b28:	dc.w	$FE10,$123A	; free
 b28n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4405,7 +4405,7 @@ b28n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b29,(lfpc).l
 	move.l	#b29n,(lfnx).l
-b29:	dc.w	$FE10,$1290	; bit 7
+b29:	dc.w	$FE10,$123E	; tex
 b29n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4423,7 +4423,7 @@ b29n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b30,(lfpc).l
 	move.l	#b30n,(lfnx).l
-b30:	dc.w	$FE10,$1250	; opcode 50
+b30:	dc.w	$FE10,$1290	; bit 7
 b30n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4441,7 +4441,7 @@ b30n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b31,(lfpc).l
 	move.l	#b31n,(lfnx).l
-b31:	dc.w	$FF10,$1210	; paddb (b0)
+b31:	dc.w	$FE10,$1250	; opcode 50
 b31n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4459,7 +4459,7 @@ b31n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b32,(lfpc).l
 	move.l	#b32n,(lfnx).l
-b32:	dc.w	$FF18,$1204	; store (b0)+
+b32:	dc.w	$FF3A,$1210	; d16(pc), A set
 b32n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4477,7 +4477,7 @@ b32n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b33,(lfpc).l
 	move.l	#b33n,(lfnx).l
-b33:	dc.w	$FE3A,$1004	; store d16(pc)
+b33:	dc.w	$FF38,$1004	; store abs.w, A set
 b33n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4495,7 +4495,7 @@ b33n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b34,(lfpc).l
 	move.l	#b34n,(lfnx).l
-b34:	dc.w	$FF39,$1210	; abs.l, A set
+b34:	dc.w	$FE3A,$1004	; store d16(pc)
 b34n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0
@@ -4503,6 +4503,24 @@ b34n:	cmp.l	#1,(lfn).l
 	lea	(RES).l,a6
 	dc.w	$FE16,$2004	; store d2,(a6)
 	move.w	#480,d7
+	cmp.l	#$01234567,(a6)
+	bne	fail
+	cmp.l	#$89ABCDEF,4(a6)
+	bne	fail
+	dc.w	$FE3C,$0201,$0123,$4567,$89AB,$CDEF	; load #,d2
+	lea	(BUF+8).l,a0
+	move.w	#481,d7
+	clr.l	(lfn).l
+	move.l	#b35,(lfpc).l
+	move.l	#b35n,(lfnx).l
+b35:	dc.w	$FF39,$1210	; abs.l, A set
+b35n:	cmp.l	#1,(lfn).l
+	bne	fail
+	cmp.l	#BUF+8,a0
+	bne	fail
+	lea	(RES).l,a6
+	dc.w	$FE16,$2004	; store d2,(a6)
+	move.w	#482,d7
 	cmp.l	#$01234567,(a6)
 	bne	fail
 	cmp.l	#$89ABCDEF,4(a6)
@@ -4517,7 +4535,7 @@ b34n:	cmp.l	#1,(lfn).l
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
 	dc.w	$FE18,$0901	; load, a fault in it
-	move.w	#481,d7
+	move.w	#483,d7
 	cmp.l	#1,(ben).l
 	bne	fail
 	cmp.l	#$F13C+8,a0
@@ -4529,7 +4547,7 @@ b34n:	cmp.l	#1,(lfn).l
 	dc.w	$FF00,$990A
 	lea	(RES).l,a6
 	dc.w	$FE16,$9004	; store e1,(a6)
-	move.w	#482,d7
+	move.w	#484,d7
 	cmp.l	#$00000000,(a6)
 	bne	fail
 	cmp.l	#$00000000,4(a6)
@@ -4542,7 +4560,7 @@ b34n:	cmp.l	#1,(lfn).l
 	move.w	#1,($F146-4).l
 	lea	($F13C+8).l,a0
 	dc.w	$FE20,$9210	; paddb, a fault in it
-	move.w	#483,d7
+	move.w	#485,d7
 	cmp.l	#1,(ben).l
 	bne	fail
 	cmp.l	#$F13C+0,a0
@@ -4556,7 +4574,7 @@ b34n:	cmp.l	#1,(lfn).l
 	dc.w	$FF00,$220A
 	lea	(RES).l,a6
 	dc.w	$FE16,$2004	; store d2,(a6)
-	move.w	#484,d7
+	move.w	#486,d7
 	cmp.l	#$00000000,(a6)
 	bne	fail
 	cmp.l	#$00000000,4(a6)
@@ -4569,7 +4587,7 @@ b34n:	cmp.l	#1,(lfn).l
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
 	dc.w	$FE18,$9929	; bsel, a fault in it
-	move.w	#485,d7
+	move.w	#487,d7
 	cmp.l	#1,(ben).l
 	bne	fail
 	cmp.l	#$F13C+8,a0
@@ -4583,7 +4601,7 @@ b34n:	cmp.l	#1,(lfn).l
 	dc.w	$FF00,$990A
 	lea	(RES).l,a6
 	dc.w	$FE16,$9004	; store e1,(a6)
-	move.w	#486,d7
+	move.w	#488,d7
 	cmp.l	#$00000000,(a6)
 	bne	fail
 	cmp.l	#$00000000,4(a6)
@@ -4596,29 +4614,10 @@ b34n:	cmp.l	#1,(lfn).l
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
 	dc.w	$FE18,$9004	; store, a fault in it
-	move.w	#487,d7
-	cmp.l	#1,(ben).l
-	bne	fail
-	cmp.l	#$F13C+8,a0
-	bne	fail
-	lea	(BUF).l,a1
-	move.l	($F13C).l,(a1)
-	move.l	($F140).l,4(a1)
-	move.w	#488,d7
-	cmp.l	#$11223344,(a1)
-	bne	fail
-	dc.w	$FE3C,$0901,$1122,$3344,$5566,$7788	; load #,e1
-	dc.w	$FE3C,$0201,$0123,$4567,$89AB,$CDEF	; load #,d2
-	dc.w	$FE7C,$0001,$0123,$4567,$89AB,$CDEF	; load #,e8
-	clr.l	(ben).l
-	move.l	#$0F0E0D0C,($F13C).l
-	move.w	#1,($F146-4).l
-	lea	($F13C+8).l,a0
-	dc.w	$FE20,$9326	; storem3, a fault in it
 	move.w	#489,d7
 	cmp.l	#1,(ben).l
 	bne	fail
-	cmp.l	#$F13C+0,a0
+	cmp.l	#$F13C+8,a0
 	bne	fail
 	lea	(BUF).l,a1
 	move.l	($F13C).l,(a1)
@@ -4633,7 +4632,7 @@ b34n:	cmp.l	#1,(lfn).l
 	move.l	#$0F0E0D0C,($F13C).l
 	move.w	#1,($F146-4).l
 	lea	($F13C+8).l,a0
-	dc.w	$FEA0,$0004	; store, a fault in it
+	dc.w	$FE20,$9326	; storem3, a fault in it
 	move.w	#491,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -4643,6 +4642,25 @@ b34n:	cmp.l	#1,(lfn).l
 	move.l	($F13C).l,(a1)
 	move.l	($F140).l,4(a1)
 	move.w	#492,d7
+	cmp.l	#$11223344,(a1)
+	bne	fail
+	dc.w	$FE3C,$0901,$1122,$3344,$5566,$7788	; load #,e1
+	dc.w	$FE3C,$0201,$0123,$4567,$89AB,$CDEF	; load #,d2
+	dc.w	$FE7C,$0001,$0123,$4567,$89AB,$CDEF	; load #,e8
+	clr.l	(ben).l
+	move.l	#$0F0E0D0C,($F13C).l
+	move.w	#1,($F146-4).l
+	lea	($F13C+8).l,a0
+	dc.w	$FEA0,$0004	; store, a fault in it
+	move.w	#493,d7
+	cmp.l	#1,(ben).l
+	bne	fail
+	cmp.l	#$F13C+0,a0
+	bne	fail
+	lea	(BUF).l,a1
+	move.l	($F13C).l,(a1)
+	move.l	($F140).l,4(a1)
+	move.w	#494,d7
 	cmp.l	#$01234567,(a1)
 	bne	fail
 	bra	pass

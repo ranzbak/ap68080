@@ -92,7 +92,7 @@ Between units and data cache: `dc_do` (a pulse) starts `dc_op` (`dcop_t`: `all`,
 
 `cmt[1:0]`, one `commit_t` (`ap68080_pkg.sv`) per slot: `valid`, `pc`, `opw`, `fused`, `last`, `reg_we`, `rnum`, `val[63:0]`, `sr`,
 `store` with `st_addr`, `st_size` and `st_data`, `exc` with `vec`, and `upd_we`, `upd_reg`, `upd_val`: a uop with (An)+ or
--(An) changes a second register. Register numbers have 6 bits; bit 5 is the wide file. `val` is the whole register.
+-(An) changes a second register. Register numbers have 6 bits; bit 5 is not used (the wide registers: below). `val` is the whole register.
 The reference model compares against exactly these (`VERIFICATION.md` section 3). The port is under
 `` `ifndef SYNTHESIS `` so that it costs nothing in an image.
 
@@ -111,9 +111,9 @@ connects it in the tap:
 | `last` | this commit ends its instruction | `u.last` of the uop (T012) |
 | FP registers | not in the port: an operation may write its register after its instruction has committed. The tap hands over every write of the FPU's register file in order (`lock_fp`), and the harness compares that stream with the model's writes; one may be at most 16 instructions late | T018, one pipe |
 | `fused` | two instructions in one commit | the harness does not know it yet: with `FUSE=1` it must step the model twice and compare once |
-| `rnum`, `val` for the 68080 registers | proposal of T033, already in `tb/lockstep.cpp`: 32 to 39 = D0-D7 with all 64 bits in `val` (one commit for the low and the wide file); 40 to 63 = E0-E23, 64 bits, also after a 32-bit instruction with BANK; 64 to 71 = B0-B7. `rnum` needs a seventh bit for these: 18 to 31 are the microcode's temporaries. Numbers of the port, not of the register file: the tap may translate | T030, T032. The comparison of these registers starts with the first commit that has `rnum` >= 32, so all their writes must be reported from then on |
-| two results | BFLYB/W, TRANSHI/LO, UNPACK1632 and MOVE2 write two registers: two commits with the same `pc`, `last` on the second | T030, T032 |
-| masked stores | STOREM, STOREILM, STOREM3, STOREC: the harness has no byte mask. Several commits with `st_size` byte, word or long, or a field `st_mask[7:0]` for `st_data[63:0]` (the tap then splits it). A mask of 0: no store | T032 |
+| the 68080 registers | Not on the port. `tb/lock_tap.sv` reads the write port of the wide file (`lock_wide`): bits 63-32 of D0-D7, E0-E23, B0-B7. The harness compares the values each register gets, in order, not the instruction they belong to; a write that changes nothing may be missing. It must come within 32 instructions of the model's | T032 |
+| two results | BFLYB/W, TRANSHI/LO, UNPACK1632 and MOVE2: each write as above | T032 |
+| masked stores | STOREM, STOREILM, STOREM3, STOREC read eight bytes, merge and write all eight, also with a mask of 0. The harness takes a byte written with its old value where the model has none. T021 may use byte enables instead | T032 |
 | accumulators, PCR | not in the port: they are compared when MOVEC reads them | - |
 | reset routine | commits with `pc` 0 before the first instruction | as T012 does |
 

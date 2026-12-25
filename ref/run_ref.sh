@@ -8,11 +8,11 @@ cd "$(dirname "$0")/.."
 progs=("$@")
 [ "$1" = all ] && progs=($(ls tb/asm/*.s | xargs -n1 basename -s .s | grep -vxFf <(sed 's/[ #].*//' tb/dropped.txt | grep .)))
 # These use the 68080 extensions: they run with them ("name+x080"), then without ($F2E8 bit 3 = 0), where most test nothing.
-rows="t_x080_have t_x080_moviw t_x080_perm t_x080_movex t_x080_moveh t_x080_move2 t_x080_clr8 t_x080_touch t_x080_breg t_x080_mac t_accst t_x080_bank t_x080_rnd "
+rows="t_x080_have t_x080_moviw t_x080_perm t_x080_movex t_x080_moveh t_x080_move2 t_x080_clr8 t_x080_touch t_x080_breg t_x080_mac t_accst t_x080_bank t_x080_rnd t_x080_ammx t_x080_ammx2 t_x080_ammx3 t_x080_ammx_trap t_ammx_ops t_ammx_rand "
 ext=" t_ammx t_ammx2 t_ammxi t_ammxirq t_bccsx t_dbccl t_m16u t_x080 $rows"
 empty=" t_ammx t_ammx2 t_ammxi t_ammxirq t_dbccl t_m16u t_x080 $rows"
-# With them five stop at the first thing the AP68040 has otherwise (doc/VERIFICATION.md 3a), after this many steps:
-stops=" t_ammx+x080:5367 t_ammxi+x080:1970522 t_ammxirq+x080:45704 t_m16u+x080:3557 t_x080+x080:3698 "
+# With them four stop at the first thing the AP68040 has otherwise (doc/VERIFICATION.md 3a), after this many steps:
+stops=" t_ammxi+x080:2274023 t_ammxirq+x080:45704 t_m16u+x080:3557 t_x080+x080:3698 "
 mkdir -p build/ref
 tb/build_asm.sh "${progs[@]}" > build/ref/asm.log 2>&1 || { cat build/ref/asm.log; exit 1; }
 make -s -f ref/Makefile

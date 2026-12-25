@@ -67,4 +67,13 @@ From the main session, 2026-12-25:
 
 ## Result
 
-(test command, result, commit hash)
+Bench: superproject branch `kicksim`, `sim/kick/` (its README has the options). Unmodified Kickstart 3.1 (40.68, A1200), 113.44 MHz, 2 MB chip RAM.
+
+| Core | Command | Result |
+|---|---|---|
+| AP68040 (reference) | `sim/kick/run.sh AP080=0` | KICK PASS, first disk access (IDE) at 1,551.71 ms; boot screen (`+stop=9 +ide=0`) at 2,571.98 ms |
+| AP68080, `boot` 3e2ab95 | `sim/kick/run.sh AP080=1` | KICK PASS, the same milestones in the same order, 1,793.53 ms |
+| AP68080, main 1069a41 (T017, T018, T020, T028, T030) | `sim/kick/run.sh AP080=1 +stop=9 +ide=0` | KICK PASS, boot screen at 2,792.42 ms, 3,503,046 instructions |
+
+The AP68080 is 9 % later at the boot screen; almost all of it is the ROM checksum with the caches off (T024). Not covered: a disk with data, IDE commands, DOS, Fast RAM with this core, the board.
+

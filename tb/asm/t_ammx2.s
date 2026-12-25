@@ -3964,7 +3964,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.l	#$0F0E0D0C,($F13C).l
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
-	dc.w	$FE58,$9006	; packuswb, a fault in it
+	dc.w	$FE18,$941C	; bflyb, a fault in it
 	move.w	#434,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -3973,7 +3973,71 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	lea	(BUF).l,a1
 	move.l	($F13C).l,(a1)
 	move.l	($F140).l,4(a1)
+	dc.w	$FE51,$941C
+	dc.w	$FEC4,$440A
+	lea	(RES).l,a6
+	dc.w	$FE96,$4004	; store e12,(a6)
 	move.w	#435,d7
+	cmp.l	#$00000000,(a6)
+	bne	fail
+	cmp.l	#$00000000,4(a6)
+	bne	fail
+	dc.w	$FEC5,$550A
+	lea	(RES).l,a6
+	dc.w	$FE96,$5004	; store e13,(a6)
+	move.w	#436,d7
+	cmp.l	#$00000000,(a6)
+	bne	fail
+	cmp.l	#$00000000,4(a6)
+	bne	fail
+	dc.w	$FE3C,$0901,$0002,$0001,$0001,$8000	; load #,e1
+	dc.w	$FE7C,$0001,$0001,$FFFF,$7FFF,$1234	; load #,e8
+	clr.l	(ben).l
+	move.l	#$0F0E0D0C,($F13C).l
+	move.w	#1,($F146-4).l
+	lea	($F13C+8).l,a0
+	dc.w	$FE20,$941C	; bflyb, a fault in it
+	move.w	#437,d7
+	cmp.l	#1,(ben).l
+	bne	fail
+	cmp.l	#$F13C+0,a0
+	bne	fail
+	lea	(BUF).l,a1
+	move.l	($F13C).l,(a1)
+	move.l	($F140).l,4(a1)
+	dc.w	$FE51,$941C
+	dc.w	$FEC4,$440A
+	lea	(RES).l,a6
+	dc.w	$FE96,$4004	; store e12,(a6)
+	move.w	#438,d7
+	cmp.l	#$00000000,(a6)
+	bne	fail
+	cmp.l	#$00000000,4(a6)
+	bne	fail
+	dc.w	$FEC5,$550A
+	lea	(RES).l,a6
+	dc.w	$FE96,$5004	; store e13,(a6)
+	move.w	#439,d7
+	cmp.l	#$00000000,(a6)
+	bne	fail
+	cmp.l	#$00000000,4(a6)
+	bne	fail
+	dc.w	$FE3C,$0901,$0002,$0001,$0001,$8000	; load #,e1
+	dc.w	$FE7C,$0001,$0001,$FFFF,$7FFF,$1234	; load #,e8
+	clr.l	(ben).l
+	move.l	#$0F0E0D0C,($F13C).l
+	move.w	#1,($F146-4).l
+	lea	($F13C+0).l,a0
+	dc.w	$FE58,$9006	; packuswb, a fault in it
+	move.w	#440,d7
+	cmp.l	#1,(ben).l
+	bne	fail
+	cmp.l	#$F13C+8,a0
+	bne	fail
+	lea	(BUF).l,a1
+	move.l	($F13C).l,(a1)
+	move.l	($F140).l,4(a1)
+	move.w	#441,d7
 	cmp.l	#$02010100,(a1)
 	bne	fail
 	dc.w	$FE3C,$0901,$0002,$0001,$0001,$8000	; load #,e1
@@ -3983,7 +4047,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+8).l,a0
 	dc.w	$FE60,$9006	; packuswb, a fault in it
-	move.w	#436,d7
+	move.w	#442,d7
 	cmp.l	#1,(ben).l
 	bne	fail
 	cmp.l	#$F13C+0,a0
@@ -3991,7 +4055,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	lea	(BUF).l,a1
 	move.l	($F13C).l,(a1)
 	move.l	($F140).l,4(a1)
-	move.w	#437,d7
+	move.w	#443,d7
 	cmp.l	#$02010100,(a1)
 	bne	fail
 	dc.w	$FE3C,$0901,$0002,$0001,$0001,$8000	; load #,e1
@@ -4001,7 +4065,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
 	dc.w	$FE58,$9007	; pack3216, a fault in it
-	move.w	#438,d7
+	move.w	#444,d7
 	cmp.l	#1,(ben).l
 	bne	fail
 	cmp.l	#$F13C+8,a0
@@ -4009,7 +4073,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	lea	(BUF).l,a1
 	move.l	($F13C).l,(a1)
 	move.l	($F140).l,4(a1)
-	move.w	#439,d7
+	move.w	#445,d7
 	cmp.l	#$00000400,(a1)
 	bne	fail
 	dc.w	$FE3C,$0901,$0002,$0001,$0001,$8000	; load #,e1
@@ -4019,7 +4083,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+8).l,a0
 	dc.w	$FE60,$9007	; pack3216, a fault in it
-	move.w	#440,d7
+	move.w	#446,d7
 	cmp.l	#1,(ben).l
 	bne	fail
 	cmp.l	#$F13C+0,a0
@@ -4027,7 +4091,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	lea	(BUF).l,a1
 	move.l	($F13C).l,(a1)
 	move.l	($F140).l,4(a1)
-	move.w	#441,d7
+	move.w	#447,d7
 	cmp.l	#$00000400,(a1)
 	bne	fail
 	bra	pass

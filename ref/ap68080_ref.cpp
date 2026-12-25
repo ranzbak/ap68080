@@ -1494,7 +1494,10 @@ u64 rgb888_to_565(u32 p) { return (p >> 8 & 0xF800) | (p >> 5 & 0x7E0) | (p >> 3
 
 void Ref::store_q(u32 a, u64 v, int m) {
 	if (m == 0xFF) { wr(a, 4, v >> 32); wr(a + 4, 4, u32(v)); return; }
-	for (int i = 0; i < 8; i++) if (m & 0x80 >> i) wr(a + i, 1, v >> (56 - 8 * i) & 0xFF);
+	for (int i = 0; i < 8; i++) {
+		if (m & 0x80 >> i) wr(a + i, 1, v >> (56 - 8 * i) & 0xFF);
+		else { wr(a + i, 1, rd(a + i, 1)); st.stores.back().optional = true; }        // (the core reads and writes all eight)
+	}
 }
 
 void Ref::ammx() {
