@@ -39,7 +39,7 @@ checksum of both comes from the AP68040.
 
 `sup` (T017): the supervisor model. `t_irq_fuzz` raises interrupts at random clocks (`+irq=rand`; the bench counts them and fails when
 one is answered twice), `t_exc_places` has every kind of exception behind every kind of busy pipeline, in user and
-supervisor mode, with T1, T0 and without trace. Two parts of `t_exceptions` wait for their tasks (`HAVE_*` at its top).
+supervisor mode, with T1, T0 and without trace.
 **Region maps.** `tb_ap68080.sv` has two (`$F180`, `+amiga`): all fast RAM, and an Amiga's: chip RAM at 0, fast RAM at `$01000000`, a device
 at `$00DFF000`. `t_region` (T020) uses the second and compares a log of the device's accesses. Any program can run with `+amiga`: then all its data
 is noncachable.

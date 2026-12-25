@@ -15,6 +15,7 @@ import random
 import sys
 
 M32 = 0xFFFFFFFF
+CNT = {1: 0xFFFF, 2: 0xFFFFFFFF}                            # DBcc.W, DBcc.L (68080): the counter's bits
 OP = dict(MOV=0, ADD=1, ADDX=2, SUB=3, SUBX=4, CMP=5, AND=6, OR=7, EOR=8, NOT=9, NEG=10, NEGX=11, CLR=12, EXT=13, EXTB=14,
           SWAP=15, BTST=30, BCHG=31, BCLR=32, BSET=33, SCC=34, EA=35, BCC=36, DBCC=37, ABCD=17, PACK=20, ASL=22, ASR=23, LSL=24, LSR=25,
           ROL=26, ROR=27, ROXL=28, ROXR=29, SPR=44, MUL=48, DIV=49, MDRES=51, AM=63)
@@ -133,7 +134,7 @@ class Cpu:
         if nm == 'AM':
             return self.ammx(u, a, b), old
         if nm == 'DBCC':
-            return (b if self.cond(u['cond']) else b & 0xFFFF0000 | (b - 1) & 0xFFFF), old
+            return (b if self.cond(u['cond']) else b & ~CNT[u['sz']] | (b - 1) & CNT[u['sz']]), old
         return b, old                                       # BCC
 
     def shift(self, nm, n, v, bits, b):
@@ -212,7 +213,7 @@ class Cpu:
         taken = u['br'] != BR_NONE
         if u['br'] == BR_COND:
             c = self.cond(u['cond'])
-            taken = (not c and b & 0xFFFF != 0) if u['op'] == OP['DBCC'] else c
+            taken = (not c and b & CNT[u['sz']] != 0) if u['op'] == OP['DBCC'] else c
         tgt = {BR_EA: ea, BR_A: a, BR_B: b}.get(u['br'], u['target'])
         self.ccr = self.ccr & ~u['ccr_we'] | fl & u['ccr_we']
         if u['upd_v']:
@@ -458,7 +459,7 @@ class Gen:
         t = r.getrandbits(20) & ~1
         u = uop(op='BCC', br=BR_COND, cond=r.randrange(16), target=t, pred=r.randrange(2), **k)
         if x < 0.15:
-            u.update(op=OP['DBCC'], b_src=REG, b_reg=D, d_v=1, d_reg=D)
+            u.update(op=OP['DBCC'], sz=r.choice((1, 2)), b_src=REG, b_reg=D, d_v=1, d_reg=D)
         elif x < 0.25:                                      # BSR
             u.update(br=BR_IMM, op=OP['MOV'], a_src=IMM, imm=(k['pc'] + 4) & M32, mem=2)
             self.ea(u, 4, wrong)
@@ -491,7 +492,7 @@ class Gen:
             u['pred'] = 1
         elif u['br'] == BR_COND and self.rnd.random() < 0.6:
             t = c.cond(u['cond'])
-            u['pred'] = int(not t and c.r[u['b_reg']] & 0xFFFF != 0) if u['op'] == OP['DBCC'] else int(t)
+            u['pred'] = int(not t and c.r[u['b_reg']] & CNT[u['sz']] != 0) if u['op'] == OP['DBCC'] else int(t)
         taken, tgt = c.execute(u)
         nxt = (u['pc'] + 2 * u['ilen']) & M32
         self.pc = tgt if taken else nxt

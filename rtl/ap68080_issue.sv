@@ -417,8 +417,7 @@ module ap68080_issue
 			OP_AM:  begin mn.un = U_AM; mn.n = N_AM; end
 			OP_SPR, OP_RTEF: begin mn.un = U_CT; mn.n = acc ? N_ACC : 3'd2; end
 			OP_SRLOG, OP_RTE, OP_MDRES: begin mn.un = U_CT; mn.n = N_WAIT; end      // (MDRES may leave its register alone)
-			OP_LATCH, OP_MDHI: begin mn.un = U_CT; if (acc) mn.n = N_ACC; end
-			OP_SPW: begin mn.un = U_CT; mn.n = acc ? N_ACC : N_WAIT; end
+			OP_SPW, OP_LATCH, OP_MDHI: begin mn.un = U_CT; mn.n = acc ? N_ACC : mn.op == OP_SPW ? N_WAIT : mn.n; end
 			OP_MISC: begin mn.un = U_CT; mn.n = N_WAIT; mn.miss = mn.cnd > 4'd3; end
 			OP_BFSET: begin mn.un = U_BF; mn.n = 3'd2; end
 			OP_BF:  begin mn.un = U_BF; mn.n = mn.cnd[2:0] == 3'd7 ? 3'd5 : 3'd4; end

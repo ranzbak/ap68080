@@ -375,7 +375,7 @@ module ap68080_units
 	end
 	always_ff @(posedge clk) begin
 		case (ms)
-			M_IDLE:  if (u1 && ct_v && (u.op == OP_MISC || u.op == OP_SPW)) ms <= M_ST;
+			M_IDLE:  if (u1 && ct_v && (u.op == OP_MISC || (u.op == OP_SPW && u.imm_b[7:1] != 7'h0E))) ms <= M_ST;     // (an accumulator: by `c`)
 			M_ST:    if (!st_busy) ms <= m_dc ? M_DC : m_ic ? M_REQ : M_IDLE;
 			M_DC:    if (dc_rdy && !dc_do && !st_busy) ms <= m_ic ? M_REQ : M_IDLE;
 			M_REQ:   if (inv_rdy) ms <= M_INV;

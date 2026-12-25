@@ -39,6 +39,7 @@ t_x080_clr8
 t_x080_touch
 t_x080_breg
 t_x080_mac
+t_accst
 t_x080_bank
 t_x080_rnd
 t_dbccl
