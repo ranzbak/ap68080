@@ -20,6 +20,7 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 | `FUSE` | 0, 1 | 0 until task T061 | fused pairs |
 | `X080` | 0, 1 | 1 | 68080 behaviour where it conflicts with the 68040 (`ISA.md` section 6) |
 | `FINT_HW` | 0, 1 | 1 | FINT/FINTRZ in hardware |
+| `FTRANS_HW` | 0, 1 | 0 (1 in the image once T072's gate has passed) | FSIN, FCOS, FSINCOS, FTAN by a program in the FPU (section 9); 0: vector 11, as a 68040 |
 | `PCR_MODE` | 0, 1, 2 | 1 | PCR never readable, after the key, always (`ISA.md` C11) |
 | `DC_KB` | 16, 32, 64, 128 | 64 | data cache size |
 | `FPU_DIV` | 1, 2 | 1 | core clocks per FPU step; 2 is the fallback of task T026 |
@@ -407,6 +408,24 @@ mantissa is not shifted. P2 counts the bits below the binary point from the expo
 one below the last place, the carry running through the masked bits, and clears those. A value below 1 enters P4 with the exponent of 0.5 and all bits masked: it is 0,
 or 1 by the carry. The same mask is the 29 low bits of a single result. FMOVERZ and FMOVEURZ are integer stores with the mode RZ in front of P5 (`p5_rm`).
 An enabled INEX2 of FINT leaves FPTEMP of the frame 0.
+
+**FSIN, FCOS, FSINCOS, FTAN** (`FTRANS_HW`, T072) are programs of 103 to 163 operations in the same pipeline. `ap68080_ftrans.sv` is a counter, a ROM with the programs (1024 x 36) and
+one with constants and the table (1024 x 69): 3 block RAMs. `tools/ftrans.py` makes both, schedules them and describes the method: x times 1/(2 pi) by Payne and Hanek for any size of x, 128
+table angles a quadrant, two terms of the series, the result as a sum of two registers. There are no branches and no interlocks: a program is linear, every latency is in it as empty words, so it
+always ends. The working registers are 8 to 31 of the register file, whose LUT RAM is 32 deep anyway; constants come in through its write port.
+To the rest of the core the instruction is one for the state machine, like FDIV (`left`, `lng`, `fp_jam`): integer code and interrupts go on, FPU instructions and FSAVE wait. The state machine
+handles what is special (`S_DEC`), starts the program (`S_T0`), waits for its `fin` word (`S_TU`), and adds the two halves (FTAN: divides them) with the user's rounding as it does an FADD; so nothing is visible
+before the end, and an operation that is thrown away leaves nothing. FSINCOS runs the last words again for the sine (`tail`). While a program runs, `rm_q` holds "to nearest".
+
+| | clocks to the result, \|x\| < 2^17 | above | through 68040.library |
+|---|---:|---:|---:|
+| FSIN, FCOS | 157 | 197 | 2,489 |
+| FSINCOS | 184 | 224 | |
+| FTAN | 234 | 274 | |
+
+Right to 0.54 units of a double (FTAN 1.7), measured with 4,000 random arguments in each range up to 2^1023; next to a multiple of pi/2 up to 6e4 units (a 68040, T027: 6e14). Below 2^-63 the sine is x and the cosine 1 (in RZ and RM the number before 1).
+As 68040.library leaves it: INEX2 for every finite operand but 0; an infinity gives the default NaN and OPERR; the register is written with INEX2 or UNFL enabled and kept with OPERR or SNAN; the exception
+comes with the next FPU instruction. A denormal operand does not trap. An operand in packed decimal still goes to the library (vector 11).
 
 **A double in Dn** (X080) is two halves in two register files. `FPU_K_LDQ` gets the upper one out of the wide file as an AMMX store does, then runs the operation with
 T0 and Dn; `FPU_K_OUTQ` stores into T0 and Dn and loads T0 back into the wide file. T0 has the old upper half until the result comes, and a GET of a store that
