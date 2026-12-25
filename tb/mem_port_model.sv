@@ -16,7 +16,8 @@
 module mem_port_model #(
 	parameter int AW       = 20,         // 2**AW bytes at address 0
 	parameter bit EXT      = 0,
-	parameter bit MIRROR01 = 0           // the first 64 KB also at $01000000 (t_sbuf)
+	parameter bit MIRROR01 = 0,          // the memory also at $01000000, $02000000, $03000000 (t_sbuf, t_ttmode)
+	parameter bit DEVICE   = 0           // $F000 to $FFFF also at $00DFF000 (t_region)
 )(
 	input  logic        clk,
 	input  logic        nreset,
@@ -75,8 +76,10 @@ assign xfer_rd   = !mem_write;
 assign xfer_fc   = mem_fc;
 
 wire [31:0] junk  = 32'hBAD0_0BAD ^ {8{4'(bad)}};
-wire        inmem = EXT || (xfer_addr >> AW) == 0 || (MIRROR01 && xfer_addr[31:16] == 16'h0100);
-wire [31:0] rlong = EXT ? ext_rdata : mem[xfer_addr[AW-1:2]];
+wire        dev   = DEVICE && xfer_addr[31:12] == 20'h00DFF;
+wire        inmem = EXT || (xfer_addr >> AW) == 0 || (MIRROR01 && (xfer_addr[31:26] == '0 && xfer_addr[23:0] >> AW == '0)) || dev;
+wire [AW-1:2] mi  = dev ? (AW-2)'({4'hF, xfer_addr[11:2]}) : xfer_addr[AW-1:2];
+wire [31:0] rlong = EXT ? ext_rdata : mem[mi];
 wire [31:0] wlong = mem_size == 2'd0 ? {4{mem_wdata[7:0]}} : mem_size == 2'd1 ? {2{mem_wdata[15:0]}} : mem_wdata;
 wire  [3:0] be    = mem_size == 2'd0 ? 4'b1000 >> xfer_addr[1:0] : mem_size == 2'd1 ? (xfer_addr[1] ? 4'b0011 : 4'b1100) : 4'b1111;
 
@@ -123,7 +126,7 @@ always_ff @(posedge clk) begin
 				mem_rdata <= mem_size == 2'd0 ? {junk[31:8], 8'(rlong >> {~xfer_addr[1:0], 3'd0})} :
 				             mem_size == 2'd1 ? {junk[31:16], xfer_addr[1] ? rlong[15:0] : rlong[31:16]} : rlong;
 			if (!err && mem_write && !EXT)
-				for (int i = 0; i < 4; i++) if (be[i]) mem[xfer_addr[AW-1:2]][8*i +: 8] <= wlong[8*i +: 8];
+				for (int i = 0; i < 4; i++) if (be[i]) mem[mi][8*i +: 8] <= wlong[8*i +: 8];
 			ev      <= 1'b1;
 			ev_rd   <= !mem_write;
 			ev_err  <= err;

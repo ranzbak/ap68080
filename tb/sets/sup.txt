@@ -22,3 +22,6 @@ t_bccsx
 t_sr080
 t_dblfault
 t_movem_irq
+t_region
+t_cacr_off
+t_ttmode

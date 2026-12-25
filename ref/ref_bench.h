@@ -18,6 +18,8 @@ public:
 	int  errors = 0;
 	u32  steps = 0;
 	bool trace = false;
+	bool amiga = false;             // $F180
+	bool cached(u32 a) override { return !amiga || a >> 24 == 1; }
 	u32  wtea_a = 0x8000;
 	std::string msg;
 	std::function<void()> on_reset;                 // tb/lockstep.cpp
@@ -34,6 +36,7 @@ public:
 		return true;
 	}
 	void reset() {
+		amiga = false;
 		stepc = skew = irq_exc = trst = delay = 0;
 		ipl = rst7 ? 7 : 0;
 		pulse = rst7 == 255 ? 0 : rst7;
@@ -94,6 +97,7 @@ public:
 		d = 0;
 		for (int i = 0; i < n; i++) d = d << 8 | m[p + i];
 		if (irq_exc == 2 && fc == 5 && a == cpu.vbr + 0x80) { ipl = 2; irq_exc = 0; }
+		device(a, n, true, code);
 		if (!code) {
 			if (w == 0xF178) setl(0xF178, getl(0xF178) + 1);
 			if ((a & 0xFFFF) == 0xF2B0) setl(0xF2B4, getl(0xF2B4) + 1);
@@ -111,6 +115,7 @@ public:
 		}
 		for (int i = 0; i < n; i++) m[p + i] = d >> 8 * (n - 1 - i);
 		watch(a, fc, 0xF2DC);
+		device(a, n, false, false);
 		if (irq_exc == 1 && fc == 5) { ipl = 2; irq_exc = 0; }
 		if (w < 0xF100 || w >= 0xF300) return true;
 		u16 v = n == 4 ? d >> 16 : d;
@@ -141,6 +146,8 @@ public:
 		case 0xF17C: wtea = true; break;
 		case 0xF298: setl(0xF29C, getl(0xF2DC)); break;
 		case 0xF2FC: pk_dly = v >> 8; many = v & 8; four = v & 4; snoop = v & 2; break;
+		case 0xF180: amiga = v & 1; break;
+		case 0xF188: setl(0xF188, 0); break;
 		case 0xF2F0: pk_addr = d; pk_cnt = many ? 64 : four ? 4 : 1; pk_wait = pk_dly; break;
 		}
 		return true;
@@ -156,11 +163,20 @@ private:
 	u32  pk_data = 0, pk_addr = 0;
 
 	static bool map(u32 a, u32 &p) {
-		p = a & 0xFFFFF;
-		return a < 1 << 20 || a >> 16 == 0x100;
+		p = a >> 12 == 0xDFF ? a & 0xFFFF : a & 0xFFFFF;
+		return !(a & 0xFCF00000) || a >> 12 == 0xDFF;
 	}
 	void watch(u32 a, int fc, u32 counter) {
 		if ((fc == 0 || fc == 1 || fc == 5) && a >= getl(0xF2D0) && a < getl(0xF2D4)) setl(counter, getl(counter) + 1);
+	}
+	void device(u32 a, int n, bool rd, bool code) {
+		if (a >> 12 != 0xDFF) return;
+		if (code) { setl(0xF184, getl(0xF184) + 1); return; }
+		if ((a >> 9 & 7) != 2) return;
+		if (n == 2 && a & 1) { device(a, 1, rd, code); device(a + 1, 1, rd, code); return; }
+		u32 k = getl(0xF188), be = (n == 4 ? 15 : n == 2 ? 12 : 8) >> (a & 3);
+		if (k < 64) setl(0xF300 + 4 * k, u32(rd) << 31 | be << 24 | (a & 0xFFFF));
+		setl(0xF188, k + 1);
 	}
 	void count_reset() {
 		resets++;

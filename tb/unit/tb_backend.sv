@@ -2,7 +2,8 @@
 // The back end against tb/unit/backend_model.py: +seeds=<n> programs from +first=<n> (0: the directed one).
 // Checked: every commit (register, value, address update, flags, store address and data, PC), every redirect, the clocks
 // the directed program asks for, memory at the end, how often each noncachable byte was read (once too often is a
-// device read twice or on a wrong path), instruction lines filled beside it all.
+// device read twice or on a wrong path), instruction lines filled beside it all.  Cache modes: seed 0 write-through; else each
+// access has a mode of its own: copyback in 3 of 4, and with every fourth seed the cachable region is noncachable in 1 of 16.
 `default_nettype none
 module tb_backend
 	import ap68080_pkg::*;
@@ -78,7 +79,8 @@ module tb_backend
 	//---------------------------------------------------------------- the design
 	logic [PIPES-1:0] in_v;
 	uop_t [PIPES-1:0] in_uop;
-	logic in_rdy, redir, cach;
+	logic in_rdy, redir, cach, dc_de, dc_cb, dc_mnt;
+	int cur;
 	logic [31:0] target, dc_addr;
 	logic w_we; logic [4:0] w_wa; logic [63:0] w_wd; logic [2:0][4:0] w_ra; logic [2:0][63:0] w_rd;
 	logic fill_req, fill_cach, fill_v, fill_last, fill_keep;
@@ -89,10 +91,15 @@ module tb_backend
 	logic [31:0] mem_addr, mem_wdata, mem_rdata;
 	logic [2:0] mem_fc;
 	commit_t [1:0] cmt;
-	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB)) dut (.dc_cach(cach), .in_room(), .res(), .smode(), .master(), .cacr(), .vbr(),
+	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB)) dut (.dc_cach(cach), .in_room(), .empty(), .res(), .smode(), .master(), .cacr(), .vbr(), .tt(), .dc_su(), .dc_wp(1'b0),
 		.inv_v(), .inv_all(), .inv_addr(), .inv_rdy(1'b1), .inv_done(1'b1), .halted(), .dbg_pc(),
 		.jump(), .hold(), .x_v(), .x_rt(), .x_pc(), .ipl_n(3'b111), .nresetout(), .*);
-	always_ff @(posedge clk) cach <= !dc_addr[AW-1];
+	always_ff @(posedge clk) begin
+		cach  <= dc_mnt || (!dc_addr[AW-1] && !(cur % 4 == 3 && $urandom % 16 == 0));
+		dc_cb <= cur != 0 && $urandom % 4 != 0;
+		if (rst || cur == 0) dc_de <= 1'b1;
+		else if ($urandom % 256 == 0) dc_de <= !dc_de;      // it may change at any time here: a miss fills a line or does not
+	end
 
 	logic snoop_stb, xfer_v, xfer_rd, ev, ev_rd, ev_err;
 	logic [31:0] snoop_addr, xfer_addr, ev_addr, ev_data;
@@ -121,7 +128,6 @@ module tb_backend
 		errors <= errors + 1;
 		if (errors < 10) $display("FAIL backend: seed %0d group %0d clock %0d: %s", cur, ci, now, s);
 	endtask
-	int cur;
 	always_ff @(posedge clk) if (!rst && running) begin
 		idle <= int'($urandom % 16) < gap;
 		if (in_v[0] && in_rdy) begin
@@ -187,7 +193,7 @@ module tb_backend
 			if (ev && ev_err) fail($sformatf("access outside the memory at %08x", ev_addr));
 			if (ev && ev_rd && !mem_instr && ev_addr[AW-1]) 
 				for (int b = 0; b < 4; b++) if (ev_be[3-b]) nc_got[{ev_addr[AW-2:2], 2'(b)}] = nc_got[{ev_addr[AW-2:2], 2'(b)}] + 1;
-			if (mem_req && !mem_instr && mem_cach != !mem_addr[AW-1]) fail("mem_cach");
+			if (mem_req && !mem_instr && mem_cach && mem_addr[AW-1]) fail("mem_cach");
 			if (mem_req && mem_line && mem_addr[AW-1] && !mem_instr) fail("a line read from the noncachable region");
 		end
 	end
@@ -244,7 +250,11 @@ module tb_backend
 				while (ci < ng && hd[ci].wrong) ci++;
 			end
 			repeat (600) @(posedge clk);         // the store buffer runs empty
-			#1;
+			#1 force dut.dc_op = '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0};      // CPUSHA
+			force dut.dc_do = 1'b1;
+			@(posedge clk); #1 force dut.dc_do = 1'b0;
+			while (!dut.dc_rdy || dut.dw_busy) begin @(posedge clk); #1; end
+			release dut.dc_do; release dut.dc_op;
 			for (int i = 0; i < (1 << (AW - 2)); i++) if (mp.mem[i] != emem[i] && errors < 10) begin
 				$display("FAIL backend: seed %0d memory at %05x is %08x, not %08x", cur, i * 4, mp.mem[i], emem[i]);
 				errors = errors + 1;
