@@ -11,8 +11,8 @@ usage: tb/tools/gen_x080_rnd.py [seed] [instructions] > tb/asm/t_x080_rnd.s
 import random
 import sys
 
-R = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 1)
-N = int(sys.argv[2]) if len(sys.argv) > 2 else 1000
+R = random.Random(int(sys.argv[1]) if __name__ == '__main__' and len(sys.argv) > 1 else 1)      # (tools/rand/gen.py imports this)
+N = int(sys.argv[2]) if __name__ == '__main__' and len(sys.argv) > 2 else 1000
 W, P = 0x4000, 0x3E00                    # data; pointers into it, never written
 pick = R.choice
 rnd = R.randrange
@@ -147,7 +147,7 @@ def misc():
     if k == 0:
         w = [pick([0x303D | d << 9, 0x3F3D, 0x313D | rnd(4) << 9, 0x31FD]), rnd(65536)]           # MOVIW
         if w[0] == 0x3F3D:
-            out.append('\tlea\t(4,sp),sp')
+            emit([0x4FEF, 4])                              # LEA (4,SP),SP
             w[0] = 0x3F3D
         if w[0] == 0x31FD:
             w.append(W + 2 * rnd(64))
@@ -221,17 +221,6 @@ def dump():
 
 
 KINDS = [bank] * 7 + [bregs] * 3 + [e00] * 4 + [misc] * 3 + [acc] + [plain] * 5 + [ammx] * 2
-for i in range(N):
-    if i % 25 == 0:
-        dump()
-    if i - N // 4 in (0, 100, 200):                        # T1: a trace behind each of these; then T0: behind none but a branch
-        out.append({0: '\tori.w\t#$8000,sr', 100: '\teori.w\t#$C000,sr', 200: '\tandi.w\t#$3FFF,sr'}[i - N // 4])
-    if i == N // 2:
-        out.append('\tandi.w\t#$DFFF,sr')
-    if rnd(40) == 0:
-        emit(pick(ILLEGAL), True)
-    pick(KINDS)()
-dump()
 
 
 def store(a):
@@ -239,7 +228,20 @@ def store(a):
     return '\n'.join(s + ['\tdc.w\t$%04X\t\t\t; MOVE.L B%d,(a%d)+' % (0x10C8 | a << 9 | n, n, a) for n in range(8)])
 
 
-print('''; SPDX-License-Identifier: GPL-2.0-only
+def main():
+    for i in range(N):
+        if i % 25 == 0:
+            dump()
+        if i - N // 4 in (0, 100, 200):                        # T1: a trace behind each of these; then T0: behind none but a branch
+            out.append({0: '\tori.w\t#$8000,sr', 100: '\teori.w\t#$C000,sr', 200: '\tandi.w\t#$3FFF,sr'}[i - N // 4])
+        if i == N // 2:
+            out.append('\tandi.w\t#$DFFF,sr')
+        if rnd(40) == 0:
+            emit(pick(ILLEGAL), True)
+        pick(KINDS)()
+    dump()
+
+    print('''; SPDX-License-Identifier: GPL-2.0-only
 ; AP68080, 68080 integer additions, random: written by tb/tools/gen_x080_rnd.py, whose header is the description.
 ; Only of use in lock step (tb/run_lock.sh).  Without the 68080 part: passes at once.
 	org	0
@@ -278,11 +280,11 @@ start:	move.l	($F2E8).l,d0
 	lea	($B000).l,a0
 	move.l	a0,usp
 	lea	($4100).w,a0''')
-for n in range(32):
-    print('\tdc.w\t$%04X,$%04X\t\t; LOAD (a0)+,%d' % (0xFE18 | (n >> 4) << 6, (n & 15) << 8 | 1, n))
-for n in range(8):
-    print('\tdc.w\t$%04X\t\t\t; MOVEA.L (a0)+,B%d' % (0x1058 | n << 9, n))
-print('''	move.l	a0,a5
+    for n in range(32):
+        print('\tdc.w\t$%04X,$%04X\t\t; LOAD (a0)+,%d' % (0xFE18 | (n >> 4) << 6, (n & 15) << 8 | 1, n))
+    for n in range(8):
+        print('\tdc.w\t$%04X\t\t\t; MOVEA.L (a0)+,B%d' % (0x1058 | n << 9, n))
+    print('''	move.l	a0,a5
 	move.l	a0,a6
 	move.w	#8,($0100F172).l	; +irq=rand
 	move.w	#$2000,sr
@@ -325,5 +327,9 @@ bad:	move.w	#1,($0100F100).l
 	bra.s	s
 	org	$10000
 code:''' % store(0))
-print('\n'.join(out))
-print('\tbra.l\tpass')
+    print('\n'.join(out))
+    print('\tbra.l\tpass')
+
+
+if __name__ == '__main__':
+    main()

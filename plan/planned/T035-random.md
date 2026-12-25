@@ -36,7 +36,16 @@ A failing seed is kept as `tb/asm/rand_<seed>.s` and becomes a directed test wit
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+2026-12-25.
+
+1. `tools/rand/frame.s`: vectors, handlers, tables, once for all programs. A trap whose stacked PC is the instruction's own is left over the
+   instruction: a table has the length of every one, so any instruction may stand anywhere, whatever the options and the mode are.
+2. `tools/rand/gen.py <seed>`: the instructions come from the rows of `tools/isa.py`, the 68080's from `gen_x080_rnd.py`'s functions, FPU and AMMX
+   from their field lists; groups around them: loops, calls, forward branches, stores into the code ahead, bad addresses, SR, CACR, DTT, RTE,
+   fresh pointers. Address registers A0-A3 only drift, so nothing needs tracking. `--drop` leaves groups out (to make a failing seed small).
+3. `tb/run_rand.sh`: seeds in lock step, the options and the port mode by the seed; memory compared at the end.
+4. Mutants in copies before the first real run, then triage.
+5. Coverage: a tap in the bench; `tb/cov_check.py` over the logs of a run.
 
 ## Progress
 

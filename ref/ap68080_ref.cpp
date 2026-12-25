@@ -235,9 +235,10 @@ bool Ref::brd(u32 a, int n, int fc, u32 &d) {
 // UM 8.4.6.2.  tt = 1: MOVE16; ma: a protected region begins inside the operand, whose first byte FA names all the same
 void Ref::fault(const Acc &x, bool atc, bool ma) {
 	Fault f{};
-	int size = x.tt == 1 ? 3 : x.n == 4 ? 0 : x.n;
-	f.fa = x.tt == 1 ? x.a & ~15u : x.a;
-	f.ssw = ma << 11 | atc << 10 | x.lock << 9 | x.rd << 8 | size << 5 | x.tt << 3 | x.fc;
+	const bool line = x.tt == 1 && x.rd;     // a MOVE16's store is reported as a long word of its own (doc/ISA.md C23)
+	int size = line ? 3 : x.n == 4 ? 0 : x.n;
+	f.fa = line ? x.a & ~15u : x.a;
+	f.ssw = ma << 11 | atc << 10 | x.lock << 9 | x.rd << 8 | size << 5 | line << 3 | x.fc;
 	throw f;
 }
 
@@ -682,9 +683,9 @@ void Ref::moves() {
 	flow = true;
 	Ea a = ea(n, MEM_ALT);
 	int fc = e & 0x800 ? dfc : sfc, reg = e >> 12;
-	// UM 8.4.6.7: program space is a data reference here; the alternate codes 0, 3, 4, 7 have TT = 10
-	int tm = fc == 2 ? 1 : fc == 6 ? 5 : fc;
-	Acc x{a.a, n, tm, !(e & 0x800), false, false, tm == 1 || tm == 5 ? 0 : 2};
+	// UM 8.4.6.7: program space is a data reference here; the alternate codes 0, 3, 4, 7 go to memory
+	// as data too, and the bus and the frame show 1 or 5 (doc/ISA.md 4.1)
+	Acc x{a.a, n, (fc & 4) | 1, !(e & 0x800), false, false, 0};
 	if (e & 0x800) store(x, r[reg] & mask(n));
 	else set_d(reg, n, load(x));
 }

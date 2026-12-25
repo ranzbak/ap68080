@@ -73,6 +73,8 @@ public:
 	void set_access_error(const AccErr *e) { acc_errs.clear(); if (e) acc_errs.push_back(*e); }
 	// Another master wrote here: the instruction cache drops the line.
 	void snoop(u32 addr);
+	// Lock-step: the core's value of a byte that is undefined, if the byte is in the data cache.
+	void poke(u32 addr, u8 v) { if (Line *l = dc.find(addr)) l->b[addr & 15] = v; }
 
 	// The programmer's model.  r[15] is the active stack pointer; sp_of() finds the others.
 	u32   r[16] = {};

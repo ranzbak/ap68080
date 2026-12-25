@@ -419,6 +419,8 @@ void Ref::fp_command() {
 	u16 x = fetch();
 	int cls = x >> 13, fmt = x >> 10 & 7, opm = x & 0x7F, dn = x >> 7 & 7;
 	int m = op >> 3 & 7, ry = op & 7;
+	// MC68040UM table 8-4: an exception that waits (priority 2) is taken in front of illegal and F-line (priority 3)
+	if (cls != 4 && cls != 5) fp_pending();
 	if (cls == 1) fline();
 	if (cls == 4 || cls == 5) { fp_ctrl(x); return; }
 	if (cls >= 6) { fp_movem(x); return; }
