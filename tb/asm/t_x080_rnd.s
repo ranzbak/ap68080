@@ -3,7 +3,7 @@
 ; Only of use in lock step (tb/run_lock.sh).  Without the 68080 part: passes at once.
 	org	0
 	dc.l	$B800,start
-	dc.l	bad,bad,trap,bad,bad,bad,trap,bad,bad,trap
+	dc.l	bad,bad,trap,bad,bad,bad,trap,trace,bad,trap
 	rept	13
 	dc.l	bad
 	endr
@@ -100,7 +100,7 @@ irq:	dc.w	$7105,$4681		; NOT.L E1, twice: the temporaries the interrupted progra
 	dc.w	$7105,$4681
 	rte
 trap:	move.l	resume,2(sp)
-	rte
+trace:	rte
 dump:	lea	($7000).w,a0
 	dc.w	$FE18,$0004		; STORE D0,(a0)+
 	dc.w	$FE18,$1004		; STORE D1,(a0)+
@@ -538,6 +538,7 @@ t12:
 	dc.w	$4C38,$5CE4,$4116
 	dc.w	$4E7A,$D81D
 	dc.w	$1478,$40D0
+	ori.w	#$8000,sr
 	dc.w	$7104,$0A41,$52B5
 	dc.w	$13CA,$0000,$4118
 	dc.w	$7102,$E3A1
@@ -654,6 +655,7 @@ t17:
 	dc.w	$C583
 	dc.w	$0E70,$1C16,$7A2E
 	dc.w	$ED9A
+	andi.w	#$7FFF,sr
 	dc.w	$0EB8,$DC32,$4114
 	dc.w	$0E1A,$081E
 	dc.w	$1070,$7A32

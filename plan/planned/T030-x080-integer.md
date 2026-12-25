@@ -87,4 +87,50 @@ From T017 (corpus with X080=1 against the model, 2026-12-25):
 
 ## Result
 
-(test command, result, commit hash)
+(2026-12-25, in simulation, T018 merged; the clock is not measured: `syn/gate_t030.sh`)
+
+| Command | Result |
+|---|---|
+@@TABLE@@
+
+**All rows of ISA.md 3.1 marked "build" are in the core**, with the results of the reference model, so the open points of section 8 (2, 3, 4, 11 to 19, 22) are its defaults.
+What stays a trap is what the table says.
+
+**Red first.** On the core before the "build" rows (0340731) all row programs fail, but so that they say little: their frame loads and stores B registers, so the first one stops them. What
+the tests see is shown by the planted faults.
+
+**Planted faults** (each in a copy; the row's program, then 6 random programs of 3,000 instructions with `+wait=rand +irq=rand`): @@MUT@@
+
+**Defects found**
+- In this task's first version, by the frame of the new programs, not by directed sequences: the write back of an E or B register was lost when the back end had no room in the clock behind the routine's last word.
+- `ref/run_ref.sh all` ends with REF FAIL since T028: `t_overlap` measures clocks, which the model does not have. Not changed here.
+- `/tmp` of this PC was at its quota during the task (the scratchpad has 9.6 GB).
+
+**Static count** (step 3; nothing executed, nothing downloaded). DOpusUltimate, the iGame 68080 build, ApolloMon and processor.resource are not on this PC: not counted. RiVA is here as source
+(0.55, 2023) with 41 other public 68080 projects of the survey of 2026-12-23. Lines of assembler text by mnemonic, equal files counted once, without test and archive folders:
+
+| Row | Use |
+|---|---|
+| E registers in integer instructions (BANK) | 257 lines in 9 projects: MOVE 207, LSR 29, ROR 6, SWAP 3, MOVEQ 1; and one CMP and one SUB, which the manual lists as "not correct yet" and which trap here (section 8, 11) |
+| DBcc.L | 110, 8 projects |
+| MOVEX | 58, 6 projects, most in ADPCM decoders |
+| PERM | 55, 4 projects |
+| B registers | 31, 5 projects |
+| TOUCH, MOVE2, ADDIW or CMPIW | 2, 1, 1 |
+| MOVIW, MOVEH, MOVZ2, CLR8, CLR16, MOVS, MOVZ, CLR.Q, MOV3Q, EXTUB, EXTUW, the MACL family | none by name |
+
+RiVA itself: DBcc.L twice, none of the rows built here.
+
+**Paths made longer:** S to the queue and the microcode address: `rt` has one more selection (3 inputs), register fields of the words and of both operand addresses are renamed; R: exceptions and first word look at the registered
+result of `ap68080_x080`; D1 word to that register (new); Q: 148 instead of 76 operation words are found beside the table; I1: `done` has one input more (`po`), the jump's target and condition a selection each; I1 to I2: the two words and the
+operand numbers a selection each; units: PERM in the BCD result, the accumulators (new: a 48-bit adder behind the product's register); AMMX: forwarding and write enables per half; EX: DBcc.L compares 32 bits, the ALU's decrement has 32 bits.
+
+**Cost of an E or B register:** a uop in front for each one read, a uop and an empty clock behind for each one written, and the wait for the temporary (late results). No shortcut is taken for `MOVE En,Dn`.
+
+**For later tasks**
+- T023: `t_x080` fails only in 247 and 248, a bus error in MOVE16.
+- T032: a B register as AMMX base can use the same wrapper. Results in E and B registers are not on the commit port; the programs store them. MOVE16 (AMMX) `$0ED8` stays the AP68040's (section 8, 1): lock step of `t_x080`, `t_m16u`, `t_ammxi` stops there.
+- T031: `tb/tools/gen_x080_rnd.py <seed> <n>` for longer runs. T043: PCR is not built.
+- If BANK is to be faster: a move with one E register needs one uop only.
+
+**Not checked:** two pipes; the clock; bus errors inside the new instructions. MOVE.L <ea>,En with an odd or line-crossing address runs only by chance in the random programs.

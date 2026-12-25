@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Random program of the 68080's integer additions between ordinary and AMMX instructions, for tb/run_lock.sh (it checks
 nothing itself): dependencies through D, A, E and B registers, flags and accumulators, all addressing modes, some encodings
-that trap; caches on, the second half in user mode.  Every register of the wide file is stored now and then, because the commit
+that trap; caches on, a stretch with trace, the second half in user mode.  Every register of the wide file is stored now and then, because the commit
 port does not show it.
 
 usage: tb/tools/gen_x080_rnd.py [seed] [instructions] > tb/asm/t_x080_rnd.s
@@ -223,6 +223,8 @@ KINDS = [bank] * 7 + [bregs] * 3 + [e00] * 4 + [misc] * 3 + [acc] + [plain] * 5 
 for i in range(N):
     if i % 25 == 0:
         dump()
+    if i in (N // 3, N // 3 + 100):                        # a trace behind each of these
+        out.append('\tori.w\t#$8000,sr' if i == N // 3 else '\tandi.w\t#$7FFF,sr')
     if i == N // 2:
         out.append('\tandi.w\t#$DFFF,sr')
     if rnd(40) == 0:
@@ -241,7 +243,7 @@ print('''; SPDX-License-Identifier: GPL-2.0-only
 ; Only of use in lock step (tb/run_lock.sh).  Without the 68080 part: passes at once.
 	org	0
 	dc.l	$B800,start
-	dc.l	bad,bad,trap,bad,bad,bad,trap,bad,bad,trap
+	dc.l	bad,bad,trap,bad,bad,bad,trap,trace,bad,trap
 	rept	13
 	dc.l	bad
 	endr
@@ -302,7 +304,7 @@ irq:	dc.w	$7105,$4681		; NOT.L E1, twice: the temporaries the interrupted progra
 	dc.w	$7105,$4681
 	rte
 trap:	move.l	resume,2(sp)
-	rte
+trace:	rte
 dump:	lea	($7000).w,a0
 %s
 	lea	($4080).w,a0
