@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Random instruction streams for the dual-issue differential test.
 
-  gen.py <seed> <out.s> [blocks]
+  gen.py <seed> <out.s> [blocks] [units]
+
+units: a third of the instructions use the units beside the ALU (shift, BCD, PACK, multiply, divide, bit fields, AMMX), often
+with the result of the one before; for lock step (tb/run_dualrand.sh UNITS=1).
 
 The program is rich in the second slot's instructions (one-word data and
 address register operations) mixed with loads, stores, read-modify-writes,
@@ -46,6 +49,43 @@ def sx16(v):
 
 def nofn(A):
     pass
+
+# an instruction of a unit; the registers of the last ones come up again
+UNITS = len(sys.argv) > 4 and sys.argv[4] == "units"
+near = []
+def nr(no=None):
+    r = rnd.choice(near) if near and rnd.random() < 0.6 else dr(no)
+    if r == no: r = dr(no)
+    near.append(r)
+    del near[:-3]
+    return r
+
+def amx(op, a, b, d):
+    """AMMX: registers 0-7 D0-D7, 8-31 E0-E23"""
+    return "dc.w\t$%04X,$%04X" % (0xFE00 | (a & 16) << 4 | (b & 16) << 3 | (d & 16) << 2 | a & 15, (b & 15) << 12 | (d & 15) << 8 | op)
+
+def unit_op(no=None):
+    k = rnd.randrange(15)
+    x, y, z = nr(no), nr(), nr(no)
+    w = lambda d=False: rnd.choice([rnd.randrange(8, 12), int(nr(no if d else None)[1])])
+    if k < 3: t = "%s%s\t%s,%s" % (rnd.choice("lsl lsr asl asr rol ror roxl roxr".split()), sz(), rnd.choice([y, "#%d" % rnd.randint(1, 8)]), x)
+    elif k == 3: t = "%s\t%s,%s" % (rnd.choice(["abcd", "sbcd"]), y, x)
+    elif k == 4: t = "nbcd\t%s" % x
+    elif k == 5: t = "%s\t%s,%s,#%d" % (rnd.choice(["pack", "unpk"]), y, x, rnd.getrandbits(16))
+    elif k < 8: t = "%s\t%s,%s" % (rnd.choice(["mulu.w", "muls.w", "mulu.l", "muls.l"]), y, x)
+    elif k == 8: t = "%s.l\t%s,%s:%s" % (rnd.choice(["mulu", "muls"]), y, z, x) if z != x else "nop"
+    elif k == 9: t = "%s\t#%d,%s" % (rnd.choice(["divu.w", "divs.w", "divu.l", "divs.l"]), rnd.randint(1, 30000), x)
+    elif k == 10: t = "%s\t%s{#%d:#%d},%s" % (rnd.choice(["bfextu", "bfexts", "bfffo"]), y, rnd.randrange(32), rnd.randint(1, 32), x)
+    elif k == 11: t = "bfins\t%s,%s{#%d:#%d}" % (y, x, rnd.randrange(32), rnd.randint(1, 32))
+    elif k == 12:                                           # load, store
+        t = "dc.w\t$%04X,$%04X,%d" % rnd.choice([(0xFE28 | ar(), w(True) << 8 | 1, rnd.randrange(-64, 64)),
+                                                 (0xFE28 | ar(), w() << 12 | 4, rnd.randrange(-64, 64))])
+    elif k == 13 and rnd.random() < 0.3: t = amx(4, int(nr(no)[1]), w(), 0)       # STORE to Dn
+    else:
+        op, d = rnd.choice([1, 8, 9, 10, 11, 12, 16, 17, 18, 19, 0x18, 0x1B, 0x1D, 0x20, 0x22, 0x30, 0x35]), w(True)
+        if op == 0x1D: d = rnd.choice([8, 10])              # BFLYW writes a pair
+        t = amx(op, w(), 0 if op == 1 else w(), d)          # (LOAD has no b)
+    return (t, nofn)
 
 # an instruction is (text, model update)
 def data_op(no=None):
@@ -176,7 +216,8 @@ def gen_seq(n, A, no=None):
     seq = []
     for _ in range(n):
         r = rnd.random()
-        if r < 0.42: ins = [data_op(no)]
+        if UNITS and rnd.random() < 0.35: ins = [unit_op(no)]
+        elif r < 0.42: ins = [data_op(no)]
         elif r < 0.66: ins = [addr_op()]
         elif r < 0.8: ins = [mem_op(no)]
         elif r < 0.9: ins = ld_op(no)
@@ -213,6 +254,8 @@ for i in range(8):
     emit("move.l\t#$%08x,d%d" % (rnd.getrandbits(32), i))
 for i in range(5):
     emit("lea\t($%x).l,a%d" % (CENTER, i))
+if UNITS:
+    for i in range(4): emit("dc.w\t$FE3C,$%04X,%s" % (0x801 + (i << 8), ",".join("$%04X" % rnd.getrandbits(16) for _ in range(4))))
 emit("move.w\t#0,ccr")
 for b in range(blocks):
     if rnd.random() < 0.4:

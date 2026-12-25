@@ -633,7 +633,7 @@ module ap68080_issue
 			u.late = u.un inside {U_SH, U_AM, U_MD} && m.op != OP_DIV && !nu.mem[1] && !(nu.d_v && nu.d_reg[3]);
 			// (a shift takes X from the unit itself)
 			u.frd[1] = m.op inside {OP_ADDX, OP_SUBX, OP_NEGX, OP_ABCD, OP_SBCD, OP_NBCD, OP_CCRLOG, OP_SRLOG, OP_SPR};
-			u.frd[0] = u.frd[1] || nu.br == BR_COND || m.op inside {OP_SCC, OP_TRAPCC, OP_CHK, OP_CHK2A, OP_CHK2B, OP_CAS2C, OP_DIV};
+			u.frd[0] = u.frd[1] || (nu.br == BR_COND && nu.cond != 4'd1) || m.op inside {OP_SCC, OP_TRAPCC, OP_CHK, OP_CHK2A, OP_CHK2B, OP_CAS2C, OP_DIV};
 		end
 		u.rt = m.mv || m.ptr ? RT_NONE : m.op == OP_MOV && m.cnd == 4'd14 ? RT_HEAD : m.op == OP_MOV && m.cnd == 4'd13 ? RT_TAIL :
 		       m.op == OP_CAS2W && !m.cnd[0] ? RT_CAS2 : RT_NONE;
