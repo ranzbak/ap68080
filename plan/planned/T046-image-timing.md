@@ -85,7 +85,12 @@ Simulator Verilator, one pipe. "main" is dbe5b93 (T023, T024 merged), the core u
 | `tb/run_tests.sh` with the sets `fpu`, `mem`, `int_all`, `sup`, `ammx`, and `t_x080`, `bench_fpu`, `t_fpmove_clk`, on main with and without the change | the same results and clocks: 540 runs PASS, `t_exceptions` too (`t_fpmove_clk`, asked for by name, is red on both: I214) |
 | `tb/run_bench.sh`, main with and without the change | the same: Dhrystone 944.5 clocks, 68.36 DMIPS; Whetstone 522,166 clocks a loop, 21.72 MWIPS |
 | `tb/tools/sysinfo.py run`, main with and without the change | the same: SPEED 1011.4 clocks a pass; MFLOPS 402.4 clocks a pass, 14.1 MFLOPS |
-@@ROWS@@
+| The FPU set with `FINT_HW=0`, and with `X080=0 FINT_HW=0` | ALL PASSED |
+| The FPU set and `t_exceptions` in lock step, `+wait=0` and `+wait=rand` | LOCK PASS, 48 of 48 |
+| `+irq=rand +wait=rand` in lock step: `t_irq_fpu` 12 seeds, `t_irq_fuzz` 6, `t_fpu_dep` 6, `t_fpu_opnd` 12 | LOCK PASS |
+| `tb/run_cputest.py`, `X080=0 FINT_HW=0` | PASSED 905 / 905 slices (FBASIC, FILLG, FINT, FPACK), 223,620 FP rounds decided by the corpus, 81,892 by the model, 0 mismatches between the two; FBASIC2 48 / 48, 22,185 and 3,901: T036's numbers |
+| `tb/build_decode.sh`, `tb/lint.sh`, `tb/run_unit.sh` `useq`, `backend` (PIPES 1 and 2), `snoop`, `fpu53 +seeds=5` | PASS |
+| `tb/run_unit.sh useq X080=0`; `fetch` with its default seeds | **FAIL, on main with the same numbers**: 132 mismatches in 597,184 instructions; "only 299 device blocks" (known since T023; PASS with `+seeds=60`) |
 
 **What the operand's test reaches now:** `kill`, `redir`, `att`, `v`, `upd_v` (`ap68080_commit.sv`), `frej`, `fp_v`. Before: `again`, and with it every flip-flop that must know whether the group in EX leaves it.
 Nothing behind the operand can commit early or twice: the clock of the kill is the old one, and `v`, `upd_v`, `att` are taken back in that same clock; each of these left out is a planted fault that was found.
@@ -104,4 +109,8 @@ not in `again`: in the failed path of the image 3.4 of 8.9 ns lay behind `rej` (
 - The next groups in T036's gate are not this test: `fpu/qs_q` to `f_din`'s enable (9 levels, +0.22 at 7.815), `exec/sel_q` to `ccr` (compare, trap condition, 11 levels, +0.22). Vivado stops improving once the
   slack is positive, so the wanted +0.3 can fail on either of them by chance. For the first: FMOVEM's write enables `f_din` through `hold`; the word could be taken without it if the operand register is free.
 
+**Defect in earlier work:** `useq X080=0` fails on main dbe5b93; it passed behind T036. Not looked into further.
+
 **Not checked:** timing (gate), two pipes (no units there), hardware.
+
+Behind the merge of T031 (no RTL in it): lint, `t_fpu_opnd` and `t_fpu` in lock step PASS.
