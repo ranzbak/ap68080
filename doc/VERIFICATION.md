@@ -151,6 +151,20 @@ registers `$F100` to `$F2FF` read in the model as the core's bus last showed the
 What a task that extends the commit port must do is in INTERFACES.md section 3. Until `last` exists the harness ends an
 instruction at the next commit with another PC and guesses for instructions that jump to themselves.
 
+**Interrupts.** The model takes an interrupt at the commit where the core took it, so lock step proves frame, SR, PC and vector but not that
+the moment was right: that nothing is lost or doubled is what `t_irq_fuzz` counts. `lock_tap.sv` prints the latency, from the first clock with
+a level above the mask on the pins, masked time left out (`t_irq_fuzz`, clocks of 8.8 ns):
+
+| Port mode | To the first uop of the routine: mean, worst | To its last uop: mean, worst | Instructions in between, at most |
+|---|---|---|---|
+| `+wait=0` | 23 to 31, 96 to 159 | 50 to 60, 127 to 208 | 5 to 7 |
+| `+wait=rand +slowack=60` | 118 to 125, 803 to 815 | 490 to 503, 1,365 to 1,372 | 6 |
+| during RESET | 2,058 (`nresetout` is low for 2,048) | | |
+
+The worst case, looked at with six seeds, is always the RTE of a throwaway frame (master stack) in front of the interrupt: one instruction of two
+rounds, each of about 60 clocks with a flush at its end, the second 27 clocks after the first. Without the master stack it is one round. The
+program has only short MOVEMs and no CAS2: a long one adds its own length, for an interrupt never breaks an instruction off.
+
 A program that fails its own checks "but in step" is a defect of neither side in the instructions, or one of both: look at
 what it reads from the bench first (counters, time).
 

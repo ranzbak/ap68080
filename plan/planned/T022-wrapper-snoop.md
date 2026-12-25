@@ -38,6 +38,11 @@ If the wrapper needs a signal the core does not have, add it to `doc/INTERFACES.
 
 ## Notes from other tasks
 
+From T017:
+- The core takes interrupts now: the comment in `rtl/soc/ap68080_minimig.sv` that says it does not is out of date. IPL needs two equal samples at the core's clock; level 7 works by edge and by level. Always autovector: no acknowledge cycle on the bus.
+- `nresetout` is low for 2,048 clocks at RESET (18 us at 113 MHz; the 68040: 512 bus clocks), after the bus is quiet. Interrupts wait during it.
+- Lock step finds a wrong moment of an interrupt; give the wrapper bench `+irq=rand` like `tb_ap68080.sv`.
+
 From T016:
 - `mlock`, `mlocke` and `mwi` of TAS, CAS and CAS2 are still ignored by the back end; the values are right, the bus lock is not there.
 

@@ -38,6 +38,10 @@ The 68040 completes some writes in the handler through the frame's write-back sl
 
 ## Notes from other tasks
 
+From T017:
+- `MISC 6` and the frame's fields for format $7 are out of the routines (T017 writes T8 to T12 in `ap68080_commit.sv`); RTE of a format $7 frame takes 60 bytes off and does nothing with the SSW (CM, CT, CU ignored).
+- A second exception that cannot be stacked halts (`t_dblfault`, on odd addresses; a bus error while stacking or reading the vector must join it). `tb/sets/sup.txt` runs `t_exceptions` with `+cap=3`, which leaves the tests with bus errors out: take it off. Red until then: `t_xnest`, `t_halt`, `audit_rte_natural_*`, `audit_rte_fault_*`.
+
 From T014:
 - Address registers move with the uop that uses them, never later (the AP68040 delays them): if the second access of MOVE (A0)+,<ea>, ADDX, SBCD, CMPM, PACK or UNPK faults, one register, that of the first uop, must be put back for the restart. MOVEM loads in order; a restart in its middle needs the stacked address (SSW CM), as on the 68040.
 

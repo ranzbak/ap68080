@@ -46,6 +46,10 @@ Timing: add a register at the hand-over between the pipeline and the FPU (one mo
 
 ## Notes from other tasks
 
+From T017:
+- An exception of a unit goes to write back through `uexc_t` (`ux`: vector, address or format, "PC of the next instruction", "keep the register update"); the FPU's part of it is `fp_x` in `ap68080_units.sv`. Not tried with any FPU exception yet.
+- Set `HAVE_FSAVE` to 1 in `tb/asm/t_exceptions.s`; the interrupt before an FPU instruction is in `t_irq_fuzz` only for integer code.
+
 From T016:
 - A transfer that depends on a unit has a place now: `rt` in `uop_t`, settled between RR and AG in `ap68080_agen.sv` from registers of the units (`none`, size, displacement). `u.dyn`
   1 to 3 fit there, or as further values of `rt_t` (it has 2 bits, all used). `unit_t` has no free code.

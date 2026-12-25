@@ -48,6 +48,11 @@ tb/run_bench.sh PIPES=2                     # Dhrystone: at least 8 % fewer cloc
 
 Under 8 % on Dhrystone: print the model's loss table for the same run (`study/model/pipe.py`) and compare group sizes; the model expects 10 % of the clocks with two slots.
 
+## Notes from other tasks
+
+From T017:
+- `ap68080_commit.sv` handles two slots (`tb_backend` with `PIPES=2`), but the units (SR, MOVEC, RTE, CHK) exist with one pipe only, so no exception routine has run with two.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
