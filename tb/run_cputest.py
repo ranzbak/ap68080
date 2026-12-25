@@ -22,9 +22,15 @@ mismatches written there, the reference model's (for --sample 300:24): it prints
 XFAIL and does not fail the run.  With any other number, 0 too, it is a FAIL: the
 listed reason hides something else, or the slice comes off the list.  With other
 rounds the numbers say nothing, and any failure of a listed slice is an XFAIL.
+
+With X080=1 the yardstick is the reference model with the same option: every round must have exactly the model's
+mismatches, else FAIL.  x080_slices.txt lists the slices that differ from the corpus there, with the rows of doc/ISA.md
+section 6 that explain them; the row of every differing round is found from its instruction (conflict_row), and a round
+of no row is a FAIL too.
 """
 
 import argparse
+import collections
 import concurrent.futures
 import fnmatch
 import gzip
@@ -46,11 +52,13 @@ sys.path.insert(0, str(REPO / "tools" / "cputest"))
 from replay_gen import generate  # noqa: E402
 
 SIM = os.environ.get("CPUTEST_SIM")
-REF = REPO / "build" / "ref" / "ref_cputest"
+REF = Path(os.environ.get("CPUTEST_REF", REPO / "build" / "ref" / "ref_cputest"))
 MON = HERE / "build" / "cputest_mon.bin"
 # slice: (mismatches with X080=0, with X080=1)
 EXCEPTIONS = {l.split()[0]: l.split()[1:3] for l in (HERE / "corpus_exceptions.txt").read_text().splitlines()
               if l.strip() and not l.startswith("#")}
+X080_SLICES = {l.split()[0]: l.split()[1:3] for l in (HERE / "x080_slices.txt").read_text().splitlines()
+               if l.strip() and not l.startswith("#")}
 
 GROUPS = {
     "4_AE": "AE", "4_BASIC": "Basic", "4_Default": "Default",
@@ -138,14 +146,77 @@ def discover(root: Path, args):
     return out
 
 
+def conflict_row(op, sr, what):
+    """The row of doc/ISA.md section 6 for a round that differs from the 68040 with X080=1: its instruction's bytes (hex),
+    the SR it runs with, its mismatches {(what, expected, got)}.  None: no row."""
+    w, x = int(op[:4], 16), int(op[4:8], 16)
+    user = not sr & 0x2000
+    if w >> 12 == 6 and w & 1 and w & 0xFF != 0xFF or w & 0xF0F8 == 0x50C8 and x & 1:
+        return "C7"
+    if w & 0xFFC0 == 0x40C0 and user:
+        return "C8"
+    if user and (w, x) in ((0x007C, 0x0800), (0x027C, 0xF7FF)):
+        return "C9"
+    if all(int(e, 16) ^ int(g, 16) == (8 if n == "exception frame byte 0" else 0x800 if "SR" in n else -1) for n, e, g in what):
+        return "C9"                      # SR bit 11 is stored
+    if w == 0x4E7A and user:
+        return "C10"
+    if w & 0xFFC0 == 0xF600 and w & 0x30 != 0x30:
+        return "C21"
+    if w >> 8 == 0x0E and w & 0xC0 != 0xC0 and not x & 0x7FF:
+        return None                      # a MOVES without reserved bits
+    for mask, val in ((0xFFF0, 0x7100), (0xFF00, 0x0E00), (0xFFC0, 0x06C0), (0xFFC0, 0x4E00), (0xFFF8, 0x4BC0), (0xFFF8, 0x4DC0),
+                      (0xFE00, 0xFE00), (0xFFF0, 0xF630), (0xFFF0, 0x4CC0), (0xF1C0, 0x4140), (0xF1F8, 0x41C8), (0xF1F8, 0xC180),
+                      (0xF0F8, 0x5008), (0xF1C0, 0x1040), (0xF038, 0x1008), (0xF03F, 0x303D)):
+        if w & mask == val:
+            return "C15"
+    if w & 0xFFF8 == 0xF200 and x & 0xDC00 == 0x5400:
+        return "C15"                     # a double in Dn (doc/ISA.md 3.3, T036)
+    if w & 0xFFC0 == 0x4C00 and x & 0x20 or w in (0x4E7A, 0x4E7B) and x & 0xFFE == 0x81C:
+        return "C15"
+    return None
+
+
+def rounds(out):
+    """The rounds that differ: {number: (opcode, SR, Counter of (what, expected, got))}.  A branch into data can loop for ever"""
+    r = {}
+    for l in out.splitlines():
+        m = re.match(r"MISMATCH j(\d+) t\d+ r\d+ (.*?): expected (\S+) got (\S+) \(op=(\S+) sr=(\S+)\)", l)
+        if m:
+            r.setdefault(int(m[1]), (m[5], int(m[6], 16), collections.Counter()))[2][m[2], m[3], m[4]] += 1
+        elif m := re.match(r"FAIL j(\d+) .*execution timeout.*\(op=(\S+) sr=(\S+)\)", l):
+            r[int(m[1])] = (m[2], int(m[3], 16), collections.Counter({("execution timeout", "0", "0"): 1}))
+    return r
+
+
+def check_x080(out, cmd, fint, timeout):
+    """X080=1, round by round against the model: (the rows of the rounds that differ from the corpus, the first defect)"""
+    ref = subprocess.run([str(REF)] + cmd + ["+x080", "+fp53", "+report=1000000000"] + ["+fint_hw"] * fint,
+                         stdout=subprocess.PIPE, text=True, timeout=timeout).stdout
+    core, model = rounds(out), rounds(ref)
+    rows, bad = collections.Counter(), []
+    if "cputest replay:" not in ref:
+        bad = ["the model gave no result"]
+    for j in sorted(core.keys() | model.keys()):
+        c, m = (r[j][2] if j in r else collections.Counter() for r in (core, model))
+        if c != m:
+            bad.append("j%d op=%s: not as the model: core %s, model %s" % (j, (core.get(j) or model[j])[0][:12], dict(c - m), dict(m - c)))
+        elif row := conflict_row(*model[j]):
+            rows[row] += 1
+        else:
+            rows["?"] += 1
+            bad.append("j%d op=%s sr=%04x: differs from the 68040, no row of ISA.md: %s" % (j, model[j][0][:12], model[j][1], dict(m)))
+    return rows, bad
+
+
 def run(item, args):
     name = "%s--%s--%s" % (item["group"], item["instr"].replace("/", "_"), item["slice"])
     job = args.work / "jobs" / (name + ".apr2")
     log = args.work / "logs" / (name + ".log")
     job.parent.mkdir(parents=True, exist_ok=True)
     log.parent.mkdir(parents=True, exist_ok=True)
-    t0 = time.monotonic()
-    ref, fps = "", [0, 0, 0]
+    t0, opt = time.monotonic(), None
+    ref, fps, rows, bad = "", [0, 0, 0], {}, []
     try:
         generate(str(item["header"]), str(item["data"]), str(job), args.round_limit,
                  sample=args.sample)
@@ -157,13 +228,16 @@ def run(item, args):
                                  stdout=subprocess.PIPE, text=True, timeout=args.timeout).stdout
             fp = re.search(r"fp rounds: (\d+) by the corpus, (\d+) by the model, (\d+) mism", ref)
             fps = [int(x) for x in fp.groups()]
-        cmd += args.plusarg
+        cmd += ["+report=1000000000"] + args.plusarg
         p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True, timeout=args.timeout)
         out = p.stdout
         status = "pass" if "ALL TESTS PASSED" in out else "fail"
         if status == "pass" and "cputest replay: 0 rounds" in out:
             status = "empty"
+        opt = re.search(r"^cputest options: X080=1 FINT_HW=([01])", out, re.M)
+        if opt and not args.fp64:
+            rows, bad = check_x080(out, cmd[1:2] + cmd[3:5], int(opt[1]), args.timeout)
     except subprocess.TimeoutExpired as e:
         out = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
         status = "timeout"
@@ -175,20 +249,30 @@ def run(item, args):
         job.unlink()
     summ = [l for l in out.splitlines() if l.startswith("cputest replay")]
     first = [l for l in out.splitlines() if l.startswith(("MISMATCH", "FAIL"))][:1]
-    if name in EXCEPTIONS and status in ("pass", "fail"):
+    listed = EXCEPTIONS.get(name)
+    if opt and name in X080_SLICES:
+        listed = [None, X080_SLICES[name][0]]
+    if listed and status in ("pass", "fail"):
         if args.sample != (300, 24) or args.round_limit is not None:
             status = "xpass" if status == "pass" else "xfail"
         else:
             x080 = re.search(r"^cputest options: X080=([01])", out, re.M)
-            got = re.search(r" (\d+) mismatches, 0 harness errors", summ[0]) if summ else None
-            want = EXCEPTIONS[name][int(x080[1])] if x080 else "?"
-            if got and got[1] == want and not re.search("^FAIL", out, re.M):
+            got = re.search(r" (\d+) mismatches, %s harness errors" % (r"\d+" if rows else "0"), summ[0]) if summ else None
+            want = listed[int(x080[1])] if x080 else "?"
+            if got and got[1] == want and not re.search("^FAIL(?! j.*timeout)" if rows else "^FAIL", out, re.M):
                 status = "pass" if want == "0" else "xfail"
             else:
                 status = "fail"
                 first = ["listed with %s mismatches | %s" % (want, "".join(first))]
+    if name in EXCEPTIONS:
+        bad = [b for b in bad if "no row of ISA.md" not in b]
+    if name in X080_SLICES and opt and args.sample == (300, 24) and ",".join(sorted(r for r in rows if r != "?")) != X080_SLICES[name][1]:
+        bad.append("listed with rows " + X080_SLICES[name][1])
+    if bad:
+        status, first = "fail", ["%d defects, the first: %s" % (len(bad), bad[0])]
+        log.write_text(log.read_text() + "".join("X080: %s\n" % b for b in bad))
     return dict(name=name, status=status, seconds=time.monotonic() - t0,
-                fps=fps, summary=summ[0] if summ else "", first=first[0] if first else "")
+                fps=fps, summary=" ".join(summ[:1] + ["%s:%d" % r for r in sorted(rows.items())]), first=first[0] if first else "")
 
 
 def main():
@@ -206,12 +290,14 @@ def main():
                     help="every round up to FLOOR per slice, then every STRIDE-th "
                          "(e.g. 300:24, about 6%% of the full corpus's rounds)")
     ap.add_argument("--jobs", type=int, default=2)
+    ap.add_argument("--shard", type=lambda s: tuple(int(x) for x in s.split("/")), default=(0, 1), metavar="K/N",
+                    help="only every N-th slice, from the K-th (0 to N-1); each with its own --work")
     ap.add_argument("--timeout", type=int, default=3600)
     ap.add_argument("--keep-jobs", action="store_true")
     ap.add_argument("--plusarg", action="append", default=[])
     ap.add_argument("--fp64", action="store_true", help="the simulator's FPU has 64 mantissa bits")
     ap.add_argument("--skip-log", type=Path, action="append", default=[],
-                    help="skip slices reported PASS in this earlier runner output")
+                    help="skip slices reported PASS or XFAIL in this earlier runner output")
     args = ap.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
     global SIM
@@ -222,12 +308,12 @@ def main():
     if not args.fp64:
         subprocess.run(["make", "-s", "-C", REPO, "-f", "ref/Makefile", "build/ref/ref_cputest"], check=True)
     root = corpus_root(args.corpus, args.work)
-    items = discover(root, args)
+    items = discover(root, args)[args.shard[0]::args.shard[1]]
     passed = set()
     for lg in args.skip_log:
         for line in lg.read_text(errors="replace").splitlines():
             f = line.split()
-            if len(f) >= 2 and f[0] == "PASS":
+            if len(f) >= 2 and f[0] in ("PASS", "XFAIL"):
                 passed.add(f[1])
     if passed:
         items = [it for it in items if "%s--%s--%s" % (

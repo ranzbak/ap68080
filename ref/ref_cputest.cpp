@@ -97,6 +97,7 @@ bool load(const char *name, std::vector<u8> &to) {
 int main(int argc, char **argv) {
 	Config cfg;
 	cfg.fint_hw = false;
+	cfg.fp_bits = 64;
 	int by_corpus = 0, by_model = 0, differ = 0;
 	const char *jobf = nullptr, *expect = nullptr, *lf = nullptr, *tf = nullptr;
 	int trace_round = -1;
@@ -106,6 +107,7 @@ int main(int argc, char **argv) {
 		if (!strncmp(argv[i], "+lmem=", 6)) lf = argv[i] + 6;
 		if (!strncmp(argv[i], "+tmem=", 6)) tf = argv[i] + 6;
 		if (!strcmp(argv[i], "+x080")) cfg.x080 = true;
+		if (!strcmp(argv[i], "+fp53")) cfg.fp_bits = 53;       // on a job that +expect has written
 		if (!strcmp(argv[i], "+fint_hw")) cfg.fint_hw = true;
 		if (!strncmp(argv[i], "+report=", 8)) report = atoi(argv[i] + 8);
 		if (!strncmp(argv[i], "+trace_round=", 13)) trace_round = atoi(argv[i] + 13);
@@ -121,8 +123,9 @@ int main(int argc, char **argv) {
 	if (magic != 0x41505232 || ver != 3 || !load(lf, lmem) || !load(tf, tmem)) { puts("FAIL: job, +lmem or +tmem"); return 1; }
 	for (int v = 0; v < 256; v++) wrn(STUBS + 16 * v, 4, 0x4E714E73);      // NOP, RTE
 	wrn(ENTRY, 2, 0x4E73);
-	cfg.fp_bits = expect ? 53 : 64;
+	if (expect) cfg.fp_bits = 53;
 	static State ex;
+	Ref::Wide wide_regs;     // 68080: the monitor program does not load these, a round finds what the one before left
 	for (jr = 0; jr < jn; jr++) {
 		if (get(4) != 0x524E4432) { puts("FAIL: record desync"); return 1; }
 		test_idx = get(4); round_idx = get(4);
@@ -175,6 +178,7 @@ int main(int argc, char **argv) {
 		cpu->set_sp(1, frm);
 		cpu->set_sp(2, in.msp);
 		cpu->vbr = CAPV;
+		cpu->w = wide_regs;
 		if (fl & 1) {
 			for (int i = 0; i < 8; i++) cpu->fp[i] = cpu->fp_to_reg(in.fp[i], true);
 			cpu->fpcr = in.fpcr; cpu->fpsr = in.fpsr; cpu->fpiar = in.fpiar;
@@ -205,6 +209,7 @@ int main(int argc, char **argv) {
 			} else if (tb && e_exc && at == STUBS + 16 * e_exc) ;
 			else { bad("unexpected trace", 0, rdn(sp, 2)); done = true; }
 		}
+		wide_regs = cpu->w;
 		ran++;
 		if (expect && (fl & 1)) {
 			int cls = cmd >> 13, m = cmd >> 10 & 7, n = cmd >> 7 & 7, k = cmd & 0x7F;
@@ -231,7 +236,7 @@ int main(int argc, char **argv) {
 			}
 			differ -= mism;
 		}
-		if (!done) { printf("FAIL j%d t%u r%u: execution timeout, pc=%08x\n", jr, test_idx, round_idx, cpu->pc); errors++; apply(later); continue; }
+		if (!done) { printf("FAIL j%d t%u r%u: execution timeout, pc=%08x (op=%04x%04x sr=%04x)\n", jr, test_idx, round_idx, cpu->pc, rdn(in.pc, 2), rdn(in.pc + 2, 2), in.sr & 0xFFFF); errors++; apply(later); continue; }
 		if (e_trace && !saw) bad("missing trace", 9, 0);
 		if (vec != e_exc) bad("exception", e_exc, vec);
 		for (int i = 0; i < 16; i++) {

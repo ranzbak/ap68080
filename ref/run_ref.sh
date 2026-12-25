@@ -9,7 +9,7 @@ progs=("$@")
 [ "$1" = all ] && progs=($(ls tb/asm/*.s | xargs -n1 basename -s .s | grep -vxFf <(sed 's/[ #].*//' tb/dropped.txt | grep .)))
 # These use the 68080 extensions: they run with them ("name+x080"), then without ($F2E8 bit 3 = 0), where most test nothing.
 rows="t_x080_have t_x080_moviw t_x080_perm t_x080_movex t_x080_moveh t_x080_move2 t_x080_clr8 t_x080_touch t_x080_breg t_x080_mac t_accst t_x080_bank t_x080_rnd t_x080_ammx t_x080_ammx2 t_x080_ammx3 t_x080_ammx_trap t_ammx_ops t_ammx_rand "
-ext=" t_ammx t_ammx2 t_ammxi t_ammxirq t_bccsx t_dbccl t_m16u t_x080 t_fint t_fmove_dn t_fmoverz t_fdbcc_l $rows"
+ext=" t_conf_c7 t_conf_c8 t_conf_c9 t_conf_c10 t_conf_c15 t_conf_c21 t_ammx t_ammx2 t_ammxi t_ammxirq t_bccsx t_dbccl t_m16u t_x080 t_fint t_fmove_dn t_fmoverz t_fdbcc_l $rows"
 empty=" t_ammx t_ammx2 t_ammxi t_ammxirq t_dbccl t_m16u t_x080 t_fint t_fmove_dn t_fmoverz t_fdbcc_l $rows"
 # With them four stop at the first thing the AP68040 has otherwise (doc/VERIFICATION.md 3a), after this many steps.
 # t_cache2 counts the beats of 64-byte lines, the model has 16-byte ones.
