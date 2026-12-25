@@ -144,9 +144,10 @@ write their own state (FPU registers, AMMX registers, SR, latches) directly.
 
 | Uop | Clocks added | |
 |---|---:|---|
-| Shift, rotate, BCD, PACK; read or write of SR, CCR, control registers | 2 | |
+| Shift, rotate, BCD, PACK; read of SR, CCR; read or write of control registers | 2 | |
 | ROXL, ROXR | 3 | |
 | AMMX | 4 | operands, operation, result registered; one a clock can go through once issue overlaps |
+| Write of SR | 6, and until the store buffer is empty | section 6 |
 | Multiply | 6 | operands, two for the product, sign, result |
 | Divide | 36 + 5 | 5: RR restarts when it is done |
 | FPU | its own + 5 | not overlapped yet; `ap68040_fpif` accepts one a clock (T015) |
@@ -164,7 +165,8 @@ Flushes (all take effect on a clock edge; the redirect address is a register):
 | A predicted branch is not one, or ends inside an instruction (stale entry) | D1 | F1..D1 | the same instruction; the entry is removed |
 | Instruction cache miss | F3 | F1, F2 | after the fill the block is read again, fetch goes on behind it |
 | Mispredicted direction or target | EX (registered: acts in WB) | F1..EX younger than the branch | correct address |
-| Exception, interrupt, RTE, STOP, MOVE to SR, CINV, MOVEC | WB | everything | handler, or next instruction |
+| RTE, MOVE to SR, CINV, MOVEC, NOP | WB, as a jump | everything | the address popped, or next instruction |
+| Exception, trace, interrupt, STOP, RESET | WB | everything; the front end then stays empty (`hold`) | nothing: the microcode of `ap68080_commit.sv`'s choice comes from D3's queue; its last uop jumps |
 | Store into an instruction line that is in the I-cache (self-modifying code) | WB | everything younger | next instruction |
 
 A branch is resolved in EX from the **registered** flags. A compare and its branch in the same group are only
@@ -212,8 +214,25 @@ nothing and is restarted; the frame's continuation fields are written as the 680
 (`ISA.md` section 4, task T023).
 
 Interrupts are taken in WB between two instructions, never between the halves of a fused pair and never inside a
-microcode sequence that has committed a store, except at the documented points of MOVEM, MOVE16 and the bit
-field instructions (kept from the AP68040's microcode).
+microcode sequence. (The AP68040 also takes them inside MOVEM, MOVE16 and bit fields; not built, for they are done in tens of
+clocks here.)
+
+**One place decides** (`ap68080_commit.sv`, T017). `x_any` is a register: an interrupt above the mask, T1 or T0 in force, a trace
+that is due. With it, the last uop of an instruction ends in a flush without a jump, as an instruction with an exception
+does. The state machine behind it needs three clocks (cause, next PC, choice) and then writes T8 to T12, one a clock, through the
+write port of address updates, while the routine is already on its way through D3. Nothing of this is in the path of issue
+or forwarding; EX to `kill` has one more term.
+
+The order (UM table 8-4): the instruction's own exception, RESET, trace, interrupt, STOP. After an exception's routine the
+same choice is made again before the handler's first instruction: an interrupt that waits comes there, as the UM (8.3) says, and a
+trace of the instruction that trapped (T1; CHK, TRAPV, TRAPcc, divide by zero, TRAP, format error).
+
+**SR and stores.** A write of SR (MOVE, ANDI, ORI, EORI to SR, RTE, STOP) waits until the stores in front of it have been
+answered on the bus, then five clocks more until the level on the pins has met the new mask. So a handler may clear its
+request with its last store and return at once; without this the interrupt was taken twice (`t_irq_fuzz`). NOP waits for the answer too.
+
+**Latency of an interrupt**: from the pins two samples that must agree, one register for the mask, one for `x_any`, the end of
+the instruction in EX, then 11 clocks to the first uop of the routine in WB. Measured numbers: `VERIFICATION.md` section 3b.
 
 ## 7. Units
 

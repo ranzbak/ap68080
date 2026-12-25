@@ -36,10 +36,9 @@ Each integer task has its own part of these: the programs in `tb/sets/<name>.txt
 word; `tb/asm/t_ea_line.s` has operands, pointers, stack and long instructions over line and 4 KB boundaries. The final
 checksum of both comes from the AP68040.
 
-Until the core takes exceptions (T017) the corpus runs with `--noexc`: `tb/tb_cputest.sv` with `NOEXC=1` enters a round by
-JMP and ends it where the core stops, at the round's ILLEGAL. It checks registers, CCR, end PC and memory; not SR's high byte,
-frames and traces. Rounds that end in another exception, take an interrupt or use the FPU are counted and not run; a slice
-in which none is left prints EMPTY.
+`sup` (T017): the supervisor model. `t_irq_fuzz` raises interrupts at random clocks (`+irq=rand`; the bench counts them and fails when
+one is answered twice), `t_exc_places` has every kind of exception behind every kind of busy pipeline, in user and
+supervisor mode, with T1, T0 and without trace. Three parts of `t_exceptions` wait for their tasks (`HAVE_*` at its top).
 
 With `X080=1` the same suites run again; the only slices that may differ are those of ISA.md rows C7, C8, C9,
 C10, C15, C21, listed by name in T031's result.
