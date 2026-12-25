@@ -79,6 +79,10 @@ Simulator Verilator, one pipe.  Corpus: the generated FPU slices `findings/ap040
 | `tb/run_unit.sh` `useq` (X080 1 and 0), `backend` (PIPES 1 and 2), `fpu53 +seeds=5`; `tb/lint.sh`; `tb/build_decode.sh` | PASS |
 | `ref/run_ref.sh all`; `build/ref/test_x080` | 140 passed, 30 empty, 4 known stops, 3 failed as on cd5ab5a (`t_cmodes`, `t_overlap`, `t_reset`); 1,534 tests, 0 failed |
 
+The table up to here is the core on T029.  Behind the merge of T022 again: lint, `useq`, `backend`, `snoop`, `build_decode.sh` PASS; the four programs, the FPU, `mem`, `int_all`, `sup` and `ammx` sets ALL PASSED; `t_fmove_dn`, `t_fmoverz`,
+`t_fdbcc_l`, `t_fpu`, `t_fpu_null`, `t_fpu_dep`, `t_irq_fpu` (4 seeds), `t_exceptions +cap=3` LOCK PASS.  (`useq` with X080=0 failed once there, built while `build_decode.sh` was writing `rtl/gen/`
+anew: do not run the two at a time.  Alone it passes.)
+
 **Planted faults,** each in a copy, all found: `t_fint`: mask one bit off, last sticky bit dropped, FINTRZ with the FPCR's mode, ties always down, INEX2 missing for a result 0, exponent of 0.5 to 1 wrong, the FPCR's precision applied,
 sign of zero from the mode, FPTEMP of the frame (in lock step only). `t_fmoverz`: range without the sign, saturation, mode. `t_fmove_dn`: Dn written by a store that traps, upper half not
 written, FSIN.D takes Dn (after a case was added). `t_fdbcc_l`: compare and decrement of 16 bits only, bit 0 in the target. `t_fpu_null`: `use_set` missing at END, at CHK. `test_x080`: the model's two roundings.
