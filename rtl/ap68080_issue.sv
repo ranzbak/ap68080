@@ -24,7 +24,8 @@ module ap68080_issue
 	import ap68080_pkg::RT_FMV, ap68080_pkg::RT_FLONG, ap68080_pkg::RT_FBUSY;
 #(
 	parameter bit X080    = ap68080_pkg::X080,
-	parameter bit FINT_HW = ap68080_pkg::FINT_HW
+	parameter bit FINT_HW = ap68080_pkg::FINT_HW,
+	parameter bit FTRANS_HW = ap68080_pkg::FTRANS_HW
 )(
 	input  wire logic       clk, rst, flush,
 	input  wire logic       r_v,
@@ -700,13 +701,15 @@ module ap68080_issue
 		logic       gen, dn, ari, mem, i;
 		logic [6:0] o;
 		logic [2:0] f;
+		logic       tr;
 		gen = m.opw[8:6] == 3'd0;
 		dn  = m.opw[5:3] == 3'd0;
 		o   = m.ext1[6:0]; f = m.ext1[12:10];
 		i   = f == 3'd0 || f == 3'd4 || f == 3'd6;
+		tr  = FTRANS_HW && trans_op(o);
 		ari = m.ext1[15:13] == 3'b000 || (m.ext1[15:13] == 3'b010 && f != 3'd3 && f != 3'd7 && !(dn && !i && f != 3'd1 && !(X080 && f == 3'd5)) && m.opw[5:3] != 3'd1);
 		mem = m.opw[5:4] != 2'd0 ? m.opw[5:3] != 3'd7 || m.opw[2:1] == 2'd0 : dn && (i || f == 3'd1 || (X080 && f == 3'd5));      // data alterable
-		fr.ov  = m.un == U_FP && m.cnd == FC_CHK && (m.sz == SZ_W ? gen && ari && (op_in_hw(o) || (FINT_HW && (o == 7'h01 || o == 7'h03))) :
+		fr.ov  = m.un == U_FP && m.cnd == FC_CHK && (m.sz == SZ_W ? gen && ari && (op_in_hw(o) || (FINT_HW && (o == 7'h01 || o == 7'h03)) || tr) :
 		         gen ? m.ext1[15:13] == 3'b011 && mem : m.opw[8] == 1'b0);
 		fr.sys = m.un == U_FP && (m.cnd == FC_CRW || (m.cnd == FC_END && !gen));
 		fr.s_v = fr.ov && m.sz == SZ_W && m.ext1[15:13] == 3'b000;
@@ -714,8 +717,8 @@ module ap68080_issue
 		fr.w   = fr.ov && m.sz == SZ_W && o != 7'h38 && o != 7'h3A;
 		fr.s   = f;
 		fr.d   = m.ext1[9:7];
-		// divide, root, FSGLMUL, and an integer operand to anything but a move (q_static in ap68080_fpu.sv)
-		fr.lng = m.sz == SZ_W && (o inside {7'h20, 7'h24, 7'h60, 7'h64, 7'h04, 7'h41, 7'h45, 7'h27} || (m.ext1[15:13] != 3'b000 && i && o[5]));
+		// divide, root, FSGLMUL, FSIN and its like, and an integer operand to anything but a move (q_static in ap68080_fpu.sv)
+		fr.lng = m.sz == SZ_W && (o inside {7'h20, 7'h24, 7'h60, 7'h64, 7'h04, 7'h41, 7'h45, 7'h27} || tr || (m.ext1[15:13] != 3'b000 && i && o[5]));
 	end
 	always_comb begin
 		u = '0;

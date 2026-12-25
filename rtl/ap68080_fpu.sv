@@ -16,12 +16,15 @@
 // FINT and FINTRZ are moves (near) whose last place is that of 1.  The mantissa stays where it is: P2 counts the bits below that
 // place (fn), P3 makes a mask of them and decides the rounding, P5 adds one behind the last place and clears the mask.  A value
 // below 1 gets the exponent of 0.5 and becomes 0, or 1 by the carry.
+// FSIN, FCOS, FSINCOS and FTAN (FTRANS_HW) are programs of moves, adds and multiplies in this pipeline (marked u; ap68080_ftrans.sv), started by the
+// state machine, which then adds or divides the two halves of the result with the user's rounding as it does an operation of its own.
 // Format of a register: {sign, exponent[14:0], mantissa[52:0]}, mantissa[52] = the integer bit.
 `default_nettype none
 module ap68080_fpu
 #(
 	parameter PIPE = 1,           // 0: every operation through the state machine (tests)
 	parameter bit FINT_HW = 1'b0, // FINT and FINTRZ (else unimplemented, as in the 68040)
+	parameter bit FTRANS_HW = 1'b0, // FSIN, FCOS, FSINCOS and FTAN (else unimplemented); a packed operand stays unimplemented
 	parameter bit X080 = 1'b0     // FMOVERZ and FMOVEURZ (else FMOVE)
 )(
 	input  wire         clk,
@@ -123,6 +126,10 @@ endfunction
 
 function automatic logic is_fint(input logic [6:0] op);
 	is_fint = FINT_HW && (op == 7'h01 || op == 7'h03);
+endfunction
+
+function automatic logic is_trans(input logic [6:0] op);
+	is_trans = FTRANS_HW && (op == 7'h0E || op == 7'h0F || op == 7'h1D || op[6:3] == 4'b0110);
 endfunction
 
 localparam logic [2:0] K_MV = 3'd0, K_ADD = 3'd1, K_MUL = 3'd2, K_CMP = 3'd3, K_TST = 3'd4, K_DIV = 3'd5, K_SQ = 3'd6;
@@ -255,12 +262,13 @@ endfunction
 
 logic [31:0] fpcr, fpsr, fpiar;
 logic  [7:0] fr_valid, fr_nice;
-wire   [1:0] rnd_mode = fpcr[5:4];
+logic  [1:0] rm_q;                 // FPCR's rounding mode; to nearest while a program runs
+wire   [1:0] rnd_mode = FTRANS_HW ? rm_q : fpcr[5:4];
 
 localparam logic [4:0] S_IDLE = 5'd0, S_CLS = 5'd1, S_TAG = 5'd2, S_DEC = 5'd3, S_X = 5'd4, S_LD = 5'd5, S_WB = 5'd6,
                        S_DIV = 5'd7, S_INJ = 5'd8, S_UNF = 5'd9, S_USH = 5'd10, S_CAP = 5'd11,
                        S_SD = 5'd13, S_PI1 = 5'd14, S_PI2 = 5'd15, S_STDONE = 5'd16, S_RS0 = 5'd17, S_RSH = 5'd18,
-                       S_RSB = 5'd19, S_RSA = 5'd20, S_RSL = 5'd21;
+                       S_RSB = 5'd19, S_RSA = 5'd20, S_RSL = 5'd21, S_T0 = 5'd22, S_TU = 5'd23;
 logic  [4:0] fst;
 logic        idle_r, wb_r, acc_r;  // fst == S_IDLE, fst == S_WB, accepted: kept with the state
 
@@ -270,6 +278,10 @@ logic  [6:0] r_op;
 logic [95:0] r_din;
 logic  [2:0] r_k;
 logic        r_hw, r_dy, r_a5, r_int, r_nrm, r_res, r_un2;
+logic        r_tr, r_c, r_prog;    // FSIN, FCOS, FSINCOS, FTAN; the result now is a cosine; the program has run
+wire         r_tsc = r_op[5];      // of these: FSINCOS (the cosine first, then the sine)
+wire         r_tan = !r_op[5] && r_op[1] && r_op[0];
+wire         r_more = r_tr && r_c && r_tsc;
 logic        r_rz, r_us;           // FMOVERZ or FMOVEURZ; the second
 logic        r_st, r_mem, r_pk, r_cr, r_x, r_sd;     // store; memory source, a packed one, FMOVECR; format X, S or D
 logic  [2:0] r_xk;                 // what S_X does with the result
@@ -305,13 +317,15 @@ logic        a_s, at_n, at_i, at_z;
 logic [14:0] a_e;
 logic [52:0] a_m;
 logic  [2:0] a_sel;
-localparam logic [2:0] A_P6 = 3'd0, A_A = 3'd1, A_B = 3'd2, A_MAX = 3'd3, A_ZERO = 3'd4, A_INF0 = 3'd5, A_DNAN = 3'd6;
+localparam logic [2:0] A_P6 = 3'd0, A_A = 3'd1, A_B = 3'd2, A_MAX = 3'd3, A_ZERO = 3'd4, A_INF0 = 3'd5, A_DNAN = 3'd6, A_ONE = 3'd7;
 
 //------------------------------------------------------------------------------------------------ pipeline registers
 
 logic        p1_v, p2_v, p3_v, p4_v, p5_v, p6_v;        // an instruction of the pipeline
 logic        p1_x, p2_x, p3_x, p4_x, p5_x, p6_x;        // an operation of the state machine
-logic  [2:0] p1_d, p2_d, p3_d, p4_d, p5_d, p6_d;
+logic        p1_u, p2_u, p3_u, p4_u, p5_u, p6_u;        // one of a program
+localparam int DW = FTRANS_HW ? 5 : 3;                  // registers: FP0 to FP7, from 8 on a program's
+logic [DW-1:0] p1_d, p2_d, p3_d, p4_d, p5_d, p6_d;
 logic        p1_nw, p2_nw, p3_nw, p4_nw, p5_nw, p6_nw;  // no register write (FCMP, FTST)
 logic        p1_sgl, p2_sgl, p3_sgl, p4_sgl, p5_sgl;
 logic  [1:0] p1_k;
@@ -344,16 +358,40 @@ assign pbusy = p1_v | p2_v | p3_v | p4_v | p5_v | p6_v;
 
 //------------------------------------------------------------------------------------------------ register file
 
+// the program: the word in D
+logic        tr_on;                // fst == S_TU: D has the program's operands
+logic        u_v, u_fin, u_neg, u_sgl, u_fi, u_af, u_bf, u_cv;
+logic  [1:0] u_k;
+logic [DW-1:0] u_a, u_b, u_d, u_cd;
+logic [68:0] u_c;
+// x below 2^-63 (once it is normalised): the result is x, or 1
+wire         tiny     = p1_ae[16] || (!p1_ae[14] && !(&p1_ae[13:6]));
+wire         tr_start = (fst == S_T0) && !tiny;
+wire         tr_fin   = tr_on && u_fin && u_d[0] == r_tan;
+generate
+	if (FTRANS_HW) begin : g_ftrans
+		ap68080_ftrans ftrans (.clk(clk), .nreset(nreset), .ce(ce), .start(tr_start), .both(r_tsc || r_tan),
+			.big(p1_ae[14] && |p1_ae[9:4]), .row(p1_ae[9:4] & {6{p1_ae[14]}}), .quarter(r_c && !r_tsc), .tail(fst == S_DEC && r_prog && r_k != K_DIV), .run(tr_on),
+			.n(p6_m[8:0]), .fin(u_fin), .v(u_v), .neg(u_neg), .sgl(u_sgl), .fi(u_fi), .af(u_af), .bf(u_bf), .cv(u_cv), .k(u_k),
+			.a(u_a), .b(u_b), .d(u_d), .cd(u_cd), .c(u_c));
+	end
+	else begin : g_no_ftrans
+		assign {u_fin, u_v, u_neg, u_sgl, u_fi, u_af, u_bf, u_cv, u_k, u_a, u_b, u_d, u_cd, u_c} = '0;
+	end
+endgenerate
+
 logic        pend_we, cls_v;
-logic  [2:0] pend_wa;
+logic [DW-1:0] pend_wa;
 logic [68:0] pend_wd;
 logic [68:0] bank_a, bank_b;
 wire         p6_w = p6_v && !p6_nw;
 wire  [68:0] p6_val = {p6_s, p6_e[14:0], p6_m};
 wire         en_any = |(fpsr[15:8] & fpcr[15:8]);
-wire         wb_we  = wb_r && !en_any && r_k != K_CMP && r_k != K_TST;
+// (with INEX2 or UNFL enabled 68040.library writes the register, too)
+wire         en_tr  = FTRANS_HW && r_tr && !(fpsr[14] && fpcr[14]) && !(fpsr[13] && fpcr[13]);
+wire         wb_we  = wb_r && (!en_any || en_tr) && r_k != K_CMP && r_k != K_TST;
 wire         rf_we  = p6_w || wb_we || fm_we;
-wire   [2:0] rf_wa  = p6_w ? p6_d : wb_r ? r_dst : fm_sel;
+wire   [2:0] rf_wa  = p6_w ? p6_d[2:0] : wb_r ? r_dst : fm_sel;
 
 // FMOVEM into a register: to nearest; a NaN is cut, its lost bits kept as a one in the last place (so it stays a NaN)
 wire         fr_sp = &fm_wdata[94:80];
@@ -362,28 +400,31 @@ wire  [53:0] fr_mi = {1'b0, fm_wdata[63:11]} + {53'd0, fr_up};
 wire  [68:0] fm_val = {fm_wdata[95], fr_mi[53] ? fm_wdata[94:80] + 15'd1 : fm_wdata[94:80],
                        fr_mi[52] | fr_mi[53], fr_mi[51:1], fr_mi[0] | (fr_sp && |fm_wdata[10:0])};
 
-ap68080_fpu_rf rf (.clk(clk), .we(ce && pend_we), .wa(pend_wa), .wd(pend_wd),
-                   .ra(src_r), .rda(bank_a), .rb(dst_r), .rdb(bank_b));
+wire [DW-1:0] rd_a = tr_on ? u_a : DW'(src_r);
+wire [DW-1:0] rd_b = tr_on ? u_b : DW'(dst_r);
+wire         p6_t = p6_w || p6_u;
+ap68080_fpu_rf #(.AW(DW)) rf (.clk(clk), .we(ce && pend_we), .wa(pend_wa), .wd(pend_wd),
+                   .ra(rd_a), .rda(bank_a), .rb(rd_b), .rdb(bank_b));
 
 always_ff @(posedge clk)
 	if (!nreset) begin pend_we <= 1'b0; cls_v <= 1'b0; end
 	else if (ce) begin
-		pend_we <= rf_we;
+		pend_we <= rf_we || p6_u || u_cv;
 		cls_v   <= rf_we && !p6_w;     // its class is decided next clock, from the write register
 	end
 always_ff @(posedge clk) if (ce) begin
-	pend_wa <= rf_wa;
-	pend_wd <= p6_w ? p6_val : wb_r ? {a_s, a_e, a_m} : fm_val;
+	pend_wa <= p6_u ? p6_d : u_cv ? u_cd : DW'(rf_wa);
+	pend_wd <= p6_t ? p6_val : wb_r ? {a_s, a_e, a_m} : tr_on ? u_c : fm_val;
 end
 
 // the read ports, with what P6 and the write register hold; the state machine takes P6 back into P1 with rld_a, rld_b
 wire         rld_a, rld_b;
-wire         a6 = rld_a || (p6_w && p6_d == src_r);
-wire         b6 = rld_b || (p6_w && p6_d == dst_r);
-wire         ap = pend_we && pend_wa == src_r;
-wire         bp = pend_we && pend_wa == dst_r;
-wire  [68:0] rf_a = a6 ? p6_val : ap ? pend_wd : fr_valid[src_r] ? bank_a : DEFNAN;
-wire  [68:0] rf_b = b6 ? p6_val : bp ? pend_wd : fr_valid[dst_r] ? bank_b : DEFNAN;
+wire         a6 = rld_a || (p6_t && p6_d == rd_a);
+wire         b6 = rld_b || (p6_t && p6_d == rd_b);
+wire         ap = pend_we && pend_wa == rd_a;
+wire         bp = pend_we && pend_wa == rd_b;
+wire  [68:0] rf_a = a6 ? p6_val : ap ? pend_wd : (tr_on || fr_valid[src_r]) ? bank_a : DEFNAN;
+wire  [68:0] rf_b = b6 ? p6_val : bp ? pend_wd : (tr_on || fr_valid[dst_r]) ? bank_b : DEFNAN;
 assign fm_rdata = ximg(rf_a[68], rf_a[67:53], rf_a[52:0]);
 
 //------------------------------------------------------------------------------------------------ issue
@@ -407,10 +448,10 @@ assign taken    = pipe_issue || fsm_acc;
 // registers with a write in P1-P4, in P5, in P6 next clock (FCMP and FTST write none)
 logic  [7:0] pb5;                  // ... in P5 now
 wire         p1_w_n = pipe_issue && !(kind_of(opmode) == K_CMP || kind_of(opmode) == K_TST);
-wire   [7:0] pb14_n = ({7'd0, p1_w_n} << dst_r) | ({7'd0, p1_v && !p1_nw} << p1_d) |
-                      ({7'd0, p2_v && !p2_nw} << p2_d) | ({7'd0, p3_v && !p3_nw} << p3_d);
-wire   [7:0] pb5_n  = {7'd0, p4_v && !p4_nw} << p4_d;
-wire   [7:0] pb6_n  = {7'd0, p5_v && !p5_nw} << p5_d;
+wire   [7:0] pb14_n = ({7'd0, p1_w_n} << dst_r) | ({7'd0, p1_v && !p1_nw} << p1_d[2:0]) |
+                      ({7'd0, p2_v && !p2_nw} << p2_d[2:0]) | ({7'd0, p3_v && !p3_nw} << p3_d[2:0]);
+wire   [7:0] pb5_n  = {7'd0, p4_v && !p4_nw} << p4_d[2:0];
+wire   [7:0] pb6_n  = {7'd0, p5_v && !p5_nw} << p5_d[2:0];
 
 // a result will be ordinary: exponent before rounding 16324..16442
 wire         p5_nice_n = p4_z || (p4_near ? p4_none || (p4_hok && !p4_el[9] && p4_el[8:0] >= {3'd0, p4_lz}) : p4_fok);
@@ -421,20 +462,22 @@ always_comb
 	for (int r = 0; r < 8; r++)
 		okv_n[r] = pb14_n[r] ? 1'b0 : pb5_n[r] ? p5_nice_n : pb6_n[r] ? p6_nice_n : fp_reset ? 1'b0 :
 		           (rf_we && rf_wa == 3'(r)) ? (p6_w && p6_nice) :
-		           (cls_v && pend_wa == 3'(r)) ? pend_nice : fr_nice[r];
+		           (cls_v && pend_wa[2:0] == 3'(r)) ? pend_nice : fr_nice[r];
 
 always_ff @(posedge clk)
 	if (!nreset) begin
 		p1_v <= 1'b0; p2_v <= 1'b0; p3_v <= 1'b0; p4_v <= 1'b0; p5_v <= 1'b0; p6_v <= 1'b0;
 		pb5 <= 8'd0; okv <= 8'd0; fr_nice <= 8'd0; fr_ns <= 8'd0; fr_valid <= 8'd0;
 		req_pend <= 1'b0;
+		p1_u <= 1'b0; p2_u <= 1'b0; p3_u <= 1'b0; p4_u <= 1'b0; p5_u <= 1'b0; p6_u <= 1'b0;
 	end
 	else if (ce) begin
+		p1_u <= tr_start || (tr_on && u_v); p2_u <= p1_u; p3_u <= p2_u; p4_u <= p3_u; p5_u <= p4_u; p6_u <= p5_u;
 		p1_v <= pipe_issue; p2_v <= p1_v; p3_v <= p2_v; p4_v <= p3_v; p5_v <= p4_v; p6_v <= p5_v;
 		pb5 <= pb5_n;
 		okv  <= okv_n;
 		req_pend <= rq && !pipe_issue && !fsm_acc;
-		if (cls_v) begin fr_nice[pend_wa] <= pend_nice; fr_ns[pend_wa] <= !pend_wd[52] && |pend_wd[51:0] && pend_wd[67:53] != 15'h7FFF; end
+		if (cls_v) begin fr_nice[pend_wa[2:0]] <= pend_nice; fr_ns[pend_wa[2:0]] <= !pend_wd[52] && |pend_wd[51:0] && pend_wd[67:53] != 15'h7FFF; end
 		if (rf_we) begin fr_nice[rf_wa] <= p6_w && p6_nice; fr_ns[rf_wa] <= !p6_w; fr_valid[rf_wa] <= 1'b1; end
 		if (fp_reset) begin fr_nice <= 8'd0; fr_ns <= 8'd0; fr_valid <= 8'd0; end
 	end
@@ -473,19 +516,20 @@ always_comb
 
 wire         chop = (fst == S_DEC) && x_sg && r_k == K_MUL && !(a_n || a_i || b_n || b_i);    // FSGLMUL: 24-bit factors
 always_ff @(posedge clk) if (ce) begin
-	if (idle_r || rld_a) begin
-		p1_as <= (!rld_a && op_class == 3'b010) ? din[95] : rf_a[68];
-		p1_ae <= (!rld_a && op_class == 3'b010) ? q_e : rld_a ? p6_e : {2'd0, rf_a[67:53]};
-		p1_am <= (!rld_a && op_class == 3'b010) ? q_m : rf_a[52:0];
+	if (idle_r || rld_a || tr_on) begin
+		p1_as <= (idle_r && op_class == 3'b010) ? din[95] : rf_a[68];
+		p1_ae <= (idle_r && op_class == 3'b010) ? q_e : rld_a ? p6_e : {2'd0, rf_a[67:53]};
+		p1_am <= (idle_r && op_class == 3'b010) ? q_m : rf_a[52:0];
 	end
-	if (idle_r || rld_b) begin
+	if (idle_r || rld_b || tr_on) begin
 		p1_bs <= rf_b[68];
 		p1_be <= rld_b ? p6_e : {2'd0, rf_b[67:53]};
 		p1_bm <= rf_b[52:0];
 	end
 	if (chop) begin p1_am[28:0] <= 29'd0; p1_bm[28:0] <= 29'd0; end
+	if (tr_start && p1_ae[14]) p1_ae[13:10] <= 4'd0;     // from 2^1025 on (no double is) the constants have no row: another x of that mantissa
 	if (idle_r) begin
-		p1_d <= dst_r;
+		p1_d <= DW'(dst_r);
 		{p1_k, p1_nw, p1_neg, p1_abs} <= ctl_of(opmode);
 		p1_sgl <= prec_of(opmode, fpcr[7:6]) == 2'd1;
 		p1_ni  <= op_class == 3'b010 && q_int;
@@ -501,6 +545,17 @@ always_ff @(posedge clk) if (ce) begin
 		p1_fi  <= is_fint(r_op) && !(r_int && !r_nrm);
 		p1_rz  <= r_op[1];
 		p1_sgl <= !(r_int && !r_nrm) && prec_of(r_op, fpcr[7:6]) == 2'd1;
+	end
+	else if (FTRANS_HW && fst == S_DEC) p1_ni <= r_tr && a_u;      // a denormal is normalised by a move, as an integer
+	else if (tr_start) begin             // x into the program's first register, whole
+		p1_d   <= DW'(8);
+		p1_sgl <= 1'b0;
+	end
+	else if (tr_on) begin
+		p1_d <= u_d;
+		{p1_k, p1_nw, p1_neg, p1_abs} <= {u_k, 1'b0, u_neg, 1'b0};
+		p1_sgl <= u_fin ? x_pr == 2'd1 : u_sgl;
+		{p1_ni, p1_fi, p1_rz, p1_af, p1_bf} <= {1'b0, u_fi, 1'b0, u_af, u_bf};
 	end
 end
 
@@ -769,13 +824,14 @@ wire         i_hi  = i_us && p1_as     ? |sd_m :
 assign fpcc        = fpsr[27:24];
 assign cr_rdata    = (cr_sel == 2'd0) ? fpiar : (cr_sel == 2'd1) ? fpsr : fpcr;
 assign bsun_enable = fpcr[15];
-assign wb_ok       = wb_r && !en_any;
+assign wb_ok       = wb_r && !en_any && !r_more;
 assign accepted    = acc_r;
 assign cur_vec     = fp_exception_vector(fpsr[15:8] & fpcr[15:8]);
 wire   [6:0] fr_cmd_op  = (fstate_cmd1[6:0] == 7'h05) ? 7'h04 : fstate_cmd1[6:0];
 wire         fr_hw      = op_in_hw(fr_cmd_op);
+wire         fr_e1      = fr_hw || is_trans(fr_cmd_op);
 assign frestore_resume  = frestore_busy && frestore_cusavepc == 8'hfe && (fstate_cmd1[15:13] == 3'd0 || fstate_cmd1[15:13] == 3'd2) && fr_hw;
-assign frestore_e1_pend = (fstate_flags[2] || fstate_flags[1]) && fr_hw && en_any;
+assign frestore_e1_pend = (fstate_flags[2] || fstate_flags[1]) && fr_e1 && en_any;
 
 assign rld_a = (fst == S_X) && p6_x && (r_xk == X_NRM || r_xk == X_RSA);
 assign rld_b = (fst == S_X) && p6_x && r_xk == X_RSB;
@@ -800,6 +856,7 @@ always_ff @(posedge clk) begin : fsm
 		fstate_flags <= 3'd0; fstate_fpt <= 96'd0; fstate_et <= 96'd0; fstate_grs <= 3'd0;
 		fstate_wbt <= 96'd0; fstate_fpiar_c <= 32'd0;
 		p1_x <= 1'b0; pcap_q <= 1'b0; r_res <= 1'b0; r_rz <= 1'b0; r_us <= 1'b0;
+		r_tr <= 1'b0; r_c <= 1'b0; r_prog <= 1'b0; tr_on <= 1'b0; rm_q <= 2'd0;
 	end
 	else if (ce) begin
 		nst  = fst;
@@ -816,7 +873,7 @@ always_ff @(posedge clk) begin : fsm
 			case (cr_sel)
 				2'd0:    fpiar <= cr_wdata;
 				2'd1:    fpsr  <= cr_wdata & 32'h0FFF_FFF8;
-				default: begin fpcr <= cr_wdata & 32'h0000_FFFF; en0 <= cr_wdata[15:8] == 8'd0; end
+				default: begin fpcr <= cr_wdata & 32'h0000_FFFF; en0 <= cr_wdata[15:8] == 8'd0; rm_q <= cr_wdata[5:4]; end
 			endcase
 			fpu_used <= 1'b1;
 		end
@@ -846,7 +903,7 @@ always_ff @(posedge clk) begin : fsm
 				if (st || (sn && (sh_cmd[5:4] == 2'b10 || sh_cmd[6:0] == 7'h38))) begin
 					fstate_fpt <= sh_dst; fstate_dtag <= sh_dtag;
 				end
-				else if (!sn && !is_fint(sh_cmd[6:0])) fstate_fpt <= w_img;
+				else if (!sn && !is_fint(sh_cmd[6:0]) && !is_trans(sh_cmd[6:0])) fstate_fpt <= w_img;
 				if (st && pcap_v == 8'd54) fstate_et[62] <= 1'b1;
 				fstate_grs    <= (pcap_v == 8'd54) ? 3'd7 : 3'd1;
 				fstate_wbte15 <= (pcap_v == 8'd54) || (st && pcap_v == 8'd51);
@@ -863,7 +920,7 @@ always_ff @(posedge clk) begin : fsm
 			end
 		end
 		if (fp_reset) begin
-			fpcr <= 32'd0; fpsr <= 32'd0; fpiar <= 32'd0; en0 <= 1'b1;
+			fpcr <= 32'd0; fpsr <= 32'd0; fpiar <= 32'd0; en0 <= 1'b1; rm_q <= 2'd0;
 			fpu_used <= 1'b0; fstate_unimp <= 1'b0; fstate_e1 <= 1'b0; fstate_busy <= 1'b0;
 		end
 		if (fsave_ack) fstate_unimp <= 1'b0;
@@ -890,12 +947,12 @@ always_ff @(posedge clk) begin : fsm
 			fpu_used     <= 1'b1;
 			fstate_unimp <= 1'b1;
 			fstate_busy  <= frestore_busy;
-			fstate_e1    <= (fstate_flags[2] || fstate_flags[1]) && fr_hw;
+			fstate_e1    <= (fstate_flags[2] || fstate_flags[1]) && fr_e1;
 		end
 
 		if (idle_r) begin                    // (kept from the clock the command is taken in)
 			r_cls <= op_class; r_fmt <= src_fmt; r_op <= opmode; r_dst <= dst_r; r_din <= din;
-			r_nrm <= 1'b0; r_un2 <= 1'b0; r_res <= 1'b0; r_rz <= 1'b0;
+			r_nrm <= 1'b0; r_un2 <= 1'b0; r_res <= 1'b0; r_rz <= 1'b0; r_prog <= 1'b0;
 		end
 		r_int <= (idle_r ? op_class == 3'b010 && q_int : r_int);
 		if (p5_x && !r_un2) begin            // the result as it goes into the rounding
@@ -923,7 +980,9 @@ always_ff @(posedge clk) begin : fsm
 
 			S_CLS: begin
 				r_k  <= kind_of(r_op);
-				r_hw <= op_in_hw(r_op);
+				r_hw <= op_in_hw(r_op) || (is_trans(r_op) && !(r_cls == 3'b010 && r_fmt == 3'd3));
+				r_tr <= is_trans(r_op) && (r_cls == 3'b000 || (r_cls == 3'b010 && r_fmt != 3'd3 && r_fmt != 3'd7));
+				r_c  <= r_op[4];             // (FCOS, FSINCOS)
 				r_dy <= kind_of(r_op) == K_ADD || kind_of(r_op) == K_MUL || kind_of(r_op) == K_DIV || kind_of(r_op) == K_CMP;
 				r_a5 <= arith5(r_op);
 				r_st  <= r_cls == 3'b011;
@@ -965,11 +1024,13 @@ always_ff @(posedge clk) begin : fsm
 				a_i <= ea1 && fa0;
 				a_z <= !ea1 && fa0 && !sh_src[63];
 				a_u <= !ea1 && !fa0 && !sh_src[63];
-				a_p2 <= fa0;
+				a_p2 <= fa0 && !r_tr;
 				b_n <= eb1 && !fb0; b_sn <= eb1 && !fb0 && !sh_dst[62];
 				b_i <= eb1 && fb0;
 				b_z <= !eb1 && fb0 && !sh_dst[63];
 				b_u <= !eb1 && !fb0 && !sh_dst[63];
+				if (r_more) r_dst <= r_op[2:0];
+				if (r_tr) begin b_i <= 1'b0; b_z <= 1'b0; end      // (no operand; the second half of a program's result is in its place)
 				// the exponent of a quotient or root, the shift of a store
 				x_e <= dv_sq ? 18'($signed({p1_ae[16], p1_ae} + 18'd16383) >>> 1)
 				             : {p1_be[16], p1_be} - {p1_ae[16], p1_ae} + 18'd16383;
@@ -1032,7 +1093,7 @@ always_ff @(posedge clk) begin : fsm
 					nst = S_CAP;
 				end
 				else if (r_pk) begin cap_e1 <= 1'b1; nst = S_CAP; end
-				else if (!r_res && (a_u || (r_dy && b_u))) nst = S_CAP;
+				else if (!r_res && !r_tr && (a_u || (r_dy && b_u))) nst = S_CAP;
 				else begin
 					if (a_sn || (r_dy && b_sn)) begin fpsr[14] <= 1'b1; fpsr[7] <= 1'b1; end
 					nst = S_LD;
@@ -1040,6 +1101,16 @@ always_ff @(posedge clk) begin : fsm
 						at_n  <= 1'b1;
 						a_sel <= (r_dy && b_n) ? A_B : A_A;
 						a_s   <= (r_dy && b_n) ? p1_bs : p1_as;
+					end
+					else if (r_tr && r_k == K_MV) begin
+						if (r_prog) begin nst = S_TU; tr_on <= 1'b1; end          // the sine of FSINCOS
+						else if (a_i) begin
+							a_sel <= A_DNAN; a_s <= 1'b0; at_n <= 1'b1;
+							fpsr[13] <= 1'b1; fpsr[7] <= 1'b1;
+						end
+						else if (a_z) begin a_sel <= r_c ? A_ONE : A_A; a_s <= p1_as && !r_c; at_z <= !r_c; end
+						else if (a_u && !r_nrm) begin r_xk <= X_NRM; p1_x <= 1'b1; nst = S_X; end
+						else nst = S_T0;
 					end
 					else case (r_k)
 						K_MV, K_TST: begin
@@ -1084,8 +1155,26 @@ always_ff @(posedge clk) begin : fsm
 							else if (b_z || a_i) begin at_z <= 1'b1; a_sel <= A_ZERO; end
 							else nst = a_p2 ? S_INJ : S_DIV;
 					endcase
-					nacc = (nst == S_X || nst == S_DIV || nst == S_INJ);
+					nacc = (nst == S_X || nst == S_DIV || nst == S_INJ || nst == S_T0 || nst == S_TU);
 				end
+			end
+
+			S_T0:
+				if (!tiny) begin
+					r_prog <= 1'b1; tr_on <= 1'b1; rm_q <= 2'b00;
+					nst = S_TU;
+				end
+				else if (r_c) begin                      // a little below 1
+					a_sel <= A_ONE; a_s <= 1'b0;
+					fpsr[9] <= 1'b1; fpsr[3] <= 1'b1;
+					nst = S_LD;
+				end
+				else begin r_xk <= X_OP; p1_x <= 1'b1; nst = S_X; end
+			S_TU: if (tr_fin) begin
+				tr_on <= 1'b0;
+				rm_q  <= fpcr[5:4];
+				if (r_tan) begin r_k <= K_DIV; nst = S_TAG; end      // the sine is the dividend
+				else begin p1_x <= 1'b1; nst = S_X; end
 			end
 
 			S_DIV: if (dv_last) nst = S_INJ;
@@ -1094,7 +1183,7 @@ always_ff @(posedge clk) begin : fsm
 
 			S_X: if (p6_x) begin
 				case (r_xk)
-					X_NRM: begin r_nrm <= 1'b1; nst = S_CLS; end
+					X_NRM: begin r_nrm <= 1'b1; nst = r_int ? S_CLS : S_T0; end
 					X_RSB: nst = S_RSA;
 					X_RSA: begin r_nrm <= 1'b1; nst = S_RSH; end
 					X_INT: nst = S_PI1;
@@ -1118,7 +1207,7 @@ always_ff @(posedge clk) begin : fsm
 							nacc = 1'b1;
 							nst  = S_UNF;
 						end
-						else if (r_k != K_CMP && p6_inx) begin
+						else if (r_k != K_CMP && (p6_inx || r_tr)) begin     // (a sine is never exact)
 							fpsr[9] <= 1'b1; fpsr[3] <= 1'b1;
 							if (r_un2) fpsr[5] <= 1'b1;
 						end
@@ -1146,11 +1235,13 @@ always_ff @(posedge clk) begin : fsm
 			end
 
 			S_WB: begin
-				if (en_any) begin exc_req <= 1'b1; exc_vec <= cur_vec; end
+				if (r_more) ;
+				else if (en_any) begin exc_req <= 1'b1; exc_vec <= cur_vec; end
 				else done <= 1'b1;
 				fpsr[27:24] <= {a_s, at_z, at_i, at_n};
 				fpu_used <= 1'b1;
 				nst = S_IDLE;
+				if (r_more) begin r_c <= 1'b0; r_dst <= sh_cmd[9:7]; nst = S_DEC; end
 			end
 
 			S_SD: begin                                  // a denormal single or double
@@ -1258,6 +1349,10 @@ always_ff @(posedge clk) begin : fsm
 				A_ZERO:  begin a_e <= 15'd0;       a_m <= 53'd0; end
 				A_INF0:  begin a_e <= 15'h7FFF;    a_m <= 53'd0; end
 				A_DNAN:  begin a_e <= 15'h7FFF;    a_m <= {53{1'b1}}; end
+				A_ONE:   begin                       // 1, or the number before it
+					a_e <= 15'h3FFF; a_m <= {1'b1, 52'd0};
+					if (!a_z && (rnd_mode == 2'b01 || rnd_mode == 2'b10)) begin a_e[0] <= 1'b0; a_m <= {{24{1'b1}}, {29{x_pr != 2'd1}}}; end
+				end
 				default: begin a_e <= p6_e[14:0];  a_m <= p6_m; end
 			endcase
 			if (at_n) a_m[51] <= 1'b1;
@@ -1285,29 +1380,30 @@ logic [63:0] fr_m [0:7];
 always_ff @(posedge clk)
 	if (!nreset || (ce && fp_reset))
 		for (int k = 0; k < 8; k++) begin fr_s[k] <= 1'b0; fr_e[k] <= 15'h7FFF; fr_m[k] <= 64'hFFFF_FFFF_FFFF_F800; end
-	else if (ce && pend_we) begin
-		fr_s[pend_wa] <= pend_wd[68]; fr_e[pend_wa] <= pend_wd[67:53]; fr_m[pend_wa] <= {pend_wd[52:0], 11'd0};
+	else if (ce && pend_we && 5'(pend_wa) < 5'd8) begin
+		fr_s[pend_wa[2:0]] <= pend_wd[68]; fr_e[pend_wa[2:0]] <= pend_wd[67:53]; fr_m[pend_wa[2:0]] <= {pend_wd[52:0], 11'd0};
 	end
 always_ff @(posedge clk) if (nreset && ce) begin
 	if (sel_x && rq && (qs != q_static(opmode, op_class, src_fmt) || aok_x != okv[src_r] || bok_x != okv[dst_r])) begin
 		$display("FAIL: ap68080_fpu: the outside selection disagrees (%b, %b%b)", qs, aok_x, bok_x); $finish;
 	end
 	if (p6_w && (fm_we || wb_we)) begin $display("FAIL: ap68080_fpu: two register writes"); $finish; end
+	if (p6_u && (u_cv || p6_v || rf_we)) begin $display("FAIL: ap68080_fpu: two register writes of a program"); $finish; end
 	if (pbusy && !idle_r) begin $display("FAIL: ap68080_fpu: the state machine runs beside the pipeline"); $finish; end
 end
 // synthesis translate_on
 endmodule
 
 /* verilator lint_off DECLFILENAME */
-// 8 x 69 bits, one write port, two asynchronous read ports (two LUT RAM copies)
-module ap68080_fpu_rf (
+// 8 (or 32, in as many LUTs) x 69 bits, one write port, two asynchronous read ports (two LUT RAM copies)
+module ap68080_fpu_rf #(parameter int AW = 3) (
 	input  wire         clk, we,
-	input  wire   [2:0] wa, ra, rb,
+	input  wire [AW-1:0] wa, ra, rb,
 	input  wire  [68:0] wd,
 	output wire  [68:0] rda, rdb
 );
-(* ram_style = "distributed" *) logic [68:0] bank_a [0:7];
-(* ram_style = "distributed" *) logic [68:0] bank_b [0:7];
+(* ram_style = "distributed" *) logic [68:0] bank_a [1 << AW];
+(* ram_style = "distributed" *) logic [68:0] bank_b [1 << AW];
 assign rda = bank_a[ra];
 assign rdb = bank_b[rb];
 always_ff @(posedge clk) if (we) begin bank_a[wa] <= wd; bank_b[wa] <= wd; end
