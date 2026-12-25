@@ -89,8 +89,20 @@ module ap68080_backend
 	logic [PIPES-1:0][31:0]      cp_pcs;
 	logic [PIPES-1:0][15:0]      cp_opw;
 	logic [PIPES-1:0]            cp_fused, cp_last;
-	logic  [4:0]                 ccr_s0;
+	logic  [4:0]                 ccr_s0, owe;
+	logic  [4:0][2:0]            owt;
+	late_t                       wl;
+	commit_t [1:0]               cmt_wb;
+	ap68080_cmtq cmtq (.clk, .rst, .in(cmt_wb), .wl, .owe, .owt, .lw, .u_res, .cmt);
 `endif
+	late_t                       lw;
+	logic                        ln_v, u_late;
+	logic  [4:0]                 ln_d, l_arch, wst_ra;
+	logic  [2:0]                 now;
+	logic [63:0]                 wst_rd;
+	logic [PIPES:0]              cm_we;
+	logic [PIPES:0][4:0]         cm_wa;
+	logic [PIPES:0][31:0]        cm_wd;
 	bside_t                      cp_bs;
 	ee_t                         ux;
 	logic                        ex_w, ex_first, ex_rd, ex_taken, ex_trap, ex_chk, ex_u, ex_last, u_fin, u_wfin, u_dk, u_tk, bad, cp_t0;
@@ -111,11 +123,19 @@ module ap68080_backend
 	assign dbg_pc  = halted ? x_ipc : cp_pc;
 	assign dc_addr = d1.ea;
 
+	// a late result takes the address updates' port: RR has kept the clock free (ap68080_agen.sv)
+	always_comb begin
+		rf_we = cm_we; rf_wa = cm_wa; rf_wd = cm_wd;
+		if (lw.d_v) begin rf_we[0] = 1'b1; rf_wa[0] = lw.d; rf_wd[0] = u_res; end
+	end
+`ifndef SYNTHESIS
+	always_ff @(posedge clk) if (!rst && lw.d_v && cm_we[0]) begin $display("FAIL: a late result and an address update at once"); $finish; end
+`endif
 	ap68080_rf #(.NW(PIPES + 1), .NR(2 * PIPES + 2), .DW(32)) low (.clk, .we(rf_we), .wa(rf_wa), .wd(rf_wd),
 		.ra({ra_ex, ra_ag}), .rd({rd_ex, rd_ag}));
 	ap68080_rf #(.NW(1), .NR(3), .DW(64)) wide (.clk, .we(w_we), .wa(w_wa), .wd(w_wd), .ra(w_ra), .rd(w_rd));
 	ap68080_agen #(.PIPES(PIPES)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .ra(ra_ag), .rd(rd_ag),
-		.commit, .kill, .redir(kredir), .wb_res, .go, .part_next, .solo, .u_fin(u_wfin), .u_dk, .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .cp_bs, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
+		.commit, .kill, .redir(kredir), .wb_res, .go, .part_next, .solo, .u_fin(u_wfin), .u_dk, .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .ln_v, .ln_d, .u_res, .cp_bs, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
 `ifndef SYNTHESIS
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
@@ -126,28 +146,28 @@ module ap68080_backend
 		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err));
 	ap68080_exec #(.PIPES(PIPES)) exec (.clk, .rst, .kill, .ag_v, .ag_x, .d1, .ra(ra_ex), .rd(rd_ex),
 		.ld_q, .ld_ex, .ld_wb, .st_ex_slot(ex_slot), .st_wb_slot(wb_slot), .ex_ea,
-		.ex_w, .ex_first, .ux, .ua, .ub, .u_fin, .u_dk, .u_tk, .u_res, .u_fl, .u_fm, .ex_taken, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ex_last,
+		.ex_w, .ex_first, .ux, .ua, .ub, .u_fin, .u_dk, .u_tk, .u_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .now, .wst_ra, .wst_rd, .commit, .l_arch, .ex_taken, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ex_last,
 		.ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt, .wb_res, .ccr, .ccr_load, .ccr_arch
 `ifndef SYNTHESIS
-		, .ccr_s0
+		, .ccr_s0, .wl, .owe, .owt
 `endif
 		);
 	ap68080_commit #(.PIPES(PIPES)) wb (.clk, .rst, .ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt,
 		.ex_w, .ex_taken, .ex_last, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ux(uexc), .cp_bs, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad,
-		.res, .ex_slow, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .jump, .hold, .target, .commit, .st_push, .ccr_load, .ccr_arch,
-		.rf_we, .rf_wa, .rf_wd, .ipl_n, .sr, .vbr, .sr_we, .sr_d, .x_v, .x_rt, .x_rpc(x_pc), .quiet, .nresetout, .idle, .halted, .x_ipc
+		.res, .ex_slow, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .jump, .hold, .target, .commit, .st_push, .ccr_load, .ccr_arch, .l_arch, .l_f(lw.f), .u_late,
+		.rf_we(cm_we), .rf_wa(cm_wa), .rf_wd(cm_wd), .ipl_n, .sr, .vbr, .sr_we, .sr_d, .x_v, .x_rt, .x_rpc(x_pc), .quiet, .nresetout, .idle, .halted, .x_ipc
 `ifndef SYNTHESIS
-		, .ccr_s0, .ex_ea, .ex_size, .cp_pcs, .cp_opw, .cp_fused, .cp_last, .cmt
+		, .ccr_s0, .ex_ea, .ex_size, .cp_pcs, .cp_opw, .cp_fused, .cp_last, .cmt(cmt_wb)
 `endif
 		);
 	generate if (PIPES == 1) begin : g_units
-		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !ex_slow && !kill), .x(ux), .rd(ex_rd),
+		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !ex_slow && !kill), .x(ux), .now, .rd(ex_rd),
 			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .fin(u_fin), .fin_wait(u_wfin),
-			.u_res, .u_fl, .u_fm, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .smode, .master, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
+			.u_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .smode, .master, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done);
 	end
 	else begin : g_nounits                       // two slots: their uops go through the ALU, without a meaning
-		assign {u_fin, u_wfin, u_dk, u_tk, bf_nb, cas2_eq, fp_slots, fp_frame, u_res, u_fl, u_fm, master, cacr, vbr, sr, uexc, inv_v, inv_all, inv_addr} = '0;
+		assign {lw, ln_v, ln_d, u_late, wst_rd, u_fin, u_wfin, u_dk, u_tk, bf_nb, cas2_eq, fp_slots, fp_frame, u_res, u_fl, u_fm, master, cacr, vbr, sr, uexc, inv_v, inv_all, inv_addr} = '0;
 		assign smode = 1'b1;
 		wire unused = &{1'b0, sr_we, sr_d, dw_busy};
 	end endgenerate

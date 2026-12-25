@@ -54,6 +54,10 @@ From the main session, 2026-12-25:
 - 2026-12-25: the bench is done, superproject branch `kicksim` 2751c080, `sim/kick/`. AP080=0: KICK PASS, unmodified 40.68, first disk access (Gayle's IDE task file) at 1,551.71 ms;
   without IDE DF0's head step at 1,653.91 ms and the boot screen at 2,571.98 ms; with DDR3 and Fast RAM at 1,357.36 ms. Four planted faults end in KICK FAIL at the right place.
   AP080=1 with T014's core: milestones 1 and 2, then it halts at `FSAVE -(A7)` in the ROM's CPU detection (T018).
+- 2026-12-25 04:39: **AP080=1: KICK PASS** with T018's boot part (2e7d4ba) and a trial of the NMI fix: the same milestones in the same order as AP080=0, first disk access
+  (Gayle's IDE task file) at 1,793.48 ms. The 242 ms more are one loop: Kickstart's checksum of its ROM (caches off) ends at 979.7 instead of 711.8 ms; from there to exec both need the same time.
+  Why the AP68080 fetches 38 % slower with the instruction cache off is not known yet (T024). First run (without the NMI trial): a false level 7 interrupt after reset, see T017.
+  This opens stage 4. The bench counted an exception once for each store of its frame; fixed on `kicksim`. Still to do: the run of the merged main with T020's cache rules.
 
 ## Result
 

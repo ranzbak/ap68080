@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // ap68080_ammx against ap68040_ammx, which runs on the board: random uops of every kind, one per clock wherever no register
-// is read less than 4 clocks after it is written.  The latch q, the mask and the products pass from uop to uop at distance 1.
+// is read right behind the uop that writes it.  Stores read their register beside: tb/unit/tb_backend.sv.  The latch q, the mask and the products pass from uop to uop at distance 1.
 // +n=<uops> (400000).
 module tb_ammx;
 	import ap68040_pkg::*;
 	logic clk = 1'b0, rst = 1'b1, ex_v = 1'b0;
 	always #5 clk = !clk;
-	logic  [3:0] sub;
-	logic [15:0] opw, ext;
+	logic  [3:0] sub, sub_n;                     // *_n: the uop in T, a clock before the unit has it
+	logic [15:0] opw, ext, opw_n, ext_n;
+	logic  [4:0] st_ra = '0;
+	logic [63:0] st_rd;
 	logic [31:0] av, bv, res, want, w1, w2;
 	logic        c0, c1, c2, wb_v = 1'b0;
 	ap68080_ammx dut (.*);
@@ -17,8 +19,9 @@ module tb_ammx;
 		wb_v <= ex_v; c1 <= c0; c2 <= c1; w1 <= want; w2 <= w1;
 		if (rst) begin c1 <= 1'b0; c2 <= 1'b0; end
 	end
-	function automatic bit hits(input logic [4:0] r);
-		return (dut.v2 && dut.we2 && dut.d2 == r) || (dut.v3 && dut.we3 && dut.d3 == r) || (dut.wq_we && dut.wq_d == r);
+	function automatic bit hits(input logic [4:0] r);     // the uop in T+1 writes it
+		return ex_v && sub inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_VPM, AM_TR2, AM_SEC} &&
+		       r == (sub == AM_STR ? {opw[8], opw[3:0]} : {opw[6], ext[11:9], ext[8] || sub == AM_SEC});
 	endfunction
 	function automatic logic [31:0] val();       // equal bytes, limits and signs often enough
 		logic [31:0] v;
@@ -32,7 +35,7 @@ module tb_ammx;
 		return v;
 	endfunction
 	int n, done = 0, b2b = 0;
-	logic held = 1'b0;
+	logic held = 1'b1;
 	initial begin
 		if (!$value$plusargs("n=%d", n)) n = 400000;
 		repeat (3) @(negedge clk);
@@ -40,20 +43,22 @@ module tb_ammx;
 		for (int i = 0; i < 32; i++) begin        // both files hold the same after reset; q, m and p get values here
 			@(negedge clk); ex_v = 1'b1; sub = i == 0 ? AM_LDH : i == 1 ? AM_MSK : AM_BS1; opw = '0; ext = '0; av = $urandom; bv = $urandom;
 		end
+		sub_n = AM_BS1; opw_n = '0; ext_n = '0;
 		while (done < n) begin
 			@(negedge clk);
 			if (c2 && res !== w2) $fatal(1, "FAIL ammx: uop %0d: %h, expected %h", done, res, w2);
 			if (!held) begin
-				sub = 4'($urandom); opw = 16'($urandom); ext = 16'($urandom); av = val(); bv = val();
-				if ($urandom % 4 != 0) ext[5:0] = 6'($urandom % 64);
-				if ($urandom % 2 == 0) begin opw[8:6] = '0; opw[5:0] = 6'($urandom % 8); ext[15:8] = ext[15:8] & 8'h33; end
+				if (ex_v) b2b++;
+				ex_v = 1'b1; sub = sub_n; opw = opw_n; ext = ext_n; av = val(); bv = val(); done++;
+				sub_n = 4'($urandom); opw_n = 16'($urandom); ext_n = 16'($urandom);
+				if ($urandom % 4 != 0) ext_n[5:0] = 6'($urandom % 64);
+				if ($urandom % 2 == 0) begin opw_n[8:6] = '0; opw_n[5:0] = 6'($urandom % 8); ext_n[15:8] = ext_n[15:8] & 8'h33; end
 			end
-			ex_v = $urandom % 8 != 0;
+			else ex_v = 1'b0;
+			st_ra = 5'($urandom);
 			#1;
-			held = hits(dut.ra) || hits(dut.rb) ||
-			       (sub inside {AM_EXM, AM_BSM} && dut.v2 && !(dut.s2 inside {AM_LDH, AM_STR, AM_STL, AM_BS2, AM_VPM, AM_SEC, AM_MRH, AM_MRL}));
-			if (held) ex_v = 1'b0;
-			if (ex_v) begin done++; if (dut.v2) b2b++; end
+			held = $urandom % 8 == 0 || hits(dut.ra_n) || hits(dut.rb_n) ||
+			       (sub_n inside {AM_EXM, AM_BSM} && ex_v && !(sub inside {AM_LDH, AM_STR, AM_STL, AM_BS2, AM_VPM, AM_SEC, AM_MRH, AM_MRL}));
 		end
 		$display("PASS ammx: %0d uops, %0d of them right behind the one before", done, b2b);
 		$finish;

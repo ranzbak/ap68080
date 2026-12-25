@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Programs for tb_backend.sv with what every micro-operation must commit: backend_model.py <seed> <pipes> <file>
 
-Seed 0 is the directed program, every other seed a random one.  The model executes the program itself (registers, flags,
+Seed 0 is the directed program, every other seed a random one.  With one pipe the units beside the ALU are in both: shift, ABCD,
+PACK, multiply, AMMX (results that come late), divide and a read of the CCR (they stay in EX).  The model executes the program itself (registers, flags,
 memory); it shares nothing with the RTL but the field meanings of uop_t (rtl/ap68040_pkg.sv).  File, numbers in hex:
   G <kind> <slots> <committed> <redirect> <target> <dt>   a group; kind 1: wrong path, offered until the redirect;
                                                           dt: its commit comes dt clocks after the one before (0: any)
@@ -15,11 +16,16 @@ import sys
 
 M32 = 0xFFFFFFFF
 OP = dict(MOV=0, ADD=1, ADDX=2, SUB=3, SUBX=4, CMP=5, AND=6, OR=7, EOR=8, NOT=9, NEG=10, NEGX=11, CLR=12, EXT=13, EXTB=14,
-          SWAP=15, BTST=30, BCHG=31, BCLR=32, BSET=33, SCC=34, EA=35, BCC=36, DBCC=37)
+          SWAP=15, BTST=30, BCHG=31, BCLR=32, BSET=33, SCC=34, EA=35, BCC=36, DBCC=37, ABCD=17, PACK=20, ASL=22, ASR=23, LSL=24, LSR=25,
+          ROL=26, ROR=27, ROXL=28, ROXR=29, SPR=44, MUL=48, DIV=49, MDRES=51, AM=63)
+SHIFTS = 'ASL ASR LSL LSR ROL ROR ROXL ROXR'.split()
+U_SH, U_MD, U_AM, U_CT = 1, 2, 4, 5
+EX1, EXM, LDH, BS1, BS2, STR, STH, STL = 0, 1, 2, 3, 5, 6, 7, 8          # sub-operations of AM (cond)
+T0 = 18
 REG, IMM, MEM, ZERO = range(4)
 BR_NONE, BR_COND, BR_IMM, BR_EA, BR_A, BR_B = range(6)
 FIELDS = ('pc ilen op sz cond ccr_we a_src a_reg a_sxw b_src b_reg imm imm_b ag base_v base idx_v idx idx_l scale disp pinc '
-          'upd_v upd_reg upd_amt mem msz d_v d_reg br target pred b_upd a_upd opw').split()
+          'upd_v upd_reg upd_amt mem msz d_v d_reg br target pred b_upd a_upd opw un n late frd wa wb wd wst').split()
 EXPECT = 'x_we x_reg x_val x_uwe x_ureg x_uval x_ccr x_st x_sa x_ss x_sd'.split()
 NC = 0x80000                         # from here on noncachable
 TOP = 0xF0000                        # programs stay below; above: instruction fills
@@ -40,6 +46,8 @@ class Cpu:
         self.ccr = 0
         self.mem = {}
         self.nc = {}                                        # reads per noncachable byte
+        self.w = [0] * 32                                   # AMMX: E0-E23 from 8 on, below them the upper halves of D0-D7
+        self.q = self.p = self.md = 0                       # its latch, its products; the last 64-bit product or division
 
     def rb(self, a):
         if a not in self.mem:
@@ -96,9 +104,83 @@ class Cpu:
             return b & 0xFFFFFF00 | (0xFF if self.cond(u['cond']) else 0), old
         if nm == 'EA':
             return ea, old
+        if nm in SHIFTS:
+            return self.shift(nm, a & 63, bm, bits, b)
+        if nm == 'ABCD':
+            s = (a & 255) + (b & 255) + x + (6 if (a & 15) + (b & 15) + x > 9 else 0)
+            c = int(s & 0x3F0 > 0x90)
+            r = s + 0x60 * c & 255
+            return b & ~255 & M32 | r, old & 10 | c << 4 | c | (4 if old & 4 and r == 0 else 0)
+        if nm == 'PACK':
+            t = a + b & 0xFFFF
+            return b & ~255 & M32 | t >> 4 & 0xF0 | t & 15, old
+        if nm == 'SPR':
+            return b & 0xFFFF0000 | old, old
+        if nm == 'MUL':
+            s = (lambda v: v - (1 << bits) if v >> (bits - 1) else v) if u['cond'] & 1 else (lambda v: v)
+            t = s(am) * s(bm) & 0xFFFFFFFFFFFFFFFF
+            if u['cond'] & 2:
+                self.md = t
+                return 0, nz(t >> 32, 32) & 8 | (t == 0) << 2 | x << 4
+            v = u['sz'] == 2 and t >> 32 != (M32 if u['cond'] & 1 and t >> 31 & 1 else 0)
+            return t & M32, nz(t, 32) | v << 1 | x << 4
+        if nm == 'DIV':                                     # DIVU.W
+            if b // am > 0xFFFF:
+                return None, old & 28 | 2
+            return b % am << 16 | b // am, nz(b // am, 16) | x << 4
+        if nm == 'MDRES':
+            return self.md >> (0 if u['cond'] & 1 else 32) & M32, old
+        if nm == 'AM':
+            return self.ammx(u, a, b), old
         if nm == 'DBCC':
             return (b if self.cond(u['cond']) else b & 0xFFFF0000 | (b - 1) & 0xFFFF), old
         return b, old                                       # BCC
+
+    def shift(self, nm, n, v, bits, b):
+        x, c, vf, m = self.ccr >> 4 & 1, 0, 0, (1 << bits) - 1
+        if nm[:3] == 'ROX':
+            c = x
+        for _ in range(n):
+            t, l = v >> (bits - 1), v & 1
+            if nm in ('ASL', 'LSL', 'ROL', 'ROXL'):
+                v = v << 1 & m | dict(ROL=t, ROXL=x).get(nm, 0)
+                c = t
+                vf |= nm == 'ASL' and t != v >> (bits - 1)
+            else:
+                v = v >> 1 | dict(ROR=l, ROXR=x, ASR=t).get(nm, 0) << (bits - 1)
+                c = l
+            if nm not in ('ROL', 'ROR'):
+                x = c
+        return b & ~m & M32 | v, x << 4 | (v >> (bits - 1)) << 3 | (v == 0) << 2 | int(vf) << 1 | c
+
+    def ammx(self, u, a, b):
+        ext, opw, sub = u['target'] >> 16, u['target'] & 0xFFFF, u['cond']
+        full = lambda r, lo: self.w[r] if r > 7 else (self.w[r] & ~M32) | lo
+        rv, rb, rd = (opw >> 4 & 16) | opw & 15, (opw >> 3 & 16) | ext >> 12, (opw >> 2 & 16) | ext >> 8 & 15
+        if sub == LDH:
+            self.q = a << 32
+            return a
+        A, B = self.q | a if sub == EXM else full(rv, a), full(rb, b)
+        if sub in (EX1, EXM):
+            op, n, r = ext & 63, 16 if ext & 1 else 8, 0
+            if op in (0x10, 0x11, 0x12, 0x13):              # PADDB, PADDW, PSUBB, PSUBW
+                for i in range(0, 64, n):
+                    f = lambda v: v >> i & (1 << n) - 1
+                    r |= (f(B) + (-f(A) if op & 2 else f(A)) & (1 << n) - 1) << i
+            else:                                           # LOAD, PAND, POR, PEOR
+                r = {1: A, 8: A & B, 9: A | B, 10: A ^ B}[op]
+        elif sub == BS1:
+            sg = lambda v, i: (v >> i & 0xFFFF) - (v >> i & 0x8000) * 2
+            self.p = sum((sg(A, i) * sg(B, i) & 0xFFFF) << i for i in range(0, 64, 16))
+            return 0
+        elif sub == BS2:
+            r = self.p                                      # PMULL
+        elif sub == STR:
+            r, rd = B, rv
+        else:                                               # STH, STL
+            return B >> 32 if sub == STH else B & M32
+        self.w[rd] = r
+        return r & M32
 
     def address(self, u):
         i = 0
@@ -125,6 +207,8 @@ class Cpu:
             a = sx(a, 16)
         b = operand(u['b_src'], u['b_reg'], sx(u['imm_b'], 17), u['b_upd'])
         res, fl = self.alu(u, a, b, ea)
+        u['x_we'] = u['d_v'] and res is not None            # a division that overflows
+        res = b if res is None else res
         taken = u['br'] != BR_NONE
         if u['br'] == BR_COND:
             c = self.cond(u['cond'])
@@ -133,14 +217,14 @@ class Cpu:
         self.ccr = self.ccr & ~u['ccr_we'] | fl & u['ccr_we']
         if u['upd_v']:
             self.r[u['upd_reg']] = upd
-        if u['d_v']:
+        if u['x_we']:
             self.r[u['d_reg']] = res
         st = u['mem'] >> 1
         if st:
             assert ea + n <= TOP
             for i in range(n):
                 self.mem[ea + i] = res >> (8 * (n - 1 - i)) & 0xFF
-        u.update(x_we=u['d_v'], x_reg=u['d_reg'], x_val=res, x_uwe=u['upd_v'], x_ureg=u['upd_reg'], x_uval=upd, x_ccr=self.ccr,
+        u.update(x_reg=u['d_reg'], x_val=res, x_uwe=u['upd_v'], x_ureg=u['upd_reg'], x_uval=upd, x_ccr=self.ccr,
                  x_st=st, x_sa=ea if st else 0, x_ss=u['msz'] if st else 0, x_sd=res & ((1 << 8 * n) - 1) if st else 0)
         return taken, tgt
 
@@ -156,8 +240,36 @@ def uop(**k):
     return u
 
 
+def unit(name, **k):
+    """a uop of a unit, as ap68080_issue.sv makes it"""
+    un = U_SH if name in SHIFTS + ['ABCD', 'PACK'] else U_MD if name in ('MUL', 'DIV', 'MDRES') else U_AM if name == 'AM' else U_CT
+    n = {'ROXL': 3, 'ROXR': 3, 'MUL': 4, 'MDRES': 4, 'DIV': 7, 'AM': 4}.get(name, 2)
+    u = uop(op=name, un=un, n=n, late=name not in ('DIV', 'SPR'), **k)
+    if name == 'AM':
+        ext, opw, sub = u['target'] >> 16, u['target'] & 0xFFFF, u['cond']
+        rv, rb, rd = (opw >> 4 & 16) | opw & 15, (opw >> 3 & 16) | ext >> 12, (opw >> 2 & 16) | ext >> 8 & 15
+        u.update(wa=32 | {BS2: rd}.get(sub, rv) if sub in (EX1, BS1, BS2) else 0, wb=32 | rb if sub != LDH else 0,
+                 wd=32 | (rv if sub == STR else rd) if sub in (EX1, EXM, BS2, STR) else 0)
+        if sub in (EX1, BS1):
+            u.update(a_src=REG, a_reg=rv & 7)
+        if sub in (EX1, EXM, BS1, BS2, STR, STH, STL):
+            u.update(b_src=REG, b_reg=rb & 7)
+        if sub in (EX1, EXM, BS2, STR):
+            d = rv if sub == STR else rd
+            u.update(d_v=d < 8, d_reg=d & 7)
+        if sub in (STH, STL):
+            u.update(un=0, n=0, late=0, wst=1, mem=2)
+    return u
+
+
+def words(d, a, b, op=0):
+    """the two words of an AMMX instruction: registers a, b, d (0 to 31)"""
+    return ((b & 15) << 12 | (d & 15) << 8 | op) << 16 | 0xFE00 | (a & 16) << 4 | (b & 16) << 3 | (d & 16) << 2 | a & 15
+
+
 CCR = dict(MOV=15, ADD=31, ADDX=31, SUB=31, SUBX=31, CMP=15, AND=15, OR=15, EOR=15, NOT=15, NEG=31, NEGX=31, CLR=15, EXT=15,
-           EXTB=15, SWAP=15, BTST=4, BCHG=4, BCLR=4, BSET=4, SCC=0)
+           EXTB=15, SWAP=15, BTST=4, BCHG=4, BCLR=4, BSET=4, SCC=0, ABCD=31, ROL=15, ROR=15, ASL=31, ASR=31, LSL=31, LSR=31, ROXL=31,
+           ROXR=31)
 
 
 def reads(u):
@@ -193,7 +305,7 @@ class Gen:
         self.c, self.pc = Cpu(), 0x1000
         self.dregs = self.rnd.sample(range(8), 5)
         self.pool = [self.rnd.randrange(0x4000) & ~63 for _ in range(3)]
-        self.bias = self.rnd.random()
+        self.mix = self.rnd.choice((0, 0.2, 0.5, 0.8)) if pipes == 1 else 0     # share of the units
 
     # ------------------------------------------------------------ one micro-operation
     def target(self):
@@ -233,6 +345,52 @@ class Gen:
             u.update(idx_v=1, idx=i, idx_l=l, scale=s)
             v += (self.c.r[i] if l else sx(self.c.r[i], 16)) << s
         u['disp'] = (t - v) & M32
+
+    def units(self, wrong):
+        """an instruction of a unit: one to three uops"""
+        r, D, S = self.rnd, self.rnd.choice(self.dregs), self.rnd.choice(self.dregs)
+        k, x = dict(pc=self.pc, opw=0x4C00), r.random()
+        W = lambda: r.choice([r.randrange(8, 32)] * 2 + self.dregs)
+        def mem(u):
+            t = self.target()
+            u.update(ag=1, disp=t)
+            return u
+        if x < 0.3:
+            o, s = r.choice(SHIFTS), r.choice((REG, IMM))
+            return [unit(o, sz=r.randrange(3), ccr_we=CCR[o], a_src=s, a_reg=S, imm=r.randrange(1, 9), b_src=REG, b_reg=D, d_v=1, d_reg=D, **k)]
+        if x < 0.34:
+            return [unit('ABCD', sz=0, ccr_we=31, a_src=REG, a_reg=S, b_src=REG, b_reg=D, d_v=1, d_reg=D, **k)]
+        if x < 0.38:
+            return [unit('PACK', sz=0, a_src=IMM, imm=r.getrandbits(16), b_src=REG, b_reg=S, d_v=1, d_reg=T0, **k),
+                    uop(op='MOV', sz=0, a_src=REG, a_reg=T0, b_src=REG, b_reg=D, d_v=1, d_reg=D, **k)]
+        if x < 0.54:
+            sz = r.randrange(1, 3)
+            u = unit('MUL', sz=sz, msz=sz, cond=r.randrange(2), ccr_we=15, a_src=REG, a_reg=S, b_src=REG, b_reg=D, d_v=1, d_reg=D, **k)
+            if r.random() < 0.3:
+                u.update(a_src=MEM, mem=1)
+                self.ea(u, 1 << sz, wrong)
+            return [u]
+        if x < 0.62:
+            return [unit('MUL', cond=2 + r.randrange(2), ccr_we=15, a_src=REG, a_reg=S, b_src=REG, b_reg=D, **k),
+                    unit('MDRES', cond=0, d_v=1, d_reg=S, **k), unit('MDRES', cond=1, d_v=1, d_reg=D, **k)]
+        if x < 0.65:
+            return [unit('DIV', sz=1, ccr_we=15, a_src=IMM, imm=r.randrange(1, 1 << r.randrange(1, 17)), b_src=REG, b_reg=D, d_v=1, d_reg=D, **k)]
+        if x < 0.68:
+            return [unit('SPR', sz=1, imm=0x21, b_src=REG, b_reg=D, d_v=1, d_reg=D, **k)]
+        if x < 0.8:
+            return [unit('AM', cond=EX1, target=words(W(), W(), W(), r.choice((1, 8, 9, 10, 16, 17, 18, 19))), **k)]
+        if x < 0.86:
+            w = words(W(), W(), W(), 0x1B)
+            return [unit('AM', cond=BS1, target=w, **k), unit('AM', cond=BS2, target=w, **k)]
+        if x < 0.9:
+            return [unit('AM', cond=STR, target=words(0, r.choice(self.dregs + [W()]), W(), 4), **k)]
+        w = words(W(), 0, W(), r.choice((1, 8, 16, 19)))
+        a, b = (LDH, EXM) if x < 0.95 else (STH, STL)
+        us = [mem(unit('AM', cond=a, target=w, **k)), mem(unit('AM', cond=b, target=w, **k))]
+        if a == LDH:
+            for u in us:
+                u.update(a_src=MEM, mem=1)
+        return us
 
     def one(self, wrong=False):
         r, D, A = self.rnd, self.rnd.choice(self.dregs), self.rnd.randrange(8, 16)
@@ -321,6 +479,7 @@ class Gen:
     def emit(self, us, kind=0, committed=None, redirect=0, target=0, dt=0):
         self.out.append('G %x %x %x %x %x %x' % (kind, len(us), len(us) if committed is None else committed, redirect, target, dt))
         for u in us:
+            u['frd'] = 3 if u['op'] in (OP['ADDX'], OP['SUBX'], OP['NEGX'], OP['ABCD'], OP['SPR']) else int(reads_flags(u) or u['op'] == OP['DIV'])
             self.out.append(' '.join('%x' % (int(u[f]) & M32) for f in FIELDS + EXPECT))
 
     def run(self, u):
@@ -357,7 +516,8 @@ class Gen:
         self.emit(us, committed=n, redirect=red is not None, target=red or 0, dt=dt)
         if red is not None:
             for _ in range(self.rnd.randrange(12)):
-                self.emit([self.one(wrong=True)], kind=1)
+                for u in self.units(True) if self.rnd.random() < self.mix else [self.one(wrong=True)]:
+                    self.emit([u], kind=1)
 
     def pick(self):
         while True:
@@ -371,7 +531,18 @@ class Gen:
             self.group([uop(op='MOV', ccr_we=31 if i == 31 else 0, a_src=IMM, imm=v, d_v=1, d_reg=i, pc=self.pc)])
         # flags: X is defined by a first ADD
         self.group([uop(op='ADD', ccr_we=31, a_src=IMM, imm=1, b_src=REG, b_reg=self.dregs[0], d_v=1, d_reg=self.dregs[0], pc=self.pc)])
+        for i in range(32 if self.mix else 0):
+            self.wide(i, self.rnd.getrandbits(64))
         while n > 0:
+            if self.rnd.random() < self.mix:
+                us = self.units(False)
+                if all(self.ok(u) for u in us):
+                    for u in us[:-1]:
+                        u['ilen'] = 0
+                    for u in us:
+                        self.group([u])
+                    n -= len(us)
+                continue
             us = [self.pick()]
             if self.pipes > 1 and self.rnd.random() < 0.7:
                 # the second as decoded behind the first, with registers as they are now (it depends on none that change)
@@ -384,7 +555,70 @@ class Gen:
             self.group(us)
             n -= len(us)
 
+    def wide(self, i, v):
+        for sub, x in ((LDH, v >> 32), (EXM, v & M32)):
+            self.group([dict(unit('AM', cond=sub, target=words(i, 0, 0, 1), pc=self.pc, opw=0x4C00), a_src=IMM, imm=x)])
+
     # ------------------------------------------------------------ directed cases
+    def late(self):
+        """every kind of late result, then every kind of reader or writer behind it, 0 to 9 clocks later"""
+        D0, D1, D2, A0, A1, r = 0, 1, 2, 8, 9, self.rnd
+        P = lambda f=uop, **k: self.group([f(pc=self.pc, opw=0x4C00, **k)])
+        am = lambda sub, w, **k: P(unit, name='AM', cond=sub, target=w, **k)
+        makers = dict(
+            shift=lambda: P(unit, name='LSL', ccr_we=31, a_src=IMM, imm=3, b_src=REG, b_reg=D0, d_v=1, d_reg=D0),
+            rol=lambda: P(unit, name='ROL', ccr_we=15, a_src=IMM, imm=3, b_src=REG, b_reg=D0, d_v=1, d_reg=D0),
+            rox=lambda: P(unit, name='ROXL', ccr_we=31, a_src=IMM, imm=3, b_src=REG, b_reg=D0, d_v=1, d_reg=D0),
+            mul=lambda: P(unit, name='MUL', cond=1, ccr_we=15, a_src=REG, a_reg=D1, b_src=REG, b_reg=D0, d_v=1, d_reg=D0),
+            am_d=lambda: am(EX1, words(D0, 9, 10, 17)),
+            am_e=lambda: am(EX1, words(20, 9, 10, 17)),
+            pmul=lambda: (am(BS1, words(20, 9, 10, 0x1B)), am(BS2, words(20, 9, 10, 0x1B))),
+            st_r=lambda: am(STR, words(0, 20, 10, 4)))
+        users = dict(
+            a=lambda: P(op='ADD', ccr_we=31, a_src=REG, a_reg=D0, b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
+            aw=lambda: P(op='MOV', a_src=REG, a_reg=D0, a_sxw=1, d_v=1, d_reg=A1),
+            b=lambda: P(op='ADD', ccr_we=31, a_src=IMM, imm=1, b_src=REG, b_reg=D0, d_v=1, d_reg=D0),
+            over=lambda: P(op='MOV', a_src=IMM, imm=7, d_v=1, d_reg=D0),
+            base=lambda: P(op='EA', d_v=1, d_reg=A1, ag=1, base_v=1, base=D0, disp=4),
+            idx=lambda: P(op='EA', d_v=1, d_reg=A1, ag=1, base_v=1, base=A0, idx_v=1, idx=D0, scale=2),
+            store=lambda: P(op='MOV', a_src=REG, a_reg=D0, mem=2, disp=0x2000),
+            upd=lambda: P(op='MOV', a_src=MEM, mem=1, base_v=1, base=A0, pinc=1, upd_v=1, upd_reg=A0, upd_amt=4, d_v=1, d_reg=D2),
+            scc=lambda: P(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
+            addx=lambda: P(op='ADDX', ccr_we=31, a_src=REG, a_reg=D1, b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
+            rox=lambda: P(unit, name='ROXR', ccr_we=31, a_src=IMM, imm=2, b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
+            sh0=lambda: P(unit, name='LSR', ccr_we=31, a_src=ZERO, b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
+            spr=lambda: P(unit, name='SPR', sz=1, imm=0x21, b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
+            btst=lambda: P(op='BTST', ccr_we=4, a_src=IMM, imm=5, b_src=REG, b_reg=D2),
+            cmp=lambda: P(op='CMP', ccr_we=15, a_src=IMM, imm=5, b_src=REG, b_reg=D2),
+            div=lambda: P(unit, name='DIV', sz=1, ccr_we=15, a_src=IMM, imm=77, b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
+            am_a=lambda: am(EX1, words(21, 20, 10, 16)),
+            am_b=lambda: am(EX1, words(21, 10, 20, 16)),
+            am_d=lambda: am(EX1, words(D0, D0, 11, 16)),
+            am_w=lambda: am(EX1, words(20, 11, 12, 16)),
+            sth=lambda: am(STH, words(0, 0, 20), disp=0x2010),
+            stl=lambda: am(STL, words(0, 0, 20), disp=0x2014),
+            sth_d=lambda: am(STH, words(0, 0, D0), disp=0x2018),
+            stl_d=lambda: am(STL, words(0, 0, D0), disp=0x201C))
+        P(op='MOV', a_src=IMM, imm=0x2100, d_v=1, d_reg=A0)
+        for a in range(0x2000, 0x2400, 64):
+            P(op='MOV', a_src=MEM, mem=1, disp=a, d_v=1, d_reg=D2)
+        for i in range(32):
+            self.wide(i, r.getrandbits(64))
+        for m in makers.values():
+            for u in users.values():
+                for d in range(10):
+                    P(op='MOV', a_src=IMM, imm=r.getrandbits(32), d_v=1, d_reg=D0)
+                    P(op='ADD', ccr_we=31, a_src=IMM, imm=r.getrandbits(32), b_src=REG, b_reg=D1, d_v=1, d_reg=D1)
+                    self.wide(20, r.getrandbits(64))
+                    P(op='MOV', a_src=IMM, imm=0x2100, d_v=1, d_reg=A0)
+                    for _ in range(7):
+                        P(op='BCC')
+                    m()
+                    for _ in range(d):
+                        P(op='BCC')
+                    u()
+                    P(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2)
+
     def directed(self):
         g, D0, D1, D2, A0, A1, A7 = self.group, 0, 1, 2, 8, 9, 15
         P = lambda **k: uop(pc=self.pc, **k)
@@ -475,6 +709,8 @@ def main():
     g = Gen(seed, pipes, [])
     if seed == 0:
         g.directed()
+        if pipes == 1:
+            g.late()
     else:
         g.random_program(1500)
     longs = {a & ~3 for a in g.c.mem}
@@ -483,4 +719,5 @@ def main():
         f.write('\n'.join(g.out) + '\n')
 
 
-main()
+if __name__ == "__main__":
+    main()

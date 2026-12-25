@@ -33,6 +33,7 @@ module ap68080_slow
 	logic  [5:0] ra, rx, nx, nx_q;
 	logic  [4:0] ci;                              // the operand's bit that becomes C, unless the count goes beyond the size
 	logic [63:0] rxv;
+	logic        x_q;                             // X in T+1: ROXL and ROXR need it in T+2, when a uop behind may own the flags
 	wire logic   x_in = ccr[4];
 	wire logic   msb  = by ? b[7] : wd ? b[15] : b[31];
 	// ROXR: count modulo size + 1; ROXL: right by the rest of the way round.  Tables: one LUT per bit and size
@@ -67,6 +68,7 @@ module ap68080_slow
 		end
 		else if (rox) begin ra <= rx; ci <= rx[4:0] - 5'd1; end
 		nx_q <= nx;
+		x_q  <= x_in;
 		rxv  <= by ? {46'd0, x_in, b[7:0], x_in, b[7:0]} : wd ? {30'd0, x_in, b[15:0], x_in, b[15:0]} :
 		        {b[30:0], x_in, b};
 	end
@@ -104,11 +106,11 @@ module ap68080_slow
 		size = by ? 6'd8 : wd ? 6'd16 : 6'd32;
 		bm   = b & {{16{!by && !wd}}, {8{!by}}, 8'hFF};
 		n    = a[5:0];
-		if (rox)                   c = nx_q == 6'd0 ? x_in : b[ci];
+		if (rox)                   c = nx_q == 6'd0 ? x_q : b[ci];
 		else if (n == 6'd0)        c = 1'b0;
 		else if (!rot && n > size) c = asr && msb;
 		else                       c = b[ci];
-		x  = n != 6'd0 && !rot ? c : x_in;
+		x  = rox || (n != 6'd0 && !rot) ? c : x_in;
 		y  = bm ^ {bm[30:0], 1'b0};
 		vl = 1'b0;
 		for (int i = 0; i < 32; i++)

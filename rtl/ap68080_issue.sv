@@ -18,6 +18,7 @@ module ap68080_issue
 	import ap68040_pkg::*, ap68040_upkg::*;
 	import ap68080_pkg::drec_t, ap68080_pkg::unit_t, ap68080_pkg::N_WAIT;
 	import ap68080_pkg::U_NONE, ap68080_pkg::U_SH, ap68080_pkg::U_MD, ap68080_pkg::U_FP, ap68080_pkg::U_AM, ap68080_pkg::U_CT;
+	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX, ap68080_pkg::N_AM, ap68080_pkg::N_MUL;
 	import ap68080_pkg::U_BF, ap68080_pkg::U_CM, ap68080_pkg::RT_NONE, ap68080_pkg::RT_HEAD, ap68080_pkg::RT_TAIL, ap68080_pkg::RT_CAS2;
 	import ap68080_pkg::RT_FMV, ap68080_pkg::RT_FLONG, ap68080_pkg::RT_FBUSY;
 (
@@ -386,12 +387,12 @@ module ap68080_issue
 		mn.miss = 1'b0;
 		case (mn.op)
 			OP_ASL, OP_ASR, OP_LSL, OP_LSR, OP_ROL, OP_ROR, OP_ABCD, OP_SBCD, OP_NBCD, OP_PACK, OP_UNPK:
-				begin mn.un = U_SH; mn.n = 3'd2; end
-			OP_ROXL, OP_ROXR: begin mn.un = U_SH; mn.n = 3'd3; end
-			OP_MUL: begin mn.un = U_MD; mn.n = 3'd6; mn.miss = mn.cnd[2]; end
+				begin mn.un = U_SH; mn.n = N_SH; end
+			OP_ROXL, OP_ROXR: begin mn.un = U_SH; mn.n = N_ROX; end
+			OP_MUL: begin mn.un = U_MD; mn.n = N_MUL; mn.miss = mn.cnd[2]; end
 			OP_DIV: begin mn.un = U_MD; mn.n = N_WAIT; end
 			OP_FPU: begin mn.un = U_FP; mn.n = N_WAIT; end
-			OP_AM:  begin mn.un = U_AM; mn.n = 3'd4; end
+			OP_AM:  begin mn.un = U_AM; mn.n = N_AM; end
 			OP_SPR, OP_RTEF: begin mn.un = U_CT; mn.n = 3'd2; end
 			OP_SRLOG, OP_RTE, OP_MDRES: begin mn.un = U_CT; mn.n = N_WAIT; end      // (MDRES may leave its register alone)
 			OP_SPW, OP_LATCH, OP_MDHI: mn.un = U_CT;
@@ -603,6 +604,21 @@ module ap68080_issue
 			nu.d_v = 1'b1; nu.d_reg = m.me1 ? R_T0 + 5'd12 : R_T0 + 5'd13;
 		end
 	end
+	// AMMX: the registers of the wide file (ap68080_ammx.sv reads the same ones)
+	ap68080_pkg::wreg_t am_a, am_b, am_d;
+	logic               am_pk;
+	always_comb begin
+		logic [4:0] rv, rd;
+		rv    = {m.opw[8], m.opw[3], m.opw[2:0]};
+		rd    = {m.opw[6], m.ext1[11:8]};
+		am_pk = m.ext1[5:1] == 5'h03 && m.cnd != AM_VPM;
+		am_a  = '{v: m.cnd inside {AM_BS2, AM_MSK, AM_VPM, AM_TR1, AM_TR2} || (m.cnd inside {AM_EX1, AM_BS1} && m.opw[5:3] != 3'd7),
+		          r: m.cnd inside {AM_BS2, AM_MSK} ? rd : m.cnd == AM_VPM ? {m.opw[8], m.ext1[3:0]} : m.cnd == AM_TR2 ? {rv[4:2], 2'b10} : rv};
+		am_b  = '{v: !(m.cnd inside {AM_LDH, AM_MRH, AM_MRL, AM_SEC}),
+		          r: m.cnd inside {AM_TR1, AM_TR2} ? {rv[4:2], m.cnd == AM_TR2, 1'b1} : am_pk && m.cnd != AM_STH ? rd : {m.opw[7], m.ext1[15:12]}};
+		am_d  = '{v: m.cnd inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_VPM, AM_TR2, AM_SEC},
+		          r: m.cnd == AM_STR ? rv : {rd[4:1], rd[0] || m.cnd == AM_SEC}};
+	end
 	wire logic odd = m.br_v && m.tg[0] && m.uw.br != BR_NONE;     // a direct branch to an odd address, taken or not
 	always_comb begin
 		u = '0;
@@ -610,12 +626,22 @@ module ap68080_issue
 		// MOVEM's uops and pointers have no unit; a store holds RR until the unit is done: RR must not compare a load with a
 		// store that is still in EX
 		if (!m.mv && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE) ? N_WAIT : m.n; end
+		if (!m.mv && !m.ptr) begin
+			// the second and third uop of a 64-bit multiply: the multiplier's pipeline again
+			if (m.op == OP_MDRES && !m.opw[6]) begin u.un = U_MD; u.n = N_MUL; end
+			if (m.un == U_AM) begin u.wa = am_a; u.wb = am_b; u.wd = am_d; end
+			if (m.un == U_AM && m.cnd inside {AM_STH, AM_STL} && !am_pk) begin u.wst = 1'b1; u.un = U_NONE; u.n = 3'd0; end
+			u.late = u.un inside {U_SH, U_AM, U_MD} && m.op != OP_DIV && !nu.mem[1] && !(nu.d_v && nu.d_reg[3]);
+			// (a shift takes X from the unit itself)
+			u.frd[1] = m.op inside {OP_ADDX, OP_SUBX, OP_NEGX, OP_ABCD, OP_SBCD, OP_NBCD, OP_CCRLOG, OP_SRLOG, OP_SPR};
+			u.frd[0] = u.frd[1] || (nu.br == BR_COND && nu.cond != 4'd1) || m.op inside {OP_SCC, OP_TRAPCC, OP_CHK, OP_CHK2A, OP_CHK2B, OP_CAS2C, OP_DIV};
+		end
 		u.rt = m.mv || m.ptr ? RT_NONE : m.op == OP_MOV && m.cnd == 4'd14 ? RT_HEAD : m.op == OP_MOV && m.cnd == 4'd13 ? RT_TAIL :
 		       m.op == OP_CAS2W && !m.cnd[0] ? RT_CAS2 : m.uw.dyn == 3'd1 ? RT_FMV :
 		       m.uw.dyn != 3'd2 && m.uw.dyn != 3'd3 || m.uw.dynk == 5'd0 ? RT_NONE : m.uw.dynk < 5'd13 ? RT_FLONG : RT_FBUSY;
 		if (m.exc != 8'd0 || odd || (m.miss && !m.ptr)) begin
 			u.u.exc = m.exc != 8'd0 ? m.exc : odd ? 8'd3 : ap68080_pkg::EXC_MISS;
-			u.un = U_NONE; u.n = 3'd0;
+			u.un = U_NONE; u.n = 3'd0; u.late = 1'b0; u.wst = 1'b0; u.wa = '0; u.wb = '0; u.wd = '0;
 			u.u.mem = M_NONE; u.u.upd_v = 1'b0; u.u.d_v = 1'b0; u.u.br = BR_NONE; u.u.ccr_we = 5'd0;
 		end
 		u.bs = '{v: m.br_v && m.uw.br != BR_NONE, kind: m.kind, pred: m.pred, known: m.known, way: m.way, wrong: m.wrong,

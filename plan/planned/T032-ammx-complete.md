@@ -37,6 +37,13 @@ On the VM: `syn/ooc.sh core_ammx ap68080 <period>`: WNS not below the last recor
 
 PADDUSW/PSUBUSW: unsigned (decision D5); the signed variant is blocked task T048.
 
+## Notes from other tasks
+
+From T028:
+- AMMX uops are pipelined, one a clock. A new one needs: its registers in `am_a`, `am_b`, `am_d` in `ap68080_issue.sv` (the same numbers as `ra_n`, `rb_n`, `d2` in `ap68080_ammx.sv`), and a fixed length: result in T+3. A two-clock multiply as one uop would need `n` = 5 and an entry in `lc`.
+- Plain stores of a register (STH, STL) are ordinary stores that read the AMMX file in DC2 (`wst`). PACKUSWB and PACK3216 to memory and the masked stores hold EX as before.
+- Found with random programs: `$FE09,$1104` (STORE to a register with bits in the d field, STOREI) traps in the core with vector 11, the model does it. `t_ammx`, `t_ammxi` stop at the first masked store (not on the commit port), `t_ammx2` fails test 422: all three as before T028.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

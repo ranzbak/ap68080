@@ -34,12 +34,19 @@ module lock_tap;
 		if (!$value$plusargs("corrupt_at=%d", corrupt_at)) corrupt_at = 100;
 		lock_init(prog, corrupt, corrupt_at, 32'(SR_MASK), 1'(`X080), 1'(`FINT_HW));
 	end
+	// The commit port may be behind the core (rtl/ap68080_cmtq.sv): a bus event waits until what committed before it is reported
+	typedef struct packed { int unsigned n; int a, d; bit rd, err; } bev_t;
+	bev_t bq [$];
 	always_ff @(posedge tb_ap68080.clk) begin
 		up <= tb_ap68080.rst_n;
 		if (tb_ap68080.rst_n && !up) lock_reset();
 		if (tb_ap68080.rst_n) begin
 			if (tb_ap68080.ev && (tb_ap68080.ev_err || (tb_ap68080.ev_rd && !tb_ap68080.ev_code)))
-				lock_bus(tb_ap68080.ev_addr, tb_ap68080.ev_data, tb_ap68080.ev_rd, tb_ap68080.ev_err);
+				bq.push_back('{n: tb_ap68080.dut.backend.cmtq.np, a: tb_ap68080.ev_addr, d: tb_ap68080.ev_data, rd: tb_ap68080.ev_rd, err: tb_ap68080.ev_err});
+			while (bq.size() != 0 && int'(bq[0].n - tb_ap68080.dut.backend.cmtq.ne) <= 0) begin
+				lock_bus(bq[0].a, bq[0].d, bq[0].rd, bq[0].err);
+				void'(bq.pop_front());
+			end
 			for (int i = 0; i < 2; i++)
 				if (tb_ap68080.dut.cmt[i].valid && ok) begin
 					ok = lock_commit(tb_ap68080.dut.cmt[i].pc, 32'(tb_ap68080.dut.cmt[i].opw), 32'(tb_ap68080.dut.cmt[i].sr),

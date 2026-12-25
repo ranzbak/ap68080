@@ -46,6 +46,15 @@ Timing: add a register at the hand-over between the pipeline and the FPU (one mo
 
 ## Notes from other tasks
 
+From T028:
+- The FPU still holds EX: `t_overlap` loop 8, FADD and three ADD.L with DBRA, takes 13 clocks a round (4 without the wait); correct that number there with the overlap. The model: Whetstone 1.48 now, 2.02 with
+  the FPU as planned.
+- What overlap needs from T028's tracking (`ARCHITECTURE.md` section 3, "Late results"). FMOVE to Dn: `late` with a fixed `n`; nothing new but the case in `u.late`. FP registers: a busy bit per FP0-FP7 (and one for FPSR, FPCR, FPIAR)
+  like `bx` in `ap68080_agen.sv`, set when the uop leaves RR and cleared a fixed number of clocks before the result can be forwarded; the FP register numbers in `uop_t` as `wa`, `wb`, `wd` are for AMMX (`U_AM` only: they can be shared).
+  Operations without a fixed length (FDIV, FSQRT) clear their bit from `fp_done`, and must not take the result bus.
+- Exceptions: a late uop may never trap. An FPU operation that can (an enabled exception, unimplemented) either stays in EX as now, or its exception waits for the next FPU instruction as on a 68040 (`ISA.md` section 3); FPIAR must go with the operation.
+- The commit port waits for late values in `ap68080_cmtq.sv`: `fpw_*` gets a tag there as `wl`/`lw` have one.
+
 From T017:
 - An exception of a unit goes to write back through `uexc_t` (`ux`: vector, address or format, "PC of the next instruction", "keep the register update"); the FPU's part of it is `fp_x` in `ap68080_units.sv`. Not tried with any FPU exception yet.
 - Set `HAVE_FSAVE` to 1 in `tb/asm/t_exceptions.s`; the interrupt before an FPU instruction is in `t_irq_fuzz` only for integer code.

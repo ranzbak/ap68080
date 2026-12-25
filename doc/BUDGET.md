@@ -169,9 +169,12 @@ of the plan: the clock first, the second pipe after.
 |---|---:|---:|---:|---:|---:|
 | Planned pipeline (14 stages, 64 KB) | 1.85 | 2.63 | 2.41 | 2.16 | 2.02 |
 | As built in T012: every unit holds the pipeline | 1.79 | 1.64 | 1.81 | 1.69 | 1.45 |
-| Units overlapped (T028), FPU as planned | 1.80 | 3.13 | 2.03 | 1.94 | 2.00 |
+| Units overlapped (T028), FPU as planned: the plan | 1.80 | 3.13 | 2.03 | 1.94 | 2.00 |
+| T028 with the clocks measured by `t_overlap`, FPU as planned | 1.84 | 3.07 | 2.45 | 2.03 | 2.02 |
+| T028 as it is: the FPU still holds the pipeline | 1.84 | 3.07 | 2.42 | 1.94 | 1.48 |
 
 The two clocks more per wrong prediction and the later decoder redirect cost at most 1 %. The waiting for units is the loss.
+The T028 rows also know the AMMX registers a uop waits for (without that mpega would be 3.24).
 Not in the model: replays other than cache misses, microcode jumps, MOVEM.
 
 mpega gains more than Dhrystone because of the caches (64-byte lines), not the pipeline. The model is within

@@ -88,6 +88,11 @@ the window. `inv_v`, `inv_all`, `inv_addr` ask for an invalidation (CINV, CPUSH)
 The reference model compares against exactly these (`VERIFICATION.md` section 3). The port is under
 `` `ifndef SYNTHESIS `` so that it costs nothing in an image.
 
+The commits come in program order, also of uops whose result is late (`ARCHITECTURE.md` section 3): `ap68080_cmtq.sv` (simulation only) keeps
+the groups between WB and the port until the register and the flags they show have come, with everything behind them. So the port may be up to
+some clocks behind WB. A bench that joins it with something else, bus accesses or a redirect, must count: `np` groups have gone in, `ne` have come out
+(`tb/lock_tap.sv`). `u_late` and the counters of `ap68080.sv` are not behind.
+
 What the lock step (T013, `tb/lock_tap.sv`) needs from the port, and what is still missing; the task that adds a field also
 connects it in the tap:
 
@@ -106,6 +111,11 @@ connects it in the tap:
 
 ## 4. Units with a start/done hand-over
 
+**Late results** (T028; `late` in `uop_t`). `go` as below, then the uop leaves EX. `n` clocks after EX the unit has the result in `u_res`; in that clock `lw`
+(`late_t`) says which register it is for, which flags it brings and the tag of its uop, and the backend writes it. `ln_v`, `ln_d`: the same register one clock ahead. `u_late`: a
+result comes in a later clock than this one. A unit that does this must keep to `n` always, take uops in any distance that RR allows, and never trap.
+`frd` of a uop says which flags it reads (X; N Z V C), `wa`, `wb`, `wd` which AMMX registers it reads and writes, `wst` that it stores one.
+
 What a unit asks of write back comes as `ux` (`uexc_t`), a register beside `u_res`: an exception (`X_EXC`: vector, frame format if
 the vector does not say it, `next`: the stacked PC is the next instruction, `keep`: the uop's address register update stands),
 or what STOP, RESET and the RTE of a throwaway frame need once they have committed. `nost` holds also without an exception: the
@@ -121,11 +131,12 @@ the unit's state and does not wait.
 
 | Unit | Start | Done | Clocks |
 |---|---|---|---|
-| `ap68040_muldiv` | `start`, operands | `done`, result | multiply 4 with `MPIPE` = 1 (a register inside the multiplier); divide up to 38 |
+| `ap68040_muldiv` (divide) | `start`, operands | `done`, result | up to 38 |
+| multiplier (in `ap68080_units.sv`) | registered operands (T+1), 33 bits with sign | product register in T+3, `u_res` in T+4 | 4, one accepted per clock |
 | `ap68080_slow` (shifts, BCD, PACK/UNPK) | `go` with operation, size and count in the clock before the registered operands | next clock; ROXL, ROXR 1 more | 1 to 2 |
 | `ap68080_bf` (bit fields) | `go` with `cond` in the clock before the registered operands; the last byte of 3 or 5 from the latch (OP_LATCH) | `res`, `fl` after 3 clocks, BFINS 4; `nb` two clocks after BFSET's T, kept until the next BFSET | 2 (BFSET), 4, 5 |
 | compare for CAS, CAS2, CHK2 (in `ap68080_units.sv`) | registered operands (T+1); CAS and CHK2 take the second value from the latch | T+2; `cas2_eq` kept until the next CAS2C | 2 to 3 |
 | FPU (`ap68080_fpu`) through `ap68040_fpif` | `fp_start` (on a clock where the FPU enable is high, if `FPU_DIV` = 2) | `fp_done` | FADD/FSUB/FMUL 5 to 6 for a dependent one, one accepted per clock; FDIV 67, FSQRT 66; others: T026 |
-| `ap68080_ammx` | `ex_v` with the uop, registered operands (T+1) | `res` in T+3 | 3, one accepted per clock |
+| `ap68080_ammx` | `sub_n`, `opw_n`, `ext_n` in T; `ex_v` with the uop, registered operands (T+1) | `res` in T+3 | 3, one accepted per clock; a reader of its register not right behind it |
 | `ap68080_biu`, instruction line | `fill_req` (level), `fill_addr[31:4]`, `fill_cach` | `fill_v` with `fill_data` per long word: the 16 bytes at `fill_addr` first, then on, round the line; `fill_last` with the 16th, or the 4th without `fill_cach`; `fill_keep`: the line may be kept | by the memory |
 | `ap68080_biu`, data | `dw_v` (store, taken when `dw_rdy`), `dr_v` (level until `dr_done`) | `dr_beat`, `dr_done` | by the memory |

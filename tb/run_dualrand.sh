@@ -5,10 +5,25 @@
 # checksum must agree.
 # Usage: run_dualrand.sh [first seed] [count]   JOBS=<n> (2), DEFS for both
 # builds, SIM2= and SIM1=<simulator>: no build
+# UNITS=1: programs with the units beside the ALU instead, one pipe in lock step with the reference model
 set -e
 cd "$(dirname "$0")"
 S0=${1:-1}; N=${2:-50}
 VASM=${VASM:-/opt/amiga-cc/vbcc/bin/vasmm68k_mot}
+if [ -n "$UNITS" ]; then
+	SIM=${SIM:-$(LOCK=1 ./build_sim.sh)}; mkdir -p build/dualrand; export SIM VASM
+	seq $S0 $((S0 + N - 1)) | xargs -P "${JOBS:-2}" -I{} bash -c '
+		s={}; p=build/dualrand/u$s
+		python3 ../tools/dualrand/gen.py $s $p.s 40 units
+		$VASM -quiet -Fbin -m68040 -no-opt -o $p.bin $p.s && python3 bin2hex.py $p.bin $p.hex
+		cfgs=("+wait=0" "+wait=rand" "+wait=rand +noburst +slowack=6" "+wait=1 +snoop=40")
+		r=$($SIM +prog=$p.hex ${cfgs[$((s % 4))]} +seed=$s +timeout=8000000 2>&1)
+		grep -q "^PASS" <<< "$r" && grep -q "^LOCK PASS" <<< "$r" && echo "seed $s: $(grep "^LOCK PASS" <<< "$r")" || echo "seed $s: FAIL $(grep "^LOCK\|^FAIL" <<< "$r" | tail -1)"' |
+		sort -n -k2 > build/dualrand/units.txt
+	grep FAIL build/dualrand/units.txt && { echo "UNITS FAILURES"; exit 1; }
+	awk '{n += $5} END {printf "ALL IN STEP: %d programs, %d instructions\n", NR, n}' build/dualrand/units.txt
+	exit
+fi
 SIM2=${SIM2:-$(DEFS="$DEFS +define+PIPES=2" ./build_sim.sh)}
 SIM1=${SIM1:-$(DEFS="$DEFS +define+PIPES=1" ./build_sim.sh)}
 mkdir -p build/dualrand

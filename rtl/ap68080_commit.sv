@@ -13,7 +13,7 @@
 // and for the oldest uop with an exception from the front end (`bad`), which does not commit.
 //
 //   S_RUN    the clock of att (X): cause, address, base of the next PC into registers
-//   S_NEXT   X+1: the PC to stack
+//   S_NEXT   X+1: the PC to stack, once the units have written the results of what has committed
 //   S_PICK   X+2: what comes first of the instruction's exception, RESET, trace, interrupt, STOP, nothing (UM table 8-4); SR
 //   S_FRAME  X+3 on: the routine starts (ap68080_issue.sv); T8 vector's address, T9 PC, T10 old SR, T11 address, T12 format word
 //            are written as address register updates
@@ -63,6 +63,8 @@ module ap68080_commit
 	output logic                               st_push,     // the group's store goes into the store buffer
 	output logic                               ccr_load,
 	output logic      [4:0]                    ccr_arch,
+	input  wire logic      [4:0]               l_arch, l_f, // these flags come from a unit now, late
+	input  wire logic                          u_late,      // a late result is still to come
 	// register file: result per slot above the address-register update, so the result wins
 	output logic      [PIPES:0]                rf_we,
 	output logic      [PIPES:0][4:0]           rf_wa,
@@ -132,7 +134,10 @@ module ap68080_commit
 		upd_val <= t_we ? t_val : ex_upd_val;
 		ccr_load <= kill || rst;
 		if (rst) ccr_arch <= '0;
-		else if (v[0] && !drop1) ccr_arch <= ccr;       // also of a uop that redirects: MOVE to SR writes the flags
+		else begin
+			if (v[0] && !drop1) ccr_arch <= ccr;       // also of a uop that redirects: MOVE to SR writes the flags
+			for (int f = 0; f < 5; f++) if (l_arch[f]) ccr_arch[f] <= l_f[f];
+		end
 	end
 	assign commit  = v[0];
 	assign jump    = kill && redir && !att;
@@ -227,7 +232,7 @@ module ap68080_commit
 			          cp_bs.jc == JC_JMPX ? 10'd6 : 10'd2 : mis || (cp_bs.v && cp_bs.pred && taken) ? 10'd0 : {5'd0, cp_ilen, 1'b0};
 		end
 		case (sx)
-			S_NEXT: begin
+			S_NEXT: if (!u_late) begin                              // (a unit still has a result to write: CCR, port 0)
 				x_pc <= x_pc + {22'd0, x_add};
 				sx   <= x_dbl ? S_HALT : S_PICK;
 			end
