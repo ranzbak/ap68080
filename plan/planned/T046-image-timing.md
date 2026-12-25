@@ -109,8 +109,9 @@ not in `again`: in the failed path of the image 3.4 of 8.9 ns lay behind `rej` (
 - The next groups in T036's gate are not this test: `fpu/qs_q` to `f_din`'s enable (9 levels, +0.22 at 7.815), `exec/sel_q` to `ccr` (compare, trap condition, 11 levels, +0.22). Vivado stops improving once the
   slack is positive, so the wanted +0.3 can fail on either of them by chance. For the first: FMOVEM's write enables `f_din` through `hold`; the word could be taken without it if the operand register is free.
 
-**Defect in earlier work:** `useq X080=0` fails on main dbe5b93; it passed behind T036. Not looked into further.
+**Defect in earlier work:** `useq X080=0` fails on main dbe5b93 and passes on ed6ea1d (T036), both run again. The one mismatch the bench prints is a MOVE16 (`F619`): its loads differ from the reference in one bit, probably T023's
+new field `l16`, so probably the bench has to learn it and the core is right (E); the other 131 were not looked at. With `X080=1` the bench does not compare MOVE16. Not changed here.
 
 **Not checked:** timing (gate), two pipes (no units there), hardware.
 
-Behind the merge of T031 (no RTL in it): lint, `t_fpu_opnd` and `t_fpu` in lock step PASS.
+Behind the merge of T031 (no RTL in it, nor in T040's behind it): lint, `t_fpu_opnd` and `t_fpu` in lock step PASS.
