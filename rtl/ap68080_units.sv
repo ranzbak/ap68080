@@ -81,7 +81,7 @@ module ap68080_units
 				U_AM:    c <= N_AM - 3'd1;
 				U_BF:    c <= x.op == OP_BFSET ? 3'd1 : x.cond[2:0] == 3'd7 ? 3'd4 : 3'd3;
 				U_CM:    c <= x.op == OP_CAS2W || x.op == OP_CAS2R ? 3'd1 : 3'd2;
-				U_CT:    c <= x.op == OP_SPR || x.op == OP_RTEF || x.op == OP_MDRES ? 3'd1 : x.op == OP_SRLOG || x.op == OP_RTE ? 3'd5 : 3'd0;
+				U_CT:    c <= x.n == N_ACC ? N_ACC - 3'd1 : x.op == OP_SPR || x.op == OP_RTEF || x.op == OP_MDRES ? 3'd1 : x.op == OP_SRLOG || x.op == OP_RTE ? 3'd5 : 3'd0;
 				default: c <= 3'd0;
 			endcase
 			if (x.late) c <= 3'd0;
@@ -151,7 +151,7 @@ module ap68080_units
 	logic [31:0] sh_res, bcd_res;
 	logic  [4:0] sl_fl;
 	logic        shift;
-	ap68080_slow slow (.clk, .go, .op_n(x.op), .sz_n(x.sz), .cnt_n(a[5:0]), .op(u.op), .a(ua[15:0]), .b(ub), .ccr(ccr_x),
+	ap68080_slow slow (.clk, .go, .op_n(x.op), .sz_n(x.sz), .cnt_n(a[5:0]), .op(u.op), .a(ua), .sel(u.w[27:16]), .pf({u.cond[0], u.w[7]}), .b(ub), .ccr(ccr_x),
 		.shift, .sh_res, .bcd_res, .fl(sl_fl));
 
 	//----------------------------------------------------------------------
@@ -200,6 +200,29 @@ module ap68080_units
 			mu_fl = {1'b0, p3[63], p3 == 64'd0, 2'b00};
 		end
 		else if (!k3.wd) mu_fl[1] = p3[63:32] != {32{k3.sg && p3[31]}};
+	end
+	// 68080, the MACL family: T+4 the scaled product, T+5 the accumulators.  An access by MOVEC (n = N_ACC) comes behind it
+	typedef struct packed { logic v, as, bs, a, b; } mac_t;
+	mac_t        g2, g3, g4;                        // valid; subtract from the first, the second; which ones
+	logic  [1:0] gs2, gs3;                          // the scale
+	logic        acw, acr;
+	logic [39:0] mv;
+	logic [1:0][39:0] acc;                          // bits 47-40 of the manual's 48 can not be read and change nothing
+	assign acr = u.un == U_CT && c == 3'd1 && u.op == OP_SPR && u.imm[7:1]   == 7'h0E;
+	assign acw = u.un == U_CT && c == 3'd1 && u.op == OP_SPW && u.imm_b[7:1] == 7'h0E;
+	always_ff @(posedge clk) begin
+		g2 <= '{v: X080_ON && u1 && u.op == OP_MUL && u.cond[2], as: u.w[27:26] == 2'd3, bs: u.w[27:26] != 2'd0, a: u.w[16], b: u.w[20]};
+		g3 <= g2; g4 <= g3;
+		gs2 <= u.w[19:18]; gs3 <= gs2;
+		mv <= 40'($signed(p3) >>> (gs3 == 2'd1 ? 23 : gs3 == 2'd3 ? 25 : 24));
+		for (int i = 0; i < 2; i++) begin
+			logic fst;
+			fst = g4.a == 1'(i);
+			if (g4.v && (fst || g4.b == 1'(i))) acc[i] <= acc[i] + (mv ^ {40{fst ? g4.as : g4.bs}}) + 40'(fst ? g4.as : g4.bs);
+			if (acr && u.imm[0]   == 1'(i)) acc[i] <= '0;
+			if (acw && u.imm_b[0] == 1'(i)) acc[i] <= {ua, 8'd0};
+		end
+		if (rst) begin acc <= '0; {g2.v, g3.v, g4.v} <= 3'd0; end
 	end
 
 	//----------------------------------------------------------------------
@@ -341,6 +364,7 @@ module ap68080_units
 			8'h11:   spr = vbr;
 			8'h20:   spr = {16'd0, sr, 3'd0, ccr};
 			8'h21:   spr = {27'd0, ccr};
+			8'h1C, 8'h1D: spr = acc[u.imm[0]][39:8];          // it is cleared
 			default: spr = 32'd0;
 		endcase
 		if (u.sz != SZ_L) spr[31:16] = ub[31:16];

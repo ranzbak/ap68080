@@ -6,13 +6,13 @@ module tb_alu;
 	logic  [6:0] op;
 	logic  [1:0] sz;
 	logic  [3:0] cond;
-	logic [31:0] a, b, ea, res, res_m;
+	logic [31:0] a, b, ea, res, res_m, res_r;
 	logic  [4:0] flags_in, flags_out, fl_m;
 	logic        cc_true, trap, cc_m, tr_m;
 	ap68080_alu_pkg::actl_t ac;
 	always_comb ac = ap68080_alu_pkg::alu_ctl(op, sz);
 	ap68080_alu dut (.*);
-	ap68040_alu model (.op, .sz, .cond, .a, .b, .ea, .flags_in, .res(res_m), .flags_out(fl_m), .cc_true(cc_m), .trap(tr_m));
+	ap68040_alu model (.op, .sz, .cond, .a, .b, .ea, .flags_in, .res(res_r), .flags_out(fl_m), .cc_true(cc_m), .trap(tr_m));
 	int n;
 	initial begin
 		if (!$value$plusargs("n=%d", n)) n = 8000000;
@@ -30,6 +30,7 @@ module tb_alu;
 				default: ;
 			endcase
 			#1;
+			res_m = op == OP_DBCC && sz == SZ_L ? b - 32'd1 : res_r;     // DBcc.L: the AP68040 counts it outside its ALU
 			if (res !== res_m || flags_out !== fl_m || cc_true !== cc_m || trap !== tr_m)
 				$fatal(1, "FAIL alu: op %0d sz %0d cond %h a %h b %h flags %b: %h %b %b%b, expected %h %b %b%b", op, sz, cond, a, b, flags_in,
 				       res, flags_out, cc_true, trap, res_m, fl_m, cc_m, tr_m);

@@ -53,6 +53,7 @@ module tb_ammx;
 				sub_n = 4'($urandom); opw_n = 16'($urandom); ext_n = 16'($urandom);
 				if ($urandom % 4 != 0) ext_n[5:0] = 6'($urandom % 64);
 				if ($urandom % 2 == 0) begin opw_n[8:6] = '0; opw_n[5:0] = 6'($urandom % 8); ext_n[15:8] = ext_n[15:8] & 8'h33; end
+				ext_n[7] = 1'b0;                 // (1: the core's own long words, which the model does not have)
 			end
 			else ex_v = 1'b0;
 			st_ra = 5'($urandom);

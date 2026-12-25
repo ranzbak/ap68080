@@ -123,7 +123,7 @@ have:
 	dc.w	$4C01,$2020	; mac
 	move.l	#$00000000,d1
 	move.l	#$00000001,d2
-	dc.w	$4C01,$242C	; mac
+	dc.w	$4C01,$202C	; mac
 	move.l	#$00000000,d1
 	move.l	#$FFFFFFFF,d2
 	dc.w	$4C01,$2C34	; mac
@@ -132,7 +132,7 @@ have:
 	dc.w	$4C01,$2030	; mac
 	move.l	#$00000000,d1
 	move.l	#$7FFFFFFF,d2
-	dc.w	$4C01,$242C	; mac
+	dc.w	$4C01,$202C	; mac
 	move.l	#$00000000,d1
 	move.l	#$5A82799A,d2
 	dc.w	$4C01,$2C24	; mac
@@ -163,7 +163,7 @@ have:
 	dc.w	$4C01,$203D	; mac
 	move.l	#$00000001,d1
 	move.l	#$80000000,d2
-	dc.w	$4C01,$2435	; mac
+	dc.w	$4C01,$2035	; mac
 	move.l	#$00000001,d1
 	move.l	#$7FFFFFFF,d2
 	dc.w	$4C01,$2C21	; mac
@@ -172,7 +172,7 @@ have:
 	dc.w	$4C01,$202D	; mac
 	move.l	#$00000001,d1
 	move.l	#$C0000001,d2
-	dc.w	$4C01,$2435	; mac
+	dc.w	$4C01,$2035	; mac
 	move.l	#$00000001,d1
 	move.l	#$00FF00FF,d2
 	dc.w	$4C01,$2C31	; mac
@@ -203,7 +203,7 @@ have:
 	dc.w	$4C01,$2024	; mac
 	move.l	#$FFFFFFFF,d1
 	move.l	#$5A82799A,d2
-	dc.w	$4C01,$2420	; mac
+	dc.w	$4C01,$2020	; mac
 	move.l	#$FFFFFFFF,d1
 	move.l	#$C0000001,d2
 	dc.w	$4C01,$2C3C	; mac
@@ -243,7 +243,7 @@ have:
 	dc.w	$4C01,$2031	; mac
 	move.l	#$80000000,d1
 	move.l	#$00FF00FF,d2
-	dc.w	$4C01,$2431	; mac
+	dc.w	$4C01,$2031	; mac
 	moveq	#-1,d0
 	dc.w	$4E7A,$081C	; movec acc0,d0
 	move.w	#13,d7
@@ -256,7 +256,7 @@ have:
 	bne	fail
 	move.l	#$7FFFFFFF,d1
 	move.l	#$00000000,d2
-	dc.w	$4C01,$2424	; mac
+	dc.w	$4C01,$2024	; mac
 	move.l	#$7FFFFFFF,d1
 	move.l	#$00000001,d2
 	dc.w	$4C01,$2C20	; mac
@@ -296,7 +296,7 @@ have:
 	dc.w	$4C01,$2025	; mac
 	move.l	#$5A82799A,d1
 	move.l	#$FFFFFFFF,d2
-	dc.w	$4C01,$2431	; mac
+	dc.w	$4C01,$2031	; mac
 	move.l	#$5A82799A,d1
 	move.l	#$80000000,d2
 	dc.w	$4C01,$2C3D	; mac
@@ -327,7 +327,7 @@ have:
 	dc.w	$4C01,$2020	; mac
 	move.l	#$C0000001,d1
 	move.l	#$00000001,d2
-	dc.w	$4C01,$242C	; mac
+	dc.w	$4C01,$202C	; mac
 	move.l	#$C0000001,d1
 	move.l	#$FFFFFFFF,d2
 	dc.w	$4C01,$2C34	; mac
@@ -336,7 +336,7 @@ have:
 	dc.w	$4C01,$2030	; mac
 	move.l	#$C0000001,d1
 	move.l	#$7FFFFFFF,d2
-	dc.w	$4C01,$242C	; mac
+	dc.w	$4C01,$202C	; mac
 	move.l	#$C0000001,d1
 	move.l	#$5A82799A,d2
 	dc.w	$4C01,$2C24	; mac
@@ -367,7 +367,7 @@ have:
 	dc.w	$4C01,$203D	; mac
 	move.l	#$00FF00FF,d1
 	move.l	#$80000000,d2
-	dc.w	$4C01,$2435	; mac
+	dc.w	$4C01,$2035	; mac
 	move.l	#$00FF00FF,d1
 	move.l	#$7FFFFFFF,d2
 	dc.w	$4C01,$2C21	; mac
@@ -376,7 +376,7 @@ have:
 	dc.w	$4C01,$202D	; mac
 	move.l	#$00FF00FF,d1
 	move.l	#$C0000001,d2
-	dc.w	$4C01,$2435	; mac
+	dc.w	$4C01,$2035	; mac
 	move.l	#$00FF00FF,d1
 	move.l	#$00FF00FF,d2
 	dc.w	$4C01,$2C31	; mac
@@ -587,7 +587,7 @@ have:
 	move.w	#46,d7
 	cmp.l	#$3FFFFFFF,d0
 	bne	fail
-privi:	movec	vbr,d0
+privi:	movec	d0,vbr
 privn:	cmp.l	#1,(lfn).l
 	bne	fail
 	clr.l	(lfn).l
@@ -702,14 +702,14 @@ i0n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#i1,(lfpc).l
 	move.l	#i1n,(lfnx).l
-i1:	dc.w	$4C01,$2060
+i1:	dc.w	$4C01,$2420
 i1n:	cmp.l	#1,(lfn).l
 	bne	fail
 	move.w	#53,d7
 	clr.l	(lfn).l
 	move.l	#i2,(lfpc).l
 	move.l	#i2n,(lfnx).l
-i2:	dc.w	$4C01,$2120
+i2:	dc.w	$4C01,$2431
 i2n:	cmp.l	#1,(lfn).l
 	bne	fail
 	move.w	#54,d7

@@ -212,7 +212,8 @@ localparam logic [6:0]
 	OP_RTEF  = 7'd60,  // RTE: frame length of format word A (exception 14)
 	OP_RTE   = 7'd61,  // RTE: SR = A, jump to B (throwaway frame: this RTE)
 	OP_IACKV = 7'd62,  // interrupt vector from the IACK data
-	OP_AM    = 7'd63;  // AMMX (ap68040_ammx.sv), sub-operation in cond
+	OP_AM    = 7'd63,  // AMMX (ap68040_ammx.sv), sub-operation in cond
+	OP_PERM  = 7'd64;  // 68080 PERM, MOVEX, MOVEH: bytes of A and B by the selectors in ext1
 
 localparam logic [3:0]
 	AM_EX1 = 4'd0, AM_EXM = 4'd1, AM_LDH = 4'd2, AM_BS1 = 4'd3, AM_BSM = 4'd4,

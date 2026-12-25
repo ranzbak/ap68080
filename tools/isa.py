@@ -20,6 +20,7 @@ Every entry is one opcode pattern:
   esz    size of an immediate EA (#<data>) if it differs from sz
   fea    fixed EAs: 1 = (Ay)+,(Ax)+ (CMPM), 2 = -(Ay),-(Ax) (ADDX etc.),
          3 = MOVE16 operands
+  x080   not on a 68040: illegal with X080 = 0.  1: the AP68040 has it too
 
 The decoder generator checks this table exhaustively against WinUAE's
 per-opcode table (tools-oracle/op040.txt, built from readcpu.cpp and
@@ -43,7 +44,7 @@ AN    = {'An'}
 
 class I:
     def __init__(self, pat, name, rt, sz='U', ea0=None, ea1=None, nfix=0,
-                 imm=None, priv=False, esz=None, fea=0):
+                 imm=None, priv=False, esz=None, fea=0, x080=0):
         pat = pat.replace(' ', '')
         assert len(pat) == 16, pat
         self.pat, self.name, self.rt, self.sz = pat, name, rt, sz
@@ -51,6 +52,7 @@ class I:
         self.priv, self.esz = priv, esz
         # fixed EAs: 1 (Ay)+,(Ax)+  2 -(Ay),-(Ax)  (registers in 2:0 and 11:9)
         self.fea = fea
+        self.x080 = x080
 
     def match(self, op):
         for i, c in enumerate(self.pat):
@@ -288,24 +290,48 @@ add('1111 0110 0000 1...', 'MOVE16', 'MOVE16', 'U', imm='L', fea=3)
 add('1111 0110 0001 0...', 'MOVE16', 'MOVE16', 'U', imm='L', fea=3)
 add('1111 0110 0001 1...', 'MOVE16', 'MOVE16', 'U', imm='L', fea=3)
 add('1111 0110 0010 0...', 'MOVE16', 'MOVE16', 'U', nfix=1, fea=3)
-# AMMX (Apollo 68080, coprocessor id 7): one entry; D1 checks the extension
-# word and picks the routine (ap68040_decode.sv am_ok, am_k).  With the
-# core's AMMX = 0 the predecoder's rows for it are cleared
-# 68080 integer instructions (their rows are cleared too with AMMX = 0):
+
+# ---------------------------------------------------------------- 68080
+# doc/ISA.md 3.1; what these rows leave open rtl/ap68080_x080.sv decides.  The BANK prefix has no row
+def add80(*a, x080=2, **k):
+    add(*a, x080=x080, **k)
+
+
 # ADDIW.L, CMPIW.L #<16 bits>,<ea>, EXTUB.L and EXTUW.L Dn
-add('0000 0110 11.. ....', 'ADD', 'IMM_OP',  'L', ea0=DALT, imm='W')
-add('0100 1110 00.. ....', 'CMP', 'IMM_CMP', 'L', ea0=DATA - {'imm'}, imm='W')
-add('0100 1011 1100 0...', 'EXTUB', 'EXTUB', 'L')
-add('0100 1101 1100 0...', 'EXTUW', 'EXTUW', 'L')
-add('1111 111. .... ....', 'AMMX', 'AM_GEN', 'U', ea0=ALL, nfix=1)
-add('1111 111. ..11 1111', 'AMMX', 'AM_PM', 'U', imm='L', nfix=1)     # VPERM #n,a,b,d
+add80('0000 0110 11.. ....', 'ADD', 'IMM_OP',  'L', ea0=DALT, imm='W', x080=1)
+add80('0100 1110 00.. ....', 'CMP', 'IMM_CMP', 'L', ea0=DATA - {'imm'}, imm='W', x080=1)
+add80('0100 1011 1100 0...', 'EXTUB', 'EXTUB', 'L', x080=1)
+add80('0100 1101 1100 0...', 'EXTUW', 'EXTUW', 'L', x080=1)
+add80('0011 .... ..11 1101', 'MOVIW', 'MOVIW', 'L', ea1=DALT, imm='W')
+# B registers: MOVE.L Bn,<ea>; MOVEA.L <ea>,Bn; LEA <ea>,Bn; LEA (Bn),An; ADDQ, SUBQ #,Bn; CMP.L Bn,Dn
+add80('0001 ...0 0100 1...', 'MOVE', 'MOVE_B', 'L', ea1=DALT)          # (both: illegal)
+add80('0001 .... ..00 1...', 'MOVE', 'MOVE_B', 'L', ea1=DALT)
+add80('0001 ...0 01.. ....', 'MOVE', 'MOVEA_B', 'L', ea0=DATA)
+add80('0100 ...1 01.. ....', 'LEA', 'LEA_B', 'L', ea0=CTL)
+add80('0100 ...1 1100 1...', 'LEA', 'LEA_BA', 'L')
+add80('0101 ...0 0000 1...', 'ADD', 'QUICK_B', 'L')
+add80('0101 ...1 0000 1...', 'SUB', 'QUICK_B', 'L')
+add80('1100 ...1 1000 0...', 'CMP', 'CMP_B', 'L')
+add80('0100 1100 1100 ....', 'PERM', 'PERM', 'L', ea0=DN | AN, nfix=1)
+add80('0100 1100 0000 1...', 'MACL', 'MACL', 'L', ea0=AN, nfix=1)
+# MOVEX, MOVEH, MOVE2, CLR8, CLR16: MOVES with a reserved extension word, and the operands that MOVES does not have
+for z, s in (('00', 'B'), ('01', 'W'), ('10', 'L')):
+    add80('0000 1110 %s00 ....' % z, 'MOVEX', 'MOVES', s, ea0=DN | AN, nfix=1)
+    add80('0000 1110 %s11 1010' % z, 'MOVEX', 'MOVES', s, ea0={'pc16'}, nfix=1)
+    add80('0000 1110 %s11 1011' % z, 'MOVEX', 'MOVES', s, ea0={'pcx'}, nfix=1)
+    if s != 'B':
+        add80('0000 1110 %s11 1100' % z, 'MOVEX', 'MOVES', s, ea0={'imm'}, nfix=1)
+add80('1111 0110 0011 0...', 'TOUCH', 'TOUCH', 'U', nfix=1)
+# AMMX (coprocessor id 7): one entry; D2 checks the extension word and picks the routine
+add80('1111 111. .... ....', 'AMMX', 'AM_GEN', 'U', ea0=ALL, nfix=1, x080=1)
+add80('1111 111. ..11 1111', 'AMMX', 'AM_PM', 'U', imm='L', nfix=1, x080=1)     # VPERM #n,a,b,d
 
 
-def bits_match(op):
+def bits_match(op, rows=T):
     """The entry whose bit pattern is the most specific match (this is the
     hardware's priority casez), ignoring EA legality."""
     best = None
-    for e in T:
+    for e in rows:
         if not e.match(op):
             continue
         if e.sz == 'z' and ((op >> 6) & 3) == 3:
@@ -343,11 +369,10 @@ UCODE_RT = {'MULW', 'MULL', 'DIVW', 'DIVL', 'PACK_R', 'PACK_M', 'UNPK_R', 'UNPK_
             'MOVEM_RM', 'MOVEM_MR', 'MOVEP_MR', 'MOVEP_RM', 'BF_TST', 'BF_EXT', 'BF_MOD', 'CAS', 'CAS2', 'CHK2', 'MOVE16',
             'SR_LOG', 'MOVE_FROM_SR', 'MOVE_TO_SR', 'MOVE_TO_USP', 'MOVE_FROM_USP', 'MOVEC_RD', 'MOVEC_WR', 'MOVES',
             'CACHE_OP', 'CHK', 'TRAP', 'TRAPV', 'TRAPCC', 'RESET', 'STOP', 'RTE',
-            'FPU_GEN', 'FSCC', 'FDBCC', 'FTRAPCC', 'FBCC', 'FSAVE', 'FRESTORE', 'AM_GEN', 'AM_PM', 'EXTUB', 'EXTUW'}
+            'FPU_GEN', 'FSCC', 'FDBCC', 'FTRAPCC', 'FBCC', 'FSAVE', 'FRESTORE'}
 for _e in T:
     # 0: the instructions of T015 (tb/sets/int_direct*.txt, tb/cov_points.txt)
-    _e.ucode = int(_e.rt in UCODE_RT or _e.name in ('ABCD', 'SBCD', 'NBCD') or _e.pat in ('0000011011......', '0100111000......')
-                   or _e.name.startswith(('PFLUSH', 'PTEST')))
+    _e.ucode = int(_e.x080 or _e.rt in UCODE_RT or _e.name in ('ABCD', 'SBCD', 'NBCD') or _e.name.startswith(('PFLUSH', 'PTEST')))
 
 
 def lookup(op):
