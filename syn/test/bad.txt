@@ -1,5 +1,5 @@
-WARNING: [Synth 8-3848] Net we in module/entity implicit_net does not have driver. [/x/syn/test/implicit_net.sv:5]
-INFO: [Synth 8-11241] undeclared symbol 'we', assumed default net type 'wire' [/x/syn/test/implicit_net.sv:5]
+WARNING: [Synth 8-3848] Net g_r.we in module/entity implicit_net does not have driver. [/x/syn/test/implicit_net.sv:6]
+INFO: [Synth 8-11241] undeclared symbol 'we', assumed default net type 'wire' [/x/syn/test/implicit_net.sv:6]
 WARNING: [Synth 8-3331] design implicit_net has unconnected port d
 WARNING: [Synth 8-7129] Port rq1[pc][9] in module ap68080_issue is either unconnected or has no load
 WARNING: [Synth 8-3332] Sequential element (prod_reg[47]) is unused and will be removed from module ap68080_exec.

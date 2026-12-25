@@ -51,6 +51,14 @@ If the netlist simulation is too slow for the whole set, run the directed set on
   the RTL alone: the netlist bench with lock step did not compile, the script went on without a simulator, and `run_rand.sh` then builds the RTL's.
   Those 24 do not count. The directed runs had a netlist simulator (no failed build in their logs, seen in the running processes). Now a failed
   build ends the run, each PASS of the netlist bench says `netlist_cycles=` and the script refuses any other; `netlist_test.sh nosim` tests it.
+- 2026-12-25: the netlist of the moved declarations is bit-identical to that of ed4bd6a (md5 without the header), log clean.
+- 2026-12-25: **V1 took three plants.** Declared later in the same block, and as a select `.we(we[g])` behind the block: Vivado builds both right
+  (same cell counts, the netlist run rightly passes). Only a plain name declared behind the block is undriven. `syn/test/implicit_net.sv` had
+  the select form and gave no message at all; corrected, with V1 in `doc/TRAPS.md`. `netlist_test.sh` asks for failed programs, not
+  only for a failed log: without that the first plant would have counted as caught.
+- 2026-12-25: a seed with `+irq=rand` and `+snoop` ran differently on the two simulators: both drew from one `$urandom` in different `always`
+  blocks, the order was Verilator's choice. Predicted which seeds may differ (2, 4, 21, 23 of 24), found exactly those; with its own generator
+  for the interrupts all 24 have the same clocks on RTL and netlist. First try, `$random(variable)`, was no cure: it seeds the shared one.
 
 ## Result
 
