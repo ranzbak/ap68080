@@ -21,8 +21,20 @@ Whether the address is the same every time, whether other WHDLoad titles start, 
 - the whole machine (wrapper, SDRAM and DDR3 controllers): all 9 memories, 32 places, 32 or 1,024 dirty lines, without interrupts
   (with interrupts the test itself is wrong: CINVA drops what the handler stored, as on a 68040)
 
+- `t_cpushcode` with random interrupts (3 seeds), `t_cpushpatch` with chipset writes: PASS
+
+## Heat (Paul, 2026-12-26 00:05)
+
+- With better cooling the machine runs stable; without, about 68 C and errors. So timing, supply or an interface, not wrong logic.
+- XADC over JTAG, 00:09, cooled: 64.6 C, highest since the load 69.1 C; VCCINT 0.992 V, lowest 0.983 (slow samples, fast dips are not seen); VCCAUX 1.786. All inside
+  what the timing analysis covers (85 C, 0.95 V).
+- No path from or to the core has a timing exception; clk_114 +0.435. So a slow path in the FPGA does not explain it.
+- First suspect: the DDR3 read point. `ddr3_top.v` looks for it once, at start-up; the window was 4 samples of 1.10 ns in simulation and the lower middle is taken; the DDR3 runs with its
+  DLL off. `findings/ddr3/step1-clk114.md` lists temperature drift as not checked. The code that failed lies in DDR3. Not proven. Second: the SDRAM read path; third: fast dips of VCCINT.
+- Test: load b6 again while the chip is hot (the calibration runs again, hot). Stable then without the fan = it is the read point.
+
 ## Open
 
-Random interrupts and chipset writes; the same two programs on Vivado's netlist; the core dump of WHDLoad.
+The hot reload; the two programs on Vivado's netlist; WHDLoad's core dump.
 
 ## Result
