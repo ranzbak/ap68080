@@ -131,7 +131,7 @@ else, at the step `ref/run_ref.sh` knows; with that place changed in a copy they
 | t_ammxi, t_ammxirq, t_m16u, t_x080 | MOVE16 (AMMX) `$0ED8`, which ISA.md 3.1 does not build (section 8, 1) |
 
 `t_ammxi`, `t_ammx` and `t_ammxirq` have the whole list of `ISA.md` 3.2 since T032 and expect traps only where that table has them. Of the 68040 programs only `t_fpu` notices
-the switch (a double in Dn).
+the switches (a double in Dn, FINT): it leaves those traps out where the bench word `$F2E8` says the hardware does it.
 
 **Not modelled:** time (cycles, `$F108` stamps, the order of bus cycles, prefetch: a fetch error is
 seen when the word is executed); MMU translation (ISA.md section 4); the replacement choice of the caches (a round robin
