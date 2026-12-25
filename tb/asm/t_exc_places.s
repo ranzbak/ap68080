@@ -15,6 +15,7 @@ sum	equ	$9008
 count	equ	$900C
 usp0	equ	$9C00
 buf	equ	$A000
+vtab	equ	$B000
 
 	org	0
 	dc.l	$9800,start
@@ -31,6 +32,13 @@ start:	moveq	#0,d0
 	cinva	bc
 	clr.l	(sum).l
 	clr.l	(count).l
+	lea	(0).w,a0		; the vectors elsewhere; a fetch at 0 finds an odd address
+	lea	(vtab).l,a1
+	movec	a1,vbr
+	move.w	#255,d0
+.v:	move.l	(a0),(a1)+
+	move.l	#1,(a0)+
+	dbra	d0,.v
 	moveq	#5,d7
 rounds:	lea	modes(pc),a0
 	move.w	(a0,d7.w*2),(mode).l
@@ -202,6 +210,21 @@ e21	macro
 	unlk	a5
 	endm
 
+e22	macro
+	moveq	#2,d0
+	lea	(jt-1)(pc),a2
+	jmp	0(a2,d0.w)
+	endm
+e23	macro				; supervisor: a throwaway frame, then a good one
+	clr.w	-(sp)
+	pea	(jt)(pc)
+	move.w	(mode).l,-(sp)
+	move.w	#$1000,-(sp)
+	pea	(jt)(pc)
+	move.w	#$2700,-(sp)
+	rte
+	endm
+
 CASE	macro
 	lea	.n\@(pc),a6
 	move.l	a6,(resume).l
@@ -276,6 +299,8 @@ cases:	lea	(buf).l,a0
 	BEHIND	e19
 	BEHIND	e20
 	BEHIND	e21
+	BEHIND	e22
+	BEHIND	e23
 	rts
 
 ;---------------------------------------------------------------- handlers: bsr stubs, their return address is the vector's
@@ -336,4 +361,4 @@ toomany:
 	move.w	#$BAD0,(DONEREG).l
 	bra	*
 
-EXPECTED equ	$9165606F	; the reference model's, with X080 = 0 and 1
+EXPECTED equ	$1BCA4123	; the reference model's, with X080 = 0 and 1

@@ -123,7 +123,11 @@ pass:	clr.l	(ncount).l
 loop:	add.l	d7,d7			; a shift register of 32 bits
 	bcc.s	.n
 	eor.l	#$04C11DB7,d7
-.n:	lea	(buf).l,a0
+.n:	move.w	d7,d0			; half of the rounds on the master stack
+	and.w	#$1000,d0
+	or.w	#$2000,d0
+	move.w	d0,sr
+	lea	(buf).l,a0
 	move.l	d7,d0
 	and.w	#$1FC,d0
 	lea	(a0,d0.w),a1
