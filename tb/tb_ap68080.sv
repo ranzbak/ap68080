@@ -461,6 +461,7 @@ initial begin
 `ifdef NETLIST
 	if (dut.bad != 0) $display("FAIL %s: the netlist differs from the RTL in %0d clocks; the program itself: %s", prog, dut.bad,
 	                           result == 1 ? "passed" : result == 0 ? "no result" : "failed");
+	else if (result == 1 && errors == 0 && mem.bad == 0) $display("PASS %s compared=%0d netlist_cycles=%0d", prog, dut.clocks, cycles);
 	else
 `endif
 	if (result == 1 && errors == 0 && mem.bad == 0) $display("PASS %s cycles=%0d", prog, cycles);

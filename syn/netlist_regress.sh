@@ -34,16 +34,22 @@ fi
 
 sim() {
 	DEFS="+define+NETLIST=$name -Wno-IMPLICIT -Wno-ASCRANGE -Wno-UNOPTFLAT" INCS="-I$SRC/rtl -I$SRC/rtl/fpu" VJ=$JOBS \
-		SRCS="$files $R/syn/sim/prims.sv $R/syn/sim/ap68080_pair.sv $d/net.v" tb/build_sim.sh || { echo "NETLIST FAIL: no simulator" >&2; exit 1; }
+		SRCS="$files $R/syn/sim/prims.sv $R/syn/sim/ap68080_pair.sv $d/net.v" tb/build_sim.sh || { echo "NETLIST FAIL: no simulator"; exit 1; }
 }
+# Without a simulator run_tests.sh and run_rand.sh build that of the RTL: every PASS must be the netlist bench's own
+only_net() { ! grep ' PASS ' "$1" | grep -v netlist_cycles= || { echo "NETLIST FAIL: these did not run on the netlist"; rc=1; }; }
 seeds=${SEEDS:-$([ $# = 0 ] && echo 200 || echo 0)}
 if [ $# != 0 ] || [ "${DIRECTED:-1}" = 1 ]; then
-	SIM=$(sim) tb/run_tests.sh "$@" | tee "$d/directed.txt"
+	s=$(sim) || { echo "$s"; exit 1; }
+	SIM=$s tb/run_tests.sh "$@" | tee "$d/directed.txt"
 	[ "${PIPESTATUS[0]}" = 0 ] || rc=1
+	only_net "$d/directed.txt"
 fi
 if [ "$seeds" != 0 ]; then              # the RTL beside the netlist is in step with the reference model, too
-	SIM11=$(LOCK=1 sim) X=11 D=$d/rand tb/run_rand.sh "${SEED1:-1}" "$seeds" || rc=1
+	s=$(LOCK=1 sim) || { echo "$s"; exit 1; }
+	SIM11=$s X=11 D=$d/rand tb/run_rand.sh "${SEED1:-1}" "$seeds" || rc=1
 	cp "$d/rand/summary.txt" "$d/rand.txt"
+	only_net "$d/rand.txt"
 fi
 [ $rc = 0 ] && echo "NETLIST PASS" || echo "NETLIST FAIL"
 exit $rc

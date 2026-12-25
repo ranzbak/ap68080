@@ -2,12 +2,18 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # syn/netlist_regress.sh must see what synthesis changes: faults of doc/TRAPS.md put back into a copy of rtl/.  For each the
 # programs must pass on the RTL alone and fail on its netlist.  On the VM; 8 minutes for each fault.
-# Usage: syn/test/netlist_test.sh [v1] [v10]
+# Usage: syn/test/netlist_test.sh [nosim] [v1] [v10]
 cd "$(dirname "$0")/../.." || exit 1
 R=$PWD
-[ $# -gt 0 ] || set -- v1 v10
+[ $# -gt 0 ] || set -- nosim v1 v10
 rc=0
 for m; do
+	if [ $m = nosim ]; then          # a netlist that does not compile: no program may run, least of all on the RTL (one minute)
+		mkdir -p build/netlist/nosim && echo 'module n_ap68080 broken' > build/netlist/nosim/net.v
+		r=$(NAME=nosim SYNTH=0 SEEDS=1 MODE=+wait=0 syn/netlist_regress.sh t_skel 2>/dev/null)
+		[ "$r" = "NETLIST FAIL: no simulator" ] || { echo "FAIL nosim: $r"; rc=1; }
+		continue
+	fi
 	s=$R/build/netlist/mut_$m/src
 	mkdir -p "$s/tools" && cp -r rtl "$s/" && cp tools/rtl_files.sh "$s/tools/" || exit 1
 	case $m in
