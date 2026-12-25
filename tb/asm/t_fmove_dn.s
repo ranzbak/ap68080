@@ -2,7 +2,7 @@
 ; A double in a data register (68080, doc/ISA.md 3.3): FMOVE.D and other operations from D0, D3 and D7 and FMOVE.D to them, each
 ; against the same instruction with the operand in memory: FPn, FPSR, the exception, all 64 bits of Dn; Bn, which shares the wide
 ; register with the upper half of Dn, stays.  On a 68040 (or a core without the 68080's instructions) both trap to vector 11.
-; Failure: 1 FPn, 2 FPSR, 3 exceptions, 4 stored value, 5 its FPSR, 6 its exceptions, 7 Bn, 8 a 68040 must trap, 9 an exception;
+; Failure: 1 FPn, 2 FPSR, 3 exceptions, 4 stored value, 5 its FPSR, 6 its exceptions, 7 Bn, 8 a 68040 must trap, 9 an exception, 10 FSAVE after FSIN.D D3;
 ; $F104 gets the operand's number, the register, FPCR.
 loadq	macro					; (a0),Dn
 	dc.w	$FE10,$0001|(\1)<<8
@@ -110,7 +110,14 @@ reg	macro
 	bne	bad
 	endm
 
-x080:	moveq	#0,d6
+x080:	fmove.s	#1,fp0				; an instruction of the software does not take it: vector 11, format 2, IDLE
+	move.l	#h_sin,($2C).w
+	dc.w	$F203,$540E			; FSIN.D D3,FP0
+	move.l	#h_11,($2C).w
+	moveq	#10,d5
+	cmp.l	#$41000000,(d64).w
+	bne	bad
+	moveq	#0,d6
 .cr:	move.l	d6,(crn).w
 	lea	tabd,a0
 	lea	tabx,a1
@@ -174,6 +181,12 @@ bad:	move.l	(opn).w,$F104
 	move.w	d5,$F100
 	move.w	#$BAD0,$F102
 	bra	s
+h_sin:	fsave	-(sp)
+	move.l	(sp),(d64).w
+	moveq	#0,d5
+	move.b	1(sp),d5
+	lea	4(sp,d5.w),sp
+	rte
 h_11:	addq.l	#4,2(sp)
 	move.b	#11,(exc+3).w
 	rte
