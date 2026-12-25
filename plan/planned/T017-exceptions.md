@@ -41,6 +41,10 @@ The open item of the project notes (interrupt taken late, `irq-boundary fuzz see
 
 ## Notes from other tasks
 
+From T015:
+- When the core takes exceptions, take `NOEXC` out of `tb/tb_cputest.sv`, `tb/asm/cputest_mon.s` and `tb/run_cputest.py`, and run the corpus of `tb/sets/int_*_insn.txt` again without `--noexc`: only that checks SR's high byte, frames, traces, odd addresses (AE, ODD_STK) and interrupts (IRQ, ODD_IRQ) for them.
+- A jump to an odd address runs on at the even one today; the model takes vector 3.
+
 From T014:
 - An exception routine can start as a record at `ap68080_issue`: `rt` = UA_EXC_*, all else 0, after the flush; S must be set by then, for S_SSP is the stack that S and M select. `tb/unit/tb_useq.sv` runs all six that way. The uops carry no `exr`.
 - `u.exc` comes from D2 (vectors 4, 8, 10, 11, 32 to 47) with `pc` and `ilen`; at present it is also 4 for what the core cannot do yet (`miss` in `ap68080_issue.sv`): that must be gone or told apart before vector 4 is taken.

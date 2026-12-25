@@ -48,7 +48,7 @@ Each one cost days on the AP68040. Sources: the superproject's project notes and
 | # | Fact |
 |---|---|
 | S1 | vasm with `-m68080` and optimisation rewrites instructions into 68080-only forms (SUB #n into ADDIW #-n, which inverts C and X). Assemble tests with `-no-opt`. vasm 2.0f encodes PCMPGE wrongly; use 2.0g or `dc.w`. |
-| S2 | `tools/ucode.py` regenerates `rtl/gen/*` on every `tb/build_decode.sh` and `tb/run_tests.sh`: check `git status rtl/gen` is clean before a commit. `tb/run_unit.sh`, `tb/run_lock.sh` and `tb/lint.sh` do not: after a change of `tools/isa.py` or `tools/ucode.py` run it by hand, or they test the old tables. |
+| S2 | `tools/ucode.py` regenerates `rtl/gen/*` on every `tb/build_decode.sh` and `tb/run_tests.sh`: check `git status rtl/gen` is clean before a commit. `tb/run_unit.sh`, `tb/run_lock.sh` and `tb/lint.sh` do not: after a change of `tools/isa.py` or `tools/ucode.py` run it by hand, or they test the old tables. Do not start another build in the same tree beside those two: it reads half-written files (`pla_t` unknown, T015). |
 | S3 | Verilator 5.020 lost a testbench variable written by non-blocking assignment; the bench marks it `public_flat_rw`. Use Verilator 5.032 (the VM's and the PC's). |
 | S4 | AmigaOS does not save E0-E23 or the upper halves of D0-D7 on a task switch. Tests on the Amiga run under Forbid() or alone. |
 | S5 | No emulator implements the 68080, and no real 68080 has been run against our tests. Every 68080 behaviour here comes from documents. |

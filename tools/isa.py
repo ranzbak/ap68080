@@ -337,6 +337,19 @@ T0_RT = {'SR_LOG', 'MOVE_TO_SR', 'MOVE_TO_USP', 'NOP', 'MOVEC_WR', 'CAS',
          'FRESTORE'}
 
 
+# Routines beyond plain operations through the ALU (and the shifter): multiply, divide, BCD, frames, transfers of several
+# registers, locked accesses, bit fields (T016); supervisor state, traps (T017); FPU, AMMX (T018, T032); 68080 forms (T030)
+UCODE_RT = {'MULW', 'MULL', 'DIVW', 'DIVL', 'PACK_R', 'PACK_M', 'UNPK_R', 'UNPK_M', 'LINK', 'UNLK', 'RTD', 'RTR', 'TAS',
+            'MOVEM_RM', 'MOVEM_MR', 'MOVEP_MR', 'MOVEP_RM', 'BF_TST', 'BF_EXT', 'BF_MOD', 'CAS', 'CAS2', 'CHK2', 'MOVE16',
+            'SR_LOG', 'MOVE_FROM_SR', 'MOVE_TO_SR', 'MOVE_TO_USP', 'MOVE_FROM_USP', 'MOVEC_RD', 'MOVEC_WR', 'MOVES',
+            'CACHE_OP', 'CHK', 'TRAP', 'TRAPV', 'TRAPCC', 'RESET', 'STOP', 'RTE',
+            'FPU_GEN', 'FSCC', 'FDBCC', 'FTRAPCC', 'FBCC', 'FSAVE', 'FRESTORE', 'AM_GEN', 'AM_PM', 'EXTUB', 'EXTUW'}
+for _e in T:
+    # 0: the instructions of T015 (tb/sets/int_direct*.txt, tb/cov_points.txt)
+    _e.ucode = int(_e.rt in UCODE_RT or _e.name in ('ABCD', 'SBCD', 'NBCD') or _e.pat in ('0000011011......', '0100111000......')
+                   or _e.name.startswith(('PFLUSH', 'PTEST')))
+
+
 def lookup(op):
     """Decode exactly as the hardware does: most specific bit pattern, then
     that entry's EA legality; None is an illegal/unimplemented opcode."""
