@@ -74,3 +74,34 @@ Test: `t_fpu_opnd.s`. Proof that nothing else has changed: the number of clocks 
   word; the exponent without the carry). A zero that counts as denormal costs clocks only (1,151,502): the comparison of clocks finds it. `latch` never looked at was **not** found: the case (an immediate .X
   operand, whose words come without a load) was missing, is in the test now, and the fault is found
 - 14:05 main (T023, T024) merged; the port lists of `ap68080_backend.sv` were the only conflict. New in simulation: a uop with a store, an exception or a branch that is rejected late ends the run
+
+## Result
+
+Simulator Verilator, one pipe. "main" is dbe5b93 (T023, T024 merged), the core under this task behind that merge; "before" is ed6ea1d (T036).
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh`, every program in the four port modes, on ed6ea1d with and without the change | **the same results and the same number of clocks, line for line**: 511 runs PASS; the others are red on both |
+| `tb/run_tests.sh` with the sets `fpu`, `mem`, `int_all`, `sup`, `ammx`, and `t_x080`, `bench_fpu`, `t_fpmove_clk`, on main with and without the change | the same results and clocks: 540 runs PASS, `t_exceptions` too (`t_fpmove_clk`, asked for by name, is red on both: I214) |
+| `tb/run_bench.sh`, main with and without the change | the same: Dhrystone 944.5 clocks, 68.36 DMIPS; Whetstone 522,166 clocks a loop, 21.72 MWIPS |
+| `tb/tools/sysinfo.py run`, main with and without the change | the same: SPEED 1011.4 clocks a pass; MFLOPS 402.4 clocks a pass, 14.1 MFLOPS |
+@@ROWS@@
+
+**What the operand's test reaches now:** `kill`, `redir`, `att`, `v`, `upd_v` (`ap68080_commit.sv`), `frej`, `fp_v`. Before: `again`, and with it every flip-flop that must know whether the group in EX leaves it.
+Nothing behind the operand can commit early or twice: the clock of the kill is the old one, and `v`, `upd_v`, `att` are taken back in that same clock; each of these left out is a planted fault that was found.
+An operand that traps costs no clock more either.
+
+**Second goal:** `f_din` to `p1_ae` had the exponent's adder behind the carry chain of the fraction's rounding. Now both exponents are formed and the carry selects: in the routed path of T036's gate that takes a LUT and a CARRY4
+away behind the chain (about 0.9 of 7.7 ns (E)). The chain of 14 CARRY4 stays.
+
+**Timing: not measured.** yosys has no use here: on a model of the cone it restructures the old and the new test alike (4 to 5 LUTs from the multiplexer on for both). The gain is that the test ends in seven flip-flops and
+not in `again`: in the failed path of the image 3.4 of 8.9 ns lay behind `rej` (11.23 to 14.60 ns), and here one or two LUTs follow. `syn/gate_t046.sh` measures it.
+
+**Paths made longer or new:** operand to `kill`, `redir`, `att`, `v`, `upd_v`: one LUT level at their end (before through `again`, so shorter in all). `cw` in the data cache has `me.part` instead of `rej`: shorter. `din[94:80]` + 1 (new, short, from flip-flops).
+
+**For later tasks:**
+- `ex_rejd` holds only for a uop without a store, a branch or an exception of its own; the simulation stops if one comes. T068 (FMOVE paired, or to memory without waiting) and a second pipe must look at `ap68080_commit.sv` there.
+- The next groups in T036's gate are not this test: `fpu/qs_q` to `f_din`'s enable (9 levels, +0.22 at 7.815), `exec/sel_q` to `ccr` (compare, trap condition, 11 levels, +0.22). Vivado stops improving once the
+  slack is positive, so the wanted +0.3 can fail on either of them by chance. For the first: FMOVEM's write enables `f_din` through `hold`; the word could be taken without it if the operand register is free.
+
+**Not checked:** timing (gate), two pipes (no units there), hardware.
