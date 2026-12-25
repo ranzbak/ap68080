@@ -53,9 +53,11 @@ One file per task. **The folder a file is in is its status**: `ideas/`, `planned
 | 4 68080 | T030; then T031, T032, T036; T033 beside (a different agent) | 68080 compatibility from documents only | AMMX programs run; **T042**: the speed gate on the board |
 | 5 Depth | T035; T034 | bugs that directed tests cannot find | 10,000 random seeds, all mutants caught |
 | 6 Speed | T061; T060; **T062**; T045 | whether two pipes meet the clock and fit | the shipping configuration is chosen |
-| 7 Final | T063 | | milestone **M5** |
+| 7 V4 | T064 at any time; then T065, T066, T067 (parallel); T068; T069; **T070** | whether this core does as many instructions per clock as a Vampire V4 (Paul, 2026-12-25) | the table of T070 |
+| 8 Final | T063 | | milestone **M5** |
 
-Something is on the board at the end of stage 3. Stages 4 and 5 can overlap.
+Something is on the board at the end of stage 3. Stages 4 and 5 can overlap. In stage 7 only T069 and T070 need the
+second pipe; T065 to T068 speed up one pipe as well.
 
 Gates that can stop or redirect the project are in bold. Their stop conditions are in `doc/FEASIBILITY.md`
 section 6.

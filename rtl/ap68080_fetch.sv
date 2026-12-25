@@ -65,7 +65,15 @@ module ap68080_fetch import ap68080_pkg::*; #(
 	output logic             inv_hit,             // with inv_done: the line was in the cache
 	// stores: the line of the one in DC2; a clock later whether code of it is in the cache or on its way to EX; a fill has begun
 	input  wire logic [31:6] st_ln,
-	output logic             st_hit, st_new
+	output logic             st_hit, st_new,
+	// the chipset's writes (ap68080_snoop.sv): what its copy of the tags is written with; the line at fill_addr is on its way, but it
+	// is lost already; whether a write to sn_ln may concern something that has left the tags
+	output logic  [3:0]      tag_we,
+	output logic             tag_wv,
+	output logic [31:6]      tag_ln,
+	output logic             fl_on, fl_kill,
+	input  wire logic [11:6] sn_ln,
+	output logic             sn_gone
 );
 localparam int QW  = 3;                              // log2 of the queue's rows
 localparam int IW  = $clog2(IC_KB * 1024 / 4 / 64);  // log2 of the sets; four ways
@@ -296,11 +304,9 @@ logic            busy;                            // a fill is running
 logic [2:0]      qc;                              // clocks without anything in front of the block that missed
 logic [31:4]     fl_a;                            // ... its address, first block first
 logic [1:0]      fl_way;
-logic            force_x;                         // the held block is in fl_way, but not valid (may not be cached)
+logic            force_x;                         // the held block is in fl_way, but not valid (may not be cached, or written meanwhile)
 logic [TW-1:0]   cmp;
-logic [3:0]      tag_we;
 logic [IW-1:0]   tag_wa, tag_ra;
-logic            tag_wv;
 logic [TW-1:0]   tag_wt;
 typedef struct packed { logic [25-TW:0] z; logic v; logic [TW-1:0] t; } tag_t;    // three times nine bits (V4)
 tag_t [3:0]      tag_q;
@@ -312,6 +318,7 @@ always_comb begin
 end
 tag_t tag_wd;
 assign tag_wd = '{z: '0, v: tag_wv, t: tag_wt};
+assign tag_ln = {tag_wt, tag_wa};
 ap68080_bram #(.AW(IW), .DW(4 * 27), .NP(4), .OREG(0)) u_tag (.clk, .we(tag_we), .wa(tag_wa), .wd({4{tag_wd}}),
 	.ra(tag_ra), .q(tag_q));
 
@@ -347,8 +354,8 @@ end
 tag_t [3:0]      st_q;
 logic [31:6]     st_a;
 logic            d1_unk;                          // D1 waits with an instruction of unknown length, and what follows it
-logic            busy_q, gn_we, gn_clr, gn_all;
-logic [7:0]      gn_ep, gn_epn, gn_q;             // an entry counts if it has this number; after 256 numbers an old one counts by mistake
+logic            busy_q, gn_we, gn_clr, gn_dn, gn_all;
+logic [7:0]      gn_ep, gn_epn, gn_q, gn_sq;      // an entry counts if it has this number; after 256 numbers an old one counts by mistake
 logic [11:6]     gn_a;
 logic            f3_vv;                           // the way that a fill for F3 takes has a line
 ap68080_bram #(.AW(IW), .DW(4 * 27), .NP(4), .OREG(0)) u_stag (.clk, .we(tag_we), .wa(tag_wa), .wd({4{tag_wd}}),
@@ -358,16 +365,20 @@ always_comb begin
 	for (int i = 0; i < 4; i++) st_hit |= st_q[i].v && st_q[i].t == st_a[31 -: TW];
 	gn_we  = (inv_c2 && |hw_r) || (fl_inv && f3_vv) || (rp2 && force_x);
 	gn_a   = inv_c2 ? inv_a[11:6] : fl_a[11:6];   // (a fill takes a line of its own set: IC_KB 16 or more)
-	gn_clr = ex_v || (&qc && !d1_unk);
+	gn_clr = ex_v || (&qc && !d1_unk && !gn_dn);  // (once in a wait: it must not run through all numbers)
 	gn_epn = gn_ep + 8'(gn_clr);
 end
 ap68080_lutram #(.AW(6), .DW(8)) u_gn (.clk, .we(gn_we), .wa(gn_a), .wd(gn_epn), .ra(st_a[11:6]), .q(gn_q));
+ap68080_lutram #(.AW(6), .DW(8)) u_gns (.clk, .we(gn_we), .wa(gn_a), .wd(gn_epn), .ra(sn_ln), .q(gn_sq));
+assign sn_gone = gn_all || gn_sq == gn_ep;
+assign fl_on   = busy || force_x;
 assign st_new = fl_inv;
 always_ff @(posedge clk) begin
 	st_a   <= st_ln;
 	busy_q <= busy;
 	if ((f2_v && !miss) || rp2) f3_vv <= tag_q[fl_rr].v;
 	gn_ep  <= gn_epn;
+	gn_dn  <= &qc && (gn_dn || !d1_unk);
 	gn_all <= (gn_all && !gn_clr) || (inv_c2 && rp2 && force_x);
 	if (sweep) gn_all <= 1'b1;
 	if (!rst_n) begin gn_all <= 1'b0; gn_ep <= '0; end
@@ -401,7 +412,7 @@ xst_t        xs;
 logic [3:0]  sl;                                  // D1's steps for a long instruction (below); 0 idle
 logic        sl_act, sl_go;                       // ... it uses the predecoder
 logic        sure, x_hold;                        // nothing older is left; the miss waits for that
-logic        fl_kill, fl_own, fl_inv, fl_val;     // drop the line; it is the held block's; tag writes that wait
+logic        fl_own, fl_inv, fl_val;              // (fl_kill: drop the line); it is the held block's; tag writes that wait
 logic        fl_keep, fl_drain, fl_end;
 logic [1:0]  fl_rr;
 logic        inv_same;
@@ -431,8 +442,9 @@ always_ff @(posedge clk) begin
 	if (fill_v && fill_last) begin fill_req <= 1'b0; fl_keep <= fill_keep; end
 	if (busy && (inv_same || sweep)) fl_kill <= 1'b1;
 	if (fl_end) fl_val <= fl_keep;
-	if (fl_end && !fl_keep) begin busy <= 1'b0; force_x <= fl_own && (miss_dev || (!fl_kill && !inv_same && !sweep)); end
-	if (fl_val && !inv_c2 && !sweep) begin fl_val <= 1'b0; busy <= 1'b0; end
+	// the held block goes on in any case: whoever invalidates sees to it that what has been fetched is fetched again
+	if (fl_end && !fl_keep) begin busy <= 1'b0; force_x <= fl_own; end
+	if (fl_val && !inv_c2 && !sweep) begin fl_val <= 1'b0; busy <= 1'b0; force_x <= fl_own && (fl_kill || inv_same); end
 	if (rp2) begin force_x <= 1'b0; fl_own <= 1'b0; end
 	if (flush) begin xs <= X_IDLE; fl_own <= 1'b0; force_x <= 1'b0; end
 	if (!rst_n) begin
