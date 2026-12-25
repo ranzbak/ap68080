@@ -6,9 +6,12 @@
                                                 trap, faults and restarts
   gen_ammx.py two            > asm/t_ammx2.s    directed: TRANSHI/LO, BFLYW, UNPACK1632 (two
                                                 results), PACKUSWB, PACK3216
+  gen_ammx.py ops            > asm/t_ammx_ops.s 1,000 random operands for each instruction:
+                                                a check sum over the results
   gen_ammx.py rand SEED [cb] > build/x.s        random: AMMX among integer
                                                 code, wrong paths, interrupts
-                                                (cb: copyback, no interrupts)
+                                                (cb: copyback, no interrupts);
+                                                SEED 1: asm/t_ammx_rand.s
 
 The random programs' expected values come from the model below, written from
 the Apollo 68080 PRM's text, not from the RTL.  Every AMMX instruction is
@@ -25,11 +28,13 @@ OPS = dict(load=0x01, store=0x04, storem=0x05, pand=0x08, por=0x09, peor=0x0A, p
            c2p=0x28, bsel=0x29, pcmpgeb=0x2C, pcmpgew=0x2D, pcmpgtb=0x2E, pcmpgtw=0x2F,
            pminsb=0x30, pminsw=0x31, pminub=0x32, pminuw=0x33, pmaxsb=0x34, pmaxsw=0x35, pmaxub=0x36, pmaxuw=0x37,
            pmul88=0x18, pmulh=0x1A, pmull=0x1B,
-           transhi=0x02, translo=0x03, packuswb=0x06, pack3216=0x07, bflyw=0x1D, unpack1632=0x1E)
+           transhi=0x02, translo=0x03, packuswb=0x06, pack3216=0x07, bflyw=0x1D, unpack1632=0x1E,
+           loadi=0x01, storei=0x04, pmula=0x19, bflyb=0x1C, minterm=0x2A, lslq=0x38, lsrq=0x39)
 STORES = ('store', 'storem', 'storec', 'storeilm', 'storem3')
 PACKS = ('packuswb', 'pack3216')                     # b and d, both sources, to <vea>
 TRANS = ('transhi', 'translo')                       # four registers to a pair
-PAIRS = ('bflyw', 'unpack1632')                      # <vea> (and b) to a pair
+PAIRS = ('bflyw', 'unpack1632', 'bflyb')             # <vea> (and b) to a pair
+INDEX = ('loadi', 'storei')                          # the number of the other register is in register d, b: enc(.., 1, d), enc(.., b, 1)
 REGN = ['d%d' % i for i in range(8)] + ['e%d' % i for i in range(24)]
 
 
@@ -93,6 +98,14 @@ def alu(op, a, b, d):
     if op == 'bsel':  return (a & b) | (d & ~b & M64)
     if op == 'c2p':
         return join([sum(((x >> (7 - k)) & 1) << (7 - i) for i, x in enumerate(lanes(a, 8))) for k in range(8)], 8)
+    if op == 'lslq':  return b << (a & 63) & M64
+    if op == 'lsrq':  return b >> (a & 63)
+    if op == 'pmula':
+        o = []
+        for x, y in zip(lanes(a, 32), lanes(b, 32)):
+            al = x >> 24
+            o += [y & 0xFFFFFF if al == 255 else join([0] + [min(255, (x >> k & 255) + (al * (y >> k & 255) >> 8)) for k in (16, 8, 0)], 8)]
+        return join(o, 32)
     if op[:4] == 'pmul':
         return join([sx(x, 16) * sx(y, 16) >> {'h': 16, 'l': 0, '8': 8}[op[-1]] for x, y in zip(lanes(a, 16), lanes(b, 16))], 16)
     if op == 'pavgb': return join([(x + y + 1) >> 1 for x, y in zip(lanes(a, 8), lanes(b, 8))], 8)
@@ -104,6 +117,11 @@ def alu(op, a, b, d):
          'pminu': min, 'pmaxu': max,
          'pmins': lambda x, y: min(sx(x, w), sx(y, w)), 'pmaxs': lambda x, y: max(sx(x, w), sx(y, w))}[op[:-1]]
     return join([f(x, y) for x, y in zip(lanes(a, w), lanes(b, w))], w)
+
+
+def minterm(a):
+    """a: the four registers; the last one is the truth table"""
+    return sum((a[3] >> ((a[0] >> i & 1) * 4 + (a[1] >> i & 1) * 2 + (a[2] >> i & 1)) & 1) << i for i in range(64))
 
 
 def pack(op, b, d):
@@ -118,7 +136,7 @@ def two(op, a, b=0):
     if op in TRANS:
         m = [lanes(x, 16)[2 * (op == 'translo'):][:2] for x in a]
         return [join([x[i] for x in m], 16) for i in (0, 1)]
-    if op == 'bflyw': return alu('paddw', a, b, 0), alu('psubw', a, b, 0)
+    if op in ('bflyw', 'bflyb'): return alu('padd' + op[-1], a, b, 0), alu('psub' + op[-1], a, b, 0)
     # the lower bits: the upper ones again (the PRM shows only 0 and all ones)
     f = lambda c, n: c << 8 - n | c >> 2 * n - 8
     l = [f(x >> 11, 5) << 16 | f(x >> 5 & 63, 6) << 8 | f(x & 31, 5) for x in lanes(a, 16)]
@@ -441,14 +459,14 @@ def d_ammx(p, num, ldr, chk, chkm, X):
         p(dcw(enc(op, rea(18), 8, 0 if op == 'store' else 3), op + ' e0,e10')); chk(18, S)
         p(dcw(enc(op, rea(5), 8, 0 if op == 'store' else 3), op + ' e0,d5')); chk(5, S)
     # not in the subset, or an EA it does not take: line F, at its address
-    bad = [(0xFE10, 0x1101, 'loadi'), (0xFE10, 0x4101, 'splatb'), (0xFE10, 0x1104, 'storei'), (0xFE01, 0x0202, 'transhi d1-d4'),
+    bad = [(0xFE90, 0x1101, 'loadi, B'), (0xFE10, 0x4101, 'splatb'), (0xFE50, 0x1104, 'storei, D'), (0xFE00, 0x0128 | 0x1000, 'c2p, b'), (0xFE50, 0x1226, 'storem3, D'), (0xFE01, 0x0202, 'transhi d1-d4'),
            (0xFE02, 0x0203, 'translo d2-d5'), (0xFE00, 0x0302, 'transhi to d3:d4'), (0xFE00, 0x1202, 'transhi, b'), (0xFE80, 0x0203, 'translo, B'),
            (0xFE10, 0x0202, 'transhi (a0)'), (0xFE3C, 0x0203, 'translo #'), (0xFE3C, 0x1206, 'packuswb to #'), (0xFF3C, 0x1207, 'pack3216 to #.w'),
-           (0xFE3A, 0x1206, 'packuswb d16(pc)'), (0xFF10, 0x1207, 'pack3216 (b0)'), (0xFE00, 0x131D, 'bflyw to d3:d4'), (0xFF10, 0x121D, 'bflyw (b0)'),
+           (0xFE3A, 0x1206, 'packuswb d16(pc)'), (0xFE00, 0x131D, 'bflyw to d3:d4'), (0xFE00, 0x131C, 'bflyb to d3:d4'),
            (0xFE00, 0x031E, 'unpack1632 to d3:d4'), (0xFE00, 0x121E, 'unpack1632, b'), (0xFE80, 0x021E, 'unpack1632, B'), (0xFE10, 0x121F, 'free'), (0xFE10, 0x120D, 'free'), (0xFE10, 0x120E, 'pabsb'),
-           (0xFE3F, 0x1210, 'vperm bit 4'), (0xFE3D, 0x1210, 'mode 7.5'), (0xFE10, 0x1219, 'pmula'), (0xFE10, 0x121C, 'bflyb'), (0xFE00, 0x062A, 'minterm'),
-           (0xFE10, 0x1238, 'lsrq'), (0xFE10, 0x123E, 'tex'), (0xFE10, 0x1290, 'bit 7'), (0xFE10, 0x1250, 'opcode 50'),
-           (0xFF10, 0x1210, 'paddb (b0)'), (0xFF18, 0x1204, 'store (b0)+'), (0xFE3A, 0x1004, 'store d16(pc)'),
+           (0xFE3F, 0x1210, 'vperm bit 4'), (0xFE3D, 0x1210, 'mode 7.5'), (0xFE01, 0x062A, 'minterm d1-d4'), (0xFE10, 0x062A, 'minterm (a0)'), (0xFE00, 0x162A, 'minterm, b'),
+           (0xFE10, 0x123A, 'free'), (0xFE10, 0x123E, 'tex'), (0xFE10, 0x1290, 'bit 7'), (0xFE10, 0x1250, 'opcode 50'),
+           (0xFF3A, 0x1210, 'd16(pc), A set'), (0xFF38, 0x1004, 'store abs.w, A set'), (0xFE3A, 0x1004, 'store d16(pc)'),
            (0xFF39, 0x1210, 'abs.l, A set')]
     for i, (w0, w1, nm) in enumerate(bad):
         ldr(2, V)
@@ -562,7 +580,7 @@ def d_two(p, num, ldr, chk, chkm):
         p('\tlea\t(BUF).l,a1\n\tmove.l\t($F13C).l,(a1)\n\tmove.l\t($F140).l,4(a1)')
         if op in PACKS: p('\tmove.w\t#%d,d7\n\tcmp.l\t#$%08X,(a1)\n\tbne\tfail' % (num(), pack(op, b, a) >> 32))
         else:                                       # the same without a fault
-            p(dcw(enc(op, (2, 1, 0), 9 * (op == 'bflyw'), 20)))
+            p(dcw(enc(op, (2, 1, 0), 9 * (op != 'unpack1632'), 20)))
             for i in (0, 1): p(dcw(enc('peor', rea(4 + i), 20 + i, 20 + i))); chk(20 + i, 0)
 
 
@@ -667,15 +685,20 @@ def rnd(seed, cb):
     lab = [0]
     acc = [0, 0]
     NB = 34
+    an = [0] * 8                                    # A0 to A3, B4 to B7
+    bl = [R.getrandbits(32) for _ in range(4)]      # B0 to B3
+    for i in range(4): p('\tdc.w\t$%04X,$%04X,$%04X\t; movea.l #,b%d' % (0x107C | i << 9, bl[i] >> 16, bl[i] & 0xFFFF, i))
     for blk in range(NB):
-        an = [R.randrange(24, BL - 32) for _ in range(4)]
+        an[:4] = [R.randrange(24, BL - 32) for _ in range(4)]
         for i in range(4):
             if R.random() < .6: an[i] &= ~7
             p('\tlea\t(BUF+%d).l,a%d' % (an[i], i))
         a4 = R.choice([-6, 0, 4, 8]); p('\tmove.w\t#%d,a4' % a4)
+        for i in range(4, 8):                        # B4 to B7: addresses; B0 to B3: what LOADI put there
+            an[i] = R.randrange(24, BL - 32); p('\tdc.w\t$%04X,0,BUF+%d\t; lea ,b%d' % (0x4179 | i << 9, an[i], i))
         if not cb and R.random() < .7:
             p('\tmove.w\t#%d,($F148).l' % R.randrange(5, 90))
-        skip = 0                                    # instructions on a wrong path
+        A5 = [0]; p('\tsuba.l\ta5,a5')               # (a5: LOADI, STOREI)
         def ea(op, st):
             """an EA: (triple, ext words, address or None, value or None, commit)"""
             nop = lambda: None
@@ -686,29 +709,59 @@ def rnd(seed, cb):
                 w = R.getrandbits(16); return (7, 4, 1), (w,), None, join([w] * 4, 16), nop
             if not st and k < .57:
                 v = corner(); return (7, 4, 0), tuple(qw(v)), None, v, nop
-            i = R.randrange(4)
+            i = R.randrange(8); A = i >> 2
             m = R.choice([2, 3, 3, 4, 5, 6, 7])
             if m == 3 and an[i] > BL - 16: m = 2
             if m == 4 and an[i] < 16: m = 2
-            if m == 2: return (2, i, 0), (), an[i], None, nop
-            if m == 3: return (3, i, 0), (), an[i], None, lambda: an.__setitem__(i, an[i] + 8)
-            if m == 4: return (4, i, 0), (), an[i] - 8, None, lambda: an.__setitem__(i, an[i] - 8)
+            if m == 2: return (2, i, A), (), an[i], None, nop
+            if m == 3: return (3, i, A), (), an[i], None, lambda: an.__setitem__(i, an[i] + 8)
+            if m == 4: return (4, i, A), (), an[i] - 8, None, lambda: an.__setitem__(i, an[i] - 8)
             t = R.randrange(BL - 8)
-            if m == 5: return (5, i, 0), ((t - an[i]) & 0xFFFF,), t, None, nop
+            if m == 5: return (5, i, A), ((t - an[i]) & 0xFFFF,), t, None, nop
             if m == 6:
                 t = max(0, min(BL - 8, an[i] + a4 + R.randrange(-20, 20)))
-                return (6, i, 0), (0xC000 | (t - an[i] - a4) & 0xFF,), t, None, nop
+                return (6, i, A), (0xC000 | (t - an[i] - a4) & 0xFF,), t, None, nop
             return (7, 1, 0), (0, 'BUF+%d' % t), t, None, nop
+        def index(live):
+            """LOADI or STOREI, its number written right before it or long ago"""
+            c = R.randrange(32)
+            n = R.choice([R.randrange(8), 13, R.randrange(16, 20), 24 + R.randrange(16), *(R.randrange(40, 64) for _ in range(4))])     # (13: A5)
+            k = R.random()
+            if k < .4: w = R.getrandbits(16) & ~63 | n; p(dcw(enc('load', (7, 4, 1), 0, c) + (w,), 'load.w #,%s' % REGN[c])); w = join([w] * 4, 16)
+            elif k < .8: c &= 7; w = R.randrange(2) * -64 + n; p('\tmoveq\t#%d,d%d' % (w, c)); w = r[c] >> 32 << 32 | w & 0xFFFFFFFF
+            else:
+                w = r[c]; n = w & 63
+                if 8 <= n < 16 and n != 13 or 20 <= n < 24: return
+            if R.random() < .3: p('\tmovea.l\td%d,a5' % (c & 7)); a5 = (w if c < 8 else r[c & 7]) & 0xFFFFFFFF
+            else: a5 = A5[0]
+            st = R.random() < .5
+            e, ext, ad, v, com = ea('storei' if st else 'loadi', st)
+            p(dcw(enc('storei', e, c, 1) if st else enc('loadi', e, 1, c)) + (',' + ','.join(x if isinstance(x, str) else '$%04X' % x for x in ext) if ext else '')
+              + '\t; %s' % ('storei' if st else 'loadi'))
+            if not live: return
+            r[c] = w; A5[0] = a5
+            if st:
+                x = r[n] if n < 8 else a5 if n == 13 else bl[n - 16] if n < 20 else 0 if n < 40 else r[n - 32]
+                if ad is None: r[v] = x
+                else: mem[ad:ad + 8] = lanes(x, 8)
+            else:
+                x = rd(ad) if ad is not None else (r[v] if e[0] < 2 else v)
+                if n < 8: r[n] = x
+                elif n == 13: A5[0] = x & 0xFFFFFFFF
+                elif n < 20: bl[n - 16] = x & 0xFFFFFFFF
+                elif n >= 40: r[n - 32] = x
+            com()
         def one(live):
             k = R.random()
             if k < .62:
-                op = R.choice(list(OPS)) if R.random() < .7 else R.choice(['load', 'store', 'bsel', 'paddw', *PACKS, *TRANS, *PAIRS])
+                if R.random() < .12: return index(live)
+                op = R.choice([x for x in OPS if x not in INDEX]) if R.random() < .7 else R.choice(['load', 'store', 'bsel', 'paddw', *PACKS, *TRANS, *PAIRS])
                 st = op in STORES + PACKS
                 b, d = R.randrange(32), R.randrange(32)
-                if op in TRANS: v = R.randrange(8) * 4; e, ext, ad, com = rea(v), (), None, lambda: None
+                if op in TRANS + ('minterm',): v = R.randrange(8) * 4; e, ext, ad, com = rea(v), (), None, lambda: None
                 else: e, ext, ad, v, com = ea(op, st)
                 if op in TRANS + PAIRS: d &= ~1
-                if op in TRANS or op == 'unpack1632': b = 0
+                if op in TRANS + ('unpack1632', 'minterm'): b = 0
                 if op in ('load', 'c2p'): b = 0
                 if op == 'store': d = 0
                 if op == 'storem3': d &= 15
@@ -719,6 +772,7 @@ def rnd(seed, cb):
                     if ad is None: r[v] = x
                     else: mem[ad:ad + 8] = lanes(x, 8)
                 elif op in TRANS: r[d], r[d + 1] = two(op, r[v:v + 4])
+                elif op == 'minterm': r[d] = minterm(r[v:v + 4])
                 elif st:
                     if ad is None: r[v] = r[b]
                     else:
@@ -738,6 +792,7 @@ def rnd(seed, cb):
                 return
             if k < .74:
                 t, sc, A, B, x, y = R.choice([0, 1, 3]), R.choice([0, 0, 1, 3]), R.randrange(2), R.randrange(2), R.randrange(8), R.randrange(8)
+                if t == 1: B = 1 - A                  # (doc/ISA.md 8.2)
                 if R.random() < .6: e, v, com = ((0, x), ()), r[x] & 0xFFFFFFFF, None
                 else:
                     i = R.randrange(4)
@@ -796,9 +851,11 @@ def rnd(seed, cb):
         for n in range(2):                          # the accumulators, through d0 and d1
             p(dcw((0x4E7A, n << 12 | 0x81C + n))); r[n] = r[n] >> 32 << 32 | acc[n] >> 8 & 0xFFFFFFFF; acc[n] = 0
         # the block's registers and memory against the model's
-        p('\tmove.l\t#%d,(blkn).l\n\tlea\t(exp%d).l,a5\n\tbsr\tcheck' % (blk + 1, blk))
+        p('\tmove.l\t#%d,(blkn).l\n\tcmp.l\t#$%08X,a5\n\tbne\tfaila\n\tlea\t(exp%d).l,a5\n\tbsr\tcheck' % (blk + 1, A5[0], blk))
         for i in range(4):
             p('\tcmp.l\t#BUF+%d,a%d\n\tbne\tfaila' % (an[i], i))
+        for i in range(8): p('\tdc.w\t$%04X\t; move.l b%d,d0' % (0x1008 | i, i) + '\n\tcmp.l\t#%s,d0\n\tbne\tfaila' % ('BUF+%d' % an[i] if i > 3 else '$%08X' % bl[i]))
+        p(dcw(enc('load', (7, 4, 0), 0, 0) + tuple(qw(r[0]))))
         tables.append((r[:], mem[:]))
         for i in range(32):                        # (new values now and then)
             if R.random() < .15:
@@ -834,6 +891,70 @@ def rnd(seed, cb):
     return '\n'.join(o)
 
 
+def ops():
+    """every instruction on 1,000 sets of operands, from registers and from memory: the check sum of its results"""
+    R = random.Random(32)
+    o = [HEAD % 'ops']
+    p = o.append
+    def corner():
+        v = R.choice([R.getrandbits(64), R.getrandbits(64), join([R.choice([0, 1, 2, 0x7F, 0x80, 0xFE, 0xFF, 0xF8, 0x1F]) for _ in range(8)], 8),
+                      join([R.choice([0, 1, 0xFF, 0x100, 0x7FFF, 0x8000, 0xFFFF, 0xF81F]) for _ in range(4)], 16)])
+        return v if R.random() < .8 else v >> 32 << 32 | R.randrange(-2, 10) & 0xFFFFFFFF
+    T = [[corner() for _ in range(4)] for _ in range(1000)]
+    N = [40 + R.randrange(24) for _ in T]              # LOADI, STOREI
+    p('start:\tmove.l\t#$80008000,d0\n\tmovec\td0,cacr\n\tmove.l\t($F2E8).l,d0\n\tbtst\t#3,d0\n\tbne.s\thave\n\tjmp\tpass\nhave:\tlea\t(RES).l,a1')
+    ALL = list(OPS) + ['vperm']
+    for k, op in enumerate(ALL):
+        for form in range(1 if op in TRANS + ('minterm', 'vperm') else 2):
+            # operands in e0-e3 (d: its old value, and the one behind it); a0: the table; the result to (a1)
+            p('; %s\n\tmove.w\t#%d,d7\n\tlea\ttab,a0\n\tlea\tnum,a2\n\tmove.w\t#999,d6\n\tmoveq\t#0,d5' % (op, k * 2 + form + 1))
+            p('l%d_%d:' % (k, form))
+            for i in range(4): p(dcw(enc('load', (3, 0, 0), 0, 8 + i)))
+            st = op in STORES + PACKS + ('storei',)
+            x = (3, 1, 0) if st and form else (4, 1, 0) if form else (1, 0, 0) if not st else (1, 3, 0)
+            if form and not st: p('\tlea\t-24(a0),a1')
+            elif form: p(dcw(enc('store', (2, 1, 0), 8, 0)))
+            two_ = 0
+            if op == 'vperm': p(dcw(vperm(0xE5D4C3B2, 8, 9, 10)))
+            elif op in INDEX:
+                p('\tmove.w\t(a2)+,d2')
+                if op == 'loadi': p(dcw(enc(op, x, 1, 2)))
+                else: p(dcw(enc('store', (4, 7, 0), 9, 0)) + '\n' + dcw(enc('loadi', (3, 7, 0), 1, 2)) + '\n' + dcw(enc(op, x, 2, 1)))
+                if op == 'loadi': p(dcw(enc('storei', (4, 7, 0), 2, 1)) + '\n' + dcw(enc('load', (3, 7, 0), 0, 10)))
+            else:
+                two_ = op in TRANS + PAIRS
+                b = 0 if op in TRANS + ('load', 'c2p', 'unpack1632', 'minterm') else 9
+                p(dcw(enc(op, x, b, 0 if op == 'store' else 1 if op == 'storem3' else 10), op))
+            if form: p('\tlea\t(RES).l,a1')
+            res = 11 if st and not form else 10
+            if not (st and form): p(dcw(enc('store', (2, 1, 0), res, 0)))
+            if two_: p(dcw(enc('store', (5, 1, 0), 11, 0) + (8,)))
+            for i in range(4 if two_ else 2): p('\trol.l\t#1,d5\n\tadd.l\t%s(a1),d5' % ('%d' % (4 * i) if i else ''))
+            p('\tdbra\td6,l%d_%d' % (k, form))
+            c = 0
+            for (a, b, d, e), n in zip(T, N):
+                if op == 'vperm': v = [perm(0xE5D4C3B2, a, b)]
+                elif op in TRANS: v = two(op, (a, b, d, e))
+                elif op == 'minterm': v = [minterm((a, b, d, e))]
+                elif op in PAIRS: v = two(op, a, b)
+                elif op in PACKS: v = [pack(op, b, d)]
+                elif op == 'storei': v = [b]
+                elif op == 'loadi': v = [a]
+                elif op in STORES:
+                    ms = mask(op, b, d, 1) if form else [1] * 8
+                    v = [join([y if m else z for m, y, z in zip(ms, lanes(b, 8), lanes(a, 8))], 8)]
+                else: v = [alu(op, a, b, d)]
+                for y in v:
+                    for w in (y >> 32, y & 0xFFFFFFFF): c = (c << 1 & 0xFFFFFFFF | c >> 31) + w & 0xFFFFFFFF
+            p('\tcmp.l\t#$%08X,d5\n\tbeq.s\tn%d_%d\n\tjmp\tfail\nn%d_%d:' % (c, k, form, k, form))
+    p('\tjmp\tpass\nlinef:\nberr:\nirq2:\tjmp\tunexp\n\tcnop\t0,16\nnum:')
+    for i in range(0, 1000, 10): p('\tdc.w\t' + ','.join(map(str, N[i:i + 10])))
+    p('\tcnop\t0,16\ntab:')
+    for t in T: o.extend(dcq(v) for v in t)
+    p(TAIL)
+    return '\n'.join(o)
+
+
 def check_enc():
     """enc() against vasm's encodings (names this vasm knows)"""
     import os, subprocess, tempfile
@@ -841,19 +962,22 @@ def check_enc():
     src, exp = ['\tmachine\tac68080'], []
     R = random.Random(1)
     for op in OPS:
-        if op in ('storem3',): continue
+        if op in ('storem3', 'minterm', 'lslq', 'lsrq'): continue      # (names it does not have)
         for _ in range(6):
             b, d, n = R.randrange(32), R.randrange(32), R.randrange(32)
             if op in TRANS:
                 n &= ~3; d &= ~1
                 src.append('\t%s\t%s-%s,%s:%s' % (op, REGN[n], REGN[n + 3], REGN[d], REGN[d + 1])); exp.append((src[-1], list(enc(op, rea(n), 0, d))))
                 continue
-            for e, s in ((rea(n), REGN[n]), ((3, n & 7, 0), '(a%d)+' % (n & 7)), ((5, n & 7, 0), '4(a%d)' % (n & 7))):
+            for e, s in ((rea(n), REGN[n]), ((3, n & 7, 0), '(a%d)+' % (n & 7)), ((5, n & 7, 0), '4(a%d)' % (n & 7)),
+                         ((3, n & 7, 1), '(b%d)+' % (n & 7)), ((5, n & 7, 1), '4(b%d)' % (n & 7))):
                 x = [4] if e[0] == 5 else []
                 if op in ('load', 'c2p'): src.append('\t%s\t%s,%s' % (op, s, REGN[d])); w = enc(op, e, 0, d)
+                elif op == 'loadi': src.append('\tloadi\t%s,%s' % (s, REGN[d])); w = enc(op, e, 1, d)
+                elif op == 'storei': src.append('\tstorei\t%s,%s' % (REGN[b], s)); w = enc(op, e, b, 1)
                 elif op in PAIRS:
-                    d &= ~1; b *= op == 'bflyw'
-                    src.append('\t%s\t%s,%s%s:%s' % (op, s, REGN[b] + ',' if op == 'bflyw' else '', REGN[d], REGN[d + 1])); w = enc(op, e, b, d)
+                    d &= ~1; b *= op != 'unpack1632'
+                    src.append('\t%s\t%s,%s%s:%s' % (op, s, REGN[b] + ',' if op != 'unpack1632' else '', REGN[d], REGN[d + 1])); w = enc(op, e, b, d)
                 elif op == 'store': src.append('\t%s\t%s,%s' % (op, REGN[b], s)); w = enc(op, e, b, 0)
                 elif op in STORES + PACKS: src.append('\t%s\t%s,%s,%s' % (op, REGN[b], REGN[d], s)); w = enc(op, e, b, d)
                 else: src.append('\t%s\t%s,%s,%s' % (op, s, REGN[b], REGN[d])); w = enc(op, e, b, d)
@@ -879,4 +1003,4 @@ def check_enc():
 
 if __name__ == '__main__':
     if sys.argv[1] == 'enc': sys.exit(1 if check_enc() else 0)
-    print(directed(sys.argv[1]) if sys.argv[1] in ('dir', 'int', 'two') else rnd(int(sys.argv[2]), len(sys.argv) > 3))
+    print(ops() if sys.argv[1] == 'ops' else directed(sys.argv[1]) if sys.argv[1] in ('dir', 'int', 'two') else rnd(int(sys.argv[2]), len(sys.argv) > 3))

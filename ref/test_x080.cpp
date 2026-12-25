@@ -57,13 +57,15 @@ void xb(int n, u32 v) { out.w.b[n] = v; }
 void acc(int n, int64_t v) { in.w.acc[n] = out.w.acc[n] = v; }
 void xacc(int n, int64_t v) { out.w.acc[n] = v; }
 void put_m(World &x, u32 at, u64 v, int n) { for (int i = 0; i < n; i++) x.m[at + i] = v >> 8 * (n - 1 - i); }
-void m(u32 at, u64 v, int n = 8) { put_m(in, at, v, n); put_m(out, at, v, n); }
+bool set[1 << 16];                                               // memory that the test gives
+void m(u32 at, u64 v, int n = 8) { put_m(in, at, v, n); put_m(out, at, v, n); std::fill_n(set + at, n, true); }
 void xm(u32 at, u64 v, int n = 8) { put_m(out, at, v, n); }
 void sr(int v) { in.sr = out.sr = v; }
 void xcc(int ccr) { out.sr = (out.sr & 0xFF00) | ccr; }          // X 16, N 8, Z 4, V 2, C 1
 
 void test(const char *n) {
 	name = n;
+	std::fill_n(set, sizeof set, false);
 	for (int i = 0; i < 16; i++) in.r[i] = 0x10101010 * (i & 7) + 0x01020300 + i;
 	in.r[15] = STACK;
 	in.w = {};
@@ -138,7 +140,7 @@ void print(W words, int vec, u32 pc) {
 		for (u64 v : x->w.e) printf("%llx ", (unsigned long long)v);
 	}
 	printf("|");
-	for (u32 i = 256; i < sizeof in.m; i++) if (in.m[i] != u8(i * 7 ^ i >> 8)) printf("%x:%x ", i, in.m[i]);
+	for (u32 i = 256; i < sizeof in.m; i++) if (set[i]) printf("%x:%x ", i, in.m[i]);
 	printf("|");
 	for (u32 i = 256; i < sizeof in.m; i++) if (in.m[i] != out.m[i]) printf("%x:%x ", i, out.m[i]);
 	printf("\n");
