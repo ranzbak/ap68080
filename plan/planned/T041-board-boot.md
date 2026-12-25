@@ -49,6 +49,10 @@ From the main session, 2026-12-25:
 - b4 (superproject 1946f173, core ed4bd6a): 42,832 LUTs, `clk_114` +0.594, but `clk_ddr` **-0.232**, 37 end points, all from `g_sched.u_core/wr_mode_q` of the DDR3 controller (unchanged; +0.10, +0.04, +0.14, +0.08 in the four images before).
   b5 (`IMPL_EFFORT=high`) and b6 (`OPT_DIRECTIVE=ExploreArea`) are the same source. If they miss as well, `wr_mode_q` needs a copy or a register: a change in the superproject, with the DDR3 benches.
 
+- **The image for the first try is b6**: superproject 1946f173, core ed4bd6a, `OPT_DIRECTIVE=ExploreArea`; 42,240 LUTs, 14,256 slices (89.9 %), 115 BRAM, 66 DSP; every clock met, WNS +0.022 (`clk_ddr`), `clk_114` +0.435, WHS +0.036.
+  `~/.cache/ap080-images/b6_1946f173_ed4bd6a.bit`, sha256 c8fd02a7. T050's first pass on this core: 157 of 157 programs equal on the netlist and the RTL (one memory mode; t_fpmove_clk waits for T068).
+  b5 came out exactly as b4: `IMPL_EFFORT=high` is what the project does anyway.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
