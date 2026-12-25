@@ -45,3 +45,4 @@ t_conf_c9
 t_conf_c10
 t_conf_c15
 t_conf_c21
+t_wpframe

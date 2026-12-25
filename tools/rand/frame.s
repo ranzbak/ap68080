@@ -48,7 +48,7 @@ h_skip:	movem.l	d0/a0,-(sp)
 	move.l	10(sp),d0
 	sub.l	#code,d0
 	cmp.l	#$E000,d0
-	bcc.s	bad
+	bcc.s	h_out
 	lsr.l	#1,d0
 	add.l	#lens,d0
 	move.l	d0,a0
@@ -57,6 +57,11 @@ h_skip:	movem.l	d0/a0,-(sp)
 	beq.s	bad			; no instruction starts there
 	add.l	d0,d0
 	add.l	d0,10(sp)
+	movem.l	(sp)+,d0/a0
+	rte
+h_out:	cmp.l	#$F0000,d0		; a jump to where no memory is
+	bcs.s	bad
+	move.l	a4,10(sp)
 	movem.l	(sp)+,d0/a0
 	rte
 bad:	movem.l	10(sp),d0/a0

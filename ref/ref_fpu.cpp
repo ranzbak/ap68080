@@ -484,6 +484,11 @@ void Ref::fp_store(u16 x) {
 	int tag = tag_of(v);
 	Ea e = reg ? Ea{Ea::Reg, ry, 0, 0} : ea(n, 0x1FD);
 	u32 addr = e.k == Ea::Mem ? e.a : 0;
+	if (e.k == Ea::Mem) {              // an access error (priority 1) goes before what the FPU has to say (UM table 8-4)
+		Acc a{addr, std::min(n, 4), dfcode(), false, false, false, 0};
+		mode_of(a, false);
+		mode_of(a, false, a.n - 1);
+	}
 	fpiar = ipc;
 	if (pack || tag == DENORM) fp_datatype(x, v, tag, v, tag, pack ? E1 | TB : TB, addr);
 	fpsr &= ~0xFF00u;

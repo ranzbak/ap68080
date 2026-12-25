@@ -6,7 +6,7 @@
 # goes to every run, in front of the seed's.  JOBS=<n> (2) at a time.  DEFS="+define+PIPES=2 ...": for every build.
 # X=<X080><FINT_HW>: all seeds with these options ("11").  CORE=<directory>: another checkout's rtl/.  GEN="--drop 3,7-9": to gen.py.
 # SIM11=<simulator>, SIM00, SIM10, SIM01: no build.
-# COV=1: what every run covered, in build/rand/cov/ (tb/cov_check.py).  KEEP=1: the .hex files of passed seeds stay.
+# COV=1: what every run covered, in build/rand/cov/ (tb/cov_check.py); t_berr too, for a push that fails needs the bench's help.  KEEP=1: the .hex files of passed seeds stay.
 # Last line: RAND PASS or RAND FAIL.  build/rand/summary.txt has a line for each seed, build/rand/<seed>.log the end of a failure.
 set -e
 cd "$(dirname "$0")/.."
@@ -16,9 +16,11 @@ export VASM=${VASM:-/opt/amiga-cc/vbcc/bin/vasmm68k_mot} GEN COV KEEP X
 export D=${D:-build/rand}
 mkdir -p "$D/cov"
 [ -z "$CORE" ] || export SRCS="$("$CORE/tools/rtl_files.sh" | tr '\n' ' ' | sed "s#rtl/#$CORE/rtl/#g")" INCS="-I$CORE/rtl -I$CORE/rtl/fpu"
-for x in ${X:-11 00 10 01}; do
+for x in ${X:-11 00 10 01} ${COV:+11}; do
 	v=SIM$x
-	[ -n "${!v}" ] || export "$v=$(LOCK=1 DEFS="$DEFS +define+X080=${x:0:1} +define+FINT_HW=${x:1}" tb/build_sim.sh)"
+	[ -n "${!v}" ] || printf -v "$v" %s "$(LOCK=1 DEFS="$DEFS +define+X080=${x:0:1} +define+FINT_HW=${x:1}" tb/build_sim.sh)"
+	[ -x "${!v}" ] || { echo "RAND FAIL: no simulator"; exit 1; }
+	export "$v"
 done
 # the seed's options: bits of a hash
 opts() {
@@ -45,6 +47,11 @@ one() {
 	fi
 }
 export -f opts one
+if [ -n "$COV" ]; then
+	rm -f "$D"/cov/*.txt
+	tb/build_asm.sh t_berr
+	"$SIM11" +prog=tb/build/t_berr.hex "+cov=$D/cov/t_berr.txt" | grep -q '^LOCK PASS' || { echo "RAND FAIL: t_berr"; exit 1; }
+fi
 seq "$first" $((first + count - 1)) | xargs -P "${JOBS:-2}" -I{} bash -c 'one "$@"' _ {} "${plus[@]}" > "$D/summary.txt"
 sort -n -k2 -o "$D/summary.txt" "$D/summary.txt"
 [ "$count" -gt 20 ] || cat "$D/summary.txt"

@@ -104,7 +104,9 @@ is used once. Kickstart adds up its ROM that way: 111 ms instead of 960 (M, Kick
   of the other address does not, as on every 68040. No region that data is cached from has a mirror on the Amiga.
 - Copyback lines are pushed on eviction, by CPUSH and CINVL's neighbours, and by a noncachable access.
 - A store, or the read of TAS, CAS and CAS2, that a DTT write protects, wholly or in its part over a 16 MB boundary, changes nothing: no register, flag, line or bus access. Vector 2, format $7; the
-  stacked PC is the instruction's own.
+  stacked PC is the instruction's own. The read of any operand that the instruction writes too is checked the same way, with RW clear: of a
+  protected operand where no memory is, the protection is reported, not the bus error (a 68040 reads first). Only a noncachable half in front of a
+  protected one is read, and its bus error reported, first.
 - A store with a bus error (T023): the cache may have its data, memory has not. The handler completes the write (`ISA.md` section 4.1). While commit reads the failed stores, no
   new one leaves the buffer (`we_frz`). A pushed line is clean then: its data is in the frame.
 - A fill with an error is not kept (`nofill`). The load that wanted a good long word of it reads it alone; a copyback store goes to the bus.

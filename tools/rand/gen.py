@@ -5,6 +5,7 @@
   tools/rand/gen.py <first seed> <count> <directory>            <directory>/r<seed>.hex for each
   tools/rand/gen.py <seed> 1 <directory> --drop 3,7-12          without these groups: to make a failing program small
   tools/rand/gen.py <seed> 1 <directory> --asm [--drop ...]     r<seed>.s too, for tb/asm/ and to read; --list: its groups
+  --caches 0, --caches 1            the same programs with both caches off, on, all the time (else CACR is changed too)
 
 A program needs no checks of its own and may do anything but leave its memory: every exception goes on behind the
 instruction (tools/rand/frame.s), so all of them run with every option of the core, traced, in user mode and with interrupts.
@@ -230,7 +231,7 @@ def row1(q, force, idx):
     if rt in ('MOVEP_MR', 'MOVEP_RM') and (y > 3 or force is not None): return None
     w = [op]
     d, d2, any_ = dn(), dn(), rnd(16)
-    if rt == 'MOVES': w += [any_ << 12 | 0x800 if chance(.5) else pick([d, 8 + an()]) << 12]
+    if rt == 'MOVES': w += [(8 | y if m in (3, 4) and chance(.3) else any_) << 12 | 0x800 if chance(.5) else pick([d, 8 + an()]) << 12]
     elif rt == 'CHK2': w += [any_ << 12 | rnd(2) << 11]
     elif rt == 'CAS': w += [rnd(8) << 6 | d]
     elif rt == 'CAS2': w += [(8 | rnd(4)) << 12 | rnd(8) << 6 | d, (8 | rnd(4)) << 12 | rnd(8) << 6 | d2]
@@ -318,6 +319,10 @@ AM = sorted(set(gen_ammx.OPS.values()))
 
 def ammx():
     """(sometimes with a B register as a pointer, set right in front of it)"""
+    if chance(.06):                                              # PADDW, some clocks, STORE of its result
+        n, b = rnd(8, 32), rnd(32)
+        return [I(0xFE00 | (b >> 4) << 7 | (n >> 4) << 6 | rnd(8), (b & 15) << 12 | (n & 15) << 8 | 0x11)] + \
+            [I(0x7000 | dn() << 9 | rnd(256)) for _ in range(rnd(7))] + [I(0xFE10 | (n >> 4) << 7 | rnd(4), (n & 15) << 12 | 4)]
     pre = []
     while True:
         code = pick(AM) if chance(.98) else rnd(256)
@@ -357,7 +362,8 @@ def ammx():
 
 buf = []
 x080.emit = lambda w, may_trap=False: buf.append(I(*[v & 0xFFFF for v in w]))
-X080 = [x080.bank] * 7 + [x080.bregs] * 3 + [x080.e00] * 4 + [x080.misc] * 3 + [x080.acc] + [x080.plain] * 5
+MORE80 = lambda: x080.emit([0x0EBC, rnd(7) << 12 | rnd(4) << 6 | 0x10, rnd(0x10000), rnd(0x10000)])    # MOVEX.L #
+X080 = [MORE80] + [x080.bank] * 7 + [x080.bregs] * 5 + [x080.e00] * 7 + [x080.misc] * 3 + [x080.acc] + [x080.plain] * 5
 
 
 def int80():
@@ -466,8 +472,18 @@ def g_jump():
     return j + over + [l]
 
 
+def g_was():
+    """a loop that finds a branch in the first round, something else in its place in the next ones"""
+    l, b = L(), L()
+    with keep(7): mid, end = some(0, 3), some(0, 3)
+    new = pick([0x7000 | dn() << 9 | rnd(256), 0x4E71, 0x6002, 0x6002 | pick(CC) << 8])
+    return [I(0x7E00 | rnd(1, 4)), l, I(0x4E71), b, I(pick([0x6002, 0x6002 | pick(CC) << 8])), I(0x4E71)] + mid + \
+        [I(0x33FC, new, *ab(b))] + end + [I(0x51CF, rel(l)), I(0x7E00 | rnd(63))]
+
+
 def g_smc():
-    """a store into the code ahead"""
+    """a store into the code ahead, or behind"""
+    if chance(.2) and 7 not in S.keep: return g_was()
     l, d = L(), dn()
     new = pick([0x7000 | d << 9 | rnd(256), 0x5280 | rnd(8) << 9 | rnd(2) << 8 | d, 0xD080 | d << 9 | rnd(8), 0x4E71, 0x4480 | d, 0xE388 | d])
     old = pick([0x7000 | d << 9 | rnd(256), 0x5280 | d, 0x4680 | d, 0x4E71])
@@ -512,10 +528,25 @@ def g_fresh():
     return t
 
 
+def g_movem():
+    """MOVEM that loads its own base, index"""
+    if 12 in S.keep: return [row()]
+    d, m = dn(), pick([2, 5, 6, 6])
+    l = R.getrandbits(16) & R.getrandbits(16) & sum(1 << n for n in range(16) if wr_ok(n)) | 1 << 12 * chance(.7) | 1 << d
+    return [I(0x287C, *hl(pick(AREAS) + disp())), I(0x7000 | d << 9 | rnd(64)),
+            I(0x4C84 | rnd(2) << 6 | m << 3, l, *([] if m == 2 else [disp() & 0xFFFF] if m == 5 else [d << 12 | 0x800 | rnd(4) << 9 | rnd(256)]))]
+
+
 def g_berr():
     """operands where no memory is, some over the end of it"""
     if 12 in S.keep: return [row()]
-    a = pick([0x00100000 + rnd(0x600000), 0x00FFFFC + rnd(8), 0x04000000 + rnd(1 << 28), 0x80000000 + rnd(1 << 30)])
+    if chance(.15):                                              # nor code: h_out in frame.s goes on at A4
+        l = L()
+        return [I(0x49FA, rel(l)), I(0x4EF9, *hl(0x00100000 + 2 * rnd(0x300000))), l]
+    if chance(.15):                                              # a store whose second half is protected
+        d = dn()
+        with keep(12): return [I(0x203C | d << 9, *hl(0x0400C004)), I(0x4E7B, d << 12 | 7), I(0x287C, *hl(0x03FFFFFD + rnd(3))), row(pick(COMMON), 4) or I(0x2880), I(0x2880)]
+    a = pick([0x00100000 + rnd(0x600000), 0x03FFFFFC + rnd(8), 0x04000000 + rnd(1 << 28), 0x80000000 + rnd(1 << 30)])
     with keep(12):
         t = [I(0x287C, *hl(a & ~1 if chance(.6) else a))] + [row() for _ in range(rnd(0, 2))]
         for _ in range(rnd(1, 3)):
@@ -550,12 +581,17 @@ def g_sr():
 DTT = [0, 0x0000C000, 0x0000C020, 0x0003C020, 0x0000C040, 0x0000C060, 0x00008020, 0x0000A020, 0x0000A000, 0x00008040]
 
 
+def cacr():
+    v = pick([0x80008000] * 5 + [0x8000, 0x80000000, 0])
+    return v if MIX['caches'] is None else 0x80008000 * MIX['caches']
+
+
 def g_ctl():
     """control registers, caches (in user mode: privilege violations)"""
     k, d = rnd(8), dn()
     lit = lambda v: I(0x203C | d << 9, *hl(v))
     to = lambda c: I(0x4E7B, d << 12 | c)
-    if k == 0: return [lit(pick([0x80008000, 0x80008000, 0x8000, 0x80000000, 0])), to(2)]
+    if k == 0: return [lit(cacr()), to(2)]
     if k == 1: 
         v = pick(MIX['dtt'])                                     # write protected: only what user mode writes, for the stacks must work
         return [lit(v | 4 if v & 0xE000 == 0x8000 and chance(.3) else v), to(7)]
@@ -563,6 +599,7 @@ def g_ctl():
     if k == 3: return [lit(pick([0, VBR2])), to(0x801)]
     if k == 4: return [I(0x7000 | d << 9 | rnd(8)), to(rnd(2))]
     if k == 5: return [to(pick([3, 0x805, 0x806, 0x807, 0x81C, 0x81D, 0x802, 8]))]
+    if k == 6 and not S.dirty and chance(.5): return [I(0xF400 | pick([8, 0x10, 0x18]) | rnd(1, 4) << 6 | rnd(8))]
     if k == 6: return [I(0xF420 | pick([8, 0x10, 0x18]) | rnd(1, 4) << 6 | rnd(8))]
     return [I(0xF498)] if chance(.5) else [junk()]
 
@@ -574,7 +611,8 @@ def g_fsave():
 
 
 def g_trap():
-    k = rnd(8)
+    k = rnd(9)
+    if k == 8: return [I(0xF23C, 0x9000, 0, R.getrandbits(8) << 8), I(0xF23C, 0x5820 | rnd(8) << 7, pick([0, 0, 3])), fpu()]      # FDIV.B #0 or #3, some traps enabled
     if k < 3: return [junk()]
     if k == 3: return [I(0x4E40 | rnd(1, 16))]
     if k == 4: d = dn(); return [I(0x7000 | d << 9), row(pick([r for r in ROWS if r.e.rt in ('DIVW',)])) if chance(.5) else I(0x80C0 | pick([0, 0x100]) | dn() << 9 | d)]
@@ -595,7 +633,7 @@ def g_rare():
     return [row(pick([r for r in ROWS if r.e.rt in ('MOVES', 'CAS2', 'MOVE16', 'CHK2')]))]
 
 
-GROUPS = [g_branch, g_loop, g_call, g_jump, g_smc, g_fresh, g_berr, g_link, g_sr, g_ctl, g_fsave, g_trap, g_rare, lambda: some(3, 12)]
+GROUPS = [g_branch, g_loop, g_call, g_jump, g_smc, g_fresh, g_berr, g_link, g_sr, g_ctl, g_fsave, g_trap, g_rare, lambda: some(3, 12), g_movem]
 
 
 class Sub:
@@ -628,10 +666,12 @@ def preamble():
     if chance(.5): t += [i for _ in range(rnd(1, 3)) for i in g_ctl()]
     near = pick(AREAS) + rnd(-256, 256)
     for n in range(4): t += [I(0x41F9 | n << 9, *hl(near + disp() if chance(.6) else pick(AREAS) + (disp() if chance(.5) else 0)))]
+    if chance(.4): t += [I(0xF239, 0xD0FF, *hl(FPX + 12 * rnd(20)))]             # FP0-FP7: ordinary numbers again, mostly
+    if chance(.4): t += [I(0xF23C, 0x9000, 0, rnd(16) << 4)]                     # FPCR: rounding
     t += [I(0x7E00 | rnd(63))]
     k = R.random()
     sr = 0x2000 if k < .45 else 0 if k < .8 else 0x3000 if k < .9 else sr_word()
-    return t + [I(0x46FC, sr | (rnd(8) << 8 if chance(.1) else 0))]
+    return t + [I(0x46FC, sr | (rnd(8) << 8 if chance(.1) else 0) | (pick([0x8000, 0x8000, 0x4000]) if chance(.15) else 0))]
 
 
 def program():
@@ -640,11 +680,11 @@ def program():
     # what this program is made of: a mixture, or mostly one kind
     w = [R.random() ** 2 * v for v in (3, 1.2, 1.2, 1.2, .7)]
     MIX['one'] = ([row, int80, fpu, ammx, pointer], [w[0] + .3] + w[1:])
-    MIX['groups'] = [R.random() ** 2 * v for v in (4, 2.5, 2, 1, 1.5, 3, .5, 1, 1, .8, .5, .8, .1, 4)]
+    MIX['groups'] = [R.random() ** 2 * v for v in (4, 2.5, 2, 1, 1.5, 3, 1.5, 1, 1.5, .8, .5, 1.2, .3, 4, .4)]
     S.dirty = chance(.75)
     MIX['dtt'] = DTT if S.dirty else [v for v in DTT if v & 0x60 != 0x20]
     tail = subs()
-    g = []
+    g = [[I(0x203C, *hl(cacr())), I(0x4E7B, 2)]]
     for _ in range(MIX['blocks']):
         g.append(preamble())
         for _ in range(rnd(4, 14)): g.append(R.choices(GROUPS, MIX['groups'])[0]())
@@ -702,10 +742,10 @@ def frame():
     return FRAME
 
 
-def image(seed, drop=(), blocks=8):
+def image(seed, drop=(), caches=None, blocks=16):
     """(groups, code, {address: words})"""
     R.seed(seed)
-    MIX['blocks'] = blocks
+    MIX['blocks'], MIX['caches'] = blocks, caches
     groups = program()
     t = tables()
     code = layout(groups, drop)
@@ -718,17 +758,21 @@ def image(seed, drop=(), blocks=8):
 
 
 def main(argv):
-    opt = argv.index('--drop') if '--drop' in argv else None
-    drop = set()
-    if opt is not None:
-        for p in argv[opt + 1].split(','):
+    drop, caches = set(), None
+    if '--caches' in argv:
+        i = argv.index('--caches')
+        caches = int(argv[i + 1])
+        del argv[i:i + 2]
+    if '--drop' in argv:
+        i = argv.index('--drop')
+        for p in argv[i + 1].split(','):
             a, _, b = p.partition('-')
             drop |= set(range(int(a), int(b or a) + 1))
-        del argv[opt:opt + 2]
+        del argv[i:i + 2]
     flags = [a for a in argv if a[:2] == '--']
     first, count, out = [a for a in argv if a[:2] != '--']
     for seed in range(int(first), int(first) + int(count)):
-        groups, code, t = image(seed, drop)
+        groups, code, t = image(seed, drop, caches)
         if '--list' in flags: print('groups 0 to %d, subroutines from %d' % (len(groups) - 1, len(groups) - len(SUBS)))
         m = frame() + [0] * (max(a // 2 + len(w) for a, w in t.items()) - len(frame()))
         for a, w in t.items(): m[a // 2:a // 2 + len(w)] = w

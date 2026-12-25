@@ -5,6 +5,8 @@
 ;   1-5   FSNGLE, all bits of the destination kept: Dn, (An), (An)+, -(An), (d16,An)
 ;   6     FDBcc: the counter
 ;   7     the same FSNGLE without the enable bit does write
+;   8     an exception that waits (overflow, enabled) is taken in front of the illegal FPU word behind it, whose own comes
+;         when it is there again (MC68040UM table 8-4: priority 2 and 3; seeds 14, 36, 50)
 ;   98    an unexpected exception
 
 FAILREG	equ	$F100
@@ -21,12 +23,16 @@ check	macro				; number, D or A register, value, memory expected
 	endm
 
 	org	0
-	dc.l	$3400,start
-	rept	46
+	dc.l	$3400,start,unexp,unexp,h_ill
+	rept	43
 	dc.l	unexp
 	endr
 	dc.l	h_bsun				; 48
-	rept	207
+	rept	4
+	dc.l	unexp
+	endr
+	dc.l	h_ovfl				; 53
+	rept	202
 	dc.l	unexp
 	endr
 
@@ -57,6 +63,13 @@ start:	move.l	#$11223344,(buf).l
 	bne	fail_7
 	tst.l	d6
 	bne	fail_7
+	fmove.l	#$1000,fpcr			; 8
+	fmove.l	#0,fpsr
+	fmove.x	(big).l,fp0
+	fmul.x	fp0,fp0
+	dc.w	$F200,$007F
+	cmp.l	#$00530004,d6
+	bne	fail_8
 	move.w	#$600D,(DONEREG).l
 	bra.s	*
 
@@ -75,6 +88,15 @@ h_bsun:	fsave	-(sp)				; go on behind the conditional, all but FScc (d16,An) and
 .w3:	addq.l	#2,2(sp)
 .w2:	rte
 
+h_ovfl:	fsave	-(sp)
+	lea	$3400-8,sp			; (the frame is thrown away)
+	move.w	#$53,d6
+	swap	d6
+	rte
+h_ill:	addq.l	#4,d6
+	addq.l	#4,2(sp)
+	rte
+
 fail_1:	moveq	#1,d7
 	bra.s	fail
 fail_2:	moveq	#2,d7
@@ -89,6 +111,8 @@ fail_6:	moveq	#6,d7
 	bra.s	fail
 fail_7:	moveq	#7,d7
 	bra.s	fail
+fail_8:	moveq	#8,d7
+	bra.s	fail
 unexp:	moveq	#98,d7
 fail:	move.w	d7,(FAILREG).l
 	move.w	#$BAD0,(DONEREG).l
@@ -96,3 +120,4 @@ fail:	move.w	d7,(FAILREG).l
 
 	cnop	0,16
 buf:	dc.l	0
+big:	dc.l	$7FFE0000,$80000000,0
