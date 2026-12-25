@@ -69,8 +69,8 @@ From T013:
 |---|---|---|
 | `X0 tb/run_tests.sh` | ef24a8b | ALL PASSED: 624 runs; 4 more, all of `t_fpmove_clk`, WAIT for T068. Clocks as on ff9b0bc in every run but `t_dedis`, which got its NOP |
 | `tb/run_tests.sh` | ef24a8b | ALL PASSED: 624 runs, the same 4 WAIT |
-| `X0`, sampled corpus, `tb/vm_corpus.sh` | 982eaf2 (the RTL of ff9b0bc) | CORPUS PASS: 7,745 of 7,745 slices (6,792 integer, 953 FPU), 1,878,049 rounds; 23 fail, exactly those of `tb/corpus_exceptions.txt`; FP rounds: 0 mismatches between corpus and model where both decide |
-| the same, only the @N@ slices of the instructions that write with a routine or an odd address, or restart (`buserr_insn`, MOVEP, MOVEC2, LINK, PEA, MOVE.L) | ef24a8b (this task's RTL) | @C2@ |
+| `X0`, sampled corpus, `tb/vm_corpus.sh` | 982eaf2 (the RTL of ff9b0bc) | CORPUS PASS: 7,745 of 7,745 slices (6,792 integer, 953 FPU), 1,878,049 rounds; 23 fail, all on `tb/corpus_exceptions.txt` with the listed number of mismatches (its four other slices, BasicFPU arithmetic, are in no corpus on this machine); FP rounds: 0 mismatches between corpus and model where both decide |
+| the same, locally, only the 114 slices of the instructions that store with a routine or in several parts (MOVES, MOVEM, CAS, CAS2, TAS, MOVE16, LINK, BFINS, BSR, PACK, UNPK, ADDX and the like, RTE, MOVEC2) | ef24a8b (this task's RTL) | CORPUS PASS: 112 PASS, the two listed MOVEC2 slices; 60,161 rounds. This shows that nothing else changed; the new fault itself is tested by `t_ttmode` only |
 | `X0`, whole corpus on the reference model | ef24a8b | 6,769 of 6,792 integer slices, the other 23 the listed ones, 27,014,475 rounds; 953 of 953 FPU slices, 2,800,360 rounds, 1,549,832 of them decided by the corpus. So the lists hold for every round, not only for the sample |
 | `tb/run_unit.sh useq X080=0`, `useq`, `fetch`, `backend`, `backend PIPES=2`, `snoop`; `tb/lint.sh`; `make -C ref test` | eb7b830 | PASS, all; 1,534 tests of the model |
 | `ref/run_ref.sh all` | eb7b830 | 158 passed, 30 empty, 8 stop at a known difference, 0 failed: REF PASS |
