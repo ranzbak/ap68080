@@ -8,3 +8,4 @@ WARNING: [Synth 8-6014] Unused sequential element w_reg was removed.  [/x/rtl/ap
 WARNING: [Synth 8-327] inferring latch for variable 'x_reg' [/x/rtl/ap68080_exec.sv:10]
 INFO: [Synth 8-223] decloning instance 'dc/g_way[2].ram' (ap68080_sdp__parameterized0) to 'dc/g_way[3].ram'
 WARNING: [Synth 8-7257] Removed RAM (g_way[2].ram/mem_reg) due to inactive write enable.
+WARNING: [Synth 8-324] index -2 out of range [/root/wt/AP68080/rtl/ap68080_dcache.sv:270]

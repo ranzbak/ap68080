@@ -490,7 +490,6 @@ always_ff @(posedge clk) begin
 	end
 end
 assign fill_addr = fl_a;
-assign fe_pc = sl_cont ? sl_pc : a_v && !exh ? {a.pc, rp} : f3_pc;
 
 always_ff @(posedge clk) begin                    // invalidation
 	inv_done <= 1'b0;
@@ -560,6 +559,7 @@ logic          a_v, b_v, src_v, a_free, adv, pop, q_ne, q_we;
 logic [QW:0]   q_w, q_r;
 logic [2:0]    rp;
 logic          exh;                               // row a is used up (its last instruction ended in the next row's branch)
+assign fe_pc = sl_cont ? sl_pc : a_v && !exh ? {a.pc, rp} : f3_pc;
 assign q_ne  = q_w != q_r;
 assign src   = q_ne ? qo : r;
 assign src_v = q_ne || r_v;

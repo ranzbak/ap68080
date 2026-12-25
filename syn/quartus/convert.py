@@ -12,18 +12,9 @@ import re
 import sys
 
 
-FE_PC = "assign fe_pc = sl_cont ? sl_pc : a_v && !exh ? {a.pc, rp} : f3_pc;\n"
 # Not legal SystemVerilog, though Vivado and Verilator take it as it is meant: to be corrected in rtl/ (T051), then out of here.
 # Each text must be there exactly once, so that a correction in rtl/ does not pass unnoticed.
-FIXES = {
-    # used before the declaration (doc/TRAPS.md V1)
-    "ap68080_fetch.sv": [(FE_PC, "\n"), ("\nassign q_ne  = q_w != q_r;\n", "\n" + FE_PC[:-1] + " assign q_ne  = q_w != q_r;\n")],
-    # a size cast keeps the sign of an int (IEEE 1800-2017 6.24.1): SW'(2) is -2, outside of sa[3:0]
-    "ap68080_dcache.sv": [("sa[SW'(i+j)]", "sa[(i+j) % SB_N]")],
-    # block RAM: the module promises the old word at a read of the word being written, no_rw_check gives that away
-    "ap68080_ram.sv": [('(* ramstyle = "no_rw_check", ram_style = "block" *) logic [DW-1:0] mem [1 << AW];\n' + b,
-                        '(* ram_style = "block" *) logic [DW-1:0] mem [1 << AW];\n' + b) for b in ("\tlogic [DW-1:0] q1;", "\tinitial for")],
-}
+FIXES = {}
 
 
 def inside(m):
