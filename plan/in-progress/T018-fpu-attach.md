@@ -113,6 +113,10 @@ cache twice, the difference was 0. The "PASS" of `t_fpmove` above is about value
 failure (1187 on this branch). Expected failure, listed in `tb/sets/int_wait.txt`: with T020's boot part (3e2ab95) it fails in row 1087. The reason is the blocking FPU, so
 the limits stay until the FPU overlaps, after T028. Clocks measured without the clock register and the cheap part of the cure: ARCHITECTURE.md 9.
 
+2026-12-25: main merged with T028 in it. New `t_fpu_late`: a late result as operand, index and register list of an FPU instruction, on the register it writes, in front of its traps.
+Planted: RR's wait for operand a and for operand b removed, both found; for the destination not found: an FMOVE to Dn always ends after the late result. The clocks per FPU instruction
+are the same as before T028. The run before the merge had the T0 fix and passed the corpus as below.
+
 ## Result
 
 Every 68040 FPU instruction, its exceptions, all state frames, FSAVE, FRESTORE and FMOVEM run on the core. Timing is not measured: `syn/gate_t018.sh` waits for the VM.
@@ -127,7 +131,7 @@ Simulator Verilator, one pipe; FPU corpus and `t_fpu` with `X080=0`, `FINT_HW=0`
 | `tb/run_cputest.py <FBASIC, FILLG, FINT, FPACK> --full --sample 300:24` | @A@ |
 | the same, FBASIC2 | @B@ |
 | the same, FBASIC2 with `X080=1`, for information | @C@ |
-| `tb/run_bench.sh` | Whetstone equals the host in double precision: 13.42 MWIPS, 845,535 clocks a loop; Dhrystone 57.19 DMIPS; `whet_2` LOCK PASS, 208,647 instructions |
+| `tb/run_bench.sh` | Whetstone equals the host in double precision: 13.55 MWIPS, 836,991 clocks a loop; Dhrystone 58.27 DMIPS (before T028 13.42 and 57.19); `whet_2` LOCK PASS, 208,647 instructions |
 | `tb/run_unit.sh` `useq`, `backend` (PIPES 1 and 2), `fpu53 +seeds=5`; `ref_fpu53` | PASS, 0 mismatches, no list of known differences any more |
 | `ref/run_ref.sh all`; `tb/lint.sh`; `ref/check_decode.py` | 107 passed, 7 empty, 5 known stops, 0 failed; LINT PASS; DECODE PASS |
 

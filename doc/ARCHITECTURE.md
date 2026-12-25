@@ -375,6 +375,11 @@ frames as in `ap68040_fpif.sv`).
 
 **What overlapping the FPU needs** (after T028 and T018; today every FPU uop stays in EX until `ap68040_fpif` is done with it):
 
+- The tracking is T028's (section 3, "Late results"). To add: a busy bit for each FP register and one each for FPSR, FPCR and FPIAR, as `bx` in `ap68080_agen.sv`, set when
+  the uop leaves RR; the FP register numbers can share `wa`, `wb`, `wd` of `uop_t` with AMMX. The pipelined operations have a fixed length and can clear their bit early enough to
+  forward; the state machine's (12 and 19 clocks, FDIV, FSQRT) clear it with `fp_done`. FMOVE to Dn becomes `late` with a fixed `n`. A late uop may never trap: see "Precision" below.
+  Tests that are ready: `t_fpmove_clk` (limits), `t_overlap` loop 8 (FADD and three ADD.L: 13 clocks, 4 without the wait), `t_fpexc`, `t_irq_fpu`, `t_fpu_late`. By T028's model Whetstone goes from 1.48 to 2.02.
+
 - An arithmetic operation may already finish after its instruction has committed (`bg`, `f_pdone`), and the FPU keeps its own registers in
   order (`fr_valid`). What is missing is letting *integer* instructions pass: the uops of an FMOVE, FADD and so on hold EX for CHK,
   GET, DISP and END.
