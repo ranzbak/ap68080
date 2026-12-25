@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // The core while lines are being filled (doc/MEMORY.md section 2): random programs of loads and stores to a few lines, most of them of one
-// set, straight through cold code.  +seeds=<n> (20) +first=<n> (1)
+// set, straight through cold code.  +seeds=<n> (20) +first=<n> (1) +noerr
 // Beside the program: chipset writes to the line on the bus (which change nothing), and in every second seed bus errors, each once, on any
 // beat of a read.  The access error handler counts and returns, so the instruction runs again.
 // Checked: registers and memory at the end against the bench's own model; an access error comes only for an operand or an instruction that
@@ -178,7 +178,7 @@ module tb_fill;
 		end
 		errors += mp.bad;
 		$display("%0d clocks, %0d chipset writes to a line on its way, %0d bus errors in data lines, %0d in code; access errors: %0d data, %0d code", n_clk, n_snoop, n_err, n_ferr, n_trap, n_ctrap);
-		if (seeds >= 20 && (n_snoop < 1000 || n_err < 100 || n_ferr < 20 || n_trap < 20 || n_trap + 20 > n_err)) fail("too little has happened");
+		if (seeds >= 20 && (n_snoop < 1000 || (!$test$plusargs("noerr") && (n_err < 100 || n_ferr < 20 || n_trap < 20 || n_trap + 20 > n_err)))) fail("too little has happened");
 		if (errors == 0) $display("PASS fill seeds %0d to %0d", first, first + seeds - 1); else $display("FAIL fill: %0d errors", errors);
 		$finish;
 	end

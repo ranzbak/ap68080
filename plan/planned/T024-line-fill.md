@@ -69,7 +69,48 @@ From T003:
 - 2026-12-25: step 1: 0.8 long words of code a round (wrong paths behind BCC and DBRA). Kickstart's overlay off at 131.2 ms instead of 979.7 (AP68040 711.8): the checksum takes 111 ms, not 960.
 - 2026-12-25: tried and left out: a "used again" bit that keeps the loop's block when fetch runs ahead of a wrong DBRA: 0.65 instead of 0.83 long words, 1 to 4 % of the loop.
 - 2026-12-25: planted faults for step 1: seven, six found by `tb_fetch`, `tb_snoop` and `t_smc_near`; the seventh (a device's block is kept) by the new `t_region` 72.
+- 2026-12-25: step 2, planted faults: eleven, eight found by `tb_fill`. A line invalidated while it comes in was not (the bench never changed memory behind the cache), nor a noncachable store into it: `tb_fill` has both
+  now and finds them. Not found: `aerr` set for an access that no longer waits (`st == W_FILL`); it is a guard.
+- 2026-12-25: step 3 built, tested and taken out again: cold straight code 5 to 8 % faster (`bench_miss` 7), but Kickstart to its first disk access 951.1 instead of 951.4 ms, Ink no gain, Dhrystone and Whetstone have no misses. It needed
+  a 26-bit compare and more state in fetch, where the worst paths are.
+- 2026-12-25: T023 merged (da85f67). `t_exceptions` 141 then failed: with the cache off its target was in a block that fetch had held since before the error was armed. The test drops it now (CINVA).
 
 ## Result
 
-(test command, result, commit hash)
+A load goes on after the first burst; code without the instruction cache runs short loops without the bus. Fetch still waits for the whole line (below). Timing is not measured: `syn/gate_t024.sh` waits for the VM.
+
+On the VM (Verilator, one pipe unless noted), T023 merged at da85f67:
+
+| Command | Result |
+|---|---|
+| `tb/run_unit.sh fill +seeds=300`; `+seeds=60 +first=1001 +noerr` | PASS; the second FAIL at first (the bench asked for bus errors in spite of `+noerr`), PASS after that was corrected |
+| `tb/run_tests.sh $(cat tb/sets/mem.txt)`, also `+noburst`; the sets `sup`, `int_all`, `fpu`, `ammx` | ALL PASSED |
+| `tb/run_tests.sh t_berr t_berr_sweep audit_rte_fault_* audit_rte_natural_0000 _300c audit_push_frame audit_negx_1 audit_roxl_1`; `t_berr t_berr_sweep t_exceptions t_halt t_xnest +snoop=3` | ALL PASSED |
+| `tb/run_unit.sh backend` 200 seeds, `fetch` 100, `snoop`; with `PIPES=2` 100, 100, `snoop`; `mem_port_model`; `slow` | PASS |
+| `tb/run_lock.sh` `t_smc_near`, `t_berr_sweep`, `t_mix`, `t_cache2`, `t_region` (`+wait=0` or `rand`, some `+cb`); `t_irq_fuzz +irq=rand +seeds=20` with `+wait=rand` and `+wait=0 +cb` | LOCK PASS |
+| Kickstart 40.68 in simulation, 68080, to the first disk access | PASS |
+| the superproject's `sim/ap080_bridge` with this core (t022's copy) | `t_ddr3` PASS; **`t_ichip` FAIL, test 9 only**: it wants 1000 fetches from a loop that may not be cached, and there are 4 now. The test must change with the core |
+| `tb/lint.sh` | LINT PASS |
+
+| Clocks (M) | Before | After | AP68040 |
+|---|---|---|---|
+| Kickstart's checksum loop, long words of code a round | 9.1 | 0.8 | 4.7 |
+| the same, clocks a round, 0 wait / 13 to the first beat | 45 to 64 / 89 to 124 | 23 to 28 / 39 to 49 | |
+| Kickstart: overlay off / first disk access, ms | 979.7 / 1,793.5 | 131.2 / 951.4 | 711.8 / 1,551.7 |
+| `bench_miss`: six loops that read cold lines, 0 wait | 189,161 | 153,458 | |
+| ... 13 clocks to the first beat | 412,825 | 359,068 | |
+| Ink C, 0 wait / 13 to the first beat | 9,531,045 / 12,662,954 | 9,522,203 / 12,638,179 | |
+| Dhrystone, cycles an iteration; Whetstone, a loop | 944.5; 522,166 | 944.6; 522,166 | |
+
+Kickstart's gain is all from step 1. mpega was not run (a third-party program); its trace has 1.36 data misses in 1000 instructions, so a few per cent at most.
+
+**Planted faults**, each in a copy: 19, 18 found (`tb_fetch`, `tb_snoop`, `t_smc_near`, `t_region` 72, `tb_backend`, `tb_fill`). Not found: `aerr` for an access that no longer waits, a guard. A block with a bus error that is kept: only by seed 163 of `tb_fill`.
+
+**Left out:**
+- Instructions after the first burst (in the goal): see Progress; the RTL is in commit 350a6f5.
+- Dropping a fill nobody wants: a burst cannot be stopped. The block of a wrong path is kept instead, and often serves later.
+- A buffer for dirty victims; a copyback store that misses waits for the whole line (`bench_miss` 206 is unchanged).
+
+**Defects in earlier work:** `tb/ref040/build.sh` did not build since T021 (fixed). `t_exceptions` 141 counted on a refetch (changed).
+
+**Limits:** code that ran from low memory with the ROM overlay on and runs there again after it went off, with only branches between and at most four blocks, is seen as it was. No known program does that; CINV or any exception drops the blocks.
