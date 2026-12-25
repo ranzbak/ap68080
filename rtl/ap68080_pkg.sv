@@ -286,6 +286,7 @@ package ap68080_pkg;
 		logic        su;         // FC2: supervisor data
 		logic        lk;         // part of a locked sequence
 		logic        wi;         // a load that must be allowed to write (CAS2)
+		logic        l16;        // a MOVE16's: a bus error names the line
 		logic        sxw;        // sign-extend a word load
 		logic        nofw;       // its load cannot take a store's data in EX
 		logic        slot;       // the slot that owns the access
@@ -313,6 +314,13 @@ package ap68080_pkg;
 		logic        su;         // FC2
 		logic        cach;       // the memory port may cache it
 	} acc_t;
+
+	// Of a store on its way to the bus, for the frame of a bus error (ap68080_werr.sv)
+	typedef struct packed {
+		logic        lk;
+		logic  [1:0] size;       // of the operand; 3: a long word of 16 bytes that leave the data cache
+		logic        sec;        // the second line of an operand that crosses lines
+	} winfo_t;
 
 `ifndef SYNTHESIS
 	// The commit port, one per slot (doc/INTERFACES.md section 3).  Register numbers: bit 5 is the wide file.

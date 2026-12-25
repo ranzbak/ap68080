@@ -60,11 +60,31 @@ From T014:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+Two kinds, because stores are posted (the store buffer is what makes the core fast; chip RAM is CM=10 on the Amiga):
+
+1. **Loads and instruction fetches are precise.** The bus unit gives an error flag with each beat. A single read with an error, or a fill beat with an
+   error whose long word the operand needs, sets a register in the data cache; the group is issued again as after every slow access and `m3.flt` takes
+   the flag then, the place where write protection enters today: EX and WB get no new path. An error elsewhere in the line only stops the fill:
+   the load then reads its long word alone, a copyback store goes to the bus. The frame: FA, SSW with ATC=0, RW=1, SIZE, TT and TM; PC of the instruction.
+2. **Stores are imprecise**, as "Normal Write Physical Bus Error" of the user's manual: the exception comes at the next instruction boundary, PC is the
+   next instruction, SSW RW=0, WB1S valid with WB1A and WB1D: the handler completes the write. Several stores can fail before that boundary (MOVEM, FMOVEM):
+   a small stack (32 entries, LUT RAM) keeps them, each gets its own frame, the newest first, so that the oldest is completed first.
+   A push (copyback line) that fails: SIZE = line, TT = TM = 0, PD0 to PD3, FA the 16 bytes; the same way.
+3. **Restart.** One entry in WB undoes the (An)+ or -(An) of an earlier uop of the instruction. A MOVEM load whose base or index is in its list loads that
+   register last, through a temporary: from scratch is then always right and RTE needs no CM support. MOVE2 loads: the same idea.
+4. **Fetch errors** are asked for once more when the instruction is really needed, then become an exception of the front end (vector 2, format 7).
+5. **Double fault**: an access error in a routine of vector 2 or 3 or of the reset, or before its handler's first instruction has committed, halts.
+6. CU, CT, CP are never set: those exceptions are taken first, and the access error is stacked in front of their handler. MA: with ATC only.
+7. Lock step: a tap at the fault tells the reference model the address (loads, fetches) or the whole frame (stores), not the bus.
+8. Old tests that expect a store to be restarted by a plain RTE get a handler that completes WB1, as the user's manual demands.
+
+Order: bench register and tests, dcache and biu, commit, microcode, fetch, MOVEM, model and lock step, old tests, documents, gate script.
 
 ## Progress
 
 (dated lines, only added to)
+
+- 2026-12-25: plan written.
 
 ## Result
 

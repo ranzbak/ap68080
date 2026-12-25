@@ -67,6 +67,8 @@
 //   $F2B0 long  (read) counts its own bus reads into $F2B4                 //
 //   $F2D0 long  watch window start, $F2D4 its end (exclusive): data reads  //
 //               in it are counted into $F2D8, writes into $F2DC (beats)    //
+//   $F2E0 long  every access to the long word at the written address ends in a //
+//               bus error (0 turns it off)                                 //
 //   $F2E8 long  (read) options: bit 1 reset empties the instruction cache, //
 //               bit 2 two pipes, bit 3 AMMX                                //
 //   $F2F4 long  poke data;  $F2F0 long  poke: memory at the written        //
@@ -181,6 +183,7 @@ logic        wtea_arm = 1'b0;
 logic [31:0] wtea_a;
 logic        fbk_on = 1'b0;             // $F156 (kept through resets)
 logic [15:0] fbk_a = '0;
+logic [31:0] bel_a = '0;                 // $F2E0
 logic        was_halted = 1'b0;
 logic  [2:0] fetch_stall;               // hold the next instruction fetch this many clocks
 initial if (!$value$plusargs("wtea=%h", wtea_a)) wtea_a = 32'h8000;
@@ -192,6 +195,7 @@ always_comb begin
 		if (berr_arm && !xfer_code && xfer_addr[15:0] == 16'hF140)                tea_req = 1'b1;
 		if (fberr_arm && xfer_code && xfer_addr[15:2] == fberr_a[15:2])           tea_req = 1'b1;
 		if (fbk_on && xfer_code && xfer_addr[31:2] == {16'd0, fbk_a[15:2]})       tea_req = 1'b1;
+		if (bel_a != 0 && xfer_addr[31:2] == bel_a[31:2])                         tea_req = 1'b1;
 		if (dtea_arm && xfer_rd && !xfer_code && xfer_addr[15:2] == dtea_a[15:2]) tea_req = 1'b1;
 	end
 end
@@ -201,6 +205,8 @@ always_ff @(posedge clk) begin
 	if (!rst_n && was_halted) fbk_on <= 1'b0;
 	else if (wr && wa[15:1] == 15'(16'hF156 >> 1)) begin fbk_on <= ww != 16'd0; fbk_a <= ww; end
 	if (wr && wa == 16'hF17C) wtea_arm <= 1'b1;
+	if (!rst_n) bel_a <= '0;
+	else if (wr && wa == 16'hF2E0 && ev_be == 4'b1111) bel_a <= ev_data;
 	if (ev && !ev_rd && ev_err && ev_addr == wtea_a) wtea_arm <= 1'b0;
 end
 
