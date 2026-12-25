@@ -84,6 +84,56 @@ Order: tests (backend model, `t_overlap`, generator), AMMX, multiply, shift, mod
      condition in `S_NEXT`; the routine's own uops need nothing, RR makes them wait.
   5. A blocking unit starts only when no late result can come in its clocks, so STOP, RESET, RTE, MOVE to SR see registers and flags complete.
 
+- 2026-12-25: the FPU is not part of this task any more (main session); it stays blocking. What its overlap needs is in the notes of `T018-fpu-attach.md`.
+- 2026-12-25: a store of an AMMX register (STH, STL) is an ordinary store now: DC2 reads the AMMX file. The model gave 0.4 on mpega for it (stores that hold EX: 2.62, not: 3.04).
+- 2026-12-25: t017 and then main merged; `S_NEXT` waits for `u_late` and adds `x_add` once, when it leaves.
+
 ## Result
 
-(test command, result, commit hash)
+(2026-12-25, in simulation; the clock is not measured: `syn/gate_t028.sh`)
+
+| Command | Result |
+|---|---|
+| `tb/run_unit.sh backend +seeds=200` (in pieces of 6 seeds, 204 of them) | PASS; `PIPES=2`, 60 seeds: PASS |
+| `tb/run_unit.sh` `ammx`, `slow`, `alu`, `useq` (`X080` 1, 0); `tb/build_decode.sh`; `tb/lint.sh` | PASS; DECODE PASS; LINT PASS |
+| `tb/run_tests.sh t_overlap t_skel t_late` | ALL PASSED, 4 port modes |
+| `tb/run_lock.sh t_overlap`, `+wait=0` and `+wait=rand` | LOCK PASS, 96,595 instructions |
+| `tb/run_lock.sh t_late +irq=rand +seeds=50`; 20 seeds with `+wait=rand +slowack=60` | LOCK PASS, 1,598,017 and 1,043,458 instructions |
+| `tb/run_lock.sh t_irq_fuzz +irq=rand +seeds=50` | LOCK PASS, 946,356 instructions |
+| `tb/run_lock.sh`, all 53 programs of `sup` and `int_all`, `+wait=0` and `+wait=rand` | 106 of 106 LOCK PASS (`t_exceptions` with `+cap=3`). `t_muldiv_div +wait=0` failed in the big run and passed twice alone: the two runs of a program assembled it at the same time |
+| `tb/run_tests.sh` for both sets | ALL PASSED, 4 port modes |
+| `UNITS=1 tb/run_dualrand.sh 1 300`: random programs, a third of the instructions for units, in lock step | ALL IN STEP, 17,887,436 instructions |
+| `tb/run_dualrand.sh` (`PIPES=2` against 1) | DUALRAND FAILURES: no units with two pipes (T060); the same on main |
+| Corpus, `X080=0`, `--sample 300:24`: shifts, BCD, PACK, multiply, DIVU, ADDX, SUBX, NEGX, Scc, TRAPV, CHK, SR and CCR, all groups | 426 slices: 417 PASS, 9 XFAIL as listed, 0 other |
+
+**What works beside the pipeline:** shift, rotate, BCD, PACK, UNPK (one a clock; ROXL, ROXR every second), MULU, MULS with 16, 32 and 64 bits, all AMMX uops but those that store something else than a plain
+register. **What still holds it:** FPU (T018), divide, bit fields, CAS, CAS2, CHK2, control registers, PACK and masked AMMX stores. One pipe only.
+
+**Clocks measured** (`t_overlap`, a round with its DBRA): 4 shifts in a chain 8, without dependence 5; 4 MULS.W in a chain 16, 4 independent multiplies 5; 4 MULU.L with 64 bits in a chain 24; shift and Scc on its flags, four times, 17;
+shift and a load it indexes, four times, 29; FADD and three ADD.L 13 (the FPU holds the CPU: 10); 4 PADDW in a chain 8, independent 5; two filter steps (load, PMULL twice, PADDW twice) 27; PADDW to Dn and its reader, four times, 21.
+
+**Model** (`skeleton.py`, today's core = 1), with these clocks:
+
+| | Dhrystone | mpega | Ink C | Ink AMMX | Whetstone |
+|---|---:|---:|---:|---:|---:|
+| Built before | 1.79 | 1.64 | 1.81 | 1.69 | 1.45 |
+| Row "overlapped" (plan, FPU as planned) | 1.80 | 3.13 | 2.03 | 1.94 | 2.00 |
+| T028, FPU as planned | 1.84 | 3.07 | 2.45 | 2.03 | 2.02 |
+| T028 as it is | 1.84 | 3.07 | 2.42 | 1.94 | 1.48 |
+
+Within 5 % of the plan with the FPU as planned, but Ink C, which is 21 % faster: the multiplier takes 4 clocks, not 6. As it is, Whetstone is not: the FPU.
+
+**Planted faults** (each in a copy; `backend +seeds=40`): 33 of 34 found. Removed: the wait for operand a, operand b, the destination, an address register, AMMX operand a, AMMX operand b, an AMMX store (also only its last clock), N Z V C, X, the result bus (update,
+shift, ROX), a unit that holds EX, the clock behind ROX; one clock less for operands, for addresses; no forwarding into EX, into AG, inside AMMX (three places); flags without the tag (speculative, committed), a younger writer that does not take the flag over, owners not restored by a
+kill, committed owners, a late flag in the clock of the reload, a killed uop starts its unit, X for the shift behind, X of ROXx in T+2, result select, late flags not in `ccr_arch`. Not found: a late uop also offered as a WB result; RR lets no reader come early enough to
+use it, so nothing changes. In `t_late +irq=rand +wait=rand`: exceptions do not wait for late results, wait one clock short, late flags of what has committed, a killed uop starts, operand wait, uops that only write flags: 6 of 6.
+
+**Defects found:**
+- In this task's own first version, by the new random test, not by the 31 programs in lock step: ROXL and ROXR read X in T+2 again, when a uop behind them may own the flag.
+- A DBRA waited for the flags of the shift in front of it. It does not read them (`frd`).
+
+**Paths made longer:** the waits of RR (busy bits, AMMX registers, flags, result bus) to `rr_go`: 6 LUT levels instead of 4 (yosys, a model of the cone); `u_res` to EX operand a and to the AG base and index (inputs that were there, copies of slot 0's result);
+DC3's operand select (one more compare); the CCR's input and `ccr_arch`'s (late flags); the data input of write port 0; the select of `u_res`; I2 to the window (`late`, `frd`, AMMX registers); inside AMMX the results of T+3 and T+4 to the operand registers;
+`ua`, `ub` through a 33rd bit straight into the multiplier (4 DSP, two product registers). If the multiplier is too slow: `N_MUL` = 5 and a register in front.
+
+**Not covered:** two pipes (`FW` = 1 is written, units exist with one only); AMMX on the 68080's registers beyond what the programs use; `t_ammx`, `t_ammxi` (masked stores), `t_ammx2` (test 422) fail at the same commit as before this task: T032.

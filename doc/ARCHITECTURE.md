@@ -169,7 +169,7 @@ With two pipes each of these is one clock later (the forwarding inputs are taken
   writer of the flag ends that, and the late one is dropped. `ccr_arch` has the same for what has committed, so a kill restores both.
   A shift takes X from the shift right before it inside the unit.
 - *Exceptions stay precise* because a late uop cannot trap: what can (divide, CHK2, FPU) stays in EX. A kill never takes back what has committed; the result
-  still comes. The state machine of the exceptions waits for it (`u_late`, at most 3 clocks) before it reads the CCR and uses the write port.
+  still comes. The state machine of the exceptions waits for it (`u_late`, at most 2 clocks) before it reads the CCR and uses the write port.
 
 **Units that hold EX** (`ap68080_units.sv`). Their uop stays in EX (`ex_w`) from its first clock T until the unit's result is there; in
 its last clock the result stands in for both operands and the uop passes the ALU as a MOVE (or as a Bcc whose condition the FPU
