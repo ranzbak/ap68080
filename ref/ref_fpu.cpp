@@ -81,7 +81,8 @@ FpReg Ref::fp_round(FpOp &x, int bits, int emin, int emax, u32 &exc) {
 		exc |= OVFL;
 		int rm = fpcr >> 4 & 3;
 		if (rm == 0 || (rm == 2 && x.s) || (rm == 3 && !x.s)) return make(x.s, 0x7FFF, 0);
-		return make(x.s, emax, u64((~(u128)0 << (128 - bits)) >> 64));
+		if (emax == 0x7FFE) bits = cfg.fp_bits;                // FSGLMUL, FSGLDIV: all ones (WinUAE roundSigAndPackFloatx80)
+		return make(x.s, emax, ~u64(0) << (64 - bits));
 	}
 	return make(x.s, m ? e : 0, u64(m >> 64));      // (all bits lost: a true zero)
 }
@@ -129,8 +130,8 @@ FpReg Ref::fp_convert(int fmt, const u32 *w, int &tag) {
 		if (e == max) v = make(s, 0x7FFF, f);
 		else if (e) v = make(s, e - (max >> 1) + 16383, f | TOP);
 		else {
-			v = make(s, 0, f);
-			tag = f ? SDENORM : ZERO;        // UM figure 9-9: exponent 0 in the frame
+			v = make(s, f ? 16384 - (max >> 1) : 0, f);
+			tag = f ? SDENORM : ZERO;
 			return v;
 		}
 	} else v = {u16(w[0] >> 16), u64(w[1]) << 32 | w[2]};
@@ -143,7 +144,7 @@ void Ref::fp_frame(int type, u16 cmd, const FpReg &src, int stag, const FpReg &d
 	ff = {};
 	if ((cmd & 0xE07F) == 0x0004 || (cmd & 0xE07F) == 0x4004) cmd |= 1;      // FSQRT (UM 9.8, CMDREG1B)
 	ff.type = type;
-	ff.w[10] = ipc;
+	ff.w[10] = fpiar;
 	ff.w[13] = u32((cmd & 0x3C3) | (cmd & 0x38) >> 1 | (cmd & 4) << 3) << 16;
 	ff.w[15] = u32(stag) << 29;
 	ff.w[16] = u32(cmd) << 16;
@@ -155,7 +156,12 @@ void Ref::fp_frame(int type, u16 cmd, const FpReg &src, int stag, const FpReg &d
 	ff.w[22] = u32(src.se) << 16;
 	ff.w[23] = src.m >> 32;
 	ff.w[24] = u32(src.m);
-	if ((ff.packed = stag == PACKED)) { ff.w[21] = u32(src.se) << 16 | plow; ff.w[22] = 0; }     // the first word is in FPTEMP (t_fpu 658)
+	if (stag == SDENORM && type == 0x60) ff.w[22] -= 1 << 16;                  // $3F80, $3C00 (WinUAE fp_unimp_datatype)
+	if ((ff.packed = stag == PACKED)) {                                       // the first word is in FPTEMP (t_fpu 658), no DTAG (WinUAE)
+		ff.w[21] = u32(src.se) << 16 | plow;
+		ff.w[20] = ff.w[23];
+		ff.w[17] = ff.w[19] = ff.w[22] = 0;
+	}
 }
 namespace { constexpr u32 E1 = 1 << 26, E3 = 1 << 25, TB = 1 << 20; }
 
@@ -359,14 +365,15 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 		u64 below = u64(x.m);
 		if (cfg.fp_bits == 53) {                              // doc/ARCHITECTURE.md section 9
 			u64 t = mid.m & 0x7FF;
-			m = (m & ~0x7FFull) | (t & 0x600) | u64((t & 0x1FF) || below || x.st) << 8 | up;
+			m = (m & ~0x7FFull) | (t & 0x400) | u64((t & 0x3FF) || below || x.st) << 8 | up;
 		} else ff.w[15] |= (u32(below >> 62) << 1 | ((below << 2) || x.st)) << 23;
 		ff.w[6] = u32(x.s << 15 | (we & 0x7FFF)) << 16;
 		ff.w[7] = m >> 32;
 		ff.w[8] = u32(m);
-		ff.w[17] |= u32(we >> 15 & 1) << 20;
+		ff.w[17] |= u32(fp_pend == 51) << 20;                 // WBTE15 (WinUAE)
 	}
-	if (exc & SNAN) { ff.w[15] |= 7 << 23; ff.w[17] |= 1 << 20; }
+	if (!e3) ff.w[15] |= (exc & SNAN ? 7 : 1) << 23;
+	if (exc & SNAN) ff.w[17] |= 1 << 20;
 }
 
 //------------------------------------------------------------------------------------------------- instructions
@@ -448,16 +455,18 @@ void Ref::fp_command() {
 	} else { src = {0, 0}; stag = ZERO; }
 	fpiar = ipc;
 	if (soft) {
-		fp_frame(0x30, x, src, stag, dst, tag_of(dst), stag == PACKED ? E1 : 0, u16(w[0]));
+		if (!bad) fp_frame(0x30, x, src, stag, dst, tag_of(dst), stag == PACKED ? E1 : 0, u16(w[0]));
 		fp_pend = 0;
 		if (!constant) fpsr &= ~0xFF00u;                        // t_fpu 158
 		throw Trap{11, 2, pc, addr};
 	}
 	bool two = dyadic_op(kind_of(opm));
-	if (stag >= DENORM || (two && tag_of(dst) == DENORM)) fp_datatype(x, src, stag, dst, tag_of(dst), 0, addr, u16(w[0]));
+	if (stag >= DENORM || (two && tag_of(dst) == DENORM)) fp_datatype(x, src, stag, dst, tag_of(dst), stag == PACKED ? E1 : 0, addr, u16(w[0]));
 	fpsr &= ~0xFF00u;
 	ff = {};
-	fp_arith(x, cls == 2 && fmt == 2 ? fp_to_reg(src, false) : src, dst, src);
+	bool ext = cls == 2 && fmt == 2;
+	fp_cut |= ext && !(fp_to_reg(src, false) == src);
+	fp_arith(x, ext ? fp_to_reg(src, false) : src, dst, src);
 }
 
 // FMOVE FPn,<ea>
@@ -522,7 +531,8 @@ void Ref::fp_store(u16 x) {
 	}
 	if (int vec = fp_enabled(exc)) {
 		fp_frame(0x30, x, exc & SNAN ? FpReg{v.se, v.m | QUIET} : v, tag, mid, tag, E1 | TB);       // table 9-16
-		if (exc & SNAN) { ff.w[15] |= 7 << 23; ff.w[17] |= 1 << 20; }
+		ff.w[15] |= (exc & SNAN ? 7 : 1) << 23;                // (GRS, WBTE15: not in the manual, as WinUAE)
+		if (vec == 54 || vec == 51) ff.w[17] |= 1 << 20;
 		throw Trap{vec, 3, pc, addr};
 	}
 }

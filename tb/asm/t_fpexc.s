@@ -195,6 +195,7 @@ sn_sync:
 	move.l	(fbuf+$20).l,d0
 	chkl	d0,0,27
 	fmovem.x	inexd_x,fp0
+	fmove.l	#3,fp1		; 64 bits: 1 (of a product with 1, 53 bits have nothing below double)
 	fmove.l	#$280,fpcr	; double, nearest, INEX2 enabled
 	fmul.x	fp1,fp0
 	fsave	(a5)
@@ -202,9 +203,10 @@ sn_sync:
 	move.l	(fbuf).l,d0
 	chkl	d0,$41600000,28
 	move.l	(fbuf+$1C).l,d0
-	chkl	d0,$80000000,29
+	chkl	d0,$C0000000,29	; 64 bits: $80000000
 	move.l	(fbuf+$20).l,d0
-	chkl	d0,$00000400,30	; the bits below double kept
+	chkl	d0,$00001401,30	; the guard bit, below a mantissa rounded up (bit 0); 64 bits: $00000400
+	fmove.l	#1,fp1
 	fmovem.x	inex_x,fp0
 	fmove.l	#$250,fpcr	; single, toward zero, INEX2 enabled
 	fmul.x	fp1,fp0
@@ -235,7 +237,7 @@ sn_sync:
 	move.l	(fbuf+$40).l,d0
 	chkl	d0,$FFFF0000,42	; the destination kept
 	move.l	(fbuf+$48).l,d0
-	chkl	d0,$00000001,43
+	chkl	d0,$00000800,43	; 64 bits: $00000001
 	; OPERR: -inf + +inf: NAN alone, the default NaN is positive
 	move.l	(cnt).l,d6
 	fmove.l	#$2000,fpcr
@@ -298,4 +300,4 @@ cc_snan:	dc.l	$FFFF0000,$00000000,$00000001
 cc_minf:	dc.l	$FFFF0000,$00000000,$00000000
 cc_two:	dc.l	$40000000,$80000000,$00000000
 inex_x:	dc.l	$3FFF0000,$80000080,0
-inexd_x:	dc.l	$3FFF0000,$80000000,$00000400
+inexd_x:	dc.l	$3FFF0000,$80000000,$00000800	; 64 bits: $00000400

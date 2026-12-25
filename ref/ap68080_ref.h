@@ -76,6 +76,8 @@ public:
 	u32   vbr = 0, cacr = 0, sfc = 0, dfc = 0, tt[4] = {};     // tt: ITT0 ITT1 DTT0 DTT1
 	FpReg fp[8];
 	u32   fpcr = 0, fpsr = 0, fpiar = 0;
+	bool  fp_cut = false;                                 // (for a bench) an extended operand from memory lost bits
+	FpReg fp_to_reg(FpReg v, bool nearest) const;         // an extended operand to the register's precision
 	bool  stopped = false, halted = false;
 	// 68080: the upper halves of D0-D7, E0-E23, B0-B7, and ACC0/1: 8 bits of overflow, 32 bits, 8 bits below
 	struct Wide {
@@ -207,7 +209,6 @@ private:
 	FpReg  fp_round(FpOp &, int bits, int emin, int emax, u32 &exc);
 	FpReg  fp_round_to(FpOp &, int prec, u32 &exc);
 	FpReg  fp_nan() const { return {0x7FFF, ~u64(0) << (64 - cfg.fp_bits)}; }     // the default NaN
-	FpReg  fp_to_reg(FpReg v, bool nearest) const;        // an extended operand to the register's precision
 	static FpReg fp_convert(int fmt, const u32 *w, int &tag);
 	void   fp_status(u32 exc);
 	int    fp_enabled(u32 exc) const;                     // the vector of the first enabled one, 0

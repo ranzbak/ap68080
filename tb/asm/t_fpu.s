@@ -122,7 +122,7 @@ start:
 	move.l	($32A4).l,d0
 	chkl	d0,$FFFFFFFF,293
 	move.l	($32A8).l,d0
-	chkl	d0,$FFFFFFFF,294
+	chkl	d0,$FFFFF800,294	; 64 bits: $FFFFFFFF
 
 ;-------------------------------------------------- integer load/store
 	fmove.l	#123,fp0
@@ -824,7 +824,7 @@ t2after:
 	move.l	($32A4).l,d0
 	chkl	d0,$AAAAAAAA,51
 	move.l	($32A8).l,d0
-	chkl	d0,$AAAAAAAB,52
+	chkl	d0,$AAAAA800,52	; 64 bits: $AAAAAAAB
 
 	fmove.l	#2,fp5		; sqrt(2) exact extended rounding
 	fsqrt.x	fp5
@@ -832,7 +832,7 @@ t2after:
 	move.l	($32B4).l,d0
 	chkl	d0,$B504F333,53
 	move.l	($32B8).l,d0
-	chkl	d0,$F9DE6484,54
+	chkl	d0,$F9DE6800,54	; 64 bits: $F9DE6484
 
 	fmove.l	#7,fp6		; divide by zero: inf, I cc, DZ flag
 	fmove.l	#0,fp7
@@ -866,7 +866,7 @@ t2after:
 	fdiv.x	fp4,fp3
 	fmove.x	fp3,($32A0).l
 	move.l	($32A8).l,d0
-	chkl	d0,$AAAAAAAA,57
+	chkl	d0,$AAAAA800,57	; 64 bits: $AAAAAAAA
 	fmove.l	#0,fpcr
 
 ;-------------------------------------------------- boundary data types
@@ -893,7 +893,7 @@ t2after:
 ; raised alongside INEX, and the accrued UNFL bit follows.
 	move.l	#$3F800000,($32D0).l	; 2^-127 significand all ones:
 	move.l	#$FFFFFFFF,($32D4).l	; just below the single minimum
-	move.l	#$FFFFFFFF,($32D8).l	; normal 2^-126
+	move.l	#$FFFFF800,($32D8).l	; normal 2^-126; 64 bits: $FFFFFFFF
 	fmove.x	($32D0).l,fp5
 	fmove.l	#0,fpsr
 	fmove.s	fp5,($32DC).l
@@ -1123,7 +1123,7 @@ unnorm_cont:
 	fmove.x	($3340).l,fp3
 	fmove.x	fp3,($3380).l
 	move.l	($3388).l,d0
-	chkl	d0,$00000FFF,92
+	chkl	d0,$00001000,92	; 64 bits: $00000FFF
 
 ;------------------------------------------------- gradual underflow
 ; The extended format uses the RAW exponent convention: a working
@@ -1303,7 +1303,7 @@ den_xadd_cont:
 	fmove.l	#0,fpcr
 	fmove.l	fpsr,d0
 	and.l	#$0000FFFF,d0		; exception and accrued bytes
-	chkl	d0,$0208,113		; INEX2 plus the accrued INEX bit
+	chkl	d0,$00000000,113		; INEX2 plus the accrued INEX bit 64 bits: $0208
 	fmovem.x	fp0,($3430).l
 	move.l	($3430).l,d0
 	chkl	d0,$3FFF0000,114	; sign cleared, exponent kept
@@ -1316,7 +1316,7 @@ den_xadd_cont:
 	fmove.l	#0,fpcr
 	fmove.l	fpsr,d0
 	and.l	#$0000FFFF,d0
-	chkl	d0,$0208,116		; FNEG reports the discarded bits too
+	chkl	d0,$00000000,116		; FNEG reports the discarded bits too 64 bits: $0208
 	fmovem.x	fp1,($3440).l
 	move.l	($3440).l,d0
 	chkl	d0,$3FFF0000,117	; negated from a negative source
@@ -1329,7 +1329,7 @@ den_xadd_cont:
 	fmove.l	#0,fpcr
 	fmove.l	fpsr,d0
 	and.l	#$0000FFFF,d0
-	chkl	d0,$0208,119		; INEX2 plus the accrued INEX bit
+	chkl	d0,$00000000,119		; INEX2 plus the accrued INEX bit 64 bits: $0208
 
 ;--------------------------- range control at a reduced rounding precision
 ; The rounding precision narrows the exponent range as well as the
@@ -1422,14 +1422,14 @@ den_xadd_cont:
 	fmove.l	#0,fpcr
 	fmove.l	fpsr,d0
 	and.l	#$0000FFFF,d0
-	chkl	d0,$0208,130		; INEX2 for the discarded double tail
+	chkl	d0,$00000000,130		; INEX2 for the discarded double tail 64 bits: $0208
 	fmovem.x	fp0,($34E0).l
 	move.l	($34E0).l,d0
 	chkl	d0,$3FFF0000,131	; sign cleared
 	move.l	($34E4).l,d0
 	chkl	d0,$8CCCCCCC,132
 	move.l	($34E8).l,d0
-	chkl	d0,$CCCCC800,133	; truncated at the double boundary
+	chkl	d0,$CCCCD000,133	; truncated at the double boundary 64 bits: $CCCCC800
 
 ; A non-extended source is also rounded in the same way.  cputest
 ; 68040_basicfpu FABS.D runs fabs.d (a0),fp2 with FPCR $40 and expects
@@ -1648,7 +1648,7 @@ audit_battery:
 	move.l	($3710).l,d0
 	chkl	d0,$7FFF0000,145
 	move.l	($3718).l,d0
-	chkl	d0,$FFFFFFFF,146
+	chkl	d0,$FFFFF800,146	; 64 bits: $FFFFFFFF
 
 ;---------------- pass-through infinity keeps the operand's raw mantissa
 ; inf_clear_intbit is a 68060 flag: on the 040 FABS of a 6888x-style
@@ -1695,7 +1695,7 @@ audit_battery:
 ; a denormalized DESTINATION is an unsupported data type for FCMP too
 	move.l	#$00000000,($3700).l	; extended denormal
 	move.l	#$00000000,($3704).l
-	move.l	#$00000001,($3708).l
+	move.l	#$00000800,($3708).l	; 64 bits: $00000001
 	fmovem.x	($3700).l,fp6
 	move.l	#0,(cnt_fpunsup).l
 	move.l	#$EEEEEEEE,(unsup_fa).l
@@ -4562,7 +4562,7 @@ cr_ok3:
 	move.l	($3714).l,d0
 	chkl	d0,$8000E373,216
 	move.l	($3718).l,d0
-	chkl	d0,$0F2F9F73,217
+	chkl	d0,$0F2FA000,217	; 64 bits: $0F2F9F73
 
 ; FDDIV.W by zero: divide-by-zero creates a clean +infinity even from a
 ; pseudo-denormal dividend
@@ -4648,7 +4648,7 @@ cr_ok3:
 	move.l	#$EEEEEEEE,(unsup_fa).l
 	move.l	#$00000000,($3700).l	; true denormal (integer bit clear)
 	move.l	#$00000000,($3704).l
-	move.l	#$00000001,($3708).l
+	move.l	#$00000800,($3708).l	; 64 bits: $00000001
 	fmovem.x	($3700).l,fp6
 	lea	fregea_cont(pc),a0
 	move.l	a0,(unsup_resume).l
@@ -4890,7 +4890,7 @@ ptrl:
 	move.l	($3714).l,d0		; window: se 0000
 	chkl	d0,$D82C0000,269
 	move.l	($3718).l,d0
-	chkl	d0,$0000DF00,270
+	chkl	d0,$0000E000,270	; 64 bits: $0000DF00
 	dbra	d3,ptrl
 
 	; integer memory-indirect control: same rewrite pattern, plain read
@@ -5004,7 +5004,7 @@ hr_c2:
 	move.l	($3724).l,d0
 	chkl	d0,$D82C0000,283
 	move.l	($3728).l,d0
-	chkl	d0,$0000DF00,284
+	chkl	d0,$0000E000,284	; 64 bits: $0000DF00
 hr_next:
 	move.w	(hr_iter).l,d0
 	addq.w	#1,d0
@@ -5215,7 +5215,7 @@ soak_done:
 	move.l	($3374).l,d0
 	chkl	d0,$ec8f0f87,331	; mantissa high
 	move.l	($3378).l,d0
-	chkl	d0,$2a91fcac,332	; mantissa low
+	chkl	d0,$2A920000,332	; mantissa low 64 bits: $2a91fcac
 
 	; e3-class pend (enabled OVFL on a released multiply): FSAVE
 	; extracts the 100-byte $41/$60 BUSY frame -- E3 set, WBTEMP the

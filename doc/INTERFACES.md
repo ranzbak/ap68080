@@ -106,7 +106,7 @@ connects it in the tap:
 | `sr` | the SR after this uop; only the instruction's last commit counts | all 16 bits (T017) |
 | `exc`, `vec` | an exception was processed in this instruction: its commits are the instruction's own, then those of the exception routine, all with the instruction's `pc` and one `last`. If the handler's address is odd the address error's routine follows, with `vec` 3, still without `last` before it. An interrupt: one instruction of its own, `pc` = the stacked PC, `vec` 25 to 31. A trace: the same with `vec` 9. A double bus fault: `vec` 2, then the core halts. The routine that leaves STOP (`UA_EXC_RESUME`) does not appear | as described (T017) |
 | `last` | this commit ends its instruction | `u.last` of the uop (T012) |
-| `fpw_v`, `fpw_reg`, `fpw_val[79:0]` | an FP register write (extended format, the low 11 mantissa bits 0) in the commits of its instruction | proposed for T018; without it FP registers are compared only when a program stores them |
+| FP registers | not in the port: an operation may write its register after its instruction has committed. The tap hands over every write of the FPU's register file in order (`lock_fp`), and the harness compares that stream with the model's writes; one may be at most 16 instructions late | T018, one pipe |
 | `fused` | two instructions in one commit | the harness does not know it yet: with `FUSE=1` it must step the model twice and compare once |
 | `rnum`, `val` for the 68080 registers | proposal of T033, already in `tb/lockstep.cpp`: 32 to 39 = D0-D7 with all 64 bits in `val` (one commit for the low and the wide file); 40 to 63 = E0-E23, 64 bits, also after a 32-bit instruction with BANK; 64 to 71 = B0-B7. `rnum` needs a seventh bit for these: 18 to 31 are the microcode's temporaries. Numbers of the port, not of the register file: the tap may translate | T030, T032. The comparison of these registers starts with the first commit that has `rnum` >= 32, so all their writes must be reported from then on |
 | two results | BFLYB/W, TRANSHI/LO, UNPACK1632 and MOVE2 write two registers: two commits with the same `pc`, `last` on the second | T030, T032 |
@@ -123,7 +123,8 @@ result comes in a later clock than this one. A unit that does this must keep to 
 
 What a unit asks of write back comes as `ux` (`uexc_t`), a register beside `u_res`: an exception (`X_EXC`: vector, frame format if
 the vector does not say it, `next`: the stacked PC is the next instruction, `keep`: the uop's address register update stands),
-or what STOP, RESET and the RTE of a throwaway frame need once they have committed. A unit that finds an exception fills in
+or what STOP, RESET and the RTE of a throwaway frame need once they have committed. `nost` holds also without an exception: the
+uop's store is not made (an FMOVE to memory that ends in SNAN, OPERR or an unsupported data type). A unit that finds an exception fills in
 `ux` and nothing else; an operation that is not built yet goes into `miss`, never into `ux`.
 
 All of them sit in `ap68080_units.sv`; towards EX there is one hand-over. `go` in the uop's first clock in EX (T), with its

@@ -124,6 +124,8 @@ module ap68080_backend
 	logic [31:2]                 mnt_a;
 	logic [31:0]                 wb_ea;
 	logic [10:0]                 wb_ssw;
+	logic  [7:0]                 fp_slots;
+	logic  [1:0]                 fp_frame;
 	logic [31:0]                 ua, ub, u_res;
 	logic  [4:0]                 u_fl, u_fm;
 	assign redir   = kill && kredir;
@@ -143,7 +145,7 @@ module ap68080_backend
 		.ra({ra_ex, ra_ag}), .rd({rd_ex, rd_ag}));
 	ap68080_rf #(.NW(1), .NR(3), .DW(64)) wide (.clk, .we(w_we), .wa(w_wa), .wd(w_wd), .ra(w_ra), .rd(w_rd));
 	ap68080_agen #(.PIPES(PIPES)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .empty, .ra(ra_ag), .rd(rd_ag),
-		.commit, .kill, .redir(kredir), .wb_res, .go, .part_next, .solo, .mnt(dc_mnt), .mnt_a, .u_fin(u_wfin), .u_dk, .bf_nb, .cas2_eq, .smode, .sfc2, .dfc2, .ln_v, .ln_d, .u_res, .cp_bs, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
+		.commit, .kill, .redir(kredir), .wb_res, .go, .part_next, .solo, .mnt(dc_mnt), .mnt_a, .u_fin(u_wfin), .u_dk, .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .smode, .sfc2, .dfc2, .ln_v, .ln_d, .u_res, .cp_bs, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
 `ifndef SYNTHESIS
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
@@ -172,11 +174,11 @@ module ap68080_backend
 	generate if (PIPES == 1) begin : g_units
 		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !ex_slow && !kill), .x(ux), .now, .rd(ex_rd),
 			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .fin(u_fin), .fin_wait(u_wfin),
-			.u_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
+			.u_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .cm_addr, .dc_do, .dc_op, .dc_rdy, .tt);
 	end
 	else begin : g_nounits                       // two slots: their uops go through the ALU, without a meaning
-		assign {lw, ln_v, ln_d, u_late, wst_rd, u_fin, u_wfin, u_dk, u_tk, bf_nb, cas2_eq, u_res, u_fl, u_fm, master, sfc2, dfc2, cacr, vbr, sr, uexc, inv_v, inv_all, inv_addr, cm_addr, dc_do, dc_op, tt} = '0;
+		assign {lw, ln_v, ln_d, u_late, wst_rd, u_fin, u_wfin, u_dk, u_tk, bf_nb, cas2_eq, fp_slots, fp_frame, u_res, u_fl, u_fm, master, sfc2, dfc2, cacr, vbr, sr, uexc, inv_v, inv_all, inv_addr, cm_addr, dc_do, dc_op, tt} = '0;
 		assign smode = 1'b1;
 		wire unused = &{1'b0, sr_we, sr_d, dw_busy, dc_rdy};
 	end endgenerate

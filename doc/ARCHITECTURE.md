@@ -189,8 +189,10 @@ write their own state (FPU registers, AMMX registers, SR, latches) directly.
 | a unit's uop that stores | its own + 5 | |
 
 **Transfers that depend on a unit** (`rt` of the uop, T016): the bytes of a bit field in memory at its first address (byte, word,
-long word), the one behind them (or none), and the first store of CAS2 (or none). The microcode is the same for all; the
-back end corrects size, displacement and strobes between RR and AG, from two registers of the units (`bf_nb`, `cas2_eq`). The
+long word), the one behind them (or none), the first store of CAS2 (or none), the register of an FMOVEM slot (or none) and the
+words of an FSAVE or FRESTORE frame (all, those of UNIMP and BUSY, those of BUSY). The microcode is the same for all; the
+back end corrects size, displacement and strobes between RR and AG, from registers of the units (`bf_nb`, `cas2_eq`, `fp_slots`,
+`fp_frame`). A cancelled FMOVEM slot also leaves the address register. The
 unit's uop before them is `N_WAIT`, or two uops away, so that the registers are right by then.
 
 Other costs of D3 in clocks: a microcode jump 2 instead of 0, MOVEM one more at its start, a memory-indirect address one more per
@@ -354,9 +356,10 @@ range that 68040.library's FPSP works with. The 68080 has 11 exponent bits.
 
 - A NaN with ones below the 53 bits keeps one of them (bit 11 set), so it stays a NaN. The 68040's default NaN is
   all ones in 53 bits.
-- WBTEMP of a frame: 53 bits, then guard, round, sticky in bits 10..8, bit 0 = the result was rounded up; the
-  frame's GRS field is 0 for it. ETEMP of a denormal single or double from memory: its value in extended format
-  (exponent $3F81 or $3C01, integer bit 0); the 80-bit unit loses 16 bits of the operand there.
+- WBTEMP of a frame: 53 bits, bit 10 guard, bit 9 zero, bit 8 sticky (one in any place below the guard bit;
+  a quotient below 1 has no true round bit), bit 0 = the result was rounded up; the
+  frame's GRS field is 0 for it. ETEMP of a denormal single or double from memory: its fraction in extended
+  format, integer bit 0, under the exponent $3F80 or $3C00 as WinUAE (Motorola's FPSP puts in its own); the 80-bit unit loses 16 bits of the operand there.
 
 **Speed.** One pipeline: D reads the registers, P1 forwards, compares and swaps, P2 aligns or subtracts (nine 24 x 17
 products), P3 adds or counts leading zeros, P4 normalises, P5 rounds, P6 writes and forwards. FADD, FSUB, FCMP, FMUL,
@@ -371,8 +374,39 @@ it is not needed (`BUDGET.md` section 4).
 Effect (model, full clock against half clock): one pipe 2.03 against 1.29 on Whetstone, +15 % on Ink C, +7 % on
 Ink AMMX (`study/README.md` E12).
 
-An FPU instruction issues alone in slot 0. Its exceptions are taken in WB as today (pre- and post-instruction
+An FPU instruction issues alone in slot 0. Its exceptions are taken in WB (pre- and post-instruction
 frames as in `ap68040_fpif.sv`).
+
+**What overlapping the FPU needs** (after T028 and T018; today every FPU uop stays in EX until `ap68040_fpif` is done with it):
+
+- The tracking is T028's (section 3, "Late results"). To add: a busy bit for each FP register and one each for FPSR, FPCR and FPIAR, as `bx` in `ap68080_agen.sv`, set when
+  the uop leaves RR; the FP register numbers can share `wa`, `wb`, `wd` of `uop_t` with AMMX. The pipelined operations have a fixed length and can clear their bit early enough to
+  forward; the state machine's (12 and 19 clocks, FDIV, FSQRT) clear it with `fp_done`. FMOVE to Dn becomes `late` with a fixed `n`. A late uop may never trap: see "Precision" below.
+  Tests that are ready: `t_fpmove_clk` (limits), `t_overlap` loop 8 (FADD and three ADD.L: 13 clocks, 4 without the wait), `t_fpexc`, `t_irq_fpu`, `t_fpu_late`. By T028's model Whetstone goes from 1.48 to 2.02.
+
+- An arithmetic operation may already finish after its instruction has committed (`bg`, `f_pdone`), and the FPU keeps its own registers in
+  order (`fr_valid`). What is missing is letting *integer* instructions pass: the uops of an FMOVE, FADD and so on hold EX for CHK,
+  GET, DISP and END.
+- State that passes from uop to uop of one instruction without a register number: `opw_q`, `ext_q` (CHK to all others), `eaa`, `eav` and `latch`
+  (the operand and its address, to DISP), `done_q`, `fx_q`, `go` (DISP to END), `get_q` (GET, MVR, CRR to the transfers), `list`, `slot`, `mv_slots`
+  (LIST to RT_FMV and MVR), `fr_kind` (SV0, RS0 to RT_FLONG, RT_FBUSY), `sx_v` to `sx_kill` (a store's exception, DISP to END). One set exists, so
+  one FPU instruction at a time may be between CHK and END; a second one waits at CHK.
+- State that passes from instruction to instruction: FPSR (condition codes to FBcc, FScc, FDBcc, FTRAPcc; the exception bytes to the next
+  operation), FPCR (rounding, enables), FPIAR, `pend` and `pend_vec` (the exception the next FPU instruction takes), the frame registers `fstate_*`
+  (a trap to FSAVE, FRESTORE to the resumed operation), `fpu_used` (NULL or IDLE). All are read at CHK, or later in the same instruction, and `bg`
+  makes the reader wait: enough as long as FPU instructions stay in order among themselves.
+- Precision: `go` says that the uop will commit, so an FPU uop must still not start before the older uops cannot trap any more. A
+  conditional on `f_cc`, an FMOVE to Dn or memory, FSAVE and FMOVEM stay blocking, as do all of them while an exception is
+  enabled in FPCR (`en0` = 0). RR needs one bit "an FPU operation is under way" for these, no compare per register.
+- What it costs today (T018, simulation, caches hit, clocks per instruction; in brackets the limit of `t_fpmove_clk`, near the AP68040's): FMOVE.X, FADD.X
+  register to register, FMOVE.S (An),FPn and FMOVE.L Dn,FPn 9 (-, -, 6, 9), FMOVE.D (An),FPn 10 (7), FADD.X #imm 13 (11), FMOVE.S FPn,(An) 29 (8),
+  FMOVE.D FPn,(An) 37 (9), FMOVEM.X of two registers out and in 101 (36), of six 237 (62). The FPU is not the reason: `issue` gives every FPU uop `n` = N_WAIT, so the
+  next uop leaves RR only when this one has gone through AG, D1, D2 and EX: 8 clocks for each uop, and a store has 3 (single) or 4 (double).
+- The cheap part, without any overlap between instructions: GET, MVR, CRR, LIST and EAL never wait for the FPU once CHK or DISP before them is done (MVR and CRR: one
+  clock more). With a fixed `n` as for the shifter they follow each other without the 8 clocks. That is most of FMOVEM, so of a task switch, and one round of a store of a double.
+  LIST, MVR and CRR also wait while operations are in the FPU's pipeline (`f_pbusy`): the CHK in front of them has to take over that wait. END must stay N_WAIT unless `sx_v` is known to be 0. Estimated from the uop counts, not tried.
+- An interrupt between two instructions needs nothing: the operation that is under way ends by itself, and FSAVE waits for `bg`. The commit port needs
+  nothing either: FP registers are compared as a stream of writes.
 
 ## 10. AMMX unit
 

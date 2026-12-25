@@ -4,16 +4,12 @@
 ; Every operand form of FMOVE and FADD (formats B W L S D X, each EA mode,
 ; immediates, Dn), FMOVE to memory and Dn, and FMOVEM with static lists of
 ; one to eight registers in each mode: the values, the registers left
-; alone, the address registers and the bytes beside the operand.  Then the
-; clocks (bench register $F2AC) of loops of the common ones, code and data
-; in the caches: an operand is fetched beside the operation before it, and
-; FMOVEM takes time by the registers in its list.
-;   Everything is cached copyback (DTT0); the clock's line is dropped
-;   before it is read, the data cache off before the outcome is written.
+; alone, the address registers and the bytes beside the operand.
+;   Everything is cached copyback (DTT0), the data cache off before the
+;   outcome is written.  The clocks of the common ones: t_fpmove_clk.s.
 
 FAILREG	equ	$F100
 DONEREG	equ	$F102
-CLOCK	equ	$F2AC
 BUF	equ	$A000
 STK	equ	$B000
 
@@ -35,70 +31,6 @@ chkf	macro
 	chkl	d0,\2,\3
 	endm
 
-; the 16 instructions \1 (a macro) 40 times, the last 32 within \2 clocks
-; each 16, else fail \3
-clk	macro
-	moveq	#39,d7
-	cnop	0,16
-.l\@:	cmp.w	#31,d7
-	bne.s	.n\@
-	fnop
-	cinvl	dc,(a5)
-	move.l	(a5),d6
-.n\@:	\1
-	\1
-	\1
-	\1
-	\1
-	\1
-	\1
-	\1
-	\1
-	\1
-	\1
-	\1
-	\1
-	\1
-	\1
-	\1
-	dbra	d7,.l\@
-	fnop
-	cinvl	dc,(a5)
-	move.l	(a5),d5
-	sub.l	d6,d5
-	cmp.l	#\2*32+60,d5
-	bls.s	.ok\@
-	failt	\3
-.ok\@:
-	endm
-
-cldd	macro
-	fmove.d	(a0),fp1
-	endm
-clds	macro
-	fmove.s	(a0),fp1
-	endm
-cldn	macro
-	fmove.l	d1,fp1
-	endm
-cimx	macro
-	fadd.x	#1.5,fp1
-	endm
-cstd	macro
-	fmove.d	fp0,(a1)
-	endm
-csts	macro
-	fmove.s	fp0,(a1)
-	endm
-cmv2	macro
-	fmovem.x	fp2/fp3,-(a2)
-	fmovem.x	(a2)+,fp2/fp3
-	endm
-cmv6	macro
-	fmovem.x	fp2-fp7,-(a2)
-	fmovem.x	(a2)+,fp2-fp7
-	endm
-
 	org	0
 	dc.l	STK
 	dc.l	start
@@ -110,7 +42,6 @@ cmv6	macro
 start:
 	move.l	#$0000C020,d0		; DTT0: $00xxxxxx copyback
 	movec	d0,dtt0
-	lea	(CLOCK).l,a5
 	move.l	#$80008000,d0
 	movec	d0,cacr
 	fmove.l	#0,fpcr
@@ -2313,22 +2244,6 @@ start:
 	chkf	fp5,106,1084
 	chkf	fp6,-7,1085
 	chkf	fp7,108,1086
-; ------------------------------------------------ clocks
-	lea	(v_d).l,a0
-	lea	(BUF).l,a1
-	lea	(STK-64).l,a2
-	moveq	#3,d1
-	fmove.l	#1,fp0
-	fmove.l	#1,fp1
-	clk	cldd,112,1087
-	clk	clds,96,1088
-	clk	cldn,144,1089
-	clk	cimx,176,1090
-	clk	cstd,144,1091
-	clk	csts,128,1092
-	clk	cmv2,576,1093
-	clk	cmv6,992,1094
-
 ;----------------------------------------------------------------- done
 	moveq	#0,d0
 	cpusha	dc
