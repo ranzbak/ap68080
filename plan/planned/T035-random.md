@@ -58,11 +58,12 @@ A failing seed is kept as `tb/asm/rand_<seed>.s` and becomes a directed test wit
   the generator (pointers that became small numbers), and four programs that only needed more than 3 million clocks. Second start (819 seeds):
   two more, both the model's or the comparison's (FMOVEM.X in an access error). Third (2276 seeds): one more, the model's (FPSR).
 - 2026-12-25: the interrupts' own random numbers from T050; run_rand.sh no longer builds a simulator when another one is given. Last start on the VM.
+- 2026-12-25: that run's first two failures, seeds 4388 (model) and 4855 (comparison), fixed with directed tests while it went on; the core did not change.
 
 ## Result
 
-Commits d81f2e8, 34cc4d5, 86bedc6, 1b9c1fa, 6cabb54, 649be03, 243a0c7 (T050's random numbers for the interrupts, cherry-picked) and the one behind it, on branch t035.
-All results of random programs are from after 243a0c7, on the core with the three changes below.
+Commits d81f2e8, 34cc4d5, 86bedc6, 1b9c1fa, 6cabb54, 649be03, 243a0c7 (T050's random numbers for the interrupts, cherry-picked), 3531eb5, f95de75, 3db92de, on branch t035.
+All results of random programs are from after 243a0c7, on the core with the three changes below; the local ones with the model of 3db92de, the VM's with that of 3531eb5.
 
 | Command | Result |
 |---|---|
@@ -91,10 +92,11 @@ FP writes in `tb/lock_tap.sv` and the unit points of `tb/cov_tap.sv` are under `
    the core halted. `t_berr_two`; random seeds 588, 814, 922.
 
 **Defects of the model** (ref/): a pending FP exception comes before the illegal and line F vectors; SSW.TM of MOVES with FC 0, 3, 4, 7; the frame of a MOVE16 store; protection
-before the read of an operand that is written too, and before the FPU store's own exceptions; a dirty line that MOVE16 or CINV had dropped was written back at a RESET (`t_cache2` 30);
+before the read of an operand that is written too, and before the FPU store's own exceptions, and before BSUN of an FScc to memory (`t_wpframe` 13, seed 4388); a dirty line that MOVE16 or CINV had dropped was written back at a RESET (`t_cache2` 30);
 the fault address of FMOVEM.X to -(An); FPSR behind an unimplemented instruction with an impossible operand (`t_fbsun` 9: no manual says it; the model
 now does what the core does, which passes the corpus). **Of the comparison:** forwarding from stores that failed; undefined frame bytes; FMOVEM.X that loads a register and then ends in an access
-error (the core keeps the register, RTE loads it again: doc/ISA.md 4.1).
+error (the core keeps the register, RTE loads it again: doc/ISA.md 4.1);
+the same for MOVEM and MOVE2 that an earlier store's bus error stops (`t_berr_two` 301 to 305, seed 4855).
 
 **Planted faults** (copies, 20 seeds each, `X=11`):
 
