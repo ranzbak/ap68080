@@ -165,7 +165,7 @@ written over something newer. So:
 | `rst_n` | emptied, nothing is written | emptied |
 
 The wrapper raises `rst_req`, waits for `rst_ack` (with a limit: a bus that does not answer never gives it), and only then pulls `rst_n` and resets the autoconfig chain. At worst
-4,096 long words go out, about 0.4 ms. Without `rst_req` a keyboard reset loses dirty lines, as it does on the AP68040 today (T040 connects it).
+16,384 long words (64 KB) go out, 0.59 ms (measured in the superproject's simulation, T040). Without `rst_req` a keyboard reset loses dirty lines, as it does on the AP68040 today.
 
 ## 5. The port to the superproject
 
