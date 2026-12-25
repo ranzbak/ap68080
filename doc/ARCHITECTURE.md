@@ -395,6 +395,16 @@ Ink AMMX (`study/README.md` E12).
 An FPU instruction issues alone in slot 0. Its exceptions are taken in WB (pre- and post-instruction
 frames as in `ap68040_fpif.sv`).
 
+**FINT, FINTRZ** (`FINT_HW`) are moves in the same pipeline, one a clock, a dependent operation 5 clocks later: only the place at which they round is another one. The
+mantissa is not shifted. P2 counts the bits below the binary point from the exponent, P3 makes a mask of them and decides (guard, sticky, mode), P5's incrementer adds
+one below the last place, the carry running through the masked bits, and clears those. A value below 1 enters P4 with the exponent of 0.5 and all bits masked: it is 0,
+or 1 by the carry. The same mask is the 29 low bits of a single result. FMOVERZ and FMOVEURZ are integer stores with the mode RZ in front of P5 (`p5_rm`).
+An enabled INEX2 of FINT leaves FPTEMP of the frame 0.
+
+**A double in Dn** (X080) is two halves in two register files. `FPU_K_LDQ` gets the upper one out of the wide file as an AMMX store does, then runs the operation with
+T0 and Dn; `FPU_K_OUTQ` stores into T0 and Dn and loads T0 back into the wide file. T0 has the old upper half until the result comes, and a GET of a store that
+traps writes nothing, so Dn is unchanged then.
+
 **Beside other instructions** (T029). An *operation* (FMOVE, FADD, FCMP ... to a register: the fused CHK) that cannot trap leaves EX after one clock and commits; the
 FPU works on alone. FP registers are not in the commit port, so nothing else has to know when it is done.
 

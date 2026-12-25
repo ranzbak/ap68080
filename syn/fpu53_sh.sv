@@ -86,7 +86,7 @@ ap68080_fpu #(.PIPE(PIPE)) u_fpu (
 	.cr_sel(crsel), .cr_we(crwe), .cr_wdata(crwd), .cr_rdata(o.cr_rdata), .bsun_req(1'b0), .bsun_enable(o.bsun_en),
 	.ia_we(1'b0), .ia_wdata(32'd0),
 	.fm_sel(fmsel), .fm_we(fmwe), .fm_wdata(din), .fm_rdata(o.fm_rdata),
-	.fpu_used(o.used), .pdone(o.pdone), .okv_next(okvn), .sel_x(1'b1), .aok_x(aok), .bok_x(bok),
+	.use_set(1'b0), .fpu_used(o.used), .pdone(o.pdone), .okv_next(okvn), .sel_x(1'b1), .aok_x(aok), .bok_x(bok),
 	.opmode_n(n_opm), .op_class_n(n_cls), .src_fmt_n(n_fmt), .n_ld(1'b1), .taken(un.taken), .fr_ns(un.ns), .en0(un.en0), .pbusy(o.pbusy),
 	.fstate_unimp(o.fs_unimp), .fstate_busy(o.fs_busy), .fstate_wbte15(o.fs_wbte15),
 	.frestore_e1_pend(o.e1_pend), .frestore_resume(o.resume),

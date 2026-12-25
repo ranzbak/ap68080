@@ -101,3 +101,6 @@ Synth 8-3332\] Sequential element \(FSM_onehot_is_reg\[0\]\) is unused .* module
 # T029: FPSR bits 2-0 and 31-28 do not exist (MC68040UM 3.2.2); FMOVEM's byte count is a multiple of 12.
 Synth 8-3333\] propagating constant 0 across .*\(\\fpsr_reg\[([012]|28|29|30)\] \)
 Synth 8-3333\] propagating constant 0 across .*\(\\lst_q_reg\[1\] \)
+# T023, T024: bit 7 of the special status word is always 0 (MC68040UM 8.4.6); push2 is always the second push of a store (`sec`).
+Synth 8-3333\] propagating constant 0 across .*\(wb/\\x_ssw_reg\[7\] \)
+Synth 8-3333\] propagating constant 1 across .*\(dcache/\\mw_i_reg\[sec\] \)

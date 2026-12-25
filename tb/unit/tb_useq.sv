@@ -428,7 +428,7 @@ module tb_useq;
 	assign rec = inj ? rec_i : rec_d;
 	logic ix_v = 1'b0;                               // LOADI, STOREI: the units would give the number of a register
 	always_ff @(posedge clk) ix_v <= u_v && u.u.op == OP_LATCH && u.u.cond[0];
-	ap68080_issue di (.empty(), .clk, .rst, .flush(1'b0), .r_v, .r(rec), .tg, .hold(1'b0), .x_v(1'b0), .x_rt('0), .x_pc('0), .stall(stall_d), .smode, .master, .ix_v, .ix(6'd1), .room, .u_v, .u);
+	ap68080_issue #(.X080(X080), .FINT_HW(X080)) di (.empty(), .clk, .rst, .flush(1'b0), .r_v, .r(rec), .tg, .hold(1'b0), .x_v(1'b0), .x_rt('0), .x_pc('0), .stall(stall_d), .smode, .master, .ix_v, .ix(6'd1), .room, .u_v, .u);
 	int gap = 0;
 	ins_t fi;
 	logic [3:0] fo = 4'd0, fl = 4'd0;                // words given, words of the instruction
@@ -593,6 +593,8 @@ module tb_useq;
 			4'h5:    differs = o[7:3] == 5'd1;                                                             // ADDQ, SUBQ #,Bn
 			4'hC:    differs = o[8:3] == 6'o60;                                                            // CMP.L Bn,Dn
 			4'hF:    differs = o[11:3] == 9'o306 ||                                                        // TOUCH
+			                   (o[11:3] == 9'o111 && w[2][0]) ||                                           // FDBcc.L
+			                   (o[11:3] == 9'o100 && x[15:14] == 2'b01 && x[12:10] == 3'd5) ||             // FMOVE.D and others with Dn
 			                   (o[11:9] == 3'd7 && o[5:0] != 6'h3F && ((o[8] && o[5:3] inside {[2:6]}) ||  // AMMX: B registers; new words (T032)
 			                    x[7:0] inside {8'h19, 8'h1C, 8'h2A, 8'h38, 8'h39} || (x[7:0] inside {8'h01, 8'h04} && x[15:8] != 8'd0) ||
 			                    (x[7:0] == 8'h28 && (x[15:12] != 4'd0 || o[7])) || (x[7:0] == 8'h26 && o[6])));

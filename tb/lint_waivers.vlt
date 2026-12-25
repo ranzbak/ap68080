@@ -56,7 +56,6 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_units.sv" -match "*'x'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "Bits of signal are not used*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "*'z3ram_rtg'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "*'inv_hit'*"
-lint_off -rule UNUSEDPARAM -file "*/ap68080.sv" -match "*'FINT_HW'*"
 lint_off -rule PINCONNECTEMPTY -file "*/ap68080.sv" -match "*'w_rd'*"
 // T028.  A late result is handed on whole; T017's state machine waits for u_late; the filler stores no AMMX register.
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_*" -match "*'lw'*"

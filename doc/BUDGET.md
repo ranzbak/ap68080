@@ -23,7 +23,7 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 
 | Module | `PIPES=1` | `PIPES=2` | Basis |
 |---|---:|---:|---|
-| FPU with `fpif` (53-bit mantissa) | 5,200 | 5,200 | M 4,619 for `ap68080_fpu` out of context (T026) and 570 for `fpif` in an image (`~/build_vm/s2_v5/deep/util_hier14.rpt`); the 80-bit unit: 9,464 |
+| FPU with `fpif` (53-bit mantissa) | 5,200 | 5,200 | M 4,619 for `ap68080_fpu` out of context (T026) and 570 for `fpif` in an image (`~/build_vm/s2_v5/deep/util_hier14.rpt`); the 80-bit unit: 9,464. T036 adds about 300 (E: yosys counts 5,695 before and 6,126 after for `ap68080_fpu`, at 0.8 of which Vivado ends) |
 | `muldiv` | 950 | 950 | M today |
 | `alu_slow` | 800 | 800 | M today 818 |
 | `exec`: ALU per pipe, forwarding, flags, branch | 1,130 | 2,350 | M T011: 1,130 / 2,346 (one ALU 353) |
