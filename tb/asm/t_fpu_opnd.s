@@ -1,6 +1,6 @@
 ; AP68080 (T046): the operand of an FPU operation from memory or Dn, and what stands right behind the operation.  An operand that is denormal
 ; or unnormal is found in EX: the group is issued again and traps to vector 55.  Every format (.S .D .X), every way to the operand ((An), (An)+,
-; -(An), just stored, Dn from a load, the ALU and the shifter), every class of operand (zero, denormal, normal, unnormal, infinite, NAN),
+; -(An), just stored, Dn from a load, the ALU and the shifter, immediate), every class of operand (zero, denormal, normal, unnormal, infinite, NAN),
 ; in front of integer instructions, branches, stores, late results and other FPU operations; from memory and from the caches.
 ; Each test: the trap comes once or not at all, the address register steps once, what follows is done once, FP1 is right.
 ; assembled with vasmm68k_mot -Fbin -m68040
@@ -52,6 +52,7 @@ again:	lea	(ops_s).l,a5
 	lea	16(a5),a5
 	cmp.l	#ops_e,a5
 	bne.s	.x
+	bsr	imm
 	dbra	d7,again
 	move.w	#$2700,sr
 	move.w	#$600D,(DONEREG).l
@@ -231,6 +232,46 @@ all_\1:
 	all	s,4,7
 	all	d,8,4
 	all	x,12,4
+
+; the same from the instruction (the long words of .X come without a load)
+immed	macro				; format, extension word, flag, operand
+	lea	(.t\@).l,a5
+	bsr	refer_\1
+	bsr	setup
+	dc.w	$F23C,\2			; FMOVE.<format> #operand,FP1
+	ifc	\1,s
+	dc.l	\4
+	endc
+	ifc	\1,d
+	dc.l	\4,\5
+	endc
+	ifc	\1,x
+	dc.l	\4,\5,\6
+	endc
+	addq.l	#1,d6
+	bsr	check
+	bra.s	.e\@
+	cnop	0,4
+.t\@:	dc.l	\3
+	dc.l	\4
+	ifnc	\1,s
+	dc.l	\5
+	endc
+	ifc	\1,x
+	dc.l	\6
+	endc
+.e\@:
+	endm
+imm:	immed	s,$4480,0,$40490FDB
+	immed	s,$4480,1,$00000001
+	immed	d,$5480,0,0,0
+	immed	d,$5480,1,0,1
+	immed	x,$4880,0,0,0,0
+	immed	x,$4880,1,0,0,1
+	immed	x,$4880,0,$3FFF0000,$80000000,1
+	immed	x,$4880,1,$3FFF0000,$40000000,0
+	immed	x,$4880,1,0,0,$80000000
+	rts
 
 bad2:	moveq	#2,d6
 	bra	bad
