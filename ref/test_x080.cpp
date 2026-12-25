@@ -212,6 +212,7 @@ void ammx() {
 	test("LOADI (b5)+ with 0"); b(5, BUF); m(BUF, v); q(1, 0); xb(5, BUF + 8); xq(0, v); ok({0xFF1D, 0x1101});
 	test("LOADI e8,(e1) with 13: A5"); q(E0 + 8, v); q(E0 + 1, 13); xa(5, u32(v)); ok({0xFF00, 0x1901});
 	test("LOADI #quad with 22: B6"); q(1, 22); xb(6, u32(v)); ok({0xFE3C, 0x1101, u16(v >> 48), u16(v >> 32), u16(v >> 16), u16(v)});
+	test("LOADI with 15: A7, the stack pointer in use"); a(0, BUF); m(BUF, 0x8899AABB00000000 | (STACK - 64)); q(1, 15); xa(7, STACK - 64); ok({0xFE10, 0x1101});
 	test("LOADI with 24: no register"); a(0, BUF); q(1, 24); ok({0xFE10, 0x1101});
 	test("STOREI d0,(a1) with 47 (manual)"); a(1, BUF); q(0, 47); q(E0 + 7, v); xm(BUF, v); ok({0xFE11, 0x0104});
 	test("STOREI with 64"); a(1, BUF); q(0, 0xD0D0D00000000040); xm(BUF, 0xD0D0D00000000040); ok({0xFE11, 0x0104});
@@ -222,6 +223,7 @@ void ammx() {
 	test("STOREI (a1)+ with 9: the address before"); a(1, BUF); q(0, 9); xm(BUF, BUF); xa(1, BUF + 8); ok({0xFE19, 0x0104});
 	test("STOREI -(b1) with 17: the address before"); b(1, BUF + 8); q(0, 17); xm(BUF, BUF + 8); xb(1, BUF); ok({0xFF21, 0x0104});
 	test("STOREI -(b1) with 2"); b(1, BUF + 8); q(0, 2); q(2, v); xm(BUF, v); xb(1, BUF); ok({0xFF21, 0x0104});
+	test("STOREI with 15: A7"); a(1, BUF); q(0, 15); xm(BUF, STACK); ok({0xFE11, 0x0104});
 	test("STOREI with 30: no register, 0"); a(1, BUF); q(0, 30); xm(BUF, 0); ok({0xFE11, 0x0104});
 
 	// storem.md, storeilm.md, storec.md, storem3.md
