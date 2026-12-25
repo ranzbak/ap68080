@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // ap68080_ammx against ap68040_ammx, which runs on the board: random uops of every kind, one per clock wherever no register
 // is read right behind the uop that writes it.  Stores read their register beside: tb/unit/tb_backend.sv.  The latch q, the mask and the products pass from uop to uop at distance 1.
+// Only operations that the model has; for the others: tb/asm/t_ammx_ops.s, t_x080_ammx.s.  Of BSEL's and PMUL's two uops the first leaves
+// something else in q here, so the second always follows, and then one that fills q.
 // +n=<uops> (400000).
 module tb_ammx;
 	import ap68040_pkg::*;
@@ -34,6 +36,8 @@ module tb_ammx;
 		endcase
 		return v;
 	endfunction
+	localparam logic [5:0] OPS [40] = '{1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 17, 18, 19, 20, 21, 22, 23, 29, 30, 32, 33, 34, 35, 36, 37, 38, 40, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55};
+	localparam logic [5:0] TWO [4]  = '{24, 26, 27, 41};       // PMUL, BSEL
 	int n, done = 0, b2b = 0;
 	logic held = 1'b1;
 	initial begin
@@ -41,19 +45,24 @@ module tb_ammx;
 		repeat (3) @(negedge clk);
 		rst = 1'b0;
 		for (int i = 0; i < 32; i++) begin        // both files hold the same after reset; q, m and p get values here
-			@(negedge clk); ex_v = 1'b1; sub = i == 0 ? AM_LDH : i == 1 ? AM_MSK : AM_BS1; opw = '0; ext = '0; av = $urandom; bv = $urandom;
+			@(negedge clk); ex_v = 1'b1; sub = i == 0 ? AM_LDH : i == 31 ? AM_MSK : AM_BS1; opw = '0; ext = '0; av = $urandom; bv = $urandom;
 		end
-		sub_n = AM_BS1; opw_n = '0; ext_n = '0;
+		sub_n = AM_MSK; opw_n = '0; ext_n = '0;
 		while (done < n) begin
 			@(negedge clk);
 			if (c2 && res !== w2) $fatal(1, "FAIL ammx: uop %0d: %h, expected %h", done, res, w2);
 			if (!held) begin
 				if (ex_v) b2b++;
-				ex_v = 1'b1; sub = sub_n; opw = opw_n; ext = ext_n; av = val(); bv = val(); done++;
-				sub_n = 4'($urandom); opw_n = 16'($urandom); ext_n = 16'($urandom);
-				if ($urandom % 4 != 0) ext_n[5:0] = 6'($urandom % 64);
-				if ($urandom % 2 == 0) begin opw_n[8:6] = '0; opw_n[5:0] = 6'($urandom % 8); ext_n[15:8] = ext_n[15:8] & 8'h33; end
-				ext_n[7] = 1'b0;                 // (1: the core's own long words, which the model does not have)
+				ex_v = 1'b1; if (sub_n != AM_BS2) bv = val(); sub = sub_n; opw = opw_n; ext = ext_n; av = val(); done++;
+				if (sub inside {AM_BS1, AM_BSM}) sub_n = AM_BS2;
+				else begin
+					do sub_n = sub == AM_BS2 ? AM_MSK : 4'($urandom); while (sub_n == AM_BS2);
+					opw_n = 16'($urandom); ext_n = 16'($urandom);
+					do ext_n[5:0] = sub_n inside {AM_BS1, AM_BSM} ? TWO[$urandom % 4] : OPS[$urandom % 40];
+					while (sub_n inside {AM_EX1, AM_EXM} && ext_n[5:0] inside {[4:7], [36:38]});         // (stores)
+					if ($urandom % 2 == 0) begin opw_n[8:6] = '0; opw_n[5:0] = 6'($urandom % 8); ext_n[15:8] = ext_n[15:8] & 8'h33; end
+					ext_n[7:6] = 2'b00;          // (bit 7: the core's own long words, which the model does not have)
+				end
 			end
 			else ex_v = 1'b0;
 			st_ra = 5'($urandom);

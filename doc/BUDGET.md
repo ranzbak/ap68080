@@ -34,7 +34,7 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 | `decode`, `useq`, `issue` | 3,300 | 4,500 | M T012, one pipe: `decode` 1,569, `issue` with the microcode sequencer 1,720 |
 | `agen` with the window of 16 groups | 970 | 1,290 | M T011: 968 / 1,294, of that the window 306 / 566 |
 | `dcache`, store buffer, cache modes, `biu` | 3,400 | 3,800 | M today's `dmu` 5,600 with ATC and table walk (about 2,000). So far 968 / 966 (M T011: write-through, no cache modes, no snoop); the estimate stays until T020 |
-| AMMX, complete 64-bit list | 2,500 | 2,500 | M today's subset 2,000; 1,870 in the skeleton (T012) |
+| AMMX, complete 64-bit list | 2,500 | 2,500 | M today's subset 2,000; 1,870 in the skeleton (T012); E T032, complete: 2,200 to 2,350 (yosys 3,093 against 2,454 before, which Vivado made 1,704), 90 of it the register files that were 2 block RAMs |
 | Bank prefix, B and E registers, 64-bit integer forms | 500 | 500 | E |
 | Snoop queue | 200 | 200 | M today |
 | Not accounted (5 %) | 1,600 | 1,800 | |
