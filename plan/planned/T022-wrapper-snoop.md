@@ -36,6 +36,11 @@ cd <superproject worktree>/sim/ap080_bridge && make SNGAP=1     # PASS; the log'
 
 If the wrapper needs a signal the core does not have, add it to `doc/INTERFACES.md` section 1 first.
 
+## Notes from other tasks
+
+From T016:
+- `mlock`, `mlocke` and `mwi` of TAS, CAS and CAS2 are still ignored by the back end; the values are right, the bus lock is not there.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

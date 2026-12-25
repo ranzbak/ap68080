@@ -115,6 +115,8 @@ the unit's state and does not wait.
 |---|---|---|---|
 | `ap68040_muldiv` | `start`, operands | `done`, result | multiply 4 with `MPIPE` = 1 (a register inside the multiplier); divide up to 38 |
 | `ap68080_slow` (shifts, BCD, PACK/UNPK) | `go` with operation, size and count in the clock before the registered operands | next clock; ROXL, ROXR 1 more | 1 to 2 |
+| `ap68080_bf` (bit fields) | `go` with `cond` in the clock before the registered operands; the last byte of 3 or 5 from the latch (OP_LATCH) | `res`, `fl` after 3 clocks, BFINS 4; `nb` two clocks after BFSET's T, kept until the next BFSET | 2 (BFSET), 4, 5 |
+| compare for CAS, CAS2, CHK2 (in `ap68080_units.sv`) | registered operands (T+1); CAS and CHK2 take the second value from the latch | T+2; `cas2_eq` kept until the next CAS2C | 2 to 3 |
 | FPU (`ap68080_fpu`) through `ap68040_fpif` | `fp_start` (on a clock where the FPU enable is high, if `FPU_DIV` = 2) | `fp_done` | FADD/FSUB/FMUL 5 to 6 for a dependent one, one accepted per clock; FDIV 67, FSQRT 66; others: T026 |
 | `ap68080_ammx` | `ex_v` with the uop, registered operands (T+1) | `res` in T+3 | 3, one accepted per clock |
 | `ap68080_biu`, instruction line | `fill_req` (level), `fill_addr[31:4]`, `fill_cach` | `fill_v` with `fill_data` per long word: the 16 bytes at `fill_addr` first, then on, round the line; `fill_last` with the 16th, or the 4th without `fill_cach`; `fill_keep`: the line may be kept | by the memory |
