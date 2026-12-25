@@ -24,7 +24,10 @@
 //   $F144 word  1: IPL 2 at the first supervisor data write after this one //
 //               (TRAP #0 starts stacking); 2: IPL 2 when TRAP #0's vector  //
 //               has been read, the handler's first fetch held 5 clocks     //
+//   $F146 word  from the next reset on: IPL 7 through the reset and this   //
+//               many clocks after it, 255: until $F110 is written, 0: none //
 //   $F148 word  raise IPL 2 after the written number of clocks             //
+//   $F14A word  IPL = bits 2:0 after bits 15:8 clocks, for 2 * bits 7:4   //
 //   $F14C word  IPL = bits 2:0, withdrawn after bits 15:8 clocks           //
 //   $F150 word  IPL = bits 2:0, falls to bits 6:4 after bits 15:8 clocks   //
 //   $F154 word  arm a one-shot bus error on an instruction fetch at the    //
@@ -238,6 +241,7 @@ end
 logic [15:0] halt_arm = '0;             // $F158 (kept through resets)
 logic [15:0] trst_cnt;                  // $F168 countdown
 logic [15:0] ipl_delay;
+logic  [7:0] ipl_rst = '0;              // $F146 (kept through resets)
 logic  [7:0] ipl_pulse, ipl_step, ipl_skw;
 logic  [2:0] ipl_next, ipl_skw_lvl;
 logic  [1:0] irq_exc;                   // $F144
@@ -254,8 +258,8 @@ always_ff @(posedge clk) begin
 	mem.mem[16'hF2AC >> 2] <= cycles;
 	ipl_old <= ipl_lvl;
 	if (!rst_n) begin
-		ipl_lvl <= '0; ipl_lagm <= iplskew[2:0]; ipl_delay <= '0;
-		ipl_pulse <= '0; ipl_step <= '0; ipl_skw <= '0; irq_exc <= '0;
+		ipl_lvl <= ipl_rst != 0 ? 3'd7 : 3'd0; ipl_lagm <= iplskew[2:0]; ipl_delay <= '0;
+		ipl_pulse <= ipl_rst == 8'd255 ? 8'd0 : ipl_rst; ipl_step <= '0; ipl_skw <= '0; irq_exc <= '0;
 		berr_arm <= 1'b1; fberr_arm <= 1'b0; dtea_arm <= 1'b0;
 		fetch_stall <= '0; trst_cnt <= '0;
 		irq_run <= 1'b0; irq_pend <= '0; irq_gap <= 0; irq_7 <= 0;
@@ -337,6 +341,8 @@ always_ff @(posedge clk) begin
 						if (ww[2:0] == 3'd7) irq_7 <= cycles;
 						if (!irq_pend[ww[2:0]]) begin errors <= errors + 1; $display("FAIL: interrupt %0d taken twice (cycle %0d)", ww[2:0], cycles); end
 					end
+				16'hF146: ipl_rst <= ww[7:0];
+				16'hF14A: begin ipl_skw_lvl <= ww[2:0]; ipl_skw <= ww[15:8]; ipl_pulse <= ww[15:8] + 8'({ww[7:4], 1'b0}); end
 				16'hF16E: begin ipl_lagm <= ww[2:0]; ipl_skw_lvl <= ww[6:4]; ipl_skw <= ww[15:8]; end
 				default: ;
 			endcase

@@ -36,8 +36,8 @@ void Ref::reset() {
 	for (u32 &t : tt) t &= ~0x8000u;
 	ic = Cache{};
 	stopped = halted = trace_pend = cm_v = false;
-	ipl = irq_force = 0;
-	nmi = false;
+	irq_force = 0;
+	nmi = false;                    // ipl stays: level 7 on the pins since before the reset is no edge
 	mask_before = 7;
 	pcr_open = false;
 	pcr_ess = true;
@@ -138,7 +138,7 @@ bool Ref::inject_irq(int level) {
 	return true;
 }
 void Ref::set_ipl(int level) {
-	if (level == 7 && ipl != 7) nmi = true;
+	nmi = level == 7 && (nmi || ipl != 7);          // a request that goes away before it is taken is none
 	ipl = level;
 }
 
