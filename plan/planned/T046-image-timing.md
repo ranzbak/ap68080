@@ -1,0 +1,51 @@
+# T046 The clock in the whole image
+
+## Goal
+
+The core's part of the failed timing of the first whole image: no path of the core below +0.2 ns at 8.815 ns there.
+
+## Needs
+
+T022, T036
+
+## Why
+
+The gates (core in a device filled with 13 blocks) say 1.1 to 1.3 ns are left. The whole image with T022 (superproject ded6dfab, 2026-12-25)
+says otherwise: 42,373 LUTs (66.8 %), 14,330 slices (90.4 %), 115 BRAM, 66 DSP, hold met, **setup -0.569 ns, 17 end points**:
+
+| Slack | Levels | Path | Where |
+|---|---|---|---|
+| -0.569 | 12 | Agnus's address logic to `core/snoop/s0` | superproject: `sdram_ctrl` gives the address from a register (done there) |
+| -0.410 | 13 | `exec/sel_q` to `wb/x_any`, `wb/cs`, `wb/c_odd`, `bf/r40` | **here** |
+| -0.150 | 11 | `biu/mem_addr` through TG68K.vhd's decode to the 16-bit adapter, `tg68k/addr` | superproject: the decode gets a register, no clock more (done there) |
+
+Behind the four that fail stand some 20 more groups from `exec/sel_q` with +0.02 to +0.45 ns (`units/lc`, `lv`, `bf/n`, `ub`, `ls`, `slow/ra`, `wb/st_code`, `wb/kill`, `fpif/cq`, ...).
+They all go the same way: forwarding multiplexer, `ub`, the test for a denormal FPU operand in `ap68080_units.sv` (`den`, `bz`, `fz`: seven levels one behind the other),
+`rej`, `again`, and from there to every flip-flop that must know whether the group in EX leaves it. The next group of the core is `issue/uw_raw` with +0.25.
+
+Second, from T036's gate: `fpif/f_din` to `fpu/p1_ae`, 23 levels with the carry cells, the worst path of the full device there (+0.10 at 7.815).
+
+## Reads
+
+- `rtl/ap68080_units.sv` (`den` to `rej`), `rtl/ap68080_backend.sv` (`u_rej`, `again`, `frej`), `rtl/ap68080_agen.sv` (`frq`), `rtl/ap68040_fpif.sv` (`f_din`, `jam`), `rtl/ap68080_fpu.sv` (P1)
+- `doc/ARCHITECTURE.md` sections 5 and 9, `plan/done/T018*.md` (why the group is issued again)
+
+## Files to create or change
+
+- those above, `syn/gate_t046.sh`; the tests that cover a change of behaviour
+
+## Tests to write first
+
+- a program with FPU operands from memory and Dn (zero, denormal, normal, unnormal; .S .D .X; forwarded from the instruction in front, from a load, from the register file), directly followed by integer
+  instructions, branches and stores, in lock step with `+wait=rand` and `+irq=rand`: whatever way the late answer takes, nothing behind the operand may commit early or twice
+
+## Acceptance
+
+- `ub` no longer reaches `again` through the operand test; the test for a zero or denormal operand may use any clock it likes, but an ordinary operand (zero too) costs no clock more: `tb/run_bench.sh` and SysInfo's MFLOPS loop as before
+- the FPU, `mem`, `int_all`, `sup` and `ammx` sets, the FPU set in lock step, `t_irq_fpu`, `t_fpu_dep` with `+irq=rand +wait=rand`; the FPU slices of the corpus (905 and 48) with `X080=0 FINT_HW=0`
+- `syn/gate_t046.sh` (as `gate_t036.sh`): full device WNS at least +0.3 at 7.815 ns, no path through the operand test among the 400
+- then the whole image (main session)
+
+## If the gate fails
+
+Report the path; do not add a pipeline stage without the main session.

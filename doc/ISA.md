@@ -153,9 +153,9 @@ set real software uses (survey of released programs in the AP68040's `doc/AMMX.m
 |---|---|---|
 | Three-operand FPU through BANK (FADD/FMUL with E registers as FP registers) | `prm/fpu-unit.md`, `prm/fpu/*-3op.md` | trap: Apollo has dropped BANK on FPU instructions for future cores (`bank-prefix.md`, G 2026-10-26) |
 | "3DNOW" FPU forms in the AMMX space, FP8-FP31 | DS `decoder/3dnow.md` | trap: encodings only, scalar or packed is not documented |
-| FMOVE.D between D0-D7 and FPn (64-bit Dn) | `prm/fpu/fmove-dn.md` | build (T036); the .X form traps: its layout in a 64-bit register is not documented |
-| FDBcc.L | `prm/fpu/fdbcc-l.md` | build (same rule as DBcc.L) |
-| FMOVERZ | `prm/fpu/fmoverz.md` | build |
+| FMOVE.D between D0-D7 and FPn (64-bit Dn) | `prm/fpu/fmove-dn.md` | done (T036); the .X form traps: its layout in a 64-bit register is not documented |
+| FDBcc.L | `prm/fpu/fdbcc-l.md` | done (T036; same rule as DBcc.L) |
+| FMOVERZ, FMOVEURZ | `prm/fpu/fmoverz.md` | done (T036) |
 
 ## 4. No MMU: what each instruction and register does
 
@@ -226,7 +226,7 @@ The rows marked "read" are from the code of the file named (disassembled in T003
 
 | Item | Who needs it | Decision |
 |---|---|---|
-| FINT, FINTRZ in hardware | Code built with `-m68060` (mpega.library, faad: project notes of 2026-12-23). On a 68040 they trap and 68040.library emulates them: same result, about 100 times slower. | Execute in hardware. Invisible to 68040 software except for speed. Parameter `FINT_HW`, default 1; with 0 they trap as on the 68040 (needed for the cputest FINT groups, which pin the trap frames). |
+| FINT, FINTRZ in hardware | Code built with `-m68060` (mpega.library, faad: project notes of 2026-12-23). On a 68040 they trap and 68040.library emulates them: same result, about 100 times slower. | Execute in hardware. Invisible to 68040 software except for speed. Parameter `FINT_HW`, default 1; with 0 they trap as on the 68040 (needed for the cputest FINT groups, which pin the trap frames). The result has extended precision whatever the FPCR says (PRM, WinUAE, FPSP), the only exceptions are INEX2 and SNAN; a denormal operand traps to vector 55 as for FMOVE, so 68040.library still sees those. |
 | MOVEC PCR ($808) | 68080 programs and tools read the 68080 id $0440 (PRM `prm/integer/movec.md`) | Section 6, row "PCR". |
 | LPSTOP | Listed as kept on the 68080 (`core-at-a-glance.md`); ApolloOS idle | Not built: no Amiga software found that needs it; it traps (line F) as on the 68040. Ideas file I203. |
 | PLPA, HALT, PULSE, BUSCR, the 68060 exception frames, the 68060 FPU frames, removal of MOVEP/CAS2/CHK2/64-bit MUL/DIV | Nothing that runs on a 68040 or a 68080 | Not built. The removed instructions stay, as on the 68040. |

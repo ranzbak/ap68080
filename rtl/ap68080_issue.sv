@@ -19,10 +19,13 @@ module ap68080_issue
 	import ap68040_pkg::*, ap68040_upkg::*;
 	import ap68080_pkg::drec_t, ap68080_pkg::unit_t, ap68080_pkg::N_WAIT;
 	import ap68080_pkg::U_NONE, ap68080_pkg::U_SH, ap68080_pkg::U_MD, ap68080_pkg::U_FP, ap68080_pkg::U_AM, ap68080_pkg::U_CT;
-	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX, ap68080_pkg::N_AM, ap68080_pkg::N_MUL, ap68080_pkg::N_ACC, ap68080_pkg::X080;
+	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX, ap68080_pkg::N_AM, ap68080_pkg::N_MUL, ap68080_pkg::N_ACC;
 	import ap68080_pkg::U_BF, ap68080_pkg::U_CM, ap68080_pkg::RT_NONE, ap68080_pkg::RT_HEAD, ap68080_pkg::RT_TAIL, ap68080_pkg::RT_CAS2;
 	import ap68080_pkg::RT_FMV, ap68080_pkg::RT_FLONG, ap68080_pkg::RT_FBUSY;
-(
+#(
+	parameter bit X080    = ap68080_pkg::X080,
+	parameter bit FINT_HW = ap68080_pkg::FINT_HW
+)(
 	input  wire logic       clk, rst, flush,
 	input  wire logic       r_v,
 	input  wire drec_t      r,
@@ -388,9 +391,9 @@ module ap68080_issue
 		mn.sa  = small_(uw.a, h, uw.cval);
 		mn.sb  = small_(uw.b, h, uw.cval);
 		mn.imm = h.imm; mn.opw = h.opw; mn.ext1 = h.ext1;
-		if (uw.cond_inst == 3'd7) begin        // AMMX STORE and LOAD between a temporary and register wx or wy; bit 7: ap68080_ammx.sv
+		if (uw.cond_inst == 3'd7) begin        // AMMX STORE and LOAD between a temporary and register wx or wy (cval bit 0); bit 7: ap68080_ammx.sv
 			mn.opw  = {8'hFE, {2{wn[4]}}, 6'd0};
-			mn.ext1 = {{2{wn[3:0]}}, 8'h81};
+			mn.ext1 = {{2{wn[3:0]}}, !uw.cval[1], 7'h01};
 		end
 		mn.sxw = uw.sxw == 2'd1 || (uw.sxw == 2'd2 && h.sz == SZ_W);
 		mn.me1 = h.mi ? s_use1 && !(ptr && !ptr1) : use1;
@@ -522,7 +525,7 @@ module ap68080_issue
 		if (m.sxw) nu.imm[31:16] = {16{nu.imm[15]}};
 		nu.imm_b = m.sb;
 		nu.d_v   = m.od.v && m.od.src == OS_REG; nu.d_reg = m.od.r;
-		if (m.op == OP_AM && ((m.cnd == AM_STR) ? (m.opw[8] || m.opw[3]) : (m.opw[6] || m.ext1[11] || m.ext1[7]))) nu.d_v = 1'b0;
+		if (m.op == OP_AM && ((m.cnd == AM_STR || m.cnd == AM_STH) ? (m.opw[8] || m.opw[3]) : (m.opw[6] || m.ext1[11] || m.ext1[7]))) nu.d_v = 1'b0;
 		nu.ser   = m.ser;
 		nu.br    = nu.ser ? BR_IMM : m.uw.br;
 		nu.pred  = m.pred && m.uw.br != BR_NONE && !nu.ser;
@@ -701,9 +704,9 @@ module ap68080_issue
 		dn  = m.opw[5:3] == 3'd0;
 		o   = m.ext1[6:0]; f = m.ext1[12:10];
 		i   = f == 3'd0 || f == 3'd4 || f == 3'd6;
-		ari = m.ext1[15:13] == 3'b000 || (m.ext1[15:13] == 3'b010 && f != 3'd3 && f != 3'd7 && !(dn && !i && f != 3'd1) && m.opw[5:3] != 3'd1);
-		mem = m.opw[5:4] != 2'd0 ? m.opw[5:3] != 3'd7 || m.opw[2:1] == 2'd0 : dn && (i || f == 3'd1);      // data alterable
-		fr.ov  = m.un == U_FP && m.cnd == FC_CHK && (m.sz == SZ_W ? gen && ari && op_in_hw(o) :
+		ari = m.ext1[15:13] == 3'b000 || (m.ext1[15:13] == 3'b010 && f != 3'd3 && f != 3'd7 && !(dn && !i && f != 3'd1 && !(X080 && f == 3'd5)) && m.opw[5:3] != 3'd1);
+		mem = m.opw[5:4] != 2'd0 ? m.opw[5:3] != 3'd7 || m.opw[2:1] == 2'd0 : dn && (i || f == 3'd1 || (X080 && f == 3'd5));      // data alterable
+		fr.ov  = m.un == U_FP && m.cnd == FC_CHK && (m.sz == SZ_W ? gen && ari && (op_in_hw(o) || (FINT_HW && (o == 7'h01 || o == 7'h03))) :
 		         gen ? m.ext1[15:13] == 3'b011 && mem : m.opw[8] == 1'b0);
 		fr.sys = m.un == U_FP && (m.cnd == FC_CRW || (m.cnd == FC_END && !gen));
 		fr.s_v = fr.ov && m.sz == SZ_W && m.ext1[15:13] == 3'b000;

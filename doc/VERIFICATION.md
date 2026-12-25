@@ -15,6 +15,7 @@ this repository under the same paths (task T002).
 | Random dual-issue programs | `tb/run_dualrand.sh`, `tools/dualrand/gen.py` | Becomes the pipe-count differential: the same random program with `PIPES=1` and `PIPES=2`, every checkpoint equal. | generator gets memory operands and fusable pairs; `UNITS=1` (T028): lock step instead, with one pipe |
 | AMMX tests | `tb/asm/t_ammx*.s`, `tb/tools/gen_ammx.py`, `sw/ammxtest` | Unchanged; new rows for the instructions ISA.md marks "build". | |
 | 68080 integer additions (T030) | `tb/asm/t_x080_<row>.s`, `t_x080_off.s` (`X080=0`) by `tb/tools/gen_x080_rows.py`; `t_x080_rnd.s` by `gen_x080_rnd.py [seed] [instructions]` | One program per row of ISA.md 3.1, made of the unit tests of the model (`ref/test_x080.cpp`, values from the manual): D, A, B, E registers, accumulators, flags, memory, vector and PC compared. The random program checks nothing itself: lock step, `+irq=rand`. | new |
+| FINT, FMOVERZ (T036) | `t_fint.s`, `t_fmoverz.s` by `tb/tools/gen_fint.py [rz]` | Results by exact fractions on the host: every place of the binary point, ties and their neighbours, special values, in the four modes; FPSR, `INEX2` enabled, denormal operands. `$F2E8` bit 4 tells a program that the core has FINT. | new |
 | FPU programs and the FPU pipe bench | `tb/asm/t_fp*.s`, `tb/tb_fpu_pipe.sv` | The import keeps them unchanged for the imported FPU, which stays as a reference. For the 53-bit FPU: section 2a. | expectations with more than 53 mantissa bits |
 | Benchmarks | `tb/run_bench.sh`, `tb/c/` | Dhrystone and Whetstone; the acceptance numbers of the performance tasks. | |
 | Out-of-context scripts | `syn/vivado_ooc.tcl`, `syn/paths_by_module.py` | Base of `syn/` here; `study/vm/ooc.tcl` is the small-module form. | |
@@ -134,7 +135,7 @@ else, at the step `ref/run_ref.sh` knows; with that place changed in a copy they
 | t_ammxi, t_ammxirq, t_m16u, t_x080 | MOVE16 (AMMX) `$0ED8`, which ISA.md 3.1 does not build (section 8, 1) |
 
 `t_ammxi`, `t_ammx` and `t_ammxirq` have the whole list of `ISA.md` 3.2 since T032 and expect traps only where that table has them. Of the 68040 programs only `t_fpu` notices
-the switch (a double in Dn).
+the switches (a double in Dn, FINT): it leaves those traps out where the bench word `$F2E8` says the hardware does it.
 
 **Not modelled:** time (cycles, `$F108` stamps, the order of bus cycles, prefetch: a fetch error is
 seen when the word is executed); MMU translation (ISA.md section 4); the replacement choice of the caches (a round robin
