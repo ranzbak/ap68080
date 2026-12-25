@@ -37,7 +37,7 @@ struct LockMem : Bus {
 	bool amiga = false;             // $F180
 	bool cached(u32 a) override { return !amiga || a >> 24 == 1; }
 
-	static bool map(u32 a, u32 &p) { p = a >> 12 == 0xDFF ? a & 0xFFFF : a & 0xFFFFF; return a < 1 << 20 || a >> 16 == 0x100 || a >> 12 == 0xDFF; }
+	static bool map(u32 a, u32 &p) { p = a >> 12 == 0xDFF ? a & 0xFFFF : a & 0xFFFFF; return !(a & 0xFCF00000) || a >> 12 == 0xDFF; }
 	bool read(u32 a, int n, int, u32 &d) override {
 		u32 p;
 		if (!map(a, p)) return false;

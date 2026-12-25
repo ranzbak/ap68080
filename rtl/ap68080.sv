@@ -3,7 +3,7 @@
 //
 //   fetch  F1-F4, D1     decode  D2     issue  D3 (microcode, micro-operations)     backend  RR to WB, units, bus unit
 //
-// Not here yet: bus errors (T023), two issue slots, cache modes and copyback (T020), 64-bit accesses (T030).  At an
+// Not here yet: bus errors (T023), two issue slots, 64-bit accesses (T030).  At an
 // instruction it cannot do yet the core stops with debug_halted.
 `default_nettype none
 module ap68080
@@ -76,10 +76,15 @@ module ap68080
 		region.code = fast || chip || slow || rom;
 		region.mem  = fast || (lo && a[23:21] == 3'd0) || slow || rom;
 	endfunction
+	// DTT0/1, ITT0/1: the one that matches decides, the first if both do (UM 3.1.3)
+	function automatic logic match(input logic [31:0] t, input logic [31:24] a, input logic su);
+		match = t[15] && (t[14] || t[13] == su) && ((a ^ t[31:24]) & ~t[23:16]) == '0;
+	endfunction
+	logic [3:0][31:0] tt;                          // ITT0, ITT1, DTT0, DTT1
 	logic [31:0] dc_addr;
 	logic [31:4] fill_addr;
 	logic [31:16] miss_addr;
-	logic        dc_cach, fill_cach, miss_dev, iss_empty, be_empty, empty;
+	logic        dc_cach, dc_cb, dc_wp, dc_su, dc_mnt, dm0, dm1, im0, im1, fill_cach, miss_dev, iss_empty, be_empty, empty;
 	logic [31:0] cacr;
 	/* verilator lint_off UNUSEDSIGNAL */         // (each looks at its own fields)
 	cach_t       dr, cr, mr;
@@ -88,13 +93,17 @@ module ap68080
 		dr = region(dc_addr[31:16]);
 		cr = region(fill_addr[31:16]);
 		mr = region(miss_addr);
+		dm0 = match(tt[2], dc_addr[31:24], dc_su); dm1 = match(tt[3], dc_addr[31:24], dc_su);
+		im0 = match(tt[0], fill_addr[31:24], smode); im1 = match(tt[1], fill_addr[31:24], smode);
 	end
 	always_ff @(posedge clk) begin
-		dc_cach  <= dr.data;
+		dc_cach  <= (dr.data && !(dm0 ? tt[2][6] : dm1 && tt[3][6])) || dc_mnt;
+		dc_cb    <= (dm0 ? tt[2][5] : dm1 && tt[3][5]) && !(z3ram_rtg && z3ram_ena0 && dc_addr[31:27] == z3ram_base0);
+		dc_wp    <= dm0 ? tt[2][2] : dm1 && tt[3][2];
+		fill_cach <= cr.code && cacr[15] && !(im0 ? tt[0][6] : im1 && tt[1][6]);      // (fill_req comes a clock later at the earliest)
 		miss_dev <= !mr.mem;
 		empty    <= iss_empty && be_empty;
 	end
-	assign fill_cach = cr.code && cacr[15];
 
 	//----------------------------------------------------------------------
 	// instruction cache invalidation: chipset writes (16 may wait; one more, and the whole cache is emptied), CINV and CPUSH
@@ -165,10 +174,10 @@ module ap68080
 	always_ff @(posedge clk) if (!rst && u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end
 `endif
 	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .FPU_ON(FPU), .X080_ON(X080)) backend (.clk, .rst,
-		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_cach, .dc_de(cacr[31]),
+		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_de(cacr[31]),
 		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
 		.fill_req, .fill_cach, .fill_addr, .fill_v, .fill_last, .fill_keep, .fill_data,
-		.smode, .master, .cacr, .vbr(vbr_out), .inv_v(iv_v), .inv_all(iv_all), .inv_addr(iv_addr), .inv_rdy(iv_rdy), .inv_done(iv_done),
+		.smode, .master, .cacr, .vbr(vbr_out), .tt, .inv_v(iv_v), .inv_all(iv_all), .inv_addr(iv_addr), .inv_rdy(iv_rdy), .inv_done(iv_done),
 		.halted(debug_halted), .dbg_pc(debug_pc), .ipl_n, .nresetout,
 		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_size, .mem_addr, .mem_wdata, .mem_fc,
 		.mem_ack, .mem_burst, .mem_berr, .mem_rdata

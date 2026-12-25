@@ -2,7 +2,7 @@
 ; visibility of buffered stores
 ; assembled with vasmm68k_mot -Fbin -m68040
 ;
-; The bench mirrors its first 64 KB of memory at $01000000 (MIRROR01).
+; The bench mirrors its memory at $01000000 (MIRROR01).
 ; Translation is off; DTT0 makes $00xxxxxx noncachable serialized, so the
 ; mirror at $01xxxxxx is cachable write-through (no TTR match) and, with
 ; the bench's SB_LO $01, the only memory the store buffer takes.  A read

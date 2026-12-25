@@ -77,7 +77,8 @@
 //                                                                          //
 // Plusargs: those of mem_port_model.sv, +timeout=<cycles>, +trace,         //
 // +slowlo=<n> (memory below $1000 waits n clocks more), +iplskew, +cap,    //
-// +wtea, +irq=rand, +amiga.                                                //
+// +wtea, +irq=rand, +amiga, +cb (all fast RAM but $F000-$FFFF of every    //
+// 64 KB is in copyback mode, whatever DTT0/1 say).                         //
 //--------------------------------------------------------------------------//
 
 `timescale 1ns/1ps
@@ -131,6 +132,13 @@ ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FPU_D
 	.cacr_out(), .vbr_out(vbr), .nresetout(nresetout), .cache_maint(),
 	.debug_halted(halted), .debug_pc(debug_pc), .debug_fe()
 );
+
+// +cb: dc_cb belongs to the address of the clock before
+logic        cb_all;
+logic [31:0] cb_a;
+initial cb_all = $test$plusargs("cb") != 0;
+always_ff @(posedge clk) cb_a <= dut.dc_addr;
+always @(negedge clk) if (cb_all) force dut.dc_cb = cb_a[15:12] != 4'hF;
 
 logic        tea_req, hold;
 logic        xfer_v, xfer_rd;

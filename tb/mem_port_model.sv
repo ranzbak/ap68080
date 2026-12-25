@@ -16,7 +16,7 @@
 module mem_port_model #(
 	parameter int AW       = 20,         // 2**AW bytes at address 0
 	parameter bit EXT      = 0,
-	parameter bit MIRROR01 = 0,          // the first 64 KB also at $01000000 (t_sbuf)
+	parameter bit MIRROR01 = 0,          // the memory also at $01000000, $02000000, $03000000 (t_sbuf, t_ttmode)
 	parameter bit DEVICE   = 0           // $F000 to $FFFF also at $00DFF000 (t_region)
 )(
 	input  logic        clk,
@@ -77,7 +77,7 @@ assign xfer_fc   = mem_fc;
 
 wire [31:0] junk  = 32'hBAD0_0BAD ^ {8{4'(bad)}};
 wire        dev   = DEVICE && xfer_addr[31:12] == 20'h00DFF;
-wire        inmem = EXT || (xfer_addr >> AW) == 0 || (MIRROR01 && xfer_addr[31:16] == 16'h0100) || dev;
+wire        inmem = EXT || (xfer_addr >> AW) == 0 || (MIRROR01 && (xfer_addr[31:26] == '0 && xfer_addr[23:0] >> AW == '0)) || dev;
 wire [AW-1:2] mi  = dev ? (AW-2)'({4'hF, xfer_addr[11:2]}) : xfer_addr[AW-1:2];
 wire [31:0] rlong = EXT ? ext_rdata : mem[mi];
 wire [31:0] wlong = mem_size == 2'd0 ? {4{mem_wdata[7:0]}} : mem_size == 2'd1 ? {2{mem_wdata[15:0]}} : mem_wdata;

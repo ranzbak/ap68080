@@ -42,8 +42,11 @@ module ap68080_units
 	output logic             inv_v, inv_all,
 	output logic [31:6]      inv_addr,
 	input  wire logic        inv_rdy, inv_done,
-	output logic             dc_inv,                // empty the data cache (a pulse); from the next clock on dc_rdy says when that is done
-	input  wire logic        dc_rdy
+	output logic [31:4]      cm_addr,               // the address of CINV, CPUSH
+	output logic             dc_do,                 // the data cache does dc_op at cm_addr (a pulse); from the next clock on dc_rdy says when
+	output dcop_t            dc_op,                 // that is done
+	input  wire logic        dc_rdy,
+	output logic [3:0][31:0] tt                     // ITT0, ITT1, DTT0, DTT1
 );
 	ux_t         u;
 	logic        u1;                                // T+1
@@ -214,7 +217,7 @@ module ap68080_units
 	//----------------------------------------------------------------------
 	// control registers; NOP; cache maintenance.  The instruction cache is emptied when CACR.IE is cleared: no fetch hits while it
 	// is off, and nothing old is in it when it is on again.  The data cache still serves and writes its lines without DE.
-	// CINV and CPUSH empty the whole data cache, whatever their scope: it is write-through so far, a line may go at any time (T021)
+	// A MOVEC to ITT0 or ITT1 empties the instruction cache too: its lines were allowed by the old one
 	//----------------------------------------------------------------------
 	wire logic   ct_v = u.un == U_CT;
 	// SR is written when the stores in front have reached the bus, and the instruction ends when the new mask has met the
@@ -222,7 +225,6 @@ module ap68080_units
 	wire logic   srs  = ct_v && (u.op == OP_SRLOG || u.op == OP_RTE);
 	wire logic   stop = ct_v && u.op == OP_MISC && u.cond == 4'd2;
 	logic  [2:0] sfc, dfc;
-	logic  [3:0][31:0] tt;                          // ITT0, ITT1, DTT0, DTT1: only held so far (T020)
 	logic        fmt1;                              // RTE: a throwaway frame
 	logic  [3:0] ffmt;
 	logic        fbad;
@@ -238,7 +240,9 @@ module ap68080_units
 	assign inv_v    = ms == M_REQ;
 	assign inv_all  = u.op == OP_SPW || u.imm_b[4]; // all, or a page
 	assign inv_addr = ua[31:6];
-	assign m_fin    = (ms == M_ST && !st_busy && !m_ic && !m_dc) || (ms == M_DC && dc_rdy && !dc_inv && !m_ic) ||
+	assign cm_addr  = ua[31:4];
+	assign dc_op    = '{all: u.imm_b[4] && u.imm_b[3], page: u.imm_b[4], push: u.imm_b[5], vic: 1'b0};
+	assign m_fin    = (ms == M_ST && !st_busy && !m_ic && !m_dc) || (ms == M_DC && dc_rdy && !dc_do && !st_busy && !m_ic) ||
 	                   (ms == M_INV && inv_done);
 	assign ffmt = ua[15:12];
 	assign fbad = ffmt > 4'd3 && ffmt != 4'd7;
@@ -270,15 +274,15 @@ module ap68080_units
 		case (ms)
 			M_IDLE:  if (u1 && ct_v && (u.op == OP_MISC || u.op == OP_SPW)) ms <= M_ST;
 			M_ST:    if (!st_busy) ms <= m_dc ? M_DC : m_ic ? M_REQ : M_IDLE;
-			M_DC:    if (dc_rdy && !dc_inv) ms <= m_ic ? M_REQ : M_IDLE;
+			M_DC:    if (dc_rdy && !dc_do && !st_busy) ms <= m_ic ? M_REQ : M_IDLE;
 			M_REQ:   if (inv_rdy) ms <= M_INV;
 			default: if (inv_done) ms <= M_IDLE;
 		endcase
 		if (u1) begin
-			m_ic <= u.op == OP_SPW ? u.imm_b[7:0] == 8'h02 && cacr[15] && !ua[15] : u.cond == 4'd3 && u.imm_b[7];
+			m_ic <= u.op == OP_SPW ? (u.imm_b == 8'h02 && cacr[15] && !ua[15]) || u.imm_b[7:1] == 7'h02 : u.cond == 4'd3 && u.imm_b[7];
 			m_dc <= u.op == OP_MISC && u.cond == 4'd3 && u.imm_b[6];
 		end
-		dc_inv <= ms == M_ST && !st_busy && m_dc;
+		dc_do <= ms == M_ST && !st_busy && m_dc;
 		if (u1 && ct_v && u.op == OP_SPW) case (u.imm_b)
 			8'h00:   sfc  <= ua[2:0];
 			8'h01:   dfc  <= ua[2:0];
@@ -291,7 +295,7 @@ module ap68080_units
 		if ((srs && c == 3'd4) || (stop && m_fin)) sr <= sr_n[15:8];
 		if (sr_we) sr <= sr_d;
 		if (rst) begin
-			sr <= 8'h27; cacr <= '0; vbr <= '0; ms <= M_IDLE; dc_inv <= 1'b0;
+			sr <= 8'h27; cacr <= '0; vbr <= '0; ms <= M_IDLE; dc_do <= 1'b0;
 			for (int i = 0; i < 4; i++) tt[i][15] <= 1'b0;
 		end
 	end

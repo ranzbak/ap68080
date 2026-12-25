@@ -36,6 +36,8 @@ module ap68080_agen
 	input  wire logic                          go,          // RR may issue
 	input  wire logic                          part_next,   // the replayed group's first pass: its second line
 	input  wire logic                          solo,        // the replayed group runs alone until it has committed
+	input  wire logic                          mnt,         // nothing is under way: the long word at mnt_a goes through DC1 to DC3
+	input  wire logic      [31:2]              mnt_a,
 	input  wire logic                          u_fin, u_dk, // a unit's last clock; its uop does not write its register
 	input  wire logic      [2:0]               bf_nb,       // rt_t: bytes that hold the bit field; CAS2 found its operands equal
 	input  wire logic                          cas2_eq,
@@ -70,6 +72,7 @@ module ap68080_agen
 		logic  [7:0] amt;
 		rt_t         rt;
 		logic        sfc, dfc;     // MOVES
+		logic        lk, wi;
 	} adr_t;
 	typedef struct packed {
 		logic [PIPES-1:0]       v;
@@ -98,7 +101,7 @@ module ap68080_agen
 		           nofw: !(im.msz == SZ_L || im.msz == im.sz || (im.a_sxw && im.a_src == OS_MEM)) ||
 		                 (in_uop[0].un == U_FP && im.a_src != OS_MEM && im.b_src != OS_MEM),
 		           base: im.base, idx: im.idx, upd_reg: im.upd_reg, scale: im.scale, msz: im.msz,
-		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt, sfc: im.mfc == MFC_SFC, dfc: im.mfc == MFC_DFC};
+		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt, sfc: im.mfc == MFC_SFC, dfc: im.mfc == MFC_DFC, lk: im.mlock, wi: im.mwi};
 		for (int p = 0; p < PIPES; p++) begin
 			in_g.x[p] = '{op: iu[p].op, sz: iu[p].sz, cond: iu[p].cond, ccr_we: iu[p].ccr_we,
 			              a_src: iu[p].a_src, a_reg: iu[p].a_reg, a_sxw: iu[p].a_sxw, a_upd: iu[p].a_upd,
@@ -264,8 +267,12 @@ module ap68080_agen
 		ag_udisp <= rr.a.pinc ? {{24{rr.a.amt[7]}}, rr.a.amt} : rr.a.disp;
 		ag_upd_reg <= rr.a.upd_reg;
 		ag <= '{ea: '0, ie: '0, size: rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W,
-		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, su: rr.a.sfc ? sfc2 : rr.a.dfc ? dfc2 : smode, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,
+		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, su: rr.a.sfc ? sfc2 : rr.a.dfc ? dfc2 : smode, lk: rr.a.lk, wi: rr.a.wi, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,
 		        part: first && part_next, hold: first, upd_v: rr.a.upd_v, upd_reg: rr.a.upd_reg, upd_val: '0};
+		if (mnt) begin
+			ag_o <= '0; ag_s <= '0; ag_disp <= {mnt_a, 2'b00}; ag_de <= {mnt_a[5:2], 2'b00};
+			ag.size <= SZ_L; ag.part <= 1'b0; ag.hold <= 1'b0;
+		end
 		d1 <= ag; d1.ea <= ea; d1.ie <= e4[5:3]; d1.upd_val <= upd;
 	end
 

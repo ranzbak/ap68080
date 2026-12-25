@@ -160,7 +160,7 @@ private:
 
 	static bool map(u32 a, u32 &p) {
 		p = a >> 12 == 0xDFF ? a & 0xFFFF : a & 0xFFFFF;
-		return a < 1 << 20 || a >> 16 == 0x100 || a >> 12 == 0xDFF;
+		return !(a & 0xFCF00000) || a >> 12 == 0xDFF;
 	}
 	void watch(u32 a, int fc, u32 counter) {
 		if ((fc == 0 || fc == 1 || fc == 5) && a >= getl(0xF2D0) && a < getl(0xF2D4)) setl(counter, getl(counter) + 1);

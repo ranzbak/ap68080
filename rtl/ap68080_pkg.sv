@@ -229,6 +229,8 @@ package ap68080_pkg;
 		logic  [1:0] size;
 		logic        rd, wr;
 		logic        su;         // FC2: supervisor data
+		logic        lk;         // part of a locked sequence
+		logic        wi;         // a load that must be allowed to write (CAS2)
 		logic        sxw;        // sign-extend a word load
 		logic        nofw;       // its load cannot take a store's data in EX
 		logic        slot;       // the slot that owns the access
@@ -238,6 +240,13 @@ package ap68080_pkg;
 		logic  [4:0] upd_reg;
 		logic [31:0] upd_val;
 	} ag_t;
+
+	// CINV, CPUSH and what the data cache does for itself: which lines, and what becomes of dirty blocks
+	typedef struct packed {
+		logic        all, page;      // the whole cache; the 4 KB around the address; else the line
+		logic        push;           // dirty blocks are written; else they are dropped: for a line only the addressed 16 bytes
+		logic        vic;            // the way that a fill takes, of the address's set; it stays valid
+	} dcop_t;
 
 	// One access as cache, store buffer and bus unit see it: at most 8 bytes inside one line.  Byte lane l holds the
 	// byte at address offset l of a double word; lanes 0-3 lie in double word ie of the line, lanes 4-7 in io.
