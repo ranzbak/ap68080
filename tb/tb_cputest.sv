@@ -578,6 +578,7 @@ initial begin
 		else run_round();
 		apply_deferred();
 	end
+	$display("cputest options: X080=%0d FINT_HW=%0d", `X080, `FINT_HW);
 	$display("cputest replay: %0d rounds, %0d skipped (no oracle), %0d mismatches, %0d harness errors",
 	         ran, skipped, mism, errors);
 	if (mem.bad != 0) begin $display("FAIL: %0d violations of the port's handshake", mem.bad); errors++; end
