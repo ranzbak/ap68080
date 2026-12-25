@@ -53,7 +53,20 @@ From T003:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+T014 left the right micro-operations for every instruction of this task; T012 left units for multiply, divide, shifts, BCD, PACK and the ALU for the
+rest. So the work is four units' worth of operations and a proof of everything:
+
+1. Tests first. `tb/tools/gen_t_ucode.py` (with the addressing modes of `gen_t_ea.py`) writes `t_movem`, `t_bf`, `t_bcd`, `t_muldiv`, `t_cas`,
+   `t_chk2`, `t_move16`, `t_frame` (LINK, UNLK, RTD, RTR, TAS, MOVEP): every case loads all 16 registers, runs one instruction, stores all 16, and
+   goes on from a checksum over them, the flags and 256 bytes round a 4 KB boundary. The final checksums from the AP68040 (`tb/ref040`) and the model.
+2. `rtl/ap68080_bf.sv`: BFSET (offset, width) and BF. One rotator of 40 bits (a ring of 40 for a field in memory, of 32 for a register), used two or
+   three times: align the field, change it or take it out, turn back. 4 clocks, BFINS 5.
+3. In `ap68080_units.sv` one compare for CAS, CAS2 and CHK2/CMP2; CAS's result is what is stored, and also what goes to Dc if that is written.
+4. Transfers that depend on a unit's result (the head and tail of a bit field in memory: byte, word, long, none; the first store of CAS2): the uop
+   carries `rt`, `ap68080_agen.sv` corrects size, displacement and strobes between RR and AG from two registers of the units.
+5. Take the operations out of `miss`. Exceptions of these instructions (DIV by zero, CHK2) stop the core as before: T017.
+6. `t_movem_irq.s` written and proven on the AP68040 and the model, marked for T017. 7. Corpus with `--noexc`, sets, coverage points, planted faults,
+   `syn/gate_t016.sh`.
 
 ## Progress
 

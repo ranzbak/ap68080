@@ -676,10 +676,10 @@ void Ref::cas2() {
 		store(x1, r[e1 >> 6 & 7] & mask(n));
 		store(x2, r[e2 >> 6 & 7] & mask(n));
 	} else {
-		store(x1, d1);
+		store(x2, d2);                               // UM 7.4.4: the second operand is written back
 		st.stores.back().optional = true;
+		set_d(e1 & 7, n, d1);                        // Dc1 = Dc2: the 68040 keeps operand 2 (cputest corpus); PRM 4-68, the 68020: operand 1
 		set_d(e2 & 7, n, d2);
-		set_d(e1 & 7, n, d1);
 	}
 }
 
