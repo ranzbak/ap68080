@@ -260,6 +260,8 @@ def main():
             continue                     # (vector 2: T023)
         row = 'ammx_trap' if part == 'ammx' and vec != '-1' else part if part in ('off', 'bank', 'ammx') else next((r for r, p in ROWS if re.match(p, name)), 'have')
         out.setdefault(row, []).append((name, int(vec), int(pc, 16), [int(x, 16) for x in code.split()], regs(rin), regs(rout), mem(mi), mem(mo)))
+    l = out.pop('ammx')                  # in three programs: each ends in 20,000,000 clocks with the slowest memory
+    out.update({'ammx' + n: l[i::3] for i, n in enumerate(('', '2', '3'))})
     load = ''.join('\tdc.w\t$%04X,$%04X\t\t; LOAD (a0)+,%s\n' % (0xFE18 | (n >> 4) << 6, (n & 15) << 8 | 1, 'DE'[n > 7] + str(n % 8 if n < 8 else n - 8)) for n in range(8))
     load += '\tlea\twork+92,a0\n' + ''.join('\tdc.w\t$%04X\t\t; MOVEA.L (a0)+,B%d\n' % (0x1058 | n << 9, n) for n in range(8))
     load += ''.join('\tdc.w\t$%04X,$%04X\t\t; LOAD (a0)+,E%d\n' % (0xFE18 | (n >> 4) << 6, (n & 15) << 8 | 1, n - 8) for n in range(8, 32))
