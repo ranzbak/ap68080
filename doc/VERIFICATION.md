@@ -36,7 +36,7 @@ Each integer task has its own part of these: the programs in `tb/sets/<name>.txt
 word; `tb/asm/t_ea_line.s` has operands, pointers, stack and long instructions over line and 4 KB boundaries. The final
 checksum of both comes from the AP68040.
 
-`int_all` (T016) adds the instructions with routines of their own. Their programs, `t_movem`, `t_bf`, `t_bcd`, `t_muldiv`, `t_cas`,
+`int_all` (T016) adds the instructions with routines of their own. Their programs, `t_movem`, `t_bf`, `t_bcd`, `t_muldiv_mul`, `t_muldiv_div`, `t_cas`,
 `t_chk2`, `t_move16`, `t_frame` (LINK, UNLK, RTD, RTR, TAS, MOVEP) and `t_mix` (sequences of them), come from
 `tb/tools/gen_t_ucode.py`: every case loads all registers, runs one instruction and adds registers, CCR and 256 bytes round a
 4 KB boundary to a checksum that comes from the AP68040. `t_move16u` (unaligned MOVE16) is run alone, for its result depends on

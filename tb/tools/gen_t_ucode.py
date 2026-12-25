@@ -14,7 +14,7 @@ import sys
 import gen_t_ea as E
 from gen_t_ea import Full, rnd
 
-SUMS = {'mix': 0x4204B4D4, 'movem': 0xDF468974, 'bf': 0xF6E4D9E5, 'bcd': 0xE1002BAB, 'muldiv': 0x5D1B7BB6, 'cas': 0xC366762E, 'chk2': 0x25D51A68, 'move16': 0x24E04EE8, 'move16u': 0xD15FCAD9, 'frame': 0x6C19F324}
+SUMS = {'mix': 0x4204B4D4, 'movem': 0xDF468974, 'bf': 0xF6E4D9E5, 'bcd': 0x751DFDB1, 'muldiv_mul': 0x5639FBFC, 'muldiv_div': 0xD6F4ACDD, 'cas': 0xC366762E, 'chk2': 0x25D51A68, 'move16': 0x24E04EE8, 'move16u': 0xD15FCAD9, 'frame': 0x6C19F324}
 MID, DAT = 0x2000, 0x1F80
 A = {'a0': MID, 'a1': MID - 0x22, 'a2': MID + 0x3B, 'a3': 0x18, 'a4': 0xFFFFFFFC, 'a5': MID - 0x10, 'a6': MID + 0x12, 'a7': MID + 0x20}
 E.REG.update(A, d1=0x20004)
@@ -144,9 +144,14 @@ def bcd():
 	for i in range(160):
 		x, y = rnd.choice([0, 1, 2, 5, 6, 7]), rnd.choice([0, 1, 2, 5, 6, 7])
 		case('pack unpk'.split()[i & 1], 'dc.w\t$%04X,$%04X' % ((0x8180 if i & 1 else 0x8140) | (i >> 1 & 1) << 3 | x << 9 | y, rnd.choice([0, 0x3030, val() & 0xFFFF])))
+	for i in range(40):                                   # a difference of 0 to 5 with a borrow between the digits
+		x, y = rnd.sample(range(8), 2)
+		v = rnd.randrange(15) << 4 | rnd.randrange(12, 16)
+		case('sbcd d', 'dc.w\t$%04X' % (0x8100 | x << 9 | y), pre={x: rnd.getrandbits(24) << 8 | v + rnd.randrange(6), y: rnd.getrandbits(24) << 8 | v})
 
 
-def muldiv():
+def muldiv(want, seed):
+	rnd.seed(seed)                                        # one with which no divisor in memory is zero
 	D = [k for k in MALT + CTL if k != 'sp'] + ['imm'] * 3
 	def src(i, n):
 		"""An operand that is not zero, and the lines that make it so."""
@@ -166,6 +171,7 @@ def muldiv():
 		if rnd.randrange(16) == 0: x = n
 		m, pre, mem = src(i, n)
 		kind = i // 2 % 5
+		if kind not in want: continue
 		sg = rnd.randrange(2)
 		if m[0] == 0 and kind in (1, 3, 4) and pre[n] & (0xFFFF if kind == 1 else 0xFFFFFFFF) == 0: pre[n] |= 1 + rnd.getrandbits(3)
 		pre.setdefault(x, val())
@@ -300,7 +306,7 @@ def mix():
 		case('mix', *l, pre={k: val() for k in D if rnd.randrange(2)})
 
 
-PROGS = {'mix': mix, 'movem': movem, 'bf': bf, 'bcd': bcd, 'muldiv': muldiv, 'cas': cas, 'chk2': chk2, 'move16': move16, 'move16u': lambda: move16(1), 'frame': frame}
+PROGS = {'mix': mix, 'movem': movem, 'bf': bf, 'bcd': bcd, 'muldiv_mul': lambda: muldiv((0, 2), 1), 'muldiv_div': lambda: muldiv((1, 3, 4), 1), 'cas': cas, 'chk2': chk2, 'move16': move16, 'move16u': lambda: move16(1), 'frame': frame}
 name = sys.argv[1]
 rnd.seed('T016 ' + name)
 PROGS[name]()

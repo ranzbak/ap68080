@@ -8,7 +8,8 @@ t_ea_line
 t_movem
 t_bf
 t_bcd
-t_muldiv
+t_muldiv_mul
+t_muldiv_div
 t_cas
 t_chk2
 t_move16
