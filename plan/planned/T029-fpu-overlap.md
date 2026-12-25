@@ -104,7 +104,9 @@ Verilator, one pipe, on the tree with T018, T030 and T020 merged (acb7c24), on t
 
 Again on the tree with T032 (f252bf9): `run_tests.sh` with `fpu`, `sup`, `int_direct`, `ammx`, `t_overlap`, and `fpu` with `+cb`: ALL PASSED. Lock step of `fpu`, `t_overlap`, `t_exc_places`, `t_exceptions` with
 `+wait=rand`: PASS but `t_fpu`; `t_irq_fpu` and `t_irq_fuzz` with 24 seeds: PASS. `useq`, `backend`: PASS. Not again: corpus, `int_all`, `fpu53`.
-@T021@
+
+Again on the tree with T021: `run_tests.sh` with `fpu`, `sup`, `int_direct`, `ammx`, `mem`, and `fpu` with `+cb`: ALL PASSED. Lock step of `fpu`, `mem`, `t_exc_places`, `t_exceptions` with `+wait=rand`: PASS but
+`t_fpu`, and `t_reset` and `t_m16u`, which fail on main at the same commit (26 and 3877). `t_irq_fpu` (2,348,349 instructions) and `t_irq_fuzz` (440,620) with 24 seeds: PASS. `useq`, `backend`, lint: PASS.
 
 `t_fpmove_clk`, clocks of each move (its loop with the limits taken out, in a copy):
 
@@ -121,6 +123,8 @@ Again on the tree with T032 (f252bf9): `run_tests.sh` with `fpu`, `sup`, `int_di
 |---|---:|---:|
 | Whetstone | 836,991 (13.55 MWIPS) | 557,408 (20.35 MWIPS) |
 | Dhrystone | 58.27 DMIPS | 58.27 DMIPS |
+| main with T021, and T029 merged with it: Whetstone | 801,749 (14.15 MWIPS) | 522,166 (21.72 MWIPS) |
+| the same: Dhrystone | 68.35 DMIPS | 68.35 DMIPS |
 
 The table of clocks per instruction is in ARCHITECTURE.md section 9.
 

@@ -3,7 +3,8 @@
 # Task T029 on the VM: the core with FPU operations that run beside other instructions.  Needs 7 cores and 32 GB, about an hour.
 #   skel_137            the core alone at 7.315 ns
 #   full_128            the core in a device filled like the final image (13 filler blocks, as in T012), at 7.815 ns
-# Compared with T018 (the tight fits only: they measure the reach): WNS not more than 0.2 ns lower.  Exit 1 if a fit or a check fails.
+# Compared with T018 (the tight fits only: they measure the reach): WNS not more than 0.2 ns lower.  Since then, merged in here:
+# T030 +0.089 / +0.140, T020 +0.292 / +0.435, T032 +0.053 / +0.231, T021 +0.196 / +0.052.  Exit 1 if a fit or a check fails.
 cd "$(dirname "$0")/.." || exit 1
 export TMO=${TMO:-10800}
 THREADS=3 syn/ooc.sh skel_137 ap68080 7.315 PIPES=1 &
