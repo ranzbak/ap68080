@@ -294,6 +294,7 @@ prot	macro				; instruction, FA offset, SSW, number.  D3 = -1, A0 = CB+$3000, A1
 	prot	<tas (a0)>,0,$0725,57
 	prot	<cas.w d3,d3,(a0)>,0,$0745,58
 	prot	<clr.b $41(a0)>,$41,$0425,59
+	prot	<cas2.w d3:d3,d3:d3,(a0):(a1)>,0,$0745,66
 	setcr	1,dfc
 	prot	<moves.l d3,(a0)>,0,$0401,60
 	chkl	(a0),0,61		; a read goes through

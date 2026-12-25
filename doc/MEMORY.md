@@ -10,7 +10,9 @@ Nothing in the core decides what is RAM. Three sources, in this order:
    the wrapper says "may be cached" (`mem_cach`), from the configured fast RAM boards, and for instruction
    fetches also chip RAM, slow RAM and the ROM (ICHIP). Everything else is never cached and never read
    speculatively: chipset and CIA registers, autoconfig, the RTG registers, undecoded space.
-2. **DTT0/1 and ITT0/1** (ISA.md section 4): cache mode and write protection per region, set by software.
+2. **DTT0/1 and ITT0/1** (ISA.md section 4): cache mode and write protection per region, set by software. Where none matches: cached,
+   write-through. Copyback counts only where the wrapper allows caching, and never on the SDRAM board that holds RTG video memory. A MOVEC to an ITT invalidates
+   the instruction cache, as one that clears IE does; one to a DTT touches no line (section 2).
 3. **CACR** DE and IE. Without DE a miss brings no line in, but lines that are there still serve and take stores, as on the
    68040. A MOVEC that clears IE invalidates the whole instruction cache; the instruction ends when that is done.
 
@@ -34,7 +36,7 @@ its whole memory that way, so that the directed programs can use the data cache 
 |---|---|---|
 | Size | 32 KB, 4 ways of 8 KB | 64 KB, 4 ways of 16 KB (parameter `DC_KB`: 16, 32, 64, 128) |
 | Line | 64 bytes (parameter `LINE`: 16 or 64) | 64 bytes |
-| Tag | 19 bits + valid, block RAM | 18 bits + valid + 4 dirty (one per 16 bytes), block RAM |
+| Tag | 19 bits + valid, block RAM | 18 bits + valid, block RAM; 4 dirty bits (one per 16 bytes), LUT RAM: they change with every store |
 | Extra per word | 4 bits: length in words of an instruction starting there, filled at line fill (ARCHITECTURE, "Predecode") | - |
 | Ports | 1 read; 1 write (fill, invalidate) | 1 read (loads), 1 write (stores at commit, fills) |
 | Modes | on/off (CACR.IE), per region | write-through, copyback, off (CACR.DE, DTT), per region |
@@ -51,8 +53,24 @@ written (T003). So the dirty bit is kept per 16 bytes:
 - Eviction, CPUSHL, CPUSHP and CPUSHA write only the dirty 16-byte blocks of a line.
 - CINVL drops the named 16 bytes without writing them, writes the other dirty blocks of the line, then makes the
   line invalid. CINVP and CINVA cover whole lines and write nothing.
+- A push makes the whole line invalid, also for CPUSHL, where a 68040 would drop 16 bytes only: a line may be absent.
 - Without this, CINVL loses up to 48 bytes that a 68040 keeps, and a push writes stale clean bytes over a neighbour.
   `t_ec040` tests 415-417 check the first.
+
+**When the mode of a cached line changes** (DTT, or DE) nothing is swept. The mode belongs to the access, and a line that is there is dealt with when
+an access finds it (`t_ttmode` 30-38):
+
+| Access, mode now | Line is there |
+|---|---|
+| noncachable | written back if dirty, invalidated; then the access goes to the bus |
+| write-through store | the line and memory are written; its dirty bits stay |
+| copyback store | the line is written, the dirty bit set; also without DE |
+| no line there: copyback store | the line is filled first (with DE), or the store goes to the bus (without) |
+
+**Whole lines** (CINV, CPUSH, the victim of a miss, a noncachable hit, the sweep after reset) are done by one state machine (`ks` in `ap68080_dcache.sv`), one
+line at a time, with nothing else under way: the addresses pass AG to DC3 as those of a long word load, so no RAM has a second reader. Clocks beside
+the bus: a victim that is clean 1 to 2, a dirty one about 10 and 6 a long word; CINVA and CPUSHA 1 to 6 for each of the 256 sets.
+There is no write buffer for a victim: its dirty blocks are on the bus before the fill starts.
 
 A miss fetches the 64-byte line as four 16-byte bursts on today's wrapper port, the one holding the address
 first. T011: the store buffer drains, then the line is filled, then the load is issued again; T024: it is answered
@@ -70,7 +88,11 @@ prefetcher is an ideas file (I202), not in the plan.
 - Stores to noncachable regions and all device accesses are serialised: the store buffer drains first, and the
   access goes to the bus only when its instruction is the oldest. The function code travels with the access (`acc_t.su`): S may
   have changed when a store leaves the buffer.
-- Copyback lines are pushed on eviction, CPUSH, and on a change of DTT.
+- A copyback store that hits writes the data cache and never sees the bus (`loc` in the store buffer). It keeps its place among the
+  others: a read waits until the buffer is empty.
+- Copyback lines are pushed on eviction, by CPUSH and CINVL's neighbours, and by a noncachable access.
+- A store, or the read of TAS, CAS and CAS2, that a DTT write protects changes nothing: no register, flag, line or bus access. Vector 2, format $7; the
+  stacked PC is the instruction's own.
 
 ## 4. Coherency
 

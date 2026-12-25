@@ -35,7 +35,7 @@ to them.
 | `drec_t` | D2 to D3 | an instruction: first micro-address `rt`, operation, size, `exc`, immediate, both operand addresses worked out, `t0` (on the 68040's T0 trace list), the branch's prediction. An exception routine, RTE's second round and the way out of STOP enter as a record too: the back end gives `x_rt` and `x_pc` with `x_v`, and write back has put what the routine reads into the temporaries T8 to T12. The branch target `tg` comes one clock later; its bit 0 is 1 for a direct branch to an odd address |
 | `uop_t` | D3 to RR | `u`: the AP68040's `uop_t` (field list: `ap68040_pkg.sv`), beside it `rb_hi` (reads the wide file), `fuse_kind`, `slot`, and for the commit port `opw`. `u` means what it means in the AP68040, with these differences: `ser` (which includes writes of SR) comes with `br` = BR_IMM to the next instruction; `upd2_*`, `dmv`/`dma`, `ras`, `bst`, `first`, `exr` are always 0. D3 builds `mfc`, `mprog`, `mlock`, `mlocke`, `mwi`, `dyn`/`dynk`, `t0cof`, but the back end does not use them yet (T016, T017, T018, T020). A direct branch to an odd address leaves D3 with `exc` = 3, taken or not. An operation the core has no unit for leaves with `exc` = `EXC_MISS` ($FF, no vector) and no effects, and the core halts at it: `miss` in `ap68080_issue.sv` has the list |
 | `ex_t` | AG to WB | per slot: the fields of `uop_t` that operand read, ALU, branch and write back use |
-| `ag_t` | AG to DC1 | `ea`, `size`, `rd`, `wr`, `upd_reg`, `upd_val`, and how the pass was issued (`part`, `hold`) |
+| `ag_t` | AG to DC1 | `ea`, `size`, `rd`, `wr`, `su` (FC2), `lk` (locked), `wi` (CAS2's reads: must be writable), `upd_reg`, `upd_val`, and how the pass was issued (`part`, `hold`) |
 | `acc_t` | DC1 to the bus unit | one access inside a line: line, double words, byte lanes |
 
 Load data (32 bits; T032 widens it to 64) and results are plain registers in `ap68080_exec.sv`.
@@ -49,7 +49,9 @@ RESET) begins: `hold` is high from the next clock on, decode stays empty, fetch 
 of `x_v`, and the last uop of its routine jumps.
 `res` (`bres_t`) reports every branch as it commits; a uop brings what it needs for that in `bs` (`bside_t`), which waits beside
 the window. `inv_v`, `inv_all`, `inv_addr` ask for an invalidation (CINV, CPUSH). `halted`: a double fault, or an instruction the core cannot do yet (`EXC_MISS`); only a reset ends it.
-`dc_addr` is the data address in DC1; the region logic answers one clock later with `dc_cach`.
+`dc_addr` with `dc_su` (its FC2) is the data address in DC1; one clock later, from registers, the region logic answers with `dc_cach`, `dc_cb` (copyback) and `dc_wp`
+(write protected). With `dc_mnt` the address is one of the cache's own (CINV, CPUSH, eviction) and the answer is "cached". `tt` has ITT0, ITT1, DTT0, DTT1, `dc_de` is CACR.DE.
+Between units and data cache: `dc_do` (a pulse) starts `dc_op` (`dcop_t`: `all`, `page`, else the line; `push`: write what is dirty) at `cm_addr`; `dc_rdy` is low until it is done.
 
 ### Fetch unit: rules of its ports (`ap68080_fetch`)
 
