@@ -9,6 +9,7 @@
 `define FINT_HW 1
 `endif
 `define FPU_U tb_ap68080.dut.backend.g_units.units.g_fpu.fpif.fpu
+`define AMMX_U tb_ap68080.dut.backend.g_units.units.ammx
 module lock_tap;
 	import "DPI-C" function void lock_init(input string image, input string corrupt, input int corrupt_at, input int sr_mask,
 		input bit x080, input bit fint_hw);
@@ -20,6 +21,7 @@ module lock_tap;
 		input bit store, input int st_addr, input int st_size, input longint st_data,
 		input bit exc, input int vec);
 	import "DPI-C" function bit lock_fp(input int r, input int se, input longint m);
+	import "DPI-C" function bit lock_wide(input int r, input int we, input longint v);
 
 	// The bits of `sr` the core reports
 	localparam logic [15:0] SR_MASK = 16'hFFFF;
@@ -65,6 +67,12 @@ module lock_tap;
 		always_ff @(posedge tb_ap68080.clk)
 			if (tb_ap68080.rst_n && `FPU_U.pend_we && ok) begin
 				ok = lock_fp(32'(`FPU_U.pend_wa), 32'(`FPU_U.pend_wd[68:53]), {`FPU_U.pend_wd[52:0], 11'd0});
+				if (!ok) $finish;
+			end
+		// the wide file: written late as well
+		always_ff @(posedge tb_ap68080.clk)
+			if (tb_ap68080.rst_n && `AMMX_U.wq_we != 2'd0 && ok) begin
+				ok = lock_wide(32'(`AMMX_U.wq_d), 32'(`AMMX_U.wq_we), `AMMX_U.wq_r);
 				if (!ok) $finish;
 			end
 	end endgenerate

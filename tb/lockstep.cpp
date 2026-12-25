@@ -138,21 +138,31 @@ public:
 		fp_core.push_back({{reg, v}, 0});
 		return fp_match(FP_LATE);
 	}
+	// a write of the AMMX unit's register file: 0 to 7 the upper halves of D0-D7 (we 2) and B0-B7 (we 1), 8 to 31 E0-E23
+	bool wide_write(int n, int we, u64 v) {
+		if (failed || boot) return !failed;
+		if (spoil_now("wide")) { v ^= 0x0000010000000100; spoiled(); }
+		if (n >= 8) wide_push(wd_core[n], n, (we & 2 ? v : wd_core[n].last) >> 32 << 32 | u32(we & 1 ? v : wd_core[n].last));
+		else {
+			if (we & 2) wide_push(wd_core[n], n, v >> 32);
+			if (we & 1) wide_push(wd_core[32 + n], 32 + n, u32(v));
+		}
+		return !failed;
+	}
 	bool end() {
 		if (open && cur.last == -1) check();
 		if (!failed) fp_match(fp_tail);
+		if (!failed) wide_late(0);
 		if (!failed && !corrupt.empty() && !corrupted) { printf("LOCK FAIL: nothing to corrupt from commit %llu on\n", (unsigned long long)corrupt_at); failed = true; }
 		if (!failed && !insns) { puts("LOCK FAIL: no commit seen"); failed = true; }
 		if (!failed) printf("LOCK PASS %llu instructions, %llu commits\n", (unsigned long long)insns, (unsigned long long)commits);
 		return !failed;
 	}
-	void sync() { for (int i = 0; i < 18; i++) shadow[i] = model(i); wide = cpu.w; }
+	void sync() { for (int i = 0; i < 18; i++) shadow[i] = model(i); }
 
 private:
 	u16  sr_mask;
 	u32  shadow[18] = {};           // the core's registers: D0-D7, A0-A6, USP, ISP, MSP (numbers of ap68040_pkg.sv)
-	Ref::Wide wide;                 // the core's upper halves of D0-D7, E0-E23, B0-B7 (its accumulators show in MOVEC only)
-	bool wide_seen = false;         // the source reports writes to them
 	Commit cur;
 	bool open = false, self = false, exc = false, boot = true;
 	int  irq = 0;                   // the level of an interrupt; the exception may end as another one (its vector is odd)
@@ -160,14 +170,7 @@ private:
 	std::map<u32, u8> stores;
 
 	u32 model(int i) const { return i < 15 ? cpu.r[i] : i == 15 ? cpu.usp() : i == 16 ? cpu.isp() : cpu.msp(); }
-	// 18 to 31: the microcode's temporaries; 32 to 39 D0-D7, all 64 bits; 40 to 63 E0-E23; 64 to 71 B0-B7 (doc/INTERFACES.md 3)
-	void put(int n, u64 v) {
-		if (n < 18) shadow[n] = u32(v);
-		else if (n >= 64) wide.b[n - 64] = u32(v);
-		else if (n >= 40) wide.e[n - 40] = v;
-		else if (n >= 32) { shadow[n - 32] = u32(v); wide.hi[n - 32] = v >> 32; }
-		wide_seen |= n >= 32;
-	}
+	void put(int n, u64 v) { if (n < 18) shadow[n] = u32(v); }         // (18 to 31: the microcode's temporaries)
 	bool dbf_self(u32 pc) const { u32 p; return LockMem::map(pc + 2, p) && mem.m[p] == 0xFF && mem.m[p + 1] == 0xFE; }
 
 	bool spoil_now(const char *what) const { return corrupt == what && !corrupted && commits >= corrupt_at; }
@@ -177,7 +180,6 @@ private:
 	}
 	void spoil(Commit &c) {
 		if (spoil_now("reg") && c.reg_we && c.rnum < 18) c.val ^= 1 << 7;
-		else if (spoil_now("wide") && c.reg_we && c.rnum >= 32) c.val ^= c.rnum < 64 ? 1ull << 40 : 1 << 7;
 		else if (spoil_now("pc")) c.pc ^= 2;
 		else if (spoil_now("stdata") && c.store) c.st_data ^= 1;
 		else if (spoil_now("staddr") && c.store) c.st_addr ^= 4;
@@ -202,6 +204,38 @@ private:
 			bad("  FP register    %zu writes more in the %s, first fp%d (pc %08x)\n", std::max(fp_model.size(), fp_core.size()),
 			    fp_core.empty() ? "model" : "core", (fp_core.empty() ? fp_model : fp_core).front().w.reg, fp_core.empty() ? fp_model.front().pc : cur.pc);
 		return !failed;
+	}
+
+	// Registers of the wide file: the values each one takes, one after the other, are compared, whenever they come.  WIDE_LATE:
+	// how many instructions one may be behind (or, as the commit port is, in front)
+	struct WideW { u64 v, insn; u32 pc; };
+	struct WideReg { std::deque<WideW> q; u64 last = 0; } wd_core[40], wd_model[40];
+	static constexpr u64 WIDE_LATE = 32;
+	void wide_push(WideReg &r, int i, u64 v) {
+		if (v == r.last) return;
+		r.last = v;
+		r.q.push_back({v, insns, cur.pc});
+		std::deque<WideW> &c = wd_core[i].q, &m = wd_model[i].q;
+		for (; !c.empty() && !m.empty(); c.pop_front(), m.pop_front())
+			if (c.front().v != m.front().v) { wide_bad(i, &c.front(), &m.front()); return; }
+	}
+	void wide_bad(int i, const WideW *c, const WideW *m) {
+		char n[24], a[24] = "not written", b[24] = "not written";
+		if (i < 8) snprintf(n, sizeof n, "d%d 63-32", i); else snprintf(n, sizeof n, i < 32 ? "e%d" : "b%d", i < 32 ? i - 8 : i - 32);
+		if (c) snprintf(a, sizeof a, "%llx", (unsigned long long)c->v);
+		if (m) snprintf(b, sizeof b, "%llx", (unsigned long long)m->v);
+		bad("  %-14s %18s %18s (pc %08x)\n", n, a, b, (m ? m : c)->pc);
+	}
+	void wide_step() {
+		for (int i = 0; i < 8; i++) { wide_push(wd_model[i], i, cpu.w.hi[i]); wide_push(wd_model[32 + i], 32 + i, cpu.w.b[i]); }
+		for (int i = 0; i < 24; i++) wide_push(wd_model[8 + i], 8 + i, cpu.w.e[i]);
+		if (!failed) wide_late(WIDE_LATE);
+	}
+	void wide_late(u64 n) {
+		for (int i = 0; i < 40; i++) {
+			if (!wd_core[i].q.empty() && wd_core[i].q.front().insn + n < insns + !n) wide_bad(i, &wd_core[i].q.front(), nullptr);
+			if (!wd_model[i].q.empty() && wd_model[i].q.front().insn + n < insns + !n) wide_bad(i, nullptr, &wd_model[i].q.front());
+		}
 	}
 
 	void bad(const char *fmt, ...) {
@@ -236,15 +270,7 @@ private:
 			static const char *const n[18] = {"d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "usp", "isp", "msp"};
 			bad("  %-14s %18x %18x\n", n[i], shadow[i], model(i));
 		}
-		if (wide_seen) {
-			auto diff = [&](const char *f, int i, u64 a, u64 b) {
-				char n[16];
-				snprintf(n, sizeof n, f, i);
-				if (a != b) bad("  %-14s %18llx %18llx\n", n, (unsigned long long)a, (unsigned long long)b);
-			};
-			for (int i = 0; i < 8; i++) { diff("d%d 63-32", i, wide.hi[i], cpu.w.hi[i]); diff("b%d", i, wide.b[i], cpu.w.b[i]); }
-			for (int i = 0; i < 24; i++) diff("e%d", i, wide.e[i], cpu.w.e[i]);
-		}
+		wide_step();
 		// stores as bytes: the core may split and order them as it likes inside an instruction
 		std::map<u32, std::pair<u8, bool>> want;
 		for (auto &w : s.stores) for (int i = 0; i < w.size; i++) {
@@ -331,9 +357,8 @@ int main(int argc, char **argv) {
 		}
 		static Ref::Wide was;
 		const Ref::Wide &w = src.cpu.w;
-		auto wide = [&](int n, u64 v) { k.reg_we = true, k.rnum = n, k.val = v; go &= lock.commit(k); };
-		for (int i = 0; i < 8; i++) { if (w.hi[i] != was.hi[i]) wide(32 + i, src.cpu.q(i)); if (w.b[i] != was.b[i]) wide(64 + i, w.b[i]); }
-		for (int i = 0; i < 24; i++) if (w.e[i] != was.e[i]) wide(40 + i, w.e[i]);
+		for (int i = 0; i < 8; i++) if (w.hi[i] != was.hi[i] || w.b[i] != was.b[i]) go &= lock.wide_write(i, 3, u64(w.hi[i]) << 32 | w.b[i]);
+		for (int i = 0; i < 24; i++) if (w.e[i] != was.e[i]) go &= lock.wide_write(8 + i, 3, w.e[i]);
 		was = w;
 		k.reg_we = false;
 		k.exc = s.vec >= 0;
@@ -361,6 +386,7 @@ void lock_reset() { lock->reset(); }
 void lock_bus(int a, int d, svBit rd, svBit err) { lock->bus(a, d, rd, err); }
 void lock_end() { lock->end(); }
 svBit lock_fp(int reg, int se, long long m) { return lock->fp_write(reg, {u16(se), u64(m)}); }
+svBit lock_wide(int reg, int we, long long v) { return lock->wide_write(reg, we, u64(v)); }
 svBit lock_commit(int pc, int opw, int sr, svBit last_v, svBit last,
                   svBit reg_we, int rnum, long long val, svBit upd_we, int upd_reg, int upd_val,
                   svBit store, int st_addr, int st_size, long long st_data,

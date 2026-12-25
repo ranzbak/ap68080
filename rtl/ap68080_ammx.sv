@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // The 64-bit media operations.  Function, sub-operations and registers: ap68040_ammx.sv, whose header is the
-// description; tb/unit/tb_ammx.sv compares the two.  Here cut into stages, each with its own controls:
+// description; tb/unit/tb_ammx.sv compares the two.  What the AP68040 does not have, by the manual (doc/ISA.md 3.2):
+//
+//   19 PMULA      two uops as PMUL: q = <vea>, p = alpha times each colour; then the sums
+//   1C BFLYB      as BFLYW
+//   2A MINTERM    TR2: q = the third register, m = the fourth, the truth table; TR1: the result
+//   38, 39 LSLQ, LSRQ
+//   LOADI         a LOAD; bits 7 and 6 of the extension word say what else the number may name: 1 An and 3 none, nothing is
+//                 written here; 2 Bn
+//
+// Here cut into stages, each with its own controls:
 //
 //   T     the numbers of the two registers read
 //   T+1   ex_v with the uop: registers and operands into a and b; the controls decoded
@@ -12,7 +21,7 @@
 // (RR in ap68080_agen.sv keeps the distance): results are forwarded from T+3 and T+4 into T+1.  q, m and p need no
 // distance, but EXM and BSM take q in T+1: only an LDH may come right before them, and it always does.
 // Bit 7 of the extension word, never set in an AMMX instruction: a long word for the integer unit (tools/ucode.py W).  STR gives the
-// lower half of register b, LOAD writes that of d.  The lower halves of 0 to 7 are not those of D0 to D7: they are B0 to B7.
+// lower half of register b, LOAD writes that of d (bit 6: nothing).  The lower halves of 0 to 7 are not those of D0 to D7: they are B0 to B7.
 // st_ra, st_rd: a register to store, read with the same forwarding, in the same clock.
 `default_nettype none
 module ap68080_ammx
@@ -50,8 +59,10 @@ module ap68080_ammx
 	logic      [4:0] ra, rb;
 	logic [1:0][1:0] fwa, fwb;                                   // [half]: the result in T+3, in T+4 is for this register
 	wire logic [5:0] opn   = ext[5:0];
-	wire logic       cmpn  = opn[5:4] == 2'b10;                 // PCMPcc 20-23, 2C-2F
-	wire logic       mnxn  = opn[5:4] == 2'b11;                 // PMIN PMAX 30-37
+	wire logic       cmpn  = opn[5:4] == 2'b10 && opn[3] == opn[2];                // PCMPcc 20-23, 2C-2F
+	wire logic       mnxn  = opn[5:3] == 3'b110;                // PMIN PMAX 30-37
+	wire logic       shn   = opn[5:3] == 3'b111;                // LSLQ LSRQ
+	wire logic       mtn   = opn == 6'h2A;
 	wire logic       avgn  = opn == 6'h0C;
 
 	logic        v2, v3;
@@ -61,21 +72,25 @@ module ap68080_ammx
 	logic  [3:0] s2;                               // sub
 	logic  [5:0] op;
 	logic  [1:0] m3;                               // STOREM3's test
-	logic        pk2, bf, cmp, avg, subt, lnk, sgn;
-	logic  [9:0] ls;                               // T+2: selects lo
+	logic  [7:0] lt;                               // logic: the result for {q, a, b}
+	logic        pk2, bf, mt, pa, cmp, avg, subt, lnk, sgn;
+	logic [10:0] ls;                               // T+2: selects lo
 	logic        ar2, sel2, ar3, sel3;             // the result is ar, sel; else lo
 	wire logic   ls_n = ext[7];                                  // for the integer unit
+	// (distributed RAM: as the ap68040_lutram of the AP68040 two of them became block RAM)
 	for (genvar h = 0; h < 2; h++) begin : g_h
-		ap68040_lutram #(.AW(5), .DW(32)) rfa (.clk, .we(wq_we[h]), .waddr(wq_d), .wdata(wq_r[32*h +: 32]), .raddr(ra), .q(fa[32*h +: 32]));
-		ap68040_lutram #(.AW(5), .DW(32)) rfb (.clk, .we(wq_we[h]), .waddr(wq_d), .wdata(wq_r[32*h +: 32]), .raddr(rb), .q(fb[32*h +: 32]));
-		ap68040_lutram #(.AW(5), .DW(32)) rfs (.clk, .we(wq_we[h]), .waddr(wq_d), .wdata(wq_r[32*h +: 32]), .raddr(st_ra), .q(fs[32*h +: 32]));
+		ap68080_lutram #(.AW(5), .DW(32)) rfa (.clk, .we(wq_we[h]), .wa(wq_d), .wd(wq_r[32*h +: 32]), .ra(ra), .q(fa[32*h +: 32]));
+		ap68080_lutram #(.AW(5), .DW(32)) rfb (.clk, .we(wq_we[h]), .wa(wq_d), .wd(wq_r[32*h +: 32]), .ra(rb), .q(fb[32*h +: 32]));
+		ap68080_lutram #(.AW(5), .DW(32)) rfs (.clk, .we(wq_we[h]), .wa(wq_d), .wd(wq_r[32*h +: 32]), .ra(st_ra), .q(fs[32*h +: 32]));
 		assign st_rd[32*h +: 32] = v3 && we3[h] && d3 == st_ra ? r[32*h +: 32] : wq_we[h] && wq_d == st_ra ? wq_r[32*h +: 32] : fs[32*h +: 32];
 	end
+	wire logic [3:0] trw = mtn ? AM_TR1 : AM_TR2;                // the uop with TRANS's, MINTERM's result
+	wire logic [7:0] mb  = v2 && mt && s2 == AM_TR2 ? b[7:0] : m;
 	logic        part, ex, sum, mm;                // a step with a result of its own; an operation; one with the adder; a minimum or compare
 	assign part = sub inside {AM_VPM, AM_BS2, AM_STR, AM_TR2, AM_SEC, AM_STH, AM_STL, AM_MRH, AM_MRL};
 	assign ex   = !part && opn != 6'h1E;
-	assign mm   = ex && (cmpn || mnxn) && opn != 6'h28;
-	assign sum  = ex && !cmpn && !mnxn && (opn[4] || avgn);
+	assign mm   = ex && (cmpn || mnxn);
+	assign sum  = ex && ((opn[4] && !opn[5]) || avgn);
 	always_ff @(posedge clk) begin
 		ra  <= ra_n; rb <= rb_n;
 		for (int h = 0; h < 2; h++) begin
@@ -89,26 +104,35 @@ module ap68080_ammx
 		if (a_mem) a <= {q[63:32], av};
 		if ((rb[4:3] == 2'd0 && !ls_n) || b_mem) b[31:0] <= bv;
 		s2 <= sub; op <= opn; m3 <= ext[9:8];
-		pk2 <= pk; bf <= opn == 6'h1D;
+		pk2 <= pk; bf <= opn[5:1] == 5'h0E; mt <= mtn; pa <= opn == 6'h19;
 		cmp <= cmpn; avg <= avgn;
 		subt <= cmpn || mnxn || opn[1];
 		lnk  <= opn[0];
 		sgn  <= cmpn ? opn[3] : !opn[1];           // PCMPGE PCMPGT, PMINS PMAXS
+		case (opn[3:0])                            // (bit 4q + 2a + b)
+			4'h8:    lt <= 8'h88;                  // PAND
+			4'h9:    lt <= opn[5] ? 8'hE4 : 8'hEE; // BSEL (q where b is 1, else a), POR
+			4'hA:    lt <= 8'h66;                  // PEOR
+			4'hB:    lt <= 8'h22;                  // PANDN
+			default: lt <= 8'hCC;                  // LOAD
+		endcase
+		if (mtn) lt <= {mb[7], mb[5], mb[3], mb[1], mb[6], mb[4], mb[2], mb[0]};       // MINTERM's index is 4a + 2b + q
 		// the result: SEC, TR2, BS2, VPM, STR and the parts for memory by sub, all others by the operation
 		sel2 <= mm; ar2 <= sum;
 		ls[0] <= ex && opn == 6'h28;                                        // C2P
-		ls[1] <= ex && !mm && !sum && opn != 6'h28;                         // logic, LOAD
+		ls[1] <= (ex && !mm && !sum && !shn && opn != 6'h28) || (sub == AM_BS2 && opn[5]);      // logic, LOAD, BSEL
 		ls[2] <= sub inside {AM_VPM};
-		ls[3] <= sub == AM_BS2 && opn[5];
-		ls[4] <= sub == AM_BS2 && !opn[5];
+		ls[3] <= sub == AM_BS2 && opn == 6'h19;                             // PMULA
+		ls[4] <= sub == AM_BS2 && !opn[5] && opn != 6'h19;
 		ls[5] <= sub == AM_TR2;
 		ls[6] <= sub == AM_SEC || (sub == AM_STR && pk);
 		ls[7] <= sub == AM_STR && !pk || sub == AM_STL && !pk;
 		ls[8] <= opn == 6'h1E && !part;
 		ls[9] <= b_mem;
+		ls[10] <= ex && shn;
 		v2  <= ex_v && !rst;
-		we2[1] <= sub inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_VPM, AM_TR2, AM_SEC} && !ls_n;
-		we2[0] <= ls_n ? sub == AM_EX1 : sub == AM_STR ? opw[8] || opw[3] : sub inside {AM_EX1, AM_EXM, AM_BS2, AM_VPM, AM_TR2, AM_SEC} && rd[4:3] != 2'd0;
+		we2[1] <= sub inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_VPM, AM_SEC} && !ls_n && !ext[6] || sub == trw;
+		we2[0] <= ls_n ? sub inside {AM_EX1, AM_EXM} && !ext[6] : sub == AM_STR ? opw[8] || opw[3] : (sub inside {AM_EX1, AM_EXM, AM_BS2, AM_VPM, AM_SEC} || sub == trw) && rd[4:3] != 2'd0;
 		d2  <= sub == AM_STR ? {opw[8], opw[3:0]} : {rd[4:1], rd[0] || sub == AM_SEC};
 	end
 
@@ -148,19 +172,14 @@ module ap68080_ammx
 		end
 	end
 
-	logic [63:0] lg, tr, vp, pm, df, lo;
+	logic [63:0] lg, tr, vp, pm, pma, df, sh, lo;
 	logic [31:0] pv, ta, tb, mr;
+	logic        g1;
 	function automatic logic [31:0] up(input logic [15:0] x);
 		up = {8'd0, x[15:11], x[15:13], x[10:5], x[10:9], x[4:0], x[4:2]};
 	endfunction
 	always_comb begin
-		case (op[3:0])
-			4'h8:    lg = a & b;
-			4'h9:    lg = a | b;
-			4'hA:    lg = a ^ b;
-			4'hB:    lg = ~a & b;
-			default: lg = a;                       // LOAD
-		endcase
+		for (int i = 0; i < 64; i++) lg[i] = lt[{q[i], a[i], b[i]}];
 		// C2P: byte k (from the left) collects bit 7-k of every byte
 		for (int k = 0; k < 8; k++)
 			for (int j = 0; j < 8; j++)
@@ -177,8 +196,20 @@ module ap68080_ammx
 		// PACKUSWB: b's four words, signed, limited to 0..255; PACK3216: its two xRGB pixels to R5G6B5.  BFLYW's difference
 		for (int k = 0; k < 4; k++) begin
 			pv[8*k +: 8]   = b[16*k + 15] ? 8'h00 : b[16*k + 8 +: 7] != 7'd0 ? 8'hFF : b[16*k +: 8];
-			df[16*k +: 16] = b[16*k +: 16] - a[16*k +: 16];
+			// (the bit between the bytes: a borrow goes through it or, for BFLYB, does not)
+			{df[16*k+8 +: 8], g1, df[16*k +: 8]} = {b[16*k+8 +: 8], 1'b1, b[16*k +: 8]} + {~a[16*k+8 +: 8], !lnk, ~a[16*k +: 8]} + 17'd1;
 		end
+		// PMULA: alpha 0 xRGB in q, alpha times G and B in one product, times R in the next; alpha 255: b's colour
+		for (int k = 0; k < 2; k++)
+			for (int c = 0; c < 4; c++) begin
+				logic [8:0] t;
+				t = {1'b0, q[32*k + 8*c +: 8]} + {1'b0, p[2*k + c/2][(c == 1 ? 24 : 8) +: 8]};
+				pma[32*k + 8*c +: 8] = c == 3 ? 8'd0 : q[32*k + 24 +: 8] == 8'hFF ? b[32*k + 8*c +: 8] : t[7:0] | {8{t[8]}};
+			end
+		// LSLQ, LSRQ: one shifter to the right, the bits turned round before and behind it for the left
+		for (int i = 0; i < 64; i++) sh[i] = b[lnk ? i : 63 - i];
+		for (int n = 32; n > 0; n >>= 1) if ((a[5:0] & 6'(n)) != 6'd0) sh = sh >> n;
+		if (!lnk) sh = {<<{sh}};
 		if (op[0])
 			for (int k = 0; k < 2; k++)
 				pv[16*k +: 16] = {b[32*k + 19 +: 5], b[32*k + 10 +: 6], b[32*k + 3 +: 5]};
@@ -187,9 +218,9 @@ module ap68080_ammx
 		tb = op[0] ? b[31:0] : b[63:32];
 		for (int i = 0; i < 4; i++)
 			mr[8*i +: 8] = s2 == AM_MRH ? (m[4+i] ? q[32+8*i +: 8] : b[8*i +: 8]) : (m[i] ? q[8*i +: 8] : b[8*i +: 8]);
-		lo = ({64{ls[0]}} & tr) | ({64{ls[1]}} & lg) | ({64{ls[2]}} & vp) | ({64{ls[3]}} & (q | (a & ~b))) | ({64{ls[4]}} & pm) |
+		lo = ({64{ls[0]}} & tr) | ({64{ls[1]}} & lg) | ({64{ls[2]}} & vp) | ({64{ls[3]}} & pma) | ({64{ls[4]}} & pm) |
 		     ({64{ls[5]}} & {q[63:48], q[31:16], ta[31:16], tb[31:16]}) | ({64{ls[7]}} & b) |
-		     ({64{ls[8]}} & {up(a[63:48]), up(a[47:32])});
+		     ({64{ls[8]}} & {up(a[63:48]), up(a[47:32])}) | ({64{ls[10]}} & sh);
 		if (ls[6]) lo = s2 == AM_SEC ? q : {q[63:32], pv};
 		if (ls[9]) lo[31:0] = mr;
 		if (s2 == AM_STH) lo[31:0] = pk2 ? pv : b[63:32];
@@ -213,17 +244,23 @@ module ap68080_ammx
 		endcase
 	end
 
+	logic signed [24:0] mx [4];                    // the multipliers: signed words, or PMULA's bytes
+	logic signed [17:0] my [4];
+	always_comb for (int k = 0; k < 4; k++) begin
+		mx[k] = !pa ? 25'($signed(b[16*k +: 16])) : k % 2 == 1 ? {17'd0, b[16*k +: 8]} : {1'b0, b[16*k+8 +: 8], 8'd0, b[16*k +: 8]};
+		my[k] = !pa ? 18'($signed(a[16*k +: 16])) : {10'd0, a[32*(k/2) + 24 +: 8]};
+	end
 	logic [63:0] ar_q, sel_q, lo_q;
 	always_ff @(posedge clk) begin
 		if (v2) case (s2)
 			AM_BS1, AM_BSM: begin
-				q <= a & b;
-				for (int k = 0; k < 4; k++) p[k] <= $signed(a[16*k +: 16]) * $signed(b[16*k +: 16]);
+				q <= a;
+				for (int k = 0; k < 4; k++) p[k] <= 32'(mx[k] * my[k]);
 			end
 			AM_MSK: begin q <= b; m <= mn; end
 			AM_STH: q[63:32] <= pv;
 			AM_TR1: q <= {ta, tb};
-			AM_TR2: q <= {q[47:32], q[15:0], ta[15:0], tb[15:0]};
+			AM_TR2: begin q <= mt ? a : {q[47:32], q[15:0], ta[15:0], tb[15:0]}; if (mt) m <= b[7:0]; end
 			AM_EX1, AM_EXM: q <= bf ? df : {up(a[31:16]), up(a[15:0])};
 			default: ;
 		endcase
