@@ -3,7 +3,7 @@
 # Usage: tb/run_tests.sh [program or pattern ...] [+plusarg ...]
 # No program: all but those of dropped.txt.  A pattern (t_ammx*) skips them too; an exact name runs always.
 # A program of sets/int_wait.txt is red until the task named there: its runs say WAITS and do not count, unless they pass.
-# A plusarg goes to every run.  JOBS=<n> simulations in parallel (2).  DEFS: see build_sim.sh.  SIM=<simulator>: no build.
+# A plusarg goes to every run.  MODE="<plusargs>": this mode of the memory port only.  JOBS=<n> simulations in parallel (2).  DEFS: see build_sim.sh.  SIM=<simulator>: no build.
 set -e
 cd "$(dirname "$0")"
 plus=() pats=() progs=()
@@ -25,11 +25,12 @@ if [ -z "$SIM" ]; then
 fi
 export SIM
 MODES=("+wait=0" "+wait=rand" "+wait=rand +noburst +slowack=6" "+wait=1 +snoop=40")
+[ -z "$MODE" ] || MODES=("$MODE")
 out=$(for p in "${progs[@]}"; do for m in "${MODES[@]}"; do
 		[ "$p" = audit_irq_slowlo ] && m="$m +slowlo=40"
 		[ "$p" = t_overlap ] && m=${m/ +snoop=40}          # (it counts clocks: a write into its loop costs a fill and a fetch)
 		echo "$p|$m ${plus[*]}"
-	done; done | xargs -d '\n' -P "${JOBS:-2}" -I{} bash -c '
+	done; done | awk '!seen[$0]++' | xargs -d '\n' -P "${JOBS:-2}" -I{} bash -c '
 		p=${1%%|*}; m=${1#*|}
 		r=$($SIM +prog=build/$p.hex +timeout=20000000 $m 2>&1 | grep -aE "^(PASS|FAIL)" | tail -1)
 		printf "%-28s %-34s %s\n" "$p" "$m" "${r:-FAIL (no result)}"' _ {})

@@ -9,3 +9,16 @@ WARNING: [Synth 8-327] inferring latch for variable 'x_reg' [/x/rtl/ap68080_exec
 INFO: [Synth 8-223] decloning instance 'dc/g_way[2].ram' (ap68080_sdp__parameterized0) to 'dc/g_way[3].ram'
 WARNING: [Synth 8-7257] Removed RAM (g_way[2].ram/mem_reg) due to inactive write enable.
 WARNING: [Synth 8-324] index -2 out of range [/root/wt/AP68080/rtl/ap68080_dcache.sv:270]
+ERROR: [Synth 8-524] part-select [9:7] out of range of prefix 'd' [/x/f.sv:12]
+WARNING: [Synth 8-6901] identifier 'later' is used before its declaration [/x/f.sv:14]
+WARNING: [Synth 8-8895] 'en' is already implicitly declared on line 23 [/x/f.sv:23]
+WARNING: [Synth 8-87] always_comb on 'q1_reg' did not result in combinational logic [/x/f.sv:6]
+WARNING: [Synth 8-567] referenced signal 's' should be on the sensitivity list [/x/f.sv:7]
+WARNING: [Synth 8-689] width (8) of port connection 'q' does not match port width (4) of module 'sub' [/x/f.sv:5]
+WARNING: [Synth 8-7023] instance 'u' of module 'reg4' has 5 connections declared, but only 4 given [/x/f.sv:23]
+WARNING: [Synth 8-7071] port 'nc' of module 'reg4' is unconnected for instance 'u' [/x/f.sv:23]
+CRITICAL WARNING: [Synth 8-6858] multi-driven net Q is connected to at least one constant driver which has been preserved, other driver is ignored [/x/f.sv:10]
+CRITICAL WARNING: [Synth 8-6859] multi-driven net on pin Q with 1st driver pin 'q5_reg[0]/Q' [/x/f.sv:10]
+WARNING: [Synth 8-10929] literal value 'h1FF truncated to fit in 4 bits [/x/f.sv:11]
+WARNING: [Synth 8-151] case item 3'b001 is unreachable [/x/f.sv:13]
+WARNING: [Synth 8-693] zero replication count - replication ignored [/x/f.sv:1]
