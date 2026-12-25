@@ -28,6 +28,7 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 | `alu_slow` | 800 | 800 | M today 818 |
 | `exec`: ALU per pipe, forwarding, flags, branch | 1,130 | 2,350 | M T011: 1,130 / 2,346 (one ALU 353) |
 | `commit`: frames, control registers, interrupts, trace | 3,000 | 3,200 | E from today's backend (3,900) less what moves to `exec`. So far 98 (M T011, one pipe): register write and redirect only |
+| bit fields and the compare of CAS, CAS2, CHK2 | (1,000) | (1,000) | E T016, yosys: `ap68080_bf` 680, compare 350. In the line above: today's backend has them |
 | register files | 580 | 1,100 | M T011: 340 / 858 low file, 237 wide file |
 | `fetch`: I-cache control, window, BTC, gshare, return stack, predecode | 2,700 | 3,100 | **M T010, placed and routed alone: 2,731 / 3,103** (estimate was 2,900 / 3,400) |
 | `decode`, `useq`, `issue` | 3,300 | 4,500 | M T012, one pipe: `decode` 1,569, `issue` with the microcode sequencer 1,720 |

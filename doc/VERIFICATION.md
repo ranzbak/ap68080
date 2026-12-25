@@ -36,6 +36,13 @@ Each integer task has its own part of these: the programs in `tb/sets/<name>.txt
 word; `tb/asm/t_ea_line.s` has operands, pointers, stack and long instructions over line and 4 KB boundaries. The final
 checksum of both comes from the AP68040.
 
+`int_all` (T016) adds the instructions with routines of their own. Their programs, `t_movem`, `t_bf`, `t_bcd`, `t_muldiv`, `t_cas`,
+`t_chk2`, `t_move16`, `t_frame` (LINK, UNLK, RTD, RTR, TAS, MOVEP) and `t_mix` (sequences of them), come from
+`tb/tools/gen_t_ucode.py`: every case loads all registers, runs one instruction and adds registers, CCR and 256 bytes round a
+4 KB boundary to a checksum that comes from the AP68040. `t_move16u` (unaligned MOVE16) is run alone, for its result depends on
+`X080` and the model always masks the address: `run_tests.sh` with both values, lock step only with `DEFS="+define+X080=0"`.
+`tb/sets/int_wait.txt` lists programs that wait for a later task, with its number.
+
 Until the core takes exceptions (T017) the corpus runs with `--noexc`: `tb/tb_cputest.sv` with `NOEXC=1` enters a round by
 JMP and ends it where the core stops, at the round's ILLEGAL. It checks registers, CCR, end PC and memory; not SR's high byte,
 frames and traces. Rounds that end in another exception, take an interrupt or use the FPU are counted and not run; a slice
@@ -103,6 +110,8 @@ of our own) and 64-byte lines: the model has the 68040's 4 x 64 x 16 bytes. A pr
 depends on that and is no lock-step material (`t_cache2`, `t_cmodes`: they count 16-byte beats too).
 
 **Decided by evidence, not by the manual:** flags the PRM leaves undefined (CHK, DIV overflow, BCD) follow the corpus.
+CAS2 that finds a difference stores its second operand back and loads Dc1, then Dc2 (the second wins if they are one register):
+MC68040UM 7.4.4 and the AP68040.
 Interrupt and trace at one boundary: interrupt first (`t_exceptions` 142, 143), against MC68040UM 8.2.6. An odd vector's
 address error frame has the vector offset without VBR (corpus, generated with VBR = 0).
 

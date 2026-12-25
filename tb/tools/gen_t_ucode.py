@@ -14,13 +14,13 @@ import sys
 import gen_t_ea as E
 from gen_t_ea import Full, rnd
 
-SUMS = {'movem': 0xDF468974, 'bf': 0xF6E4D9E5, 'bcd': 0xE1002BAB, 'muldiv': 0x5D1B7BB6, 'cas': 0xC366762E, 'chk2': 0x25D51A68, 'move16': 0x24E04EE8, 'move16u': 0xD15FCAD9, 'frame': 0x6C19F324}
+SUMS = {'mix': 0x4204B4D4, 'movem': 0xDF468974, 'bf': 0xF6E4D9E5, 'bcd': 0xE1002BAB, 'muldiv': 0x5D1B7BB6, 'cas': 0xC366762E, 'chk2': 0x25D51A68, 'move16': 0x24E04EE8, 'move16u': 0xD15FCAD9, 'frame': 0x6C19F324}
 MID, DAT = 0x2000, 0x1F80
 A = {'a0': MID, 'a1': MID - 0x22, 'a2': MID + 0x3B, 'a3': 0x18, 'a4': 0xFFFFFFFC, 'a5': MID - 0x10, 'a6': MID + 0x12, 'a7': MID + 0x20}
 E.REG.update(A, d1=0x20004)
 E.PTRS[:] = [MID - 0x40 + 8 * i for i in range(16)]
 TAB, CC, OUT, CHK, STK = 0x1100, 0x1140, 0x1180, 0x1144, 0x1D00
-CHUNK = 700                                 # cases in 60 KB: the bench has registers at $F1xx of every 64 KB
+CHUNK = 400 if sys.argv[1] == 'mix' else 700      # cases in 60 KB: the bench has registers at $F1xx of every 64 KB
 out, cases = [], 0
 
 
@@ -258,7 +258,49 @@ def frame():
 		case('movep.%s %s' % ('wl'[t & 1], ['from', 'to'][t >> 1]), 'dc.w\t$%04X,%s' % (0x0108 | rnd.randrange(8) << 9 | t << 6 | rnd.choice([0, 1, 2, 5, 6, 7]), rel(-50, 50)))
 
 
-PROGS = {'movem': movem, 'bf': bf, 'bcd': bcd, 'muldiv': muldiv, 'cas': cas, 'chk2': chk2, 'move16': move16, 'move16u': lambda: move16(1), 'frame': frame}
+def mix():
+	"""Several instructions in a row on few registers and one piece of memory: results, flags and stores used at once."""
+	D = [0, 2, 3, 4]
+	d = lambda: rnd.choice(D)
+	src = lambda: rnd.choice([(0, d(), []), (0, d(), []), ea(rnd.choice(['ai', 'ad16', 'absw', 'aip', 'apd']))])
+	mem = lambda: ea(rnd.choice(['ai', 'ad16', 'ax', 'absw', 'absl', 'aip', 'apd']))
+	ctl = lambda: ea(rnd.choice(['ai', 'ad16', 'ax', 'absw', 'absl']))
+	def bfm():
+		o = rnd.randrange(8)
+		m = (0, d(), []) if rnd.randrange(2) else ctl()
+		do = 0 if m[0] else rnd.randrange(2)
+		return op(0xE8C0 | o << 8, m, mid=[d() << 12 | do << 11 | (d() if do else rnd.randrange(32)) << 6 | rnd.choice([rnd.randrange(32), 32 | d()])])
+	def div():
+		m = rnd.choice([(0, 1, []), (7, 4, ['dc.l\t$%X' % (val() or 1)])])
+		return op(0x4C40, m, mid=[d() << 12 | rnd.randrange(4) << 10 | d()])
+	z = lambda: rnd.randrange(3)
+	def cas2():
+		p, q = MID + rnd.randrange(-20, 20), MID + rnd.randrange(-20, 20)
+		return ['lea\t$%X.w,a5' % p, 'lea\t$%X.w,a6' % q, 'dc.w\t$%04X,$%04X,$%04X' % (rnd.choice([0x0CFC, 0x0EFC]), 0xD000 | d() << 6 | d(), 0xE000 | d() << 6 | d())]
+	pool = [bfm, bfm, bfm, div,
+	        lambda: op(rnd.choice([0xC0C0, 0xC1C0]) | d() << 9, src()),
+	        lambda: op(0x4C00, src(), 'L', [d() << 12 | rnd.randrange(4) << 10 | d()]),
+	        lambda: op(0x08C0 | rnd.randrange(1, 4) << 9, mem(), mid=[d() << 6 | d()]),
+	        lambda: op(0x00C0 | z() << 9, ctl(), mid=[d() << 12]),
+	        cas2,
+	        lambda: op(0x4AC0, rnd.choice([(0, d(), []), mem()])),
+	        lambda: ['dc.w\t$%04X' % (rnd.choice([0xC100, 0x8100, 0xD180, 0x9180, 0xC108, 0x8108]) | rnd.choice([0, 2]) << 9 | rnd.choice([0, 2]))],
+	        lambda: ['dc.w\t$%04X' % (0xE020 | d() << 9 | rnd.randrange(2) << 8 | z() << 6 | rnd.randrange(4) << 3 | d())],
+	        lambda: op(rnd.choice([0xD000, 0x9000, 0x8000, 0xC000, 0xB000]) | d() << 9 | z() << 6, src(), 'L'),
+	        lambda: op(rnd.choice([0xD100, 0x9100, 0x8100, 0xC100, 0xB100]) | d() << 9 | z() << 6, mem()),
+	        lambda: op(rnd.choice([0x1000, 0x2000, 0x3000]) | d() << 9, src(), 'L'),
+	        lambda: op(rnd.choice([0x1000, 0x2000, 0x3000]) | 2 << 6 | rnd.choice([0, 1, 2]) << 9, (0, d(), [])),
+	        lambda: ['dc.w\t$%04X' % (0x6002 | rnd.randrange(2, 16) << 8), 'dc.w\t$%04X' % (rnd.choice([0x5280, 0x4680, 0x4840]) | d())],
+	        lambda: ['dc.w\t$%04X' % (0x50C0 | rnd.randrange(16) << 8 | d())],
+	        lambda: op(0x4C80 | z() % 2 << 6, ctl(), mid=[rnd.choice([0x0D, 0x18, 0x1C, 0x05])]),
+	        lambda: op(0x4880 | z() % 2 << 6, ctl(), mid=[rnd.choice([0x0D, 0x18, 0x1C, 0x05])]),
+	        lambda: ['dc.w\t$%04X,%s' % (0x0108 | d() << 9 | rnd.randrange(4) << 6 | rnd.choice([0, 1, 2]), rel(-20, 20))]]
+	for i in range(600):
+		l = [x for _ in range(14) for x in rnd.choice(pool)()]
+		case('mix', *l, pre={k: val() for k in D if rnd.randrange(2)})
+
+
+PROGS = {'mix': mix, 'movem': movem, 'bf': bf, 'bcd': bcd, 'muldiv': muldiv, 'cas': cas, 'chk2': chk2, 'move16': move16, 'move16u': lambda: move16(1), 'frame': frame}
 name = sys.argv[1]
 rnd.seed('T016 ' + name)
 PROGS[name]()

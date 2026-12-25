@@ -147,10 +147,18 @@ write their own state (FPU registers, AMMX registers, SR, latches) directly.
 | Shift, rotate, BCD, PACK; read or write of SR, CCR, control registers | 2 | |
 | ROXL, ROXR | 3 | |
 | AMMX | 4 | operands, operation, result registered; one a clock can go through once issue overlaps |
+| Bit field | BFSET 2, BF 4, BFINS 5 | offset and width; field to the top, changed, back |
+| CHK2, CMP2: compare | 3 | |
+| CAS, CAS2: compare | 2 to 3 + 5 | a register that is not written, or a store that waits for the result |
 | Multiply | 6 | operands, two for the product, sign, result |
 | Divide | 36 + 5 | 5: RR restarts when it is done |
 | FPU | its own + 5 | not overlapped yet; `ap68040_fpif` accepts one a clock (T015) |
 | a unit's uop that stores | its own + 5 | |
+
+**Transfers that depend on a unit** (`rt` of the uop, T016): the bytes of a bit field in memory at its first address (byte, word,
+long word), the one behind them (or none), and the first store of CAS2 (or none). The microcode is the same for all; the
+back end corrects size, displacement and strobes between RR and AG, from two registers of the units (`bf_nb`, `cas2_eq`). The
+unit's uop before them is `N_WAIT`, or two uops away, so that the registers are right by then.
 
 Other costs of D3 in clocks: a microcode jump 2 instead of 0, MOVEM one more at its start, a memory-indirect address one more per
 uop.
@@ -231,6 +239,7 @@ field instructions (kept from the AP68040's microcode).
 | `ap68080_alu.sv`, `ap68080_alu_pkg.sv` | `ap68040_alu.sv` | controls decoded in DC3; Z of a sum beside the adder. The old module is the reference of `tb/unit/tb_alu.sv` |
 | `ap68080_units.sv` | new, around the next two, `ap68040_muldiv.sv` and the FPU | only in pipe 0 |
 | `ap68080_slow.sv` | `ap68040_alu_slow.sv` | shifts, BCD, PACK; the shifter is one right funnel whose amount is formed one clock earlier. Reference of `tb/unit/tb_slow.sv` |
+| `ap68080_bf.sv` | new; function of `ap68040_backend.sv` | bit fields: one rotator of 40 bits used two or three times (T016) |
 | `ap68080_commit.sv` | new, exception sequencing taken from `ap68040_backend.sv` | WB, frames, interrupts, trace, control registers |
 | `ap68080_biu.sv` | `ap68040_biu.sv` | speaks the memory port of `MEMORY.md` directly; 64-byte fills |
 | `ap68080_snoop.sv` | `ap68040_snoop.sv` | the queue of `MEMORY.md` |
