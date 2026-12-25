@@ -459,7 +459,7 @@ module ap68080_decode
 		m16u     = X080 && op[15:6] == 10'b0000_1110_11 && op[5:0] != 6'h3C && w1[15:10] == 6'b010101;     // ($0EFC: CAS2.L)
 		sn.m16u  = m16u;
 		// exceptions (doc/ISA.md 4.2).  A change of smode refetches what comes after it: it may be looked at here
-		mvr  = op == 16'h4E7A; mvx = movec_ok(w1[11:0]) || (X080 && w1[11:1] == 11'h40E);   // 68080: ACC0, ACC1 too
+		mvr  = op == 16'h4E7A; mvx = movec_ok(w1[11:0]) || (X080 && (w1[11:1] == 11'h40E || w1[11:0] == 12'h808));   // 68080: ACC0, ACC1; PCR, if its unit agrees
 		// 68080: MOVE from SR, ORI #$800,SR, ANDI #$F7FF,SR and MOVEC Rc,Rn are not privileged
 		user = X080 && (op[15:6] == 10'b0100_0000_11 || (op == 16'h007C && w1 == 16'h0800) || (op == 16'h027C && w1 == 16'hF7FF) || (mvr && mvx) || r_x.user);
 		if (r_pre && !r_pd.legal) sn.exc = 8'd4;

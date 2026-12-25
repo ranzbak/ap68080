@@ -7,6 +7,7 @@ package ap68080_pkg;
 	parameter bit X080     = 1'b1;   // 68080 instructions
 	parameter bit FINT_HW  = 1'b1;   // FINT and FINTRZ in hardware
 	parameter bit FTRANS_HW = 1'b0;  // FSIN, FCOS, FSINCOS, FTAN in the core (ap68080_ftrans.sv); 0: vector 11, as a 68040
+	parameter int PCR_MODE = 1;      // MOVEC PCR: 0 never, 1 after the key PCR_KEY was written to it, 2 always (doc/ISA.md C11)
 	parameter int DC_KB    = 64;     // data cache
 	parameter int IC_KB    = 32;     // instruction cache
 	parameter int FPU_DIV  = 1;      // the FPU runs on every FPU_DIV-th clock

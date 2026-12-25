@@ -11,6 +11,9 @@
 `ifndef FTRANS_HW
 `define FTRANS_HW 0
 `endif
+`ifndef PCR_MODE
+`define PCR_MODE 1
+`endif
 `ifdef NETLIST                                  // syn/sim/ap68080_pair.sv: the RTL beside the netlist
 `define DUT tb_ap68080.dut.rtl
 `else
@@ -21,7 +24,7 @@
 `define AMMX_U `DUT.backend.g_units.units.ammx
 module lock_tap;
 	import "DPI-C" function void lock_init(input string image, input string corrupt, input int corrupt_at, input int sr_mask,
-		input bit x080, input bit fint_hw, input bit ftrans_hw, input bit amiga);
+		input bit x080, input bit fint_hw, input bit ftrans_hw, input int pcr_mode, input bit amiga);
 	import "DPI-C" function void lock_reset();
 	import "DPI-C" function void lock_bus(input int a, input int d, input bit rd, input bit err);
 	import "DPI-C" function void lock_frame(input int fa, input int ssw, input int wb1s, input int d0, input int d1, input int d2, input int d3);
@@ -44,7 +47,7 @@ module lock_tap;
 		if (!$value$plusargs("prog=%s", prog)) prog = "";
 		if (!$value$plusargs("corrupt=%s", corrupt)) corrupt = "";
 		if (!$value$plusargs("corrupt_at=%d", corrupt_at)) corrupt_at = 100;
-		lock_init(prog, corrupt, corrupt_at, 32'(SR_MASK), 1'(`X080), 1'(`FINT_HW), 1'(`FTRANS_HW), $test$plusargs("amiga") != 0);
+		lock_init(prog, corrupt, corrupt_at, 32'(SR_MASK), 1'(`X080), 1'(`FINT_HW), 1'(`FTRANS_HW), `PCR_MODE, $test$plusargs("amiga") != 0);
 	end
 	// The commit port may be behind the core (rtl/ap68080_cmtq.sv): a bus event waits until what committed before it is reported
 	typedef struct packed { int unsigned n; int a, d; bit rd, err; } bev_t;

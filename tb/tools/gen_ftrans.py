@@ -50,6 +50,9 @@ for k, (group, xs) in enumerate((('special', special), ('tiny', tiny), ('near', 
             modes = range(12) if group in ('special', 'tiny') and i > 1 else sorted({0, 1 + (i + o) % 3, 4 + (i + o) % 4, 8 + (i + 2 * o) % 4})
             rows += [(group, x, o, m // 4 << 6 | m % 4 << 4) for m in modes]
 
+for i in range(128):                    # every angle of the table (T: 256 a half turn), sine and cosine, in turns of the quadrants
+    rows.append(('plain', ext((mpf(i) + mpf(i % 7 - 3) / 8 + 128 * (i % 5 - 2)) * pi / 256), 3, 0))
+
 
 def write(name, results, dump):
     t = open('tb/tools/t_ftrans.in').read()
@@ -65,6 +68,7 @@ def write(name, results, dump):
 os.makedirs('build/ftrans', exist_ok=True)
 write('build/ftrans/dump.s', [[0] * 7] * len(rows), True)
 subprocess.run([VASM, '-quiet', '-Fbin', '-m68040', '-no-opt', '-o', 'build/ftrans/dump.bin', 'build/ftrans/dump.s'], check=True)
+assert os.path.getsize('build/ftrans/dump.bin') < 0xF100, 'the program reaches into the bench registers'
 subprocess.run([sys.executable, 'tb/bin2hex.py', 'build/ftrans/dump.bin', 'build/ftrans/dump.hex'], check=True)
 subprocess.run(['make', '-s', '-f', 'ref/Makefile', 'build/ref/ref_main'], check=True)
 out = subprocess.run(['build/ref/ref_main', 'build/ftrans/dump.hex', 'x080', 'fint', 'ftrans'], capture_output=True, text=True).stdout
