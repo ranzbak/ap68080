@@ -18,7 +18,8 @@ module ap68080_units
 #(
 	parameter bit FPU_ON  = ap68080_pkg::FPU,
 	parameter bit X080_ON = ap68080_pkg::X080,
-	parameter bit FINT_ON = ap68080_pkg::FINT_HW
+	parameter bit FINT_ON = ap68080_pkg::FINT_HW,
+	parameter int PCR_M   = ap68080_pkg::PCR_MODE
 )(
 	input  wire logic        clk, rst,
 	// EX, first clock
@@ -389,6 +390,24 @@ module ap68080_units
 	assign dc_op    = '{all: u.imm_b[4] && u.imm_b[3], page: u.imm_b[4], push: u.imm_b[5], vic: 1'b0, keep: 1'b0};
 	assign m_fin    = (ms == M_ST && !st_busy && !m_ic && !m_dc) || (ms == M_DC && dc_rdy && !dc_do && !st_busy && !m_ic) ||
 	                   (ms == M_INV && inv_done);
+	// PCR ($808, doc/ISA.md C11): the 68080's identity, second pipe enabled (ESS, only stored).  Closed it is no register:
+	// what reads or writes it is refused here, for the key is data
+	localparam logic [31:0] PCR_KEY = 32'h0440_0101;
+	logic        pcr_open, pcr_ess, pcr_no;         // pcr_no: the uop in the unit is refused
+	wire logic   pcr_on  = PCR_M == 2 || pcr_open;
+	wire logic   pcr_wr  = X080_ON && u1 && ct_v && u.op == OP_SPW && u.imm_b == 8'h18;
+	wire logic   pcr_key = PCR_M == 1 && ua == PCR_KEY;
+	always_ff @(posedge clk) begin
+		if (go) pcr_no <= X080_ON && x.un == U_CT && x.op == OP_SPR && x.imm[7:0] == 8'h18 && !pcr_on;
+		if (pcr_wr) begin
+			if (pcr_on || pcr_key) pcr_ess <= ua[0];
+			if (pcr_key) pcr_open <= 1'b1;
+			pcr_no <= !(pcr_on || pcr_key);
+		end
+		// the RESET instruction too: after a reboot by software the operating system has to find a 68040 again
+		if (m_fin && u.op == OP_MISC && u.cond == 4'd1) pcr_open <= 1'b0;
+		if (rst) begin pcr_open <= 1'b0; pcr_ess <= 1'b1; pcr_no <= 1'b0; end
+	end
 	assign ffmt = ua[15:12];
 	assign fbad = ffmt > 4'd3 && ffmt != 4'd7;
 	always_comb begin
@@ -407,6 +426,7 @@ module ap68080_units
 			8'h11:   spr = vbr;
 			8'h20:   spr = {16'd0, sr, 3'd0, ccr};
 			8'h21:   spr = {27'd0, ccr};
+			8'h18:   spr = {PCR_KEY[31:1], pcr_ess};
 			8'h1C, 8'h1D: spr = acc[u.imm[0]][39:8];          // it is cleared
 			default: spr = 32'd0;
 		endcase
@@ -452,7 +472,7 @@ module ap68080_units
 	wire logic md_r = u.op == OP_MDRES;             // the second result of a divide
 	assign fin      = c == 3'd1 || (md_done && div) || div0 || fp_fin || m_fin;
 	assign fin_wait = fin && w;
-	assign dk       = fp_fin ? fp_dk : md_r ? md_ovf : u.un == U_CM ? cm_dk : div && (ovf || div0);
+	assign dk       = fp_fin ? fp_dk : md_r ? md_ovf : u.un == U_CM ? cm_dk : (div && (ovf || div0)) || pcr_no;
 	assign tk       = fp_fin && fp_tk;
 	always_ff @(posedge clk) begin
 		ux <= '{v: 1'b1, k: X_EXC, vec: 8'd5, fv: 1'b0, fmt: 4'd0, next: 1'b1, keep: 1'b1, addr: fp_x.addr, nost: 1'b0};
@@ -461,6 +481,7 @@ module ap68080_units
 			ux.v <= fbad || ffmt == 4'd7; ux.vec <= 8'd14; ux.next <= 1'b0;
 			if (ffmt == 4'd7) begin ux.k <= X_RTE; ux.fmt <= 4'd7; end
 		end
+		else if (pcr_no)                          begin ux.vec <= sr[13] ? 8'd4 : 8'd8; ux.next <= 1'b0; end
 		else if (u.un == U_CT && u.op == OP_RTE)  begin ux.v <= fmt1; ux.k <= X_RTE; end
 		else if (m_fin)                           begin ux.v <= u.op == OP_MISC && (u.cond == 4'd1 || u.cond == 4'd2); ux.k <= u.cond[0] ? X_RESET : X_STOP; end
 		else if (u.un == U_CM)                    begin ux.v <= cm_trap; ux.vec <= 8'd6; end
