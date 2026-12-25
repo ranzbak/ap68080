@@ -88,6 +88,14 @@ Planted faults, all found: wrong FMOVEM slot (`t_fpmove`), long frame words alwa
 FSAVE leaves the exception pending and the frame a word short, a cancelled slot moves the address, wrong WBTEMP (`t_irq_fpu`), k-factor 4 as before
 (`t_fpu_frame_cmd`), `+corrupt=fp`.
 
+2026-12-25: `t_fpu` in lock step (`X080=0`, `FINT_HW=0`). What it showed, each settled by WinUAE's `fpp.cpp`: E1 and DTAG of a packed operand, WBTE15 = UNFL, a denormal
+single or double under $3F80 or $3C00, not normalised in an UNIMP frame (the unit's `S_UN` is gone), all ones for FSGLMUL toward zero. Model and unit now agree in
+`ref_fpu53` without a list of differences.
+
+2026-12-25: the corpus. `ref_cputest +expect=` writes the rounds that need more than 53 bits anew. One word more than the rule had: what FMOVE FPn,Dd stores comes
+from the model too in such a round (FMOVE.B, .W, .S of a value with 64 bits: the register holds another one). The FPIAR of FMOVEM.X/0002 and /0010 was the replay
+decoder: a byte result changes the $FFFFFFFF that the round before left, as in cputest's `main.c`.
+
 ## Result
 
 (test command, result, commit hash)

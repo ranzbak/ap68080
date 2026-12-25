@@ -10,5 +10,6 @@ t_fpu_frame_class
 t_fpu_frame_cmd
 t_fpu_frame_snan
 t_fpu_resume
+t_fpu_t0
 t_irq_fpu
 audit_fpu_ea
