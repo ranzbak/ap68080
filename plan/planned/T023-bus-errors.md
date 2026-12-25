@@ -110,12 +110,13 @@ Order: bench register and tests, dcache and biu, commit, microcode, fetch, MOVEM
   `t_berr` 23 found that a STOP behind a failing store had already loaded the SR, so its interrupt could be lost in the handler: the STOP does nothing then and comes again.
 - 2026-12-25: merged with main (T021, T029). The model alone still took a store's error as precise: it takes it at the next boundary now, like the core; its bench has `$F2E0`.
 - 2026-12-25: merged with main again (T022): the held block goes on behind an invalidation, but not behind a bus error (`force_x` in fetch).
+- 2026-12-25: merged with main a third time (T036).
 
 ## Result
 
 Bus errors of loads, stores, pushes and fetches give the 68040's format $7 frame, and RTE continues correctly. Timing is not measured: `syn/gate_t023.sh` waits for the VM.
 
-Verilator, one pipe, on the VM, with T021, T029 and T022 merged (main 31305a3).
+Verilator, one pipe, on the VM, with T021, T029, T022 and T036 merged (main ed6ea1d); the corpus and the planted faults ran before T036 came in, the faults also before T022.
 
 | Command | Result |
 |---|---|
