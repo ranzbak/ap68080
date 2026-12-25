@@ -39,6 +39,21 @@ No Agnus change (rule). If the chipset side needs a change, it is a new task wit
 From T021:
 - A keyboard reset loses no dirty line only if the wrapper raises `rst_req`, waits for `rst_ack` (with a limit, 1 ms is plenty) and then pulls `rst_n` and resets the autoconfig chain.
 
+From the main session, 2026-12-25:
+- `TG68K.vhd`'s `cpuIPL` starts as "111" in simulation; check what the core sees in its first clocks on the board.
+- **The core raises `mem_req` on any clock**, the AP68040 only where `clkena_r` is high. Comments in TG68K.vhd (at `q_req`) still say the latter. A registered decode without `x_req_q` started the 16-bit adapter
+  for the wrong address and crashed Kickstart at 1,234 ms. After every change of the wrapper compare `sim/kick` event by event with the run before.
+- Images on the VM (superproject `tools/vivado/image_080.sh`), one pipe:
+
+| Image | Superproject, core | LUTs | Slices | BRAM | DSP | WNS / WHS |
+|---|---|---|---|---|---|---|
+| t022 | ded6dfab, 31305a3 | 42,373 | 14,330 (90.4 %) | 115 | 66 | **-0.569**, 17 end points / met |
+| t024 | 9d741642, 5e2e655 (T023, T024, T036) | 42,948 | 14,344 (90.5 %) | 115 | 66 | **+0.026** / +0.032, every clock met |
+
+  Worst in t024: Agnus's `beamcon0` to `sdram/sdaddr` (+0.03, not the core's); the core's worst +0.23, `exec/sel_q` through the FPU operand test (T046).
+- `sim/kick` with 9d741642: Kickstart 3.1 to the boot screen 1,950.59 ms (2,792.4 with T022); with DDR3 the first disk access 819.61 ms (1,661.58). KICK PASS.
+- `sim/sdram_coherency` reports 5 errors (P2C) with the background load and 68 without, with the controller before the change as well: its own notes say it must pass without the load. Older than this work.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
