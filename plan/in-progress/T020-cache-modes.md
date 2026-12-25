@@ -86,6 +86,9 @@ Part 2:
 - 2026-12-25: two planted faults were not found at first. CINVL dropping its neighbours: `t_ttmode` 20 is new. A read that does not wait for stores only the cache takes: cannot
   go wrong with `SB_N` = 4 (at most two of them wait, gone within one bus access); with `SB_N` = 8 `t_ttmode` 44 finds it.
 - 2026-12-25: main with T028 merged; ports of `agen` and `backend` joined.
+- 2026-12-25: main merged again with T018 and T030. Two things came of it. (1) T030 gives a MOVEC to an accumulator a fixed length, here every MOVEC write waits in a state
+  machine for the stores: with both, that machine ended a later uop (a divide). Accumulators do not start it; `t_accst`, new, fails without that. (2) `tb_backend` failed since T030:
+  its model counted DBcc.L with 16 bits. The model is changed, not the core.
 
 ## Result
 
@@ -130,6 +133,14 @@ Planted faults, each in a copy. Found by `t_ttmode`: a noncachable access takes 
 line; CINVL drops the neighbours; an ITT that changes nothing; a MOVEC to an ITT without invalidation; CPUSH does not wait for the stores; CAS2's read of a protected address goes on.
 By `backend`: the first again; the dirty bit of one block. By lock step: a forbidden store writes its flags. By `t_ec040` 350, not by `t_ttmode`: the DTT match by S and not by the function code.
 By `t_dblfault` 5: no halt when the stack is protected. Not found with `SB_N` = 4, found with 8: see Progress.
+
+After the merge of T030 (555795b):
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh` with `sup`, `int_all`, `fpu`, `t_late`, `t_overlap`, `t_ec040`; `fpu` with `+cb`, `+amiga`; `t_ec040` with `X080=0` | ALL PASSED, 4 port modes |
+| `tb/run_lock.sh` `t_ttmode`, `t_region`, `t_dblfault`, `t_cacr_off`, `t_accst`, `+wait=rand`; `t_irq_fuzz +irq=rand +seeds=20` | LOCK PASS |
+| `tb/run_unit.sh backend +seeds=200`, `PIPES` 1 and 2, `DC_KB=16` with 60; `useq` | PASS |
 
 **Paths made longer** (the clock is not measured: `syn/gate_t020.sh`): the TT compare (8 bits with mask, S) beside the region compare to `dc_cach`, `dc_cb`, `dc_wp` and to `fill_cach`;
 tag compare to `miss3`, `ev3`; `loc` in the store buffer's pop; `ld_q` to the bus unit's write data; AG's operand and displacement registers (one more input);
