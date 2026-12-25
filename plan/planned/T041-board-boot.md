@@ -65,6 +65,7 @@ From the main session, 2026-12-25:
   Console: both drives are found with the same ATA commands as with qs1.
   Not done yet: Ctrl-Amiga-Amiga, ten cold starts, ten keyboard resets, 3.1 and 3.2 (which one booted is not noted), `cpu`, ShowConfig, SetPatch with 68040.library, Set68080, a ROM load from the OSD.
 - 2026-12-25, b6, the same session: TBL Starstruck (AGA, written for a 68060 with FPU) runs clean from start to end (Paul). Mesh (RTG, FPU) was started before it; its result is not noted yet.
+- 2026-12-25, b6: `version 68040.library` says 46.3.
 
 ## Result
 
