@@ -70,7 +70,10 @@ instruction, a branch, a store, a late result or another FPU operation; it check
 `ammx` (T032): `t_x080_ammx`, `2`, `3` and `t_x080_ammx_trap` are the model's unit tests (values from the manual) as programs, from `tb/tools/gen_x080_rows.py`;
 `t_ammx_ops` has 1,000 operands for each instruction, `t_ammx_rand` random AMMX between integer code, both from `tb/tools/gen_ammx.py`, whose
 `rand <seed>` gives more of them. `t_ammxi` tests every instruction case by case, also on a real machine (`sw/ammxtest`).
-`tb/sets/int_wait.txt` lists programs that wait for a later task, with its number.
+`tb/sets/int_wait.txt` lists programs that wait for a later task, with its number. They run and may fail (`WAITS`) without failing the set; one that passes
+does fail it, until it is off the list.
+**The corpus as a long run** (T019): `tb/vm_corpus.sh`, sampled or whole, in 96 pieces. It stops after `MIN` minutes, and the next run, also on another VM, goes on
+where it stopped; its head has the commands. A change to the core, the bench or the model starts it from the beginning.
 
 
 With `X080=1` the same suites run again; the only slices that may differ are those of ISA.md rows C7, C8, C9,
