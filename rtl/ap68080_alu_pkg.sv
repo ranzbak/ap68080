@@ -72,7 +72,7 @@ package ap68080_alu_pkg;
 			end
 			OP_SCC:    begin alu_ctl.scc = 1'b1; alu_ctl.rs = {R_B, R_B, R_OTH}; end
 			OP_EA:     begin alu_ctl.ea  = 1'b1; alu_ctl.rs = {3{R_OTH}}; end
-			OP_DBCC:   begin alu_ctl.dec = 1'b1; alu_ctl.rs = {R_B, R_OTH, R_OTH}; end
+			OP_DBCC:   begin alu_ctl.dec = 1'b1; alu_ctl.rs = {sz == SZ_L ? R_OTH : R_B, R_OTH, R_OTH}; end
 			OP_TRAPCC: alu_ctl.tcc = 1'b1;
 			OP_CHK:    begin alu_ctl.fchk = 1'b1; alu_ctl.sub = 1'b1; end
 			OP_CCRLOG: alu_ctl.fccr = 1'b1;

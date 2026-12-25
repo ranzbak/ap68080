@@ -24,7 +24,17 @@ function automatic logic [24:0] pd_other(input logic [15:0] op);   // {this word
 		16'hf27a: pd_other = {1'b1, 24'h744e3f};
 		16'hf27b: pd_other = {1'b1, 24'h74ce3f};
 		16'hf27c: pd_other = {1'b1, 24'h754e3f};
-		16'hfe3f, 16'hfe7f, 16'hfebf, 16'hfeff, 16'hff3f, 16'hff7f, 16'hffbf, 16'hffff: pd_other = {1'b1, 24'h8bcc3f};
+		16'h307d, 16'h327d, 16'h347d, 16'h35fd, 16'h367d, 16'h37fd, 16'h387d, 16'h39fd, 16'h3a7d, 16'h3bfd, 16'h3c7d, 16'h3dfd, 16'h3e7d, 16'h3ffd: pd_other = {1'b1, 24'h8b435f};
+		16'h303d, 16'h30bd, 16'h30fd, 16'h313d, 16'h317d, 16'h31bd, 16'h31fd, 16'h323d, 16'h32bd, 16'h32fd, 16'h333d, 16'h337d, 16'h33bd, 16'h33fd, 16'h343d, 16'h34bd, 16'h34fd, 16'h353d, 16'h357d, 16'h35bd, 16'h363d, 16'h36bd, 16'h36fd, 16'h373d, 16'h377d, 16'h37bd, 16'h383d, 16'h38bd, 16'h38fd, 16'h393d, 16'h397d, 16'h39bd, 16'h3a3d, 16'h3abd, 16'h3afd, 16'h3b3d, 16'h3b7d, 16'h3bbd, 16'h3c3d, 16'h3cbd, 16'h3cfd, 16'h3d3d, 16'h3d7d, 16'h3dbd, 16'h3e3d, 16'h3ebd, 16'h3efd, 16'h3f3d, 16'h3f7d, 16'h3fbd: pd_other = {1'b1, 24'h8b437f};
+		16'h0e3a: pd_other = {1'b1, 24'h9108a4};
+		16'h0e3b: pd_other = {1'b1, 24'h9188a8};
+		16'h0e7a: pd_other = {1'b1, 24'h92a8a4};
+		16'h0e7b: pd_other = {1'b1, 24'h9328a8};
+		16'h0e7c: pd_other = {1'b1, 24'h93a8b0};
+		16'h0eba: pd_other = {1'b1, 24'h94c8a4};
+		16'h0ebb: pd_other = {1'b1, 24'h9548a8};
+		16'h0ebc: pd_other = {1'b1, 24'h95c8b0};
+		16'hfe3f, 16'hfe7f, 16'hfebf, 16'hfeff, 16'hff3f, 16'hff7f, 16'hffbf, 16'hffff: pd_other = {1'b1, 24'h974c3f};
 		default: pd_other = '0;
 	endcase
 endfunction

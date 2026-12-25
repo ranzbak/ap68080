@@ -59,7 +59,7 @@ expects.
 
 ## 3. 68080 additions
 
-Status: **build** = documented well enough, in the plan; **have** = already in the AP68040 with tests;
+Status: **build** = documented well enough, in the plan; **have** = in the core with tests (at first: what the AP68040 has);
 **trap** = not built, takes the 68040's exception; the reason is in section 7.
 
 ### 3.1 Integer
@@ -68,19 +68,19 @@ Status: **build** = documented well enough, in the plan; **have** = already in t
 |---|---|---|---|
 | Bcc.S+, BRA.S+, BSR.S+ (odd 8-bit displacement) | PRM `prm/integer/bcc-s-plus.md`, `branches-and-prediction.md` | PRM | have |
 | DBcc.L (odd displacement word: 32-bit counter) | PRM `prm/integer/dbcc-l.md` | PRM | have |
-| ADDIW.L, CMPIW.L, MOVIW.L | PRM `prm/integer/addiw.md`, `cmpiw.md`, `moviw.md` | PRM | have (MOVIW: build) |
+| ADDIW.L, CMPIW.L, MOVIW.L | PRM `prm/integer/addiw.md`, `cmpiw.md`, `moviw.md` | PRM | have |
 | EXTUB.L, EXTUW.L | PRM `prm/integer/extub-extuw.md` | PRM | have |
 | MOVE16 `$F600`-`$F627` at any address (the 68040 ignores bits 3-0) | PRM `prm/integer/move16.md` | PRM; section 6, C21 | have |
 | MACL family (MAAC, MSAC, MASAC, MSSAC, MAAAC), ACC0/ACC1 through MOVEC $81C/$81D | PRM `prm/integer/mac.md`, DS `decoder/int-4.md` | PRM | have |
 | MOVE SR,<ea> and MOVEC Rc,Rn in user mode; ORI #$800,SR / ANDI #$F7FF,SR in user mode | PRM `prm/integer/move-sr.md`, `movec.md`, `prm/apollo-bit.md` | PRM | have for SR; section 6 |
-| BANK prefix `$71xx` (E registers on 68000-family instructions) | PRM `prm/integer/bank.md`, `bank-prefix.md` | PRM, with the list of instructions where banking is "not correct yet" (`prm/integer-unit.md`) | build, for the instructions the PRM lists as working; the others trap with the prefix |
-| B registers: MOVEA.L <ea>,Bn; MOVE.L Bn,<ea>; LEA <ea>,Bn; LEA (Bn),An; ADDQ/SUBQ #,Bn; CMP.L Bn,Dn | PRM `prm/b-registers.md`, `prm/integer/*-bn.md` | PRM | build |
-| MOVEX (byte-swapping move) | PRM `prm/integer/movex.md` | PRM | build |
-| PERM | PRM `prm/integer/perm.md` | PRM | build |
-| MOVE2, MOVZ2 | PRM `prm/integer/move2.md`, `movz2.md` | PRM; the developer has acknowledged wrong flags in current cores (`new-instructions-core-12893.md`), MOVZ2 is "planned" in DS | build MOVE2 with the intended flags (those of two MOVEs); MOVZ2 trap |
-| MOVEH | PRM `prm/integer/moveh.md` | PRM | build |
-| TOUCH | PRM `prm/integer/touch.md`; DS marks it planned again | PRM: a prefetch hint | build as a no-operation that computes its address and faults on nothing |
-| CLR8, CLR16 | PRM `prm/integer/clr8.md`, DS `decoder/int-0.md` | PRM; address steps from G (`new-instructions-core-12893.md`) | build |
+| BANK prefix `$71xx` (E registers on 68000-family instructions) | PRM `prm/integer/bank.md`, `bank-prefix.md` | PRM, with the list of instructions where banking is "not correct yet" (`prm/integer-unit.md`) | have, for the instructions the PRM lists as working; the others trap with the prefix |
+| B registers: MOVEA.L <ea>,Bn; MOVE.L Bn,<ea>; LEA <ea>,Bn; LEA (Bn),An; ADDQ/SUBQ #,Bn; CMP.L Bn,Dn | PRM `prm/b-registers.md`, `prm/integer/*-bn.md` | PRM | have |
+| MOVEX (byte-swapping move) | PRM `prm/integer/movex.md` | PRM | have |
+| PERM | PRM `prm/integer/perm.md` | PRM | have |
+| MOVE2, MOVZ2 | PRM `prm/integer/move2.md`, `movz2.md` | PRM; the developer has acknowledged wrong flags in current cores (`new-instructions-core-12893.md`), MOVZ2 is "planned" in DS | have MOVE2 with the intended flags (those of two MOVEs); MOVZ2 trap |
+| MOVEH | PRM `prm/integer/moveh.md` | PRM | have |
+| TOUCH | PRM `prm/integer/touch.md`; DS marks it planned again | PRM: a prefetch hint | have, as a no-operation that faults on nothing |
+| CLR8, CLR16 | PRM `prm/integer/clr8.md`, DS `decoder/int-0.md` | PRM; address steps from G (`new-instructions-core-12893.md`) | have |
 | MOVS.B/W, MOVZ.B/W at `$0E00`/`$0E40` | DS `decoder/int-0.md` | Names only | trap |
 | MOVE16 (AMMX) `$0EC0`/`$0ED8`, MOVE8, MOVE32, the .bm/.wm forms, MOV16Count | DS; PRM pages `move8-16-32.md`, `move16c.md` | Modes from G; register form uses V0-V31 | trap |
 | CLR32, MOVE.byte/word/tripple/long, HINT | DS, marked planned | none | trap |
@@ -282,9 +282,9 @@ the model.
 | # | Point | What the documents say | Model |
 |---|---|---|---|
 | 1 | MOVE16 (AMMX) (An)+,(An)+ `$0ED8 $541x` | Table 3.1: not built. But the AP68040 has it and three of its programs use it | CAS.L, as the 68040 |
-| 2 | MASAC with one accumulator for both (type 1, AcA = AcB) | `mac.md` has the single form for types 0 and 3 only | illegal instruction; the AP68040 adds once |
+| 2 | MASAC with one accumulator for both (type 1, AcA = AcB) | `mac.md` has the single form for types 0 and 3 only | illegal instruction; the AP68040 adds once. The AP68080 does what the model does, here and in 3 to 19 but for AMMX (T032) |
 | 3 | MAC with An as `<nea>`; with E registers | `<nea>` is `<ea>` plus a bank (`address-modes.md`) | both work; the AP68040 refuses both |
-| 4 | MAC: a product that overflows when scaled up; reading an accumulator whose overflow byte is in use | nothing | one bit more is kept, bits below 2^24 cut (floor); the read gives bits 39-8, no saturation, and clears all 48; a write (MOVEC Rn,ACC) sets the lower byte to 0 |
+| 4 | MAC: a product that overflows when scaled up; reading an accumulator whose overflow byte is in use | nothing | one bit more is kept, bits below 2^24 cut (floor); the read gives bits 39-8, no saturation, and clears all 48 (so bits 47-40 are never seen, and the core does not have them); a write (MOVEC Rn,ACC) sets the lower byte to 0 |
 | 5 | LOADI, STOREI: register numbers 24-39; A and B registers | numbers without a register; 64 bits into a 32-bit register | nothing is loaded, 0 is stored; the lower long word is loaded, the upper one is stored as 0 |
 | 6 | UNPACK1632, values between 0 and full | only 0 and all ones in the example | the upper bits again as the lower ones |
 | 7 | PACK3216 | the example has 0 and FF only | cut, not rounded |
