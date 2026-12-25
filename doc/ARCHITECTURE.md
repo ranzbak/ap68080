@@ -97,6 +97,7 @@ Forwarding into EX (operands of the ALUs):
 | Address update of the group in EX | operand register, in DC3 | DC3 |
 | The uop's own address update (`a_upd`, `b_upd`) | operand register, in DC3 | fixed |
 | DC3 load data | EX operand of the same group | fixed (the instruction's own memory operand) |
+| Late result of a unit (`u_res`, one pipe only; T028), in the clock in which it is written | EX operand a/b; operand register in DC3 through the write bypass | DC3, from `ln_v`, `ln_d` one clock ahead |
 | Store data one group ahead: its EX result | load operand of EX | DC2: same bytes, same address |
 | Store data two groups ahead: its WB result | operand register, in DC3 | DC2: same bytes, same address |
 | Store data three groups ahead or more (WB, store buffer) | bytes into the way select of DC3 | DC2: every byte of the load is there |
@@ -111,9 +112,17 @@ Forwarding into AG (base and index registers):
 | From | To | Rule |
 |---|---|---|
 | WB result | AG base/index | select computed in RR |
+| Late result of a unit, in the clock in which it is written (one pipe only) | AG base/index | select computed in RR |
 | Address update of an uncommitted group further ahead | RR base/index | from the front file: a second copy of the registers that AG writes, valid where the newest writer is an address update; a kill clears the marks |
 | EX result | AG base/index | **not built at first.** The group waits in RR until the producer is in WB. |
 | Address register update of AG (postincrement, predecrement) of the previous group | AG base | built: the update is computed in AG itself and forwarded AG to AG |
+
+Forwarding inside the AMMX unit, from the results in T+3 and T+4 of a uop:
+
+| To | Select computed in |
+|---|---|
+| Operand registers a and b (T+1) of a uop two or three clocks behind | T |
+| The register that DC2 reads for a store | DC2 |
 
 The wait "result of EX needed as an address" is 4 clocks (AG, DC1, DC2, DC3 lie between). The real 68080
 documents the same effect as a bubble of 2 or more. In the traces it is one of the three
@@ -128,7 +137,9 @@ enables, no way back. D3's groups enter a window of 16 (`ap68080_agen.sv`) and s
 | Window has no complete instruction | D1 | D1 issues nothing; later stages run on |
 | Address operand not ready | RR | RR waits |
 | D-cache miss, noncachable load, access over a line end, overlap with a store that cannot be forwarded, store buffer full | DC2, EX | **replay**: the group is killed in WB with everything younger, the cache does what is missing, the window issues it again |
-| Unit beside the ALU (shift, BCD, multiply, divide, FPU, AMMX, control registers) | RR | RR waits: for the clocks the uop says (`n`), or until the unit's last clock (`N_WAIT`) |
+| Register, flag or AMMX register that a unit still owes (late result, below) | RR | the reader waits, and a uop that writes the same register; from registered busy bits and counts |
+| Result bus: an address update or a late result would come in the same clock as an earlier late result | RR | the uop waits a clock |
+| Uop that stays in EX (divide, bit fields, compares, FPU, control registers, a unit's uop that stores) | RR | waits until no late result is under way; then RR waits: for the clocks the uop says (`n`), or until the unit's last clock (`N_WAIT`) |
 | Microcode sequence running, window without room | D3 | the queue of 16 records behind D2 fills; at 8 it holds D1 |
 
 A replay costs 8 clocks beside the wait for the memory (kill in WB, then the window's read, RR .. EX). It keeps the order rules for
@@ -136,7 +147,31 @@ nothing: only the oldest group ever reaches the bus. The accesses that need it, 
 top of `ap68080_dcache.sv`; the frequent ones (a load behind a store, a long word at an address that is 2 modulo 4)
 do not. An access over the end of a 64-byte line takes two replays.
 
-**Units** (`ap68080_units.sv`). Their uop stays in EX (`ex_w`) from its first clock T until the unit's result is there; in
+**Late results** (T028). Shift, BCD, PACK, multiply and AMMX uops without a store (`late`) leave EX after one clock and commit in WB
+like a uop that writes nothing. The unit works on beside the pipeline and takes one uop a clock (ROXL, ROXR: every second). With RR in
+clock r, EX in T = r + 5, the result is in `u_res` in clock w = T + `n` and is written then, through the port of the address updates.
+
+| Uop | `n` | Reader as operand, or writer of the same register, leaves RR in | as an address | of N Z V C, X |
+|---|---:|---|---|---|
+| ALU, for comparison | - | r + 1 | r + 5 | r + 1 |
+| Shift, rotate, BCD, PACK, UNPK | 2 | r + 2 | r + 6 | r + 3 |
+| ROXL, ROXR (the next uop one clock later) | 3 | r + 3 | r + 7 | r + 4 |
+| MULU, MULS; for 64 bits three uops: the product, high half, low half | 4 | r + 4 | r + 8 | r + 5 |
+| AMMX, result in D0-D7 | 4 | r + 4 | r + 8 | - |
+| AMMX, result in any register: for the next AMMX uop, for STORE | | r + 2, r + 5 | - | - |
+
+With two pipes each of these is one clock later (the forwarding inputs are taken).
+
+- *Who waits* is known in RR only, from registers: 16 busy bits for operands and 16 for addresses (late results go to D0-D7 and the
+  microcode's T0 to T7 only), two counts for the flags, the AMMX registers written in the last four clocks, and one bit per coming clock in
+  which the result bus is taken. A store of an AMMX register is no unit's uop: DC2 reads the register beside the pipeline.
+- *Program order.* A register has one writer under way at most. For each flag the CCR knows which uop owes it (its clock in EX modulo 8, `owt`); a younger
+  writer of the flag ends that, and the late one is dropped. `ccr_arch` has the same for what has committed, so a kill restores both.
+  A shift takes X from the shift right before it inside the unit.
+- *Exceptions stay precise* because a late uop cannot trap: what can (divide, CHK2, FPU) stays in EX. A kill never takes back what has committed; the result
+  still comes. The state machine of the exceptions waits for it (`u_late`, at most 3 clocks) before it reads the CCR and uses the write port.
+
+**Units that hold EX** (`ap68080_units.sv`). Their uop stays in EX (`ex_w`) from its first clock T until the unit's result is there; in
 its last clock the result stands in for both operands and the uop passes the ALU as a MOVE (or as a Bcc whose condition the FPU
 gave). So the units add nothing to the paths of EX but one input of the operand multiplexer. Nothing is behind the uop, because RR
 has waited: no stage needs a clock enable for it except EX itself. From T+1 on the uop is the oldest one and commits, so the units
@@ -144,16 +179,13 @@ write their own state (FPU registers, AMMX registers, SR, latches) directly.
 
 | Uop | Clocks added | |
 |---|---:|---|
-| Shift, rotate, BCD, PACK; read of SR, CCR; read or write of control registers | 2 | |
-| ROXL, ROXR | 3 | |
-| AMMX | 4 | operands, operation, result registered; one a clock can go through once issue overlaps |
+| Read of SR, CCR; read or write of control registers | 2 | |
 | Write of SR | 6, and until the store buffer is empty | section 6 |
 | Bit field | BFSET 2, BF 4, BFINS 5 | offset and width; field to the top, changed, back |
 | CHK2, CMP2: compare | 3 | |
 | CAS, CAS2: compare | 2 to 3 + 5 | a register that is not written, or a store that waits for the result |
-| Multiply | 6 | operands, two for the product, sign, result |
 | Divide | 36 + 5 | 5: RR restarts when it is done |
-| FPU | its own + 5 | not overlapped yet; `ap68040_fpif` accepts one a clock (T015) |
+| FPU | its own + 5 | not overlapped: after T018; `ap68040_fpif` accepts one a clock (T015). FADD: the next uop 10 clocks behind it (`t_overlap`) |
 | a unit's uop that stores | its own + 5 | |
 
 **Transfers that depend on a unit** (`rt` of the uop, T016): the bytes of a bit field in memory at its first address (byte, word,
@@ -256,10 +288,11 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 | `ap68080_dcache.sv` | new (trial: `study/rtl/x_dc.sv`) | DC1..DC3, store buffer, cache modes: `MEMORY.md` |
 | `ap68080_exec.sv` | new (trial: `study/rtl/x_ex.sv`) | one `ap68080_alu.sv` per pipe |
 | `ap68080_alu.sv`, `ap68080_alu_pkg.sv` | `ap68040_alu.sv` | controls decoded in DC3; Z of a sum beside the adder. The old module is the reference of `tb/unit/tb_alu.sv` |
-| `ap68080_units.sv` | new, around the next two, `ap68040_muldiv.sv` and the FPU | only in pipe 0 |
+| `ap68080_units.sv` | new, around the next two, the multiplier, `ap68040_muldiv.sv` (divide only) and the FPU | only in pipe 0 |
 | `ap68080_slow.sv` | `ap68040_alu_slow.sv` | shifts, BCD, PACK; the shifter is one right funnel whose amount is formed one clock earlier. Reference of `tb/unit/tb_slow.sv` |
 | `ap68080_bf.sv` | new; function of `ap68040_backend.sv` | bit fields: one rotator of 40 bits used two or three times (T016) |
 | `ap68080_commit.sv` | new, exception sequencing taken from `ap68040_backend.sv` | WB, frames, interrupts, trace, control registers |
+| `ap68080_cmtq.sv` | new | simulation only: the commit port in program order (`INTERFACES.md` section 3) |
 | `ap68080_biu.sv` | `ap68040_biu.sv` | speaks the memory port of `MEMORY.md` directly; 64-byte fills |
 | `ap68080_snoop.sv` | `ap68040_snoop.sv` | the queue of `MEMORY.md` |
 | `ap68080_fpu.sv` | new arithmetic, from `rtl/fpu/ap040_fpu.v` | section 9: 53-bit mantissa, full clock |
@@ -340,5 +373,5 @@ frames as in `ap68040_fpif.sv`).
 ## 10. AMMX unit
 
 Operands come from the low and wide files or from memory (64-bit load: two cache reads when the 8 bytes cross a
-line, else one read of the 64-bit lane). One AMMX instruction per clock, alone in slot 0. The multiply forms
-(PMULL, PMULH, PMADD) take two clocks. `ISA.md` section 2 is the list; nothing outside it is decoded.
+line, else one read of the 64-bit lane). One AMMX uop per clock, alone in slot 0; which one waits for which: section 3. The multiply forms
+(PMULL, PMULH, PMADD) and a load are two uops. `ISA.md` section 2 is the list; nothing outside it is decoded.
