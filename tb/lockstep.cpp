@@ -151,13 +151,13 @@ private:
 	std::vector<Step::FpWrite> fps;
 
 	u32 model(int i) const { return i < 15 ? cpu.r[i] : i == 15 ? cpu.usp() : i == 16 ? cpu.isp() : cpu.msp(); }
-	// 18 to 23: the microcode's temporaries; 24 to 31 B0-B7; 32 to 39 D0-D7, all 64 bits; 40 to 63 E0-E23 (doc/INTERFACES.md 3)
+	// 18 to 31: the microcode's temporaries; 32 to 39 D0-D7, all 64 bits; 40 to 63 E0-E23; 64 to 71 B0-B7 (doc/INTERFACES.md 3)
 	void put(int n, u64 v) {
 		if (n < 18) shadow[n] = u32(v);
+		else if (n >= 64) wide.b[n - 64] = u32(v);
 		else if (n >= 40) wide.e[n - 40] = v;
 		else if (n >= 32) { shadow[n - 32] = u32(v); wide.hi[n - 32] = v >> 32; }
-		else if (n >= 24) wide.b[n - 24] = u32(v);
-		wide_seen |= n >= 24;
+		wide_seen |= n >= 32;
 	}
 	bool dbf_self(u32 pc) const { u32 p; return LockMem::map(pc + 2, p) && mem.m[p] == 0xFF && mem.m[p + 1] == 0xFE; }
 
@@ -168,7 +168,7 @@ private:
 	}
 	void spoil(Commit &c) {
 		if (spoil_now("reg") && c.reg_we && c.rnum < 18) c.val ^= 1 << 7;
-		else if (spoil_now("wide") && c.reg_we && c.rnum >= 24) c.val ^= c.rnum >= 32 ? 1ull << 40 : 1 << 7;
+		else if (spoil_now("wide") && c.reg_we && c.rnum >= 32) c.val ^= c.rnum < 64 ? 1ull << 40 : 1 << 7;
 		else if (spoil_now("pc")) c.pc ^= 2;
 		else if (spoil_now("stdata") && c.store) c.st_data ^= 1;
 		else if (spoil_now("staddr") && c.store) c.st_addr ^= 4;
@@ -277,6 +277,7 @@ int main(int argc, char **argv) {
 		else if (!strncmp(argv[i], "+corrupt_at=", 12)) at = strtoull(argv[i] + 12, nullptr, 0);
 		else if (!strncmp(argv[i], "+prog=", 6)) image = argv[i] + 6;
 		else if (!strncmp(argv[i], "+fp_bits=", 9)) c.fp_bits = atoi(argv[i] + 9);
+		else if (!strcmp(argv[i], "+x080=0")) c.x080 = false;
 	}
 	static Source src(c);
 	static Lock lock(c, 0xFFFF);
@@ -315,7 +316,7 @@ int main(int argc, char **argv) {
 		static Ref::Wide was;
 		const Ref::Wide &w = src.cpu.w;
 		auto wide = [&](int n, u64 v) { k.reg_we = true, k.rnum = n, k.val = v; go &= lock.commit(k); };
-		for (int i = 0; i < 8; i++) { if (w.hi[i] != was.hi[i]) wide(32 + i, src.cpu.q(i)); if (w.b[i] != was.b[i]) wide(24 + i, w.b[i]); }
+		for (int i = 0; i < 8; i++) { if (w.hi[i] != was.hi[i]) wide(32 + i, src.cpu.q(i)); if (w.b[i] != was.b[i]) wide(64 + i, w.b[i]); }
 		for (int i = 0; i < 24; i++) if (w.e[i] != was.e[i]) wide(40 + i, w.e[i]);
 		was = w;
 		k.reg_we = false;

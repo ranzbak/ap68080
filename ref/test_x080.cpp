@@ -389,6 +389,7 @@ void integer() {
 	// not built: they do what a 68040 does with them (MOVES)
 	test("MOVZ2 in user mode"); sr(0); a(0, BUF); trap(8, {0x0E50, 0x20D2});
 	test("CLR32 in user mode"); sr(0); a(0, BUF); trap(8, {0x0E90, 0x081E});
+	test("MOVE16 (AMMX) (a0)+,(a0)+ is a CAS.L d0,d0,(a0)+"); a(0, BUF); m(BUF, 0x01020300, 4); d(0, 0x01020300); xa(0, BUF + 4); xcc(0x14); ok({0x0ED8, 0x5418});
 	test("MOVEH.L in user mode"); sr(0); a(0, BUF); trap(8, {0x0E90, 0x3013});
 	test("MOVES still works"); a(0, BUF); m(BUF, 0x1234, 2); xd(1, (in.r[1] & 0xFFFF0000) | 0x1234); ok({0x0E50, 0x1000});
 	test("MOVES ([4,a0],8),d1 too"); a(0, BUF); m(BUF + 4, BUF + 64, 4); m(BUF + 72, 0x1234, 2); xd(1, (in.r[1] & 0xFFFF0000) | 0x1234); ok({0x0E70, 0x1000, 0x0162, 4, 8});
@@ -463,6 +464,7 @@ void integer() {
 	test("MAAC (a0)+,d2"); mac_in(); a(0, BUF); xa(0, BUF + 4); m(BUF, 0x01020304, 4); xacc(0, 0x204090); ok({0x4C18, 0x2020});
 	test("MAAC e9,e18"); mac_in(); q(E0 + 9, 0x7777777701020304); q(E0 + 18, 0x7777777700200030); xacc(0, 0x204090); ok({0x4C01, 0x22E0});
 	test("MULU.L is still there"); d(1, 3); d(2, 5); xd(2, 15); xcc(0x10); ok({0x4C01, 0x2000});
+	test("MULU.L ignores the bank bits"); d(1, 3); d(2, 5); xd(2, 15); xcc(0x10); ok({0x4C01, 0x23C0});
 	static const int badmac[] = {0xA020, 0x2022, 0x2028, 0x2820, 0x2420, 0x2431};      // reserved bits, scale 2, type 2, one accumulator twice
 	for (int x : badmac) { test("MAC word that traps"); trap(4, {0x4C01, x}); }
 

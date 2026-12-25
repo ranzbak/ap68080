@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# from the repository's root: make -f ref/Makefile
+# from the repository's root: make -f ref/Makefile; or make -C ref
+ifeq ($(wildcard ref/Makefile),)
+all test:
+	$(MAKE) -C .. -f ref/Makefile $@
+else
 CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra
 HDR = ref/ap68080_ref.h ref/ref_bench.h
 OBJ = build/ref/ap68080_ref.o build/ref/ref_fpu.o
@@ -16,3 +20,5 @@ build/ref/test_x080: build/ref/test_x080.o $(OBJ)
 test: build/ref/test_x080
 	build/ref/test_x080
 .PRECIOUS: build/ref/%.o
+endif
+.PHONY: all test

@@ -74,7 +74,8 @@ The pipeline is new, so directed tests are not enough.
 
 | Command | What it shows | Run time |
 |---|---|---|
-| `ref/run_ref.sh all` | The directed programs on the model alone, 64 mantissa bits. The six programs that need 68080 extensions are named "tests nothing" and not counted. `TRACE=1 ref/run_ref.sh <program>` prints every instruction. | 3 s |
+| `ref/run_ref.sh all` | The directed programs on the model alone, 64 mantissa bits. The seven that use 68080 extensions run with them too (`name+x080`); without them six are named "tests nothing" and not counted. `TRACE=1 ref/run_ref.sh <program>` prints every instruction. | 3 s |
+| `make -C ref test` | `ref/test_x080.cpp`: the 68080 instructions one by one, the manual's examples first; all registers and the memory compared, so a side effect fails too | 1 s |
 | `python3 ref/check_decode.py` | Which of the 65,536 operation words are legal, against `tools/isa.py` | 1 s |
 | `CPUTEST_SIM=$PWD/build/ref/ref_cputest tb/run_cputest.py <data040> --full --sample 300:24 --work build/ref/cputest` | The cputest corpus on the model instead of the simulator | 40 min on 2 cores |
 | `tb/run_unit.sh fpu53 +seeds=40 +notiming +dump=$PWD/build/ref/fpu53.txt; build/ref/ref_fpu53 build/ref/fpu53.txt` | The model with 53 mantissa bits against the references of T026: result, FPSR, vector, stored data, state frame of every instruction | 1 min |
@@ -83,10 +84,21 @@ The pipeline is new, so directed tests are not enough.
 (or one pending trace, or one interrupt) and returns PC, operation word, vector, stores and FP register writes.
 `inject_irq(level)` and `inject_berr(address, write)` count for the next step only. A store marked `undefined` has a value
 the manual does not define; `optional`: the 68040 may leave it out (CAS). A step that ends in a double bus fault has
-vector 2 and `halted`. T033 hooks in where `illegal()` and `fline()` are called; `Config::x080` has only PADDB on the low
-halves of data registers so far, for `t_skel`.
+vector 2 and `halted`. `Config::x080` switches the 68080 part on; `w` has its registers, `q(n)` numbers them as AMMX does.
 
-**Not modelled:** the 68080 part (T033); time (cycles, `$F108` stamps, the order of bus cycles, prefetch: a fetch error is
+**The 68080 part and the AP68040's programs.** They agree in every value. Five programs stop where the AP68040 has something
+else, at the step `ref/run_ref.sh` knows; with that place changed in a copy they pass to the end (T033, Result):
+
+| Program | What the AP68040 has otherwise |
+|---|---|
+| t_ammx, t_ammxi | a subset: line F for LOADI, STOREI, PMULA, BFLYB, MINTERM, LSLQ, LSRQ and B registers as a base; the AP68080 builds them |
+| t_ammxi, t_ammxirq, t_m16u, t_x080 | MOVE16 (AMMX) `$0ED8`, which ISA.md 3.1 does not build (section 8, 1) |
+| t_x080 | MASAC with one accumulator; MAC with E registers or An; MOVEC in user mode is a privilege violation (ISA.md C10: allowed) |
+
+T030 and T032 must change these expectations when they bring the programs over. Of the 68040 programs only `t_fpu` notices
+the switch (a double in Dn).
+
+**Not modelled:** time (cycles, `$F108` stamps, the order of bus cycles, prefetch: a fetch error is
 seen when the word is executed); MMU translation (ISA.md section 4); the replacement choice of the caches (a round robin
 of our own) and 64-byte lines: the model has the 68040's 4 x 64 x 16 bytes. A program that shows stale cached data
 depends on that and is no lock-step material (`t_cache2`, `t_cmodes`: they count 16-byte beats too).
@@ -107,7 +119,7 @@ is not compared (the unit gives 0, table 9-16 the destination's tag).
 ```
 tb/run_lock.sh <program> [+plusarg ...]     # last line: LOCK PASS ... or LOCK FAIL at commit <n> ...
 tb/run_lock.sh <program> +self              # the model against itself, without a simulator: tests the comparison
-tb/run_lock.sh <program> +corrupt=reg|sr|pc|stdata|staddr|fp [+corrupt_at=<commit>]     # must fail
+tb/run_lock.sh <program> +corrupt=reg|wide|sr|pc|stdata|staddr|fp [+corrupt_at=<commit>]     # must fail
 CORE=<directory> tb/run_lock.sh ...         # the rtl/ and tb/asm/ of another checkout
 ```
 
