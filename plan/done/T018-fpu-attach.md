@@ -155,3 +155,9 @@ two more OR inputs to WBTEMP's sticky bit in the FPU; two operation-word bits to
 
 **Not covered:** timing; two pipes (no units there); FINT, FINTRZ and FMOVE.D Dn in hardware (T036); FPU bus errors (T023); with a slow port (`+noburst +slowack=6`) most `t_irq_fpu` seeds reach the time
 limit, in step until then; the corpus step of the model runs with `X080=0` whatever the core has.
+
+### Gate on the VM (main session, 2026-12-25)
+
+`syn/gate_t018.sh`: skel_137 WNS +0.051 at 7.315 ns, full_128 +0.136 at 7.815 ns with 13 filler blocks: **+1.14 ns at 8.815 ns in a full device** (T028 +1.33). Core 21,018 LUTs, 45 BRAM, 21 DSP.
+The worst paths are not T018's: `issue/uw_raw` to its own address and to `issue/m`. Three new log messages, waived by name. Left for T019: `ref/run_ref.sh all` fails for `t_overlap`
+(it checks clocks, the model has none), and BasicFPU beyond FMOVE needs a longer run of the generator.
