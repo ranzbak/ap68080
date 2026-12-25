@@ -44,6 +44,11 @@ From the main session, 2026-12-25:
   Before T040/T046 it was 225,815,949 and 92,974,525: the first instruction comes 32 clocks later (T040 holds the reset 32 clocks at least), nothing else changes.
 - First: boot screen of 3.1, then Ctrl-Amiga-Amiga, then a ROM load from the OSD after fast RAM has been written; Workbench after that.
 
+- **Images b1, b2 and b3 must not be loaded**: Vivado built the store buffer's choice of the youngest store wrong (TRAPS V10, fixed in ed4bd6a). The image for the first try is one with ed4bd6a or later that meets every clock,
+  after T050's first pass (the netlist runs the directed programs of every area once).
+- b4 (superproject 1946f173, core ed4bd6a): 42,832 LUTs, `clk_114` +0.594, but `clk_ddr` **-0.232**, 37 end points, all from `g_sched.u_core/wr_mode_q` of the DDR3 controller (unchanged; +0.10, +0.04, +0.14, +0.08 in the four images before).
+  b5 (`IMPL_EFFORT=high`) and b6 (`OPT_DIRECTIVE=ExploreArea`) are the same source. If they miss as well, `wr_mode_q` needs a copy or a register: a change in the superproject, with the DDR3 benches.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
