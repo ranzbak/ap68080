@@ -9,12 +9,14 @@
 `define FINT_HW 1
 `endif
 `define FPU_U tb_ap68080.dut.backend.g_units.units.g_fpu.fpif.fpu
+`define WB_U tb_ap68080.dut.backend.wb
 `define AMMX_U tb_ap68080.dut.backend.g_units.units.ammx
 module lock_tap;
 	import "DPI-C" function void lock_init(input string image, input string corrupt, input int corrupt_at, input int sr_mask,
 		input bit x080, input bit fint_hw, input bit amiga);
 	import "DPI-C" function void lock_reset();
 	import "DPI-C" function void lock_bus(input int a, input int d, input bit rd, input bit err);
+	import "DPI-C" function void lock_frame(input int fa, input int ssw, input int wb1s, input int d0, input int d1, input int d2, input int d3);
 	import "DPI-C" function void lock_end();
 	import "DPI-C" function bit lock_commit(input int pc, input int opw, input int sr, input bit last_v, input bit last,
 		input bit reg_we, input int rnum, input longint val, input bit upd_we, input int upd_reg, input int upd_val,
@@ -39,12 +41,31 @@ module lock_tap;
 	// The commit port may be behind the core (rtl/ap68080_cmtq.sv): a bus event waits until what committed before it is reported
 	typedef struct packed { int unsigned n; int a, d; bit rd, err; } bev_t;
 	bev_t bq [$];
+	// Access errors: a load's is one of the model too, at the operand's address (a write protected region the model finds itself);
+	// a store's and a fetch's come when the core says so, with its frame
+	typedef struct packed { int unsigned n; int fa, ssw, wb1s; logic [3:0][31:0] d; } fr_t;
+	fr_t fq [$];
+	fr_t fr;
+	bit  fe;
 	always_ff @(posedge tb_ap68080.clk) begin
 		up <= tb_ap68080.rst_n;
 		if (tb_ap68080.rst_n && !up) lock_reset();
 		if (tb_ap68080.rst_n) begin
-			if (tb_ap68080.ev && (tb_ap68080.ev_err || (tb_ap68080.ev_rd && !tb_ap68080.ev_code)))
-				bq.push_back('{n: tb_ap68080.dut.backend.cmtq.np, a: tb_ap68080.ev_addr, d: tb_ap68080.ev_data, rd: tb_ap68080.ev_rd, err: tb_ap68080.ev_err});
+			if (tb_ap68080.ev && !tb_ap68080.ev_err && tb_ap68080.ev_rd && !tb_ap68080.ev_code)
+				bq.push_back('{n: tb_ap68080.dut.backend.cmtq.np, a: tb_ap68080.ev_addr, d: tb_ap68080.ev_data, rd: 1'b1, err: 1'b0});
+			if (`WB_U.kill && `WB_U.att) begin
+				fe = `WB_U.c_fe;
+				if (`WB_U.c_flt && !`WB_U.we_ldx && !`WB_U.wb_ssw[10]) bq.push_back('{n: tb_ap68080.dut.backend.cmtq.np, a: tb_ap68080.dut.backend.dcache.mw.ea, d: 0, rd: 1'b1, err: 1'b1});
+			end
+			if (`WB_U.sx == 3'd3 && `WB_U.f_fmt == 4'd7 && (fe || `WB_U.f_st)) begin       // S_FRAME
+				if (`WB_U.n == 4'd6) begin fr.fa = `WB_U.f_adr; fr.ssw = 32'(`WB_U.x_ssw); fr.wb1s = `WB_U.f_st && !`WB_U.we_push ? 32'(8'h80 | `WB_U.x_ssw[6:0]) : 0; end
+				if (`WB_U.n >= 4'd7) fr.d[2'(4'd10 - `WB_U.n)] = `WB_U.we_data;
+				if (`WB_U.n == 4'd10) begin fr.n = tb_ap68080.dut.backend.cmtq.np; fq.push_back(fr); fe = 1'b0; end
+			end
+			while (fq.size() != 0 && int'(fq[0].n - tb_ap68080.dut.backend.cmtq.ne) <= 0) begin
+				lock_frame(fq[0].fa, fq[0].ssw, fq[0].wb1s, fq[0].d[0], fq[0].d[1], fq[0].d[2], fq[0].d[3]);
+				void'(fq.pop_front());
+			end
 			while (bq.size() != 0 && int'(bq[0].n - tb_ap68080.dut.backend.cmtq.ne) <= 0) begin
 				lock_bus(bq[0].a, bq[0].d, bq[0].rd, bq[0].err);
 				void'(bq.pop_front());

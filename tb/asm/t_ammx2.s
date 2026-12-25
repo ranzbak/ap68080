@@ -3837,6 +3837,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
 	dc.w	$FE18,$941D	; bflyw, a fault in it
+	nop
 	move.w	#422,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -3869,6 +3870,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+8).l,a0
 	dc.w	$FE20,$941D	; bflyw, a fault in it
+	nop
 	move.w	#425,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -3901,6 +3903,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
 	dc.w	$FE18,$041E	; unpack1632, a fault in it
+	nop
 	move.w	#428,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -3933,6 +3936,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+8).l,a0
 	dc.w	$FE20,$041E	; unpack1632, a fault in it
+	nop
 	move.w	#431,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -3965,6 +3969,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
 	dc.w	$FE18,$941C	; bflyb, a fault in it
+	nop
 	move.w	#434,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -3997,6 +4002,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+8).l,a0
 	dc.w	$FE20,$941C	; bflyb, a fault in it
+	nop
 	move.w	#437,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -4029,6 +4035,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
 	dc.w	$FE58,$9006	; packuswb, a fault in it
+	nop
 	move.w	#440,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -4047,6 +4054,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+8).l,a0
 	dc.w	$FE60,$9006	; packuswb, a fault in it
+	nop
 	move.w	#442,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -4065,6 +4073,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
 	dc.w	$FE58,$9007	; pack3216, a fault in it
+	nop
 	move.w	#444,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -4083,6 +4092,7 @@ tw2_7:	move.l	#$EEEEEEEE,(a0)+
 	move.w	#1,($F146-4).l
 	lea	($F13C+8).l,a0
 	dc.w	$FE60,$9007	; pack3216, a fault in it
+	nop
 	move.w	#446,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -4122,6 +4132,30 @@ privv:	addq.l	#1,(lfn).l
 berr:	addq.l	#1,(ben).l
 	cmp.l	#1,(ben).l
 	bne	unexp
+	; the store that failed is done only when the handler has done it (MC68040UM 8.4.6): WB1, its data as on the bus
+	tst.b	19(sp)
+	bpl.s	.nowb
+	movem.l	d0-d1/a0,-(sp)
+	move.l	52(sp),a0
+	move.l	a0,d1
+	and.w	#3,d1
+	lsl.w	#3,d1
+	move.l	56(sp),d0
+	rol.l	d1,d0			; the first byte is on top
+	move.w	30(sp),d1
+	and.w	#$60,d1			; SIZE: 0 long, $20 byte, $40 word
+	beq.s	.wbl
+	swap	d0
+	cmp.w	#$40,d1
+	beq.s	.wbw
+	lsr.w	#8,d0
+	move.b	d0,(a0)
+	bra.s	.wbe
+.wbw:	move.w	d0,(a0)
+	bra.s	.wbe
+.wbl:	move.l	d0,(a0)
+.wbe:	movem.l	(sp)+,d0-d1/a0
+.nowb:
 	rte
 irq2:	bra	unexp
 	cnop	0,16

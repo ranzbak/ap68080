@@ -79,6 +79,7 @@ public:
 	bool failed = false, corrupted = false;
 	size_t fp_tail = 1;             // FP writes that may still be under way when the program ends
 	std::vector<std::pair<u32, bool>> berrs;   // where the core got bus errors since the last access error
+	Ref::AccErr frame;              // ... or the frame of a store's or a fetch's
 
 	bool load(const char *hex) {
 		FILE *f = fopen(hex, "r");
@@ -263,10 +264,14 @@ private:
 		if (exc && cur.vec == 2) {
 			for (auto [a, wr] : berrs) cpu.inject_berr(a, wr);
 			berrs.clear();
+			cpu.inject_access_error(frame);
+			frame = {};
 		}
 		if (irq && !cpu.inject_irq(irq))
 			bad("  interrupt      level %d: not allowed here, the model's SR is %04x\n", irq, cpu.sr);
 		const Step &s = cpu.step();
+		// the model stops at the first write of a double fault's frame, the core when all are out: nothing may commit after this
+		if (cpu.halted && exc) return fp_match(FP_LATE);
 		if (cur.pc != s.pc) bad("  %-14s %18x %18x\n", "pc", cur.pc, s.pc);
 		else if (s.insn && cur.opw != s.opw && s.vec < 0) bad("  %-14s %18x %18x\n", "operation word", cur.opw, s.opw);
 		if ((exc ? cur.vec : -1) != s.vec) bad("  %-14s %18d %18d\n", "exception", exc ? cur.vec : -1, s.vec);
@@ -390,6 +395,7 @@ void lock_init(const char *image, const char *corrupt, int corrupt_at, int sr_ma
 }
 void lock_reset() { lock->reset(); }
 void lock_bus(int a, int d, svBit rd, svBit err) { lock->bus(a, d, rd, err); }
+void lock_frame(int fa, int ssw, int wb1s, int d0, int d1, int d2, int d3) { lock->frame = {true, u32(fa), u16(ssw), u16(wb1s), {u32(d0), u32(d1), u32(d2), u32(d3)}}; }
 void lock_end() { lock->end(); }
 svBit lock_fp(int reg, int se, long long m) { return lock->fp_write(reg, {u16(se), u64(m)}); }
 svBit lock_wide(int reg, int we, long long v) { return lock->wide_write(reg, we, u64(v)); }

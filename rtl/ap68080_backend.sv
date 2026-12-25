@@ -105,7 +105,7 @@ module ap68080_backend
 	logic  [3:0]                 rd_word;
 	logic                        rd_err;
 	winfo_t                      dw_i;
-	logic                        w_end, w_bad, we_v, we_st, we_over, we_pop, we_push, we_frz, dw_go, dw_free;
+	logic                        w_end, w_bad, we_v, we_st, we_over, we_pop, we_push, we_frz, we_ld, dw_go, dw_free;
 	logic [31:0]                 w_addr, w_data, we_fa, we_data;
 	logic  [9:0]                 we_ssw;
 `ifndef SYNTHESIS
@@ -170,7 +170,7 @@ module ap68080_backend
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
-	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N)) dcache (.clk, .rst, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .mnt(dc_mnt), .mnt_a,
+	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N)) dcache (.clk, .rst, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .mnt(dc_mnt), .mnt_a,
 		.st_ln, .st_hit, .st_new, .ex_code, .st_code, .xi_v, .xi_ln, .if_v(fill_req), .if_dc(fill_dc), .if_ln(fill_addr[31:6]), .if_ok, .clear, .flush(rst_req || quiet), .flushed,
 		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
 		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
@@ -189,7 +189,7 @@ module ap68080_backend
 		);
 	ap68080_commit #(.PIPES(PIPES)) wb (.clk, .rst, .ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt,
 		.ex_w, .ex_taken, .ex_last, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ux(uexc), .cp_bs, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad,
-		.res, .ex_slow, .ex_flt, .wb_ea, .wb_ssw, .fe_v, .fe_pc, .fe_fa, .st_busy(dw_busy), .we_v, .we_st, .we_push, .we_over, .we_fa, .we_data, .we_ssw, .we_pop, .we_frz, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .jump, .hold, .target, .commit, .st_push, .ex_code, .st_code, .xi_busy, .flushed, .ccr_load, .ccr_arch, .l_arch, .l_f(lw.f), .u_late,
+		.res, .ex_slow, .ex_flt, .wb_ea, .wb_ssw, .fe_v, .fe_pc, .fe_fa, .st_busy(dw_busy), .we_v, .we_st, .we_push, .we_over, .we_fa, .we_data, .we_ssw, .we_pop, .we_frz, .we_ld, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .jump, .hold, .target, .commit, .st_push, .ex_code, .st_code, .xi_busy, .flushed, .ccr_load, .ccr_arch, .l_arch, .l_f(lw.f), .u_late,
 		.rf_we(cm_we), .rf_wa(cm_wa), .rf_wd(cm_wd), .ipl_n, .sr, .vbr, .sr_we, .sr_d, .x_v, .x_rt, .x_rpc(x_pc), .quiet, .nresetout, .idle, .halted, .x_ipc
 `ifndef SYNTHESIS
 		, .ccr_s0, .ex_ea, .ex_size, .cp_pcs, .cp_opw, .cp_fused, .cp_last, .cmt(cmt_wb)

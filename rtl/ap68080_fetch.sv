@@ -22,7 +22,8 @@
 // there: every instruction in front of it has committed, and D1 waits for this block (`sure`).
 //
 // A bus error in the 16 bytes that the held block wants, at its first word or behind it: they are asked for again when the program is
-// sure to get there, and if that fails too the back end gets an exception (fe_v), until the redirect that it causes.  An error in the
+// sure to get there (it was already if D1 has issued nothing since a redirect from EX), and if that fails too the back end gets an
+// exception (fe_v), until the redirect that it causes.  An error in the
 // other blocks of the line only means that the line is not kept.
 // shortcut: the instructions in front of the bad long word in its 16 bytes do not run before the exception; RTE starts them again
 // anyway.  Needs a mark per long word in the row if memory ever ends inside 16 bytes.
@@ -414,7 +415,8 @@ logic        fl_kill, fl_own, fl_inv, fl_val, fl_past;     // drop the line; it 
 logic        fl_keep, fl_drain, fl_end;
 logic [1:0]  fl_rr;
 logic        inv_same;
-logic        fe_b, fe_1;                          // the fill for the held block had such an error; so had the one before
+logic        fe_b, fe_1, none;                    // the fill for the held block had such an error; the program is sure to get
+                                                  // there, or was not when it asked before; nothing issued since ex_v
 logic [3:0]  hw_r;
 assign x_wait   = xs != X_IDLE;
 assign miss_addr = f3_pc[31:16];
@@ -433,6 +435,7 @@ always_ff @(posedge clk) begin
 	else if (xs == X_START && !busy && !sl_act && !sweep && !x_hold) begin
 		xs <= X_WAIT; busy <= 1'b1; fl_a <= f3_pc[31:4]; fl_way <= fl_rr; fl_rr <= fl_rr + 1'b1;
 		fl_own <= 1'b1; fl_inv <= 1'b1; fl_kill <= 1'b0;
+		if (none) fe_1 <= 1'b1;
 	end else if (xs == X_WAIT && !busy && !sweep && !fe_v) begin
 		xs <= X_IDLE; rp1 <= !flush;
 	end
@@ -444,6 +447,7 @@ always_ff @(posedge clk) begin
 	if (fl_end && !fl_keep) begin busy <= 1'b0; force_x <= fl_own && !fe_b && (miss_dev || (!fl_kill && !inv_same && !sweep)); end
 	if (fl_val && !inv_c2 && !sweep) begin fl_val <= 1'b0; busy <= 1'b0; end
 	if (rp2) begin force_x <= 1'b0; fl_own <= 1'b0; end
+	none <= ex_v || (none && !iv[0]);
 	if (fl_inv) fe_b <= 1'b0;
 	else if (fill_v && fill_bad && !fl_past && fl_ix[1:0] >= f3_pc[3:2] && !fe_b) begin
 		fe_b <= 1'b1; fe_fa <= fl_ix[1:0] == f3_pc[3:2] ? f3_pc : {f3_pc[31:4], fl_ix[1:0], 1'b0};

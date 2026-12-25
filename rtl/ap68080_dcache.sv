@@ -67,6 +67,7 @@ module ap68080_dcache
 	output logic  [1:0]                ex_size,
 	// WB
 	input  wire logic                  kill, redir,
+	input  wire logic                  we_ld,      // a store had a bus error: a load that has waited for it is not to complete
 	input  wire logic                  st_push,
 	input  wire logic [PIPES-1:0][31:0] wb_res,
 	output logic [31:0]                wb_ea,      // for the frame of a forbidden access: address, and SSW
@@ -303,7 +304,7 @@ module ap68080_dcache
 		m2 <= m1; m3 <= m2; mw <= me;
 		if (!ex_w) me <= m3;
 		m3.a.cach <= d1_cach; m3.cb <= d1_cb;
-		m3.flt    <= !m2.part && ((d1_wp && (m2.wr || m2.wi)) || (aerr && m2.hold));
+		m3.flt    <= !m2.part && ((d1_wp && (m2.wr || m2.wi)) || (m2.hold && (aerr || (we_ld && m2.rd))));
 		sw2 <= sw + SW'(push);                // the free entry after the ones compared in DC1
 		// DC2 -> DC3
 		for (int l = 0; l < 8; l++) hs[l] <= fbe[l] ? '0 : hit;

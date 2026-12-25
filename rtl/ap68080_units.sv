@@ -420,7 +420,10 @@ module ap68080_units
 	always_ff @(posedge clk) begin
 		ux <= '{v: 1'b1, k: X_EXC, vec: 8'd5, fv: 1'b0, fmt: 4'd0, next: 1'b1, keep: 1'b1, addr: fp_x.addr, nost: 1'b0};
 		if (fp_fin) ux <= fp_x;
-		else if (u.un == U_CT && u.op == OP_RTEF) begin ux.v <= fbad; ux.vec <= 8'd14; ux.next <= 1'b0; end
+		else if (u.un == U_CT && u.op == OP_RTEF) begin
+			ux.v <= fbad || ffmt == 4'd7; ux.vec <= 8'd14; ux.next <= 1'b0;
+			if (ffmt == 4'd7) begin ux.k <= X_RTE; ux.fmt <= 4'd7; end
+		end
 		else if (u.un == U_CT && u.op == OP_RTE)  begin ux.v <= fmt1; ux.k <= X_RTE; end
 		else if (m_fin)                           begin ux.v <= u.op == OP_MISC && (u.cond == 4'd1 || u.cond == 4'd2); ux.k <= u.cond[0] ? X_RESET : X_STOP; end
 		else if (u.un == U_CM)                    begin ux.v <= cm_trap; ux.vec <= 8'd6; end

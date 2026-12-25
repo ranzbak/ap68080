@@ -503,14 +503,19 @@ R('CHK2',
 # RTE: SR, PC and the format word; RTEF turns the format into the frame
 # length (exception 14 on an unknown format), SP += length, then RTE loads SR
 # and jumps.  Behind a throwaway frame (format $1) it does not jump: the back
-# end starts this routine again, on the stack the new SR selects.  Nothing of
-# a format $7 frame is for the CPU: CP, CU, CT and CM are never set (doc/ISA.md 4.1)
+# end starts this routine again, on the stack the new SR selects.  Nothing in
+# a format $7 frame is for the CPU: CP, CU, CT and CM are never set (doc/ISA.md 4.1).
+# But it is read before the stack pointer moves, for the read may have a bus error
 R('RTE',
   U(op='MOV', sz='W', msz='W', a='LD', d='T1', ag='BASED', agb='SP', const=0, mfc='SUP'),
   U(op='MOV', sz='L', msz='L', a='LD', d='T2', ag='BASED', agb='SP', const=2, mfc='SUP'),
   U(op='MOV', sz='W', msz='W', a='LD', d='T3', ag='BASED', agb='SP', const=6, mfc='SUP'),
   U(op='RTEF', sz='L', a='T3', d='T0'),
   U(ag='ADDT0', agb='SP', agw='SP'),
+  U(op='RTE', sz='L', a='T1', b='T2', ccr='XNZVC', br='B', last=1))
+R('RTE7',
+  U(op='MOV', sz='L', msz='L', a='LD', d='T3', ag='BASED', agb='SP', const=10, mfc='SUP'),       # half of EA; SSW
+  U(ag='ADDC', agb='SP', agw='SP', const=60),
   U(op='RTE', sz='L', a='T1', b='T2', ccr='XNZVC', br='B', last=1))
 # RTR: CCR = (SP)+ word, PC = (SP)+ long
 R('RTR',
@@ -1062,7 +1067,7 @@ def emit():
             f.write('localparam logic [2:0] DS_%s = 3\'d%d;\n' % (n, i))
         for n, i in JC.items():
             f.write('localparam logic [5:0] JC_%s = 6\'d%d;\n' % (n, i))
-        for n in ['EXC_FMT0', 'EXC_FMT2', 'EXC_FMT7', 'EXC_RESET', 'EXC_IRQ', 'EXC_IRQM', 'EXC_RESUME', 'RTE',
+        for n in ['EXC_FMT0', 'EXC_FMT2', 'EXC_FMT7', 'EXC_RESET', 'EXC_IRQ', 'EXC_IRQM', 'EXC_RESUME', 'RTE', 'RTE7',
                   'DEC_EXC', 'BCC', 'BSR', 'DBCC', 'FBCC', 'FDBCC', 'FPU_GEN',
                   'TRAP', 'ILLEGAL', 'MOVEM_RM', 'MOVEM_MR',
                   'MULL', 'MACL', 'CAS', 'M16U', 'M16S', 'M16L', 'M16UA', 'M16SA', 'M16LA', 'MOVEC_RD', 'MOVEC_WR', 'JSR', 'JSR_K', 'JMP', 'RTS',

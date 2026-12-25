@@ -10,7 +10,7 @@
 // att comes with the last clock of a group that commits, if
 //   - it ends an instruction and x_any is set (a register): an interrupt above the mask, T1 or T0 in force, a trace that is due, a
 //     store into code: then there may be nothing to do but to fetch again
-//   - it brings an exception of its own, or is STOP, RESET or the RTE of a throwaway frame
+//   - it brings an exception of its own, or is STOP, RESET or the RTE of a throwaway frame or an access error's
 // and for the oldest uop with an exception from the front end (`bad`), one whose access is forbidden or had a bus error (ex_flt), and an
 // instruction that could not be fetched (fe_v): these do not commit.
 //
@@ -28,14 +28,15 @@
 //
 // Access errors.  A load or a fetch never commits, and its instruction starts again from its beginning after RTE; the one thing that
 // must be put back is the (An)+ or -(An) of an earlier uop (un_*).  A store commits before its bus error is known: the error is an
-// exception of the next boundary, with that PC (ap68080_werr.sv).  The core halts (UM 8.1.3) on an error in the routine of an access
+// exception of the next boundary, with that PC (ap68080_werr.sv); a load that has waited for that store must not see the
+// old memory, so it ends there too (we_ld).  The core halts (UM 8.1.3) on an error in the routine of an access
 // error, an address error or the reset, or in the fetch of the handler's first instruction: such a routine ends here (vx), after its
 // last store is done.
 `default_nettype none
 module ap68080_commit
 	import ap68080_pkg::*;
 	import ap68040_upkg::UA_EXC_FMT0, ap68040_upkg::UA_EXC_FMT2, ap68040_upkg::UA_EXC_FMT7, ap68040_upkg::UA_EXC_IRQ, ap68040_upkg::UA_EXC_IRQM;
-	import ap68040_upkg::UA_EXC_RESUME, ap68040_upkg::UA_RTE;
+	import ap68040_upkg::UA_EXC_RESUME, ap68040_upkg::UA_RTE, ap68040_upkg::UA_RTE7;
 #(
 	parameter int PIPES = ap68080_pkg::PIPES
 )(
@@ -62,6 +63,7 @@ module ap68080_commit
 	input  wire logic      [31:0]              we_fa, we_data,
 	input  wire logic      [9:0]               we_ssw,
 	output logic                               we_pop, we_frz,      // frz: no store may begin, the newest entry stays the newest
+	output logic                               we_ld,               // a load that has waited for the stores does not commit: ex_flt
 	input  wire logic                          ex_st, ex_slot,
 	input  wire logic                          ex_last, ex_u, ex_trap, ex_chk,
 	input  wire logic      [PIPES-1:0]         ex_odd,
@@ -227,7 +229,7 @@ module ap68080_commit
 	/* verilator lint_on UNUSEDSIGNAL */
 	wire logic   c_exc = c_bad || c_trap || c_odd || c_flt || c_fe || (c_ux.v && c_ux.k == X_EXC);
 	// ... and what is kept of it
-	logic        x_e, x_rst, x_stop, x_rte, x_flow, x_dbl, x_fv;
+	logic        x_e, x_we, x_rst, x_stop, x_rte, x_flow, x_dbl, x_fv;
 	logic  [7:0] x_vec, f_vec;
 	logic  [3:0] x_fmt, f_fmt;
 	logic  [9:0] x_add;
@@ -240,12 +242,13 @@ module ap68080_commit
 	logic        fresh;                          // ... and nothing has committed since
 	logic        f_st;                           // the frame is a store's
 	wire logic   fe     = fe_v && !hold;
-	wire logic   is_tr  = tr || tb[1] || (tb[0] && x_flow);
+	wire logic   is_tr  = !x_we && (tr || tb[1] || (tb[0] && x_flow));
 	wire logic   is_f2  = x_vec == 8'd3 || x_vec == 8'd5 || x_vec == 8'd6 || x_vec == 8'd7;
 	wire logic   direct = c_bad && cp_exc == 8'd3;          // a direct branch to an odd address
 	wire logic   jsr    = (c_odd || direct) && cp_bs.jc == JC_JSR;
 	wire logic   nest   = c_odd && (rtn == R_EXC || rtn == R_RESET);       // the handler's address is odd
 	wire logic   nestf  = c_flt && (rtn == R_EXC || rtn == R_RESET);       // no frame can be written: the PC to stack is still that one
+	wire logic   we_ldx = c_flt && we_v && !nestf;          // a store's error is older than this one, or its only reason
 	wire logic   dbl    = ((nest || nestf) && (rtn == R_RESET || vx)) || (c_fe && fresh);
 	wire logic   follow = c_trap || (c_bad && cp_exc[7:4] == 4'd2) || (c_ux.v && c_ux.k == X_EXC && c_ux.next);   // PC: the next instruction
 	assign take_irq = sx == S_PICK && !x_e && !x_rst && !x_rte && !is_tr && !we_v && irq;
@@ -260,6 +263,7 @@ module ap68080_commit
 		x_any <= irq || tb != 2'd0 || tr || cs_n || we_v || vx;
 		x_v   <= 1'b0; sr_we <= 1'b0; t_we <= 1'b0;
 		vbad  <= vx && (vbad || we_st);
+		we_ld <= we_v && rtn != R_EXC && rtn != R_RESET;
 		if (v[0] && rtn == R_NONE) fresh <= 1'b0;
 		if (kill && redir) begin
 			hold <= att;
@@ -269,7 +273,8 @@ module ap68080_commit
 		end
 		if (kill && att) begin
 			sx     <= S_NEXT;
-			x_e    <= c_exc;
+			x_e    <= c_exc && !we_ldx;
+			x_we   <= we_ldx;
 			x_rst  <= c_ux.v && c_ux.k == X_RESET;
 			x_stop <= c_ux.v && c_ux.k == X_STOP;
 			x_rte  <= c_ux.v && c_ux.k == X_RTE;
@@ -313,7 +318,7 @@ module ap68080_commit
 					tr    <= tb[1] && ((x_vec >= 8'd5 && x_vec <= 8'd7) || x_vec == 8'd14 || x_vec[7:4] == 4'd2);
 					tr_pc <= x_ipc;
 				end
-				else if (x_rte) begin rtn <= R_RTE; x_rt <= UA_RTE; end
+				else if (x_rte) begin rtn <= R_RTE; x_rt <= x_fmt == 4'd7 ? UA_RTE7 : UA_RTE; end
 				else if (x_rst) begin sx <= S_BUSY; x_rst <= 1'b0; end
 				else begin
 					x_rpc <= x_pc;
