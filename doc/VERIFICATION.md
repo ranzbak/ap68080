@@ -46,8 +46,13 @@ at `$00DFF000`. `t_region` (T020) uses the second and compares a log of the devi
 is noncachable.
 **Cache modes** (T020). The bench's memory is there again at `$01000000`, `$02000000` and `$03000000`, the whole megabyte. `t_ttmode` gives each copy its own mode and so sees
 what memory holds and what the cache does. It must not ask which line was evicted: the reference model has 16-byte lines. `+cb`: everything but the bench's
-page is copyback; `t_sbcnt` (looks at memory through an alias) and `audit_push_frame` (a bus error on a push, T023) fail with it. `tb_backend` draws the mode of every access
+page is copyback; `t_sbcnt` (looks at memory through an alias) fails with it. `tb_backend` draws the mode of every access
 at random, and DE, and ends every seed with a push of all lines and a compare of memory.
+**Bus errors** (T023). `$F2E0` = an address: every access to that long word ends in a bus error until the register is 0. `t_berr` has the frames; `t_berr_sweep` runs 30 small programs
+once for each long word of their data and code with an error there, in three cache modes, and compares registers, flags, FPU and memory with the run without an error; its table says which
+long words must give an error. The cputest corpus has no bus errors (its AE groups are address errors): `tb/sets/buserr_insn.txt` runs the instructions whose routines or restart T023 changed.
+**Line fills** (T024). `tb_fill` is the whole core with random programs of loads, stores, CPUSH and CINV on a few lines, most of one set, with chipset writes to the line that is on the bus and
+with bus errors that come once: an access error may name only an operand that holds the bad long word. `bench_miss` and `bench_nocache` are measurements that check their sums: clocks of loops that miss, and without the caches.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv` with one pipe: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
 every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 24 loops: a wait too many fails as well as one too few.
@@ -121,7 +126,8 @@ The pipeline is new, so directed tests are not enough.
 
 `ref/ap68080_ref.h` is the interface: `Bus` is the memory, `step()` executes one instruction with the exception it causes
 (or one pending trace, or one interrupt) and returns PC, operation word, vector, stores and FP register writes.
-`inject_irq(level)` and `inject_berr(address, write)` count for the next step only. A store marked `undefined` has a value
+`inject_irq(level)` and `inject_berr(address)` count for the next step only. A store's bus error is raised at the next boundary, as in the core; in lock
+step `set_access_error(frame)` gives the core's time and frame instead. A store marked `undefined` has a value
 the manual does not define; `optional`: the 68040 may leave it out (CAS). A step that ends in a double bus fault has
 vector 2 and `halted`. `Config::x080` switches the 68080 part on; `w` has its registers, `q(n)` numbers them as AMMX does.
 

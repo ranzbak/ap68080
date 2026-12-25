@@ -35,7 +35,8 @@ void Ref::reset() {
 	vbr = cacr = 0;
 	for (u32 &t : tt) t &= ~0x8000u;
 	ic = Cache{};
-	stopped = halted = trace_pend = cm_v = false;
+	stopped = halted = trace_pend = false;
+	acc_errs.clear();
 	irq_force = 0;
 	nmi = false;                    // ipl stays: level 7 on the pins since before the reset is no edge
 	mask_before = 7;
@@ -56,31 +57,33 @@ void Ref::raise(int vec, int fmt, u32 fpc, u32 addr, const Fault *f) {
 	st.vec = vec;
 	u16 old = sr;
 	bool t1 = internal_trap(vec) && (old & T1);     // a trace of the trapping instruction follows (T0 does not)
-	stopped = cm_v = false;
+	stopped = false;
 	trace_pend = false;
 	set_sr((sr & ~(T1 | T0)) | S);
 	auto sys = [&](u32 a, int n, u32 d, bool undefined = false) {
 		if (undefined) st.stores.push_back({a, n, d, true, false});
 		store({a, n, 5, false, false, true, 0}, d);
 	};
+	const size_t errs = acc_errs.size();
 	try {
 		u32 a = r[15] - (fmt == 7 ? 60 : fmt == 0 ? 8 : 12);
 		if (fmt == 7) {
 			for (int i = 0; i < 4; i++) {
 				const u8 *p = f->line + 4 * i;
-				u32 v = f->push ? u32(p[0]) << 24 | p[1] << 16 | p[2] << 8 | p[3] : 0;
-				sys(a + 44 + 4 * i, 4, v, !f->push);
+				u32 v = f->push || f->wb1s ? u32(p[0]) << 24 | p[1] << 16 | p[2] << 8 | p[3] : 0;
+				sys(a + 44 + 4 * i, 4, v, !f->push && !(f->wb1s && !i));
 			}
-			// write-backs: none.  The instruction starts again after RTE, so nothing is left to complete.
-			for (int i = 24; i < 44; i += 4) sys(a + i, 4, 0, true);
+			// write-backs: none but a store's that has left its instruction.  A load's instruction starts again after RTE
+			for (int i = 24; i < 44; i += 4) sys(a + i, 4, f->fa, i < 40 || !f->wb1s);
 			sys(a + 20, 4, f->fa);
-			sys(a + 16, 4, 0);
+			sys(a + 16, 4, f->wb1s);
 			sys(a + 12, 4, u32(f->ssw) << 16);
-			sys(a + 8, 4, f->ea, !f->cm);
+			sys(a + 8, 4, 0, true);
 		} else if (fmt) sys(a + 8, 4, addr);
 		sys(a + 6, 2, fmt << 12 | vec * 4);
 		sys(a + 2, 4, fpc);
 		sys(a, 2, old);
+		if ((vec == 2 || vec == 3) && acc_errs.size() > errs) throw Halt{};
 		r[15] = a;
 		u32 h = load({vbr + 4 * vec, 4, 5, true, false, true, 0});
 		new_vec = vec;
@@ -157,6 +160,16 @@ const Step &Ref::step() {
 			raise(9, 2, pc, trace_addr);
 			return st;
 		}
+		if (!acc_errs.empty()) {
+			const AccErr e = acc_errs.back();
+			acc_errs.pop_back();
+			Fault f{};
+			f.fa = e.fa; f.ssw = e.ssw; f.wb1s = e.wb1s;
+			f.push = !(f.ssw & 0x100) && !f.wb1s;
+			for (int i = 0; i < 16; i++) f.line[i] = e.pd[i / 4] >> (24 - 8 * (i % 4));
+			raise(2, 7, pc, 0, &f);
+			return st;
+		}
 		int lvl = irq_force ? irq_force : nmi ? 7 : ipl;
 		if (irq_force || (lvl && (lvl == 7 ? nmi || (sr >> 8 & 7) != 7 : irq_ok(lvl)))) {
 			mask_before = 7;
@@ -168,30 +181,29 @@ const Step &Ref::step() {
 		st.insn = true;
 		ipc = pc;
 		int nv = new_vec;
-		u16 sr0 = sr;
-		u32 r0[16];
+		sr0 = sr;
+		const u16 t = sr & (T1 | T0);
 		std::copy_n(r, 16, r0);
 		Wide w0 = w;
 		ba = bb = eb = 0;
 		no_ind = false;
 		flow = false;
-		cm_now = cm_v;
-		cm_v = false;
 		try {
 			op = fetch();
 			st.opw = op;
 			new_vec = -1;
 			exec();
-			if ((sr0 & T1) || ((sr0 & T0) && flow)) {
+			if ((t & T1) || ((t & T0) && flow)) {
 				trace_pend = true;
 				trace_addr = ipc;
 				stopped = false;
 			}
 		} catch (const Fault &f) {
-			// the instruction starts again after the handler: it changed no register (UM 8.4.6.7 restart)
+			// the instruction starts again after the handler: it changed no register that it needs (UM 8.4.6.7 restart)
 			if (new_vec != -1 && (nv == 0 || nv == 2 || nv == 3)) throw Halt{};
 			set_sr(sr0);
 			std::copy_n(r0, 16, r);
+			for (int i = 0; i < 16; i++) if (f.done >> i & 1) r[i] = f.v[i];
 			w = w0;
 			st.fps.clear();
 			raise(2, 7, ipc, 0, &f);
@@ -209,23 +221,19 @@ Ref::Line *Ref::Cache::find(u32 a) {
 	return nullptr;
 }
 
-bool Ref::berr_hit(u32 a, int n, bool wr) {
-	return std::erase_if(berrs, [&](Berr e) { return e.a - a < u32(n) && e.wr == wr; });
+bool Ref::berr_hit(u32 a, int n) {
+	return std::erase_if(berrs, [&](u32 e) { return e - a < u32(n); });
 }
 bool Ref::brd(u32 a, int n, int fc, u32 &d) {
-	if (berr_hit(a, n, false)) return false;
+	if (berr_hit(a, n)) return false;
 	return bus.read(a, n, fc, d);
-}
-bool Ref::bwr(u32 a, int n, int fc, u32 d) {
-	if (berr_hit(a, n, true)) return false;
-	return bus.write(a, n, fc, d);
 }
 
 // UM 8.4.6.2.  tt = 1: MOVE16
 void Ref::fault(const Acc &x, bool atc) {
 	Fault f{};
 	int size = x.tt == 1 ? 3 : x.n == 4 ? 0 : x.n;
-	f.fa = x.a;
+	f.fa = x.tt == 1 ? x.a & ~15u : x.a;
 	f.ssw = atc << 10 | x.lock << 9 | x.rd << 8 | size << 5 | x.tt << 3 | x.fc;
 	throw f;
 }
@@ -244,27 +252,24 @@ int Ref::mode_of(const Acc &x, bool code) {
 	return nc ? 2 : 0;
 }
 
-// Write a dirty line back.  The cache no longer has it, whatever happens (UM 8.4.6.6: the frame has the data).
+// Write a dirty line back.  It is clean then, whatever happens (UM 8.4.6.6: the frame has the data).
 void Ref::push(Line &x, int) {
 	bool d = x.d;
 	x.d = false;
 	if (!d) return;
+	u32 pd[4];
+	bool bad = false;
 	for (int i = 0; i < 4; i++) {
 		u32 v = u32(x.b[4 * i]) << 24 | x.b[4 * i + 1] << 16 | x.b[4 * i + 2] << 8 | x.b[4 * i + 3];
-		if (!bwr(x.tag * 16 + 4 * i, 4, 0, v)) {
-			Fault f{};
-			f.fa = x.tag * 16;
-			f.ssw = 3 << 5;
-			f.push = true;
-			std::copy_n(x.b, 16, f.line);
-			x.v = false;
-			throw f;
-		}
+		pd[i] = v;
+		if (!bus.write(x.tag * 16 + 4 * i, 4, 0, v)) bad = true;
 	}
+	if (bad) acc_errs.push_back({x.tag * 16, 3 << 5, 0, {pd[0], pd[1], pd[2], pd[3]}});
 }
 
 // Part of a read inside one line
 void Ref::rd_part(const Acc &x, int mode, u32 a, int n, u8 *out) {
+	if (berr_hit(a, n)) fault(x, false);   // (also of a line that is here: the core's lines are not the same)
 	Line *h = dc.find(a);
 	bool locked = x.lock && mode < 2;
 	if (h && (mode >= 2 || locked)) { push(*h, x.fc); h->v = false; h = nullptr; }
@@ -279,7 +284,7 @@ void Ref::rd_part(const Acc &x, int mode, u32 a, int n, u8 *out) {
 		for (int i = 0; i < 4 && ok; i++) {
 			int w = ((a >> 2) + i) & 3;
 			u32 d;
-			ok = brd((a & ~15u) + 4 * w, 4, x.fc, d);
+			ok = bus.read((a & ~15u) + 4 * w, 4, x.fc, d);        // (an injected error waits for its operand)
 			if (ok) for (int k = 0; k < 4; k++) n1.b[4 * w + k] = d >> (24 - 8 * k);
 			else if (w >= int(a >> 2 & 3) && w <= int((a + n - 1) >> 2 & 3)) fault(x, false);
 		}
@@ -302,30 +307,33 @@ void Ref::rd_part(const Acc &x, int mode, u32 a, int n, u8 *out) {
 	}
 }
 
-void Ref::wr_part(const Acc &x, int mode, u32 a, int n, const u8 *in) {
+// false: a bus error.  The rest is written, and the cache has all of it
+bool Ref::wr_part(const Acc &x, int mode, u32 a, int n, const u8 *in) {
+	bool ok = true;
 	if (Line *l = ic.find(a)) l->v = false;      // a store into cached code drops the line (doc/ISA.md C18)
 	Line *h = dc.find(a);
 	bool locked = x.lock && mode < 2;
 	if (h && (mode >= 2 || locked)) { push(*h, x.fc); h->v = false; h = nullptr; }
 	if (!h && mode == 1 && !locked && !x.noalloc && (cacr & 0x80000000)) {
 		u8 dummy;
-		rd_part(x, mode, a & ~3u, 1, &dummy);     // allocate
+		try { rd_part(x, mode, a & ~3u, 1, &dummy); } catch (const Fault &) {}     // allocate; with an error it goes to the bus
 		h = dc.find(a);
 	}
 	if (h) {
 		std::copy_n(in, n, h->b + (a & 15));
-		if (mode == 1) { h->d = true; return; }
+		if (mode == 1) { h->d = true; return true; }
 	}
 	while (n) {
 		int k = std::min(n, 4 - int(a & 3));
 		if (k == 3) k = a & 1 ? 1 : 2;
 		u32 d = 0;
 		for (int i = 0; i < k; i++) d = d << 8 | in[i];
-		if (!bwr(a, k, x.fc, d)) fault(x, false);
+		ok &= bus.write(a, k, x.fc, d);
 		a += k;
 		in += k;
 		n -= k;
 	}
+	return ok;
 }
 
 u32 Ref::load(const Acc &x) {
@@ -337,12 +345,18 @@ u32 Ref::load(const Acc &x) {
 	for (int i = 0; i < x.n; i++) v = v << 8 | b[i];
 	return v;
 }
+// A posted store: the exception comes at the next boundary, and the handler completes the write (UM 8.4.6, normal write physical bus error)
+void Ref::store_error(u32 a, int n, u16 ssw, u32 d) {
+	ssw |= (n == 4 ? 0 : n) << 5;
+	acc_errs.push_back({a, ssw, u16(0x80 | (ssw & 0x7F)), {std::rotr(d << (32 - 8 * n), 8 * (a & 3))}});
+}
 void Ref::store(const Acc &x, u32 d) {
 	u8 b[4];
 	int m = mode_of(x, false), n1 = std::min(x.n, 16 - int(x.a & 15));
 	for (int i = 0; i < x.n; i++) b[i] = d >> 8 * (x.n - 1 - i);
-	wr_part(x, m, x.a, n1, b);
-	if (n1 < x.n) wr_part(x, m, x.a + n1, x.n - n1, b + n1);
+	bool ok = wr_part(x, m, x.a, n1, b);
+	if (n1 < x.n) ok &= wr_part(x, m, x.a + n1, x.n - n1, b + n1);
+	if (!ok) store_error(x.a, x.n, x.fc | x.lock << 9, d);
 	if (st.stores.empty() || !st.stores.back().undefined || st.stores.back().addr != x.a)
 		st.stores.push_back({x.a, x.n, d, false, false});
 }
@@ -374,7 +388,7 @@ void Ref::move16(u32 from, u32 to) {
 	if (Line *l = dc.find(to)) l->v = false;
 	for (int i = 0; i < 4; i++) {
 		u32 d = u32(b[4 * i]) << 24 | b[4 * i + 1] << 16 | b[4 * i + 2] << 8 | b[4 * i + 3];
-		if (!bwr(to + 4 * i, 4, x.fc, d)) fault(x, false);
+		if (!bus.write(to + 4 * i, 4, x.fc, d)) store_error(to + 4 * i, 4, x.fc, d);
 		st.stores.push_back({to + 4 * i, 4, d, false, false});
 	}
 }
@@ -903,22 +917,18 @@ void Ref::rte() {
 		if (fmt > 3 && fmt != 7) throw Trap{14, 0, ipc, 0};
 		x = {a, 2, 5, true, false, true, 0};
 		u16 s = load(x);
-		if (fmt == 1) { r[15] = a + 8; set_sr(s); continue; }
+		if (fmt == 1) { r[15] = a + 8; set_sr(s); std::copy_n(r, 16, r0); sr0 = sr; continue; }     // (a fault from here on starts at the next frame)
 		x = {a + 2, 4, 5, true, false, true, 0};
-		u32 t = load(x), ea = 0;
-		u16 ssw = 0;
-		if (fmt == 7) {
-			x = {a + 8, 4, 5, true, false, true, 0};
-			ea = load(x);
-			x = {a + 12, 2, 5, true, false, true, 0};
-			ssw = load(x);
+		u32 t = load(x);
+		if (fmt == 7) {                                  // (part of EA, and the SSW: read, not used)
+			x = {a + 10, 4, 5, true, false, true, 0};
+			load(x);
 		}
 		r[15] = a + (fmt == 0 ? 8 : fmt == 7 ? 60 : 12);
 		set_sr(s);
 		if (t & 1) throw Trap{3, 2, ipc, t & ~1u};
 		pc = t;
-		// (CP, CU, CT are never set by this model's frames; a handler that sets them is not modelled)
-		if (ssw & 0x1000) { cm_v = true; cm_ea = ea; }
+		// (CP, CU, CT and CM are never set by this model's frames; a handler that sets them is not modelled)
 		return;
 	}
 }
@@ -982,11 +992,9 @@ void Ref::movem(bool load_) {
 	u32 &an = r[8 + (op & 7)];
 	u32 a;
 	if (m == 3 || m == 4) a = an;
-	else {
-		a = ea(n, CTRL).a;
-		if (cm_now && (m == 6 || (m == 7 && (k == 9 || k == 10)))) a = cm_ea;
-	}
-	u32 first = a;
+	else a = ea(n, CTRL).a;
+	u32 v[16];
+	int i = 0;
 	try {
 		if (m == 4) {
 			// bit 0 is A7.  The base register itself is stored less the operand size (PRM, MC68020 and later).
@@ -999,8 +1007,7 @@ void Ref::movem(bool load_) {
 			an = a;
 			return;
 		}
-		u32 v[16];
-		for (int i = 0; i < 16; i++) if (list >> i & 1) {
+		for (; i < 16; i++) if (list >> i & 1) {
 			if (load_) v[i] = sext(rd(a, n), n);
 			else wr(a, n, r[i] & mask(n));
 			a += n;
@@ -1008,9 +1015,16 @@ void Ref::movem(bool load_) {
 		if (load_) for (int i = 0; i < 16; i++) if (list >> i & 1) r[i] = v[i];
 		if (m == 3) an = a;
 	} catch (Fault &f) {
-		f.cm = true;
-		f.ea = first;
-		if (!f.push) f.ssw |= 0x1000;
+		// UM: SSW CM, and RTE goes on with the address in the frame.  Here the instruction starts again, so what gives its address
+		// keeps its value; the registers before the one that failed have been loaded
+		if (load_) {
+			u16 x = ifetch(ipc + 4);
+			bool full = x & 0x100, idx = m == 6 || k == 10;
+			f.done = list & ((1 << i) - 1);
+			if (m != 7 && !(idx && full && x & 0x80)) f.done &= ~(0x100 << (op & 7));
+			if (idx && !(full && x & 0x40)) f.done &= ~(1 << (x >> 12));
+			std::copy_n(v, 16, f.v);
+		}
 		throw;
 	}
 }
@@ -1493,10 +1507,11 @@ u64 rgb888_to_565(u32 p) { return (p >> 8 & 0xF800) | (p >> 5 & 0x7E0) | (p >> 3
 }
 
 void Ref::store_q(u32 a, u64 v, int m) {
-	if (m == 0xFF) { wr(a, 4, v >> 32); wr(a + 4, 4, u32(v)); return; }
-	for (int i = 0; i < 8; i++) {
-		if (m & 0x80 >> i) wr(a + i, 1, v >> (56 - 8 * i) & 0xFF);
-		else { wr(a + i, 1, rd(a + i, 1)); st.stores.back().optional = true; }        // (the core reads and writes all eight)
+	if (m < 0) { wr(a, 4, v >> 32); wr(a + 4, 4, u32(v)); return; }
+	for (int i = 0; i < 2; i++, a += 4) {            // (the core reads and writes all eight bytes, a long word at a time)
+		u32 k = 0;
+		for (int j = 0; j < 4; j++) k = k << 8 | (m & 0x80 >> (4 * i + j) ? 0xFF : 0);
+		wr(a, 4, (rd(a, 4) & ~k) | (u32(v >> 32 * (1 - i)) & k));
 	}
 }
 
@@ -1548,7 +1563,7 @@ void Ref::ammx() {
 	const u64 b = q(bn), d = q(dn);
 	if (dest) {
 		u64 v = b;
-		int m = 0xFF;
+		int m = -1;                                                         // no mask
 		auto when = [&](int bytes, auto f) {                                // the lanes for which f holds are written
 			m = 0;
 			for (int i = 0; i < 8; i++) m = m << 1 | bool(f(u32(b >> (64 - 8 * bytes * (i / bytes + 1))) & mask(bytes)));

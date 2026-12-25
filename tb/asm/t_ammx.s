@@ -4535,6 +4535,7 @@ b35n:	cmp.l	#1,(lfn).l
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
 	dc.w	$FE18,$0901	; load, a fault in it
+	nop
 	move.w	#483,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -4560,6 +4561,7 @@ b35n:	cmp.l	#1,(lfn).l
 	move.w	#1,($F146-4).l
 	lea	($F13C+8).l,a0
 	dc.w	$FE20,$9210	; paddb, a fault in it
+	nop
 	move.w	#485,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -4587,6 +4589,7 @@ b35n:	cmp.l	#1,(lfn).l
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
 	dc.w	$FE18,$9929	; bsel, a fault in it
+	nop
 	move.w	#487,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -4614,6 +4617,7 @@ b35n:	cmp.l	#1,(lfn).l
 	move.w	#1,($F146-4).l
 	lea	($F13C+0).l,a0
 	dc.w	$FE18,$9004	; store, a fault in it
+	nop
 	move.w	#489,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -4633,6 +4637,7 @@ b35n:	cmp.l	#1,(lfn).l
 	move.w	#1,($F146-4).l
 	lea	($F13C+8).l,a0
 	dc.w	$FE20,$9326	; storem3, a fault in it
+	nop
 	move.w	#491,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -4652,6 +4657,7 @@ b35n:	cmp.l	#1,(lfn).l
 	move.w	#1,($F146-4).l
 	lea	($F13C+8).l,a0
 	dc.w	$FEA0,$0004	; store, a fault in it
+	nop
 	move.w	#493,d7
 	cmp.l	#1,(ben).l
 	bne	fail
@@ -4691,6 +4697,30 @@ privv:	addq.l	#1,(lfn).l
 berr:	addq.l	#1,(ben).l
 	cmp.l	#1,(ben).l
 	bne	unexp
+	; the store that failed is done only when the handler has done it (MC68040UM 8.4.6): WB1, its data as on the bus
+	tst.b	19(sp)
+	bpl.s	.nowb
+	movem.l	d0-d1/a0,-(sp)
+	move.l	52(sp),a0
+	move.l	a0,d1
+	and.w	#3,d1
+	lsl.w	#3,d1
+	move.l	56(sp),d0
+	rol.l	d1,d0			; the first byte is on top
+	move.w	30(sp),d1
+	and.w	#$60,d1			; SIZE: 0 long, $20 byte, $40 word
+	beq.s	.wbl
+	swap	d0
+	cmp.w	#$40,d1
+	beq.s	.wbw
+	lsr.w	#8,d0
+	move.b	d0,(a0)
+	bra.s	.wbe
+.wbw:	move.w	d0,(a0)
+	bra.s	.wbe
+.wbl:	move.l	d0,(a0)
+.wbe:	movem.l	(sp)+,d0-d1/a0
+.nowb:
 	rte
 irq2:	bra	unexp
 	cnop	0,16

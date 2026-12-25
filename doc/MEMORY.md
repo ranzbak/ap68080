@@ -72,10 +72,20 @@ line at a time, with nothing else under way: the addresses pass AG to DC3 as tho
 the bus: a victim that is clean 1 to 2, a dirty one about 10 and 6 a long word; CINVA and CPUSHA 1 to 6 for each of the 256 sets.
 There is no write buffer for a victim: its dirty blocks are on the bus before the fill starts.
 
-A miss fetches the 64-byte line as four 16-byte bursts on today's wrapper port, the one holding the address
-first. T011: the store buffer drains, then the line is filled, then the load is issued again; T024: it is answered
-after the first burst, the line becomes valid after the fourth. A sequential
-prefetcher is an ideas file (I202), not in the plan.
+A miss fetches the 64-byte line as four 16-byte bursts on today's wrapper port, the one holding the address first. In the data cache the store buffer drains first, a dirty
+victim is written, and its tag is made invalid.
+
+**A load goes on after the first burst** (T024; `tb_fill`); the line gets its tag after the fourth. Until then the line on its way is one more place where an access can hit, block by block (`fl_ln`,
+`got`): loads and write-through stores use the blocks that are here; an access to one that is not waits for it. A copyback store and a noncachable access wait for the end: a line with a
+bus error in it is not kept, so it must not hold the only copy of anything. One line at a time: a second miss, a victim's push, CINV and CPUSH wait for the end too.
+
+Gain (M, `tb/asm/bench_miss.s`, 13 clocks to the first beat of a burst and 2 a beat): loops that read cold lines 8 to 23 %, a copy 2 %;
+without wait clocks 8 to 35 % and 8 %. Fetch waits for the whole line: going on earlier made cold straight code 5 to 8 % faster, but Kickstart's start only 0.03 %. Dhrystone and Whetstone do not miss. A
+sequential prefetcher is an ideas file (I202), not in the plan.
+
+**Code without the instruction cache** (IE off, or a region that may not be cached) comes in blocks of 16 bytes. The last one of each of the four ways serves (`kv`, `ka` in `ap68080_fetch.sv`) until a redirect
+that no branch asks for: an exception, MOVEC, CINV, RTE, a store into code, a chipset write into it. So a loop of up to four blocks runs without the bus, and changed code is seen as with the cache. A block of a device
+is used once. Kickstart adds up its ROM that way: 111 ms instead of 960 (M, Kickstart 40.68 in simulation; AP68040 692).
 
 ## 3. Stores
 
@@ -95,6 +105,9 @@ prefetcher is an ideas file (I202), not in the plan.
 - Copyback lines are pushed on eviction, by CPUSH and CINVL's neighbours, and by a noncachable access.
 - A store, or the read of TAS, CAS and CAS2, that a DTT write protects changes nothing: no register, flag, line or bus access. Vector 2, format $7; the
   stacked PC is the instruction's own.
+- A store with a bus error (T023): the cache may have its data, memory has not. The handler completes the write (`ISA.md` section 4.1). While commit reads the failed stores, no
+  new one leaves the buffer (`we_frz`). A pushed line is clean then: its data is in the frame.
+- A fill with an error is not kept (`nofill`). The load that wanted a good long word of it reads it alone; a copyback store goes to the bus.
 
 ## 4. Coherency
 
@@ -111,7 +124,8 @@ the store commits (DC2 and DC3, the result is a register in EX):
 
 - a line that the tags name: a second copy of them (1.5 block RAM tiles) that only stores read, so stores cost the fetch unit nothing;
 - the line being filled;
-- a line that the tags have lost since (a fill took its way, the chipset wrote there), or a block that is not kept (IE off, noncachable): fetch notes
+- a block that may not be cached and is held (`kv`);
+- a line that the tags have lost since (a fill took its way, the chipset wrote there), or a block that is used once: fetch notes
   six bits of its address in a table of 64 entries, until a redirect or until nothing is left in front of a miss. So now and then a store is taken for one
   into code that is none; that costs time only.
 
@@ -125,7 +139,7 @@ the core takes one in every clock. Each write is compared with
 
 - the tags, in a third copy of them (1.5 block RAM tiles): the line goes into a queue of 16 for the invalidation port;
 - the line being filled: the same. The fill goes on, its line is not kept, and the 16 bytes the program waits for are used;
-- the table of lines that the tags have lost (above): nothing to invalidate.
+- the table of lines that the tags have lost, and the blocks in `kv` (above; six bits of the address): nothing to invalidate, the redirect that follows drops `kv`.
 
 Nearly all writes match nothing and cost nothing. After a match, and with the invalidation done, the next instruction that commits ends as for a store into code: what follows it is fetched
 again. So a program that reads "blitter done" and goes on into the new code gets it, also if the end of its wait loop was predicted and the old code was fetched while it waited

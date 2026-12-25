@@ -82,7 +82,7 @@ module ap68080_agen
 		logic  [7:0] amt;
 		rt_t         rt;
 		logic        sfc, dfc;     // MOVES
-		logic        lk, wi;
+		logic        lk, wi, l16;
 		logic  [2:0] slotk;
 		logic        late, res, wst; // res: it takes the units' result bus
 		logic  [1:0] frd;
@@ -117,7 +117,7 @@ module ap68080_agen
 		           nofw: !(im.msz == SZ_L || im.msz == im.sz || (im.a_sxw && im.a_src == OS_MEM)) ||
 		                 (in_uop[0].un == U_FP && im.a_src != OS_MEM && im.b_src != OS_MEM),
 		           base: im.base, idx: im.idx, upd_reg: im.upd_reg, scale: im.scale, msz: im.msz,
-		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt, sfc: im.mfc == MFC_SFC, dfc: im.mfc == MFC_DFC, slotk: im.dynk[2:0], lk: im.mlock, wi: im.mwi,
+		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt, sfc: im.mfc == MFC_SFC, dfc: im.mfc == MFC_DFC, slotk: im.dynk[2:0], lk: im.mlock, wi: im.mwi, l16: im.mlocke && !im.mlock,
 		           late: in_uop[0].late, res: in_uop[0].late && (iu[0].d_v || iu[0].ccr_we != 5'd0), wst: in_uop[0].wst,
 		           frd: in_uop[0].frd, wa: in_uop[0].wa, wb: in_uop[0].wb, wd: in_uop[0].wd,
 		           fpu: in_uop[0].un == U_FP, fp: in_uop[0].fp};
@@ -387,7 +387,7 @@ module ap68080_agen
 		ag_udisp <= none ? 32'd0 : rr.a.pinc ? {{24{rr.a.amt[7]}}, rr.a.amt} : rr.a.disp;
 		ag_upd_reg <= rr.a.upd_reg;
 		ag <= '{ea: '0, ie: '0, size: rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W,
-		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, su: rr.a.sfc ? sfc2 : rr.a.dfc ? dfc2 : smode, lk: rr.a.lk, wi: rr.a.wi, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,
+		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, su: rr.a.sfc ? sfc2 : rr.a.dfc ? dfc2 : smode, lk: rr.a.lk, wi: rr.a.wi, l16: rr.a.l16, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,
 		        part: first && part_next, hold: first, upd_v: rr.a.upd_v, upd_reg: rr.a.upd_reg, upd_val: '0};
 		if (mnt) begin
 			ag_o <= '0; ag_s <= '0; ag_disp <= {mnt_a, 2'b00}; ag_de <= {mnt_a[5:2], 2'b00};

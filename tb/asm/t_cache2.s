@@ -12,20 +12,20 @@
 ;   1-3  a data line fill whose LATER beat gets TEA ($F14C read: the burst
 ;        starts at $F14C and wraps to $F140, which fails): the long word
 ;        the load needs arrived, so no exception (7.6.1), the load gets it,
-;        and the line is not allocated -- a second load fills again (1 good
-;        beat + 4 beats in the window)
+;        and the line is not allocated -- a second load fills again.  (A line
+;        has 64 bytes here and long words 4, 8 and C go on one by one after
+;        the error: 3 beats; the load alone: 1; 4 beats of the second fill)
 ;   4    the same on the instruction side: the fetched long word arrived,
 ;        a later beat of its line failed: it executes, no exception (4.5)
-;   5-7  a locked access (TAS) is noncachable (7.4.1): with a dirty line
-;        cached, the line is pushed first, the locked read goes to the bus
-;        and sees the pushed data, the locked write reaches memory; nothing
-;        dirty remains (four pushed beats, one read, one write)
+;   5-7  a locked access (TAS) to a dirty line sees its data and changes it.
+;        AP68080: it uses the cache as any other (the 68040 pushes the line
+;        and goes to the bus, 7.4.1), so there is no beat; the noncachable
+;        read behind it pushes the line, and nothing dirty remains
 ;   8-9  CPUSHP with 8K pages (TC.P) pushes a dirty line anywhere in the
 ;        8K page, and none outside it
-;   10-11 RTE's stack reads do not allocate (4.5, 7.5): a cold format $0
-;        frame in copyback memory, RTE, then an ordinary load of the
-;        frame's line: the load finds no line and fills it (4 beats after
-;        RTE's own reads)
+;   10-11 a cold format $0 frame in copyback memory, RTE, then an ordinary
+;        load of the frame's line.  AP68080: RTE's reads fill the line as
+;        any other (the 68040's do not allocate, 4.5, 7.5): the load hits
 ;   12-14 a misaligned long within one line whose fill gets TEA on its
 ;        second long word (the first arrived): the operand needs it, so an
 ;        access error at once (7.6.1), format $7: a supervisor data read of
@@ -131,7 +131,7 @@ spent:	clr.l	(cnt_ae).l
 	move.l	(cnt_ae).l,d2
 	chkl	d2,0,1		; no exception
 	move.l	(WRD).l,d2
-	chkl	d2,5,2		; 1 good beat, then a whole line again
+	chkl	d2,8,2		; 3 good beats of the first 16 bytes, the long word alone, then a whole line again
 	cmp.l	d0,d1
 	beq.s	ok3
 	failt	3
@@ -165,8 +165,7 @@ ifill_back:
 	watch	$9000,$9010
 	move.l	#$0000A020,d0
 	movec	d0,dtt0
-	tas	($9000).l	; locked: the line pushed, the read and the
-				; write on the bus
+	tas	($9000).l
 	moveq	#0,d0
 	movec	d0,cacr
 	movec	d0,dtt0		; supervisor data noncachable again (DTT1)
@@ -174,8 +173,8 @@ ifill_back:
 	move.l	(WWR).l,d2
 	move.l	($9000).l,d0
 	chkl	d0,$B3333333,5	; memory: the pushed data, then the locked write
-	chkl	d1,1,6		; the locked read on the bus
-	chkl	d2,5,7		; four pushed beats and the locked write
+	chkl	d1,0,6
+	chkl	d2,0,7
 	move.l	#$80000000,d0
 	movec	d0,cacr
 	cpusha	dc		; nothing dirty must remain
@@ -210,11 +209,8 @@ rte_back:
 	move.l	(WRD).l,d3
 	movec	d0,cacr
 	sub.l	d2,d3
-	chkl	d3,4,10		; the load filled the line: RTE left none
-	cmp.l	#3,d2		; RTE: its operand reads, not a line
-	bhs.s	.r11
-	failt	11
-.r11:
+	chkl	d3,0,10
+	chkl	d2,4,11
 
 ;------------------------------------------------ 12-14 a misaligned operand's fill error
 	cinva	bc

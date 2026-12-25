@@ -78,7 +78,7 @@ Between units and data cache: `dc_do` (a pulse) starts `dc_op` (`dcop_t`: `all`,
 - **Line fill** (bus unit). `fill_req` holds until `fill_last`; `fill_addr` is the 16-byte block that missed. Long
   words come with `fill_v`, gaps allowed, that block first, then on round the 64-byte line: 16 of them with
   `fill_keep` = 1 on the last, or, if the address may not be cached (region, ITT, CACR.IE), only the first 4 with
-  `fill_keep` = 0: they are used once.
+  `fill_keep` = 0: fetch keeps them for itself until the next redirect that no branch asks for (MEMORY.md section 2).
 - **Devices.** `miss_addr` is the address of the block that missed. One clock later `miss_dev` says that it lies outside of
   all memory. Fetch then waits with `fill_req` until D1 has nothing to give out and `empty` (a register: no instruction in issue or
   in the back end's window) has been high for 8 clocks, the time an instruction takes through decode. A redirect cancels the wait.
@@ -108,6 +108,7 @@ connects it in the tap:
 |---|---|---|
 | `sr` | the SR after this uop; only the instruction's last commit counts | all 16 bits (T017) |
 | `exc`, `vec` | an exception was processed in this instruction: its commits are the instruction's own, then those of the exception routine, all with the instruction's `pc` and one `last`. If the handler's address is odd the address error's routine follows, with `vec` 3, still without `last` before it. An interrupt: one instruction of its own, `pc` = the stacked PC, `vec` 25 to 31. A trace: the same with `vec` 9. A double bus fault: `vec` 2, then the core halts. The routine that leaves STOP (`UA_EXC_RESUME`) does not appear | as described (T017) |
+| access errors | Not on the port. The tap gives the model the operand's address of a load (`lock_bus` with `err`), and of a store or a fetch the frame (`lock_frame`): the model takes it at the commit where the core did, and compares what was stacked. WB1D is taken over, not checked: `t_berr` does that | T023 |
 | `last` | this commit ends its instruction | `u.last` of the uop (T012) |
 | FP registers | not in the port: an operation may write its register after its instruction has committed. The tap hands over every write of the FPU's register file in order (`lock_fp`), and the harness compares that stream with the model's writes; one may be at most 16 instructions late | T018, one pipe |
 | `fused` | two instructions in one commit | the harness does not know it yet: with `FUSE=1` it must step the model twice and compare once |

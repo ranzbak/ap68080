@@ -64,8 +64,12 @@ public:
 	void set_ipl(int level);
 	// Lock-step: the next step processes an interrupt of this level.  false: it may not be taken here.
 	bool inject_irq(int level);
-	// In the next step the first read (or write) that touches this byte ends in a bus error.
-	void inject_berr(u32 addr, bool write = false) { berrs.push_back({addr, write}); }
+	// In the next step the first read that touches this byte ends in a bus error.
+	void inject_berr(u32 addr) { berrs.push_back(addr); }
+	// Lock-step, before every step: the access error of a store that has left its instruction, or of a fetch, that this
+	// step processes with this frame, or none.  The core says when: the errors of the model's own stores are dropped.
+	struct AccErr { u32 fa = 0; u16 ssw = 0, wb1s = 0; u32 pd[4] = {}; };
+	void set_access_error(const AccErr *e) { acc_errs.clear(); if (e) acc_errs.push_back(*e); }
 	// Another master wrote here: the instruction cache drops the line.
 	void snoop(u32 addr);
 
@@ -108,26 +112,27 @@ private:
 	Step   st;
 	u32    sp[3] = {};      // USP, ISP, MSP while not active
 	u32    ipc = 0;         // the instruction being executed
+	u32    r0[16] = {};     // registers and SR to go back to if it has an access error
+	u16    sr0 = 0;
 	u16    op = 0;
 	bool   flow = false;    // it is a change of flow for T0
 	bool   trace_pend = false;
 	u32    trace_addr = 0;
 	int    new_vec = -1;    // the last step ended in this exception's handler (0: reset)
-	bool   cm_v = false, cm_now = false;    // RTE left a MOVEM to continue (the next instruction, this one): its
-	u32    cm_ea = 0;                       // effective address
 	int    ipl = 0, irq_force = 0;
 	bool   nmi = false;
 	int    mask_before = 7; // the interrupt mask at the boundary before
 	bool   pcr_open = false, pcr_ess = true;
 	int    ba = 0, bb = 0, eb = 0;          // BANK: its AA and BB, and the one for a Dn in the next effective address
 	bool   no_ind = false;                  // the $0E00 forms: no memory indirect mode
-	struct Berr { u32 a; bool wr; };
-	std::vector<Berr> berrs;
-	bool   berr_hit(u32 a, int n, bool wr);
+	std::vector<u32> berrs;
+	bool   berr_hit(u32 a, int n);
+	std::vector<AccErr> acc_errs;           // failed stores and pushes, taken at the next boundary, the newest first
 
 	// exceptions, thrown
 	struct Trap  { int vec, fmt; u32 pc, addr; };
-	struct Fault { u32 fa; u16 ssw; bool push; u8 line[16]; bool cm; u32 ea; };
+	// done, v: registers that a MOVEM had loaded before the fault; wb1s: a store that waits for the handler (AccErr)
+	struct Fault { u32 fa; u16 ssw; bool push; u8 line[16]; u16 done; u32 v[16]; u16 wb1s; };
 	struct Halt  {};
 	[[noreturn]] void illegal() { throw Trap{4, 0, ipc, 0}; }
 	[[noreturn]] void fline()   { throw Trap{11, 0, ipc, 0}; }
@@ -144,13 +149,13 @@ private:
 	struct Acc { u32 a; int n; int fc; bool rd, lock, noalloc; int tt; };       // one operand access
 	[[noreturn]] void fault(const Acc &, bool atc);
 	bool  brd(u32 a, int n, int fc, u32 &d);
-	bool  bwr(u32 a, int n, int fc, u32 d);
 	int   mode_of(const Acc &, bool code);
 	void  push(Line &, int fc);
 	void  rd_part(const Acc &, int mode, u32 a, int n, u8 *out);
-	void  wr_part(const Acc &, int mode, u32 a, int n, const u8 *in);
+	bool  wr_part(const Acc &, int mode, u32 a, int n, const u8 *in);
 	u32   load(const Acc &);
 	void  store(const Acc &, u32 d);
+	void  store_error(u32 a, int n, u16 ssw, u32 d);
 	int   dfcode() const { return sr & S ? 5 : 1; }
 	u32   rd(u32 a, int n) { return load({a, n, dfcode(), true, false, false, 0}); }
 	void  wr(u32 a, int n, u32 d) { store({a, n, dfcode(), false, false, false, 0}, d); }
@@ -192,7 +197,7 @@ private:
 	void  bank_prefix(), mac(), ammx(), perm();
 	bool  move080();                                 // the $0E00 group; false: it is a MOVES
 	Ea    nea(int size, int bank, bool dest, bool mem_only);
-	void  store_q(u32 a, u64 v, int mask = 0xFF);    // mask: bit 7 is the first byte
+	void  store_q(u32 a, u64 v, int mask = -1);      // mask: bit 7 is the first byte; -1: none
 
 	// FPU (ref_fpu.cpp)
 	struct FpOp;
