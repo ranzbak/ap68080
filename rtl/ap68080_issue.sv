@@ -304,7 +304,7 @@ module ap68080_issue
 		ap68080_pkg::brk_t  kind;
 		logic         [1:0] way;
 		logic               pgm;                  // MFC_EAP: the operand is in program space
-		logic               off;                  // FMOVEM: this control register is not in the list
+		logic               off;                  // FMOVE(M): this control register is not in the list
 		logic               words;                // the unit gets the instruction's two words, not a target
 		logic               t0, ser;
 		unit_t              un;                   // the uop's unit, before MOVEM and pointers
@@ -378,7 +378,8 @@ module ap68080_issue
 		mn.br_v = h.br_v; mn.pred = h.pred; mn.known = h.known; mn.wrong = h.wrong; mn.kind = h.kind; mn.way = h.way;
 		mn.pgm = h.ea0.m == EM_PC16 || h.ea0.m == EM_PCX || h.ea0.m == EM_IMM;
 		crl = (h.ext1[12:10] == 3'd0) ? 3'b001 : h.ext1[12:10];
-		mn.off = uw.dyn == 3'd4 && !crl[2 - uw.dynk[1:0]];
+		mn.off = (uw.dyn == 3'd4 && !crl[2 - uw.dynk[1:0]]) ||
+		         (mn.op == OP_FPU && (mn.cnd == FC_CRR || mn.cnd == FC_CRW) && !crl[2 - uw.cval[1:0]]);
 		mn.t0  = h.t0;
 		mn.ser = uw.ser || mn.op == OP_SRLOG;
 		mn.words = (mn.op == OP_FPU && uw.br == BR_NONE) || mn.op == OP_AM || (mn.op == OP_MUL && mn.cnd[2]);
@@ -391,7 +392,16 @@ module ap68080_issue
 			OP_ROXL, OP_ROXR: begin mn.un = U_SH; mn.n = N_ROX; end
 			OP_MUL: begin mn.un = U_MD; mn.n = N_MUL; mn.miss = mn.cnd[2]; end
 			OP_DIV: begin mn.un = U_MD; mn.n = N_WAIT; end
-			OP_FPU: begin mn.un = U_FP; mn.n = N_WAIT; end
+			OP_FPU: begin
+				mn.un = U_FP;
+				case (mn.cnd)                  // these have nothing to wait for: the CHK or DISP in front of them has
+					FC_GET, FC_LIST, FC_MVR: mn.n = 3'd3;
+					FC_CRR:  mn.n = 3'd4;
+					FC_EAL, FC_CRW, FC_MVW: mn.n = 3'd0;
+					FC_END:  mn.n = h.opw[8:6] == 3'd0 && h.ext1[15] ? 3'd3 : N_WAIT;     // FMOVEM, control registers: no exception
+					default: mn.n = N_WAIT;
+				endcase
+			end
 			OP_AM:  begin mn.un = U_AM; mn.n = N_AM; end
 			OP_SPR, OP_RTEF: begin mn.un = U_CT; mn.n = 3'd2; end
 			OP_SRLOG, OP_RTE, OP_MDRES: begin mn.un = U_CT; mn.n = N_WAIT; end      // (MDRES may leave its register alone)
@@ -406,6 +416,7 @@ module ap68080_issue
 			OP_CHKSR, OP_IACKV: mn.miss = 1'b1;
 			default: ;
 		endcase
+		if (mn.off) begin mn.un = U_NONE; mn.n = 3'd0; end
 		mn.jc = h.opw[15:8] != 8'h4E || !h.opw[7] ? ap68080_pkg::JC_PC : !h.opw[6] ? ap68080_pkg::JC_JSR :
 		        h.ea0.m == EM_AX || h.ea0.m == EM_PCX ? ap68080_pkg::JC_JMPX : ap68080_pkg::JC_JMP;
 	end
@@ -624,8 +635,8 @@ module ap68080_issue
 		u = '0;
 		u.u = nu;
 		// MOVEM's uops and pointers have no unit; a store holds RR until the unit is done: RR must not compare a load with a
-		// store that is still in EX
-		if (!m.mv && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE) ? N_WAIT : m.n; end
+		// store that is still in EX (behind the FPU's stores of a fixed length comes its END, 4 clocks or more)
+		if (!m.mv && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE && m.un != U_FP) ? N_WAIT : m.n; end
 		if (!m.mv && !m.ptr) begin
 			// the second and third uop of a 64-bit multiply: the multiplier's pipeline again
 			if (m.op == OP_MDRES && !m.opw[6]) begin u.un = U_MD; u.n = N_MUL; end

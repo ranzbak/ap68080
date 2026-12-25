@@ -40,11 +40,28 @@ Keep step 1. Registers in front of the FPU cost a clock of latency, not the over
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+Step 1, own commit. Uops of the FPU's microcode that have nothing to wait for get a fixed `n`: GET, LIST, MVR and the END of FMOVEM and FMOVE(M) of control registers 3, CRR 4,
+EAL, CRW and MVW 0; a control register that is not in the list gets no unit. The CHK of these instructions waits for the pipeline instead of their uops. Test: `t_overlap` loops 11 to 13.
+
+Step 2, the overlap, in this order, each part with its tests:
+
+1. *Arithmetic* (FPm or S, D, X, integer operand to FPn). The fused CHK gets `n` = 0 when RR can tell that no trap can come: no exception enabled or pending, no released operation. It commits
+   and goes into a FIFO in `ap68040_fpif.sv` in front of the FPU's request registers. RR holds a reader or writer of FPn until the FPU's forwarding reaches it (5 clocks), and every FPU uop
+   behind an operation of the state machine (FDIV, FSQRT, FSGLMUL, integer operands) until it is done; so the FIFO never holds more than what was between RR and EX.
+2. *What only EX can know*: an operand that is denormal or unnormal traps. If the memory operand is one, or a source register is one or not decided yet, the group is killed and issued again,
+   and then it blocks as before (`frej`).
+3. *Everything else* blocks in EX as after T018, and waits there until the FIFO and the FPU are empty.
+4. FBcc without a wait in EX, the stores of S, D and X, FMOVEM: as far as the model says that they are needed for its 1.9.
+
+Without the stores' overlap the model gives 1.93 to 2.0, without that of FBcc 1.89 to 1.95 (scratch model with a wait per FP register; it goes into `skeleton.py`).
 
 ## Progress
 
 (dated lines, only added to)
+
+2026-12-25: step 1. Clocks with their DBRA: FMOVE.L FPSR,Dn 44 to 20, FMOVE.L Dn,FPCR 41 to 18, FMOVEM of two registers out and in 102 to 55. The fpu set, `t_overlap` and `t_movem_irq` pass in lock step,
+`t_fpu` with `X080=0` `FINT_HW=0` too. Planted: CRR with `n` = 3 stops on the check in `ap68080_units.sv` (`t_fpiar_cc`); no wait in the CHK of FMOVEM is not found: behind a CHK of 9 clocks the
+pipeline is always empty. It counts from step 2 on.
 
 ## Result
 

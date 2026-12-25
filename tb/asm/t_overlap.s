@@ -128,6 +128,20 @@ loops:	begin	10			; DBRA alone
 	add.l	d1,d2
 	add.l	d1,d3
 	finish	8,13
+	; the FPU's instructions that only move data; the stack pointer is a0
+	lea	(BUF+$100).l,a0
+	begin	11			; FPSR to Dn
+	fmove.l	fpsr,d2
+	finish	11,20
+	begin	12			; Dn to FPCR
+	fmove.l	d1,fpcr
+	finish	12,18
+	begin	13			; two registers out and in
+	fmovem.x	fp0/fp1,-(a0)
+	fmovem.x	(a0)+,fp0/fp1
+	finish	13,55
+	fmove.l	#0,fpcr
+	lea	(BUF).l,a0
 	; a result as an address: 4 clocks more
 	moveq	#0,d0
 	begin	9

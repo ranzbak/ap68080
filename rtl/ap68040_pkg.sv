@@ -220,6 +220,11 @@ localparam logic [3:0]
 	AM_MRH = 4'd10, AM_MRL = 4'd11, AM_VPM = 4'd12, AM_TR1 = 4'd13, AM_TR2 = 4'd14,
 	AM_SEC = 4'd15;
 
+// OP_FPU, sub-operation in cond (ap68040_fpif.sv)
+localparam logic [3:0]
+	FC_CHK = 4'd0, FC_DISP = 4'd1, FC_GET = 4'd2, FC_END = 4'd3, FC_CRR = 4'd4, FC_CRW = 4'd5, FC_LIST = 4'd6, FC_MVR = 4'd7,
+	FC_MVW = 4'd8, FC_COND = 4'd9, FC_DBCC = 4'd10, FC_SV0 = 4'd11, FC_SVW = 4'd12, FC_RS0 = 4'd13, FC_RSW = 4'd14, FC_EAL = 4'd15;
+
 // D1's return stack pointer as an instruction found it, and what the
 // instruction did to it: a WB redirect puts it back (after the
 // instruction, or before it for a refetch), so wrong-path calls and

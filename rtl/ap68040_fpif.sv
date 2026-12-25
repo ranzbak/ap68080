@@ -95,11 +95,6 @@ module ap68040_fpif
 	output logic  [1:0] fr_kind         // that frame: 0 NULL, 1 IDLE, 2 UNIMP, 3 BUSY
 );
 
-localparam logic [3:0] FC_CHK = 4'd0, FC_DISP = 4'd1, FC_GET = 4'd2, FC_END = 4'd3,
-                       FC_CRR = 4'd4, FC_CRW = 4'd5, FC_LIST = 4'd6, FC_MVR = 4'd7,
-                       FC_MVW = 4'd8, FC_COND = 4'd9, FC_DBCC = 4'd10, FC_SV0 = 4'd11,
-                       FC_SVW = 4'd12, FC_RS0 = 4'd13, FC_RSW = 4'd14, FC_EAL = 4'd15;
-
 localparam logic [7:0] VEC_ILL = 8'd4, VEC_TRAPCC = 8'd7, VEC_FLINE = 8'd11,
                        VEC_FMTERR = 8'd14, VEC_BSUN = 8'd48, VEC_OPERR = 8'd52,
                        VEC_SNAN = 8'd54, VEC_UNSUP = 8'd55;
@@ -284,9 +279,9 @@ logic [31:0] sx_addr;
 logic        sx_kill;          // the stores are suppressed
 logic  [7:0] list;             // FMOVEM: the register list
 logic        mv_lsb, mv_rev, mv_st, mv_m1;
+logic        mv_on;            // it is an FMOVEM: the raw read port has the next register (cur_reg)
 logic        mv_l;             // only the list's registers are visited (mv_slots: those left)
 logic  [2:0] slot;
-logic        mvr_wait;         // MVR: the raw read port's set-up cycle
 logic        crr_wait;         // CRR: the control register read's cycle
 logic [95:0] get_q;            // the long words GET returns
 
@@ -320,7 +315,7 @@ wire  [2:0] crl      = (ext[12:10] == 3'd0) ? 3'b001 : ext[12:10];
 // (a function of the two words: CHK's come with the uop, known in DC2, so the
 // decode is registered as the uop enters EX -- off the hold and exception
 // paths; the live decode checks it in simulation)
-function automatic logic [5:0] chk_dec(input logic [15:0] ow, input logic [15:0] ew);
+function automatic logic [6:0] chk_dec(input logic [15:0] ow, input logic [15:0] ew);
 	logic [1:0] oc;
 	logic [2:0] em, er, ol, fm, cl;
 	logic       dn, an, pi, pd, im, pc, dalt, x, ill, un, ia;
@@ -376,14 +371,15 @@ function automatic logic [5:0] chk_dec(input logic [15:0] ow, input logic [15:0]
 		end
 	endcase
 	// with FSAVE/FRESTORE (CHK's pending rule) and the conditionals
-	chk_dec = {x, ill, un, ia,
+	chk_dec = {(ow[15:6] == 10'b1111_0010_00) && ew[15], x, ill, un, ia,
 	           (ow[15:7] == 9'b1111_0011_0),
 	           (ow[15:6] == 10'b1111_0010_01)};
 endfunction
-logic [5:0] cq;                 // chk_dec of the uop in EX (CHK's words)
+logic [6:0] cq;                 // chk_dec of the uop in EX (CHK's words)
 always_ff @(posedge clk)
 	if (!nreset) cq <= '0;
 	else if (dw_ld) cq <= chk_dec(dw_b, dw_a);
+wire chk_st  = cq[6];           // FMOVEM, control registers: none of their uops waits for the pipeline, this one does
 wire chk_x   = cq[5];
 wire chk_ill = cq[4];
 wire chk_un  = cq[3];
@@ -536,7 +532,7 @@ always_comb begin
 		// FPU state (registers, FPSR, condition codes, control registers,
 		// frames) is current only once the pipelined operations complete:
 		// only a new operation (CHK, EAL, DISP) goes ahead of them
-		else if (f_pbusy && !(sub == FC_CHK || sub == FC_EAL || sub == FC_DISP || sub == FC_GET))
+		else if (f_pbusy && !((sub == FC_CHK && !chk_st) || sub == FC_EAL || sub == FC_DISP || sub == FC_GET))
 			hold = 1'b1;
 		else case (sub)
 			FC_CHK: begin
@@ -616,7 +612,6 @@ always_comb begin
 			FC_LIST: res_g = (ea_pd) ? -{25'd0, l_bytes} : {25'd0, l_bytes};
 			FC_MVR: begin
 				res_g = mv_rev ? f_fmrd[31:0] : f_fmrd[95:64];
-				if (!mvr_wait) hold = 1'b1;
 			end
 			FC_COND, FC_DBCC: begin
 				logic [5:0] pred;
@@ -714,7 +709,7 @@ wire act = ex_v && (safe || nosafe);
 logic [2:0] n_srcr, n_dstr, n_class, n_fmt;
 logic [6:0] n_opm;
 always_comb begin
-	n_srcr  = f_srcr;
+	n_srcr  = mv_on ? cur_reg : f_srcr;
 	n_dstr  = f_dstr;
 	n_class = f_class;
 	n_opm   = f_opm;
@@ -737,8 +732,6 @@ always_comb begin
 			n_opm   = opm;
 			n_fmt   = fmt;
 		end
-		FC_MVR: if (!mvr_wait) n_srcr = cur_reg;
-		FC_GET: if (mv_l)      n_srcr = cur_reg;    // (the next register, ahead of its MVR)
 		default: ;
 	endcase
 end
@@ -778,7 +771,7 @@ always_ff @(posedge clk) begin
 		go <= 1'b0; done_q <= 1'b0; fx_q <= 1'b0; eaa <= '0; eav <= 1'b0;
 		sx_v <= 1'b0; sx_vec <= '0; sx_fmt <= '0; sx_addr <= '0; sx_kill <= 1'b0;
 		list <= '0; mv_slots <= '0; mv_lsb <= 1'b0; mv_rev <= 1'b0; mv_st <= 1'b0; mv_m1 <= 1'b0; mv_l <= 1'b0;
-		slot <= '0; mvr_wait <= 1'b0; crr_wait <= 1'b0; get_q <= '0;
+		slot <= '0; mv_on <= 1'b0; crr_wait <= 1'b0; get_q <= '0;
 		fr_kind <= '0;
 		f_req <= 1'b0; f_crwe <= 1'b0; f_iawe <= 1'b0; f_bsun <= 1'b0; f_fmwe <= 1'b0; f_rst <= 1'b0;
 		f_fsave_ack <= 1'b0; f_rest_idle <= 1'b0; f_rest_unimp <= 1'b0; f_pendcap <= 1'b0;
@@ -831,6 +824,7 @@ always_ff @(posedge clk) begin
 				fsr_q   <= is_fsave || is_frest;
 				lst_q   <= lst_of(opw, ext);
 				ext_q   <= ext;
+				mv_on   <= 1'b0;
 				// (an operand of one long word or less is this uop's own
 				// access; a longer one's first load has latched the address)
 				eav     <= (ocl == 3'b010) && !ea_dn && !ea_imm;
@@ -866,7 +860,7 @@ always_ff @(posedge clk) begin
 				done_q <= 1'b0;
 				// FMOVEM with a static list (eal: its routine)
 				mv_l     <= eal && (ocl[2:1] == 2'b11);
-				mvr_wait <= 1'b0;
+				mv_on    <= is_gen && (ocl[2:1] == 2'b11);
 				mv_begin(ext[7:0]);
 				if (chk_pend) pend <= 1'b0;
 				// the encodings that fault after recording FPIAR.  The
@@ -939,18 +933,11 @@ always_ff @(posedge clk) begin
 				mv_begin(l_now);
 				slot <= 3'd0;
 			end
-			FC_MVR: begin
-				if (!mvr_wait) begin
-					// the raw image comes through the source-register port
-					mvr_wait <= 1'b1;
-				end
-				else if (adv) begin
-					get_q    <= mv_rev ? {f_fmrd[31:0], f_fmrd[63:32], f_fmrd[95:64]} : f_fmrd;
-					mvr_wait <= 1'b0;
-					mv_next();
-				end
+			FC_MVR: if (adv) begin
+				// the raw image comes through the source-register port
+				get_q <= mv_rev ? {f_fmrd[31:0], f_fmrd[63:32], f_fmrd[95:64]} : f_fmrd;
+				mv_next();
 			end
-			FC_GET: if (mv_l) mvr_wait <= 1'b1;
 			FC_MVW: if (adv) begin
 				if (cur_on) begin
 					f_fmsel <= cur_reg;
@@ -1047,7 +1034,7 @@ always_ff @(posedge clk) begin
 		// a request is done with when its uop leaves (a fused CHK may follow)
 		if (act && adv && sub == FC_DISP) go <= 1'b0;
 		if (kill) begin
-			go <= 1'b0; mvr_wait <= 1'b0; crr_wait <= 1'b0;
+			go <= 1'b0; crr_wait <= 1'b0;
 			// (a store that faults ends here: its own exception goes with it,
 			// and the access error's frame must not be held back)
 			sx_v <= 1'b0; sx_kill <= 1'b0;
