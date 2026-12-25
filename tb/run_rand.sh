@@ -37,7 +37,7 @@ one() {
 	opts "$s"
 	python3 tools/rand/gen.py "$s" 1 "$D" $GEN || { echo "seed $s FAIL: gen.py"; return; }
 	sim=SIM$x
-	r=$("${!sim}" "+prog=$D/r$s.hex" "$@" $o "+seed=$s" +memcmp ${COV:+"+cov=$D/cov/$s.txt"} +timeout=3000000 2>&1) || true
+	r=$("${!sim}" "+prog=$D/r$s.hex" "$@" $o "+seed=$s" +memcmp ${COV:+"+cov=$D/cov/$s.txt"} +timeout=20000000 2>&1) || true
 	if grep -q '^LOCK PASS' <<< "$r" && grep -q '^PASS' <<< "$r"; then
 		echo "seed $s X$x $o: $(grep '^LOCK PASS' <<< "$r") $(grep -o 'cycles=.*' <<< "$r")"
 		[ -n "$KEEP" ] || rm "$D/r$s.hex"

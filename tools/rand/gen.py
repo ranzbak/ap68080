@@ -422,7 +422,7 @@ def g_branch():
     l = L()
     body = some(1, 4) if chance(.85) else some(14, 30)
     pre = [row(pick(LONG))] if chance(.3) else []
-    if chance(.12):                                              # on an FP condition
+    if chance(.15):                                              # on an FP condition
         return pre + [fpu(), I(0xF280 | rnd(32), rel(l)) if chance(.7) else I(0xF2C0 | rnd(32), *rel32(l))] + body + [l]
     if chance(.2): body = [I(*[rnd(0x10000) for _ in range(rnd(1, 12))])]; return pre + [bcc(0, body, l)] + body + [l]      # BRA over anything
     return pre + [bcc(pick(CC), body, l)] + body + [l]
@@ -611,7 +611,8 @@ def g_fsave():
 
 
 def g_trap():
-    k = rnd(9)
+    k = rnd(10)
+    if k == 9: return [I(0xF23C, 0x9800, 0, 0x8000 | rnd(16) << 4, 0x0100, 0)] + [row(pick([r for r in ROWS if r.e.rt in ('FSCC', 'FTRAPCC')])) for _ in range(2)]     # BSUN enabled, FPSR: NaN
     if k == 8: return [I(0xF23C, 0x9000, 0, R.getrandbits(8) << 8), I(0xF23C, 0x5820 | rnd(8) << 7, pick([0, 0, 3])), fpu()]      # FDIV.B #0 or #3, some traps enabled
     if k < 3: return [junk()]
     if k == 3: return [I(0x4E40 | rnd(1, 16))]
@@ -667,7 +668,7 @@ def preamble():
     near = pick(AREAS) + rnd(-256, 256)
     for n in range(4): t += [I(0x41F9 | n << 9, *hl(near + disp() if chance(.6) else pick(AREAS) + (disp() if chance(.5) else 0)))]
     if chance(.4): t += [I(0xF239, 0xD0FF, *hl(FPX + 12 * rnd(20)))]             # FP0-FP7: ordinary numbers again, mostly
-    if chance(.4): t += [I(0xF23C, 0x9000, 0, rnd(16) << 4)]                     # FPCR: rounding
+    if chance(.4): t += [I(0xF23C, 0x9000, 0, rnd(16) << 4 | (R.getrandbits(8) << 8 if chance(.3) else 0))]       # FPCR: rounding, traps
     t += [I(0x7E00 | rnd(63))]
     k = R.random()
     sr = 0x2000 if k < .45 else 0 if k < .8 else 0x3000 if k < .9 else sr_word()
