@@ -3,7 +3,7 @@
 //
 //   fetch  F1-F4, D1     decode  D2     issue  D3 (microcode, micro-operations)     backend  RR to WB, units, bus unit
 //
-// Not here yet: bus errors (T023), two issue slots, 64-bit accesses (T030).  At an
+// Not here yet: two issue slots, 64-bit accesses (T030).  At an
 // instruction it cannot do yet the core stops with debug_halted.
 `default_nettype none
 module ap68080

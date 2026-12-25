@@ -57,6 +57,8 @@ module lock_tap;
 				fe = `WB_U.c_fe;
 				if (`WB_U.c_flt && !`WB_U.we_ldx && !`WB_U.wb_ssw[10]) bq.push_back('{n: tb_ap68080.dut.backend.cmtq.np, a: tb_ap68080.dut.backend.dcache.mw.ea, d: 0, rd: 1'b1, err: 1'b1});
 			end
+			// (neither read nor error: an address register that is put back)
+			if (`WB_U.t_we && `WB_U.t_reg < 5'd18) bq.push_back('{n: tb_ap68080.dut.backend.cmtq.np, a: 32'(`WB_U.t_reg), d: `WB_U.t_val, rd: 1'b0, err: 1'b0});
 			if (`WB_U.sx == 3'd3 && `WB_U.f_fmt == 4'd7 && (fe || `WB_U.f_st)) begin       // S_FRAME
 				if (`WB_U.n == 4'd6) begin fr.fa = `WB_U.f_adr; fr.ssw = 32'(`WB_U.x_ssw); fr.wb1s = `WB_U.f_st && !`WB_U.we_push ? 32'(8'h80 | `WB_U.x_ssw[6:0]) : 0; end
 				if (`WB_U.n >= 4'd7) fr.d[2'(4'd10 - `WB_U.n)] = `WB_U.we_data;

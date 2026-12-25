@@ -177,7 +177,7 @@ module ap68080_backend
 		.go, .part_next, .solo, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy(dw_free && !we_frz), .dr_v, .dr_fill, .dr,
 		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err), .dr_bad(fill_bad));
 	assign dw_go = dw_v && !we_frz;
-	ap68080_werr werr (.clk, .rst, .dw_take(dw_go && dw_free), .dw_su(dw.su), .dw_be(dw.be[1:2]), .dw_i, .w_end, .w_bad, .w_addr, .w_data, .v(we_v), .st(we_st), .over(we_over), .pop(we_pop),
+	ap68080_werr werr (.clk, .rst, .dw_take(dw_go && dw_free), .dw_su(dw.su), .dw_be({dw.be[2], dw.be[1]}), .dw_i, .w_end, .w_bad, .w_addr, .w_data, .v(we_v), .st(we_st), .over(we_over), .pop(we_pop),
 		.push(we_push), .fa(we_fa), .data(we_data), .ssw(we_ssw));
 	ap68080_exec #(.PIPES(PIPES)) exec (.clk, .rst, .kill, .ag_v, .ag_x, .d1, .ra(ra_ex), .rd(rd_ex),
 		.ld_q, .ld_ex, .ld_wb, .st_ex_slot(ex_slot), .st_wb_slot(wb_slot), .ex_ea,
@@ -197,7 +197,7 @@ module ap68080_backend
 		);
 	generate if (PIPES == 1) begin : g_units
 		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !ex_slow && !kill), .x(ux), .now, .rd(ex_rd),
-			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .fin(u_fin), .fin_wait(u_wfin),
+			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .we_v, .fin(u_fin), .fin_wait(u_wfin),
 			.u_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .cm_addr, .dc_do, .dc_op, .dc_rdy, .tt);
 	end

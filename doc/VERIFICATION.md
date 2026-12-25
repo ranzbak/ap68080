@@ -45,8 +45,11 @@ at `$00DFF000`. `t_region` (T020) uses the second and compares a log of the devi
 is noncachable.
 **Cache modes** (T020). The bench's memory is there again at `$01000000`, `$02000000` and `$03000000`, the whole megabyte. `t_ttmode` gives each copy its own mode and so sees
 what memory holds and what the cache does. It must not ask which line was evicted: the reference model has 16-byte lines. `+cb`: everything but the bench's
-page is copyback; `t_sbcnt` (looks at memory through an alias) and `audit_push_frame` (a bus error on a push, T023) fail with it. `tb_backend` draws the mode of every access
+page is copyback; `t_sbcnt` (looks at memory through an alias) fails with it. `tb_backend` draws the mode of every access
 at random, and DE, and ends every seed with a push of all lines and a compare of memory.
+**Bus errors** (T023). `$F2E0` = an address: every access to that long word ends in a bus error until the register is 0. `t_berr` has the frames; `t_berr_sweep` runs 30 small programs
+once for each long word of their data and code with an error there, in three cache modes, and compares registers, flags, FPU and memory with the run without an error; its table says which
+long words must give an error. The cputest corpus has no bus errors (its AE groups are address errors): `tb/sets/buserr_insn.txt` runs the instructions whose routines or restart T023 changed.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv` with one pipe: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
 every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 14 loops: a wait too many fails as well as one too few.

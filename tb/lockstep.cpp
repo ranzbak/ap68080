@@ -100,7 +100,8 @@ public:
 	// the model from now on (shortcut: two reads of one counting register in flight at once would need a queue).
 	void bus(u32 a, u32 d, bool rd, bool err) {
 		u32 p;
-		if (err) berrs.push_back({a, !rd});
+		if (!rd && !err) put(a, d);     // an address register that an access error puts back
+		else if (err) berrs.push_back({a, !rd});
 		else if (LockMem::map(a & ~3u, p) && p % 0x10000 >= 0xF100 && p % 0x10000 < 0xF400)
 			for (int i = 0; i < 4; i++) mem.m[p + i] = d >> (24 - 8 * i);
 	}

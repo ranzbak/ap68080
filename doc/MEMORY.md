@@ -95,6 +95,9 @@ prefetcher is an ideas file (I202), not in the plan.
 - Copyback lines are pushed on eviction, by CPUSH and CINVL's neighbours, and by a noncachable access.
 - A store, or the read of TAS, CAS and CAS2, that a DTT write protects changes nothing: no register, flag, line or bus access. Vector 2, format $7; the
   stacked PC is the instruction's own.
+- A store with a bus error (T023): the cache may have its data, memory has not. The handler completes the write (`ISA.md` section 4.1). While commit reads the failed stores, no
+  new one leaves the buffer (`we_frz`). A pushed line is clean then: its data is in the frame.
+- A fill with an error is not kept (`nofill`). The load that wanted a good long word of it reads it alone; a copyback store goes to the bus.
 
 ## 4. Coherency
 

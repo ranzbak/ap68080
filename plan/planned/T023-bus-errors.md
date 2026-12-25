@@ -85,6 +85,11 @@ Order: bench register and tests, dcache and biu, commit, microcode, fetch, MOVEM
 (dated lines, only added to)
 
 - 2026-12-25: plan written.
+- 2026-12-25: RTL, bench register `$F2E0`, model and lock step. RTE has to read the EA and the SSW of a format $7 frame (`audit_rte_fault_3008`): routine `RTE7`.
+- 2026-12-25: the old tests that waited for bus errors pass; those whose store was restarted by a plain RTE now complete WB1.
+- 2026-12-25: a load behind a store that failed read the old memory and committed before the exception (`audit_negx_1`, `audit_roxl_1` in lock step): it ends at the boundary now (`we_ld`).
+- 2026-12-25: `t_berr_sweep` found a fetch error that was taken while the instructions in front of it were still on their way (`none` in fetch, CAS.W at the end of a block);
+  `t_berr` 23 found that a STOP behind a failing store had already loaded the SR, so its interrupt could be lost in the handler: the STOP does nothing then and comes again.
 
 ## Result
 

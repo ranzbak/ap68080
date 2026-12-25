@@ -272,6 +272,7 @@ void Ref::push(Line &x, int) {
 
 // Part of a read inside one line
 void Ref::rd_part(const Acc &x, int mode, u32 a, int n, u8 *out) {
+	if (berr_hit(a, n, false)) fault(x, false);   // (also of a line that is here: the core's lines are not the same)
 	Line *h = dc.find(a);
 	bool locked = x.lock && mode < 2;
 	if (h && (mode >= 2 || locked)) { push(*h, x.fc); h->v = false; h = nullptr; }

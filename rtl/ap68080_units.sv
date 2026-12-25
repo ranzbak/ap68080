@@ -30,6 +30,7 @@ module ap68080_units
 	input  wire logic [31:0] pc,
 	input  wire logic [4:0]  ccr,
 	input  wire logic        st_busy,               // stores wait in the store buffer
+	input  wire logic        we_v,                  // ... one had a bus error: a STOP does nothing yet, it comes again
 	output logic             fin, fin_wait,
 	output logic [31:0]      u_res,
 	output logic [4:0]       u_fl, u_fm,            // flags, and which of them do not come from the ALU's MOVE
@@ -401,7 +402,7 @@ module ap68080_units
 			default: ;
 		endcase
 		if (u1 && ct_v && u.op == OP_RTEF) fmt1 <= ffmt == 4'd1;
-		if ((srs && c == 3'd4) || (stop && m_fin)) sr <= sr_n[15:8];
+		if ((srs && c == 3'd4) || (stop && m_fin && !we_v)) sr <= sr_n[15:8];
 		if (sr_we) sr <= sr_d;
 		if (rst) begin
 			sr <= 8'h27; cacr <= '0; vbr <= '0; ms <= M_IDLE; dc_do <= 1'b0;

@@ -126,7 +126,7 @@ module ap68080_commit
 	logic [4:0]  upd_reg;
 	logic [31:0] upd_val;
 	logic        att, mis;                       // this kill is for the state machine; the target is not the predicted one
-	logic        x_any, t_we;
+	logic        x_any, t_we, we_stp;
 	logic        cs;                             // this instruction has stored into code
 	logic [4:0]  t_reg;
 	logic [31:0] t_val;
@@ -164,7 +164,7 @@ module ap68080_commit
 		ccr_load <= kill || rst;
 		if (rst) ccr_arch <= '0;
 		else begin
-			if (v[0] && !drop1) ccr_arch <= ccr;       // also of a uop that redirects: MOVE to SR writes the flags
+			if (v[0] && !drop1 && !we_stp) ccr_arch <= ccr;       // also of a uop that redirects: MOVE to SR writes the flags
 			for (int f = 0; f < 5; f++) if (l_arch[f]) ccr_arch[f] <= l_f[f];
 		end
 	end
@@ -251,6 +251,7 @@ module ap68080_commit
 	wire logic   we_ldx = c_flt && we_v && !nestf;          // a store's error is older than this one, or its only reason
 	wire logic   dbl    = ((nest || nestf) && (rtn == R_RESET || vx)) || (c_fe && fresh);
 	wire logic   follow = c_trap || (c_bad && cp_exc[7:4] == 4'd2) || (c_ux.v && c_ux.k == X_EXC && c_ux.next);   // PC: the next instruction
+	assign we_stp   = c_ux.v && c_ux.k == X_STOP && we_v;          // the STOP has done nothing, it comes again after RTE
 	assign take_irq = sx == S_PICK && !x_e && !x_rst && !x_rte && !is_tr && !we_v && irq;
 	assign we_pop   = sx == S_FRAME && f_st && (we_push ? n >= 4'd7 : n == 4'd10);
 	assign we_frz   = we_v && (sx == S_PICK || sx == S_FRAME);
@@ -274,7 +275,7 @@ module ap68080_commit
 		if (kill && att) begin
 			sx     <= S_NEXT;
 			x_e    <= c_exc && !we_ldx;
-			x_we   <= we_ldx;
+			x_we   <= we_ldx || we_stp;
 			x_rst  <= c_ux.v && c_ux.k == X_RESET;
 			x_stop <= c_ux.v && c_ux.k == X_STOP;
 			x_rte  <= c_ux.v && c_ux.k == X_RTE;
@@ -331,7 +332,7 @@ module ap68080_commit
 						rtn   <= R_EXC; sr_we <= 1'b1; tb <= '0; vx <= 1'b1; f_st <= 1'b1;
 						x_rt  <= UA_EXC_FMT7;
 						f_vec <= 8'd2; f_fmt <= 4'd7; f_adr <= we_fa; x_ssw <= {1'b0, we_ssw};
-						if (x_stop) begin x_pc <= x_ipc; x_rpc <= x_ipc; end      // the STOP again.  shortcut: a privilege violation if it had left supervisor mode
+						if (x_stop) begin x_pc <= x_ipc; x_rpc <= x_ipc; end
 					end
 					else if (irq) begin
 						rtn   <= R_EXC; sr_we <= 1'b1; tb <= '0;
@@ -381,7 +382,7 @@ module ap68080_commit
 	always_comb begin
 		cmt = '0;
 		for (int p = 0; p < PIPES; p++) begin
-			cmt[p].valid = v[p] && rtn != R_RESUME; cmt[p].pc = cp_pcs[p]; cmt[p].opw = cp_opw[p]; cmt[p].fused = cp_fused[p];
+			cmt[p].valid = v[p] && rtn != R_RESUME && !we_stp; cmt[p].pc = cp_pcs[p]; cmt[p].opw = cp_opw[p]; cmt[p].fused = cp_fused[p];
 			// an exception's routine belongs to the instruction, and a throwaway frame's RTE goes on
 			cmt[p].last = cp_last[p] && !(kill && att && (c_exc ? !dbl : c_ux.v && c_ux.k == X_RTE));
 			cmt[p].exc = rtn == R_EXC; cmt[p].vec = dbl ? 8'd2 : rvec;

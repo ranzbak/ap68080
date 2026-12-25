@@ -108,6 +108,7 @@ connects it in the tap:
 |---|---|---|
 | `sr` | the SR after this uop; only the instruction's last commit counts | all 16 bits (T017) |
 | `exc`, `vec` | an exception was processed in this instruction: its commits are the instruction's own, then those of the exception routine, all with the instruction's `pc` and one `last`. If the handler's address is odd the address error's routine follows, with `vec` 3, still without `last` before it. An interrupt: one instruction of its own, `pc` = the stacked PC, `vec` 25 to 31. A trace: the same with `vec` 9. A double bus fault: `vec` 2, then the core halts. The routine that leaves STOP (`UA_EXC_RESUME`) does not appear | as described (T017) |
+| access errors | Not on the port. The tap gives the model the operand's address of a load (`lock_bus` with `err`), and of a store or a fetch the frame (`lock_frame`): the model takes it at the commit where the core did, and compares what was stacked. WB1D is taken over, not checked: `t_berr` does that | T023 |
 | `last` | this commit ends its instruction | `u.last` of the uop (T012) |
 | FP registers | not in the port: an operation may write its register after its instruction has committed. The tap hands over every write of the FPU's register file in order (`lock_fp`), and the harness compares that stream with the model's writes; one may be at most 16 instructions late | T018, one pipe |
 | `fused` | two instructions in one commit | the harness does not know it yet: with `FUSE=1` it must step the model twice and compare once |

@@ -14,7 +14,7 @@ module ap68080_werr
 	// bus unit: takes a store; has finished one
 	input  wire logic         dw_take,
 	input  wire logic         dw_su,
-	input  wire logic [1:2]   dw_be,          // lanes
+	input  wire logic [2:1]   dw_be,          // lanes
 	input  wire winfo_t       dw_i,
 	input  wire logic         w_end, w_bad,
 	input  wire logic [31:0]  w_addr, w_data,

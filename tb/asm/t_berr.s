@@ -14,6 +14,8 @@ BERRA	equ	$F2E0
 IPLREG	equ	$F110
 IPLDLY	equ	$F148
 A	equ	$C000
+ONEW	equ	$F17C		; the next write to ONE ends in a bus error
+ONE	equ	$8000
 CB	equ	$01000000	; the same memory, copyback
 FR	equ	$C400		; the frames, 64 bytes each
 
@@ -202,10 +204,12 @@ stt	macro
 	chkl	(FR+FA).l,A
 	chkl	(FR+PC_).l,h_berr	; ... for the newer was taken first
 	chkl	(FR+64+FA).l,A+2
-	next				; 21: the written long word is read back behind it
-	move.l	#A,(BERRA).l
-	move.l	#$DEADBEEF,(A).l
-	move.l	(A).l,d1
+	next				; 21: the written long word is read back behind it: never the old value
+	clr.l	(ONE).l
+	nop
+	move.w	#1,(ONEW).l
+	move.l	#$DEADBEEF,(ONE).l
+	move.l	(ONE).l,d1
 	chkl	d1,$DEADBEEF
 	bsr	one
 	next				; 22: ... and an exception behind it
@@ -256,10 +260,10 @@ stt	macro
 
 ; ------------------------------------------------- 26, 27: fetches
 	next
-	cinva	ic
 	move.l	#r26,(BERRA).l
-	bra.s	r26
-	cnop	0,16
+	cinva	ic
+	bra	r26
+	cnop	0,64
 r26:	addq.l	#1,d3
 	moveq	#1,d2
 	chkl	(FR+PC_).l,r26
@@ -268,31 +272,54 @@ r26:	addq.l	#1,d3
 	chkl	(FR+FA).l,r26
 	bsr	one
 	next				; 27: behind a taken branch: none
-	cinva	ic
 	move.l	#r27,(BERRA).l
-	bra.s	r27b
-	cnop	0,16
+	cinva	ic
+	bra	r27b
+	cnop	0,64
 r27:	illegal
 	illegal
 	cnop	0,64
 r27b:	nop
 	chkl	(nberr).l,0
 
-; ----------------- 28, 29: errors in another exception's processing
-	next				; a store: the frame's long word is written by the handler
+	next				; 28: ... while the instructions in front of it are still under way (IE off: they come just before it)
+	move.l	#$80000000,d0
+	movec	d0,cacr
+	move.l	#$11223344,d0
+	move.l	#$01020304,d1
+	move.l	#r28b,(BERRA).l
+	cinva	ic
+	lea	(r28).l,a0
+	jmp	(a0)
+	cnop	0,64
+	dcb.w	18,$4E71
+r28:	cas.l	d0,d1,(A).l		; 28 bytes
+	cas.b	d1,d0,(A).l
+	cas.w	d1,d0,(A+4).l
+	addq.l	#1,d2
+	moveq	#5,d3
+r28b:	chkw	d3,5
+	chkw	d1,$5566
+	chkl	(A).l,$01020304
+	chkl	(FR+PC_).l,r28b
+	bsr	one
+	move.l	#$80008000,d0
+	movec	d0,cacr
+
+; ----------------- 29, 30: errors in another exception's processing
+	next				; stores: the frame's first long word is written by the handler
 	move.l	sp,a2
 	lea	(A+8).l,sp
 	move.l	#A,(BERRA).l
 	trap	#1
-r28:	move.l	a2,sp
+r29:	move.l	a2,sp
 	chkl	(ntrap).l,1
-	chkw	(FR+SSW).l,$0005
-	bsr	one
+	chkl	(nberr).l,2		; SR, and the first half of the PC
 	next				; the vector: the PC is the first exception's
 	move.l	#33*4,(BERRA).l
 	trap	#1
-r29:	chkl	(ntrap).l,0
-	chkl	(FR+PC_).l,r29
+r30:	chkl	(ntrap).l,0
+	chkl	(FR+PC_).l,r30
 	chkw	(FR+SSW).l,$0105
 	chkl	(FR+FA).l,33*4
 	bsr	one
