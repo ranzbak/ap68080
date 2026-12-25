@@ -56,7 +56,7 @@ module ap68080_commit
 	input  wire logic                          ex_slow,     // the memory access cannot complete now
 	input  wire logic                          ex_flt,      // ... and never will: an access error; its address and SSW are there in WB
 	input  wire logic      [31:0]              wb_ea,
-	input  wire logic      [10:0]              wb_ssw,
+	input  wire logic      [11:0]              wb_ssw,
 	input  wire logic                          fe_v,        // the next instruction cannot be fetched, and nothing is left in front of it
 	input  wire logic      [31:1]              fe_pc, fe_fa,
 	input  wire logic                          st_busy,     // stores are on their way
@@ -239,7 +239,7 @@ module ap68080_commit
 	logic  [3:0] x_fmt, f_fmt;
 	logic  [9:0] x_add;
 	logic [31:0] x_pc, x_adr, f_adr;
-	logic [10:0] x_ssw;
+	logic [11:0] x_ssw;
 	logic [15:0] osr;
 	logic  [3:0] n;
 	logic [12:0] rcnt;
@@ -288,7 +288,7 @@ module ap68080_commit
 			x_dbl  <= dbl || (c_bad && cp_exc == EXC_MISS);
 			x_vec  <= c_flt || c_fe ? 8'd2 : c_bad ? cp_exc : c_odd ? 8'd3 : c_trap ? (c_chk ? 8'd6 : 8'd7) : c_ux.vec;
 			x_fv   <= c_flt || c_fe || (c_ux.v && c_ux.fv); x_fmt <= c_flt || c_fe ? 4'd7 : c_ux.fmt;
-			x_ssw  <= c_fe ? {8'b001_0_00_00, sr[13], 2'b10} : wb_ssw;
+			x_ssw  <= c_fe ? {9'b0_001_0_00_00, sr[13], 2'b10} : wb_ssw;
 			x_ipc  <= c_fe ? {fe_pc, 1'b0} : cp_pc;
 			x_un   <= c_flt && un_v;
 			x_adr  <= c_fe ? {fe_fa, 1'b0} : c_flt ? wb_ea : c_odd ? {target[31:1], 1'b0} : direct ? {cp_bs.target, 1'b0} : c_ux.v && c_ux.fv ? c_ux.addr : cp_pc;
@@ -336,7 +336,7 @@ module ap68080_commit
 					else if (we_v) begin
 						rtn   <= R_EXC; sr_we <= 1'b1; tb <= '0; vx <= 1'b1; f_st <= 1'b1;
 						x_rt  <= UA_EXC_FMT7;
-						f_vec <= 8'd2; f_fmt <= 4'd7; f_adr <= we_fa; x_ssw <= {1'b0, we_ssw};
+						f_vec <= 8'd2; f_fmt <= 4'd7; f_adr <= we_fa; x_ssw <= {2'b00, we_ssw};
 						if (x_stop) begin x_pc <= x_ipc; x_rpc <= x_ipc; end
 					end
 					else if (irq) begin
@@ -360,7 +360,7 @@ module ap68080_commit
 					4'd2:    t_val <= {16'd0, osr};
 					4'd3:    t_val <= f_adr;
 					4'd4:    t_val <= {16'd0, f_fmt, 2'b00, f_vec, 2'b00};
-					4'd5:    t_val <= {21'd0, x_ssw};
+					4'd5:    t_val <= {20'd0, x_ssw};
 					4'd6:    t_val <= f_st && !we_push ? {24'd0, 1'b1, x_ssw[6:0]} : 32'd0;
 					default: t_val <= we_data;                  // (no store's: the user's manual leaves PD0 to PD3 undefined)
 				endcase

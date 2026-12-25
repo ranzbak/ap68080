@@ -2,6 +2,7 @@
 # The directed programs of tb/asm/ on the core, each in every mode of the memory port; last line ALL PASSED or FAILURES.
 # Usage: tb/run_tests.sh [program or pattern ...] [+plusarg ...]
 # No program: all but those of dropped.txt.  A pattern (t_ammx*) skips them too; an exact name runs always.
+# A program of sets/int_wait.txt is red until the task named there: its runs say WAITS and do not count, unless they pass.
 # A plusarg goes to every run.  JOBS=<n> simulations in parallel (2).  DEFS: see build_sim.sh.  SIM=<simulator>: no build.
 set -e
 cd "$(dirname "$0")"
@@ -32,6 +33,7 @@ out=$(for p in "${progs[@]}"; do for m in "${MODES[@]}"; do
 		p=${1%%|*}; m=${1#*|}
 		r=$($SIM +prog=build/$p.hex +timeout=20000000 $m 2>&1 | grep -aE "^(PASS|FAIL)" | tail -1)
 		printf "%-28s %-34s %s\n" "$p" "$m" "${r:-FAIL (no result)}"' _ {})
+out=$(awk 'NR == FNR {if ($1 !~ /^#/) w[$1] = $2; next} $1 in w {if (!sub(/ FAIL /, " WAITS (" w[$1] ") &")) sub(/ PASS /, " FAIL: take it off sets/int_wait.txt:&")} 1' sets/int_wait.txt - <<< "$out")
 sort <<< "$out"
-if grep -qv " PASS " <<< "$out"; then echo "FAILURES"; exit 1; fi
+if grep -qv " PASS \| WAITS " <<< "$out"; then echo "FAILURES"; exit 1; fi
 echo "ALL PASSED"

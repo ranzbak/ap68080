@@ -40,7 +40,11 @@ NRES	equ	16+2+12+32	; long words of RES
 	org	$400
 start:	move.l	#$0000A040,d0		; supervisor data: noncachable
 	movec	d0,dtt1
-	moveq	#0,d7			; mode
+	move.l	($F2E8).l,d0
+	btst	#3,d0
+	bne.s	.x080
+	clr.l	(t_x080).l		; a 68040: the table ends before the 68080's programs
+.x080:	moveq	#0,d7			; mode
 mode:	move.w	d7,(vmode).l
 	cpusha	bc
 	lsl.w	#3,d7
@@ -347,7 +351,7 @@ table:	prg	p_mml,%00000000111111110000000000000000,0
 	prg	p_mvs,%00000000100000001000000000000000,$2000
 	prg	p_mul,%00000000110100010000000010000000,0
 	prg	p_ao,%00000000100000001000000000000000,0
-	prg	p_mv2,%00000000110000000000000011000000,0
+t_x080:	prg	p_mv2,%00000000110000000000000011000000,0
 	dc.l	0
 
 p	macro

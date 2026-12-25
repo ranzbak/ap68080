@@ -308,7 +308,9 @@ def main():
     if not args.fp64:
         subprocess.run(["make", "-s", "-C", REPO, "-f", "ref/Makefile", "build/ref/ref_cputest"], check=True)
     root = corpus_root(args.corpus, args.work)
-    items = discover(root, args)[args.shard[0]::args.shard[1]]
+    items = discover(root, args)
+    if args.shard[1] > 1:            # pieces of equal length, the longest first; in a piece the shortest slice first
+        items = sorted(items, key=lambda i: -i["data"].stat().st_size)[args.shard[0]::args.shard[1]][::-1]
     passed = set()
     for lg in args.skip_log:
         for line in lg.read_text(errors="replace").splitlines():

@@ -143,7 +143,7 @@ module ap68080_backend
 	logic [31:4]                 cm_addr;
 	logic [31:2]                 mnt_a;
 	logic [31:0]                 wb_ea;
-	logic [10:0]                 wb_ssw;
+	logic [11:0]                 wb_ssw;
 	logic  [7:0]                 fp_slots;
 	logic  [1:0]                 fp_frame;
 	logic [31:0]                 ua, ub, u_res;

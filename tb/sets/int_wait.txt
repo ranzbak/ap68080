@@ -1,8 +1,2 @@
-# Programs that cannot run on the core yet: name, the task that must run them, why.
-t_cache2 T023 failure 2: a bus error on a line fill
-t_halt T023 98: phase 0 needs a bus error; its test 5 (the data cache over a reset) is t_reset here
-t_fpmove_clk I214 clocks and limits (T029): FMOVE.S to memory 18/8, FMOVE.D 22/9, FMOVEM out and in 54/36 and 114/62; FADD.X #imm 13.5/11: the front end's steps for more than 5 words
-t_x080 T023 tests 247 and 248: a bus error in MOVE16; all in front of them pass (T030)
-t_ammx T023 test 483, a bus error in an AMMX load; the forms in front of it pass (T032)
-t_ammx2 T023 test 422, the same
-t_ammxirq T023 test 301, the same; its interrupts pass
+# Programs that are red until a later task: name, the task, why.  tb/run_tests.sh reads this.
+t_fpmove_clk T068 speed, not compatibility: the limits are what I214 wants. Clocks and limits (T029): FMOVE.S to memory 18/8, FMOVE.D 22/9, FMOVEM out and in 54/36 and 114/62; FADD.X #imm 13.5/11: the front end's steps for more than 5 words

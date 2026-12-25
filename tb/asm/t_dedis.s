@@ -49,6 +49,7 @@ watch	macro			; start, end: clear the counters
 	move.l	#\2,(WHI).l
 	clr.l	(WRD).l
 	clr.l	(WWR).l
+	nop			; (a CLR that still waits in the store buffer would answer the test's load of the counter)
 	endm
 
 	org	0

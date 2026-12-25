@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // The fetch unit against golden streams of tb/unit/fetch_model.py.
-//   +seeds=<n> (10) +seed0=<n> (1) +steps=<n> instructions a seed (5000)
+//   +seeds=<n> (25) +seed0=<n> (1) +steps=<n> instructions a seed (5000)
 // The bench plays the memory, D2 (redirects for direct branches and returns that fetch did not know) and EX (resolves
 // in order, redirects on a wrong next address, an "exception", or after self-modifying code), with random stalls,
 // memory latencies, EX depths and invalidations of lines that did not change.
@@ -203,7 +203,7 @@ end
 
 initial begin
 	automatic string fn;
-	if (!$value$plusargs("seeds=%d", seeds)) seeds = 10;
+	if (!$value$plusargs("seeds=%d", seeds)) seeds = 25;
 	if (!$value$plusargs("seed0=%d", seed0)) seed0 = 1;
 	if (!$value$plusargs("steps=%d", steps)) steps = 5000;
 	for (seed = seed0; seed < seed0 + seeds; seed++) begin
@@ -238,7 +238,7 @@ initial begin
 		t_dev += n_dev; n_dev = 0;
 		t_i += n_i; t_clk += n_clk; t_ret += n_ret; t_retmis += n_retmis; t_bad += n_bad; t_br += n_br; t_mis += n_mis;
 	end
-	if (seeds >= 10 && t_dev < 1000) fail($sformatf("only %0d device blocks", t_dev));
+	if (seeds >= 25 && t_dev < 1000) fail($sformatf("only %0d device blocks", t_dev));
 	$display("%0d instructions, %0d clocks, %0d of %0d branches mispredicted, %0d of %0d returns, %0d predictions refused in D1",
 		t_i, t_clk, t_mis, t_br, t_retmis, t_ret, t_bad);
 	if (t_ret >= 500 && t_retmis * 100 > t_ret * RETMIS) fail("too many returns mispredicted");

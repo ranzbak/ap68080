@@ -37,9 +37,9 @@ struct LockMem : Bus {
 	int pk_n = 1;
 	bool pk_snoop = false;
 	bool amiga = false;             // $F180
-	bool cached(u32 a) override { return !amiga || a >> 24 == 1; }
+	bool cached(u32 a, bool code) override { return !amiga || a >> 24 == 1 || (code && a >> 12 != 0xDFF); }
 
-	static bool map(u32 a, u32 &p) { p = a >> 12 == 0xDFF ? a & 0xFFFF : a & 0xFFFFF; return !(a & 0xFCF00000) || a >> 12 == 0xDFF; }
+	static bool map(u32 a, u32 &p) { p = a >> 12 == 0xDFF ? a & 0xFFFF : a & 0xFFFFF; return !(a & 0xFCF00000) || (a >> 26 == 0 && a >> 24 && (a >> 20 & 15) == 15) || a >> 12 == 0xDFF; }
 	bool read(u32 a, int n, int, u32 &d) override {
 		u32 p;
 		if (!map(a, p)) return false;
@@ -93,6 +93,7 @@ public:
 	void reset() {
 		open = false;
 		boot = true;
+		cpu.reset_req();                // (the bench always raises rst_req first)
 		mem.amiga = amiga;
 		cpu.reset();
 		sync();

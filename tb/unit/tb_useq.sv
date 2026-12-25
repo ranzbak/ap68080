@@ -516,7 +516,8 @@ module tb_useq;
 				logic [31:0] l;
 				l = {ea[31:4], 2'(i), 2'b00};
 				line_[s][i] = mix(l ^ 32'hA5A5_0000);
-				put(s, E_LD, l, at, 0, 0);
+				// differs: mlocke without mlock marks the loads of this core's MOVE16, for the frame of a bus error (T023)
+				put(s, E_LD, l, at | 32'(s == 0 && !X080) << 24, 0, 0);
 			end
 			else put(s, E_LD, ea, at, 0, 0);
 		end
