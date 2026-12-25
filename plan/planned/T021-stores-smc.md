@@ -97,7 +97,54 @@ From T013:
 - 2026-12-25: T030 merged. OP_SPW in `ap68080_issue.sv`: both changes kept (an accumulator needs N_ACC, everything else waits).
 - 2026-12-25: planted faults: seven of 21 were not found at first. New tests 1009 (a store waits in the buffer while its line is asked for), 1010, 1011 (a long word over a line end, one of
   the lines in the cache) find two of them.
+- 2026-12-25: 1012 (a store of the FPU waits in EX while the line is filled) and 1013 (a load misses at every distance from the call of new code) find two more; with chipset writes
+  every two to five clocks the existing tests find `no_force` and `no_xall`. The seventh is only a guard, see Result.
+- 2026-12-25: t020 (de65e15) merged: its version of OP_SPW and of the state machine that waits for stores; `t_accst` passes.
+- 2026-12-25: `t_ipendmask` failed (1) with `+wait=1`: a false hit made an interrupt come in front of a JMP that needs D0, which the program's handler destroys. The program was wrong, not the core:
+  its handler keeps D0 now.
 
 ## Result
 
-(test command, result, commit hash)
+(2026-12-25, in simulation, with t020 at de65e15 and T030 merged; the clock is not measured: `syn/gate_t021.sh`)
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh $(cat tb/sets/mem.txt)` | ALL PASSED but `t_moves_fc`, which needs an MMU (`tb/dropped.txt`) and is off the list now |
+| `tb/run_lock.sh t_smc_near`, `+wait=0`, `+wait=rand`, `+wait=rand +cb`, 6 seeds each | LOCK PASS, 352,662 instructions each |
+| the same with `t_integer`, `t_x080_rnd`; `t_irq_fuzz +wait=rand +irq=rand` | LOCK PASS |
+| `tb/run_tests.sh` with `int_all`, `fpu` | ALL PASSED |
+| ... `sup` | `t_ipendmask +wait=1 +snoop=40` FAIL (1), the rest passed; the program corrected (Progress): passes with 7 settings and LOCK PASS. The whole set was not run again |
+| `mem`, `int_all`, `sup` with `+cb` | the same, and `t_ttmode`, `t_region`, `t_sbcnt`, `t_sbuf`, `audit_push_frame` FAIL as on T020: they compare a line with the memory behind it, the last needs T023 |
+| `tb/run_unit.sh` fetch, backend, 100 seeds, `PIPES=1` and `2`; useq | PASS |
+| `tb/run_tests.sh t_accst`; `tb/lint.sh`; `ref/run_ref.sh t_smc_near` | PASS |
+| `t_cache2`, `t_halt` | FAIL, 2 and 98: bus errors (T023, `tb/sets/int_wait.txt`) |
+@LAST@
+
+**Planted faults** (`tmp` scripts, each in a copy): 21. The one of the acceptance, a store never compared with what is fetched: `t_smc_near` FAILs at test 2. 20 found, by `t_smc_near`, `t_reset`, `t_xinv` or
+`tb_fetch`. Not found: the state machine does not wait until the invalidation is done (`!xi_busy`). The invalidation goes when fetch has no use for the tag port, and fetch has filled its queue
+before the jump comes. It stays: nothing proves it for two pipes or another queue.
+
+**Decisions** (MEMORY.md section 4)
+- Resets (T013): the RESET instruction writes dirty lines back and empties the data cache before `nresetout` falls; `rst_req`/`rst_ack` do that for a keyboard reset; a bare `rst_n` drops both caches.
+  A 68040 keeps its data cache over both. Here fast RAM leaves its address, and the host may write it: a kept dirty line would go nowhere, or over something newer.
+- Dirty lines and instruction fetch (T020): the line is written back before the fill. New code counts however it was stored.
+- `dw_busy` (T017): a copyback store that hits counts for one clock, until it has left the buffer; it does not use the bus. RTE waits for no push.
+- Mirrors (T014, T015): a load that is noncachable or misses waits for all stores in front of it; one that hits a line of the other address does not see the store, as on every 68040
+  (MEMORY.md section 3). `t_sbuf` passes.
+- CINVL's dirty neighbours: `t_ttmode` 20; a push writes dirty blocks only: `t_ttmode`, `t_reset` 11.
+- For the instruction cache CINVP, CINVA, CPUSHP and CPUSHA still empty all of it, only the line form is exact. That costs fills, never correctness.
+
+**Speed**, clocks with `+wait=1`, T020 (de65e15) and now: `bench_kern` 37,064, 37,077; `bench_insn` 428,617, 428,726; `bench_loop` 44,387, 44,389; `t_btb` 19,396, 19,569; `t_mix` 2,222,524, 2,302,638 (+3.6 %);
+`t_ea` 2,031,233, 2,171,896 (+6.9 %). The last two run every instruction once: the two clocks per fill. **A variable in the 64 bytes of a running loop costs 72 to 87 clocks at each store** (a loop of
+ADD, MOVE, ADD, DBRA: 78 clocks a round instead of 6). Compilers put variables elsewhere, assembler programs do not always: worth a look on real programs (T042).
+
+**Paths made longer**
+- DC2 to DC3: the store's line also goes to `u_stag` (1.5 block RAMs) and `u_gn`; DC3 to EX: tag compare, `fl_a` compare, table, OR to one register (`ex_code`).
+- EX to `kill`, `att`: one input more (`ex_code`). `x_any` one more (`cs_n`).
+- `inv_v`, `inv_addr`, `inv_all` of fetch: a third source, all registers.
+- `kln` through the dirty bits, `if_now`, to the bus unit's `st` (new: dirty RAM, 16-bit zero, 2 more).
+- `go`, `stop`: two states more. `clear` in agen: new, ends in a register.
+
+**Block RAM:** 1.5 tiles for the second copy of the tags; 17 tiles stay free with 64 KB, 1 with 128 KB (T047).
+
+**For later tasks:** notes in T022, T023, T040 and T060. With two pipes a store into code must be the last of its group (T060).
