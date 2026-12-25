@@ -72,7 +72,7 @@ All results of random programs are from after 243a0c7, on the core with the thre
 | VM: `GEN="--caches 0" tb/run_rand.sh 20001 1500` | @R2@ |
 | VM: `GEN="--caches 1" tb/run_rand.sh 20001 1500` (the same programs, caches on) | @R3@ |
 | `tb/run_tests.sh` | ALL PASSED (t_fpmove_clk WAITS for T068, as on main) |
-| `DEFS="+define+X080=0 +define+FINT_HW=0" tb/run_tests.sh` t_fbsun, t_wpframe, t_berr_two, t_berr, t_cache2, t_fp* | ALL PASSED |
+| `DEFS="+define+X080=0 +define+FINT_HW=0" tb/run_tests.sh` | ALL PASSED (the same one waits) |
 | `ref/run_ref.sh all`; `make -C ref test` | 161 passed, 8 stop at a known difference, 0 failed; 1534 tests, 0 failed |
 | `tb/run_lock.sh` t_fpexc t_fpiar_cc t_fpu t_fpu_dep t_ttmode t_berr t_x080_rnd t_fbsun t_wpframe t_berr_two t_cache2 t_smc_near t_xinv, `+wait=rand` | LOCK PASS each |
 | `tb/lint.sh`; `tb/run_unit.sh useq`, `backend` | LINT PASS; PASS |

@@ -9,6 +9,7 @@
 ;   10    AND.L #,(An): a write (RW clear), no bus error
 ;   11    the same, its second word in the region, its first in memory: SSW.MA too
 ;   12    FMOVE.P FP0,(An)+: the access error, not vector 55 (MC68040UM table 8-4); An as it was
+;   13    FSNGLE (An) with BSUN enabled and a NaN: the access error, not vector 48; FPSR as it was (seed 4388)
 ;   98    an unexpected exception; 99: no exception
 
 FAILREG	equ	$F100
@@ -90,6 +91,17 @@ start:	move.l	#REG|$C004,d0
 	cmp.l	#$04000000,d2
 	bne	fail
 	cmp.l	d2,a1
+	bne	fail
+	moveq	#13,d7
+	fmove.l	#$8000,fpcr
+	fmove.l	#$01000000,fpsr
+	lea	(.bsun,pc),a5
+	fsngle	(a1)
+	bra	fail
+.bsun:	cmp.w	#$0425,d1
+	bne	fail
+	fmove.l	fpsr,d0
+	cmp.l	#$01000000,d0
 	bne	fail
 	move.w	#$600D,(DONEREG).l
 	bra.s	*

@@ -673,8 +673,12 @@ void Ref::fp_cond_insn() {
 	} else if (trap) {
 		if (fp_cond(p & 0x1F)) throw Trap{7, 2, pc, ipc};
 	} else {
-		bool t = fp_cond(p & 0x1F);
-		put(ea(1, 0x1FD), 1, t ? 0xFF : 0);
+		const u32 an = r[8 + ry];
+		Ea e = ea(1, 0x1FD);
+		if (e.k == Ea::Mem) mode_of({e.a, 1, dfcode(), false, false, false, 0}, false);     // an access error goes before BSUN (UM table 8-4)
+		bool t;
+		try { t = fp_cond(p & 0x1F); } catch (const Trap &) { r[8 + ry] = an; throw; }
+		put(e, 1, t ? 0xFF : 0);
 	}
 }
 
