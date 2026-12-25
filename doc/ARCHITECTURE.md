@@ -211,7 +211,7 @@ Flushes (all take effect on a clock edge; the redirect address is a register):
 | Mispredicted direction or target | EX (registered: acts in WB) | F1..EX younger than the branch | correct address |
 | RTE, MOVE to SR, CINV, MOVEC, NOP | WB, as a jump | everything | the address popped, or next instruction |
 | Exception, trace, interrupt, STOP, RESET | WB | everything; the front end then stays empty (`hold`) | nothing: the microcode of `ap68080_commit.sv`'s choice comes from D3's queue; its last uop jumps |
-| Store into an instruction line that is in the I-cache (self-modifying code) | WB | everything younger | next instruction |
+| Store into a line of code that is in the I-cache or on its way (MEMORY.md section 4) | WB, at the end of the instruction | everything; through `ap68080_commit.sv` as an interrupt | next instruction, when the line is invalid |
 
 A branch is resolved in EX from the **registered** flags. A compare and its branch in the same group are only
 possible as a fused pair. Resolving every branch in the clock of its compare would give +1 to +10 % (model row

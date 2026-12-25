@@ -27,6 +27,7 @@ module ap68080_agen
 	output logic                               in_rdy,
 	output logic                               in_room,     // ... and for the uops of the next two clocks as well
 	output logic                               empty,       // every group has committed
+	output logic                               clear,       // ... or has not left RR, if go has been low for a clock
 	// register file, base and index
 	output logic      [1:0][4:0]               ra,
 	input  wire logic [1:0][31:0]              rd,
@@ -153,12 +154,13 @@ module ap68080_agen
 	always_ff @(posedge clk) begin
 		if (rst) begin
 			wp <= '0; rp <= '0; cp <= '0;
-			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; blk <= 1'b0; bad <= 1'b0; empty <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
+			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; blk <= 1'b0; bad <= 1'b0; empty <= 1'b0; clear <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
 		end
 		else begin
 			wp <= wp_n;
 			cp <= cp_n;
 			empty   <= wp_n == cp_n;
+			clear   <= !rr_go && !kill && (QA+1)'(rp - cp) == (QA+1)'(rr_v);
 			in_rdy  <= (QA+1)'(wp_n - cp_n) != (QA+1)'(QD);
 			in_room <= (QA+1)'(wp_n - cp_n) <= (QA+1)'(QD - 3);
 			if (kill) begin

@@ -12,6 +12,7 @@ section 5, and at the top of the superproject's `rtl/soc/ap68040_minimig.sv`.
 | Group | Signals | Notes |
 |---|---|---|
 | Clock, reset | `clk`, `rst_n` | one clock. Synchronous reset, held 16 clocks at least. |
+| Before a reset | `rst_req` (in), `rst_ack` (out) | `MEMORY.md` section 4, "Resets": a level until `rst_n` falls; tie it low if nothing uses it. |
 | Memory request (out) | `mem_req`, `mem_write`, `mem_instr`, `mem_size[1:0]`, `mem_line`, `mem_addr[31:0]`, `mem_wdata[31:0]`, `mem_fc[2:0]`, `mem_cach` | `mem_req` is a level until the last `mem_ack`; `mem_line` asks for a 16-byte burst |
 | Memory answer (in) | `mem_ack`, `mem_burst`, `mem_rdata[31:0]`, `mem_berr` | `mem_ack` is one clock per beat |
 | Regions (in) | `z2ram_ena`, `z3ram_*`, `ichip_ena`, `slow_cfg`, `z3ram_rtg` | which addresses are cachable, device or RTG: `MEMORY.md` section 1 |
@@ -84,6 +85,8 @@ Between units and data cache: `dc_do` (a pulse) starts `dc_op` (`dcop_t`: `all`,
 - **Invalidation.** `inv_v` with `inv_addr` (a line) or `inv_all`, taken when `inv_rdy`; `inv_done` ends it, `inv_hit`
   says whether the line was there. What was fetched before stays in the pipeline: for self-modifying code the back end
   redirects after `inv_done`.
+- **Stores.** `st_ln` is the line of the store in DC2; `st_hit`, one clock later, says that instructions of it may be in the cache or in the pipeline;
+  `st_new` says at any time that a fill begins: a store that still waits in EX counts as one into code then.
 
 ## 3. Commit port (bench only)
 

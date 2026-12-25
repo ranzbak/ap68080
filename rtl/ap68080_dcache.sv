@@ -25,6 +25,10 @@
 //
 // An access that DTT0 or DTT1 forbids is no replay: its group is killed for good (ex_flt, ap68080_commit.sv).
 //
+// An instruction line is fetched from memory, so the dirty blocks of a line in copyback mode go there first (`is`).  The stores that
+// wait leave, then the dirty bits of the set are looked at: nearly always there are none.  If there are, issue stops and `ks` looks
+// for the line.  A store that commits after that finds the fill under way (ap68080_fetch.sv) and has the line fetched once more.
+//
 // The lines that CINV, CPUSH, an eviction or the reset name are dealt with one by one (`ks`) while nothing is under way: agen sends
 // the addresses through DC1 to DC3 as those of long word loads, so the RAMs, the tag compare and ld_q are the ordinary ones.
 `default_nettype none
@@ -69,6 +73,21 @@ module ap68080_dcache
 	output logic [10:0]                wb_ssw,
 	// issue
 	output logic                       go, part_next, solo,
+	input  wire logic                  clear,      // two clocks after go has fallen or later: nothing is between RR and WB
+	// stores into code (ap68080_fetch.sv): the line in DC2, the answer in DC3
+	output logic [31:6]                st_ln,
+	input  wire logic                  st_hit, st_new,
+	output logic                       ex_code,
+	input  wire logic                  st_code,    // WB: ... and its line, or two, for the invalidation
+	output logic                       xi_v,
+	output logic [31:6]                xi_ln,
+	// an instruction line is wanted (a level): if_ok when memory has all that was stored there
+	input  wire logic                  if_v, if_dc,
+	input  wire logic [31:6]           if_ln,
+	output logic                       if_ok,
+	// a level: write all dirty lines and empty the cache; nothing is issued until it falls
+	input  wire logic                  flush,
+	output logic                       flushed,
 	// bus unit: write (taken when dw_rdy), read (level until dr_done)
 	output logic                       dw_pend,    // a store is here that memory or the cache does not have yet
 	output logic                       dw_v,
@@ -309,6 +328,14 @@ module ap68080_dcache
 	//----------------------------------------------------------------------
 	// EX: can the group complete?
 	//----------------------------------------------------------------------
+	// (a store that waits in EX for its data: what is fetched meanwhile may have been its line)
+	logic          hcode;                     // ... of the second line
+	assign st_ln   = m2.a.ln;
+	always_ff @(posedge clk) begin
+		ex_code <= ex_w ? ex_code || (me.wr && st_new) : v3 && m3.wr && (st_hit || (m3.xline && hcode));
+		if (v3 && m3.part) hcode <= st_hit;
+		else if (st_new) hcode <= 1'b1;
+	end
 	assign full    = me.wr && !me.part && scnt + (SW+1)'(push) >= (SW+1)'(me.xline ? SB_N - 1 : SB_N);
 	assign ex_slow = ve && (me.part || ce != C_NONE || full || me.flt);
 	assign ex_flt  = ve && me.flt;
@@ -323,7 +350,7 @@ module ap68080_dcache
 	//----------------------------------------------------------------------
 	// WB: a store enters the buffer (one that crosses lines in two clocks: it runs alone)
 	//----------------------------------------------------------------------
-	logic        push2;
+	logic        push2, code2;
 	acc_t        ha;                          // second line of the crossing access
 	logic [WAYS-1:0] hway;
 	logic        hcb, kv;                     // kv: `ks` writes the long word at mnt_a, in ld_q
@@ -343,13 +370,15 @@ module ap68080_dcache
 		push_e = push2 ? {ha, hway, hcb && hway != '0} : {mw.a, wayw, mw.cb && wayw != '0};
 		push_d = push2 ? rot_q : rot;
 	end
+	assign xi_v    = push && (push2 ? code2 : st_code);
+	assign xi_ln   = push_e.a.ln;
 	assign dw_pend = scnt != '0;
 	assign pop     = dw_pend && (dw_rdy || sb[sr].loc);
 	assign dw_v    = kv || (dw_pend && !sb[sr].loc);      // (kv: the buffer is empty)
 	assign dw      = !kv ? sb[sr].a : '{ln: mnt_a[31:6], ie: mnt_a[5:3], io: mnt_a[5:3], be: {{4{!mnt_a[2]}}, {4{mnt_a[2]}}}, su: 1'b1, cach: 1'b1};
 	assign dw_data = kv ? ld_q : sbd[sr];
 	always_ff @(posedge clk) begin
-		rot_q <= rot;
+		rot_q <= rot; code2 <= st_code;
 		if (rst) begin
 			push2 <= 1'b0; sw <= '0; sr <= '0; scnt <= '0; sbv <= '0;
 		end
@@ -365,11 +394,14 @@ module ap68080_dcache
 	//----------------------------------------------------------------------
 	// what a killed group waits for
 	//----------------------------------------------------------------------
-	typedef enum logic [2:0] {W_GO, W_FULL, W_VIC, W_LINE, W_BUS} st_t;
+	typedef enum logic [2:0] {W_GO, W_FULL, W_VIC, W_LINE, W_BUS, W_STOP} st_t;
+	typedef enum logic [2:0] {I_IDLE, I_CHK, I_STOP, I_RUN, I_OK} ist_t;
 	typedef enum logic [2:0] {K_IDLE, K_LOOK, K_SEL, K_RD, K_WR, K_END} kst_t;
 	st_t   st;
 	kst_t  ks;
+	ist_t  is;
 	dcop_t kop;
+	logic  frun;                              // `ks` works for `flush`
 	logic [1:0] knm, kl, kb;                  // the 16 bytes named; long word and block that go to the bus now
 	logic [2:0] kn;                           // clocks since the address in mnt_a has changed
 	logic [3:0] kd;                           // blocks of the way still to write
@@ -381,7 +413,7 @@ module ap68080_dcache
 	assign mnt_a = {kln, kb, kl};
 	assign kv    = ks == K_WR;
 	assign k_end = ks == K_END;
-	assign k_tag = k_end && !kop.vic;
+	assign k_tag = k_end && !kop.vic && !kop.keep;
 	assign rdy   = ks == K_IDLE;
 	assign kset  = kop.all && (!kop.push || dirty == '0);
 	always_comb begin
@@ -421,20 +453,45 @@ module ap68080_dcache
 			end
 			default: ;
 		endcase
-		if (replay) begin kop <= '{all: 1'b0, page: 1'b0, push: 1'b1, vic: cw == C_MISS}; kln <= mw.a.ln; end
+		if (replay) begin kop <= '{all: 1'b0, page: 1'b0, push: 1'b1, vic: cw == C_MISS, keep: 1'b0}; kln <= mw.a.ln; end
 		if (cm) begin
 			kop <= cm_op; kln <= cm_addr[31:6]; knm <= cm_addr[5:4];
 			if (cm_op.page) kln[11:6] <= '0;
 			if (cm_op.all)  kln[IW+5:6] <= '0;
 		end
-		if (cm || k_go) begin ks <= K_LOOK; kn <= 3'd0; end
+		if (k_if || k_look) kln <= if_ln;
+		if (k_if) kop <= '{all: 1'b0, page: 1'b0, push: 1'b1, vic: 1'b0, keep: 1'b1};
+		if (k_fl) begin kop <= '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0, keep: 1'b0}; kln <= '0; end
+		if (cm || k_go || k_if || k_fl) begin ks <= K_LOOK; kn <= 3'd0; end
 		if (rst) begin
-			ks <= K_LOOK; kop <= '{all: 1'b1, page: 1'b1, push: 1'b0, vic: 1'b0}; kln <= '0;
+			ks <= K_LOOK; kop <= '{all: 1'b1, page: 1'b1, push: 1'b0, vic: 1'b0, keep: 1'b0}; kln <= '0;
 		end
 	end
 	// a fill, when the stores have left: at once if the victim has nothing to write
 	wire logic k_go = st == W_VIC && !dw_pend && (!filling || (dirty[0] & {4{vic[0]}} | dirty[1] & {4{vic[1]}} | dirty[2] & {4{vic[2]}} | dirty[3] & {4{vic[3]}}) != '0);
 	wire logic replay = kill && !redir;
+	wire logic stop   = flush || is == I_STOP || is == I_RUN;
+	wire logic still  = st == W_STOP && clear && !dw_pend;          // nothing is under way here, and nothing comes
+	wire logic k_look = is == I_IDLE && if_v && st == W_GO && rdy && !replay && !cm;     // ... only the dirty bits
+	wire logic k_if   = is == I_STOP && still;
+	wire logic k_fl   = flush && !flushed && !frun && still && rdy && is != I_STOP;
+	wire logic if_now = is == I_CHK && !dw_pend && (!if_dc || dirty == '0);
+	assign if_ok = if_now || is == I_OK;
+	always_ff @(posedge clk) begin
+		case (is)
+			I_IDLE:  if ((if_v && !if_dc) || k_look) is <= I_CHK;     // (a store that leaves EX with the fill's start is in the buffer then)
+			I_CHK:   if (if_now) is <= I_OK;
+			         else if (if_dc && (replay || cm || k_fl)) is <= I_IDLE;     // kln is taken
+			         else if (!dw_pend) is <= I_STOP;
+			I_STOP:  if (k_if) is <= I_RUN;
+			I_RUN:   if (rdy) is <= I_OK;
+			default: if (!if_v) is <= I_IDLE;
+		endcase
+		if (k_fl) frun <= 1'b1;
+		else if (frun && rdy) begin frun <= 1'b0; flushed <= 1'b1; end
+		if (!flush) flushed <= 1'b0;
+		if (rst) begin is <= I_IDLE; frun <= 1'b0; flushed <= 1'b0; end
+	end
 	assign solo    = part_ok;
 	assign dr_v    = st == W_BUS && !dw_pend;
 	assign dr_fill = filling;
@@ -446,6 +503,8 @@ module ap68080_dcache
 		end
 		else begin
 			case (st)
+				W_GO:    if (stop && go) begin st <= W_STOP; go <= 1'b0; end
+				W_STOP:  if (!stop) begin st <= W_GO; go <= 1'b1; end
 				W_VIC:   if (!dw_pend) st <= k_go ? W_LINE : W_BUS;
 				W_LINE:  if (rdy && filling) st <= W_BUS;
 				         else if (rdy) begin st <= W_GO; go <= 1'b1; end
