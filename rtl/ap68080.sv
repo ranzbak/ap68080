@@ -149,8 +149,8 @@ module ap68080
 	initial if (!$value$plusargs("wrong_cost=%d", cost_want)) cost_want = 0;
 	always_ff @(posedge clk) begin
 		cost <= redir ? 0 : cost + 1;
-		if (redir || cmt[0].valid) cost_on <= redir;
-		if (cost_on && cmt[0].valid && !redir && cost < cost_min) cost_min <= cost;
+		if (redir || backend.commit) cost_on <= redir;       // (the port may be behind)
+		if (cost_on && backend.commit && !redir && cost < cost_min) cost_min <= cost;
 	end
 	final if (cost_want != 0 && cost_min != cost_want) $display("FAIL: a wrong prediction costs %0d clocks, expected %0d", cost_min, cost_want);
 	always_ff @(posedge clk) if (!rst && u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end

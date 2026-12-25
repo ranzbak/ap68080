@@ -1,0 +1,175 @@
+; AP68080 (T028): clocks of short loops whose instructions use the units beside the ALU, code and data in the caches.
+; $F104 prints the clocks of N rounds of each loop, its DBRA with them.  More than 1/8 clock a round below what is expected,
+; or more than 1/2 above, is a failure with the loop's number: a wait that is gone, or a unit that holds the CPU again.
+; study/model/skeleton.py takes its numbers from here.
+FAILREG	equ	$F100
+DONEREG	equ	$F102
+PRINT	equ	$F104
+CLOCK	equ	$F2AC
+BUF	equ	$A000
+N	equ	1024
+
+	org	0
+	dc.l	$B000,start
+	rept	254
+	dc.l	unexp
+	endr
+
+; an AMMX operation: \1 number, registers a, b, d: 0-7 D0-D7, 8 E0 ...
+amx	macro
+	dc.w	$FE00|((\2&16)<<4)|((\3&16)<<3)|((\4&16)<<2)|(\2&15),((\3&15)<<12)|((\4&15)<<8)|\1
+	endm
+clock	macro				; the clocks so far to \1; the data cache would keep them
+	movec	a2,cacr
+	nop
+	move.l	(a4),\1
+	movec	a3,cacr
+	endm
+begin	macro
+	clock	d5
+	move.w	#N-1,d7
+	cnop	0,16
+.l\1:
+	endm
+finish	macro				; number, clocks of one round
+	dbra	d7,.l\1
+	clock	d6
+	sub.l	d5,d6
+	move.l	d6,PRINT
+	moveq	#\1,d5
+	sub.l	#N*(\2),d6
+	add.l	#N/8,d6
+	cmp.l	#N/8+N/2,d6
+	bhi	bad
+	endm
+
+	org	$400
+start:	move.l	#$00008000,a2
+	move.l	#$80008000,a3
+	movec	a3,cacr
+	lea	(CLOCK).l,a4
+	lea	(BUF).l,a0
+	lea	(BUF).l,a1
+	moveq	#31,d0
+.i:	move.l	#$01020304,(a1)+
+	dbra	d0,.i
+	moveq	#3,d1
+	bra	go
+unexp:	moveq	#99,d5
+bad:	move.w	d5,FAILREG
+	move.w	#$BAD0,DONEREG
+	bra	*
+	cnop	0,64
+go:	bsr	loops
+	move.l	($F2E8).l,d0
+	btst	#3,d0
+	beq.s	.n
+	bsr	media
+.n:	move.w	#$600D,DONEREG
+	bra	*
+
+loops:	begin	10			; DBRA alone
+	finish	10,2
+	; shifts, each needs the one before: 2 clocks
+	begin	1
+	rept	4
+	lsl.l	#1,d0
+	endr
+	finish	1,8
+	; without that
+	begin	2
+	rept	2
+	lsl.l	#1,d0
+	ror.w	#3,d1
+	endr
+	finish	2,5
+	; multiplies: 4 clocks to the result, one a clock
+	begin	3
+	rept	4
+	muls.w	d1,d0
+	endr
+	finish	3,16
+	begin	4
+	muls.w	d1,d0
+	mulu.l	d1,d2
+	muls.w	d1,d3
+	mulu.w	#7,d6
+	finish	4,5
+	; a multiply and its reader, two of them at once
+	begin	5
+	rept	2
+	move.w	d1,d0
+	muls.w	#77,d0
+	move.w	d1,d2
+	mulu.w	#99,d2
+	add.l	d0,d3
+	add.l	d2,d3
+	endr
+	finish	5,17
+	; 64-bit product: three uops
+	begin	6
+	rept	4
+	mulu.l	d1,d2:d0
+	endr
+	finish	6,24
+	; the flags of a shift: one clock more than its register
+	begin	7
+	rept	4
+	lsr.l	#1,d0
+	scs	d2
+	endr
+	finish	7,17
+	; an integer loop beside FADD: the FPU still holds the CPU
+	fmove.l	#1,fp0
+	fmove.l	#2,fp1
+	begin	8
+	fadd.x	fp0,fp1
+	add.l	d1,d0
+	add.l	d1,d2
+	add.l	d1,d3
+	finish	8,13
+	; a result as an address: 4 clocks more
+	moveq	#0,d0
+	begin	9
+	rept	4
+	lsl.l	#1,d0
+	move.l	(a0,d0.l),d2
+	endr
+	finish	9,29
+	rts
+
+media:	amx	1,8,0,8			; e0, e1 from themselves: known values
+	amx	10,8,8,8
+	amx	10,9,9,9
+	; each needs the one before: 2 clocks
+	begin	20
+	rept	4
+	amx	17,8,9,9
+	endr
+	finish	20,8
+	; without that: one a clock
+	begin	21
+	amx	17,8,9,10
+	amx	19,8,9,11
+	amx	9,8,9,12
+	amx	17,8,9,13
+	finish	21,5
+	; a filter step on four words: load, multiply, add, twice
+	begin	22
+	rept	2
+	dc.w	$FE10,$0A01		; load (a0),e2
+	amx	$1B,10,9,11		; pmull e2,e1,e3
+	dc.w	$FE28,$0C01,8		; load 8(a0),e4
+	amx	$1B,12,9,13		; pmull e4,e1,e5
+	amx	17,11,14,14		; paddw e3,e6,e6
+	amx	17,13,14,14		; paddw e5,e6,e6
+	endr
+	finish	22,27
+	; a result in Dn: 4 clocks to its reader
+	begin	23
+	rept	4
+	amx	17,8,9,0		; paddw e0,e1,d0
+	add.l	d0,d2
+	endr
+	finish	23,21
+	rts
