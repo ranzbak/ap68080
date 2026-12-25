@@ -673,7 +673,7 @@ def rnd(seed, cb):
     mem = [R.getrandbits(8) for _ in range(BL)]
     def corner():
         return R.choice([R.getrandbits(64), join([R.choice([0, 1, 0x7F, 0x80, 0xFF, 0xF8, 0x1F]) for _ in range(8)], 8)])
-    p('start:\tmove.l\t#$80008000,d0\n\tmovec\td0,cacr')
+    p('start:\tmove.l\t#$80008000,d0\n\tmovec\td0,cacr\n\tmove.l\t($F2E8).l,d0\n\tbtst\t#3,d0\n\tbne.s\thave\n\tjmp\tpass\nhave:')
     if cb: p('\tmove.l\t#$0000C020,d0\n\tmovec\td0,dtt0')
     p('\tlea\t(init).l,a0\n\tlea\t(BUF).l,a1\n\tmoveq\t#%d,d0\n.i:\tmove.l\t(a0)+,(a1)+\n\tdbra\td0,.i' % (BL // 4 - 1))
     p('\tlea\t(RES).l,a1\n\tmoveq\t#63,d0\n.r:\tmove.l\t(a0)+,(a1)+\n\tdbra\td0,.r')

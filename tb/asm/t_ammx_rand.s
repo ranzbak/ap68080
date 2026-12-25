@@ -25,6 +25,11 @@ STK	equ	$B800
 
 start:	move.l	#$80008000,d0
 	movec	d0,cacr
+	move.l	($F2E8).l,d0
+	btst	#3,d0
+	bne.s	have
+	jmp	pass
+have:
 	lea	(init).l,a0
 	lea	(BUF).l,a1
 	moveq	#31,d0
