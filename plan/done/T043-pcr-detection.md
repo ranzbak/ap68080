@@ -106,3 +106,6 @@ word through `mvx` to `s.exc`. None of them is on the list of critical paths.
 
 **Not checked:** the board; the netlist (`t_pcr` is among the programs of `syn/netlist_regress.sh`); SetPatch and a whole boot followed by `Set68080` and a reboot;
 programs that read PCR after the key and take any readable PCR for a 68060.
+
+**After the merge into main** (652c31b): `tb/lint.sh` PASS; `t_pcr`, `t_ec040`, `t_reset`, `t_cpushpatch` PASS with `+wait=rand`. The whole set and the synthesis check on
+the merged tree have not run yet: they run once, together with T035's merge.
