@@ -14,3 +14,5 @@ t_fpu_t0
 t_fpu_late
 t_irq_fpu
 audit_fpu_ea
+t_fpu_dep
+t_fpu_wp

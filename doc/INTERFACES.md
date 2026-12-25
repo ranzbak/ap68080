@@ -134,8 +134,8 @@ All of them sit in `ap68080_units.sv`; towards EX there is one hand-over. `go` i
 operands `a`, `b`, load data and address: the uop will commit. `fin` in its last clock but one, with `dk` (no register write)
 and `tk` (branch taken); `u_res`, `u_fl` and `u_fm` (which flags come from the unit) are registers, valid in the clock
 after. A uop carries its unit `un` and the number of clocks `n`: `fin` comes in T + `n` - 1. `n` = `N_WAIT` if the length is not
-known, if the uop may leave its register alone, or if it stores: then RR waits for `fin_wait`. `n` = 0: the uop only writes
-the unit's state and does not wait.
+known, if the uop may leave its register alone, or if it stores: then RR waits for `fin_wait` (the FPU's stores may have a fixed `n`: END is behind them). `n` = 0: the uop only writes
+the unit's state and does not wait. `rej` in T: the group is to be issued again and `go` stays 0; `rej_x`: and is to wait in EX then (FPU operations, ARCHITECTURE.md 9).
 
 | Unit | Start | Done | Clocks |
 |---|---|---|---|

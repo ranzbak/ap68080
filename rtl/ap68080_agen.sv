@@ -14,7 +14,7 @@
 `default_nettype none
 module ap68080_agen
 	import ap68040_pkg::*;
-	import ap68080_pkg::ex_t, ap68080_pkg::ag_t, ap68080_pkg::rt_t, ap68080_pkg::wreg_t, ap68080_pkg::U_FP, ap68080_pkg::N_WAIT;
+	import ap68080_pkg::ex_t, ap68080_pkg::ag_t, ap68080_pkg::rt_t, ap68080_pkg::wreg_t, ap68080_pkg::freg_t, ap68080_pkg::U_FP, ap68080_pkg::N_WAIT;
 	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX;
 	import ap68080_pkg::RT_HEAD, ap68080_pkg::RT_TAIL, ap68080_pkg::RT_CAS2, ap68080_pkg::RT_FMV, ap68080_pkg::RT_FLONG, ap68080_pkg::RT_FBUSY;
 #(
@@ -47,6 +47,8 @@ module ap68080_agen
 	input  wire logic                          smode, sfc2, dfc2,   // FC2 of the accesses; MOVES: of SFC, DFC
 	input  wire logic      [7:0]               fp_slots,    // FMOVEM: the slots with a register; the kind of FPU state frame
 	input  wire logic      [1:0]               fp_frame,
+	input  wire logic                          fp_jam, fp_slow,
+	input  wire logic                          frej,        // with kill: the group is an FPU operation that has to wait in EX
 	input  wire logic                          ln_v,        // the late result that is written in the next clock
 	input  wire logic      [4:0]               ln_d,
 	input  wire logic      [31:0]              u_res,
@@ -85,6 +87,8 @@ module ap68080_agen
 		logic        late, res, wst; // res: it takes the units' result bus
 		logic  [1:0] frd;
 		wreg_t       wa, wb, wd;
+		logic        fpu;            // the FPU's; fp: ap68080_pkg::freg_t
+		freg_t       fp;
 	} adr_t;
 	typedef struct packed {
 		logic [PIPES-1:0]       v;
@@ -115,7 +119,8 @@ module ap68080_agen
 		           base: im.base, idx: im.idx, upd_reg: im.upd_reg, scale: im.scale, msz: im.msz,
 		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt, sfc: im.mfc == MFC_SFC, dfc: im.mfc == MFC_DFC, slotk: im.dynk[2:0], lk: im.mlock, wi: im.mwi,
 		           late: in_uop[0].late, res: in_uop[0].late && (iu[0].d_v || iu[0].ccr_we != 5'd0), wst: in_uop[0].wst,
-		           frd: in_uop[0].frd, wa: in_uop[0].wa, wb: in_uop[0].wb, wd: in_uop[0].wd};
+		           frd: in_uop[0].frd, wa: in_uop[0].wa, wb: in_uop[0].wb, wd: in_uop[0].wd,
+		           fpu: in_uop[0].un == U_FP, fp: in_uop[0].fp};
 		for (int p = 1; p < PIPES; p++) in_g.a.frd |= in_uop[p].frd & {2{in_v[p]}};
 		for (int p = 0; p < PIPES; p++) begin
 			in_g.x[p] = '{op: iu[p].op, sz: iu[p].sz, cond: iu[p].cond, ccr_we: iu[p].ccr_we,
@@ -171,7 +176,7 @@ module ap68080_agen
 			if (kill || commit) alone <= 1'b0;
 			else if (rr_go && first) alone <= solo;
 			if (kill || u_fin) blk <= 1'b0;
-			else if (rr_go) blk <= rr.a.late ? rr.x[0].n == N_ROX : rr.x[0].n != 3'd0;
+			else if (rr_go) blk <= rr.a.late ? rr.x[0].n == N_ROX : rr.x[0].n != 3'd0 && !f_left;
 			else if (bn == 3'd1) blk <= 1'b0;
 			// an exception from the front end: the uop stops here and is taken once all in front of it have committed
 			bad <= rr_v && rr.bad && !kill && (QA+1)'(rp - cp) == (QA+1)'(1);
@@ -207,7 +212,7 @@ module ap68080_agen
 	always_comb begin
 		l_hold = (rr.a.frd[0] && cn != 3'd0) || (rr.a.frd[1] && cx != 3'd0) ||
 		         (rr.a.upd_v && wr[0]) || (rr.a.res && ((rr.x[0].n == N_SH && wr[1]) || (rr.x[0].n == N_ROX && wr[2]))) ||
-		         (rr.x[0].n != 3'd0 && !rr.a.late && far);               // a unit that stays in EX has the result bus alone
+		         (rr.x[0].n != 3'd0 && !rr.a.late && !f_left && far);               // a unit that stays in EX has the result bus alone
 		for (int p = 0; p < PIPES; p++)
 			if ((rr.x[p].a_src == OS_REG && !rr.x[p].a_reg[3] && bx[{rr.x[p].a_reg[4], rr.x[p].a_reg[2:0]}]) ||
 			    (rr.x[p].b_src == OS_REG && !rr.x[p].b_reg[3] && bx[{rr.x[p].b_reg[4], rr.x[p].b_reg[2:0]}]) ||
@@ -245,6 +250,35 @@ module ap68080_agen
 	end
 
 	//----------------------------------------------------------------------
+	// RR: the FPU.  An operation that cannot trap, for all that is known here, leaves EX at once (f_left; ap68040_fpif.sv).  What it
+	// writes can be read by one that leaves RR 5 clocks later.  Nothing of the FPU follows one for its state machine (fp.lng) before
+	// that is done: fl has it until fp_jam does.  fc: what the last uop has written is not in fp_slow yet.
+	// frq: the replayed group must wait in EX
+	//----------------------------------------------------------------------
+	logic            frq, f_left, f_hold;
+	logic [3:0]      fv;                         // [s]: issued s+1 clocks ago, writes an FP register
+	logic [3:0][2:0] fd;
+	logic [6:0]      fl;
+	logic [2:0]      fc;
+	assign f_left = rr.a.fp.ov && !fp_slow && !(first && frq);
+	always_comb begin
+		f_hold = (rr.a.fpu && (fp_jam || fl != 7'd0)) || (rr.a.fp.ov && fc != 3'd0);
+		for (int s = 0; s < 4; s++)
+			if (fv[s] && ((rr.a.fp.s_v && fd[s] == rr.a.fp.s) || (rr.a.fp.d_v && fd[s] == rr.a.fp.d))) f_hold = 1'b1;
+	end
+	always_ff @(posedge clk) begin
+		fv <= {fv[2:0], rr_go && rr.a.fp.w && f_left};
+		fd <= {fd[2:0], rr.a.fp.d};
+		fl <= {fl[5], fl[4:0] & {5{!kill}}, rr_go && rr.a.fp.lng && f_left};
+		if (rr_go && rr.a.fp.sys) fc <= 3'd5;
+		else if (!blk && fc != 3'd0) fc <= fc - 3'd1;
+		if (kill && !redir) frq <= frq || frej;
+		else if (kill || commit) frq <= 1'b0;
+		if (rst || kill) fv <= '0;
+		if (rst) begin fl <= '0; fc <= 3'd0; frq <= 1'b0; end
+	end
+
+	//----------------------------------------------------------------------
 	// RR: registers still to be written by EX, and where base and index come from
 	//----------------------------------------------------------------------
 	localparam logic [1:0] F_OWN = 2'd0, F_UPD = 2'd1, F_WB0 = 2'd2, F_WB1 = 2'd3;
@@ -262,7 +296,7 @@ module ap68080_agen
 			.ra(rrn[g]), .q(front[g]));
 	end endgenerate
 	always_comb begin
-		rr_hold = rr.bad || l_hold;
+		rr_hold = rr.bad || l_hold || f_hold;
 		for (int k = 0; k < 2; k++) begin
 			for (int s = 0; s < 4; s++) for (int p = 0; p < PIPES; p++)
 				if (rrv[k] && pv[s][p] && pr[s][p] == rrn[k]) rr_hold = 1'b1;
@@ -343,6 +377,7 @@ module ap68080_agen
 		if (u_fin) pr[4] <= pr[0];
 		for (int p = 0; p < PIPES; p++) if (rr_go) pr[0][p] <= rr.x[p].d_reg;
 		ag_x <= rr.x;
+		if (f_left) ag_x[0].n <= 3'd0;
 		for (int p = 0; p < PIPES; p++)
 			if (rr.x[p].br == BR_COND && rr.x[p].pred) ag_x[p].alt <= rr.pc[p] + {27'd0, rr.ilen[p], 1'b0};
 		ag_o <= rrd; ag_s <= rrs;

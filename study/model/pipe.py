@@ -11,7 +11,7 @@ CC_READ = {2, 4, 11, 28, 29, 34, 36, 38}        # ADDX SUBX NEGX ROXL ROXR SCC B
 ALU_FUSE = {1, 3, 6, 7, 8, 9, 10, 22, 23, 24, 25, 26, 27, 31, 32, 33}
 
 class I:  # one instruction (or one uop in uop mode)
-    __slots__ = "pc ln n cyc w0 rag rex wex wag ld st addrs br cof op sz ccw ccr imm_src mis040 fpt era ers ewr".split()
+    __slots__ = "pc ln n cyc w0 ext rag rex wex wag ld st addrs br cof op sz ccw ccr imm_src mis040 fpt era ers ewr".split()
 
 def wide(c, sub, w, x):
     """AMMX: the wide registers (0-7 D0-D7, 8-31 E0-E23) this uop reads (era), stores (ers) and writes (ewr); rtl/ap68080_ammx.sv"""
@@ -26,6 +26,16 @@ def wide(c, sub, w, x):
     if sub in (0, 1, 5, 12, 14, 15): c.ewr.add(rd | (sub == 15))
     if sub == 6: c.ewr.add(rv)
 
+def fpu(c):
+    """T029: kind of an FPU instruction, FP registers it reads, the one it writes"""
+    x = c.ext; k = x >> 13; f = x >> 10 & 7; d = x >> 7 & 7; o = x & 127; n = bin(x & 255).count("1")
+    if c.w0 & 0x1C0: return "cond", (), None
+    if k == 3: return {1: "store.s", 5: "store.d"}.get(f, "store"), (d,), None
+    if k > 3: return ("crw", "crr", ("load", n), ("save", n))[k - 4], (), None
+    r = ([f] if k == 0 else []) + ([d] if o & 32 and o != 0x3A else [])
+    if o in (4, 0x41, 0x45, 0x20, 0x60, 0x64): return "div", r, d
+    return "int" if k == 2 and f in (0, 4, 6) and o & 32 else "op", r, None if o in (0x38, 0x3A) else d
+
 def load(path, uop_mode=False):
     out, cur, pcyc = [], None, None
     for line in open(path):
@@ -37,7 +47,7 @@ def load(path, uop_mode=False):
         ccw = int(f[16], 16); cond = int(f[17], 16); w0 = int(f[18], 16)
         first, last, dwe, upd, upd2, cof, mp, ag = [(fl >> k) & 1 for k in (7, 6, 5, 4, 3, 2, 1, 0)]
         if first or uop_mode or cur is None:
-            cur = I(); cur.pc = pc; cur.ln = 0 if uop_mode else 2 * ilen; cur.n = 0; cur.w0 = w0
+            cur = I(); cur.pc = pc; cur.ln = 0 if uop_mode else 2 * ilen; cur.n = 0; cur.w0 = w0; cur.ext = int(f[19], 16)
             cur.rag = set(); cur.rex = set(); cur.wex = set(); cur.wag = set(); cur.ld = 0; cur.st = 0; cur.addrs = []
             cur.br = 0; cur.cof = 0; cur.op = op; cur.sz = sz; cur.ccw = 0; cur.ccr = 0; cur.imm_src = 0; cur.mis040 = 0; cur.fpt = 0
             cur.era = set(); cur.ers = set(); cur.ewr = set()
@@ -138,6 +148,7 @@ def run(tr, P, stats=None):
     rex = [0] * 32; rag = [0] * 32; rcc = 0
     wx = [-99] * 32; AE = P.get("wide"); AS = P.get("wide_st", 0)      # clocks from an AMMX uop to a reader of its register, to a store of it
     LAT = P.get("lat", {}); CLAT = P.get("cc_lat", {})                  # clocks a result, its flags come later than the ALU's
+    FT = P.get("fp"); fr = [0] * 8; fa = fu = 0                          # FP registers ready; all done; the FPU's state machine free
     T = 0; slots = 0; mems = 0; only = False; fe = 0; fbytes = 0; busy = 0
     lost = collections.Counter(); groups = collections.Counter(); fused = collections.Counter(); six = 0; nfuse_in_group = 0
     i = 0; N = len(tr)
@@ -166,6 +177,10 @@ def run(tr, P, stats=None):
             for r in c.era | c.ers:
                 w = wx[r] + (AE if r in c.era else AS)
                 if w > t: t = w; why = "AMMX register wait"
+        if FT and c.op == OP_FPU:
+            fk, fs, fd = fpu(c); own = fk in ("op", "int", "div")
+            w = max([fu] + [fr[r] for r in fs]) if own else fa
+            if w > t: t = w; why = "FPU wait"
         if any(p.ccr for p in parts) and not (fz == "subq+bcc") and rcc > t: t = rcc; why = "flags wait"
         nm = sum(p.ld + p.st for p in parts); nm = 1 if fz == "quad move/clr" else nm
         n = max(p.n for p in parts)
@@ -190,7 +205,14 @@ def run(tr, P, stats=None):
         elif c.op == OP_FPU: lat = P["fpu"]
         elif c.op == OP_AM: lat = P["ammx"]
         elif c.op in LAT: lat = LAT[c.op]
-        if c.op == OP_FPU and c.fpt: n = max(n, round(c.fpt * P["fpu"])); lat = 0
+        if FT and c.op == OP_FPU:
+            lat = 0
+            if own:
+                w = T + n - 1 + FT[fk]; fa = max(fa, w)
+                if fk != "op": fu = w
+                if fd is not None: fr[fd] = w
+            else: n = FT[fk[0]](fk[1]) if type(fk) is tuple else FT[fk]
+        elif c.op == OP_FPU and c.fpt: n = max(n, round(c.fpt * P["fpu"])); lat = 0
         xs = sum(P["slow"].get(p.op, 0) for p in parts)                 # ops that hold their pipe for extra clocks
         if xs: n += xs
         done = T + n - 1
