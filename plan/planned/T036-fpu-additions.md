@@ -35,11 +35,27 @@ none expected
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+2026-12-25.  In this order, each step with its test first:
+
+1. FSAVE gave NULL after a first FPU instruction that is no operation (defect of T018, found by T029): `ap68040_fpif.sv` tells the FPU at END (every store,
+   FMOVEM, control register move) and at a CHK that traps for an unimplemented operand of an unimplemented instruction.  Conditionals leave NULL.  Test `t_fpu_null.s`.
+2. FINT, FINTRZ (`FINT_HW`): a move whose rounding position is not bit 0 but depends on the exponent.  The mantissa stays where it is: P2 counts the fraction bits,
+   P3 makes a mask of them and decides the rounding (guard, sticky), P4 passes the decision, P5 adds one below the mask and clears the fraction.  The position of
+   the pipeline stages stays, so FINT has FMOVE's latency, one a clock, and no path gets a second adder or shifter.  Below 1 the result is 0 or 1 by its own
+   exponent.  Denormals trap to vector 55 as for every operation (68040.library normalises them); far exponents and enabled exceptions go through the state machine,
+   which uses the same stages.  The result is not rounded to the FPCR's precision: PRM ("extended precision"), WinUAE and the 68040's FPSP agree; the model did it
+   (to correct, with a test in `ref/test_x080.cpp`).
+3. FMOVERZ, FMOVEURZ: the rounding mode of the store is RZ; the range check without a sign.
+4. FMOVE.D with a data register: two routines around the wide file's uops, which have the upper half; every operation of the hardware takes the source.
+5. FDBcc.L: as DBcc.L.
+
+Tests: `t_fpu_null`, `t_fint` (table from `tb/tools/gen_fint.py`, exact fractions), `t_fmoverz`, `t_fmove_dn`, `t_fdbcc_l`; FINT among the producers of `t_fpu_dep`;
+each with a planted fault.  `FINT_HW=0` and `X080=0`: `tb/sets/fpu.txt` and the corpus as before.
 
 ## Progress
 
-(dated lines, only added to)
+- 2026-12-25 10:20 started from cd5ab5a (T029)
+- 10:29 step 1 done: `t_fpu_null` stops at case 2 (NULL, not IDLE) before, passes in lock step and in the four port modes after
 
 ## Result
 

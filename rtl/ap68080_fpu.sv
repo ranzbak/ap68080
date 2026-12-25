@@ -57,6 +57,7 @@ module ap68080_fpu
 	/* verilator lint_on UNUSEDSIGNAL */
 	output wire  [95:0] fm_rdata,
 
+	input  wire         use_set,     // an instruction that is no operation used the FPU
 	output logic        fpu_used,
 	output wire         pdone,       // the request went into the pipeline (this clock)
 	output wire   [7:0] okv_next,    // register-ready flags, next clock
@@ -781,7 +782,7 @@ always_ff @(posedge clk) begin : fsm
 		end
 		if (ia_we) fpiar <= ia_wdata;
 		if (bsun_req) begin fpsr[15] <= 1'b1; fpsr[7] <= 1'b1; fpu_used <= 1'b1; end
-		if (fm_we) fpu_used <= 1'b1;
+		if (fm_we || use_set) fpu_used <= 1'b1;
 
 		// an enabled exception was deferred: its frame, from the operation's shadow (the exception chosen first,
 		// the frame filled the clock after)
