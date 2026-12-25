@@ -22,4 +22,4 @@ cmp -s "$b/new.sv" "$b/ap68040_backend.sv" || mv "$b/new.sv" "$b/ap68040_backend
 f="$r/ap68040_pkg.sv $r/gen/ap68040_upkg.sv"
 for m in "$r"/*.sv; do case $m in */ap68040_pkg.sv|*/ap68040_backend.sv) ;; *) f="$f $m";; esac; done
 SRCS="$f $r/fpu/ap040_fpu.v $b/ap68040_backend.sv $BRIDGE tb/ref040/ap68080.sv" INCS="-I$r -I$r/fpu" \
-	DEFS="$DEFS${MMU:+ +define+REF_MMU}" exec tb/build_sim.sh "$@"
+	DEFS="$DEFS +define+X080=0${MMU:+ +define+REF_MMU}" exec tb/build_sim.sh "$@"
