@@ -70,6 +70,7 @@ From the main session, 2026-12-25:
 - 2026-12-25, b6, `Ink STATS TIME 60` (photo from Paul), Picasso96, SOFT; ms a picture:
   AMMX 19.6 pictures/s: flow 6, ink 39, to the screen 4, rest 0. NOAMMX (FPU) 12.2 pictures/s: flow 9, ink 67, to the screen 4, rest 0.
   So AMMX is found and used, and is worth 1.61. Which Ink build it is, and the same table on qs1, are not noted.
+- 2026-12-25 about 22:28, b6: reset right after Ink, no problem (Paul; how many times is not noted). Then Mesh HIRES LOOP started as the long run.
 
 ## Result
 
