@@ -34,7 +34,7 @@ No decision in this file depends on a difference between the PDF and the PRM pag
 |---|---|---|
 | D0-D7 | 64 | The 68040 sees the low 32 bits. No 68040 instruction changes the upper half. (On the 68080 the bit-field instructions do, `pitfalls/bitfield-clobbers-upper-half-of-dn.md`; nothing may rely on it, so we do not copy that.) |
 | E0-E23 (= D8-D31) | 64 | Reached through BANK and the AMMX register fields. Undefined after power-up; reset does not clear them. |
-| A0-A7, USP, ISP, MSP | 32 | As the 68040, M bit and both supervisor stacks included. The PRM draws them 64 wide; no documented instruction reads or writes bits 63-32, so they do not exist here. |
+| A0-A7, USP, ISP, MSP | 32 | As the 68040, M bit and both supervisor stacks included. The PRM draws them 64 wide; only LOADI and STOREI with an A or B register number could touch bits 63-32, so they do not exist here (section 8, 5). |
 | B0-B7 (= A8-A15) | 32 | Long data and AMMX addressing only (`prm/b-registers.md`). |
 | PC, SR, CCR, VBR, SFC, DFC, CACR | | As the 68040. SR bit 11 is the Apollo bit (section 6). |
 | FP0-FP7, FPCR, FPSR, FPIAR | 80 | As the 68040. FP8-FP31: not built, section 7. |
@@ -93,6 +93,11 @@ Status: **build** = documented well enough, in the plan; **have** = already in t
 Rule for the decoder: a 68080 form is recognised only where the 68040 would take an illegal-instruction or
 line F exception, or where the 68040's own decoding requires bits that "must be zero" to be non-zero.
 
+"trap" is not always what happens. The words below are a legal instruction of the 68040 with reserved bits set, and the
+68040 ignores those bits, so a 68080 program that uses them goes wrong without an exception: MOVS, MOVZ, MOVZ2 and CLR32
+(`$0E00`-`$0EBF`) run as MOVES in supervisor mode (in user mode: vector 8); MOVE16 and MOVE8 (AMMX, `$0EC0`-`$0EFF`)
+with a memory operand run as CAS.L, MOV16Count (`$04C0`) as CMP2.L. The AP68040 has MOVE16 (An)+,(An)+ at `$0ED8` (section 8, 1).
+
 ### 3.2 AMMX, 64-bit: the definite list
 
 Line F, coprocessor id 7: first word `1111 111A BD EA(6)`, second word `Reg-B(4) Reg-D(4) Code(8)`.
@@ -132,10 +137,10 @@ A, B, D extend the register numbers to E0-E23. Operand `<vea>`: PRM `prm/address
 | 2A | MINTERM | `prm/ammx/minterm.md` | full; DS: discontinued | build |
 | 2C-2F | PCMPGEB/W, PCMPGTB/W | `prm/ammx/pcmpccb.md`, `pcmpccw.md` | full | have |
 | 30-37 | PMINSB/W, PMINUB/W, PMAXSB/W, PMAXUB/W | `prm/ammx/pminb.md` ... | full | have |
-| 38, 39 | LSRQ, LSLQ | `prm/ammx/lsdq.md` | full | build |
+| 38, 39 | LSLQ, LSRQ | `prm/ammx/lsdq.md` (0 = left) | full; DS has the two the other way round (C22) | build |
 | 3E | TEX | `prm/ammx/tex.md` | part: it reads SAGA texture state | trap (belongs to the SAGA chipset, section 7) |
 | 3F | REX | `prm/ammx/rex.md` | part | trap |
-| - | VPERM #n,a,b,d | `prm/ammx/vperm.md` | full for registers | have, registers; memory form build |
+| - | VPERM #n,a,b,d | `prm/ammx/vperm.md` | full for registers | have, registers. No page gives an encoding for a memory form: not built |
 | | B registers as AMMX address registers | `prm/b-registers.md` | full | build |
 | | FREE codes 0D, 1F, 2B, 3A-3D | DS | - | trap |
 
@@ -250,6 +255,7 @@ what the cputest corpus runs against).
 | C19 | Shift counts in registers | modulo 64 | modulo 64 (`isa-notes-measured.md`) | - | no conflict |
 | C20 | Misaligned and PC-relative destinations | PC-relative destinations illegal | some allowed (`prm/integer-unit.md`), with a known fault (`pitfalls/pc-relative-destination.md`) | 68080 code that writes PC-relative | trap as the 68040; ideas file I204. |
 | C21 | MOVE16 with address bits 3-0 not zero | bits ignored: the 16-byte line that holds the address (PRM 4-126) | moves 16 bytes at any address | 68080 copy loops; 68040 code that relies on the masking | 68080 under the switch. |
+| C22 | LSLQ and LSRQ (codes 38, 39) | - | PRM `lsdq.md`: bit 0 of the code 0 = left; vasm 2.0f the same; DS and the comments in the AP68040's tests the other way round | Any program that uses them | As the PRM and the assembler: 38 left, 39 right. |
 
 ## 7. Not built, and why
 
@@ -266,3 +272,35 @@ in the task file named.
 | 68080 "microcode" transcendentals in the core | conflicts with the 68040 (it traps to the library); possible later behind a parameter | I201 |
 | Line A instructions | in no released 68080 core | W304 |
 | MMU | requested: none, as the 68080 | - |
+
+## 8. What the manual leaves open
+
+Found while the reference model was written from the manual (T033); "model" is what `ref/` does until Paul decides or a
+run on a real 68080 shows it. Each case has a unit test in `ref/test_x080.cpp`, so a decision is one line there and one in
+the model.
+
+| # | Point | What the documents say | Model |
+|---|---|---|---|
+| 1 | MOVE16 (AMMX) (An)+,(An)+ `$0ED8 $541x` | Table 3.1: not built. But the AP68040 has it and three of its programs use it | CAS.L, as the 68040 |
+| 2 | MASAC with one accumulator for both (type 1, AcA = AcB) | `mac.md` has the single form for types 0 and 3 only | illegal instruction; the AP68040 adds once |
+| 3 | MAC with An as `<nea>`; with E registers | `<nea>` is `<ea>` plus a bank (`address-modes.md`) | both work; the AP68040 refuses both |
+| 4 | MAC: a product that overflows when scaled up; reading an accumulator whose overflow byte is in use | nothing | one bit more is kept, bits below 2^24 cut (floor); the read gives bits 39-8, no saturation, and clears all 48; a write (MOVEC Rn,ACC) sets the lower byte to 0 |
+| 5 | LOADI, STOREI: register numbers 24-39; A and B registers | numbers without a register; 64 bits into a 32-bit register | nothing is loaded, 0 is stored; the lower long word is loaded, the upper one is stored as 0 |
+| 6 | UNPACK1632, values between 0 and full | only 0 and all ones in the example | the upper bits again as the lower ones |
+| 7 | PACK3216 | the example has 0 and FF only | cut, not rounded |
+| 8 | PMULA | alpha 255 copies; the rest by formula | product divided by 256, cut; the result's alpha byte is 0, also for alpha 255 |
+| 9 | STOREM3 bit 6 of the first word; masks and a register as destination | undefined; "memory" only | bit 6 set: line F; to a register all bytes are written |
+| 10 | STOREC with a count above 8 or negative | nothing | 8 bytes; none |
+| 11 | BANK before an instruction that is not in the list of `integer-unit.md` (ADDQ, SUBQ, BCHG, ADDIW, CMPIW, ADD, ...) | "not correct yet" | illegal instruction at the prefix |
+| 12 | BANK before an instruction with one register: AA or BB | PRM: BB; vasm 2.0f sets AA only (`clr.l e1` clears D1) | BB |
+| 13 | BANK, bits 63-32 of En after a 32-bit instruction | nothing | unchanged, as for Dn |
+| 14 | The `$0E00` forms and `([...])` | PRM: `<nea>` = `<ea>`; the developer: not these modes (`new-instructions-core-12893.md`) | illegal instruction |
+| 15 | MOVE2 flags | PRM: from the first; the developer: as two MOVEs | the second |
+| 16 | MOVE2, two encodings | PRM: bit 10 = 1 from core 12898, another one to core 12880, which vasm 2.0f still emits | both |
+| 17 | MOVEX, MOVEH, MOVE2 to An | "data or address-register" | a word is sign-extended, no flags, as MOVEA |
+| 18 | MOVIW, ADDIW with An | nothing | illegal instruction |
+| 19 | TOUCH with a full extension word, `$F628`-`$F62F` | `touch.md` contradicts itself: "includes the full extension format", "use only the brief" | line F |
+| 20 | FMOVEURZ of a negative number; FPCC after FMOVERZ | nothing | -1 and less: 0 with OPERR; FPCC unchanged, as FMOVE FPn,<ea> |
+| 21 | A double in Dn as the source of FADD, FABS and the others | the page names FMOVE only | works for every hardware instruction |
+| 22 | MULx.L and DIVx.L with bank bits in the extension word (core 12898) | `muls-mulu.md`, `divs-divu.md`; not in table 3.1 | the bits are ignored, as the 68040 |
+| 23 | PCR: what opens it (decision D4) and what can be written | "ESS" is read and written | the write of `$04400101` in supervisor mode opens it until the next reset; only ESS changes |
