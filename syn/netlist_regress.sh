@@ -39,7 +39,7 @@ sim() {
 # Without a simulator run_tests.sh and run_rand.sh build that of the RTL: every PASS must be the netlist bench's own.  A program that
 # waits (WAITS) may fail, but as it does on the RTL
 only_net() {
-	! grep ' PASS ' "$1" | grep -v netlist_cycles= || { echo "NETLIST FAIL: these did not run on the netlist"; rc=1; }
+	! grep ' PASS ' "$1" | grep -v "cycles=[0-9]*/netlist" || { echo "NETLIST FAIL: these did not run on the netlist"; rc=1; }
 	! grep 'netlist differs' "$1" || rc=1
 }
 seeds=${SEEDS:-$([ $# = 0 ] && echo 200 || echo 0)}

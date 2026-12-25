@@ -50,7 +50,7 @@ If the netlist simulation is too slow for the whole set, run the directed set on
 - 2026-12-25: **a false pass in this task's own script, found and fixed.** The first 24 random seeds were reported as NETLIST PASS but had run on
   the RTL alone: the netlist bench with lock step did not compile, the script went on without a simulator, and `run_rand.sh` then builds the RTL's.
   Those 24 do not count. The directed runs had a netlist simulator (no failed build in their logs, seen in the running processes). Now a failed
-  build ends the run, each PASS of the netlist bench says `netlist_cycles=` and the script refuses any other; `netlist_test.sh nosim` tests it.
+  build ends the run, each PASS of the netlist bench says `cycles=<n>/netlist` and the script refuses any other; `netlist_test.sh nosim` tests it.
 - 2026-12-25: the netlist of the moved declarations is bit-identical to that of ed4bd6a (md5 without the header), log clean.
 - 2026-12-25: **V1 took three plants.** Declared later in the same block, and as a select `.we(we[g])` behind the block: Vivado builds both right
   (same cell counts, the netlist run rightly passes). Only a plain name declared behind the block is undriven. `syn/test/implicit_net.sv` had
