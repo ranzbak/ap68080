@@ -183,7 +183,7 @@ module ap68080_exec
 				S_R0:    b[g] = wb_res[0];
 				default: b[g] = PIPES == 1 ? u_res : wb_res[PIPES-1];
 			endcase
-			taken[g] = ex_x[g].br != BR_COND || (ex_c[g].dec ? !cc[g] && b[g][15:0] != 16'd0 : cc[g]);
+			taken[g] = ex_x[g].br != BR_COND || (ex_c[g].dec ? !cc[g] && (b[g][15:0] != 16'd0 || (!ex_c[g].wd && b[g][31:16] != 16'd0)) : cc[g]);
 			ex_mis[g] = ex_x[g].br != BR_NONE && (taken[g] != ex_x[g].pred || ex_em[g] ||
 				(ex_x[g].br == BR_A && a[g] != ex_x[g].alt) || (ex_x[g].br == BR_B && b[g] != ex_x[g].alt));
 			ex_odd[g] = (ex_x[g].br == BR_A && a[g][0]) || (ex_x[g].br == BR_B && b[g][0]) || (ex_x[g].br == BR_EA && ex_x[g].alt[0]);
