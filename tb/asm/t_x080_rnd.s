@@ -440,6 +440,7 @@ t8:
 	dc.w	$710D,$0884,$00DF
 	dc.w	$4E7A,$181C
 	bsr.l	dump
+	ori.w	#$8000,sr
 	dc.w	$4E7A,$181D
 	dc.w	$4CC9,$3A27
 	dc.w	$7102,$0681,$FA39,$118B
@@ -538,7 +539,6 @@ t12:
 	dc.w	$4C38,$5CE4,$4116
 	dc.w	$4E7A,$D81D
 	dc.w	$1478,$40D0
-	ori.w	#$8000,sr
 	dc.w	$7104,$0A41,$52B5
 	dc.w	$13CA,$0000,$4118
 	dc.w	$7102,$E3A1
@@ -556,6 +556,7 @@ t12:
 	dc.w	$FE4A,$2210
 	dc.w	$1258
 	bsr.l	dump
+	eori.w	#$C000,sr
 	dc.w	$1058
 	dc.w	$0EA9,$D810,$FFEA
 	dc.w	$0E93,$2C0D
@@ -655,7 +656,6 @@ t17:
 	dc.w	$C583
 	dc.w	$0E70,$1C16,$7A2E
 	dc.w	$ED9A
-	andi.w	#$7FFF,sr
 	dc.w	$0EB8,$DC32,$4114
 	dc.w	$0E1A,$081E
 	dc.w	$1070,$7A32
@@ -675,6 +675,7 @@ t17:
 	dc.w	$7103,$59C9,$0005,$5286
 	dc.w	$7103,$E725
 	bsr.l	dump
+	andi.w	#$3FFF,sr
 	dc.w	$6F02,$5284
 	dc.w	$4C03,$4000
 	dc.w	$373D,$742D

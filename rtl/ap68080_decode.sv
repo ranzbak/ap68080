@@ -556,8 +556,9 @@ module ap68080_decode
 		if (s.x.ren[1]) begin r.opw[11:9] = {2'b11, s.x.rny[1]}; r.ea1.r = r.opw[11:9]; end
 		if (s.x.ren[2]) r.ext1[15:12] = {3'b011, s.x.rny[2]};
 		if (s.x.ren[3]) r.ext2[15:12] = {3'b011, s.x.rny[3]};
-		// (FMOVE(M) of control registers and FMOVEM are on the list as well, to memory only: not to Dn or An)
-		r.t0    = a.t0 || (op[15:6] == 10'b1111_0010_00 && op[5:4] != 2'd0 && w1[15] && w1[13]);
+		// (FMOVE(M) of control registers and FMOVEM are on the list as well, to memory only: not to Dn or An; the 68080's
+		// words in the space of MOVES are not)
+		r.t0    = (a.t0 && !s.x.user) || (op[15:6] == 10'b1111_0010_00 && op[5:4] != 2'd0 && w1[15] && w1[13]);
 		r.mi    = r.ea0.mi != 2'd0 || r.ea1.mi != 2'd0;
 		r.br_v  = s.br_v; r.kind = s.kind; r.known = s.pr.known; r.way = s.pr.way;
 		r.pred  = s.br_v && (s.pr.taken || s.uncond || s.ret);
