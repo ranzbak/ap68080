@@ -184,6 +184,7 @@ void ammx() {
 	test("STOREI with 64"); a(1, BUF); q(0, 0xD0D0D00000000040); xm(BUF, 0xD0D0D00000000040); ok({0xFE11, 0x0104});
 	test("STOREI with 9: A1"); a(1, BUF); q(0, 9); xm(BUF, BUF); ok({0xFE11, 0x0104});
 	test("STOREI with 16: B0, from e16"); a(1, BUF); q(E0 + 16, 16); xm(BUF, in.w.b[0]); ok({0xFE91, 0x8104});
+	test("STOREI with 30: no register, 0"); a(1, BUF); q(0, 30); xm(BUF, 0); ok({0xFE11, 0x0104});
 
 	// storem.md, storeilm.md, storec.md, storem3.md
 	u64 s = 0x1122334455667788;
@@ -199,6 +200,7 @@ void ammx() {
 	test("STOREC 8"); a(2, BUF); q(0, s); q(1, 8); xm(BUF, s); ok({0xFE12, 0x0124});
 	test("STOREC 256 + 1, a long"); a(2, BUF); q(0, s); q(1, 257); xm(BUF, s); ok({0xFE12, 0x0124});
 	test("STOREC -1"); a(2, BUF); q(0, s); q(1, 0xFFFFFFFF); ok({0xFE12, 0x0124});
+	test("STOREC -25"); a(2, BUF); q(0, s); q(1, 0xFFFFFFE7); ok({0xFE12, 0x0124});
 	test("STOREC (a2)+ steps by 8"); a(2, BUF); xa(2, BUF + 8); q(0, s); q(1, 1); xm(BUF, 0x11, 1); ok({0xFE1A, 0x0124});
 	test("STOREC -(b2) steps by 8"); b(2, BUF + 8); xb(2, BUF); q(0, s); q(1, 2); xm(BUF, 0x1122, 2); ok({0xFF22, 0x0124});
 	test("STOREC to a register: all"); q(0, s); q(1, 0); xq(2, s); ok({0xFE02, 0x0124});
@@ -287,6 +289,7 @@ void ammx() {
 	op3("LSLQ 12 (manual)", 0x38, 12, 0x0123456789ABCDEF, 0x3456789ABCDEF000);
 	op3("LSRQ 12", 0x39, 12, 0xF123456789ABCDEF, 0x000F123456789ABC);
 	op3("LSLQ modulo 64", 0x38, 0xFFFFFFFFFFFFFFC0, 0x0123456789ABCDEF, 0x0123456789ABCDEF);
+	op3("LSLQ 40", 0x38, 40, 0x0123456789ABCDEF, 0xABCDEF0000000000);
 	op3("LSRQ 63", 0x39, 0x3F, 0xF123456789ABCDEF, 1);
 	auto trans_in = [] (int n) { q(n, 0xA0A1A2A300112233); q(n + 1, 0xB0B1B2B344556677); q(n + 2, 0xC0C1C2C38899AABB); q(n + 3, 0xD0D1D2D3CCDDEEFF); };
 	test("TRANSLO (manual)"); trans_in(0); xq(6, 0x001144558899CCDD); xq(7, 0x22336677AABBEEFF); ok({0xFE00, 0x0603});
@@ -308,7 +311,7 @@ void ammx() {
 	static const int t[][2] = {
 		{0xFE10, 0x4101}, {0xFE10, 0x8101}, {0xFE10, 0xC101}, {0xFE10, 0x2101}, {0xFE90, 0x0101}, {0xFE90, 0x1101},   // SPLAT, reserved
 		{0xFE10, 0x0204}, {0xFE50, 0x0004}, {0xFE10, 0x1F04}, {0xFE50, 0x0104},                                        // STORE
-		{0xFE3C, 0x0004}, {0xFE3A, 0x0004}, {0xFE3B, 0x0004}, {0xFF3C, 0x0105}, {0xFE3C, 0x0106}, {0xFE3C, 0x0107},   // no destination
+		{0xFF38, 0x0004}, {0xFF39, 0x0004}, {0xFE3C, 0x0004}, {0xFE3A, 0x0004}, {0xFE3B, 0x0004}, {0xFF3C, 0x0105}, {0xFE3C, 0x0106}, {0xFE3C, 0x0107},   // no destination
 		{0xFE3C, 0x0124}, {0xFE3C, 0x0125}, {0xFE3C, 0x0126}, {0xFE50, 0x0126},
 		{0xFE3D, 0x0101}, {0xFE3E, 0x0101}, {0xFF38, 0x0101}, {0xFF39, 0x0101}, {0xFF3A, 0x0101}, {0xFF3B, 0x0101}, {0xFF3D, 0x0101},
 		{0xFE01, 0x0402}, {0xFE10, 0x0402}, {0xFE00, 0x0502}, {0xFE80, 0x0402}, {0xFE00, 0x1403}, {0xFE02, 0x0403},   // TRANS
@@ -319,6 +322,7 @@ void ammx() {
 	test("AMMX in user mode"); sr(0x0000); q(0, 1); q(1, 2); xq(2, 3); ok({0xFE00, 0x1210});
 	// a bus error: nothing has changed
 	test("LOAD (a0)+, bus error in the second long word"); a(0, 0xFFFC); trap(2, {0xFE18, 0x0301});
+	test("LOAD (b1)+, the same: B1 too"); b(1, 0xFFFC); trap(2, {0xFF19, 0x0301});
 }
 
 //------------------------------------------------------------------------------------------------- integer
@@ -335,6 +339,7 @@ void integer() {
 	test("CMPIW.L #,An"); trap(4, {0x4E08, 1});
 	test("MOVIW.L (manual)"); xd(0, 0xFFFF8123); xcc(0x18); ok({0x303D, 0x8123});
 	test("MOVIW.L #0,-(a7)"); xa(7, STACK - 4); xm(STACK - 4, 0, 4); xcc(0x14); ok({0x3F3D, 0});
+	test("MOVIW.L #,a0"); trap(4, {0x307D, 5});
 	test("MOVIW.L #1234,4(a0)"); a(0, BUF); xm(BUF + 4, 0x1234, 4); xcc(0x10); ok({0x317D, 0x1234, 4});
 	test("EXTUB.L (manual)"); d(0, 0xABCDEFE3); xd(0, 0xE3); xcc(0x10); ok({0x4BC0});
 	test("EXTUB.L zero"); d(7, 0xABCDEF00); xd(7, 0); xcc(0x14); ok({0x4BC7});
@@ -356,6 +361,7 @@ void integer() {
 	test("MOVEX.L d0 to d16(pc)"); trap(4, {0x0EBA, 0x0810, 0});
 	test("MOVEX with a memory indirect operand"); a(0, BUF); trap(4, {0x0EB0, 0x0010, 0x0161, 0});
 	test("MOVEX with a banked address register"); trap(4, {0x0E88, 0x1110});
+	test("MOVEX.L d0 to a1 with a bank"); trap(4, {0x0E80, 0x9050});
 
 	// moveh.md
 	test("MOVEH d3,(a1)+ (manual)"); a(1, BUF); xa(1, BUF + 2); d(3, 0x12345678); xm(BUF, 0x1234, 2); xcc(0x10); ok({0x0E59, 0x3813});
@@ -383,7 +389,9 @@ void integer() {
 	// not built: they do what a 68040 does with them (MOVES)
 	test("MOVZ2 in user mode"); sr(0); a(0, BUF); trap(8, {0x0E50, 0x20D2});
 	test("CLR32 in user mode"); sr(0); a(0, BUF); trap(8, {0x0E90, 0x081E});
+	test("MOVEH.L in user mode"); sr(0); a(0, BUF); trap(8, {0x0E90, 0x3013});
 	test("MOVES still works"); a(0, BUF); m(BUF, 0x1234, 2); xd(1, (in.r[1] & 0xFFFF0000) | 0x1234); ok({0x0E50, 0x1000});
+	test("MOVES ([4,a0],8),d1 too"); a(0, BUF); m(BUF + 4, BUF + 64, 4); m(BUF + 72, 0x1234, 2); xd(1, (in.r[1] & 0xFFFF0000) | 0x1234); ok({0x0E70, 0x1000, 0x0162, 4, 8});
 
 	// touch.md
 	test("TOUCH 0(a1,d1.w)"); a(1, 0xF0000000); ok({0xF631, 0x1000});
@@ -440,6 +448,7 @@ void integer() {
 
 	// mac.md: 8 bits of overflow, 32 bits, 8 bits below; what is lower is cut before it is added
 	auto mac_in = [] { d(1, 0x01020304); d(2, 0x00200030); acc(0, 0); acc(1, 0x00123456789A); };
+	test("MAAC ([4,a0],8),d2: <nea> is <ea> (address-modes.md)"); mac_in(); a(0, BUF); m(BUF + 4, BUF + 64, 4); m(BUF + 72, 0x01020304, 4); xacc(0, 0x204090); ok({0x4C30, 0x2020, 0x0162, 4, 8});
 	test("MASAC (manual)"); mac_in(); xacc(0, 0x000000204090); xacc(1, 0x00123436380A); ok({0x4C01, 0x2430});
 	test("MAAAC"); mac_in(); xacc(0, 0x204090); xacc(1, 0x123476B92A); ok({0x4C01, 0x2030});
 	test("MSSAC"); mac_in(); xacc(0, -0x204090); xacc(1, 0x00123436380A); ok({0x4C01, 0x2C30});
@@ -471,6 +480,8 @@ void integer() {
 	test("MOVEC pcr,d1 after the key"); { d(0, Ref::PCR_KEY); xd(1, 0x04400101); Ref *c = run({0x4E7B, 0x0808, 0x4E7A, 0x1808}); c->step(); compare(*c, c->step(), -1, CODE + 8); }
 	test("MOVEC d2,pcr after the key: only ESS"); { d(0, Ref::PCR_KEY); d(2, 0xFFFFFFFE); xd(1, 0x04400100); Ref *c = run({0x4E7B, 0x0808, 0x4E7B, 0x2808, 0x4E7A, 0x1808}); c->step(); c->step(); compare(*c, c->step(), -1, CODE + 12); }
 
+	test("PCR: a reset locks it again"); { d(0, Ref::PCR_KEY); Ref *c = run({0x4E7B, 0x0808, 0x4E7A, 0x1808}); c->step(); c->reset(); c->pc = CODE + 4; int v = c->step().vec; tests++; if (v != 4) { failed++; printf("FAIL %s\n", name); } }
+
 	// move-sr.md, apollo-bit.md
 	test("MOVE sr,d0, user mode"); sr(0x081F); xd(0, (in.r[0] & 0xFFFF0000) | 0x081F); ok({0x40C0});
 	test("ORI #$800,sr, user mode"); sr(0x001F); out.sr = 0x081F; ok({0x007C, 0x0800});
@@ -478,6 +489,7 @@ void integer() {
 	test("ORI #$801,sr, user mode"); sr(0); trap(8, {0x007C, 0x0801});
 	test("ANDI #$F7FE,sr, user mode"); sr(0); trap(8, {0x027C, 0xF7FE});
 	test("EORI #$800,sr, user mode"); sr(0); trap(8, {0x0A7C, 0x0800});
+	test("EORI #$F7FF,sr, user mode"); sr(0); trap(8, {0x0A7C, 0xF7FF});
 	test("MOVE d0,sr, user mode"); sr(0); trap(8, {0x46C0});
 	test("the Apollo bit goes into the frame"); sr(0x0800); trap(10, {0xA000});
 }
@@ -529,8 +541,8 @@ void bank() {
 	one("BFCLR e1{4:8}", {0x7105, 0xECC1, 0x0108}, 0x11112222FFFFFFFF, 0x11112222F00FFFFF, 0x18);
 	one("BFCHG e1{28:8} round the end", {0x7105, 0xEAC1, 0x0708}, 0x111122220000000F, 0x11112222F0000000, 0x18);
 	one("BFTST e1{0:32}", {0x7105, 0xE8C1, 0x0000}, v, v, 0x10);
-	test("LSL.L e1,d1"); q(E0 + 1, 0xFFFFFFFF00000041); d(1, 0x40000001); xd(1, 0x80000002); xcc(0x08); ok({0x7104, 0xE3A9});
-	test("EOR.L e1,d1"); q(E0 + 1, v); d(1, 0x33334444); xd(1, 0); xcc(0x14); ok({0x7104, 0xB381});
+	test("LSL.L e1,d2"); q(E0 + 1, 0xFFFFFFFF00000041); d(1, 2); d(2, 0x40000001); xd(2, 0x80000002); xcc(0x08); ok({0x7104, 0xE3AA});
+	test("EOR.L e1,d2"); q(E0 + 1, v); d(2, 0x33334444); xd(2, 0); xcc(0x14); ok({0x7104, 0xB382});
 	test("BTST e1,d2"); q(E0 + 1, 32 + 4); d(2, 0x10); xcc(0x1B); ok({0x7104, 0x0302});
 	test("BSET d2,e1"); d(2, 0); q(E0 + 1, 0); xq(E0 + 1, 1); ok({0x7101, 0x05C1});
 	test("CLR.L e1 with AA alone clears d1"); xd(1, 0); xcc(0x14); ok({0x7104, 0x4281});
@@ -548,7 +560,8 @@ void bank() {
 		{0x7105, 0x0841}, {0x7105, 0x5281}, {0x7105, 0x4AC1}, {0x7105, 0x4801}, {0x7105, 0x06C1}, {0x7105, 0x4E01},                     // bchg addq tas nbcd addiw cmpiw: not in the list
 		{0x7105, 0xF200}, {0x7105, 0xFE00}, {0x7100, 0x4E71}, {0x7100, 0x7100}, {0x7100, 0x003C}, {0x7100, 0x007C},                     // fpu ammx nop bank ccr sr
 		{0x7110, 0x2001}, {0x7140, 0x2001}, {0x7304, 0x2001}, {0x7180, 0x2001},                                                         // CC, SS
-		{0x7101, 0x2041}, {0x7104, 0x2009}, {0x7104, 0x2010}, {0x7101, 0x2080}, {0x7105, 0x4290}};                                      // the bank of an address
+		{0x7101, 0x2041}, {0x7104, 0x2009}, {0x7104, 0x2010}, {0x7101, 0x2080}, {0x7105, 0x4290},
+		{0x7101, 0x20D8}, {0x7104, 0x1009}, {0x7101, 0x0141}};     // (a0)+ unchanged; b1 with a bank; bchg d0,d1                                      // the bank of an address
 	for (auto &x : t2) { test("BANK that traps"); a(0, BUF); trap(4, {x[0], x[1], 0, 0}); }
 }
 
@@ -577,6 +590,7 @@ void fpu() {
 	test("FMOVEURZ.L 2^32"); f(0, {0x401F, one.m}); xd(1, ~0u); out.fpsr = OPERR; ok({0xF201, 0x6003});
 	test("FMOVEURZ.L -1/3 is 0"); f(0, third); xd(1, 0); out.fpsr = INEX; ok({0xF201, 0x6003});
 	test("FMOVEURZ.L -1"); f(0, {0xBFFF, one.m}); xd(1, 0); out.fpsr = OPERR; ok({0xF201, 0x6003});
+	test("FMOVEURZ.W -2"); f(0, {0xC000, one.m}); xd(1, in.r[1] & 0xFFFF0000); out.fpsr = OPERR; ok({0xF201, 0x7003});
 	test("FMOVEURZ.B 255"); f(0, {0x4006, 0xFF00000000000000}); xd(1, in.r[1] | 0xFF); ok({0xF201, 0x7803});
 	test("FMOVEURZ.L -infinity"); f(0, {0xFFFF, 0}); xd(1, 0); out.fpsr = OPERR; ok({0xF201, 0x6003});
 	test("FMOVEURZ.L, signalling NaN"); f(0, {0x7FFF, 0x2000000000000000}); xd(1, 0x60000000); out.fpsr = SNAN; ok({0xF201, 0x6003});
@@ -601,6 +615,9 @@ void off() {
 	for (auto &x : t) { test("68080 word, no 68080"); trap(x[0], {x[1], x[2], x[3]}); }
 	static const int u[][2] = {{0x40C0, 0}, {0x007C, 0x0800}, {0x027C, 0xF7FF}, {0x4E7A, 0x0801}, {0x0E50, 0x2403}, {0x0E18, 0x081E}};
 	for (auto &x : u) { test("privileged, no 68080"); sr(0); trap(8, {x[0], x[1]}); }
+	cfg.pcr_mode = 2;
+	test("PCR always open, no 68080"); trap(4, {0x4E7A, 0x0808});
+	cfg.pcr_mode = 1;
 	test("SR has no bit 11"); d(0, 0x2F00); out.sr = 0x2700; ok({0x46C0});
 	test("MAC word is a MULU.L"); d(1, 3); d(2, 5); xd(2, 15); xcc(0x10); ok({0x4C01, 0x2020});
 	test("MOVE16 cuts the addresses"); a(1, BUF + 3); a(2, BUF + 0x45); xa(1, BUF + 19); xa(2, BUF + 0x55); for (int i = 0; i < 16; i++) out.m[BUF + 0x40 + i] = in.m[BUF + i]; ok({0xF621, 0xA000});

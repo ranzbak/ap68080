@@ -1408,11 +1408,10 @@ void Ref::perm() {
 	set_d(d, 4, v);
 }
 
-// <nea>: no memory indirect mode; the bank belongs to a data register
+// <nea> (address-modes.md): <ea>, and a bank for a data register
 Ref::Ea Ref::nea(int size, int bank, bool dest, bool mem_only) {
 	int m = op >> 3 & 7, modes = (dest ? ALT : ALL) & (mem_only ? ~(DN | AN | IMM) : ~0);
 	if (m && bank) illegal();
-	no_ind = true;
 	Ea e = ea(size, modes);
 	if (!m) e.reg = banked(e.reg, bank);
 	return e;
@@ -1423,6 +1422,7 @@ bool Ref::move080() {
 	u16 e = ifetch(pc);
 	int n = size_of(op), a = e >> 8 & 3, b = e >> 6 & 3, low = e & 0x3F;
 	bool out = e & 0x800;
+	no_ind = true;                                   // the $0E00 forms have no ([...]) (new-instructions-core-12893.md)
 	auto reg = [&](int x, int bank) { if (x >= 8 && (bank || n == 1)) illegal(); return banked(x, bank); };
 	if ((e & 0xFCFF) == 0x081E && n < 4) {           // CLR8, CLR16
 		fetch();
@@ -1448,7 +1448,7 @@ bool Ref::move080() {
 		if (out || r2 < 8 || r2 > 15) nz(v2, n);
 		return true;
 	}
-	if ((low != 0x10 || n == 1) && (low != 0x13 || n != 2)) return false;
+	if ((low != 0x10 || n == 1) && (low != 0x13 || n != 2)) return no_ind = false;
 	int x = reg(e >> 12, b), to;
 	fetch();
 	Ea m = nea(n, a, out, false);
@@ -1512,7 +1512,7 @@ void Ref::ammx() {
 		set_q(dn, o);
 		return;
 	}
-	bool quad = !(op & 0xB3) && !bn, pair = !(dn & 1);                      // quad: D0, D4, E0, ... E20
+	bool quad = !(op & 0x33) && !bn, pair = !(dn & 1);                      // quad: D0, D4, E0, ... E20
 	bool dest = (code >= 4 && code <= 7) || (code >= 0x24 && code <= 0x26);
 	bool ok = mode < 7 || (dest ? !hi && ry < 2 : ry == 4 || (!hi && ry < 4));
 	switch (code) {

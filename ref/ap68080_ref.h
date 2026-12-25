@@ -117,7 +117,7 @@ private:
 	int    mask_before = 7; // the interrupt mask at the boundary before
 	bool   pcr_open = false, pcr_ess = true;
 	int    ba = 0, bb = 0, eb = 0;          // BANK: its AA and BB, and the one for a Dn in the next effective address
-	bool   no_ind = false;                  // <nea>: no memory indirect mode
+	bool   no_ind = false;                  // the $0E00 forms: no memory indirect mode
 	struct Berr { u32 a; bool wr; };
 	std::vector<Berr> berrs;
 	bool   berr_hit(u32 a, int n, bool wr);
