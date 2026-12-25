@@ -104,3 +104,10 @@ From T018:
 - `FINT_HW` = 1 changes nothing in the core yet: FINT and FINTRZ trap. The lock step gives the model the parameter as it is, so a program that uses them must run
   with `+define+FINT_HW=0` (`t_fpu`: also `X080=0`, for the double in Dn). The model has both already (`fint_hw`, `dq` in `ref_fpu.cpp`).
 - To build: opmodes 01 and 03 in `op_in_hw` (it stands twice: `ap68080_fpu.sv` and `ap68040_fpif.sv`) and the operation itself in the FPU's state machine.
+
+## Gate on the VM (2026-12-25, `syn/gate_t036.sh`)
+
+- Core alone at 7.315 ns: WNS +0.003, 23,897 LUTs (T022: 23,716), 12,780 flip-flops, 46.5 BRAM, 21 DSP. Synthesis log clean.
+- Full device (13 filler blocks, 56,144 LUTs) at 7.815 ns: WNS +0.101, reaches 7.71 ns: **1.10 ns left at 8.815** (T022: 1.33).
+- The script ends with FAIL for its last rule alone: the FPU is among the ten worst paths, `f_din` to `fpu/p1_ae` (23 levels with the carry cells;
+  +0.67 with T022, +0.10 here, the RTL of the path is the same). Merged all the same: the wanted reserve is 1.0 ns. The path goes to T046.
