@@ -129,5 +129,6 @@ register) from the operation and MINTERM's table, T+1; `lo` two terms more and a
 `syn/gate_t032.sh` on 099dd2d: skel_137 WNS +0.053 at 7.315 ns, full_128 +0.231 at 7.815 ns with 13 filler blocks: **+1.23 ns at 8.815 ns in a full device** (T020 +1.44).
 Core 23,191 LUTs (T020 22,515), 43.5 BRAM (45.5), 21 DSP; AMMX unit 2,452 LUTs (budget 2,500, limit 2,800). Log clean.
 The script says WORSE for the core alone: 0.039 ns under its limit of 0.092, on `fetch/rp` to the queue's write enable, which T032 does not touch. Accepted.
-The full device is fuller than before: 55,408 LUTs and 103.5 BRAM instead of 47,295 and 131.5, because the filler blocks hold the same register file, which is distributed RAM again.
+The full device is fuller than before: 55,408 LUTs and 103.5 BRAM instead of 47,295 and 131.5, because each filler block holds a copy of the
+AMMX unit: 1,905 to 2,484 LUTs (new instructions, and the register file in LUTs instead of 4 RAMB18).
 Open: `t_ammx`, `t_ammx2`, `t_ammxirq` stop at their first bus error (T023).
