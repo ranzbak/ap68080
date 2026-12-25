@@ -61,7 +61,7 @@ unit. So no instruction class fails by decoding, and the list of work is what sh
   `t_stld` (133,614 instructions), `t_loops`, `t_gshare` and `t_early` at a TRAP. The LOCK FAILs are exceptions, self-modifying code, cache modes, 68080
   parts the model does not have, and `t_sbuf` (a load by a mirror address overtakes the store: T021).
 - 2026-12-25: `t_ea.s` (2,204 cases, 128 of them forms of the full extension word) and `t_ea_line.s` run: the core, the model and the AP68040 end
-  with the same checksum at the first complete run, and every commit agrees. Corpus with `--noexc`: no slice has failed so far. So no RTL change.
+  with the same checksum at the first complete run, and every commit agrees. Corpus with `--noexc`: no slice fails. So no RTL change.
 - 2026-12-25: planted faults, each alone in a copy of the RTL:
 
 | Fault | Where | Found by |
@@ -93,11 +93,14 @@ unit. So no instruction class fails by decoding, and the list of work is what sh
 | `tb/run_lock.sh`, each of the 7 | LOCK PASS; `t_ea` 380,167 instructions, `t_ea_line` 765,989 |
 | `tb/cov_check.py $(cat tb/sets/int_direct.txt)` | 162 of 162 points hit |
 | `tb/build_decode.sh` | DECODE PASS (`tools/isa.py` changed) |
-| @CORPUS@ |
+| `tb/run_cputest.py data040 --noexc --full --sample 300:24 --jobs 8 $(sed ... int_direct_insn.txt)`, on the VM | PASSED 6273 / 6372 slices, 99 without a round, 0 failures; about 1.02 million rounds |
+| The same with `DEFS="+define+X080=0 +define+FINT_HW=0"`, on the VM and before that on this PC | the same numbers |
+| 400 random programs of `tools/dualrand/gen.py`, seeds 1000 to 1399, in lock step, on the VM | 400 LOCK PASS |
+
+The 99 slices in which every round needs an exception: AE 36, IRQ 49, ODD_IRQ 8, ODD_STK 6. In all, 82,444 rounds were not run.
 
 Differences to the text above:
-- The corpus ran as `--noexc` on the extracted data040 with `DEFS="+define+X080=0 +define+FINT_HW=0"` (VERIFICATION.md section 2): without exceptions the bench cannot enter or end a
-  round. Not checked by it: SR's high byte, frames, traces, odd addresses, interrupts. T017 runs the same names without `--noexc`.
+- The corpus ran with `--noexc`, on the extracted data040: without exceptions the bench cannot enter or end a round. Not checked by it: SR's high byte, frames, traces, odd addresses, interrupts. T017 runs the same names without `--noexc`.
 - `tb/sets/int_direct.txt` has the programs that end by themselves with these instructions (and MOVEC to CACR, CINV, CPUSH). `t_stld`, `t_loops`,
   `t_gshare` and `t_early` agree at every commit up to their TRAP and belong in T017's set.
 - A program that reports success and then STOPs passes: the bench waits until a halted core's stores are out. The STOP itself is T017's.
