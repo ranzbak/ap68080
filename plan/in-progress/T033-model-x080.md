@@ -67,12 +67,12 @@ From T013:
 |---|---|
 | `make -C ref test` | PASS: 1515 tests, 0 failed |
 | planted faults, in a copy (174: one changed expression in the model each) | 170 caught, 4 without any effect |
-| `ref/run_ref.sh all` | REF PASS: 84 passed (the 82 of T013, `t_ammx2+x080`, `t_bccsx+x080`), 6 empty, 5 stop at a known difference, 0 failed |
+| `ref/run_ref.sh all` | REF PASS: 86 passed (the 82 of T013, the two of T015, `t_ammx2+x080`, `t_bccsx+x080`), 6 empty, 5 stop at a known difference, 0 failed |
 | `python3 ref/check_decode.py` | DECODE PASS |
 | model of T013 against this one, `x080` off: every operation word in 60 random contexts | the same after 3.9 million instructions |
 | the same instructions with `x080` on against off, one step each, 14 contexts | differences only for the words of ISA.md section 3, and where SR bit 11 can be written (MOVE and EORI to SR, STOP) |
 | the 82 programs of a 68040 with `x080` on | 81 pass; `t_fpu` 78 wants a double in Dn to trap |
-| `tb/run_lock.sh t_skel` (the RTL) | LOCK PASS 4474 instructions, 4656 commits |
+| `tb/run_lock.sh` (the RTL, after the merge of T015): `t_skel`, `t_btb`, `t_s1fwd`, `t_sbcnt`, `t_ea`, `t_ea_line` | LOCK PASS each |
 | `tb/run_lock.sh t_ammx2 +self`, `t_bccsx +self`; with `+corrupt=wide` | LOCK PASS; LOCK FAIL at the commit that was spoiled |
 
 **The AP68040's programs against the model.** Every value agrees: all data files of `sw/ammxtest`, 95 MOVE16 sequences with
@@ -88,7 +88,8 @@ has and the other has not. To see behind it, copies outside the repository were 
 | t_x080 52, 53, t_ammxi TRAPMAC 2-5, 10 | AP68040 differs | MAC with E registers (`mac.md`: A and B extend) and with An | as above |
 | t_x080 first stop | **manual unclear** | MASAC with one accumulator; the AP68040 adds once, the model refuses | passes with MAAC in its place |
 
-**Of the RTL** the lock step has compared `t_skel` only: the core runs no other 68080 instruction yet (T030, T032).
+**Of the RTL** the lock step has compared one 68080 instruction, the PADDB of `t_skel`, on the low halves: the core runs no
+other yet (T030, T032).
 
 **Not checked:** a real 68080 (every "manual unclear" case of ISA.md section 8); the cputest corpus was not run again
 (replaced by the comparison with the model of T013); TRAPBN cases 23 on; memory as V registers and all of ISA.md 7.
