@@ -33,7 +33,7 @@ function automatic logic nokeep(input logic [31:4] a); nokeep = a[8:6] == 3'd3; 
 int ver [LINES], safe [LINES], seen [LINES];     // versions: in memory; that have gone through; ... when the last instruction committed
 int hist [LINES][7];                             // ... in memory one to seven clocks ago
 int now = 0, last = 0, longest = 0, n_i = 0, n_over = 0, n_sweep = 0, n_wr = 0, n_rd = 0, n_ref = 0, rounds, seed, bad = 0;
-int kind, gap, wn, cur, run_n, mt, mn; logic going, all_q = 0, x_any = 0; logic [2:0] quiet = 0; int lat_ex = 5;
+int kind, gap, wn, run_n, mt, mn; logic going, all_q = 0, x_any = 0; logic [2:0] quiet = 0; int lat_ex = 5;
 typedef struct { logic [31:0] pc; int v; int t; logic ok; } ex_t; ex_t q [$]; logic [31:4] fa;
 task automatic fail(input string s); if (bad == 0) $display("FAIL snoop PIPES=%0d seed %0d clock %0d kind %0d: %s", PIPES, seed, now, kind, s); bad++; $finish; endtask
 
