@@ -34,6 +34,11 @@ One image built by the main session; `syn/check_log.sh`, `syn/check_util.py` pas
 
 No Agnus change (rule). If the chipset side needs a change, it is a new task with Paul's agreement.
 
+## Notes from other tasks
+
+From T021:
+- A keyboard reset loses no dirty line only if the wrapper raises `rst_req`, waits for `rst_ack` (with a limit, 1 ms is plenty) and then pulls `rst_n` and resets the autoconfig chain.
+
 ## Plan
 
 (the implementer writes the plan here before starting)

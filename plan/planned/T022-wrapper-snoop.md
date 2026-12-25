@@ -38,6 +38,13 @@ If the wrapper needs a signal the core does not have, add it to `doc/INTERFACES.
 
 ## Notes from other tasks
 
+From T021:
+- The core has two new pins, `rst_req` (in) and `rst_ack` (out): `ap68080_minimig.sv` needs them, `rst_req` tied low and `rst_ack` left open for now (T040 uses them).
+- The chipset's queue comes second at the invalidation port, behind the lines of the core's own stores (`xh_*` in `ap68080.sv`).
+- `+snoop=1`, a chipset write at every clock, stops the core for good: nearly each one is an overflow, and each overflow empties the instruction cache. T020's core does the same.
+  `+snoop=2` runs, slowly. With `+snoop=2` or 3 `t_reset` 3 and `t_xinv` 1 fail and must: they count on a line that stays in the cache.
+- After a sweep (CINVA, an overflow) every store counts as one into code until the next redirect (`gn_all` in fetch): right, but a stream of overflows makes stores slow too.
+
 From T017:
 - The core takes interrupts now: the comment in `rtl/soc/ap68080_minimig.sv` that says it does not is out of date. IPL needs two equal samples at the core's clock; level 7 works by edge and by level. Always autovector: no acknowledge cycle on the bus.
 - `nresetout` is low for 2,048 clocks at RESET (18 us at 113 MHz; the 68040: 512 bus clocks), after the bus is quiet. Interrupts wait during it.

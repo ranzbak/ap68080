@@ -39,4 +39,4 @@ n/a
 
 ## Result
 
-**Waits for:** Paul's decision D2. Recommendation: no. Under 3 % fewer misses (M), 16 of the 18.5 free block RAM tiles.
+**Waits for:** Paul's decision D2. Recommendation: no. Under 3 % fewer misses (M), 16 of the 17 free block RAM tiles (T021 took 1.5 for the second copy of the instruction tags).

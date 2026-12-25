@@ -18,6 +18,5 @@ t_s1evict
 t_move16
 t_move16u
 t_m16u
-t_moves_fc
 t_cbsplit
 audit_cpusha_raw
