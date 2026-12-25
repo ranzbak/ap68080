@@ -69,7 +69,7 @@ From T003:
 - 2026-12-25: step 1: 0.8 long words of code a round (wrong paths behind BCC and DBRA). Kickstart's overlay off at 131.2 ms instead of 979.7 (AP68040 711.8): the checksum takes 111 ms, not 960.
 - 2026-12-25: tried and left out: a "used again" bit that keeps the loop's block when fetch runs ahead of a wrong DBRA: 0.65 instead of 0.83 long words, 1 to 4 % of the loop.
 - 2026-12-25: planted faults for step 1: seven, six found by `tb_fetch`, `tb_snoop` and `t_smc_near`; the seventh (a device's block is kept) by the new `t_region` 72.
-- 2026-12-25: step 2, planted faults: eleven, eight found by `tb_fill`. A line invalidated while it comes in was not (the bench never changed memory behind the cache), nor a noncachable store into it: `tb_fill` has both
+- 2026-12-25: step 2, planted faults: ten, seven found by `tb_fill`. A line invalidated while it comes in was not (the bench never changed memory behind the cache), nor a noncachable store into it: `tb_fill` has both
   now and finds them. Not found: `aerr` set for an access that no longer waits (`st == W_FILL`); it is a guard.
 - 2026-12-25: step 3 built, tested and taken out again: cold straight code 5 to 8 % faster (`bench_miss` 7), but Kickstart to its first disk access 951.1 instead of 951.4 ms, Ink no gain, Dhrystone and Whetstone have no misses. It needed
   a 26-bit compare and more state in fetch, where the worst paths are.
@@ -98,13 +98,13 @@ On the VM (Verilator, one pipe unless noted), T023 merged at da85f67:
 | the same, clocks a round, 0 wait / 13 to the first beat | 45 to 64 / 89 to 124 | 23 to 28 / 39 to 49 | |
 | Kickstart: overlay off / first disk access, ms | 979.7 / 1,793.5 | 131.2 / 951.4 | 711.8 / 1,551.7 |
 | `bench_miss`: six loops that read cold lines, 0 wait | 189,161 | 153,458 | |
-| ... 13 clocks to the first beat | 412,825 | 359,068 | |
-| Ink C, 0 wait / 13 to the first beat | 9,531,045 / 12,662,954 | 9,522,203 / 12,638,179 | |
+| ... 13 clocks to the first beat | 412,825 | 359,067 | |
+| Ink C (before T023 was merged), 0 wait / 13 to the first beat | 9,531,045 / 12,662,954 | 9,522,203 / 12,638,179 | |
 | Dhrystone, cycles an iteration; Whetstone, a loop | 944.5; 522,166 | 944.6; 522,166 | |
 
 Kickstart's gain is all from step 1. mpega was not run (a third-party program); its trace has 1.36 data misses in 1000 instructions, so a few per cent at most.
 
-**Planted faults**, each in a copy: 19, 18 found (`tb_fetch`, `tb_snoop`, `t_smc_near`, `t_region` 72, `tb_backend`, `tb_fill`). Not found: `aerr` for an access that no longer waits, a guard. A block with a bus error that is kept: only by seed 163 of `tb_fill`.
+**Planted faults**, each in a copy: 18, 17 found (`tb_fetch`, `tb_snoop`, `t_smc_near`, `t_region` 72, `tb_backend`, `tb_fill`). Not found: `aerr` for an access that no longer waits, a guard. A block with a bus error that is kept: only by seed 163 of `tb_fill`.
 
 **Left out:**
 - Instructions after the first burst (in the goal): see Progress; the RTL is in commit 350a6f5.
