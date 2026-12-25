@@ -17,10 +17,11 @@ for m; do
 	s=$R/build/netlist/mut_$m/src
 	mkdir -p "$s/tools" && cp -r rtl "$s/" && cp tools/rtl_files.sh "$s/tools/" || exit 1
 	case $m in
-	v1)	# an implicit net in a generate block: the FPU's result
-		f=ap68080_units.sv progs="t_fpu_dep t_fmove_dn"
-		sed -i -e 's/`default_nettype none/`default_nettype wire/' -e 's/^\t\tlogic \[31:0\] res, xaddr;/\t\tlogic [31:0] xaddr;/' \
-			-e 's/\.hold, \.res, \.dkill/.hold, .res(res), .dkill/' -e '/\.fr_kind(fp_frame));/a\		logic [31:0] res;' "$s/rtl/$f";;
+	v1)	# an implicit net in a generate block: the write enables of the data cache's tags are declared behind the block
+		# (behind the use but in the same block, Vivado connects it: it says 8-11241 and builds the right thing)
+		f=ap68080_dcache.sv progs="t_cache t_stld"
+		sed -i -e 's/`default_nettype none/`default_nettype wire/' -e 's/\.we(twe\[g\])/.we(twe_l[g])/' \
+			-e '/^\tgenerate for (g = 0; g < WAYS; g++) begin : g_way/,/^\tend endgenerate/s/^\tend endgenerate/&\n\tlogic [WAYS-1:0] twe_l;\n\tassign twe_l = twe;/' "$s/rtl/$f";;
 	v10)	# a negative index: the older of two overlapping stores
 		f=ap68080_dcache.sv progs="t_sbyoung"
 		sed -i "s/if (sa\[(i+j) % SB_N\]/if (sa[SW'(i+j)]/" "$s/rtl/$f";;
