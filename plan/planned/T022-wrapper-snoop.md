@@ -55,12 +55,23 @@ From T016:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+1. `rtl/ap68080_snoop.sv` in place of the queue in `ap68080.sv`: a third copy of the instruction cache's tags is read with every chipset write, and only writes into lines that are
+   in the cache or being filled go into the queue. So a stream of writes elsewhere costs nothing, and the queue fills only as fast as lines come in.
+2. Fetch: the 16 bytes that the program waits for are used although their line was written during the fill (else a stream to one line stops the core). The line is not kept.
+3. Tests first: `tb/unit/tb_snoop.sv` with the real fetch unit; `sim/ap080_bridge` in the superproject with the real wrapper, a write at every clock, also into the program's own lines.
+4. Superproject: `ap68080_minimig.sv` gets the snoop input, `rst_req` low, `rst_ack` open; TG68K.vhd connects `sdram_ctrl`'s snoop to it.
 
 ## Progress
 
-(dated lines, only added to)
+- 2026-12-25: `sim/ap080_bridge` on the core of T021 (5c0eca1): without the stream `t_ichip` 3 fails, once in ten rounds, with it the core stops for good.
+- 2026-12-25: the cause of `t_ichip` 3 is no lost invalidation. The program waits for the DMA in a loop and calls the new code. The branch predictor learns after a few rounds when the loop ends, so the
+  old code was fetched while the loop still ran, before the write, and was used. Added to the plan: a write that matches a line makes WB fetch again behind the next instruction, by the way
+  that stores into code take (`refetch`), and `sn_gone` for lines the tags have lost. Tests 12 and 13 of `t_ichip` (the new code lies right behind the loop) also fail on 5c0eca1.
+- 2026-12-25: `refetch` needs one exception: not at the uop that jumps after it (RESUME), or a stream into the running line lets no instruction through.
+- 2026-12-25: with a write at every clock the loops in noncachable memory ran at half speed: `gn_ep` counted on in every clock of a wait and ran through all its 256 numbers, so old entries counted as new. It counts
+  once in a wait now (`gn_dn`); stores had the same false hits.
+- 2026-12-25: `t_overlap` counts clocks; it runs without chipset writes now (`tb/run_tests.sh`): a write into its loop costs a fill and a fetch, about 50 clocks.
 
 ## Result
 
-(test command, result, commit hash)
+RESULT

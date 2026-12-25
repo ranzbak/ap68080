@@ -43,6 +43,6 @@ ap68080_fetch #(.PIPES(PIPES)) u (.clk, .rst_n(rst_n_r), .d1_v(d1_v_w), .d1(d1_w
 	.fill_data(fill_data_r), .fill_last(fill_last_r), .fill_keep(fill_keep_r), .inv_v(inv_v_r), .inv_all(inv_all_r),
 	.inv_addr(inv_addr_r), .inv_rdy(inv_rdy_w), .inv_done(inv_done_w), .inv_hit(inv_hit_w),
 	.st_ln(st_ln_r), .st_hit(st_hit_w), .st_new(st_new_w),
-	.tag_we(), .tag_wv(), .tag_ln(), .fl_on(), .fl_kill(), .sn_ln(st_ln_r), .sn_gone());
+	.tag_we(), .tag_wv(), .tag_ln(), .fl_on(), .fl_kill(), .sn_ln(st_ln_r[11:6]), .sn_gone());
 endmodule
 `default_nettype wire

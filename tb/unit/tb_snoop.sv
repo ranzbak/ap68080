@@ -19,7 +19,7 @@ logic inv_v, inv_all, inv_rdy, inv_done, inv_hit, st_hit, st_new, own; logic [31
 logic [PIPES-1:0] d1_v; dslot_t d1 [PIPES]; logic [15:3] d1_nop;
 logic [31:1] ex_pc = 0, dec_last = 0, dec_target = 0, ras_top; bres_t res = '0; brk_t dec_kind = BR_JUMP;
 logic [31:16] miss_addr; logic [31:4] fill_addr; logic [31:0] fill_data = 0;
-logic [3:0] tag_we; logic tag_wv, fl_on, fl_kill, sn_gone, refetch; logic [31:6] tag_ln, sn_ln;
+logic [3:0] tag_we; logic tag_wv, fl_on, fl_kill, sn_gone, refetch; logic [31:6] tag_ln; logic [11:6] sn_ln;
 logic sv, sall, xv = 0; logic [31:6] sln, xln = 0; logic stb = 0; logic [31:6] addr = 0;
 ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB)) fetch (.*);
 ap68080_snoop #(.IC_KB(IC_KB)) dut (.clk, .rst(!rst_n), .stb, .addr, .tag_we, .tag_wv, .tag_ln, .fl_on, .fl_kill, .fl_ln(fill_addr[31:6]), .sn_ln, .sn_gone, .redir(ex_v), .refetch,
@@ -113,7 +113,7 @@ always @(posedge clk) if (rst_n) begin
 			6: k = ix(fill_addr[31:6]);                                    // the one that is filled, or was last
 			default: k = $urandom_range(LINES - 1);
 		endcase
-		gap = kind == 7 ? $urandom_range(60) : kind == 2 ? 15 : kind inside {5, 6} ? $urandom_range(3) : 0;
+		gap = kind == 7 ? $urandom_range(60) : kind == 2 ? 15 : kind inside {5, 6} ? $urandom_range($urandom_range(2) == 0 ? 3 : 80) : 0;
 		ver[k]++; n_wr++;
 		stb <= 1; addr <= la(k);
 	end

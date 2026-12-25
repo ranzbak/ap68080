@@ -22,7 +22,7 @@ logic rst_n = 0, stall = 0, ex_v = 0, dec_v = 0, fill_req, fill_v = 0, fill_last
 logic inv_v = 0, inv_all = 0, inv_rdy, inv_done, inv_hit, st_hit, st_new; logic [31:6] st_ln = 0; logic [1:0] st_c = 0;
 logic [PIPES-1:0] d1_v; dslot_t d1 [PIPES];
 logic [31:1] ex_pc = 0, dec_last = 0, dec_target = 0, ras_top; bres_t res = '0; brk_t dec_kind = BR_JUMP;
-logic [3:0] tag_we; logic tag_wv, fl_on, fl_kill, sn_gone; logic [31:6] tag_ln, sn_ln = 0;
+logic [3:0] tag_we; logic tag_wv, fl_on, fl_kill, sn_gone; logic [31:6] tag_ln; logic [11:6] sn_ln = 0;
 int seed;
 logic [31:16] miss_addr; logic miss_dev = 0, empty = 0; int n_dev = 0;
 logic [31:4] fill_addr; logic [31:0] fill_data = 0; logic [31:6] inv_addr = 0;

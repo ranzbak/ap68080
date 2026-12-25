@@ -114,7 +114,8 @@ module ap68080
 	// writes (ap68080_snoop.sv), CINV and CPUSH
 	//----------------------------------------------------------------------
 	logic        sn_v, sn_all, own_sn, iv_v, iv_all, iv_rdy, iv_done, in_rdy, in_done;
-	logic [31:6] sn_addr, sn_ln, iv_addr, tag_ln;
+	logic [31:6] sn_addr, iv_addr, tag_ln;
+	logic [11:6] sn_ln;
 	logic  [3:0] tag_we;
 	logic        tag_wv, fl_on, fl_kill, sn_gone, refetch;
 	logic        xi_v, xh_v, xh_all, own_xh;

@@ -31,7 +31,7 @@ for t in skel_137 full_128; do
 	echo "-- the ten worst end points: slack, levels, routing / delay, from, to"
 	head -10 build/syn/$t/paths.txt
 	echo "-- paths that T022 made longer or added: worst slack, levels, routing / delay, from, to"
-	for e in 'snoop/u_tag' 'snoop/hit' 'snoop/gone' 'snoop/refetch' 'snoop/all_run\|snoop/own\|snoop/[wr]_reg' 'snoop/u_q' 'u_gns' 'force_x' 'fl_kill\|inv_c2' 'x_any' 'in_rdy\|inv_pend\|inv_a_reg' 'u_stag\|st_q' 'fetch/u_tag'; do
+	for e in 'snoop/u_tag' 'snoop/hit' 'snoop/gone' 'snoop/refetch' 'snoop/all_reg\|snoop/own\|snoop/[wr]_reg' 'snoop/u_q' 'u_gns' 'force_x' 'fl_kill\|inv_c2' 'x_any' 'in_rdy\|inv_pend\|inv_a_reg' 'u_stag\|st_q' 'fetch/u_tag'; do
 		echo "$e: $(grep -- "$e" build/syn/$t/paths.txt | sort -g | head -1)"
 	done
 	echo "-- 400 end points by register: how many, worst slack, from, to"

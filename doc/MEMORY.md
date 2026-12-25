@@ -132,7 +132,7 @@ again. So a program that reads "blitter done" and goes on into the new code gets
 (`t_ichip` 3, 12, 13). From the write to that point it takes about 12 clocks; the answer to a chipset register read takes longer.
 
 It never stops the processor (trap B8): between two of these at least one instruction commits, and a line needs one fill, whatever is written meanwhile. The queue fills only as fast
-as lines come into the cache. If it overflows, the whole cache is emptied once, and the writes that come until then are covered by that.
+as lines come into the cache. If it overflows, the whole cache is emptied, and the writes that wait are covered by that; it happens again only if the queue fills up again.
 
 The core's own stores to chip RAM come back as chipset writes. That is before the fill of the line asked for after the store, so it matches nothing.
 

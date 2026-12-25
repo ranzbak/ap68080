@@ -72,7 +72,7 @@ module ap68080_fetch import ap68080_pkg::*; #(
 	output logic             tag_wv,
 	output logic [31:6]      tag_ln,
 	output logic             fl_on, fl_kill,
-	input  wire logic [31:6] sn_ln,
+	input  wire logic [11:6] sn_ln,
 	output logic             sn_gone
 );
 localparam int QW  = 3;                              // log2 of the queue's rows
@@ -369,7 +369,7 @@ always_comb begin
 	gn_epn = gn_ep + 8'(gn_clr);
 end
 ap68080_lutram #(.AW(6), .DW(8)) u_gn (.clk, .we(gn_we), .wa(gn_a), .wd(gn_epn), .ra(st_a[11:6]), .q(gn_q));
-ap68080_lutram #(.AW(6), .DW(8)) u_gns (.clk, .we(gn_we), .wa(gn_a), .wd(gn_epn), .ra(sn_ln[11:6]), .q(gn_sq));
+ap68080_lutram #(.AW(6), .DW(8)) u_gns (.clk, .we(gn_we), .wa(gn_a), .wd(gn_epn), .ra(sn_ln), .q(gn_sq));
 assign sn_gone = gn_all || gn_sq == gn_ep;
 assign fl_on   = busy || force_x;
 assign st_new = fl_inv;

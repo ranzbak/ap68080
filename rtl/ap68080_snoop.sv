@@ -3,7 +3,7 @@
 //
 // Each one is compared with the lines that matter:
 //   in the cache (a copy of the tags of its own)   the line goes into the queue for the fetch unit's invalidation port
-//   on its way there                               the same, unless it is lost already: then this has been done for the write before
+//   on its way there                               the same, unless it is lost already
 //   gone from the cache, but instructions of it may be under way: nothing to invalidate
 // In all three `refetch` asks WB to fetch again what follows the instruction that commits next: with the invalidation done, and until
 // a redirect comes.  All other writes, nearly all, cost nothing, one in every clock included.  So the queue fills only as fast as
@@ -22,7 +22,7 @@ module ap68080_snoop #(
 	input  wire logic [31:6] tag_ln,
 	input  wire logic        fl_on, fl_kill,
 	input  wire logic [31:6] fl_ln,
-	output logic      [31:6] sn_ln,
+	output logic      [11:6] sn_ln,
 	input  wire logic        sn_gone,
 	// its invalidation port: v and rdy: taken; done: it is finished
 	output logic             v, all,
@@ -45,7 +45,7 @@ module ap68080_snoop #(
 	/* verilator lint_on UNUSEDSIGNAL */
 	logic  [QW:0] w, r;
 	assign wd    = '{z: '0, v: tag_wv, t: tag_ln[31 -: TW]};
-	assign sn_ln = s1;
+	assign sn_ln = s1[11:6];
 	ap68080_bram #(.AW(IW), .DW(4 * 27), .NP(4), .OREG(0)) u_tag (.clk, .we(tag_we), .wa(tag_ln[6 +: IW]), .wd({4{wd}}),
 		.ra(s0[6 +: IW]), .q(tag));
 	wire logic fl = (fl_on || fl_q) && fl_ln == s1;   // (the tag is written in the last clock of fl_on: the read came too early for it)
@@ -55,7 +55,7 @@ module ap68080_snoop #(
 		fl_q <= fl_on;
 		hit  <= s1_v && !rst && fl && !fl_kill;
 		for (int i = 0; i < 4; i++) if (s1_v && !rst && tag[i].v && tag[i].t == s1[31 -: TW]) hit <= 1'b1;
-		gone <= s1_v && !rst && sn_gone;
+		gone <= s1_v && !rst && (fl || sn_gone);
 	end
 
 	wire logic full = (w ^ r) == {1'b1, QW'(0)};
