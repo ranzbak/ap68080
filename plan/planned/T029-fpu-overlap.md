@@ -83,4 +83,45 @@ slowest memory port, because the port cannot take the stores; they now have addi
 
 ## Result
 
-(test command, result, commit hash)
+FPU operations that cannot trap run beside everything else, one a clock; stores, conditions, control registers, FMOVEM, frames, and all operations while an exception is enabled wait in EX as after T018.
+**Two points of the acceptance are not met:** the model's Whetstone is 1.71, not 1.9 (divides and stores, see Progress), and `t_fpmove_clk` cannot run before T020 and will then miss the limits of
+FMOVE.S and FMOVE.D to memory (17 and 21 clocks, limits 8 and 9) and of FMOVEM (53, limit 36). Ideas I214 and I210. Timing is not measured: `syn/gate_t029.sh` waits for the VM.
+
+Verilator, one pipe. The runs marked * are on the tree before T030 came in with main, the others behind it.
+
+| Command | Result |
+|---|---|
+@@ROWS@@
+
+| Clocks a loop | T018 | T029 |
+|---|---:|---:|
+| Whetstone | 836,991 (13.55 MWIPS) | 557,408 (20.35 MWIPS) |
+| Dhrystone | 58.27 DMIPS | 58.27 DMIPS |
+
+The table of clocks per instruction is in ARCHITECTURE.md section 9.
+
+**Planted faults,** each in a copy, `t_fpu_dep` in lock step and `t_overlap` (loop 15):
+
+| Fault | Found |
+|---|---|
+| The wait for an FP register missing; set one clock too late; its first clock not looked at | `t_fpu_dep`, `t_overlap` |
+| The same wait ends one clock early | `t_overlap` only: the FPU itself still waits, it costs a clock |
+| `fp_jam` without the state machine; `rej` without `fp_jam`; a register's or a memory operand's denormal not seen (3 faults); the second try does not block; the rejected group commits as cancelled | `t_fpu_dep` |
+| Blocking uops do not wait for the queue, or for the state machine; a queued request marked as an ordinary one | `t_fpu_dep` |
+| No wait behind a write of FPCR; `slow` without the released operation | the simulation's own checks (`t_fpu_dep`, `t_fpu_resume`) |
+| `go` in spite of a kill; `go` in spite of `rej` | `t_fpu_dep` |
+| Not cleared by a kill: `fv`, `fl`, `frq` (3 faults) | not found, and no fault: what is left ages out or makes one group block, 0 to 5,500 clocks in 6.6 million |
+| `fl` missing; `jam` without the queue; no `f_pbusy` wait in the CHK of FMOVEM; `slow` without `pend`; `fr_ns` not pessimistic behind the state machine | not found: another condition covers each (the replay by `fp_jam`; `hv`; the CHK takes longer than the pipeline; a pending exception is an enabled one; `fp_jam` ends later) |
+
+**Defects in earlier work:**
+- T018: FSAVE gives NULL after FMOVEM to memory (or FMOVE from a control register) as the first FPU instruction after a reset or a NULL frame; the model gives IDLE. Seen by a second interrupt inside
+  a handler. Left as it is ("frames exactly as after T018"); `t_fpu_dep` keeps out of it. The model is right by WinUAE (`fpuop_arithmetic` sets the state for every
+  such instruction): `fpu_used` in `ap68080_fpu.sv` has to be set by these two as well.
+- T030: `tb_backend` failed on main (30 errors with one pipe, 54 with two): its DBcc had no size, which now means DBcc.L. Fixed here in the bench.
+- T018's model row: `skeleton.py` takes a divide as free. Whetstone on the core was 0.99 times today's core, not 1.48; now 1.49 (model 1.71).
+
+**Paths made longer:** EX operands a and b, load data, latch to the test for a denormal, `rej`, and from there `kill`, `go` of the units, `cw` in the data cache (6 LUT levels in a model of the cone, yosys);
+`fp_jam`, `fl`, `fc` and four compares of FP register numbers to `rr_hold`; `pipe_issue` to `taken`, the enable of the FPU's request registers and the select of `f_aok` and `f_bok`; the instruction's words to
+`u.fp` in `issue`.
+
+**Not covered:** two pipes (no units there); a bus error on the operand of an operation (T023: it must hold back `go`, as `rej` does, or the operation runs twice); `t_fpu_dep` checks FP results in lock step only.
