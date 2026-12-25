@@ -21,3 +21,5 @@ t_fmoverz
 t_fmove_dn
 t_fdbcc_l
 t_fpu_opnd
+t_ftrans
+t_ftrans_dep

@@ -96,7 +96,7 @@ module lock_tap;
 	// FP registers: not in the commit port, for the FPU writes them later than their instruction commits.  In order
 	generate if (`PIPES == 1) begin : g_fp
 		always_ff @(posedge tb_ap68080.clk)
-			if (tb_ap68080.rst_n && `FPU_U.pend_we && ok) begin
+			if (tb_ap68080.rst_n && `FPU_U.pend_we && 5'(`FPU_U.pend_wa) < 8 && ok) begin
 				ok = lock_fp(32'(`FPU_U.pend_wa), 32'(`FPU_U.pend_wd[68:53]), {`FPU_U.pend_wd[52:0], 11'd0});
 				if (!ok) $finish;
 			end

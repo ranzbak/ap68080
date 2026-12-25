@@ -366,7 +366,7 @@ logic [DW-1:0] u_a, u_b, u_d, u_cd;
 logic [68:0] u_c;
 // x below 2^-63 (once it is normalised): the result is x, or 1
 wire         tiny     = p1_ae[16] || (!p1_ae[14] && !(&p1_ae[13:6]));
-wire         tr_start = (fst == S_T0) && !tiny;
+wire         tr_start = FTRANS_HW && fst == S_T0 && !tiny;
 wire         tr_fin   = tr_on && u_fin && u_d[0] == r_tan;
 generate
 	if (FTRANS_HW) begin : g_ftrans
@@ -550,6 +550,7 @@ always_ff @(posedge clk) if (ce) begin
 	else if (tr_start) begin             // x into the program's first register, whole
 		p1_d   <= DW'(8);
 		p1_sgl <= 1'b0;
+		p1_ni  <= 1'b0;
 	end
 	else if (tr_on) begin
 		p1_d <= u_d;
@@ -982,7 +983,7 @@ always_ff @(posedge clk) begin : fsm
 				r_k  <= kind_of(r_op);
 				r_hw <= op_in_hw(r_op) || (is_trans(r_op) && !(r_cls == 3'b010 && r_fmt == 3'd3));
 				r_tr <= is_trans(r_op) && (r_cls == 3'b000 || (r_cls == 3'b010 && r_fmt != 3'd3 && r_fmt != 3'd7));
-				r_c  <= r_op[4];             // (FCOS, FSINCOS)
+				r_c  <= FTRANS_HW && r_op[4];             // (FCOS, FSINCOS)
 				r_dy <= kind_of(r_op) == K_ADD || kind_of(r_op) == K_MUL || kind_of(r_op) == K_DIV || kind_of(r_op) == K_CMP;
 				r_a5 <= arith5(r_op);
 				r_st  <= r_cls == 3'b011;
@@ -1102,7 +1103,7 @@ always_ff @(posedge clk) begin : fsm
 						a_sel <= (r_dy && b_n) ? A_B : A_A;
 						a_s   <= (r_dy && b_n) ? p1_bs : p1_as;
 					end
-					else if (r_tr && r_k == K_MV) begin
+					else if (FTRANS_HW && r_tr && r_k == K_MV) begin
 						if (r_prog) begin nst = S_TU; tr_on <= 1'b1; end          // the sine of FSINCOS
 						else if (a_i) begin
 							a_sel <= A_DNAN; a_s <= 1'b0; at_n <= 1'b1;
@@ -1159,18 +1160,20 @@ always_ff @(posedge clk) begin : fsm
 				end
 			end
 
-			S_T0:
-				if (!tiny) begin
+			S_T0: if (FTRANS_HW) begin
+				r_xk <= X_OP;                            // (X_NRM behind a denormal)
+				if (tr_start) begin
 					r_prog <= 1'b1; tr_on <= 1'b1; rm_q <= 2'b00;
 					nst = S_TU;
 				end
-				else if (r_c) begin                      // a little below 1
+				else if (r_c) begin         // a little below 1
 					a_sel <= A_ONE; a_s <= 1'b0;
 					fpsr[9] <= 1'b1; fpsr[3] <= 1'b1;
 					nst = S_LD;
 				end
-				else begin r_xk <= X_OP; p1_x <= 1'b1; nst = S_X; end
-			S_TU: if (tr_fin) begin
+				else begin p1_x <= 1'b1; nst = S_X; end
+			end
+			S_TU: if (FTRANS_HW && tr_fin) begin
 				tr_on <= 1'b0;
 				rm_q  <= fpcr[5:4];
 				if (r_tan) begin r_k <= K_DIV; nst = S_TAG; end      // the sine is the dividend
@@ -1183,7 +1186,7 @@ always_ff @(posedge clk) begin : fsm
 
 			S_X: if (p6_x) begin
 				case (r_xk)
-					X_NRM: begin r_nrm <= 1'b1; nst = r_int ? S_CLS : S_T0; end
+					X_NRM: begin r_nrm <= 1'b1; nst = (FTRANS_HW && r_tr && !r_int) ? S_T0 : S_CLS; end
 					X_RSB: nst = S_RSA;
 					X_RSA: begin r_nrm <= 1'b1; nst = S_RSH; end
 					X_INT: nst = S_PI1;
@@ -1349,7 +1352,7 @@ always_ff @(posedge clk) begin : fsm
 				A_ZERO:  begin a_e <= 15'd0;       a_m <= 53'd0; end
 				A_INF0:  begin a_e <= 15'h7FFF;    a_m <= 53'd0; end
 				A_DNAN:  begin a_e <= 15'h7FFF;    a_m <= {53{1'b1}}; end
-				A_ONE:   begin                       // 1, or the number before it
+				A_ONE:   if (FTRANS_HW) begin                       // 1, or the number before it
 					a_e <= 15'h3FFF; a_m <= {1'b1, 52'd0};
 					if (!a_z && (rnd_mode == 2'b01 || rnd_mode == 2'b10)) begin a_e[0] <= 1'b0; a_m <= {{24{1'b1}}, {29{x_pr != 2'd1}}}; end
 				end

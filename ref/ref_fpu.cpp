@@ -410,7 +410,7 @@ void Ref::fp_trans(u16 cmd, const FpReg &src, const FpReg &raw, int stag) {
 		if (x.e < 0x3FC0) {                                   // below 2^-63: x, and 1 less nothing
 			u64 low = prec == SNG ? ONES << 40 : ONES << 11;
 			res[1] = rm == 1 || rm == 2 ? make(false, 16382, low) : make(false, 16383, TOP);
-			res[0] = fp_round_to(x, prec, exc);
+			if (opm != 0x1D) res[0] = fp_round_to(x, prec, exc);
 		} else {
 			if (x.e >= 0x4000) x.e &= 0x43FF;
 			const int row = x.e >= 0x4000 ? x.e >> 4 & 0x3F : 0;

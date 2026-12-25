@@ -76,6 +76,7 @@ public:
 			for (int i = 0; i < 16; i++) printf("%s%08x", i == 0 ? " d " : i == 8 ? " a " : " ", cpu.r[i]);
 			for (auto &w : s.stores) printf(" [%08x.%d]=%x", w.addr, w.size, w.data);
 			for (auto &w : s.fps) printf(" fp%d=%04x.%016llx", w.reg, w.val.se, (unsigned long long)w.val.m);
+			printf(" fpcr=%04x fpsr=%08x", cpu.fpcr, cpu.fpsr);
 			puts("");
 		}
 		if (on_step) on_step(s);
