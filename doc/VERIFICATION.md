@@ -49,6 +49,9 @@ every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 1
 `tb/tools/gen_t_ucode.py`: every case loads all registers, runs one instruction and adds registers, CCR and 256 bytes round a
 4 KB boundary to a checksum that comes from the AP68040. `t_move16u` (unaligned MOVE16) has two of them, for its result depends on
 `X080`: run it with both values.
+`ammx` (T032): `t_x080_ammx` and `t_x080_ammx_trap` are the model's unit tests (values from the manual) as programs, from `tb/tools/gen_x080_rows.py`;
+`t_ammx_ops` has 1,000 operands for each instruction, `t_ammx_rand` random AMMX between integer code, both from `tb/tools/gen_ammx.py`, whose
+`rand <seed>` gives more of them. `t_ammxi` tests every instruction case by case, also on a real machine (`sw/ammxtest`).
 `tb/sets/int_wait.txt` lists programs that wait for a later task, with its number.
 
 
