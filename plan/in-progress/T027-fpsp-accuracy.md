@@ -39,6 +39,9 @@ The functions that fail are listed for Paul with the errors. Then I201 (the func
 From T013:
 - The model has a precision parameter (64 or 53 bits) and runs FPU programs without a simulator: `ref/run_ref.sh`.
 
+From the main session, 2026-12-25:
+- Paul's 68040.library is **46.3** (`version 68040.library` on the board, image b6). The file: `~/.cache/ap080-lib68040/68040.library-46.3` (43,924 bytes, sha256 3759ffe7..., 30.04.2017, MMULib group; taken from an old hard disk image, three identical copies in two images, the size Paul's own copy has is not checked). It is read by path and never committed, like the Kickstart files. It carries an `fpsp.resource 46.3`. ISA.md section 4 describes 37.30 and 40.2, not 46.3: read its start-up code (TC, DTTx, PCR tests) as well.
+
 ## Plan
 
 (the implementer writes the plan here before starting)
