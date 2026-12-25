@@ -57,7 +57,10 @@ From T017:
 (dated lines, only added to)
 
 - 2026-12-25: the six programs pass on the model and on the core, both values of `X080`. Basic MOVEC2/0001 with `X080=0`: 16 mismatches again, Default MOVEC2/0001 4.
+- 2026-12-25: the model with `X080=1` over the whole corpus (6,792 slices, a quarter of an hour): 74 slices differ from the 68040, and the two of MOVEC2. Every round has a row.
+- 2026-12-25: core against model: 4 rounds of AE DBcc.W differed, all landings in data with reserved bits. The model was the odd one (below); changed.
+- 2026-12-25: main merged with T032 in it; the rest of the corpus runs on the merged tree.
 
 ## Result
 
-(test command, result, commit hash)
+@@
