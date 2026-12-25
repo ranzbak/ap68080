@@ -40,3 +40,9 @@ n/a
 ## Result
 
 **Waits for:** a run on real hardware. Nobody in the project has a 68080.
+
+**Looked up on 2026-12-25:**
+- Apollo's own AMMX.doc.txt (apollo-core.com) describes PADDUSW and PSUBUSW as unsigned, like the PRM and the name in vasm.
+- "Signed" is a name in the decoder sheet of development cores (PADDss.W, from 12883 on); knowledge base PR #102 (2 December 2026) says so, without a measurement and with nothing about older or released cores. PR #172 (open) touches the rows again.
+- A real core does not help in simulation: Apollo gives out cores as configuration files for its own Intel FPGA boards, without source, netlist or model. The free core limited to 68060 speed (November 2017) was an offer to makers of boards.
+- Stays unsigned until a released core is seen to do otherwise. Paul (2026-12-25) leans the same way: what the assemblers say is what developers use.
