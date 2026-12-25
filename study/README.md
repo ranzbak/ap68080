@@ -186,6 +186,47 @@ that.
 - The model takes today's clocks per FPU instruction. The new divide needs 67 clocks (T026), today's about 33, so code
   with many divides gains less than this. No 53-bit FPU was fitted: T026.
 
+## E15. This core against a Vampire V4
+
+- Question: how many clocks does a real 68080 need for a round of a known test, and what is missing here?
+- V4: Paul's screenshots of 25 December 2026, newest core, 99.26 MHz (SysInfo 4.4 shows it; AIBB's 132.8 MHz is a wrong guess of
+  AIBB). SysInfo's "Dhrystones" are passes a second. AIBB's index is relative; the A4000-40's own time is in the AIBB file
+  (IMath 2.274 s, index 41.28), so index 480.66 is 0.1953 s for 100,000 rounds.
+- This core: `tb/tools/sysinfo.py`, `tb/tools/aibb.py` with the programs' own code, core 31305a3, one pipe, bench memory without
+  waits, no interrupts, no AmigaOS. The AP68040 (queue12) runs the same images on its own bench, options of `tb_ap68040.sv`.
+
+| Test (M) | V4 clocks | this core, 113.44 MHz | AP68040, 56.72 MHz | this core / AP68040 in time |
+|---|---:|---:|---:|---:|
+| SysInfo SPEED | 547 | 1,011 | 981 | 1.94x |
+| SysInfo MFLOPS | 52.5 | 402 | 252 | 1.25x |
+| AIBB IMath | 194 | 408 | 316 | 1.55x |
+| AIBB Dhrystone | | 611 | 563 | 1.84x |
+| AIBB Sieve | | 378,171 | 332,775 | 1.76x |
+| AIBB Matrix | | 294,972 | 492,513 | 3.34x |
+| AIBB FMath | | 1,314 | 552 | **0.84x: slower** |
+| AIBB FMatrix | | 531,229 | 627,749 | 2.36x |
+| AIBB CplxTest | | 13,290 | 10,894 | 1.64x |
+| AIBB Savage | | 2,057 | 1,519 | 1.48x |
+| AIBB TranTest | | 13,731 | 10,275 | 1.50x |
+
+- What is missing (M on the model `pipe.py`, traces of the AP68040; it was 10 % too fast on IMath and right on SPEED for one pipe):
+
+| Clocks a round | SPEED (V4 547) | IMath (V4 194) |
+|---|---:|---:|
+| One pipe | 1,015 | 365 (measured 408) |
+| One pipe, divide in 18 clocks | 927 | 228 |
+| Two pipes, fusing | 666 | 313 |
+| Two pipes, divide in 18 | 618 | 203 |
+| the same, EXG in one step | 538 | |
+| the same, branch in the clock of its compare (I206) | 490 | |
+
+- Conclusion: the two integer goals are within reach of two pipes with a faster divide and a one-step EXG. On IMath the divide alone is
+  worth more than the second pipe. FMath is slower than today because FDIV takes 67 clocks. The MFLOPS loop is FNOP (I215).
+- Does the V4 have two pipes or three? The PRM (December 2026) says three from core 11350 on, the core's developer says the third
+  comes in a future core. The measured 1.55 fits either.
+- The first screenshot (SysInfo 4.3, 147,281 and 81.67 MFLOPS, no clock shown) fits a V4 at 85 MHz: its MFLOPS then takes the same 52 clocks.
+- Not covered: AIBB's Sort and EmuTest; the V4's version of AIBB is 6.8, the code here is from 6.5.
+
 ## What did not work
 
 - A calibration that forces a known path through the fit (`THROUGH` in `ooc.tcl`): the cell filter matched
@@ -194,8 +235,8 @@ that.
 
 ## What was not checked
 
-- No run on a real 68080: every 68080 behaviour comes from documents.
-- No trace of operating-system code, AIBB, or a game.
+- No run on a real 68080: every 68080 behaviour comes from documents, its speed from three screenshots (E15).
+- No trace of operating-system code or a game; of AIBB only IMath (E15).
 - No timing of a whole new core in the real image: it does not exist yet. T012.
 - The 53-bit FPU on the full clock was not built or fitted (T026).
 - Nothing was built for Intel devices.
