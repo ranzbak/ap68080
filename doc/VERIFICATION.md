@@ -41,7 +41,10 @@ one is answered twice), `t_exc_places` has every kind of exception behind every 
 supervisor mode, with T1, T0 and without trace. Two parts of `t_exceptions` wait for their tasks (`HAVE_*` at its top).
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv` with one pipe: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
-every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 14 loops: a wait too many fails as well as one too few.
+every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 24 loops: a wait too many fails as well as one too few.
+**FPU operations beside the pipeline** (T029). `t_fpu_dep` writes its code at run time: 14 producers of an FP register, FPSR, FPCR or FPIAR in front of 17 readers, 0 to 8
+instructions apart, then chains of 24 drawn ones; random operands (a third no ordinary number), random FPCR, traps, trace, and with `+irq=rand +timeout=30000000` a task switch in
+between. In lock step only: the program itself just compares two runs of the same code.
 `UNITS=1 tb/run_dualrand.sh 1 200`: random programs with a third of unit instructions, in lock step.
 `int_all` (T016) adds the instructions with routines of their own. Their programs, `t_movem`, `t_bf`, `t_bcd`, `t_muldiv_mul`, `t_muldiv_div`, `t_cas`,
 `t_chk2`, `t_move16`, `t_frame` (LINK, UNLK, RTD, RTR, TAS, MOVEP) and `t_mix` (sequences of them), come from
