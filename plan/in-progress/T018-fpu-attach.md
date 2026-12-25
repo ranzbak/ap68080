@@ -120,17 +120,19 @@ are the same as before T028. The run before the merge had the T0 fix and passed 
 ## Result
 
 Every 68040 FPU instruction, its exceptions, all state frames, FSAVE, FRESTORE and FMOVEM run on the core. Timing is not measured: `syn/gate_t018.sh` waits for the VM.
+All on commit 0376916 (T028 merged); only documents changed after it.
 Simulator Verilator, one pipe; FPU corpus and `t_fpu` with `X080=0`, `FINT_HW=0`.
 
 | Command | Result |
 |---|---|
 | `tb/run_tests.sh $(cat tb/sets/fpu.txt)` | ALL PASSED (values; the clocks are `t_fpmove_clk`, which fails, see Progress) |
-| The same programs in lock step, `+wait=0`, `+wait=rand`, `+cap=3`; `t_exceptions` | LOCK PASS, 30 runs |
-| `t_irq_fpu`, `t_irq_fuzz`, `+irq=rand +wait=rand` | LOCK PASS, 24 seeds each (before the T0 fix; `t_irq_fpu` 6 seeds after it) |
-| `tb/run_tests.sh` with `sup`, `int_direct` | ALL PASSED; `int_all`: ALL PASSED before the T0 fix |
-| `tb/run_cputest.py <FBASIC, FILLG, FINT, FPACK> --full --sample 300:24` | @A@ |
-| the same, FBASIC2 | @B@ |
-| the same, FBASIC2 with `X080=1`, for information | @C@ |
+| The same programs in lock step, `+wait=0`, `+wait=rand`, `+cap=3`; `t_exceptions` | LOCK PASS, 32 runs |
+| `t_irq_fpu`, `t_irq_fuzz`, `+irq=rand +wait=rand` | LOCK PASS, 24 seeds each |
+| `t_late`, `t_overlap` (T028) in lock step | LOCK PASS |
+| `tb/run_tests.sh` with `sup`, `int_direct`, `int_all` | ALL PASSED |
+| `tb/run_cputest.py <FBASIC, FILLG, FINT, FPACK> --full --sample 300:24` | PASSED 905 / 905 slices; FP rounds: 223,620 decided by the corpus, 81,892 by the model, 0 mismatches between the two |
+| the same, FBASIC2 | PASSED 48 / 48; 22,185 by the corpus, 3,901 by the model |
+| the same, FBASIC2 with `X080=1`, for information | PASSED 48 / 48 |
 | `tb/run_bench.sh` | Whetstone equals the host in double precision: 13.55 MWIPS, 836,991 clocks a loop; Dhrystone 58.27 DMIPS (before T028 13.42 and 57.19); `whet_2` LOCK PASS, 208,647 instructions |
 | `tb/run_unit.sh` `useq`, `backend` (PIPES 1 and 2), `fpu53 +seeds=5`; `ref_fpu53` | PASS, 0 mismatches, no list of known differences any more |
 | `ref/run_ref.sh all`; `tb/lint.sh`; `ref/check_decode.py` | 107 passed, 7 empty, 5 known stops, 0 failed; LINT PASS; DECODE PASS |
