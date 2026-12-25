@@ -137,3 +137,10 @@ DC3's operand select (one more compare); the CCR's input and `ccr_arch`'s (late 
 `ua`, `ub` through a 33rd bit straight into the multiplier (4 DSP, two product registers). If the multiplier is too slow: `N_MUL` = 5 and a register in front.
 
 **Not covered:** two pipes (`FW` = 1 is written, units exist with one only); AMMX on the 68080's registers beyond what the programs use; `t_ammx`, `t_ammxi` (masked stores), `t_ammx2` (test 422) fail at the same commit as before this task: T032.
+
+### Gate on the VM (main session, 2026-12-25)
+
+`syn/gate_t028.sh`: skel_137 WNS +0.131 at 7.315 ns, full_128 +0.331 at 7.815 ns with 13 filler blocks: **+1.33 ns at 8.815 ns in a full device** (T017 +1.21).
+Core 20,984 LUTs (T017 20,241), 45 BRAM, 21 DSP. The script ended with FAIL for the log check only: unconnected port bits and removed registers of T028, each looked at and waived by name in
+`syn/log_waivers.txt`; the check on the same log passes with them. Two copies of the AMMX register file (`ammx/rfa`, `rfb`) became block RAM (2 RAMB36) because the read is registered now:
+to look at in T032 if block RAM gets short.
