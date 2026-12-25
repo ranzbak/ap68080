@@ -1,4 +1,3 @@
-+cap=3
 t_exceptions
 t_exc_places
 t_irq_fuzz
@@ -25,3 +24,18 @@ t_movem_irq
 t_region
 t_cacr_off
 t_ttmode
+t_halt
+t_xnest
+t_eredir
+t_berr
+t_berr_sweep
+audit_rte_natural_0000
+audit_rte_natural_300c
+audit_rte_fault_0000
+audit_rte_fault_3000
+audit_rte_fault_3004
+audit_rte_fault_3008
+audit_rte_fault_300c
+audit_push_frame
+audit_negx_1
+audit_roxl_1

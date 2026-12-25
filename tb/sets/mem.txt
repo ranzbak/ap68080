@@ -1,4 +1,3 @@
-+cap=3
 t_smc_near
 t_reset
 t_integer
@@ -20,3 +19,4 @@ t_move16u
 t_m16u
 t_cbsplit
 audit_cpusha_raw
+t_cache2

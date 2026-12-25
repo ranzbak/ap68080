@@ -5,6 +5,7 @@
 //   store, single read   the lanes of acc_t.be as aligned bytes, words and long words, lowest address first
 //   line fill            four 16-byte requests, the one with the wanted double word first; long words one by one
 //                        when the answer is no burst
+// A bus error ends its beat like an answer; the read's owner sees it with the beat (rd_bad), a write's in w_end's clock.
 `default_nettype none
 module ap68080_biu
 	import ap68080_pkg::acc_t;
@@ -18,6 +19,8 @@ module ap68080_biu
 	input  wire logic         dw_v,
 	input  wire acc_t         dw,
 	input  wire logic [31:0]  dw_data,        // lanes 0-3, the same on lanes 4-7
+	output logic              w_end, w_bad,   // a store is done; one of its pieces had an error
+	output logic [31:0]       w_addr, w_data, // ... its first byte's address; dw_data
 	output logic              dw_rdy,
 	output logic              dw_busy,        // ... or a write is on the bus
 	// data: read, a level until dr_done
@@ -34,6 +37,7 @@ module ap68080_biu
 	output logic  [0:7]       rd_be,          // single read: lanes
 	output logic [31:0]       rd_data,        // fill: long word; single read: on every lane of its size
 	output logic              dr_done, rd_err,
+	output logic              rd_bad,         // with dr_beat, if_beat: this one had an error
 	// memory port
 	output logic              mem_req, mem_write, mem_instr, mem_line, mem_cach,
 	output logic  [1:0]       mem_size,
@@ -51,7 +55,7 @@ module ap68080_biu
 	logic  [3:0] word;                       // ... the next one
 	logic        one;                        // ... the answer was no burst: ask for one at a time
 	logic  [1:0] beat;
-	logic        err;
+	logic        err, fst;                   // fst: a store's first piece
 
 	// the next piece of a.be: from the lowest byte the largest that is aligned and wholly wanted
 	logic        bank;
@@ -70,7 +74,10 @@ module ap68080_biu
 
 	logic  [0:7] be_q;                       // lanes of the piece on the port
 	assign dw_rdy = st == B_IDLE;
-	assign dw_busy = dw_pend || (st != B_IDLE && wr);
+	assign dw_busy = dw_pend || dw_v || (st != B_IDLE && wr);
+	assign w_end   = st == B_DONE && wr;
+	assign w_bad   = err;
+	assign w_data  = wd;
 	always_ff @(posedge clk) begin
 		idle <= quiet && st == B_IDLE && !dw_pend;
 		dr_beat <= 1'b0; if_beat <= 1'b0; dr_done <= 1'b0; if_last <= 1'b0;
@@ -103,7 +110,7 @@ module ap68080_biu
 					a.ln <= if_addr[31:6]; a.cach <= if_cach;
 					word <= {if_addr[5:4], 2'b00};
 				end
-				left <= dw_v || (dr_v && !dr_done) || if_cach ? 4'd15 : 4'd3; one <= 1'b0; err <= 1'b0;
+				left <= dw_v || (dr_v && !dr_done) || if_cach ? 4'd15 : 4'd3; one <= 1'b0; err <= 1'b0; fst <= 1'b1;
 			end
 			B_PREP: begin
 				beat      <= 2'd0;
@@ -113,6 +120,8 @@ module ap68080_biu
 				mem_size  <= fill ? 2'd2 : psz;
 				mem_addr  <= fill ? {a.ln, word, 2'b00} : {a.ln, bank ? a.io : a.ie, bank, off};
 				mem_wdata <= ww;
+				if (fst) w_addr <= {a.ln, bank ? a.io : a.ie, bank, off};
+				fst       <= 1'b0;
 				be_q      <= bank ? {4'd0, pm} : {pm, 4'd0};
 				if (!fill) a.be <= a.be & ~(bank ? {4'd0, pm} : {pm, 4'd0});
 			end
@@ -121,11 +130,11 @@ module ap68080_biu
 				left <= left - 1'b1;
 				word <= word + 1'b1;
 				one  <= word[1:0] != 2'd3 && !(mem_ack && mem_burst);
-				err  <= err || mem_berr;                 // T023 turns it into a bus error of the access
+				err  <= err || mem_berr;
 			end
 			default: ;
 		endcase
-		rd_word <= word; rd_be <= be_q; rd_err <= err;
+		rd_word <= word; rd_be <= be_q; rd_err <= err; rd_bad <= mem_berr;
 		if_keep <= a.cach && !err && !mem_berr;
 		rd_data <= fill || mem_size == 2'd2 ? mem_rdata : mem_size == 2'd1 ? {2{mem_rdata[15:0]}} : {4{mem_rdata[7:0]}};
 	end

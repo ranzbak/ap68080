@@ -41,6 +41,7 @@ public:
 		ipl = rst7 ? 7 : 0;
 		pulse = rst7 == 255 ? 0 : rst7;
 		berr = true;
+		setl(0xF2E0, 0);
 		fberr = dtea = snoop = four = many = false;
 		pk_dly = pk_wait = pk_cnt = 0;
 		cpu.set_ipl(ipl);
@@ -87,7 +88,7 @@ public:
 		bool code = fc == 2 || fc == 6;
 		u32 p, w = a & 0xFFFC;
 		if (!map(a, p) || (berr && !code && (a & 0xFFFF) == 0xF140) || (code && fberr && w == (fberr_a & 0xFFFC)) ||
-		    (code && fbk && (a & ~3u) == (fbk & 0xFFFCu)) || (dtea && !code && w == (dtea_a & 0xFFFC))) {
+		    (code && fbk && (a & ~3u) == (fbk & 0xFFFCu)) || (dtea && !code && w == (dtea_a & 0xFFFC)) || bel(a)) {
 			if ((a & 0xFFFF) == 0xF140) berr = false;
 			if (code) fberr = false;
 			else if (w == (dtea_a & 0xFFFC)) dtea = false;
@@ -107,7 +108,7 @@ public:
 	}
 	bool write(u32 a, int n, int fc, u32 d) override {
 		u32 p, w = a & 0xFFFF;
-		if (!map(a, p) || (berr && w == 0xF140) || (wtea && a == wtea_a)) {
+		if (!map(a, p) || (berr && w == 0xF140) || (wtea && a == wtea_a) || bel(a)) {
 			if (w == 0xF140) berr = false;
 			if (a == wtea_a) wtea = false;
 			if (trace) printf("        BERR write %08x fc=%d\n", a, fc);
@@ -162,6 +163,7 @@ private:
 	int  halt_arm = 0, resets = 0, pk_dly = 0, pk_wait = 0, pk_cnt = 0;
 	u32  pk_data = 0, pk_addr = 0;
 
+	bool bel(u32 a) const { return getl(0xF2E0) && !((a ^ getl(0xF2E0)) & ~3u); }
 	static bool map(u32 a, u32 &p) {
 		p = a >> 12 == 0xDFF ? a & 0xFFFF : a & 0xFFFFF;
 		return !(a & 0xFCF00000) || a >> 12 == 0xDFF;

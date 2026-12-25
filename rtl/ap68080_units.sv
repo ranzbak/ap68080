@@ -31,6 +31,7 @@ module ap68080_units
 	input  wire logic [31:0] pc,
 	input  wire logic [4:0]  ccr,
 	input  wire logic        st_busy,               // stores wait in the store buffer
+	input  wire logic        we_v,                  // ... one had a bus error: a STOP does nothing yet, it comes again
 	output logic             fin, fin_wait,
 	output logic [31:0]      u_res,
 	output logic [4:0]       u_fl, u_fm,            // flags, and which of them do not come from the ALU's MOVE
@@ -434,7 +435,7 @@ module ap68080_units
 			default: ;
 		endcase
 		if (u1 && ct_v && u.op == OP_RTEF) fmt1 <= ffmt == 4'd1;
-		if ((srs && c == 3'd4) || (stop && m_fin)) sr <= sr_n[15:8];
+		if ((srs && c == 3'd4) || (stop && m_fin && !we_v)) sr <= sr_n[15:8];
 		if (sr_we) sr <= sr_d;
 		if (rst) begin
 			sr <= 8'h27; cacr <= '0; vbr <= '0; ms <= M_IDLE; dc_do <= 1'b0;
@@ -453,7 +454,10 @@ module ap68080_units
 	always_ff @(posedge clk) begin
 		ux <= '{v: 1'b1, k: X_EXC, vec: 8'd5, fv: 1'b0, fmt: 4'd0, next: 1'b1, keep: 1'b1, addr: fp_x.addr, nost: 1'b0};
 		if (fp_fin) ux <= fp_x;
-		else if (u.un == U_CT && u.op == OP_RTEF) begin ux.v <= fbad; ux.vec <= 8'd14; ux.next <= 1'b0; end
+		else if (u.un == U_CT && u.op == OP_RTEF) begin
+			ux.v <= fbad || ffmt == 4'd7; ux.vec <= 8'd14; ux.next <= 1'b0;
+			if (ffmt == 4'd7) begin ux.k <= X_RTE; ux.fmt <= 4'd7; end
+		end
 		else if (u.un == U_CT && u.op == OP_RTE)  begin ux.v <= fmt1; ux.k <= X_RTE; end
 		else if (m_fin)                           begin ux.v <= u.op == OP_MISC && (u.cond == 4'd1 || u.cond == 4'd2); ux.k <= u.cond[0] ? X_RESET : X_STOP; end
 		else if (u.un == U_CM)                    begin ux.v <= cm_trap; ux.vec <= 8'd6; end

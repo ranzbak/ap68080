@@ -58,14 +58,103 @@ From T017:
 From T014:
 - Address registers move with the uop that uses them, never later (the AP68040 delays them): if the second access of MOVE (A0)+,<ea>, ADDX, SBCD, CMPM, PACK or UNPK faults, one register, that of the first uop, must be put back for the restart. MOVEM loads in order; a restart in its middle needs the stacked address (SSW CM), as on the 68040.
 
+From T029:
+- A bus error on the operand of an FPU operation must hold back `go`, as `rej` does, or the operation runs twice. FMOVEM.X FP1-FP3,-(An) to a write-protected region: the core's
+  frame has the lowest address of the operand as FA, the model the first long word it writes.
+
+### Answers
+
+- **T014**, the second of two address updates: one undo entry in `ap68080_commit.sv` puts the earlier one back (`t_berr_sweep` p_adx, p_cpm, p_mm). MOVEM: starts again from its beginning; a base or index in the
+  list is loaded through T2 and T3 and written last, so CM is not needed (p_mmb, p_mmi; `t_movem`).
+- **T017**, frame fields: `UA_EXC_FMT7` writes WB1S, WB1A, WB1D, PD0 to PD3; RTE of format $7 reads the EA and the last long word, ignores the SSW and restarts. A bus error while stacking or reading the vector of
+  another exception is an access error of its own (`t_berr` 29, 30), in the routine of an access or address error or the reset it halts (`t_halt`, `t_dblfault`). `+cap=3` is off all sets. `t_xnest`, `t_halt`,
+  `audit_rte_natural_*`, `audit_rte_fault_*` pass and are in `sup`.
+- **T020**, the same entry: bus errors of reads use `ex_flt`. SSW: ATC is clear for a bus error, SIZE and TT of MOVE16 are there; CP, CU, CT, CM, MA are never set (`doc/ISA.md` C23). An earlier uop's (An)+ is put back.
+  `nestf` holds for bus errors too. A push that fails is taken (`t_berr` 25, `audit_push_frame +cb`). A fill with an error is asked for once, the load that needs the bad long word ends in the exception. `t_cache2`: the tests on
+  locked accesses expect what this core does (they use the cache), and it is in `mem`.
+- **T021**: `t_halt` passes. An error on RESET's or `rst_req`'s pushes: `rst_req` ignores it (the core is reset); behind the RESET instruction it is an access error at the next boundary. A fill with an error ends `fill_req` like any other.
+- **T029**: `ex_flt` is always also `ex_slow`, so `go` is held back (`t_berr_sweep` p_fpr, p_fpd with the overlap). FMOVEM's FA: the UM does not give the order of the accesses inside the operand, both addresses are ones that
+  were refused; left as it is.
+
 ## Plan
 
-(the implementer writes the plan here before starting)
+Two kinds, because stores are posted (the store buffer is what makes the core fast; chip RAM is CM=10 on the Amiga):
+
+1. **Loads and instruction fetches are precise.** The bus unit gives an error flag with each beat. A single read with an error, or a fill beat with an
+   error whose long word the operand needs, sets a register in the data cache; the group is issued again as after every slow access and `m3.flt` takes
+   the flag then, the place where write protection enters today: EX and WB get no new path. An error elsewhere in the line only stops the fill:
+   the load then reads its long word alone, a copyback store goes to the bus. The frame: FA, SSW with ATC=0, RW=1, SIZE, TT and TM; PC of the instruction.
+2. **Stores are imprecise**, as "Normal Write Physical Bus Error" of the user's manual: the exception comes at the next instruction boundary, PC is the
+   next instruction, SSW RW=0, WB1S valid with WB1A and WB1D: the handler completes the write. Several stores can fail before that boundary (MOVEM, FMOVEM):
+   a small stack (32 entries, LUT RAM) keeps them, each gets its own frame, the newest first, so that the oldest is completed first.
+   A push (copyback line) that fails: SIZE = line, TT = TM = 0, PD0 to PD3, FA the 16 bytes; the same way.
+3. **Restart.** One entry in WB undoes the (An)+ or -(An) of an earlier uop of the instruction. A MOVEM load whose base or index is in its list loads that
+   register last, through a temporary: from scratch is then always right and RTE needs no CM support. MOVE2 loads: the same idea.
+4. **Fetch errors** are asked for once more when the instruction is really needed, then become an exception of the front end (vector 2, format 7).
+5. **Double fault**: an access error in a routine of vector 2 or 3 or of the reset, or before its handler's first instruction has committed, halts.
+6. CU, CT, CP are never set: those exceptions are taken first, and the access error is stacked in front of their handler. MA: with ATC only.
+7. Lock step: a tap at the fault tells the reference model the address (loads, fetches) or the whole frame (stores), not the bus.
+8. Old tests that expect a store to be restarted by a plain RTE get a handler that completes WB1, as the user's manual demands.
+
+Order: bench register and tests, dcache and biu, commit, microcode, fetch, MOVEM, model and lock step, old tests, documents, gate script.
 
 ## Progress
 
 (dated lines, only added to)
 
+- 2026-12-25: plan written.
+- 2026-12-25: RTL, bench register `$F2E0`, model and lock step. RTE has to read the EA and the SSW of a format $7 frame (`audit_rte_fault_3008`): routine `RTE7`.
+- 2026-12-25: the old tests that waited for bus errors pass; those whose store was restarted by a plain RTE now complete WB1.
+- 2026-12-25: a load behind a store that failed read the old memory and committed before the exception (`audit_negx_1`, `audit_roxl_1` in lock step): it ends at the boundary now (`we_ld`).
+- 2026-12-25: `t_berr_sweep` found a fetch error that was taken while the instructions in front of it were still on their way (`none` in fetch, CAS.W at the end of a block);
+  `t_berr` 23 found that a STOP behind a failing store had already loaded the SR, so its interrupt could be lost in the handler: the STOP does nothing then and comes again.
+- 2026-12-25: merged with main (T021, T029). The model alone still took a store's error as precise: it takes it at the next boundary now, like the core; its bench has `$F2E0`.
+
 ## Result
 
-(test command, result, commit hash)
+Bus errors of loads, stores, pushes and fetches give the 68040's format $7 frame, and RTE continues correctly. Timing is not measured: `syn/gate_t023.sh` waits for the VM.
+
+Verilator, one pipe, on the VM, with T021 and T029 merged (main 59cd0b4).
+
+| Command | Result |
+|---|---|
+@@TABLE@@
+| `tb/run_lock.sh`, `+wait=0` and `+wait=rand`: every program of `sup`, `mem`, `ammx`, `fpu`; again after the last change of the model: `t_berr`, `t_berr_sweep`, `t_exceptions`, `t_exc_places`, `t_dblfault`, `t_xnest`, `t_halt`, `t_ammx`, `t_ammx2`, `t_ammx_rand`, `audit_push_frame` | LOCK PASS, but `t_reset`, `t_m16u`, `t_fpu`, which fail on main too (T029), and `t_x080`, `t_ammxirq`, which end at MOVE16 `$0ED8` (VERIFICATION.md 3a) |
+| `make -C ref test`; `ref/run_ref.sh all` | 1532 tests PASS; 136 passed, 5 stop at a known difference, **3 failed: `t_cmodes`, `t_overlap`, `t_reset`, as on main** |
+| `tb/run_unit.sh` `useq`, `mem_port_model`, `slow`, `backend` (`PIPES` 1 and 2) | PASS |
+| `tb/run_unit.sh fetch` (`PIPES` 1 and 2) | **FAIL**, seed 11 clock 47618, "only 299 device blocks": a coverage threshold of the bench; with one pipe main fails at the same clock |
+| `tb/lint.sh` | LINT PASS |
+
+`audit_ae*` does not exist, here or in the AP68040; its place take `audit_rte_fault_*`, `audit_rte_natural_*`, `audit_push_frame`, `audit_negx_1`, `audit_roxl_1`. The corpus has no groups with bus errors
+(its AE groups are address errors): `tb/sets/buserr_insn.txt` has the instructions whose routine or restart T023 changed. No slice needs a write-back slot.
+
+`t_berr` and `t_berr_sweep` on the RTL of main: both FAIL at test 1. Clocks with `+wait=1` are those of main: `bench_kern` 38,301, `bench_insn` 365,467, `bench_loop` 44,389, `t_mix` 2,302,638, `t_ea` 2,171,896.
+
+**Planted faults,** each in a copy:
+
+| Fault | Found by |
+|---|---|
+| The earlier address register is not put back; the second line's address of a failed store wrong; MOVEM's base or index loaded in place | `t_berr_sweep` |
+| A load behind a failed store commits | `t_berr` 21 |
+| A fetch error taken while instructions in front of it are under way | `t_berr` 28 |
+| An error on any beat of a fill counts; the line becomes valid in spite of it; ATC always set | `t_berr` 11, 9, 1, and `t_berr_sweep` |
+| STOP loads the SR behind a failed store; a push's error dropped | `t_berr` 23 (never ends), 25 |
+| No halt for a failed store of an access error's own routine | `t_halt` |
+| A trace taken before a store's error (`!x_we` in `is_tr`) | not found: with T1 set every boundary stops anyway, it is a guard |
+
+**Decisions** (`doc/ISA.md` 4.1 and C23):
+- A store's error is imprecise: next boundary, WB1 is for the handler, several failed stores are taken newest first. A failed MOVE16 store is reported as long writes.
+- MOVEM starts again from its beginning; CM, CU, CT, CP and MA are never set, the EA field is 0.
+- A store's error in the routine of vector 2 or 3 or of the reset halts.
+- A noncachable load behind a failed store is dropped and read again after RTE: a device register sees two reads.
+
+**Limits:** `ap68080_werr.sv` keeps 32 long words (CPUSHA with more than 8 failing 16-byte blocks before one boundary halts); a fetch error's FA is good to 16 bytes.
+
+**Defects in earlier work:** `run_unit.sh fetch` and `ref/run_ref.sh all` fail on main (above). DTT write protection looks at the first line of an access only (T020); not changed.
+
+**Paths made longer or added:** `m3.flt` (`aerr`, `we_ld`) in the data cache; `dw_go`, `dw_rdy` with the freeze of a failed store; `dw_busy` in the bus unit; `x_any`, `kill`, `att` with the fetch
+error; `t_val`, `x_pc` in commit; `x_hold` in fetch; MOVEM's mask, 18 bits; the SR enable of STOP in the units. The error itself comes out of a register.
+
+**Not covered:** `PIPES=2` beyond the unit benches; a bus error on the real bus of the Amiga (the pin is tied off).
+
+**For later tasks:** T022: an invalidation must not clear `aerr` of a load that waits. T031: C23 is where this core differs from the 68040.

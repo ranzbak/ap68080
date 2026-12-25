@@ -10,24 +10,33 @@
 // att comes with the last clock of a group that commits, if
 //   - it ends an instruction and x_any is set (a register): an interrupt above the mask, T1 or T0 in force, a trace that is due, a
 //     store into code, a chipset write into code: then there may be nothing to do but to fetch again
-//   - it brings an exception of its own, or is STOP, RESET or the RTE of a throwaway frame
-// and for the oldest uop with an exception from the front end (`bad`) and one whose access is forbidden (ex_flt): these do not commit.
+//   - it brings an exception of its own, or is STOP, RESET or the RTE of a throwaway frame or an access error's
+// and for the oldest uop with an exception from the front end (`bad`), one whose access is forbidden or had a bus error (ex_flt), and an
+// instruction that could not be fetched (fe_v): these do not commit.
 //
 //   S_RUN    the clock of att (X): cause, address, base of the next PC into registers
 //   S_NEXT   X+1: the PC to stack, once the units have written the results of what has committed, and the instruction cache has
 //            dropped the lines that were stored into
-//   S_PICK   X+2: what comes first of the instruction's exception, RESET, trace, interrupt, STOP, nothing (UM table 8-4); SR
+//   S_PICK   X+2: what comes first of the instruction's exception, RESET, trace, a store's bus error, interrupt, STOP, nothing
+//            (UM table 8-4); SR
 //   S_FRAME  X+3 on: the routine starts (ap68080_issue.sv); T8 vector's address, T9 PC, T10 old SR, T11 address, T12 format word,
-//            T13 SSW are written as address register updates
+//            T13 SSW are written as address register updates; an access error: also T7 WB1S and T0 to T3 (PD0 = WB1D, to PD3)
 //   S_BUSY, S_RST   RESET: the data cache writes its dirty lines, the bus unit finishes, then nresetout is low
 //
 // So nothing is recognised in two places, and an interrupt waits for one thing only: the end of the instruction (its routine's
 // last uop, if that was an exception: then it comes before the handler's first instruction).
+//
+// Access errors.  A load or a fetch never commits, and its instruction starts again from its beginning after RTE; the one thing that
+// must be put back is the (An)+ or -(An) of an earlier uop (un_*).  A store commits before its bus error is known: the error is an
+// exception of the next boundary, with that PC (ap68080_werr.sv); a load that has waited for that store must not see the
+// old memory, so it ends there too (we_ld).  The core halts (UM 8.1.3) on an error in the routine of an access
+// error, an address error or the reset, or in the fetch of the handler's first instruction: such a routine ends here (vx), after its
+// last store is done.
 `default_nettype none
 module ap68080_commit
 	import ap68080_pkg::*;
 	import ap68040_upkg::UA_EXC_FMT0, ap68040_upkg::UA_EXC_FMT2, ap68040_upkg::UA_EXC_FMT7, ap68040_upkg::UA_EXC_IRQ, ap68040_upkg::UA_EXC_IRQM;
-	import ap68040_upkg::UA_EXC_RESUME, ap68040_upkg::UA_RTE;
+	import ap68040_upkg::UA_EXC_RESUME, ap68040_upkg::UA_RTE, ap68040_upkg::UA_RTE7;
 #(
 	parameter int PIPES = ap68080_pkg::PIPES
 )(
@@ -47,6 +56,14 @@ module ap68080_commit
 	input  wire logic                          ex_flt,      // ... and never will: an access error; its address and SSW are there in WB
 	input  wire logic      [31:0]              wb_ea,
 	input  wire logic      [10:0]              wb_ssw,
+	input  wire logic                          fe_v,        // the next instruction cannot be fetched, and nothing is left in front of it
+	input  wire logic      [31:1]              fe_pc, fe_fa,
+	input  wire logic                          st_busy,     // stores are on their way
+	input  wire logic                          we_v, we_st, we_push, we_over,      // ap68080_werr.sv
+	input  wire logic      [31:0]              we_fa, we_data,
+	input  wire logic      [9:0]               we_ssw,
+	output logic                               we_pop, we_frz,      // frz: no store may begin, the newest entry stays the newest
+	output logic                               we_ld,               // a load that has waited for the stores does not commit: ex_flt
 	input  wire logic                          ex_st, ex_slot,
 	input  wire logic                          ex_last, ex_u, ex_trap, ex_chk,
 	input  wire logic      [PIPES-1:0]         ex_odd,
@@ -110,7 +127,7 @@ module ap68080_commit
 	logic [4:0]  upd_reg;
 	logic [31:0] upd_val;
 	logic        att, mis;                       // this kill is for the state machine; the target is not the predicted one
-	logic        x_any, t_we;
+	logic        x_any, t_we, we_stp;
 	logic        cs;                             // this instruction has stored into code
 	logic [4:0]  t_reg;
 	logic [31:0] t_val;
@@ -127,8 +144,8 @@ module ap68080_commit
 		assign drop1 = 1'b0;
 	end
 	always_ff @(posedge clk) begin
-		kill   <= !rst && !kill && (bad || (ex_v[0] && (ex_slow || (!ex_w && (|(ex_v & ex_mis) || ((x_any || ex_code) && ex_last) || uxv || ex_trap || odd)))));
-		att    <= (!rst && !kill && (bad || flt)) || (done && (((x_any || ex_code) && ex_last) || uxv || ex_trap || odd));
+		kill   <= !rst && !kill && (bad || fe || (ex_v[0] && (ex_slow || (!ex_w && (|(ex_v & ex_mis) || ((x_any || ex_code) && ex_last) || uxv || ex_trap || odd)))));
+		att    <= (!rst && !kill && (bad || fe || flt)) || (done && (((x_any || ex_code) && ex_last) || uxv || ex_trap || odd));
 		redir  <= !replay;
 		mis    <= |(ex_v & ex_mis);
 		taken  <= ex_taken;
@@ -148,11 +165,23 @@ module ap68080_commit
 		ccr_load <= kill || rst;
 		if (rst) ccr_arch <= '0;
 		else begin
-			if (v[0] && !drop1) ccr_arch <= ccr;       // also of a uop that redirects: MOVE to SR writes the flags
+			if (v[0] && !drop1 && !we_stp) ccr_arch <= ccr;       // also of a uop that redirects: MOVE to SR writes the flags
 			for (int f = 0; f < 5; f++) if (l_arch[f]) ccr_arch[f] <= l_f[f];
 		end
 	end
 	assign commit  = v[0];
+	// the address register that a uop before the last one has stepped: its value before that
+	logic        l_last, un_v, x_un;
+	logic  [4:0] un_r;
+	logic [31:0] un_d;
+	always_ff @(posedge clk) begin
+		l_last <= ex_last;
+		if (rst || (kill && redir) || (v[0] && l_last)) un_v <= 1'b0;
+		else if (v[0] && upd_v && upd_reg < ap68040_pkg::R_T0 && rtn == R_NONE) begin
+			un_v <= 1'b1; un_r <= upd_reg;
+			un_d <= wb_ea + (upd_val[2:0] != wb_ea[2:0] ? 32'd0 : wb_ssw[6] ? 32'd2 : !wb_ssw[5] ? 32'd4 : upd_reg >= ap68040_pkg::R_USP ? 32'd2 : 32'd1);
+		end
+	end
 	assign jump    = kill && redir && !att;
 	assign res     = '{v: v[0] && cp_bs.v, kind: cp_bs.kind, taken: taken, known: cp_bs.known, way: cp_bs.way,
 	                   retarget: cp_bs.wrong || (mis && cp_bs.pred && taken), last: cp_bs.last,
@@ -195,66 +224,83 @@ module ap68080_commit
 	logic        tr;                             // a trace is due behind the exception of the instruction at tr_pc
 	logic [31:0] tr_pc;
 	// the cause in the clock of att, all registers
-	logic        c_bad, c_trap, c_chk, c_odd, c_flt;
+	logic        c_bad, c_trap, c_chk, c_odd, c_flt, c_fe;
 	/* verilator lint_off UNUSEDSIGNAL */        // (keep has done its work in EX)
 	uexc_t       c_ux;
 	/* verilator lint_on UNUSEDSIGNAL */
-	wire logic   c_exc = c_bad || c_trap || c_odd || c_flt || (c_ux.v && c_ux.k == X_EXC);
+	wire logic   c_exc = c_bad || c_trap || c_odd || c_flt || c_fe || (c_ux.v && c_ux.k == X_EXC);
 	// ... and what is kept of it
-	logic        x_e, x_rst, x_stop, x_rte, x_flow, x_dbl, x_fv;
+	logic        x_e, x_we, x_rst, x_stop, x_rte, x_flow, x_dbl, x_fv;
 	logic  [7:0] x_vec, f_vec;
 	logic  [3:0] x_fmt, f_fmt;
 	logic  [9:0] x_add;
 	logic [31:0] x_pc, x_adr, f_adr;
 	logic [10:0] x_ssw;
 	logic [15:0] osr;
-	logic  [2:0] n;
+	logic  [3:0] n;
 	logic [12:0] rcnt;
-	wire logic   is_tr  = tr || tb[1] || (tb[0] && x_flow);
+	logic        vx, vbad;                       // the last routine is or was one of vector 2 or 3, the first or the reset's; a store of it failed
+	logic        fresh;                          // ... and nothing has committed since
+	logic        f_st;                           // the frame is a store's
+	wire logic   fe     = fe_v && !hold;
+	wire logic   is_tr  = !x_we && (tr || tb[1] || (tb[0] && x_flow));
 	wire logic   is_f2  = x_vec == 8'd3 || x_vec == 8'd5 || x_vec == 8'd6 || x_vec == 8'd7;
 	wire logic   direct = c_bad && cp_exc == 8'd3;          // a direct branch to an odd address
 	wire logic   jsr    = (c_odd || direct) && cp_bs.jc == JC_JSR;
 	wire logic   nest   = c_odd && (rtn == R_EXC || rtn == R_RESET);       // the handler's address is odd
 	wire logic   nestf  = c_flt && (rtn == R_EXC || rtn == R_RESET);       // no frame can be written: the PC to stack is still that one
-	wire logic   dbl    = (nest || nestf) && (rtn == R_RESET || rvec == 8'd3 || rvec == 8'd2);
+	wire logic   we_ldx = c_flt && we_v && !nestf;          // a store's error is older than this one, or its only reason
+	wire logic   dbl    = ((nest || nestf) && (rtn == R_RESET || vx)) || (c_fe && fresh);
 	wire logic   follow = c_trap || (c_bad && cp_exc[7:4] == 4'd2) || (c_ux.v && c_ux.k == X_EXC && c_ux.next);   // PC: the next instruction
-	assign take_irq = sx == S_PICK && !x_e && !x_rst && !x_rte && !is_tr && irq;
+	assign we_stp   = c_ux.v && c_ux.k == X_STOP && we_v;          // the STOP has done nothing, it comes again after RTE
+	assign take_irq = sx == S_PICK && !x_e && !x_rst && !x_rte && !is_tr && !we_v && irq;
+	assign we_pop   = sx == S_FRAME && f_st && (we_push ? n >= 4'd7 : n == 4'd10);
+	assign we_frz   = we_v && (sx == S_PICK || sx == S_FRAME);
 	assign quiet    = sx == S_BUSY || sx == S_RST;
 	wire logic   cs_n = !rst && (cs || (done && ex_code)) && !(kill && att);
 	always_ff @(posedge clk) begin
-		c_bad <= bad; c_trap <= done && ex_trap; c_chk <= ex_chk; c_odd <= done && odd; c_flt <= flt;
+		c_bad <= bad; c_trap <= done && ex_trap; c_chk <= ex_chk; c_odd <= done && odd; c_flt <= flt; c_fe <= fe;
 		c_ux  <= ux; c_ux.v <= done && uxv;
 		cs    <= cs_n;
-		x_any <= irq || tb != 2'd0 || tr || cs_n || (refetch && rtn != R_RESUME);     // (one instruction at least between two)
+		x_any <= irq || tb != 2'd0 || tr || cs_n || we_v || vx || (refetch && rtn != R_RESUME);     // (one instruction at least between two)
 		x_v   <= 1'b0; sr_we <= 1'b0; t_we <= 1'b0;
+		vbad  <= vx && (vbad || we_st);
+		we_ld <= we_v && rtn != R_EXC && rtn != R_RESET;
+		if (v[0] && rtn == R_NONE) fresh <= 1'b0;
 		if (kill && redir) begin
 			hold <= att;
 			rtn  <= R_NONE;
+			if (rtn == R_EXC || rtn == R_RESET) fresh <= rtn == R_RESET || vx;
 			if (!att) tb <= sr[15:14];                      // the instruction may have changed SR
 		end
 		if (kill && att) begin
 			sx     <= S_NEXT;
-			x_e    <= c_exc;
+			x_e    <= c_exc && !we_ldx;
+			x_we   <= we_ldx || we_stp;
 			x_rst  <= c_ux.v && c_ux.k == X_RESET;
 			x_stop <= c_ux.v && c_ux.k == X_STOP;
 			x_rte  <= c_ux.v && c_ux.k == X_RTE;
 			x_flow <= cp_t0 || (cp_bs.v && taken) || rtn == R_RTE;
 			x_dbl  <= dbl || (c_bad && cp_exc == EXC_MISS);
-			x_vec  <= c_flt ? 8'd2 : c_bad ? cp_exc : c_odd ? 8'd3 : c_trap ? (c_chk ? 8'd6 : 8'd7) : c_ux.vec;
-			x_fv   <= c_flt || (c_ux.v && c_ux.fv); x_fmt <= c_flt ? 4'd7 : c_ux.fmt;
-			x_ssw  <= wb_ssw;
-			x_ipc  <= cp_pc;
-			x_adr  <= c_flt ? wb_ea : c_odd ? {target[31:1], 1'b0} : direct ? {cp_bs.target, 1'b0} : c_ux.v && c_ux.fv ? c_ux.addr : cp_pc;
+			x_vec  <= c_flt || c_fe ? 8'd2 : c_bad ? cp_exc : c_odd ? 8'd3 : c_trap ? (c_chk ? 8'd6 : 8'd7) : c_ux.vec;
+			x_fv   <= c_flt || c_fe || (c_ux.v && c_ux.fv); x_fmt <= c_flt || c_fe ? 4'd7 : c_ux.fmt;
+			x_ssw  <= c_fe ? {8'b001_0_00_00, sr[13], 2'b10} : wb_ssw;
+			x_ipc  <= c_fe ? {fe_pc, 1'b0} : cp_pc;
+			x_un   <= c_flt && un_v;
+			x_adr  <= c_fe ? {fe_fa, 1'b0} : c_flt ? wb_ea : c_odd ? {target[31:1], 1'b0} : direct ? {cp_bs.target, 1'b0} : c_ux.v && c_ux.fv ? c_ux.addr : cp_pc;
 			// the PC to stack: this, and in the next clock x_add
 			if (!nestf) x_pc <= nest ? 32'd0 : (!c_exc && mis) || (jsr && !direct) ? target :
-			          (!c_exc && cp_bs.v && cp_bs.pred && taken) || (jsr && direct) ? {cp_bs.target, jsr} : cp_pc;
-			x_add  <= nestf ? 10'd0 : nest ? {rvec, 2'b00} : c_exc ? follow ? {5'd0, cp_ilen, 1'b0} : !(c_odd || direct) || cp_bs.jc == JC_PC || jsr ? 10'd0 :
+			          (!c_exc && cp_bs.v && cp_bs.pred && taken) || (jsr && direct) ? {cp_bs.target, jsr} : c_fe ? {fe_pc, 1'b0} : cp_pc;
+			x_add  <= nestf || c_fe ? 10'd0 : nest ? {rvec, 2'b00} : c_exc ? follow ? {5'd0, cp_ilen, 1'b0} : !(c_odd || direct) || cp_bs.jc == JC_PC || jsr ? 10'd0 :
 			          cp_bs.jc == JC_JMPX ? 10'd6 : 10'd2 : mis || (cp_bs.v && cp_bs.pred && taken) ? 10'd0 : {5'd0, cp_ilen, 1'b0};
 		end
 		case (sx)
-			S_NEXT: if (!u_late && !xi_busy) begin                  // (a unit still has a result to write: CCR, port 0)
+			// (a unit still has a result to write: CCR, port 0; what the stores bring must be known before an access or address
+			// error's frame, behind it, and before a STOP)
+			S_NEXT: if (!u_late && !xi_busy && !(st_busy && (vx || we_v || x_stop || (x_e && x_vec[7:1] == 7'd1)))) begin
+				if (x_un) begin t_we <= 1'b1; t_reg <= un_r; t_val <= un_d; end
 				x_pc <= x_pc + {22'd0, x_add};
-				sx   <= x_dbl ? S_HALT : S_PICK;
+				sx   <= x_dbl || vbad || (vx && we_st) || we_over ? S_HALT : S_PICK;
 			end
 			S_PICK: begin
 				osr   <= {sr, 3'd0, ccr_arch};
@@ -263,8 +309,10 @@ module ap68080_commit
 				f_vec <= x_vec;
 				f_fmt <= x_fv ? x_fmt : is_f2 ? 4'd2 : 4'd0;
 				f_adr <= x_adr;
-				n     <= 3'd0;
+				n     <= 4'd0;
 				sx    <= S_FRAME;
+				vx    <= x_e && x_vec[7:1] == 7'd1;
+				f_st  <= 1'b0;
 				if (x_e) begin
 					rtn   <= R_EXC; sr_we <= 1'b1; tb <= '0;
 					x_rt  <= x_fv && x_fmt == 4'd7 ? UA_EXC_FMT7 : (x_fv ? x_fmt != 4'd0 : is_f2) ? UA_EXC_FMT2 : UA_EXC_FMT0;
@@ -272,7 +320,7 @@ module ap68080_commit
 					tr    <= tb[1] && ((x_vec >= 8'd5 && x_vec <= 8'd7) || x_vec == 8'd14 || x_vec[7:4] == 4'd2);
 					tr_pc <= x_ipc;
 				end
-				else if (x_rte) begin rtn <= R_RTE; x_rt <= UA_RTE; end
+				else if (x_rte) begin rtn <= R_RTE; x_rt <= x_fmt == 4'd7 ? UA_RTE7 : UA_RTE; end
 				else if (x_rst) begin sx <= S_BUSY; x_rst <= 1'b0; end
 				else begin
 					x_rpc <= x_pc;
@@ -280,6 +328,12 @@ module ap68080_commit
 						rtn   <= R_EXC; sr_we <= 1'b1; tb <= '0; tr <= 1'b0;
 						x_rt  <= UA_EXC_FMT2;
 						f_vec <= 8'd9; f_fmt <= 4'd2; f_adr <= tr ? tr_pc : x_ipc;
+					end
+					else if (we_v) begin
+						rtn   <= R_EXC; sr_we <= 1'b1; tb <= '0; vx <= 1'b1; f_st <= 1'b1;
+						x_rt  <= UA_EXC_FMT7;
+						f_vec <= 8'd2; f_fmt <= 4'd7; f_adr <= we_fa; x_ssw <= {1'b0, we_ssw};
+						if (x_stop) begin x_pc <= x_ipc; x_rpc <= x_ipc; end
 					end
 					else if (irq) begin
 						rtn   <= R_EXC; sr_we <= 1'b1; tb <= '0;
@@ -292,20 +346,22 @@ module ap68080_commit
 				end
 			end
 			S_FRAME: begin
-				x_v  <= n == 3'd0;
+				x_v  <= n == (f_fmt == 4'd7 ? 4'd10 : 4'd0);
 				rvec <= f_vec;
 				t_we <= 1'b1;
-				t_reg <= R_T8 + {2'd0, n};
+				t_reg <= n < 4'd6 ? R_T8 + {1'b0, n} : n == 4'd6 ? R_T8 - 5'd1 : ap68040_pkg::R_T0 + 5'd10 - {1'b0, n};
 				case (n)
-					3'd0:    t_val <= vbr + {22'd0, f_vec, 2'b00};
-					3'd1:    t_val <= x_pc;
-					3'd2:    t_val <= {16'd0, osr};
-					3'd3:    t_val <= f_adr;
-					3'd4:    t_val <= {16'd0, f_fmt, 2'b00, f_vec, 2'b00};
-					default: t_val <= {21'd0, x_ssw};
+					4'd0:    t_val <= vbr + {22'd0, f_vec, 2'b00};
+					4'd1:    t_val <= x_pc;
+					4'd2:    t_val <= {16'd0, osr};
+					4'd3:    t_val <= f_adr;
+					4'd4:    t_val <= {16'd0, f_fmt, 2'b00, f_vec, 2'b00};
+					4'd5:    t_val <= {21'd0, x_ssw};
+					4'd6:    t_val <= f_st && !we_push ? {24'd0, 1'b1, x_ssw[6:0]} : 32'd0;
+					default: t_val <= we_data;                  // (no store's: the user's manual leaves PD0 to PD3 undefined)
 				endcase
 				n <= n + 1'b1;
-				if (n == (f_fmt == 4'd7 ? 3'd5 : 3'd4)) sx <= S_RUN;
+				if (n == (f_fmt == 4'd7 ? 4'd10 : 4'd4)) sx <= S_RUN;
 			end
 			S_BUSY: if (idle && flushed) begin sx <= S_RST; nresetout <= 1'b0; rcnt <= 13'(512 * 4); end
 			S_RST: begin
@@ -316,7 +372,7 @@ module ap68080_commit
 			default: ;
 		endcase
 		if (rst) begin
-			sx <= S_RUN; rtn <= R_RESET; hold <= 1'b0; tb <= '0; tr <= 1'b0; x_any <= 1'b0;
+			sx <= S_RUN; rtn <= R_RESET; vx <= 1'b0; vbad <= 1'b0; fresh <= 1'b0; hold <= 1'b0; tb <= '0; tr <= 1'b0; x_any <= 1'b0;
 			x_v <= 1'b0; sr_we <= 1'b0; t_we <= 1'b0; nresetout <= 1'b1; halted <= 1'b0;
 		end
 	end
@@ -327,7 +383,7 @@ module ap68080_commit
 	always_comb begin
 		cmt = '0;
 		for (int p = 0; p < PIPES; p++) begin
-			cmt[p].valid = v[p] && rtn != R_RESUME; cmt[p].pc = cp_pcs[p]; cmt[p].opw = cp_opw[p]; cmt[p].fused = cp_fused[p];
+			cmt[p].valid = v[p] && rtn != R_RESUME && !we_stp; cmt[p].pc = cp_pcs[p]; cmt[p].opw = cp_opw[p]; cmt[p].fused = cp_fused[p];
 			// an exception's routine belongs to the instruction, and a throwaway frame's RTE goes on
 			cmt[p].last = cp_last[p] && !(kill && att && (c_exc ? !dbl : c_ux.v && c_ux.k == X_RTE));
 			cmt[p].exc = rtn == R_EXC; cmt[p].vec = dbl ? 8'd2 : rvec;

@@ -47,6 +47,30 @@ h_aerr:
         move.l ($7FFC).l,($F190).l
         move.l #$8003,($4420).l
         pflusha
+	; the store that failed is done only when the handler has done it (MC68040UM 8.4.6): WB1, its data as on the bus
+	tst.b	19(sp)
+	bpl.s	.nowb
+	movem.l	d0-d1/a0,-(sp)
+	move.l	52(sp),a0
+	move.l	a0,d1
+	and.w	#3,d1
+	lsl.w	#3,d1
+	move.l	56(sp),d0
+	rol.l	d1,d0			; the first byte is on top
+	move.w	30(sp),d1
+	and.w	#$60,d1			; SIZE: 0 long, $20 byte, $40 word
+	beq.s	.wbl
+	swap	d0
+	cmp.w	#$40,d1
+	beq.s	.wbw
+	lsr.w	#8,d0
+	move.b	d0,(a0)
+	bra.s	.wbe
+.wbw:	move.w	d0,(a0)
+	bra.s	.wbe
+.wbl:	move.l	d0,(a0)
+.wbe:	movem.l	(sp)+,d0-d1/a0
+.nowb:
         rte
 unexpected:
         move.w #99,($F100).l
