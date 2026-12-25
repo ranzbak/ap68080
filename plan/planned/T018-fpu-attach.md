@@ -46,6 +46,10 @@ Timing: add a register at the hand-over between the pipeline and the FPU (one mo
 
 ## Notes from other tasks
 
+From T016:
+- A transfer that depends on a unit has a place now: `rt` in `uop_t`, settled between RR and AG in `ap68080_agen.sv` from registers of the units (`none`, size, displacement). `u.dyn`
+  1 to 3 fit there, or as further values of `rt_t` (it has 2 bits, all used). `unit_t` has no free code.
+
 From T014:
 - `u.dyn`/`u.dynk` are there: 1 to 3 are the transfers that depend on a register list in Dn or on the frame (FMOVEM dynamic, FSAVE, FRESTORE). They are held back by `miss` in `ap68080_issue.sv` until the back end cancels the unwanted ones. The static lists are cancelled in D3 (`dyn` 4 never leaves it).
 - FSAVE and FRESTORE have one word: the upper half of `u.target` (the command word) is what follows them in memory.

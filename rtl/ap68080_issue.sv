@@ -18,6 +18,7 @@ module ap68080_issue
 	import ap68040_pkg::*, ap68040_upkg::*;
 	import ap68080_pkg::drec_t, ap68080_pkg::unit_t, ap68080_pkg::N_WAIT;
 	import ap68080_pkg::U_NONE, ap68080_pkg::U_SH, ap68080_pkg::U_MD, ap68080_pkg::U_FP, ap68080_pkg::U_AM, ap68080_pkg::U_CT;
+	import ap68080_pkg::U_BF, ap68080_pkg::U_CM, ap68080_pkg::RT_NONE, ap68080_pkg::RT_HEAD, ap68080_pkg::RT_TAIL, ap68080_pkg::RT_CAS2;
 (
 	input  wire logic       clk, rst, flush,
 	input  wire logic       r_v,
@@ -394,7 +395,13 @@ module ap68080_issue
 			OP_SRLOG, OP_RTE, OP_MDRES: begin mn.un = U_CT; mn.n = N_WAIT; end      // (MDRES may leave its register alone)
 			OP_SPW, OP_LATCH, OP_MDHI: mn.un = U_CT;
 			OP_MISC: begin mn.un = U_CT; mn.n = N_WAIT; mn.miss = mn.cnd > 4'd3; end
-			OP_CHK2A, OP_CHK2B, OP_CAS, OP_BF, OP_BFSET, OP_CHKSR, OP_CAS2C, OP_CAS2W, OP_CAS2R, OP_IACKV: mn.miss = 1'b1;
+			OP_BFSET: begin mn.un = U_BF; mn.n = 3'd2; end
+			OP_BF:  begin mn.un = U_BF; mn.n = mn.cnd[2:0] == 3'd7 ? 3'd5 : 3'd4; end
+			OP_CHK2B: begin mn.un = U_CM; mn.n = 3'd3; end
+			OP_CAS, OP_CAS2W: begin mn.un = U_CM; mn.n = N_WAIT; end
+			OP_CAS2R: begin mn.un = U_CM; mn.n = 3'd2; end
+			OP_CAS2C: begin mn.un = U_CM; mn.n = N_WAIT; end      // RT_CAS2 needs its result in RR
+			OP_CHKSR, OP_IACKV: mn.miss = 1'b1;
 			default: ;
 		endcase
 		mn.jc = h.opw[15:8] != 8'h4E || !h.opw[7] ? ap68080_pkg::JC_PC : !h.opw[6] ? ap68080_pkg::JC_JSR :
@@ -602,6 +609,8 @@ module ap68080_issue
 		// MOVEM's uops and pointers have no unit; a store holds RR until the unit is done: RR must not compare a load with a
 		// store that is still in EX
 		if (!m.mv && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE) ? N_WAIT : m.n; end
+		u.rt = m.mv || m.ptr ? RT_NONE : m.op == OP_MOV && m.cnd == 4'd14 ? RT_HEAD : m.op == OP_MOV && m.cnd == 4'd13 ? RT_TAIL :
+		       m.op == OP_CAS2W && !m.cnd[0] ? RT_CAS2 : RT_NONE;
 		if (m.exc != 8'd0 || odd || (m.miss && !m.ptr)) begin
 			u.u.exc = m.exc != 8'd0 ? m.exc : odd ? 8'd3 : ap68080_pkg::EXC_MISS;
 			u.un = U_NONE; u.n = 3'd0;

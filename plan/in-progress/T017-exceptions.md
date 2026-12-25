@@ -41,6 +41,12 @@ The open item of the project notes (interrupt taken late, `irq-boundary fuzz see
 
 ## Notes from other tasks
 
+From T016:
+- CHK2 out of bounds and DIV by zero stop the core through `halt` of `ap68080_units.sv` (`cm_trap`, `div0`): make them vectors 6 and 5 (format $2). CHK2's flags must reach
+  CCR first; DIV by zero changes no register.
+- `tb/asm/t_movem_irq.s` waits for this task (`tb/sets/int_wait.txt`): put it into the set. An interrupt is taken at a MOVEM's start or end, never in its middle; proven on the AP68040 and the model.
+- Corpus slices of `tb/sets/int_all_insn.txt` that print EMPTY with `--noexc` have not run at all: see T016's Result.
+
 From T015:
 - When the core takes exceptions, take `NOEXC` out of `tb/tb_cputest.sv`, `tb/asm/cputest_mon.s` and `tb/run_cputest.py`, and run the corpus of `tb/sets/int_*_insn.txt` again without `--noexc`: only that checks SR's high byte, frames, traces, odd addresses (AE, ODD_STK) and interrupts (IRQ, ODD_IRQ) for them.
 - A jump to an odd address runs on at the even one today; the model takes vector 3.

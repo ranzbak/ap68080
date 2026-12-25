@@ -132,7 +132,7 @@ package ap68080_pkg;
 
 	// Units beside the ALU (ap68080_units.sv).  Their uops stay in EX until the result is there; n is the number of
 	// clocks, N_WAIT if it is not known at issue: then RR waits for the unit.
-	typedef enum logic [2:0] {U_NONE, U_SH, U_MD, U_FP, U_AM, U_CT} unit_t;
+	typedef enum logic [2:0] {U_NONE, U_SH, U_MD, U_FP, U_AM, U_CT, U_BF, U_CM} unit_t;
 	localparam logic [2:0] N_WAIT = 3'd7;
 
 	localparam logic [7:0] EXC_MISS = 8'hFF;     // uop_t.u.exc: not an exception, but nothing this core can do yet
@@ -151,11 +151,16 @@ package ap68080_pkg;
 		logic [31:0] addr;       // the address field, with fv
 	} uexc_t;
 
+	// Transfers that depend on what a unit has found (uop_t.rt): the bytes of a bit field at its first address (byte, word or long
+	// word) and the one behind them (or none); the first store of CAS2 (or none).  Settled between RR and AG
+	typedef enum logic [1:0] {RT_NONE, RT_HEAD, RT_TAIL, RT_CAS2} rt_t;
+
 	// One micro-operation (D3 to WB, doc/INTERFACES.md section 2).  u: the AP68040's fields and their meaning.
 	typedef struct packed {
 		ap68040_pkg::uop_t u;
 		unit_t       un;
 		logic  [2:0] n;
+		rt_t         rt;
 		bside_t      bs;
 		logic        rb_hi;      // operand B also reads the wide file
 		logic  [2:0] fuse_kind;  // 0: not a fused pair

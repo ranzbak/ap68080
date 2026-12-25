@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// The units beside the ALU: shifts and BCD, multiply and divide, FPU, AMMX, control registers.
+// The units beside the ALU: shifts and BCD, multiply and divide, bit fields, the compare of CAS, CAS2 and CHK2, FPU, AMMX, control registers.
 //
 //   T        the uop's first clock in EX: its operands go into u_*.  `go` says that no kill can come any more: from the
 //            next clock on the uop is the oldest one and commits
@@ -29,6 +29,8 @@ module ap68080_units
 	output logic [31:0]      u_res,
 	output logic [4:0]       u_fl, u_fm,            // flags, and which of them do not come from the ALU's MOVE
 	output logic             dk, tk,                // with fin: no register write; the branch is taken
+	output logic  [2:0]      bf_nb,                 // for transfers that depend on a unit (rt_t)
+	output logic             cas2_eq,
 	// control registers
 	output logic             smode, master,
 	output logic [31:0]      cacr, vbr,
@@ -60,6 +62,8 @@ module ap68080_units
 				U_SH:    c <= x.op == OP_ROXL || x.op == OP_ROXR ? 3'd2 : 3'd1;
 				U_MD:    c <= x.op == OP_MUL ? 3'd5 : 3'd0;
 				U_AM:    c <= 3'd3;
+				U_BF:    c <= x.op == OP_BFSET ? 3'd1 : x.cond[2:0] == 3'd7 ? 3'd4 : 3'd3;
+				U_CM:    c <= x.op == OP_CAS2W || x.op == OP_CAS2R ? 3'd1 : 3'd2;
 				U_CT:    c <= x.op == OP_SPR || x.op == OP_RTEF || x.op == OP_MDRES ? 3'd1 : x.op == OP_SRLOG || x.op == OP_RTE ? 3'd5 : 3'd0;
 				default: c <= 3'd0;
 			endcase
@@ -113,12 +117,68 @@ module ap68080_units
 	end
 
 	//----------------------------------------------------------------------
+	// bit fields
+	//----------------------------------------------------------------------
+	logic [31:0] latch, bf_res;
+	logic  [3:0] bf_fl;
+	always_ff @(posedge clk) if (u1 && u.op == OP_LATCH) latch <= ua;
+	ap68080_bf bf (.clk, .go, .cond_n(x.cond), .set_v(u1 && u.un == U_BF && u.op == OP_BFSET), .set(u.op == OP_BFSET), .cond(u.cond), .a(ua), .b(ub),
+		.tail(latch[7:0]), .nb(bf_nb), .res(bf_res), .fl(bf_fl));
+
+	//----------------------------------------------------------------------
+	// CAS: the operand b against the latch; b is stored back if they differ, and goes to Dc.  CAS2: b against a.  CHK2, CMP2: b
+	// against the bounds in latch and a.  T+1: compare, sign-extended: that keeps the order of unsigned numbers too
+	//----------------------------------------------------------------------
+	logic [31:0] cm_res;
+	logic  [4:0] cm_fl;
+	logic        eq, lt, equ, gtu, le, cy, cn, cm_dk, cm_trap;
+	wire logic   chk2 = u.op == OP_CHK2B;
+	wire logic   cm_r = u.un == U_CM && c == 3'd1;    // T+2
+	function automatic logic [31:0] sx(input logic [31:0] v, input logic [1:0] sz);
+		sx = sz == SZ_B ? {{24{v[7]}}, v[7:0]} : sz == SZ_W ? {{16{v[15]}}, v[15:0]} : v;
+	endfunction
+	function automatic logic [31:0] low(input logic [31:0] v, input logic [31:8] old, input logic [1:0] sz);
+		low = {sz == SZ_L ? v[31:16] : old[31:16], sz != SZ_B ? v[15:8] : old[15:8], v[7:0]};
+	endfunction
+	always_ff @(posedge clk) begin
+		logic [31:0] l, h, r;
+		/* verilator lint_off UNUSEDSIGNAL */
+		logic [32:0] d;                               // its signs and the borrow
+		/* verilator lint_on UNUSEDSIGNAL */
+		l   = sx(u.op == OP_CAS2C ? ua : latch, u.sz);
+		h   = sx(ua, u.sz);
+		r   = chk2 && !u.cond[1] ? ub : sx(ub, u.sz);     // CHK2 takes an address register as it is
+		d   = {1'b0, r} - {1'b0, l};
+		eq  <= r == l;
+		cy  <= d[32];
+		cn  <= u.sz == SZ_B ? d[7] : u.sz == SZ_W ? d[15] : d[31];
+		lt  <= r[31] != l[31] ? r[31] : d[31];
+		equ <= r == h;
+		gtu <= $signed(r) > $signed(h);
+		le  <= $signed(l) <= $signed(h);
+		if (cm_r && u.op == OP_CAS2C) cas2_eq <= eq && (!u.cond[0] || cas2_eq);
+	end
+	always_comb begin
+		logic z;
+		z       = eq || (chk2 && equ);
+		cm_fl   = {1'b0, cn, z, lt ^ cn, cy};
+		if (chk2) cm_fl[0] = !z && (le ? lt || gtu : lt && gtu);
+		if (u.op == OP_CAS2C && u.cond[0] && !cas2_eq) cm_fl = ccr;
+		cm_trap = chk2 && u.cond[0] && cm_fl[0];
+		cm_dk   = u.op == OP_CAS && eq;
+		case (u.op)
+			OP_CAS:   cm_res = eq ? ua : low(ub, latch[31:8], u.sz);
+			OP_CAS2W: cm_res = cas2_eq ? ua : ub;
+			default:  cm_res = low(ua, ub[31:8], u.sz);         // CAS2R: no change if the operands were equal
+		endcase
+	end
+
+	//----------------------------------------------------------------------
 	// FPU.  Its results are registered once more: they come late in the clock
 	//----------------------------------------------------------------------
 	logic        fp_v, fp_fin, fp_dk, fp_tk;
 	uexc_t       fp_x;                              // with fp_fin
-	logic [31:0] latch, fp_res;
-	always_ff @(posedge clk) if (u1 && u.op == OP_LATCH) latch <= ua;
+	logic [31:0] fp_res;
 	generate if (FPU_ON) begin : g_fpu
 		logic        hold, dkill, taken, xnext, xcommit, st_kill;
 		logic [31:0] res, xaddr;
@@ -229,7 +289,7 @@ module ap68080_units
 	wire logic md_r = u.op == OP_MDRES;             // the second result of a multiply or divide
 	assign fin      = c == 3'd1 || (md_done && div) || div0 || fp_fin || m_fin;
 	assign fin_wait = fin && w;
-	assign dk       = fp_fin ? fp_dk : md_r ? md_ovf : div && (ovf || div0);
+	assign dk       = fp_fin ? fp_dk : md_r ? md_ovf : u.un == U_CM ? cm_dk : div && (ovf || div0);
 	assign tk       = fp_fin && fp_tk;
 	always_ff @(posedge clk) begin
 		ux <= '{v: 1'b1, k: X_EXC, vec: 8'd5, fv: 1'b0, fmt: 4'd0, next: 1'b1, keep: 1'b1, addr: fp_x.addr};
@@ -237,6 +297,7 @@ module ap68080_units
 		else if (u.un == U_CT && u.op == OP_RTEF) begin ux.v <= fbad; ux.vec <= 8'd14; ux.next <= 1'b0; end
 		else if (u.un == U_CT && u.op == OP_RTE)  begin ux.v <= fmt1; ux.k <= X_RTE; end
 		else if (m_fin)                           begin ux.v <= u.cond == 4'd1 || u.cond == 4'd2; ux.k <= u.cond[0] ? X_RESET : X_STOP; end
+		else if (u.un == U_CM)                    begin ux.v <= cm_trap; ux.vec <= 8'd6; end
 		else if (!div0)                           ux.v <= 1'b0;
 		if (rst || !fin) ux.v <= 1'b0;
 		case (u.un)
@@ -244,6 +305,8 @@ module ap68080_units
 			U_MD:    begin u_res <= md_res; u_fl <= md_fl; u_fm <= md_fm; end
 			U_FP:    begin u_res <= fp_res; u_fl <= '0;    u_fm <= '0; end
 			U_AM:    begin u_res <= am_res; u_fl <= '0;    u_fm <= '0; end
+			U_BF:    begin u_res <= bf_res; u_fl <= {1'b0, bf_fl}; u_fm <= 5'b01111; end
+			U_CM:    begin u_res <= cm_res; u_fl <= cm_fl; u_fm <= 5'b01111; end
 			default: begin u_res <= spr;    u_fl <= sr_n[4:0]; u_fm <= {5{srs || u.op == OP_MISC}}; end
 		endcase
 		if (shift) u_res <= sh_res;                 // the last multiplexer: a shift is the longest way here

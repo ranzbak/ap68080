@@ -114,6 +114,13 @@ p9	macro				; another exception, then at once
 	moveq	#0,d5
 	trap	#6
 	endm
+pa	macro
+	bfins	d3,(a1){7:30}
+	endm
+pb	macro
+	move.l	(a1),d5
+	cas.l	d5,d3,(a1)
+	endm
 
 ;---------------------------------------------------------------- the exceptions
 e0	macro
@@ -224,6 +231,10 @@ e23	macro				; supervisor: a throwaway frame, then a good one
 	move.w	#$2700,-(sp)
 	rte
 	endm
+e24	macro
+	moveq	#77,d3
+	chk2.w	4(a0),d3		; 0 to 20
+	endm
 
 CASE	macro
 	lea	.n\@(pc),a6
@@ -255,6 +266,8 @@ BEHIND	macro
 	CASE	p7,\1
 	CASE	p8,\1
 	CASE	p9,\1
+	CASE	pa,\1
+	CASE	pb,\1
 	endm
 
 	cnop	0,16
@@ -301,6 +314,7 @@ cases:	lea	(buf).l,a0
 	BEHIND	e21
 	BEHIND	e22
 	BEHIND	e23
+	BEHIND	e24
 	rts
 
 ;---------------------------------------------------------------- handlers: bsr stubs, their return address is the vector's
@@ -361,4 +375,4 @@ toomany:
 	move.w	#$BAD0,(DONEREG).l
 	bra	*
 
-EXPECTED equ	$1BCA4123	; the reference model's, with X080 = 0 and 1
+EXPECTED equ	$15ABCC3C	; the reference model's, with X080 = 0 and 1

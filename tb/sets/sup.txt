@@ -20,3 +20,4 @@ t_ijump
 t_bccsx
 t_sr080
 t_dblfault
+t_movem_irq

@@ -392,8 +392,8 @@ initial begin
 	while (result == 0 && cycles < timeout) begin
 		if (trst_cnt == 16'd1) reset_core();
 		if (halted) begin
-			quiet = 0;                       // its last stores leave the store buffer: a program may end in STOP
-			for (int i = 0; i < 400 && quiet < 64; i++) begin
+			quiet = 0;                       // its last stores leave, fetch fills its queue: a program may end in STOP
+			for (int i = 0; i < 2000 && quiet < 64; i++) begin
 				@(posedge clk);
 				quiet = mem_req ? 0 : quiet + 1;
 			end
