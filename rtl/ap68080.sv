@@ -3,8 +3,8 @@
 //
 //   fetch  F1-F4, D1     decode  D2     issue  D3 (microcode, micro-operations)     backend  RR to WB, units, bus unit
 //
-// Not here yet: exceptions, interrupts and trace (T017: the core stops with debug_halted), two issue slots, cache modes
-// and copyback (T020), 64-bit accesses (T030).
+// Not here yet: bus errors (T023), two issue slots, cache modes and copyback (T020), 64-bit accesses (T030).  At an
+// instruction it cannot do yet the core stops with debug_halted.
 `default_nettype none
 module ap68080
 	import ap68080_pkg::uop_t, ap68080_pkg::dslot_t, ap68080_pkg::drec_t, ap68080_pkg::bres_t, ap68080_pkg::brk_t;
@@ -114,25 +114,26 @@ module ap68080
 	//----------------------------------------------------------------------
 	// the pipeline
 	//----------------------------------------------------------------------
-	logic        d1_v, stall, dec_v, redir, r_v, u_v, u_rdy, u_room, smode, master;
+	logic        d1_v, stall, dec_v, redir, jump, hold, x_v, r_v, u_v, u_rdy, u_room, smode, master;
 	dslot_t      d1 [PIPES];
 	brk_t        dec_kind;
 	logic [15:3] d1_nop;
 	logic [31:1] dec_last, dec_target, ras_top;
-	logic [31:0] target, tg;
+	logic [31:0] target, tg, x_pc;
+	logic  [9:0] x_rt;
 	bres_t       res;
 	drec_t       r;
 	uop_t        u;
 	logic        fill_req, fill_v, fill_last, fill_keep, inv_hit;
 	logic [31:0] fill_data;
 	ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB), .BTC_N(BTC_N), .BTC_WAYS(BTC_WAYS), .BHT_N(BHT_N), .RAS_N(RAS_N)) fetch (
-		.clk, .rst_n(!rst_f), .d1_v, .d1, .stall, .d1_nop, .ex_v(redir), .ex_pc(target[31:1]), .res,
+		.clk, .rst_n(!rst_f), .d1_v, .d1, .stall, .d1_nop, .ex_v(jump), .ex_pc(target[31:1]), .res,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .fill_req, .fill_addr, .fill_v, .fill_data, .fill_last, .fill_keep,
 		.inv_v(sn_v || iv_v), .inv_all(sn_v ? sn_all : iv_all), .inv_addr(sn_v ? sn_addr : iv_addr),
 		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit);
-	ap68080_decode #(.X080(X080)) decode (.clk, .rst(rst_d), .flush(redir), .d1_v, .d1(d1[0]), .stall, .d1_nop, .smode,
+	ap68080_decode #(.X080(X080)) decode (.clk, .rst(rst_d), .flush(redir || hold), .d1_v, .d1(d1[0]), .stall, .d1_nop, .smode,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .r_v, .r, .tg);
-	ap68080_issue issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .tg, .stall, .smode, .master, .room(u_room), .u_v, .u);
+	ap68080_issue issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .room(u_room), .u_v, .u);
 `ifndef SYNTHESIS
 	ap68080_pkg::commit_t [1:0] cmt;               // for the benches
 	logic trace;                                   // +cmt: every uop that commits
@@ -155,11 +156,11 @@ module ap68080
 	always_ff @(posedge clk) if (!rst && u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end
 `endif
 	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .FPU_ON(FPU), .X080_ON(X080)) backend (.clk, .rst,
-		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .redir, .target, .res, .dc_addr, .dc_cach,
+		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_cach,
 		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
 		.fill_req, .fill_cach, .fill_addr, .fill_v, .fill_last, .fill_keep, .fill_data,
 		.smode, .master, .cacr, .vbr(vbr_out), .inv_v(iv_v), .inv_all(iv_all), .inv_addr(iv_addr), .inv_rdy(iv_rdy), .inv_done(iv_done),
-		.halted(debug_halted), .cp_pc(debug_pc),
+		.halted(debug_halted), .dbg_pc(debug_pc), .ipl_n, .nresetout,
 		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_size, .mem_addr, .mem_wdata, .mem_fc,
 		.mem_ack, .mem_burst, .mem_berr, .mem_rdata
 `ifndef SYNTHESIS
@@ -167,7 +168,6 @@ module ap68080
 `endif
 		);
 	assign cacr_out    = cacr;
-	assign nresetout   = 1'b1;                     // RESET: T017
 	assign cache_maint = iv_v;
 	assign debug_fe    = '0;
 endmodule
