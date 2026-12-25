@@ -120,7 +120,8 @@ are the same as before T028. The run before the merge had the T0 fix and passed 
 ## Result
 
 Every 68040 FPU instruction, its exceptions, all state frames, FSAVE, FRESTORE and FMOVEM run on the core. Timing is not measured: `syn/gate_t018.sh` waits for the VM.
-All on commit 0376916 (T028 merged); only documents changed after it.
+On commit 0376916 (T028 merged). After that main's change of level 7 came in (4d95347): there the lock step, the seeds, `fpu`, `sup`, `int_direct` and `backend PIPES=1` ran again and
+pass; `int_all` and the FPU corpus did not run again.
 Simulator Verilator, one pipe; FPU corpus and `t_fpu` with `X080=0`, `FINT_HW=0`.
 
 | Command | Result |
@@ -135,7 +136,7 @@ Simulator Verilator, one pipe; FPU corpus and `t_fpu` with `X080=0`, `FINT_HW=0`
 | the same, FBASIC2 with `X080=1`, for information | PASSED 48 / 48 |
 | `tb/run_bench.sh` | Whetstone equals the host in double precision: 13.55 MWIPS, 836,991 clocks a loop; Dhrystone 58.27 DMIPS (before T028 13.42 and 57.19); `whet_2` LOCK PASS, 208,647 instructions |
 | `tb/run_unit.sh` `useq`, `backend` (PIPES 1 and 2), `fpu53 +seeds=5`; `ref_fpu53` | PASS, 0 mismatches, no list of known differences any more |
-| `ref/run_ref.sh all`; `tb/lint.sh`; `ref/check_decode.py` | 107 passed, 7 empty, 5 known stops, 0 failed; LINT PASS; DECODE PASS |
+| `ref/run_ref.sh all`; `tb/lint.sh`; `ref/check_decode.py` | 110 passed, 7 empty, 5 known stops, **1 failed: `t_overlap`** (T028: it checks clocks, the model has none; the same file and model as on main); LINT PASS; DECODE PASS |
 
 **Not met: `--group BasicFPU` of a whole `data040.zip`.** No such corpus is here: the generator was stopped twice in that group and only FMOVE, FSMOVE and FDMOVE exist (18 containers).
 FADD to FSQRT are covered by T026's references (`fpu53`), `t_fpu` and Whetstone, not by BasicFPU. For the same reason the four BasicFPU lines of `tb/corpus_exceptions.txt` keep "? ?":
