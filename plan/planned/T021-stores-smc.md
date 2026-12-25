@@ -38,6 +38,9 @@ If the compare against the pipeline costs timing: compare line addresses only (2
 
 ## Notes from other tasks
 
+From T016:
+- `t_integer` (`tb/sets/int_wait.txt`) stores into the next instruction without CINV: in step for 910 of 956 instructions, then the core runs the old word.
+
 From T003:
 - Dirty bits are per 16 bytes; CINVL writes the dirty neighbours of the block it drops (MEMORY.md section 2). `t_ec040` tests 415-417. Planted fault: CINVL drops the whole line: must FAIL. Also test that a push does not write clean blocks.
 

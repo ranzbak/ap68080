@@ -72,6 +72,14 @@ rest. So the work is four units' worth of operations and a proof of everything:
 
 (dated lines, only added to)
 
+- 2026-12-24: base line, T014's RTL in lock step with the new programs: `t_bf`, `t_cas`, `t_chk2` and the `audit_bf*`, `audit_cas2*` stop at their first BFxxx, CAS and CMP2. `t_movem`,
+  `t_bcd`, `t_muldiv`, `t_move16`, `t_frame` agree at once: T012's units and T014's routines were right for them.
+- 2026-12-24: the bit field unit and the compare are in; all programs in step. Found by the programs on the way: the turn for 1, 2 and 3 bytes (wrong order), the last byte of a 5-byte field taken
+  from a rotator that went on turning.
+- 2026-12-24: model and AP68040 disagreed on CAS2 with a difference; the manual (UM 7.4.4) and the corpus say the AP68040 is right: model changed.
+- 2026-12-25: `t_movem_irq`: its first version never had an interrupt before a MOVEM (a planted fault went through); two NOPs in front, and the program now insists on both cases.
+- 2026-12-25: main with T015 merged.
+
 ## Result
 
 (test command, result, commit hash)
