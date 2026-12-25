@@ -231,7 +231,7 @@ Now it has the decoder rows of T015; `tb/cov_check.py <programs>` lists those th
 | Synthesis log scan | traps V1-V4 | `syn/check_log.sh build/<fit>/vivado.log` |
 | Netlist regression: post-synthesis functional netlist under the directed programs and 200 random seeds, lock-step with the model | V1-V3 and anything else synthesis changes | `syn/netlist_regress.sh` on the VM |
 | RAM count gate | V4 | `syn/check_util.py build/<fit>/util.rpt budget.json` |
-| Second synthesiser | vendor neutrality | Quartus 17 out-of-context fit of the core on the VM if installed, else yosys `synth_intel_alm -noflatten` elaboration of every module (T051) |
+| Second synthesiser | vendor neutrality; memories that become flip-flops on Intel; SystemVerilog that is not legal | `syn/quartus/run.sh [map\|fit]`: Quartus Prime Lite 20.1 for a Cyclone V, on the PC (T051). `syn/quartus/convert.py` writes legal forms that Quartus cannot read in older ones; `syn/quartus/same.sh` shows that the result does the same; `syn/test/quartus_test.sh` plants faults |
 
 ## 7. On the board
 
