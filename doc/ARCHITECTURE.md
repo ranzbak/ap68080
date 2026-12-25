@@ -379,6 +379,10 @@ range that 68040.library's FPSP works with. The 68080 has 11 exponent bits.
   frame's GRS field is 0 for it. ETEMP of a denormal single or double from memory: its fraction in extended
   format, integer bit 0, under the exponent $3F80 or $3C00 as WinUAE (Motorola's FPSP puts in its own); the 80-bit unit loses 16 bits of the operand there.
 
+**68040.library's FPSP on 53 bits** (T027, measured with 46.3; `sw/fpacc/run.sh`). The FPSP counts on 64 bits in five places. FSIN, FCOS and FTAN are useless from |x| = 15 pi on (FSIN(100) = -7e17)
+and lose up to 5 digits next to multiples of pi below it; FMOVE.P to memory is mostly one too small in the last digit (100 gives 99.9); FTENTOX is up to 586 units off from x = 256; the logarithms up to 18 units for
+x = 0.7 to 0.94. All others are within 5 units of a double's last place, FMOD, FREM and FSCALE exact, special values and exceptions right. Other constants in the FPSP repair all but the logarithms (table in T027).
+
 **Speed.** One pipeline: D reads the registers, P1 forwards, compares and swaps, P2 aligns or subtracts (nine 24 x 17
 products), P3 adds or counts leading zeros, P4 normalises, P5 rounds, P6 writes and forwards. FADD, FSUB, FCMP, FMUL,
 FMOVE: one per clock, a dependent one 5 clocks later, after FMUL 5 or 6 (68080: 6 and 5), for operands that are zero or have an exponent
