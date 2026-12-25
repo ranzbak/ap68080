@@ -109,19 +109,19 @@ From T013:
 
 | Command | Result |
 |---|---|
-| `tb/run_tests.sh $(cat tb/sets/mem.txt)` | ALL PASSED but `t_moves_fc`, which needs an MMU (`tb/dropped.txt`) and is off the list now |
+| `tb/run_tests.sh $(cat tb/sets/mem.txt)`; `sup` | ALL PASSED, both on the final tree. (First run: `t_moves_fc` FAIL, it needs an MMU, `tb/dropped.txt`, and is off the list; `t_ipendmask +wait=1 +snoop=40` FAIL, see Progress) |
 | `tb/run_lock.sh t_smc_near`, `+wait=0`, `+wait=rand`, `+wait=rand +cb`, 6 seeds each | LOCK PASS, 352,662 instructions each |
 | the same with `t_integer`, `t_x080_rnd`; `t_irq_fuzz +wait=rand +irq=rand` | LOCK PASS |
 | `tb/run_tests.sh` with `int_all`, `fpu` | ALL PASSED |
-| ... `sup` | `t_ipendmask +wait=1 +snoop=40` FAIL (1), the rest passed; the program corrected (Progress): passes with 7 settings and LOCK PASS. The whole set was not run again |
-| `mem`, `int_all`, `sup` with `+cb` | the same, and `t_ttmode`, `t_region`, `t_sbcnt`, `t_sbuf`, `audit_push_frame` FAIL as on T020: they compare a line with the memory behind it, the last needs T023 |
+| `mem`, `int_all`, `sup` with `+cb` | those two, and `t_ttmode`, `t_region`, `t_sbcnt`, `t_sbuf`, `audit_push_frame` FAIL as on T020: they compare a line with the memory behind it, the last needs T023 |
 | `tb/run_unit.sh` fetch, backend, 100 seeds, `PIPES=1` and `2`; useq | PASS |
 | `tb/run_tests.sh t_accst`; `tb/lint.sh`; `ref/run_ref.sh t_smc_near` | PASS |
 | `t_cache2`, `t_halt` | FAIL, 2 and 98: bus errors (T023, `tb/sets/int_wait.txt`) |
-@LAST@
+| cputest corpus, `--sample 300:24`, slices 0001: Basic, `X080=0` | 180 of 181 pass; MOVEC2 fails as listed (16 mismatches) |
+| ... MOVEC2, Default; both with `X080=1` | 4 mismatches; 731 and 292: the numbers of T020 |
 
 **Planted faults** (`tmp` scripts, each in a copy): 21. The one of the acceptance, a store never compared with what is fetched: `t_smc_near` FAILs at test 2. 20 found, by `t_smc_near`, `t_reset`, `t_xinv` or
-`tb_fetch`. Not found: the state machine does not wait until the invalidation is done (`!xi_busy`). The invalidation goes when fetch has no use for the tag port, and fetch has filled its queue
+`tb_fetch`; one of them (a store in the clock behind a fill's last) by 8 or more of 75 random runs only. Not found: the state machine does not wait until the invalidation is done (`!xi_busy`). The invalidation goes when fetch has no use for the tag port, and fetch has filled its queue
 before the jump comes. It stays: nothing proves it for two pipes or another queue.
 
 **Decisions** (MEMORY.md section 4)
