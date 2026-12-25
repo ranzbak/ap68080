@@ -19,8 +19,8 @@ module lock_tap;
 		input bit store, input int st_addr, input int st_size, input longint st_data,
 		input bit fp_we, input int fp_reg, input int fp_se, input longint fp_m, input bit exc, input int vec);
 
-	// The bits of `sr` the core reports.  shortcut: the skeleton (T012) has the CCR only; 16'hFFFF from T017 on.
-	localparam logic [15:0] SR_MASK = 16'h001F;
+	// The bits of `sr` the core reports
+	localparam logic [15:0] SR_MASK = 16'hFFFF;
 
 	string prog, corrupt;
 	int    corrupt_at;

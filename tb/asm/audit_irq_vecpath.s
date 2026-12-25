@@ -1,3 +1,4 @@
+; AP68080: waithit before the count is looked at: the store that raises the interrupt is still in the store buffer when the RTS runs
 ; Audit: an interrupt taken while the front end runs down a mispredicted
 ; return into the Amiga's vector table.  On Maximig (AmigaOS, cputest) the
 ; fetch's return stack predicted exec's Enable() RTS to address 0 just as
@@ -54,6 +55,7 @@ cback_0:
  move.w #1,($f100).l
  bra.w failed
 cok_0:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -79,6 +81,7 @@ cback_1:
  move.w #1,($f100).l
  bra.w failed
 cok_1:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -104,6 +107,7 @@ cback_2:
  move.w #1,($f100).l
  bra.w failed
 cok_2:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -129,6 +133,7 @@ cback_3:
  move.w #1,($f100).l
  bra.w failed
 cok_3:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -154,6 +159,7 @@ cback_4:
  move.w #1,($f100).l
  bra.w failed
 cok_4:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -179,6 +185,7 @@ cback_5:
  move.w #1,($f100).l
  bra.w failed
 cok_5:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -204,6 +211,7 @@ cback_6:
  move.w #1,($f100).l
  bra.w failed
 cok_6:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -229,6 +237,7 @@ cback_7:
  move.w #1,($f100).l
  bra.w failed
 cok_7:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -254,6 +263,7 @@ cback_8:
  move.w #1,($f100).l
  bra.w failed
 cok_8:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -279,6 +289,7 @@ cback_9:
  move.w #1,($f100).l
  bra.w failed
 cok_9:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -304,6 +315,7 @@ cback_10:
  move.w #1,($f100).l
  bra.w failed
 cok_10:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -329,6 +341,7 @@ cback_11:
  move.w #1,($f100).l
  bra.w failed
 cok_11:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -354,6 +367,7 @@ cback_12:
  move.w #1,($f100).l
  bra.w failed
 cok_12:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -379,6 +393,7 @@ cback_13:
  move.w #1,($f100).l
  bra.w failed
 cok_13:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -404,6 +419,7 @@ cback_14:
  move.w #1,($f100).l
  bra.w failed
 cok_14:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -429,6 +445,7 @@ cback_15:
  move.w #1,($f100).l
  bra.w failed
 cok_15:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -454,6 +471,7 @@ cback_16:
  move.w #1,($f100).l
  bra.w failed
 cok_16:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -479,6 +497,7 @@ cback_17:
  move.w #1,($f100).l
  bra.w failed
 cok_17:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -504,6 +523,7 @@ cback_18:
  move.w #1,($f100).l
  bra.w failed
 cok_18:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -529,6 +549,7 @@ cback_19:
  move.w #1,($f100).l
  bra.w failed
 cok_19:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -554,6 +575,7 @@ cback_20:
  move.w #1,($f100).l
  bra.w failed
 cok_20:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -579,6 +601,7 @@ cback_21:
  move.w #1,($f100).l
  bra.w failed
 cok_21:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -604,6 +627,7 @@ cback_22:
  move.w #1,($f100).l
  bra.w failed
 cok_22:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -629,6 +653,7 @@ cback_23:
  move.w #1,($f100).l
  bra.w failed
 cok_23:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -654,6 +679,7 @@ cback_24:
  move.w #1,($f100).l
  bra.w failed
 cok_24:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -679,6 +705,7 @@ fback_0:
  move.w #1,($f100).l
  bra.w failed
 fok_0:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -704,6 +731,7 @@ fback_1:
  move.w #1,($f100).l
  bra.w failed
 fok_1:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -729,6 +757,7 @@ fback_2:
  move.w #1,($f100).l
  bra.w failed
 fok_2:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -754,6 +783,7 @@ fback_3:
  move.w #1,($f100).l
  bra.w failed
 fok_3:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -779,6 +809,7 @@ fback_4:
  move.w #1,($f100).l
  bra.w failed
 fok_4:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -804,6 +835,7 @@ fback_5:
  move.w #1,($f100).l
  bra.w failed
 fok_5:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -829,6 +861,7 @@ fback_6:
  move.w #1,($f100).l
  bra.w failed
 fok_6:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -854,6 +887,7 @@ fback_7:
  move.w #1,($f100).l
  bra.w failed
 fok_7:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -879,6 +913,7 @@ fback_8:
  move.w #1,($f100).l
  bra.w failed
 fok_8:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -904,6 +939,7 @@ fback_9:
  move.w #1,($f100).l
  bra.w failed
 fok_9:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -929,6 +965,7 @@ fback_10:
  move.w #1,($f100).l
  bra.w failed
 fok_10:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -954,6 +991,7 @@ fback_11:
  move.w #1,($f100).l
  bra.w failed
 fok_11:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -979,6 +1017,7 @@ fback_12:
  move.w #1,($f100).l
  bra.w failed
 fok_12:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -1004,6 +1043,7 @@ fback_13:
  move.w #1,($f100).l
  bra.w failed
 fok_13:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -1029,6 +1069,7 @@ fback_14:
  move.w #1,($f100).l
  bra.w failed
 fok_14:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -1054,6 +1095,7 @@ fback_15:
  move.w #1,($f100).l
  bra.w failed
 fok_15:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -1079,6 +1121,7 @@ fback_16:
  move.w #1,($f100).l
  bra.w failed
 fok_16:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -1104,6 +1147,7 @@ fback_17:
  move.w #1,($f100).l
  bra.w failed
 fok_17:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -1129,6 +1173,7 @@ fback_18:
  move.w #1,($f100).l
  bra.w failed
 fok_18:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -1154,6 +1199,7 @@ fback_19:
  move.w #1,($f100).l
  bra.w failed
 fok_19:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -1179,6 +1225,7 @@ fback_20:
  move.w #1,($f100).l
  bra.w failed
 fok_20:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -1204,6 +1251,7 @@ fback_21:
  move.w #1,($f100).l
  bra.w failed
 fok_21:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -1229,6 +1277,7 @@ fback_22:
  move.w #1,($f100).l
  bra.w failed
 fok_22:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -1254,6 +1303,7 @@ fback_23:
  move.w #1,($f100).l
  bra.w failed
 fok_23:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -1279,6 +1329,7 @@ fback_24:
  move.w #1,($f100).l
  bra.w failed
 fok_24:
+ bsr.w waithit
  cmpi.l #1,(HITS).w
  bne.w fail2
  rts
@@ -2885,6 +2936,11 @@ fail2:
  bra.s failed
 unexpected:
  move.w #99,($f100).l
+waithit:
+ moveq #100,d0
+.w: tst.l (HITS).l
+ dbne d0,.w
+ rts
 failed:
  move.w #$bad0,($f102).l
 .f:

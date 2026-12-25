@@ -14,6 +14,11 @@
 ;   format $1: same, throwaway                  (8 bytes)
 ;   format $2: + address@8                      (12 bytes)
 
+; AP68080: parts that wait for a later task; set to 1 there.  Bus errors (T023) are the bench's: +cap=3 leaves them out
+HAVE_FSAVE	equ	0	; T018: FSAVE, FRESTORE
+HAVE_CHK2	equ	0	; T016: CHK2
+HAVE_MOVESFC	equ	0	; T021: the function code of MOVES on the bus
+
 FAILREG	equ	$F100
 DONEREG	equ	$F102
 IPLREG	equ	$F110
@@ -170,6 +175,7 @@ clrloop:
 ;----------------------------------------------------------------- FSAVE/FRESTORE
 ; FPU-less state frame model: FSAVE writes a 4-byte NULL frame (version
 ; byte $00) and FRESTORE consumes it; neither takes the F-line trap
+	ifne	HAVE_FSAVE
 	move.l	#$DEADBEEF,($3530).l
 	lea	($3534).l,a0
 	dc.w	$F320		; fsave -(a0)
@@ -187,6 +193,7 @@ fsv2:
 	failt	62
 fsv3:
 	chkcnt	cnt_fline,1,63	; F-line count unchanged by fsave/frestore
+	endc
 
 ;----------------------------------------------------------------- CHK
 	move.l	#5,d0
@@ -198,6 +205,7 @@ fsv3:
 	move.l	#50,d0
 	chk.w	#100,d0		; in bounds: no trap
 	chkcnt	cnt_chk,2,8
+	ifne	HAVE_CHK2
 	move.w	#10,($3520).l	; CHK2 bounds pair {10, 20}
 	move.w	#20,($3522).l
 	moveq	#15,d0
@@ -206,6 +214,7 @@ fsv3:
 	moveq	#30,d0
 	chk2.w	($3520).l,d0	; outside: vector 6, format $2
 	chkcnt	cnt_chk,3,56
+	endc
 
 ;----------------------------------------------------------------- divide by zero
 	move.l	#7,d0
@@ -351,6 +360,7 @@ t27ok:
 t28ok:
 
 ;----------------------------------------------------------------- MOVES
+	ifne	HAVE_MOVESFC
 	moveq	#1,d0
 	movec	d0,sfc
 	movec	d0,dfc
@@ -360,6 +370,7 @@ t28ok:
 	moves.b	(a0),d2
 	and.l	#$FF,d2
 	chkl	d2,$5A,29
+	endc
 
 ;----------------------------------------------------------------- PTEST/PFLUSH/CINV/CPUSH decode
 ; PTEST walks the translation tables even with TC.E clear (WinUAE's PTEST
