@@ -207,11 +207,21 @@ void ammx() {
 	test("LOADI with 63, from e8"); a(0, BUF); m(BUF, v); q(E0 + 8, 63); xq(E0 + 23, v); ok({0xFE50, 0x1001});
 	test("LOADI with 11: A3"); a(0, BUF); m(BUF, v); q(1, 11); xa(3, u32(v)); ok({0xFE10, 0x1101});
 	test("LOADI with 21: B5"); a(0, BUF); m(BUF, v); q(1, 21); xb(5, u32(v)); ok({0xFE10, 0x1101});
+	test("LOADI (a0)+ with 8: the value read, not the address"); a(0, BUF); m(BUF, v); q(1, 8); xa(0, u32(v)); ok({0xFE18, 0x1101});
+	test("LOADI -(b5) with 21: the same"); b(5, BUF + 8); m(BUF, v); q(1, 21); xb(5, u32(v)); ok({0xFF25, 0x1101});
+	test("LOADI (b5)+ with 0"); b(5, BUF); m(BUF, v); q(1, 0); xb(5, BUF + 8); xq(0, v); ok({0xFF1D, 0x1101});
+	test("LOADI e8,(e1) with 13: A5"); q(E0 + 8, v); q(E0 + 1, 13); xa(5, u32(v)); ok({0xFF00, 0x1901});
+	test("LOADI #quad with 22: B6"); q(1, 22); xb(6, u32(v)); ok({0xFE3C, 0x1101, u16(v >> 48), u16(v >> 32), u16(v >> 16), u16(v)});
 	test("LOADI with 24: no register"); a(0, BUF); q(1, 24); ok({0xFE10, 0x1101});
 	test("STOREI d0,(a1) with 47 (manual)"); a(1, BUF); q(0, 47); q(E0 + 7, v); xm(BUF, v); ok({0xFE11, 0x0104});
 	test("STOREI with 64"); a(1, BUF); q(0, 0xD0D0D00000000040); xm(BUF, 0xD0D0D00000000040); ok({0xFE11, 0x0104});
 	test("STOREI with 9: A1"); a(1, BUF); q(0, 9); xm(BUF, BUF); ok({0xFE11, 0x0104});
 	test("STOREI with 16: B0, from e16"); a(1, BUF); q(E0 + 16, 16); xm(BUF, in.w.b[0]); ok({0xFE91, 0x8104});
+	test("STOREI to a register: E2"); q(0, E0 + 5 + 32); q(E0 + 5, v); q(E0 + 2, ~v); xq(E0 + 2, v); ok({0xFE0A, 0x0104});
+	test("STOREI A3 to a register"); q(0, 11); q(2, v); xq(2, in.r[11]); ok({0xFE02, 0x0104});
+	test("STOREI (a1)+ with 9: the address before"); a(1, BUF); q(0, 9); xm(BUF, BUF); xa(1, BUF + 8); ok({0xFE19, 0x0104});
+	test("STOREI -(b1) with 17: the address before"); b(1, BUF + 8); q(0, 17); xm(BUF, BUF + 8); xb(1, BUF); ok({0xFF21, 0x0104});
+	test("STOREI -(b1) with 2"); b(1, BUF + 8); q(0, 2); q(2, v); xm(BUF, v); xb(1, BUF); ok({0xFF21, 0x0104});
 	test("STOREI with 30: no register, 0"); a(1, BUF); q(0, 30); xm(BUF, 0); ok({0xFE11, 0x0104});
 
 	// storem.md, storeilm.md, storec.md, storem3.md
