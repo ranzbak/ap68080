@@ -8,6 +8,10 @@
 //            passes through the ALU as a MOVE of u_res (ap68080_exec.sv)
 //
 // With uop.n = n clocks fin comes in T+n-1.  N_WAIT: RR waits for fin_wait.  n = 0: no result, the uop does not wait.
+//
+// Shift and BCD, multiply and AMMX take a uop every clock (ROXL and ROXR every second) if its result may come `late`: it has
+// left EX, there is no fin.  `lc` counts down to its last clock; in T+n u_res has the result, which backend writes into the
+// register file, and lw the flags.  RR sees to it that no two results meet there, a blocking unit's included.
 `default_nettype none
 module ap68080_units
 	import ap68040_pkg::*, ap68080_pkg::*;
@@ -19,6 +23,7 @@ module ap68080_units
 	// EX, first clock
 	input  wire logic        go,                    // ... of any uop, and it will commit
 	input  wire ee_t         x,
+	input  wire logic  [2:0] now,                   // the tag of its flags
 	input  wire logic        rd,                    // it loads
 	input  wire logic [31:0] a, b, ld, ea,
 	// from T+1 on
@@ -28,6 +33,12 @@ module ap68080_units
 	output logic             fin, fin_wait,
 	output logic [31:0]      u_res,
 	output logic [4:0]       u_fl, u_fm,            // flags, and which of them do not come from the ALU's MOVE
+	output late_t            lw,                    // a late result, in u_res
+	output logic             ln_v,                  // ... in the next clock, for register ln_d
+	output logic  [4:0]      ln_d,
+	output logic             u_late,                // one is under way: exceptions wait for that (T017)
+	input  wire logic  [4:0] wst_ra,                // an AMMX register to store
+	output logic      [63:0] wst_rd,
 	output logic             dk, tk,                // with fin: no register write; the branch is taken
 	output logic  [2:0]      bf_nb,                 // for transfers that depend on a unit (rt_t)
 	output logic             cas2_eq,
@@ -56,26 +67,81 @@ module ap68080_units
 		if (go) begin
 			w <= x.n == N_WAIT;
 			case (x.un)
-				U_SH:    c <= x.op == OP_ROXL || x.op == OP_ROXR ? 3'd2 : 3'd1;
-				U_MD:    c <= x.op == OP_MUL ? 3'd5 : 3'd0;
-				U_AM:    c <= 3'd3;
+				U_SH:    c <= x.op == OP_ROXL || x.op == OP_ROXR ? N_ROX - 3'd1 : N_SH - 3'd1;
+				U_AM:    c <= N_AM - 3'd1;
 				U_BF:    c <= x.op == OP_BFSET ? 3'd1 : x.cond[2:0] == 3'd7 ? 3'd4 : 3'd3;
 				U_CM:    c <= x.op == OP_CAS2W || x.op == OP_CAS2R ? 3'd1 : 3'd2;
 				U_CT:    c <= x.op == OP_SPR || x.op == OP_SRLOG || x.op == OP_MDRES ? 3'd1 : 3'd0;
 				default: c <= 3'd0;
 			endcase
+			if (x.late) c <= 3'd0;
 		end
 		else if (c != 3'd0) c <= c - 3'd1;
 		if (rst) begin c <= 3'd0; u.ea_we <= 1'b0; end
 	end
 
 	//----------------------------------------------------------------------
+	// the late results by the clocks they still need.  What goes to u_res: by lc[1]; else by the uop that blocks
+	//----------------------------------------------------------------------
+	typedef struct packed {
+		logic        d_v;
+		logic  [4:0] d, we;
+		logic  [2:0] tag;
+		logic  [1:0] sz;
+	} lc_t;
+	typedef enum logic [2:0] {S_BCD, S_DIV, S_MUL, S_FP, S_AM, S_BF, S_CM, S_CT} usel_t;
+	logic [3:0]  lv;
+	lc_t  [3:0]  lc;
+	logic [3:0][2:0] ls;
+	logic  [2:0] us;                                // usel_t
+	logic        us_sh;
+	wire logic   l_new = go && x.late && (x.l_d || x.l_we != 5'd0);
+	function automatic logic [2:0] usel(input unit_t un, input logic late);
+		case (un)
+			U_SH:    usel = S_BCD;
+			U_MD:    usel = late ? S_MUL : S_DIV;
+			U_FP:    usel = S_FP;
+			U_AM:    usel = S_AM;
+			U_BF:    usel = S_BF;
+			U_CM:    usel = S_CM;
+			default: usel = S_CT;
+		endcase
+	endfunction
+	always_ff @(posedge clk) begin
+		lv <= lv >> 1;
+		lc <= lc >> $bits(lc_t);
+		ls <= ls >> 3;
+		for (int k = 0; k < 4; k++) if (l_new && x.n == 3'(k + 1)) begin
+			lv[k] <= 1'b1;
+			lc[k] <= '{d_v: x.l_d, d: x.d_reg, we: x.l_we, tag: now, sz: x.un == U_MD ? SZ_L : x.sz};
+			ls[k] <= usel(x.un, 1'b1);
+		end
+		if (rst) lv <= '0;
+		if (lv[2]) begin us <= ls[2]; us_sh <= ls[2] == S_BCD; end           // of the shifter only ROXL and ROXR come through lc[2]
+		else if (go && (!x.late || x.n == N_SH)) begin
+			us    <= usel(x.un, x.late);
+			us_sh <= x.op inside {OP_ASL, OP_LSL, OP_ASR, OP_LSR, OP_ROL, OP_ROR, OP_ROXL, OP_ROXR};
+		end
+	end
+	assign ln_v   = lv[1] && lc[1].d_v;
+	assign ln_d   = lc[1].d;
+	assign u_late = |lv;
+	always_comb begin
+		lw = '{v: lv[0], d_v: lv[0] && lc[0].d_v, d: lc[0].d, we: lc[0].we, tag: lc[0].tag, f: u_fl};
+		// N and Z of the result, unless the unit has them
+		if (!u_fm[3]) lw.f[3] = lc[0].sz == SZ_B ? u_res[7] : lc[0].sz == SZ_W ? u_res[15] : u_res[31];
+		if (!u_fm[2]) lw.f[2] = u_res[7:0] == 8'd0 && (lc[0].sz == SZ_B || u_res[15:8] == 8'd0) && (lc[0].sz != SZ_L || u_res[31:16] == 16'd0);
+	end
+
+	//----------------------------------------------------------------------
 	// shifts, rotates, BCD, PACK
 	//----------------------------------------------------------------------
+	// X may be that of the shift right before, whose flags are on their way to the CCR
+	wire logic [4:0] ccr_x = {lw.v && lw.we[4] ? lw.f[4] : ccr[4], ccr[3:0]};
 	logic [31:0] sh_res, bcd_res;
 	logic  [4:0] sl_fl;
 	logic        shift;
-	ap68080_slow slow (.clk, .go, .op_n(x.op), .sz_n(x.sz), .cnt_n(a[5:0]), .op(u.op), .a(ua[15:0]), .b(ub), .ccr,
+	ap68080_slow slow (.clk, .go, .op_n(x.op), .sz_n(x.sz), .cnt_n(a[5:0]), .op(u.op), .a(ua[15:0]), .b(ub), .ccr(ccr_x),
 		.shift, .sh_res, .bcd_res, .fl(sl_fl));
 
 	//----------------------------------------------------------------------
@@ -87,29 +153,42 @@ module ap68080_units
 	wire logic   wd   = u.sz == SZ_W;
 	wire logic   div0 = u1 && md_v && div && (wd ? ua[15:0] == 16'd0 : ua == 32'd0);
 	logic        md_busy, md_done, md_ovf, ovf;
-	logic [31:0] md_hi, md_lo, hiin, md_res;
-	logic  [4:0] md_fl, md_fm;
+	logic [31:0] md_hi, md_lo, hiin, md_res, mu_res;
+	logic  [4:0] md_fl, md_fm, mu_fl, mu_fm;
 	always_ff @(posedge clk) if (u1 && u.op == OP_MDHI) hiin <= ua;
-	ap68040_muldiv #(.DSTEPS(2), .MPIPE(1)) md (.clk, .nreset(!rst), .kill(1'b0), .start(u1 && md_v && !div0), .is_div(div), .sign_op(sg),
-		.op_a(wd ? {{16{sg && ua[15]}}, ua[15:0]} : ua),
-		.op_lo(wd && !div ? {{16{sg && ub[15]}}, ub[15:0]} : ub),
-		.op_hi(!div ? 32'd0 : u.cond[1] ? hiin : {32{sg && ub[31]}}),
+	ap68040_muldiv #(.DSTEPS(2), .MPIPE(1)) md (.clk, .nreset(!rst), .kill(1'b0), .start(u1 && md_v && div && !div0), .is_div(1'b1), .sign_op(sg),
+		.op_a(wd ? {{16{sg && ua[15]}}, ua[15:0]} : ua), .op_lo(ub), .op_hi(u.cond[1] ? hiin : {32{sg && ub[31]}}),
 		.busy(md_busy), .done(md_done), .res_hi(md_hi), .res_lo(md_lo), .ovf(md_ovf));
 	always_comb begin
 		ovf    = md_ovf || (wd && (sg ? md_lo[31:15] != {17{md_lo[15]}} : md_lo[31:16] != 16'd0));
-		md_res = div && wd ? {md_hi[15:0], md_lo[15:0]} : md_lo;
-		md_fl  = 5'd0; md_fm = 5'd0;
-		if (div) begin
-			if (ovf) begin md_fm = 5'b01111; md_fl = {1'b0, ccr[3:2], 2'b10}; end
+		md_res = wd ? {md_hi[15:0], md_lo[15:0]} : md_lo;
+		md_fm  = ovf ? 5'b01111 : 5'd0;
+		md_fl  = {1'b0, ccr[3:2], 2'b10};
+	end
+	// multiply: T+1 the operands get a 33rd bit, T+2 and T+3 are the product's two registers.  A 64-bit product waits in p64 for
+	// the two OP_MDRES behind it, which come this way too
+	typedef struct packed { logic res, hi, wd, l64, sg; } mk_t;
+	mk_t         k1, k2, k3;
+	logic        k2v, k3v;
+	logic [63:0] p2, p3, p64;
+	always_ff @(posedge clk) begin
+		k2v <= u1 && u.un == U_MD && !rst; k2 <= k1;
+		k3v <= k2v && !rst;                k3 <= k2;
+		p2  <= 64'($signed({sg && (wd ? ua[15] : ua[31]), wd ? {16{sg && ua[15]}} : ua[31:16], ua[15:0]}) *
+		           $signed({sg && (wd ? ub[15] : ub[31]), wd ? {16{sg && ub[15]}} : ub[31:16], ub[15:0]}));
+		p3  <= p2;
+		if (k3v && k3.l64 && !k3.res) p64 <= p3;
+	end
+	assign k1 = '{res: u.op == OP_MDRES, hi: !u.cond[0], wd: wd, l64: u.cond[1], sg: sg};
+	always_comb begin
+		mu_res = k3.res ? k3.hi ? p64[63:32] : p64[31:0] : p3[31:0];
+		mu_fm  = 5'b00011;
+		mu_fl  = 5'd0;
+		if (!k3.wd && k3.l64) begin
+			mu_fm = 5'b01111;
+			mu_fl = {1'b0, p3[63], p3 == 64'd0, 2'b00};
 		end
-		else if (!wd && u.cond[1]) begin
-			md_fm = 5'b01100;
-			md_fl = {1'b0, md_hi[31], {md_hi, md_lo} == 64'd0, 2'b00};
-		end
-		else if (!wd) begin
-			md_fm = 5'b00010;
-			md_fl = {3'd0, md_hi != {32{sg && md_lo[31]}}, 1'b0};
-		end
+		else if (!k3.wd) mu_fl[1] = p3[63:32] != {32{k3.sg && p3[31]}};
 	end
 
 	//----------------------------------------------------------------------
@@ -202,7 +281,7 @@ module ap68080_units
 	// AMMX
 	//----------------------------------------------------------------------
 	logic [31:0] am_res;                            // in T+3
-	ap68080_ammx ammx (.clk, .rst, .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
+	ap68080_ammx ammx (.clk, .rst, .sub_n(x.cond), .opw_n(x.alt[15:0]), .ext_n(x.alt[31:16]), .st_ra(wst_ra), .st_rd(wst_rd), .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
 
 	//----------------------------------------------------------------------
 	// control registers; NOP; cache maintenance
@@ -258,28 +337,30 @@ module ap68080_units
 	//----------------------------------------------------------------------
 	// the result
 	//----------------------------------------------------------------------
-	wire logic md_r = u.op == OP_MDRES;             // the second result of a multiply or divide
+	wire logic md_r = u.op == OP_MDRES;             // the second result of a divide
 	assign fin      = c == 3'd1 || (md_done && div) || div0 || fp_fin || m_fin;
 	assign fin_wait = fin && w;
 	assign dk       = fp_fin ? fp_dk : md_r ? md_ovf : u.un == U_CM ? cm_dk : div && ovf;
 	assign tk       = fp_fin && fp_tk;
 	always_ff @(posedge clk) begin
 		halt <= !rst && (div0 || fp_x || (cm_r && cm_trap));
-		case (u.un)
-			U_SH:    begin u_res <= bcd_res; u_fl <= sl_fl; u_fm <= shift ? 5'b10011 : 5'b11111; end
-			U_MD:    begin u_res <= md_res; u_fl <= md_fl; u_fm <= md_fm; end
-			U_FP:    begin u_res <= fp_res; u_fl <= '0;    u_fm <= '0; end
-			U_AM:    begin u_res <= am_res; u_fl <= '0;    u_fm <= '0; end
-			U_BF:    begin u_res <= bf_res; u_fl <= {1'b0, bf_fl}; u_fm <= 5'b01111; end
-			U_CM:    begin u_res <= cm_res; u_fl <= cm_fl; u_fm <= 5'b01111; end
+		case (us)
+			S_BCD:   begin u_res <= bcd_res; u_fl <= sl_fl; u_fm <= shift ? 5'b10011 : 5'b11111; end
+			S_DIV:   begin u_res <= md_res; u_fl <= md_fl; u_fm <= md_fm; end
+			S_MUL:   begin u_res <= mu_res; u_fl <= mu_fl; u_fm <= mu_fm; end
+			S_FP:    begin u_res <= fp_res; u_fl <= '0;    u_fm <= '0; end
+			S_AM:    begin u_res <= am_res; u_fl <= '0;    u_fm <= '0; end
+			S_BF:    begin u_res <= bf_res; u_fl <= {1'b0, bf_fl}; u_fm <= 5'b01111; end
+			S_CM:    begin u_res <= cm_res; u_fl <= cm_fl; u_fm <= 5'b01111; end
 			default: begin u_res <= spr;    u_fl <= sr_n[4:0]; u_fm <= {5{u.op == OP_SRLOG}}; end
 		endcase
-		if (shift) u_res <= sh_res;                 // the last multiplexer: a shift is the longest way here
+		if (us_sh) u_res <= sh_res;                 // the last multiplexer: a shift is the longest way here
 	end
 `ifndef SYNTHESIS
 	always_ff @(posedge clk) if (!rst) begin
-		if (md_done && !div && c != 3'd1) begin $display("FAIL: units: a product %0d clocks late", c); $finish; end
 		if (u1 && (md_busy || (fp_v && u.un != U_FP))) begin $display("FAIL: units: a uop while another is under way"); $finish; end
+		for (int k = 0; k < 3; k++) if (l_new && x.n == 3'(k + 1) && lv[k+1]) begin $display("FAIL: units: two late results at once"); $finish; end
+		if ((fin && lv[1]) || (l_new && x.n < N_SH)) begin $display("FAIL: units: a late result while a unit that blocks ends"); $finish; end
 	end
 `endif
 endmodule

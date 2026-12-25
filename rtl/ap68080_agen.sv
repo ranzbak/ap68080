@@ -9,11 +9,13 @@
 // in the front file, marked in `spec`.  A kill clears the marks: the register file has the committed values.
 //
 // A uop of a unit beside the ALU stays in EX for more than one clock (ap68080_units.sv).  RR lets nothing follow it for
-// that long, so nothing has to stop behind it: for uop.n clocks, or until u_fin if the number is not known.
+// that long, so nothing has to stop behind it: for uop.n clocks, or until u_fin if the number is not known.  A uop with a
+// `late` result leaves EX at once.  What depends on it waits here, by its register, its flags or its AMMX register.
 `default_nettype none
 module ap68080_agen
 	import ap68040_pkg::*;
-	import ap68080_pkg::ex_t, ap68080_pkg::ag_t, ap68080_pkg::rt_t, ap68080_pkg::U_FP, ap68080_pkg::N_WAIT;
+	import ap68080_pkg::ex_t, ap68080_pkg::ag_t, ap68080_pkg::rt_t, ap68080_pkg::wreg_t, ap68080_pkg::U_FP, ap68080_pkg::N_WAIT;
+	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX;
 	import ap68080_pkg::RT_HEAD, ap68080_pkg::RT_TAIL, ap68080_pkg::RT_CAS2;
 #(
 	parameter int PIPES = ap68080_pkg::PIPES,
@@ -38,6 +40,9 @@ module ap68080_agen
 	input  wire logic                          u_fin, u_dk, // a unit's last clock; its uop does not write its register
 	input  wire logic      [2:0]               bf_nb,       // rt_t: bytes that hold the bit field; CAS2 found its operands equal
 	input  wire logic                          cas2_eq,
+	input  wire logic                          ln_v,        // the late result that is written in the next clock
+	input  wire logic      [4:0]               ln_d,
+	input  wire logic      [31:0]              u_res,
 	// the oldest group: in the clock it is in WB
 	output ap68080_pkg::bside_t                cp_bs,
 	output logic      [31:0]                   cp_pc,
@@ -64,6 +69,9 @@ module ap68080_agen
 		logic [31:0] disp;
 		logic  [7:0] amt;
 		rt_t         rt;
+		logic        late, res, wst; // res: it takes the units' result bus
+		logic  [1:0] frd;
+		wreg_t       wa, wb, wd;
 	} adr_t;
 	typedef struct packed {
 		logic [PIPES-1:0]       v;
@@ -92,13 +100,17 @@ module ap68080_agen
 		           nofw: !(im.msz == SZ_L || im.msz == im.sz || (im.a_sxw && im.a_src == OS_MEM)) ||
 		                 (in_uop[0].un == U_FP && im.a_src != OS_MEM && im.b_src != OS_MEM),
 		           base: im.base, idx: im.idx, upd_reg: im.upd_reg, scale: im.scale, msz: im.msz,
-		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt};
+		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt,
+		           late: in_uop[0].late, res: in_uop[0].late && (iu[0].d_v || iu[0].ccr_we != 5'd0), wst: in_uop[0].wst,
+		           frd: in_uop[0].frd, wa: in_uop[0].wa, wb: in_uop[0].wb, wd: in_uop[0].wd};
+		for (int p = 1; p < PIPES; p++) in_g.a.frd |= in_uop[p].frd & {2{in_v[p]}};
 		for (int p = 0; p < PIPES; p++) begin
 			in_g.x[p] = '{op: iu[p].op, sz: iu[p].sz, cond: iu[p].cond, ccr_we: iu[p].ccr_we,
 			              a_src: iu[p].a_src, a_reg: iu[p].a_reg, a_sxw: iu[p].a_sxw, a_upd: iu[p].a_upd,
 			              b_src: iu[p].b_src, b_reg: iu[p].b_reg, b_upd: iu[p].b_upd,
 			              imm: iu[p].imm, imm_b: iu[p].imm_b, d_v: iu[p].d_v, d_reg: iu[p].d_reg,
-			              br: iu[p].br, pred: iu[p].pred, alt: iu[p].target, un: in_uop[p].un, n: in_uop[p].n};
+			              br: iu[p].br, pred: iu[p].pred, alt: iu[p].target, un: in_uop[p].un, n: in_uop[p].n,
+			              late: in_uop[p].late, wst: in_uop[p].wst};
 			in_g.pc[p]   = iu[p].pc;
 			in_g.ilen[p] = iu[p].ilen;
 		end
@@ -144,14 +156,77 @@ module ap68080_agen
 			if (kill || commit) alone <= 1'b0;
 			else if (rr_go && first) alone <= solo;
 			if (kill || u_fin) blk <= 1'b0;
-			else if (rr_go) blk <= rr.x[0].n != 3'd0;
+			else if (rr_go) blk <= rr.a.late ? rr.x[0].n == N_ROX : rr.x[0].n != 3'd0;
 			else if (bn == 3'd1) blk <= 1'b0;
 			// an exception: T017.  For now the core stops
 			bad <= rr_v && rr.bad && !kill && (QA+1)'(rp - cp) == (QA+1)'(1);
 		end
-		if (rr_go) bn <= rr.x[0].n;
+		if (rr_go) bn <= rr.a.late ? 3'd1 : rr.x[0].n;       // a rotate through X needs its unit for one clock more
 		else if (bn != N_WAIT) bn <= bn - 3'd1;
 		if (rr_take) rr <= rp != wp ? win_q : in_g;
+	end
+
+	//----------------------------------------------------------------------
+	// RR: late results.  A uop that leaves RR in clock r is in EX in r+5; its result is written in w = r+5+n, and is in time
+	//   for EX     of a uop that leaves RR in r+n: it reads the registers in w, or takes the result itself in w (FW = 0)
+	//   for AG     r+n+4, the same way
+	//   for flags  r+n+1
+	// The registers are D0-D7 and the microcode's T0: bit 3 of the number is 0 (ap68080_issue.sv), so 16 busy bits do.
+	// A kill leaves those alone whose uop may have been in EX before it; for the rest nothing is so late that it matters.
+	//----------------------------------------------------------------------
+	localparam int FW = PIPES == 1 ? 0 : 1;      // two pipes have no free input at EX and AG: one clock later
+	logic [6:0]       lv;                        // [s]: issued s+1 clocks ago, with a late register
+	logic [6:0][3:0]  lr;
+	logic [6:0][2:0]  ln;
+	logic [15:0]      bx, ba;                    // not yet for EX; not yet for AG
+	logic [3:0]       wr;                        // [k]: the clock in which a uop that leaves RR k clocks from now commits has a late result
+	logic             far;                       // ... for k = 1 or more
+	logic [2:0]       cn, cx;                    // clocks until NZVC, X can be read
+	logic [3:0]       hv;                        // the AMMX registers written by the last uops: [0] the last clock's
+	logic [3:0][4:0]  hr;
+	logic             l_hold;
+	wire logic [1:0][4:0] rrn = {rr.a.idx, rr.a.base};
+	wire logic [1:0]  rrv = {rr.a.idx_v, rr.a.base_v};
+	wire logic        l_new = rr_go && rr.a.late && rr.x[0].d_v;
+	wire logic [3:0]  l_ix  = {rr.x[0].d_reg[4], rr.x[0].d_reg[2:0]};
+	always_comb begin
+		l_hold = (rr.a.frd[0] && cn != 3'd0) || (rr.a.frd[1] && cx != 3'd0) ||
+		         (rr.a.upd_v && wr[0]) || (rr.a.res && ((rr.x[0].n == N_SH && wr[1]) || (rr.x[0].n == N_ROX && wr[2]))) ||
+		         (rr.x[0].n != 3'd0 && !rr.a.late && far);               // a unit that stays in EX has the result bus alone
+		for (int p = 0; p < PIPES; p++)
+			if ((rr.x[p].a_src == OS_REG && !rr.x[p].a_reg[3] && bx[{rr.x[p].a_reg[4], rr.x[p].a_reg[2:0]}]) ||
+			    (rr.x[p].b_src == OS_REG && !rr.x[p].b_reg[3] && bx[{rr.x[p].b_reg[4], rr.x[p].b_reg[2:0]}]) ||
+			    (rr.x[p].d_v             && !rr.x[p].d_reg[3] && bx[{rr.x[p].d_reg[4], rr.x[p].d_reg[2:0]}])) l_hold = 1'b1;
+		for (int k = 0; k < 2; k++) if (rrv[k] && !rrn[k][3] && ba[{rrn[k][4], rrn[k][2:0]}]) l_hold = 1'b1;
+		if (hv[0] && ((rr.a.wa.v && hr[0] == rr.a.wa.r) || (rr.a.wb.v && hr[0] == rr.a.wb.r))) l_hold = 1'b1;
+		for (int s = 1; s < 4; s++) if (rr.a.wst && hv[s] && hr[s] == rr.a.wb.r) l_hold = 1'b1;
+	end
+	always_ff @(posedge clk) begin
+		logic [3:0] wn;
+		lv <= {lv[5], lv[4:0] & {5{!kill}}, l_new};
+		lr <= {lr[5:0], l_ix};
+		ln <= {ln[5:0], rr.x[0].n};
+		for (int q = 0; q < 16; q++) begin
+			bx[q] <= l_new && l_ix == 4'(q);
+			ba[q] <= l_new && l_ix == 4'(q);
+			for (int s = 0; s < 7; s++) if (lv[s] && lr[s] == 4'(q)) begin
+				if (s + 2 < int'(ln[s]) + FW)     bx[q] <= 1'b1;
+				if (s + 2 < int'(ln[s]) + 4 + FW) ba[q] <= 1'b1;
+			end
+		end
+		wn = {1'b0, wr[3:1]};
+		if (rr_go && rr.a.res) wn[2'(rr.x[0].n - 3'd2)] = 1'b1;
+		wr <= wn; far <= wn[3:1] != 3'd0;
+		if (cn != 3'd0) cn <= cn - 3'd1;
+		if (cx != 3'd0) cx <= cx - 3'd1;
+		for (int p = 0; p < PIPES; p++) if (rr_go && rr.v[p]) begin
+			if (rr.x[p].ccr_we[3:0] == 4'hF) cn <= rr.x[p].late ? rr.x[p].n : 3'd0;
+			if (rr.x[p].ccr_we[4])           cx <= rr.x[p].late ? rr.x[p].n : 3'd0;
+		end
+		hv <= {hv[2:0], rr_go && rr.a.wd.v};
+		hr <= {hr[2:0], rr.a.wd.r};
+		if (rst || kill) begin wr <= '0; far <= 1'b0; cn <= '0; cx <= '0; hv <= '0; end
+		if (rst) begin lv <= '0; bx <= '0; ba <= '0; end
 	end
 
 	//----------------------------------------------------------------------
@@ -161,14 +236,10 @@ module ap68080_agen
 	logic [4:0][PIPES-1:0]      pv;          // AG, DC1, DC2, DC3, EX: writes a register from EX ...
 	logic [4:0][PIPES-1:0][4:0] pr;          // ... this one
 	logic [31:0]      spec;
-	logic [1:0][4:0]  rrn;
-	logic [1:0]       rrv;
 	logic [1:0][31:0] front, rrd;
 	logic [1:0][1:0]  rrs;
 	logic             ag_upd_v;
 	logic [4:0]       ag_upd_reg;
-	assign rrn = {rr.a.idx, rr.a.base};
-	assign rrv = {rr.a.idx_v, rr.a.base_v};
 	assign ra  = rrn;
 	genvar g;
 	generate for (g = 0; g < 2; g++) begin : g_front
@@ -176,7 +247,7 @@ module ap68080_agen
 			.ra(rrn[g]), .q(front[g]));
 	end endgenerate
 	always_comb begin
-		rr_hold = rr.bad;
+		rr_hold = rr.bad || l_hold;
 		for (int k = 0; k < 2; k++) begin
 			for (int s = 0; s < 4; s++) for (int p = 0; p < PIPES; p++)
 				if (rrv[k] && pv[s][p] && pr[s][p] == rrn[k]) rr_hold = 1'b1;
@@ -187,6 +258,7 @@ module ap68080_agen
 				end
 				else for (int p = 0; p < PIPES; p++)
 					if (pv[4][p] && pr[4][p] == rrn[k]) rrs[k] = p == 0 ? F_WB0 : F_WB1;
+				if (PIPES == 1 && ln_v && ln_d == rrn[k]) rrs[k] = F_WB1;
 			end
 			rrd[k] = !rrv[k] ? 32'd0 : !spec[rrn[k]] ? rd[k] :
 			         (d1_v && d1.upd_v && d1.upd_reg == rrn[k]) ? d1.upd_val : front[k];
@@ -208,19 +280,19 @@ module ap68080_agen
 	logic             ag_idx_l;
 	ag_t              ag;                    // all but the sums
 	function automatic logic [31:0] fwd(input logic [1:0] s, input logic [31:0] own, input logic [31:0] upd,
-	                                    input logic [PIPES-1:0][31:0] wb);
+	                                    input logic [PIPES-1:0][31:0] wb, input logic [31:0] late);
 		case (s)
 			F_OWN:   fwd = own;
 			F_UPD:   fwd = upd;
 			F_WB0:   fwd = wb[0];
-			default: fwd = wb[PIPES-1];
+			default: fwd = PIPES == 1 ? late : wb[PIPES-1];
 		endcase
 	endfunction
 	logic [31:0] b, i, si, ea, upd;
 	logic  [5:0] e4;
 	always_comb begin
-		b   = fwd(ag_s[0], ag_o[0], d1.upd_val, wb_res);
-		i   = fwd(ag_s[1], ag_o[1], d1.upd_val, wb_res);
+		b   = fwd(ag_s[0], ag_o[0], d1.upd_val, wb_res, u_res);
+		i   = fwd(ag_s[1], ag_o[1], d1.upd_val, wb_res, u_res);
 		si  = {ag_idx_l ? i[31:16] : {16{i[15]}}, i[15:0]} << ag_scale;
 		ea  = b + si + ag_disp;
 		upd = b + si + ag_udisp;
@@ -238,7 +310,7 @@ module ap68080_agen
 			pv       <= {pv[3:0], {PIPES{1'b0}}};
 			if (u_fin)    pv <= {pv[0] & {PIPES{!u_dk}}, {(4*PIPES){1'b0}}};
 			else if (blk) pv <= {pv[3:1], {PIPES{1'b0}}, pv[0]};
-			for (int p = 0; p < PIPES; p++) if (rr_go) pv[0][p] <= rr.v[p] && rr.x[p].d_v;
+			for (int p = 0; p < PIPES; p++) if (rr_go) pv[0][p] <= rr.v[p] && rr.x[p].d_v && !rr.x[p].late;
 			if (rr_go) begin
 				if (rr.a.upd_v) spec[rr.a.upd_reg] <= 1'b1;
 				for (int p = 0; p < PIPES; p++) if (rr.v[p] && rr.x[p].d_v) spec[rr.x[p].d_reg] <= 1'b0;

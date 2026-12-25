@@ -34,6 +34,7 @@ module ap68080_commit
 	output logic                               st_push,     // the group's store goes into the store buffer
 	output logic                               ccr_load,
 	output logic      [4:0]                    ccr_arch,
+	input  wire logic      [4:0]               l_arch, l_f, // these flags come from a unit now, late
 	// register file: result per slot above the address-register update, so the result wins
 	output logic      [PIPES:0]                rf_we,
 	output logic      [PIPES:0][4:0]           rf_wa,
@@ -80,7 +81,10 @@ module ap68080_commit
 		upd_reg <= ex_upd_reg; upd_val <= ex_upd_val;
 		ccr_load <= kill || rst;
 		if (rst) ccr_arch <= '0;
-		else if (v[0] && !drop1) ccr_arch <= ccr;       // also of a uop that redirects: MOVE to SR writes the flags
+		else begin
+			if (v[0] && !drop1) ccr_arch <= ccr;       // also of a uop that redirects: MOVE to SR writes the flags
+			for (int f = 0; f < 5; f++) if (l_arch[f]) ccr_arch[f] <= l_f[f];
+		end
 	end
 	assign commit  = v[0];
 	assign res     = '{v: v[0] && cp_bs.v, kind: cp_bs.kind, taken: taken, known: cp_bs.known, way: cp_bs.way,
