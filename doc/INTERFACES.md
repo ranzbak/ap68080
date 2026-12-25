@@ -96,6 +96,10 @@ connects it in the tap:
 | `last` | this commit ends its instruction | `u.last` of the uop (T012) |
 | `fpw_v`, `fpw_reg`, `fpw_val[79:0]` | an FP register write (extended format, the low 11 mantissa bits 0) in the commits of its instruction | proposed for T018; without it FP registers are compared only when a program stores them |
 | `fused` | two instructions in one commit | the harness does not know it yet: with `FUSE=1` it must step the model twice and compare once |
+| `rnum`, `val` for the 68080 registers | proposal of T033, already in `tb/lockstep.cpp`: 32 to 39 = D0-D7 with all 64 bits in `val` (one commit for the low and the wide file); 40 to 63 = E0-E23, 64 bits, also after a 32-bit instruction with BANK; 64 to 71 = B0-B7. `rnum` needs a seventh bit for these: 18 to 31 are the microcode's temporaries. Numbers of the port, not of the register file: the tap may translate | T030, T032. The comparison of these registers starts with the first commit that has `rnum` >= 32, so all their writes must be reported from then on |
+| two results | BFLYB/W, TRANSHI/LO, UNPACK1632 and MOVE2 write two registers: two commits with the same `pc`, `last` on the second | T030, T032 |
+| masked stores | STOREM, STOREILM, STOREM3, STOREC: the harness has no byte mask. Several commits with `st_size` byte, word or long, or a field `st_mask[7:0]` for `st_data[63:0]` (the tap then splits it). A mask of 0: no store | T032 |
+| accumulators, PCR | not in the port: they are compared when MOVEC reads them | - |
 | reset routine | commits with `pc` 0 before the first instruction | as T012 does |
 
 ## 4. Units with a start/done hand-over
