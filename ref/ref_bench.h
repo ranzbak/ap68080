@@ -19,7 +19,7 @@ public:
 	u32  steps = 0;
 	bool trace = false;
 	bool amiga = false;             // $F180
-	bool cached(u32 a) override { return !amiga || a >> 24 == 1; }
+	bool cached(u32 a, bool code) override { return !amiga || a >> 24 == 1 || (code && a >> 12 != 0xDFF); }
 	u32  wtea_a = 0x8000;
 	std::string msg;
 	std::function<void()> on_reset;                 // tb/lockstep.cpp
@@ -166,7 +166,7 @@ private:
 	bool bel(u32 a) const { return getl(0xF2E0) && !((a ^ getl(0xF2E0)) & ~3u); }
 	static bool map(u32 a, u32 &p) {
 		p = a >> 12 == 0xDFF ? a & 0xFFFF : a & 0xFFFFF;
-		return !(a & 0xFCF00000) || a >> 12 == 0xDFF;
+		return !(a & 0xFCF00000) || (a >> 26 == 0 && a >> 24 && (a >> 20 & 15) == 15) || a >> 12 == 0xDFF;
 	}
 	void watch(u32 a, int fc, u32 counter) {
 		if ((fc == 0 || fc == 1 || fc == 5) && a >= getl(0xF2D0) && a < getl(0xF2D4)) setl(counter, getl(counter) + 1);

@@ -232,24 +232,26 @@ bool Ref::brd(u32 a, int n, int fc, u32 &d) {
 	return bus.read(a, n, fc, d);
 }
 
-// UM 8.4.6.2.  tt = 1: MOVE16
-void Ref::fault(const Acc &x, bool atc) {
+// UM 8.4.6.2.  tt = 1: MOVE16; ma: a protected region begins inside the operand, whose first byte FA names all the same
+void Ref::fault(const Acc &x, bool atc, bool ma) {
 	Fault f{};
 	int size = x.tt == 1 ? 3 : x.n == 4 ? 0 : x.n;
 	f.fa = x.tt == 1 ? x.a & ~15u : x.a;
-	f.ssw = atc << 10 | x.lock << 9 | x.rd << 8 | size << 5 | x.tt << 3 | x.fc;
+	f.ssw = ma << 11 | atc << 10 | x.lock << 9 | x.rd << 8 | size << 5 | x.tt << 3 | x.fc;
 	throw f;
 }
 
 // UM 3.4: the cache mode (0 write-through, 1 copyback, 2 noncachable serialized, 3 noncachable); no register
-// matches: write-through.  A write to a protected region is an access error.  Data outside of fast RAM is never cached.
-int Ref::mode_of(const Acc &x, bool code) {
-	bool su = x.fc & 4, nc = !code && !bus.cached(x.a);
+// matches: write-through.  A write to a protected region is an access error.  Data outside of fast RAM is never cached, nor is code of a device.
+// off: of the part of a misaligned operand that lies in the next line; each part has its region's mode and protection (UM 8.4.6.2, MA).
+int Ref::mode_of(const Acc &x, bool code, int off) {
+	u32 a = x.a + off;
+	bool su = x.fc & 4, nc = !bus.cached(a, code);
 	for (int i = 0; i < 2; i++) {
 		u32 t = tt[i + (code ? 0 : 2)];
 		if (!(t & 0x8000) || ((t >> 14 & 1) == 0 && bool(t & 0x2000) != su)) continue;
-		if (((x.a ^ t) >> 24) & ~(t >> 16) & 0xFF) continue;
-		if ((t & 4) && (!x.rd || x.lock)) fault(x, true);
+		if (((a ^ t) >> 24) & ~(t >> 16) & 0xFF) continue;
+		if ((t & 4) && (!x.rd || x.lock)) fault(x, true, off);
 		return nc ? 2 : t >> 5 & 3;
 	}
 	return nc ? 2 : 0;
@@ -341,9 +343,9 @@ bool Ref::wr_part(const Acc &x, int mode, u32 a, int n, const u8 *in) {
 
 u32 Ref::load(const Acc &x) {
 	u8 b[4];
-	int m = mode_of(x, false), n1 = std::min(x.n, 16 - int(x.a & 15));
+	int n1 = std::min(x.n, 16 - int(x.a & 15)), m = mode_of(x, false), m2 = n1 < x.n ? mode_of(x, false, n1) : m;
 	rd_part(x, m, x.a, n1, b);
-	if (n1 < x.n) rd_part(x, m, x.a + n1, x.n - n1, b + n1);
+	if (n1 < x.n) rd_part(x, m2, x.a + n1, x.n - n1, b + n1);
 	u32 v = 0;
 	for (int i = 0; i < x.n; i++) v = v << 8 | b[i];
 	return v;
@@ -355,10 +357,10 @@ void Ref::store_error(u32 a, int n, u16 ssw, u32 d) {
 }
 void Ref::store(const Acc &x, u32 d) {
 	u8 b[4];
-	int m = mode_of(x, false), n1 = std::min(x.n, 16 - int(x.a & 15));
+	int n1 = std::min(x.n, 16 - int(x.a & 15)), m = mode_of(x, false), m2 = n1 < x.n ? mode_of(x, false, n1) : m;
 	for (int i = 0; i < x.n; i++) b[i] = d >> 8 * (x.n - 1 - i);
 	bool ok = wr_part(x, m, x.a, n1, b);
-	if (n1 < x.n) ok &= wr_part(x, m, x.a + n1, x.n - n1, b + n1);
+	if (n1 < x.n) ok &= wr_part(x, m2, x.a + n1, x.n - n1, b + n1);
 	if (!ok) store_error(x.a, x.n, x.fc | x.lock << 9, d);
 	if (st.stores.empty() || !st.stores.back().undefined || st.stores.back().addr != x.a)
 		st.stores.push_back({x.a, x.n, d, false, false});

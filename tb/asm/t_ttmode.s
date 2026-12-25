@@ -13,7 +13,7 @@
 ;   35-38 without CACR.DE
 ;   40-41 serialised: every access once, in order, none from a wrong path
 ;   42-43 an ITT that makes code noncachable; 44-45 stores that only the cache takes between accesses of a device
-;   50-   write protection: vector 2, format $7, nothing changed
+;   50-   write protection: vector 2, format $7, nothing changed; 67-73 where one region ends and the next is protected: SSW.MA
 ;   90-93 random stores and loads against a copy
 
 FAILREG	equ	$F100
@@ -312,6 +312,38 @@ w_uv:	move.l	a6,a7
 	chkl	(f_pc).l,w_u,63
 	chkl	(f_ssw).l,$0401,64
 	bsr	pcheck
+edge	macro				; instruction, address in A0, SSW, number, DTT1, DTT0, FA offset: an operand over the end of a region
+	move.l	#\2,a0
+	move.l	#$5A5AA5A5,(a0)
+	setcr	\5,dtt1
+	setcr	\6,dtt0
+	clr.l	(f_fw).l
+	lea	.a\@(pc),a4
+	lea	.b\@(pc),a5
+	moveq	#-1,d3
+.a\@:	\1
+.b\@:	chkl	(f_fw).l,$7008,\4
+	chkl	(f_pc).l,.a\@,\4
+	chkl	(f_fa).l,\2+\7,\4
+	chkl	(f_ssw).l,\3,\4
+	setcr	0,dtt0
+	setcr	$0100C040,dtt1
+	cpusha	dc
+	chkl	(a0),$5A5AA5A5,\4
+	endm
+	setcr	0,dtt0
+	edge	<move.l d3,(a0)>,$01FFFFFE,$0C05,67,$0100C040,$0200C004,0
+	edge	<move.w d3,1(a0)>,$01FFFFFE,$0C45,68,$0100C040,$0200C004,1
+	edge	<cas.l d3,d3,(a0)>,$01FFFFFD,$0F05,69,$0100C040,$0200C004,0
+	edge	<move.l d3,(a0)>,$02FFFFFF,$0C05,70,$0200C020,$0300C004,0
+	edge	<move.l d3,(a0)>,$01FFFFFE,$0405,71,$0200C020,$0100C004,0
+	setcr	$0200C004,dtt0
+	move.l	#$01FFFFFE,a0
+	clr.l	(f_fw).l
+	chkl	(a0),$5A5AA5A5,72	; a read goes through
+	move.l	d3,-2(a0)		; and a store that ends at the edge
+	chkl	(f_fw).l,0,73
+	chkl	-2(a0),-1,73
 	setcr	$0200C020,dtt0
 
 ;---------------------------------------- random

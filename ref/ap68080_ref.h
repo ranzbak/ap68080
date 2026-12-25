@@ -20,7 +20,7 @@ struct Bus {
 	virtual ~Bus() = default;
 	virtual bool read(u32 a, int size, int fc, u32 &d) = 0;
 	virtual bool write(u32 a, int size, int fc, u32 d) = 0;
-	virtual bool cached(u32) { return true; }      // the wrapper's regions: data there may be cached (doc/MEMORY.md section 1)
+	virtual bool cached(u32, bool) { return true; }        // the wrapper's regions: data, or code, there may be cached (doc/MEMORY.md section 1)
 	virtual void reset_out() {}                            // the RESET instruction
 };
 
@@ -148,9 +148,9 @@ private:
 	struct Line { u32 tag = 0; bool v = false, d = false; u8 b[16]; };
 	struct Cache { Line l[64][4]; int next = 0; Line *find(u32 a); } dc, ic;
 	struct Acc { u32 a; int n; int fc; bool rd, lock, noalloc; int tt; };       // one operand access
-	[[noreturn]] void fault(const Acc &, bool atc);
+	[[noreturn]] void fault(const Acc &, bool atc, bool ma = false);
 	bool  brd(u32 a, int n, int fc, u32 &d);
-	int   mode_of(const Acc &, bool code);
+	int   mode_of(const Acc &, bool code, int off = 0);
 	void  push(Line &, int fc);
 	void  rd_part(const Acc &, int mode, u32 a, int n, u8 *out);
 	bool  wr_part(const Acc &, int mode, u32 a, int n, const u8 *in);

@@ -74,7 +74,7 @@ module ap68080_dcache
 	input  wire logic                  st_push,
 	input  wire logic [PIPES-1:0][31:0] wb_res,
 	output logic [31:0]                wb_ea,      // for the frame of a forbidden access: address, and SSW
-	output logic [10:0]                wb_ssw,     // ... ATC, LK, RW, 0, SIZE, TT, TM
+	output logic [11:0]                wb_ssw,     // ... MA, ATC, LK, RW, 0, SIZE, TT, TM
 	// issue
 	output logic                       go, part_next, solo,
 	input  wire logic                  clear,      // two clocks after go has fallen or later: nothing is between RR and WB
@@ -245,7 +245,8 @@ module ap68080_dcache
 	//----------------------------------------------------------------------
 	logic [0:7]             hold_be;          // lanes of the hold register that are valid
 	logic [0:7][7:0]        hold_d;
-	logic                   part_ok;          // the pass over the second line is done; hln, hbe, hway belong to it
+	logic                   part_ok;          // the pass over the second line is done; hln, hbe, hway, hwp belong to it
+	logic                   hwp;              // ... which DTT0/1 protect: the operand faults as a whole, SSW.MA
 	logic [WAYS-1:0]        raw, hit;         // the tag is the same; ... or the line is on its way; and the access may use it
 	logic                   fl2, fok;         // the line is on its way; ... and what the access needs of it is here
 	logic [1:0]             fg;               // ... the blocks of a.ie, a.io
@@ -314,7 +315,8 @@ module ap68080_dcache
 		fl2 <= filling && m1.a.ln == fl_ln; fg <= {got[m1.a.io[2:1]], got[m1.a.ie[2:1]]}; fw <= vic;
 		if (!ex_w) me <= m3;
 		m3.a.cach <= d1_cach; m3.cb <= d1_cb;
-		m3.flt    <= !m2.part && ((d1_wp && (m2.wr || m2.wi)) || (m2.hold && (aerr || (we_ld && m2.rd))));
+		if (v2 && m2.part) hwp <= d1_wp && (m2.wr || m2.wi);
+		m3.flt    <= !m2.part && ((d1_wp && (m2.wr || m2.wi)) || (m2.hold && ((part_ok && hwp) || aerr || (we_ld && m2.rd))));
 		sw2 <= sw + SW'(push);                // the free entry after the ones compared in DC1
 		// DC2 -> DC3
 		for (int l = 0; l < 8; l++) hs[l] <= fbe[l] ? '0 : hit;
@@ -362,7 +364,7 @@ module ap68080_dcache
 	assign ex_size = me.size;
 	assign wb_ea   = {mw.ea[31:4], mw.ea[3:0] & {4{!mw.l16}}};
 	wire logic berr = aerr && mw.hold;
-	assign wb_ssw  = {!berr, mw.lk, mw.rd && (mw.lk || berr), 1'b0, mw.size == SZ_W || mw.l16, mw.size == SZ_B || mw.l16, 1'b0, mw.l16, mw.a.su, 2'b01};
+	assign wb_ssw  = {!berr && mw.hold && part_ok && hwp, !berr, mw.lk, mw.rd && (mw.lk || berr), 1'b0, mw.size == SZ_W || mw.l16, mw.size == SZ_B || mw.l16, 1'b0, mw.l16, mw.a.su, 2'b01};
 
 	//----------------------------------------------------------------------
 	// WB: a store enters the buffer (one that crosses lines in two clocks: it runs alone)

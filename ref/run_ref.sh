@@ -12,8 +12,9 @@ rows="t_x080_have t_x080_moviw t_x080_perm t_x080_movex t_x080_moveh t_x080_move
 ext=" t_conf_c7 t_conf_c8 t_conf_c9 t_conf_c10 t_conf_c15 t_conf_c21 t_ammx t_ammx2 t_ammxi t_ammxirq t_bccsx t_dbccl t_m16u t_x080 t_fint t_fmove_dn t_fmoverz t_fdbcc_l $rows"
 empty=" t_ammx t_ammx2 t_ammxi t_ammxirq t_dbccl t_m16u t_x080 t_fint t_fmove_dn t_fmoverz t_fdbcc_l $rows"
 # With them four stop at the first thing the AP68040 has otherwise (doc/VERIFICATION.md 3a), after this many steps.
-# t_cache2 counts the beats of 64-byte lines, the model has 16-byte ones.
-stops=" t_ammxi+x080:2274023 t_ammxirq+x080:45729 t_m16u+x080:3557 t_x080+x080:3698 t_cache2:42 "
+# Four measure what the model does not have: t_cache2 and t_cmodes the beats of 64-byte lines, t_region (72) those of a
+# device's 16-byte blocks of code, t_overlap clocks.
+stops=" t_ammxi+x080:2274023 t_ammxirq+x080:45729 t_m16u+x080:3557 t_x080+x080:3698 t_cache2:42 t_cmodes:32 t_region:16510 t_overlap:1116 "
 mkdir -p build/ref
 tb/build_asm.sh "${progs[@]}" > build/ref/asm.log 2>&1 || { cat build/ref/asm.log; exit 1; }
 make -s -f ref/Makefile
@@ -28,7 +29,7 @@ out=$(printf '%s\n' "${runs[@]}" | xargs -P 2 -I{} bash -c '
 [ -n "$TRACE" ] && for p in "${runs[@]}"; do cat "build/ref/$p.log"; done
 while read -r p res; do
 	n=${res#*steps=}
-	case "$stops" in *" $p:${n%% *} "*) stop=$((stop + 1)); printf '%-24s %s\n' "$p" "stops where the AP68040 differs: $res"; continue;; esac
+	case "$stops" in *" $p:${n%% *} "*) stop=$((stop + 1)); printf '%-24s %s\n' "$p" "stops at a known difference: $res"; continue;; esac
 	case "$empty" in *" $p "*) none=$((none + 1)); res="$res [tests nothing without the 68080 extensions]";; *)
 		case $res in PASS*) pass=$((pass + 1));; esac;; esac
 	case $res in PASS*) ;; *) fail=$((fail + 1));; esac

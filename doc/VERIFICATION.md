@@ -137,12 +137,15 @@ step `set_access_error(frame)` gives the core's time and frame instead. A store 
 the manual does not define; `optional`: the 68040 may leave it out (CAS). A step that ends in a double bus fault has
 vector 2 and `halted`. `Config::x080` switches the 68080 part on; `w` has its registers, `q(n)` numbers them as AMMX does.
 
-**The 68080 part and the AP68040's programs.** They agree in every value. Five programs stop where the AP68040 has something
+**The 68080 part and the AP68040's programs.** They agree in every value. Four programs stop where the AP68040 has something
 else, at the step `ref/run_ref.sh` knows; with that place changed in a copy they pass to the end (T033, Result):
 
 | Program | What the AP68040 has otherwise |
 |---|---|
 | t_ammxi, t_ammxirq, t_m16u, t_x080 | MOVE16 (AMMX) `$0ED8`, which ISA.md 3.1 does not build (section 8, 1) |
+
+Four more stop there because they measure what the model does not have (T019): `t_cache2` and `t_cmodes` count the beats of 64-byte lines, `t_region` 72 the
+beats of a device's 16-byte code blocks, `t_overlap` clocks. All before that place is checked, and in lock step all four pass to the end.
 
 `t_ammxi`, `t_ammx` and `t_ammxirq` have the whole list of `ISA.md` 3.2 since T032 and expect traps only where that table has them. Of the 68040 programs only `t_fpu` notices
 the switches (a double in Dn, FINT): it leaves those traps out where the bench word `$F2E8` says the hardware does it.
@@ -150,7 +153,7 @@ the switches (a double in Dn, FINT): it leaves those traps out where the bench w
 **Not modelled:** time (cycles, `$F108` stamps, the order of bus cycles, prefetch: a fetch error is
 seen when the word is executed); MMU translation (ISA.md section 4); the replacement choice of the caches (a round robin
 of our own) and 64-byte lines: the model has the 68040's 4 x 64 x 16 bytes. A program that shows stale cached data
-depends on that and is no lock-step material (`t_cache2`, `t_cmodes`: they count 16-byte beats too).
+depends on that and is no lock-step material.
 
 **Decided by evidence, not by the manual:** flags the PRM leaves undefined (CHK, DIV overflow, BCD) follow the corpus.
 CAS2 that finds a difference stores its second operand back and loads Dc1, then Dc2 (the second wins if they are one register):
