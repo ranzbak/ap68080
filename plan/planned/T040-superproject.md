@@ -64,4 +64,11 @@ From the main session, 2026-12-25:
 
 ## Result
 
-(test command, result, commit hash)
+2026-12-25, superproject branch `t040-080` (68931608), merged into `openaars-080-114MHz` (37c767b4). The record with every command: superproject `findings/ap68080/t040.md`.
+
+- Resets (`ap68080_reset` in the superproject's `rtl/soc/ap68080_minimig.sv`): keyboard, OSD, short button press and a ROM load by the firmware write the dirty lines first (0.04 to 0.59 ms), with a limit of 4.6 ms.
+  Power-up, the JTAG hard reset and a reload of the FPGA do not.
+- No false interrupt in the first clocks. The comments in TG68K.vhd are right now, and `sim/ap080_port/tg68k_rules.sv` checks five rules of the handshake at every clock.
+- `sim/ap080_bridge` and `sim/ap080_port`: every documented leg as it should be. The memory test `sim/kick/memtest.sh` (in the place of `sim/ddr3_cpu CPU=080`): 12 of 12 legs PASS, 6 of 6 planted faults found.
+- Kickstart 3.1 to its first disk access at the clock it had before: 1,052.88 ms, with DDR3 819.61 ms; with `AP080=0` the clock and the instruction count are the same as before.
+- **Not done: the image with these changes and its timing** (running).
