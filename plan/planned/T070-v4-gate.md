@@ -22,14 +22,15 @@ T064, T065, T066, T067, T068, T069
 
 ## Acceptance
 
-Clocks a round, not seconds, at most those of the V4 (99.26 MHz, its newest core, SysInfo 4.4):
+Clocks a round, not seconds, at most those of the V4 (E15; published results, 99.26 MHz):
 
 | Test | V4 | this core before the stage, one pipe |
 |---|---:|---:|
 | SysInfo SPEED | 547 (1.55 instructions a clock) | 1,011 |
 | SysInfo MFLOPS | 52.5 | 402 |
 | AIBB IMath | 194 | 408 |
-| every other AIBB test Paul has a V4 result of | T064 | E15 |
+
+Every other AIBB test: at most the clocks of a 68060/50 (T064); a miss there is reported and does not fail the gate. No test slower than on today's core.
 
 In simulation first, then the same programs on the board (SysInfo, AIBB). The image has to fit and meet 113.44 MHz: a match at a lower clock is not a pass without Paul.
 

@@ -189,7 +189,7 @@ that.
 ## E15. This core against a Vampire V4
 
 - Question: how many clocks does a real 68080 need for a round of a known test, and what is missing here?
-- V4: Paul's screenshots of 25 December 2026, newest core, 99.26 MHz (SysInfo 4.4 shows it; AIBB's 132.8 MHz is a wrong guess of
+- V4: screenshots Paul took from a review site (25 December 2026; no V4 is at hand), a newer core, 99.26 MHz (SysInfo 4.4 shows it; AIBB's 132.8 MHz is a wrong guess of
   AIBB). SysInfo's "Dhrystones" are passes a second. AIBB's index is relative; the A4000-40's own time is in the AIBB file
   (IMath 2.274 s, index 41.28), so index 480.66 is 0.1953 s for 100,000 rounds.
 - This core: `tb/tools/sysinfo.py`, `tb/tools/aibb.py` with the programs' own code, core 31305a3, one pipe, bench memory without
@@ -209,6 +209,11 @@ that.
 | AIBB Savage | | 2,057 | 1,519 | 1.48x |
 | AIBB TranTest | | 13,731 | 10,275 | 1.50x |
 
+- Check against Apollo's own charts (P, apollo-computer.com/performance.php, seen 25 December 2026; they state 85 MHz): SysInfo 165 MIPS =
+  538 clocks a pass, 81 MFLOPS = 52.5, AIBB 6.7 IMath index 430 = 186 clocks a round. The same clocks as from the screenshots (547, 52.5,
+  194) within 4 %: the yardstick is sound, and the newer core is faster by its clock, not by more instructions per clock.
+- No published V4 result of another AIBB test was found. amiga.resource.cx/perf has real 68060/50 cards on every AIBB test.
+
 - What is missing (M on the model `pipe.py`, traces of the AP68040; it was 10 % too fast on IMath and right on SPEED for one pipe):
 
 | Clocks a round | SPEED (V4 547) | IMath (V4 194) |
@@ -224,7 +229,7 @@ that.
   worth more than the second pipe. FMath is slower than today because FDIV takes 67 clocks. The MFLOPS loop is FNOP (I215).
 - Does the V4 have two pipes or three? The PRM (December 2026) says three from core 11350 on, the core's developer says the third
   comes in a future core. The measured 1.55 fits either.
-- The first screenshot (SysInfo 4.3, 147,281 and 81.67 MFLOPS, no clock shown) fits a V4 at 85 MHz: its MFLOPS then takes the same 52 clocks.
+- The first screenshot (SysInfo 4.3, 147,281 and 81.67 MFLOPS, no clock shown) fits a V4 at 85 MHz: 81 MFLOPS is what Apollo states for 85.
 - Not covered: AIBB's Sort and EmuTest; the V4's version of AIBB is 6.8, the code here is from 6.5.
 
 ## What did not work
@@ -235,7 +240,7 @@ that.
 
 ## What was not checked
 
-- No run on a real 68080: every 68080 behaviour comes from documents, its speed from three screenshots (E15).
+- No run on a real 68080: every 68080 behaviour comes from documents, its speed from published results (E15).
 - No trace of operating-system code or a game; of AIBB only IMath (E15).
 - No timing of a whole new core in the real image: it does not exist yet. T012.
 - The 53-bit FPU on the full clock was not built or fitted (T026).
