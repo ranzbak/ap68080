@@ -16,7 +16,7 @@ module ap68080_agen
 	import ap68040_pkg::*;
 	import ap68080_pkg::ex_t, ap68080_pkg::ag_t, ap68080_pkg::rt_t, ap68080_pkg::wreg_t, ap68080_pkg::U_FP, ap68080_pkg::N_WAIT;
 	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX;
-	import ap68080_pkg::RT_HEAD, ap68080_pkg::RT_TAIL, ap68080_pkg::RT_CAS2;
+	import ap68080_pkg::RT_HEAD, ap68080_pkg::RT_TAIL, ap68080_pkg::RT_CAS2, ap68080_pkg::RT_FMV, ap68080_pkg::RT_FLONG, ap68080_pkg::RT_FBUSY;
 #(
 	parameter int PIPES = ap68080_pkg::PIPES,
 	parameter int QD    = 16
@@ -40,6 +40,8 @@ module ap68080_agen
 	input  wire logic                          u_fin, u_dk, // a unit's last clock; its uop does not write its register
 	input  wire logic      [2:0]               bf_nb,       // rt_t: bytes that hold the bit field; CAS2 found its operands equal
 	input  wire logic                          cas2_eq,
+	input  wire logic      [7:0]               fp_slots,    // FMOVEM: the slots with a register; the kind of FPU state frame
+	input  wire logic      [1:0]               fp_frame,
 	input  wire logic                          ln_v,        // the late result that is written in the next clock
 	input  wire logic      [4:0]               ln_d,
 	input  wire logic      [31:0]              u_res,
@@ -72,6 +74,7 @@ module ap68080_agen
 		logic [31:0] disp;
 		logic  [7:0] amt;
 		rt_t         rt;
+		logic  [2:0] slotk;
 		logic        late, res, wst; // res: it takes the units' result bus
 		logic  [1:0] frd;
 		wreg_t       wa, wb, wd;
@@ -103,7 +106,7 @@ module ap68080_agen
 		           nofw: !(im.msz == SZ_L || im.msz == im.sz || (im.a_sxw && im.a_src == OS_MEM)) ||
 		                 (in_uop[0].un == U_FP && im.a_src != OS_MEM && im.b_src != OS_MEM),
 		           base: im.base, idx: im.idx, upd_reg: im.upd_reg, scale: im.scale, msz: im.msz,
-		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt,
+		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt, slotk: im.dynk[2:0],
 		           late: in_uop[0].late, res: in_uop[0].late && (iu[0].d_v || iu[0].ccr_we != 5'd0), wst: in_uop[0].wst,
 		           frd: in_uop[0].frd, wa: in_uop[0].wa, wb: in_uop[0].wb, wd: in_uop[0].wd};
 		for (int p = 1; p < PIPES; p++) in_g.a.frd |= in_uop[p].frd & {2{in_v[p]}};
@@ -270,7 +273,15 @@ module ap68080_agen
 	wire logic [31:0] disp4 = rr.a.disp + 32'd4;
 	// the byte behind a bit field's word is at 2, not at 4
 	wire logic        tail2 = rr.a.rt == RT_TAIL && bf_nb == 3'd3;
-	wire logic        none  = (rr.a.rt == RT_TAIL && bf_nb != 3'd3 && bf_nb != 3'd5) || (rr.a.rt == RT_CAS2 && !cas2_eq);
+	logic             none;                  // no transfer, and no step to the next one
+	always_comb case (rr.a.rt)
+		RT_TAIL:  none = bf_nb != 3'd3 && bf_nb != 3'd5;
+		RT_CAS2:  none = !cas2_eq;
+		RT_FMV:   none = !fp_slots[rr.a.slotk];
+		RT_FLONG: none = !fp_frame[1];
+		RT_FBUSY: none = fp_frame != 2'd3;
+		default:  none = 1'b0;
+	endcase
 
 	//----------------------------------------------------------------------
 	// AG
@@ -329,7 +340,7 @@ module ap68080_agen
 		ag_scale <= rr.a.scale; ag_idx_l <= rr.a.idx_l;
 		ag_disp  <= (first && part_next) ? disp4 : rr.a.disp ^ {29'd0, {2{tail2}}, 1'b0};
 		ag_de    <= disp4[5:0] ^ {2'd0, {3{tail2}}, 1'b0};
-		ag_udisp <= rr.a.pinc ? {{24{rr.a.amt[7]}}, rr.a.amt} : rr.a.disp;
+		ag_udisp <= none ? 32'd0 : rr.a.pinc ? {{24{rr.a.amt[7]}}, rr.a.amt} : rr.a.disp;
 		ag_upd_reg <= rr.a.upd_reg;
 		ag <= '{ea: '0, ie: '0, size: rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W,
 		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,

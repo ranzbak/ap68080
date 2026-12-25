@@ -219,7 +219,7 @@ function automatic logic [2:0] frame_tag(input logic n, input logic i, input log
 	frame_tag = z ? 3'd1 : u ? (sd ? 3'd5 : 3'd4) : n ? 3'd3 : i ? 3'd2 : 3'd0;
 endfunction
 function automatic logic [15:0] frame_cmd1(input logic [15:0] cmd);   // the 040 stores FSQRT as 5, not 4
-	frame_cmd1 = (cmd[6:0] == 7'h04) ? (cmd | 16'h0001) : cmd;
+	frame_cmd1 = (cmd[15:13] != 3'b011 && cmd[6:0] == 7'h04) ? (cmd | 16'h0001) : cmd;
 endfunction
 function automatic logic [15:0] frame_cmd3(input logic [15:0] c);
 	frame_cmd3 = (c & 16'h03C3) | ((c & 16'h0038) >> 1) | ((c & 16'h0004) << 3);
@@ -243,7 +243,7 @@ logic  [7:0] fr_valid, fr_nice;
 wire   [1:0] rnd_mode = fpcr[5:4];
 
 localparam logic [4:0] S_IDLE = 5'd0, S_CLS = 5'd1, S_TAG = 5'd2, S_DEC = 5'd3, S_X = 5'd4, S_LD = 5'd5, S_WB = 5'd6,
-                       S_DIV = 5'd7, S_INJ = 5'd8, S_UNF = 5'd9, S_USH = 5'd10, S_CAP = 5'd11, S_UN = 5'd12,
+                       S_DIV = 5'd7, S_INJ = 5'd8, S_UNF = 5'd9, S_USH = 5'd10, S_CAP = 5'd11,
                        S_SD = 5'd13, S_PI1 = 5'd14, S_PI2 = 5'd15, S_STDONE = 5'd16, S_RS0 = 5'd17, S_RSH = 5'd18,
                        S_RSB = 5'd19, S_RSA = 5'd20, S_RSL = 5'd21;
 logic  [4:0] fst;
@@ -271,7 +271,8 @@ logic        w_s, w_up;
 logic [17:0] w_e;
 logic [52:0] w_m;
 logic  [2:0] w_g;
-wire  [95:0] w_img = {w_s, w_e[14:0], 16'd0, w_m, w_g, 7'd0, w_up};
+// (the round bit is shown in the sticky one: a quotient below 1 has only one true bit after its 53)
+wire  [95:0] w_img = {w_s, w_e[14:0], 16'd0, w_m, w_g[2], 1'b0, |w_g[1:0], 7'd0, w_up};
 
 // what S_INJ loads into P2
 logic        x_s, x_near, x_st, x_sgl, x_dv;
@@ -981,7 +982,7 @@ always_ff @(posedge clk) begin : fsm
 				else if (!r_hw) begin
 					cap_unimp <= 1'b1;
 					cap_pk    <= r_pk;
-					nst = (r_mem && !r_pk && a_u) ? S_UN : S_CAP;
+					nst = S_CAP;
 				end
 				else if (r_pk) begin cap_e1 <= 1'b1; nst = S_CAP; end
 				else if (!r_res && (a_u || (r_dy && b_u))) nst = S_CAP;
@@ -1132,11 +1133,6 @@ always_ff @(posedge clk) begin : fsm
 				nst = S_IDLE;
 			end
 
-			// an unimplemented instruction's denormal operand is normalised for the frame, a bit a clock
-			S_UN:
-				if (sh_src[63]) nst = S_CAP;
-				else begin sh_src[63:0] <= {sh_src[62:0], 1'b0}; sh_src[94:80] <= sh_src[94:80] - 15'd1; end
-
 			S_CAP: begin                                 // an unimplemented instruction or data type: its frame
 				fstate_cmd1  <= frame_cmd1(sh_cmd);
 				fstate_cmd3  <= frame_cmd3(frame_cmd1(sh_cmd));
@@ -1144,6 +1140,7 @@ always_ff @(posedge clk) begin : fsm
 				fstate_dtag  <= sh_dtag;
 				fstate_fpt   <= sh_dst;
 				fstate_et    <= sh_src;
+				if (!cap_unimp && sh_stag == 3'd5) fstate_et[80] <= 1'b0;      // $3F80, $3C00 (the FPSP puts in its own)
 				fstate_grs   <= 3'd0;
 				fstate_wbte15 <= 1'b0;
 				fstate_unimp <= 1'b1;

@@ -1,5 +1,5 @@
 #!/bin/bash
-# The directed programs of tb/asm/ on the reference model alone (64-bit FPU, as they expect a 68040).
+# The directed programs of tb/asm/ on the reference model alone.
 # Usage: ref/run_ref.sh <program> ... | all        all: every program but those of tb/dropped.txt
 # TRACE=1 prints every step.  Last line: REF PASS or REF FAIL.  "name+x080": with the 68080 extensions.
 set -e

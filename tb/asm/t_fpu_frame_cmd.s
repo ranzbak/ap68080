@@ -58,10 +58,20 @@ start:
         datatypecase fadd,fp1
         datatypecase fcmp,six
         datatypecase fadd,six
+        ; Only FSQRT's command 4 is 5 in the frame, not a static k-factor of 4.
+        addq.w  #1,d7
+        fmove.l #6,fp0
+        lea     after_p,a3
+        lea     op_p,a4
+op_p:   fmove.p fp0,($3100).l{#4}
+after_p:
+        cmp.l   #$dead,d6
+        bne     fail
         move.w  #$600d,($f102).l
         stop    #$2700
 
 datatype_handler:
+        move.l  #$dead,d6
         fsave   (FRAME).l
         check   (FRAME).l,$41600000
         move.w  2(a4),d0
@@ -76,5 +86,5 @@ fail:
 snan:   dc.l    $7fff0000,$a0000000,1
 zero:   dc.l    0,0,0
 six:    dc.l    $40010000,$c0000000,0
-inexact: dc.l   $3fff0000,$80000080,$00000400
+inexact: dc.l   $3c000000,$ffffffff,$fffff800    ; tiny for double precision; 64 bits: $3fff0000,$80000080,$00000400
 denormal: dc.l  0,$40000000,0

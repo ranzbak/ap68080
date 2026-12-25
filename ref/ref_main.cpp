@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Runs an assembled self-checking program (tb/build/<name>.hex) on the reference model alone.
-// ref_main <image.hex> [fp_bits=64] [x080] [trace]
+// ref_main <image.hex> [fp_bits=53] [x080] [trace]
 #include "ref_bench.h"
 
 int main(int argc, char **argv) {
 	ap68080::Config c;
-	c.fp_bits = 64;                 // the imported programs expect a 68040 ...
-	c.fint_hw = false;              // ... with FINT in software
+	c.fint_hw = false;              // FINT in software, as on a 68040
 	bool trace = false;
 	for (int i = 2; i < argc; i++) {
 		if (!strcmp(argv[i], "trace")) trace = true;

@@ -47,11 +47,11 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'opw'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'ext'*"
 // Down to -262: the sign is in bit 9, bit 8 says nothing.
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_slow.sv" -match "*'cor'[8]*"
-// The FPU's exceptions (T018) and FMOVEM's slots.
-lint_off -rule UNUSEDSIGNAL -file "*/ap68080_units.sv" -match "*'x*"
-lint_off -rule UNUSEDSIGNAL -file "*/ap68080_units.sv" -match "*'st_kill'*"
-lint_off -rule UNUSEDSIGNAL -file "*/ap68080_units.sv" -match "*_slots'*"
-lint_off -rule UNUSEDSIGNAL -file "*/ap68080_units.sv" -match "*_words'*"
+// Sizes that fpif also gives as fr_kind: only the reference back end reads them.
+lint_off -rule PINCONNECTEMPTY -file "*/ap68080_units.sv" -match "*'cr_slots'*"
+lint_off -rule PINCONNECTEMPTY -file "*/ap68080_units.sv" -match "*_words'*"
+// Of the uop, fields that belong to the pipeline.
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_units.sv" -match "*'x'*"
 // The top: addresses by region or line; T026's rounding is always in hardware.
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "Bits of signal are not used*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "*'z3ram_rtg'*"

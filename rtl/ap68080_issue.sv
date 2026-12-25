@@ -20,6 +20,7 @@ module ap68080_issue
 	import ap68080_pkg::U_NONE, ap68080_pkg::U_SH, ap68080_pkg::U_MD, ap68080_pkg::U_FP, ap68080_pkg::U_AM, ap68080_pkg::U_CT;
 	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX, ap68080_pkg::N_AM, ap68080_pkg::N_MUL, ap68080_pkg::N_ACC, ap68080_pkg::X080;
 	import ap68080_pkg::U_BF, ap68080_pkg::U_CM, ap68080_pkg::RT_NONE, ap68080_pkg::RT_HEAD, ap68080_pkg::RT_TAIL, ap68080_pkg::RT_CAS2;
+	import ap68080_pkg::RT_FMV, ap68080_pkg::RT_FLONG, ap68080_pkg::RT_FBUSY;
 (
 	input  wire logic       clk, rst, flush,
 	input  wire logic       r_v,
@@ -404,7 +405,7 @@ module ap68080_issue
 		mn.words = (mn.op == OP_FPU && uw.br == BR_NONE) || mn.op == OP_AM || mn.op == OP_PERM || (mn.op == OP_MUL && mn.cnd[2]);
 		// the unit
 		mn.un = U_NONE; mn.n = 3'd0;
-		mn.miss = uw.dyn != 3'd0 && uw.dyn != 3'd4;          // transfers that depend on a register or on the FPU's state (T018)
+		mn.miss = 1'b0;
 		case (mn.op)
 			OP_ASL, OP_ASR, OP_LSL, OP_LSR, OP_ROL, OP_ROR, OP_ABCD, OP_SBCD, OP_NBCD, OP_PACK, OP_UNPK, OP_PERM:
 				begin mn.un = U_SH; mn.n = N_SH; end
@@ -659,7 +660,8 @@ module ap68080_issue
 			u.frd[0] = u.frd[1] || (nu.br == BR_COND && nu.cond != 4'd1) || m.op inside {OP_SCC, OP_TRAPCC, OP_CHK, OP_CHK2A, OP_CHK2B, OP_CAS2C, OP_DIV};
 		end
 		u.rt = m.mv || m.ptr ? RT_NONE : m.op == OP_MOV && m.cnd == 4'd14 ? RT_HEAD : m.op == OP_MOV && m.cnd == 4'd13 ? RT_TAIL :
-		       m.op == OP_CAS2W && !m.cnd[0] ? RT_CAS2 : RT_NONE;
+		       m.op == OP_CAS2W && !m.cnd[0] ? RT_CAS2 : m.uw.dyn == 3'd1 ? RT_FMV :
+		       m.uw.dyn != 3'd2 && m.uw.dyn != 3'd3 || m.uw.dynk == 5'd0 ? RT_NONE : m.uw.dynk < 5'd13 ? RT_FLONG : RT_FBUSY;
 		if (m.exc != 8'd0 || odd || (m.miss && !m.ptr)) begin
 			u.u.exc = m.exc != 8'd0 ? m.exc : odd ? 8'd3 : ap68080_pkg::EXC_MISS;
 			u.un = U_NONE; u.n = 3'd0; u.late = 1'b0; u.wst = 1'b0; u.wa = '0; u.wb = '0; u.wd = '0;

@@ -791,7 +791,7 @@ ap68040_fpif #(.FPU_REVISION(FPU_REVISION), .FPU_PIPE(FPU_PIPE)) fpif (
 	.xvec(fp_xvec), .xfmt(fp_xfmt), .xnext(fp_xnext), .xaddr(fp_xaddr),
 	.xcommit(fp_xcommit), .st_kill(fp_stkill),
 	.mv_slots(fp_mvslots), .cr_slots(fp_crslots),
-	.sv_words(fp_svwords), .rs_words(fp_rswords)
+	.sv_words(fp_svwords), .rs_words(fp_rswords), .fr_kind()
 );
 
 // AMMX: one cycle an uop, its registers written at WB

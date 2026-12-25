@@ -8,6 +8,7 @@
 `ifndef FINT_HW
 `define FINT_HW 1
 `endif
+`define FPU_U tb_ap68080.dut.backend.g_units.units.g_fpu.fpif.fpu
 module lock_tap;
 	import "DPI-C" function void lock_init(input string image, input string corrupt, input int corrupt_at, input int sr_mask,
 		input bit x080, input bit fint_hw);
@@ -17,7 +18,8 @@ module lock_tap;
 	import "DPI-C" function bit lock_commit(input int pc, input int opw, input int sr, input bit last_v, input bit last,
 		input bit reg_we, input int rnum, input longint val, input bit upd_we, input int upd_reg, input int upd_val,
 		input bit store, input int st_addr, input int st_size, input longint st_data,
-		input bit fp_we, input int fp_reg, input int fp_se, input longint fp_m, input bit exc, input int vec);
+		input bit exc, input int vec);
+	import "DPI-C" function bit lock_fp(input int r, input int se, input longint m);
 
 	// The bits of `sr` the core reports
 	localparam logic [15:0] SR_MASK = 16'hFFFF;
@@ -47,19 +49,25 @@ module lock_tap;
 			end
 			for (int i = 0; i < 2; i++)
 				if (tb_ap68080.dut.cmt[i].valid && ok) begin
-					// fp_*: 0 until the port has them (doc/INTERFACES.md section 3)
 					ok = lock_commit(tb_ap68080.dut.cmt[i].pc, 32'(tb_ap68080.dut.cmt[i].opw), 32'(tb_ap68080.dut.cmt[i].sr),
 						1'b1, tb_ap68080.dut.cmt[i].last,
 						tb_ap68080.dut.cmt[i].reg_we, 32'(tb_ap68080.dut.cmt[i].rnum), tb_ap68080.dut.cmt[i].val,
 						tb_ap68080.dut.cmt[i].upd_we, 32'(tb_ap68080.dut.cmt[i].upd_reg), tb_ap68080.dut.cmt[i].upd_val,
 						tb_ap68080.dut.cmt[i].store, tb_ap68080.dut.cmt[i].st_addr, 32'(tb_ap68080.dut.cmt[i].st_size),
 						tb_ap68080.dut.cmt[i].st_data,
-						1'b0, 0, 0, 64'd0,
 						tb_ap68080.dut.cmt[i].exc, 32'(tb_ap68080.dut.cmt[i].vec));
 					if (!ok) $finish;
 				end
 		end
 	end
+	// FP registers: not in the commit port, for the FPU writes them later than their instruction commits.  In order
+	generate if (`PIPES == 1) begin : g_fp
+		always_ff @(posedge tb_ap68080.clk)
+			if (tb_ap68080.rst_n && `FPU_U.pend_we && ok) begin
+				ok = lock_fp(32'(`FPU_U.pend_wa), 32'(`FPU_U.pend_wd[68:53]), {`FPU_U.pend_wd[52:0], 11'd0});
+				if (!ok) $finish;
+			end
+	end endgenerate
 	// Interrupt latency: from the clock the pins show a level above the mask (of the last commit) to the first commit of the
 	// exception, and to the end of its routine; and how many instructions ended in between.
 	int  t0, ti, n, sum, mx, mxi, sume, mxe;
