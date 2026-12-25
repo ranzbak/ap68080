@@ -3,7 +3,7 @@
 // (CPUTEST_SIM=$PWD/build/ref/ref_cputest), with the plusargs, the records and the checks of tb/tb_cputest.sv.
 // The monitor program is not needed: the round's registers go straight into the model.
 // +expect=<job>: writes the job again with what the core has to give (doc/VERIFICATION.md 2a). The corpus knows results of 64
-// mantissa bits; a round whose FP operands or results need more than 53 gets its FP registers, FPSR and memory from the model.
+// mantissa bits; a round whose FP operands or results need more than 53 gets its FP registers, FPSR and what it stores from the model.
 #include "ap68080_ref.h"
 #include <algorithm>
 #include <cstdio>
@@ -138,6 +138,7 @@ int main(int argc, char **argv) {
 			if (kind == 1) wrn(a, 4, v << 16 | v >> 16);
 			else if (kind == 2) wrn(a, 2, v >> 16 == 0x2048 ? 0x4AFC : 0x2048);
 		}
+		size_t r_at = pos;
 		for (u32 &x : ex.r) x = get(4);
 		ex.sr = get(4);
 		u32 srmask = get(4);
@@ -223,6 +224,7 @@ int main(int argc, char **argv) {
 			}
 			if (wide) {
 				put(fp_at + 100, ex.fpsr = cpu->fpsr);
+				if (int d = rdn(in.pc, 2) & 0x3F; cls == 3 && d < 8) put(r_at + 4 * d, ex.r[d] = cpu->r[d]);     // FMOVE FPn,Dd
 				for (Chk &c : em) { c.v = rdn(c.a, c.n) << (32 - 8 * c.n) >> (32 - 8 * c.n); put(c.at, c.v); }
 			}
 			differ -= mism;

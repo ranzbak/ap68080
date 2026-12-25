@@ -74,7 +74,7 @@ static int prec(int op, u32 fpcr) {       // 0 extended 1 single 2 double
 	int p = fpcr >> 6 & 3; return p == 3 ? 2 : p;
 }
 static int force_d(Kind k) { static const int f[] = {0x44, 0x66, 0x6C, 0x67, 0x64, 0x45, 0, 0, 0x5C, 0x5E}; return f[k]; }
-static u32 frame_cmd1(u32 c) { return (c & 0x7F) == 4 ? c | 1 : c; }
+static u32 frame_cmd1(u32 c) { return c >> 13 != 3 && (c & 0x7F) == 4 ? c | 1 : c; }     // (the old unit: also FMOVE.P with k = 4)
 static u32 frame_cmd3(u32 c) { return (c & 0x3C3) | (c & 0x38) >> 1 | (c & 4) << 3; }
 
 struct Frame { u32 cmd1 = 0, cmd3 = 0, stag = 0, dtag = 0, flags = 0, grs = 0, w15 = 0, busy = 0; W3 fpt, et, wbt; };
@@ -310,7 +310,13 @@ static bool predict(Cmd& c, V regs[8], u32 fpcr, u32 fpsr) {         // false: n
 		if (xmem && !unsup(raw) && k != NOP_) c.x.f.et = img(raw);
 		// a denormal single or double in memory: its value, in extended format. The old unit puts words 0 and 1 of the
 		// memory image there, without bits 15..0 of the first: the operand is lost
-		if (c.x.kind == 2 && c.type == 0 && c.cls == 2 && (c.fmt == 1 || c.fmt == 5) && unsup(src)) c.x.f.et = img(src);
+		if (c.type == 0 && c.cls == 2 && (c.fmt == 1 || c.fmt == 5) && unsup(src)) {
+			V et = src;
+			if (c.x.kind == 2) et.e--;                       // $3F80, $3C00 (WinUAE)
+			c.x.f.et = img(et);
+		}
+		// the old unit normalises the operand of an unimplemented instruction, where an extended one can leave the format
+		if (c.x.kind == 1 && xmem && unsup(raw)) c.x.f.et = img(raw);
 	}
 	return true;
 }

@@ -81,7 +81,8 @@ FpReg Ref::fp_round(FpOp &x, int bits, int emin, int emax, u32 &exc) {
 		exc |= OVFL;
 		int rm = fpcr >> 4 & 3;
 		if (rm == 0 || (rm == 2 && x.s) || (rm == 3 && !x.s)) return make(x.s, 0x7FFF, 0);
-		return make(x.s, emax, u64((~(u128)0 << (128 - bits)) >> 64));
+		if (emax == 0x7FFE) bits = cfg.fp_bits;                // FSGLMUL, FSGLDIV: all ones (WinUAE roundSigAndPackFloatx80)
+		return make(x.s, emax, ~u64(0) << (64 - bits));
 	}
 	return make(x.s, m ? e : 0, u64(m >> 64));      // (all bits lost: a true zero)
 }
@@ -129,8 +130,8 @@ FpReg Ref::fp_convert(int fmt, const u32 *w, int &tag) {
 		if (e == max) v = make(s, 0x7FFF, f);
 		else if (e) v = make(s, e - (max >> 1) + 16383, f | TOP);
 		else {
-			v = make(s, 0, f);
-			tag = f ? SDENORM : ZERO;        // UM figure 9-9: exponent 0 in the frame
+			v = make(s, f ? 16384 - (max >> 1) : 0, f);
+			tag = f ? SDENORM : ZERO;
 			return v;
 		}
 	} else v = {u16(w[0] >> 16), u64(w[1]) << 32 | w[2]};
@@ -155,7 +156,12 @@ void Ref::fp_frame(int type, u16 cmd, const FpReg &src, int stag, const FpReg &d
 	ff.w[22] = u32(src.se) << 16;
 	ff.w[23] = src.m >> 32;
 	ff.w[24] = u32(src.m);
-	if ((ff.packed = stag == PACKED)) { ff.w[21] = u32(src.se) << 16 | plow; ff.w[22] = 0; }     // the first word is in FPTEMP (t_fpu 658)
+	if (stag == SDENORM && type == 0x60) ff.w[22] -= 1 << 16;                  // $3F80, $3C00 (WinUAE fp_unimp_datatype)
+	if ((ff.packed = stag == PACKED)) {                                       // the first word is in FPTEMP (t_fpu 658), no DTAG (WinUAE)
+		ff.w[21] = u32(src.se) << 16 | plow;
+		ff.w[20] = ff.w[23];
+		ff.w[17] = ff.w[19] = ff.w[22] = 0;
+	}
 }
 namespace { constexpr u32 E1 = 1 << 26, E3 = 1 << 25, TB = 1 << 20; }
 
@@ -364,7 +370,7 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 		ff.w[6] = u32(x.s << 15 | (we & 0x7FFF)) << 16;
 		ff.w[7] = m >> 32;
 		ff.w[8] = u32(m);
-		ff.w[17] |= u32(we >> 15 & 1) << 20;
+		ff.w[17] |= u32(fp_pend == 51) << 20;                 // WBTE15 (WinUAE)
 	}
 	if (!e3) ff.w[15] |= (exc & SNAN ? 7 : 1) << 23;
 	if (exc & SNAN) ff.w[17] |= 1 << 20;

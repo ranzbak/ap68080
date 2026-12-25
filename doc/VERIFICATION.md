@@ -55,9 +55,10 @@ C10, C15, C21, listed by name in T031's result.
 The corpus and some directed programs expect results with 64 mantissa bits. They stay in use, by this rule, applied
 per test case by a script, never by hand:
 
-- Frames, integer results, FPIAR, branches, vectors: compared as on the 68040, always.
-- FP registers and FPSR: compared with the corpus when every FP input and the expected result of the case fit in 53
-  mantissa bits. Otherwise the reference model decides. A case in which both apply and disagree is printed: it is a
+- Frames, other integer results, FPIAR, branches, vectors: compared as on the 68040, always.
+- FP registers, FPSR and what an FMOVE from a register stores (also into Dn): compared with the corpus when every FP
+  input and the expected result of the case fit in 53 mantissa bits. Otherwise the reference model decides
+  (`tb/run_cputest.py` through `ref_cputest +expect=`): an FP register cannot even hold the operand of such a case. A case in which both apply and disagree is printed: it is a
   double-rounding case or a defect, and Result explains each kind.
 - The number of cases decided each way is printed. A run in which the corpus decides none is a failed run.
 
@@ -94,7 +95,7 @@ The pipeline is new, so directed tests are not enough.
 | `ref/run_ref.sh all` | The directed programs on the model alone, 64 mantissa bits. The seven that use 68080 extensions run with them too (`name+x080`); without them six are named "tests nothing" and not counted. `TRACE=1 ref/run_ref.sh <program>` prints every instruction. | 3 s |
 | `make -C ref test` | `ref/test_x080.cpp`: the 68080 instructions one by one, the manual's examples first; all registers and the memory compared, so a side effect fails too | 1 s |
 | `python3 ref/check_decode.py` | Which of the 65,536 operation words are legal, against `tools/isa.py` | 1 s |
-| `CPUTEST_SIM=$PWD/build/ref/ref_cputest tb/run_cputest.py <data040> --full --sample 300:24 --work build/ref/cputest` | The cputest corpus on the model instead of the simulator | 40 min on 2 cores |
+| `CPUTEST_SIM=$PWD/build/ref/ref_cputest tb/run_cputest.py <data040> --fp64 --full --sample 300:24 --work build/ref/cputest` | The cputest corpus on the model instead of the simulator | 40 min on 2 cores |
 | `tb/run_unit.sh fpu53 +seeds=40 +notiming +dump=$PWD/build/ref/fpu53.txt; build/ref/ref_fpu53 build/ref/fpu53.txt` | The model with 53 mantissa bits against the references of T026: result, FPSR, vector, stored data, state frame of every instruction | 1 min |
 
 `ref/ap68080_ref.h` is the interface: `Bus` is the memory, `step()` executes one instruction with the exception it causes
@@ -126,12 +127,11 @@ MC68040UM 7.4.4 and the AP68040.
 Interrupt and trace at one boundary: interrupt first (`t_exceptions` 142, 143), against MC68040UM 8.2.6. An odd vector's
 address error frame has the vector offset without VBR (corpus, generated with VBR = 0).
 
-**Known differences between model and RTL in FPU state frames** (the model follows MC68040UM 9.8, `ref_fpu53` counts them
-apart): exponent of ETEMP for a denormal single or double (0 in figure 9-9, its value in ARCHITECTURE.md section 9);
-an unnormal or denormal source of an *unimplemented* instruction, which the unit normalises in ETEMP; FMOVE.P with static
-k-factor 4, where the unit changes CMDREG1B to 5 (its FSQRT rule, applied to every opclass: a defect); overflow of FSGLMUL
-and FSGLDIV toward zero (24 one bits in the model, all in the unit; the manuals do not say). DTAG of a packed operand
-is not compared (the unit gives 0, table 9-16 the destination's tag).
+**FPU state frames** (T018): where MC68040UM 9.8 is silent or a field is called undefined, model and RTL both follow WinUAE
+(`fpp.cpp`): GRS 1 or 7 and WBTE15 of an E1 frame, WBTE15 of a BUSY frame = UNFL, E1 = 1 for a packed operand and no DTAG, a denormal
+single or double under exponent $3F80 or $3C00 in a data type frame, not normalised in an UNIMP frame. Two things are ours: the low bits
+of WBTEMP (ARCHITECTURE.md section 9), and an IDLE frame, not UNIMP, when an unimplemented instruction names an impossible operand
+(FINT.X A1).
 
 ### 3b. Lock step
 

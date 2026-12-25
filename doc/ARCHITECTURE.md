@@ -337,8 +337,27 @@ it is not needed (`BUDGET.md` section 4).
 Effect (model, full clock against half clock): one pipe 2.03 against 1.29 on Whetstone, +15 % on Ink C, +7 % on
 Ink AMMX (`study/README.md` E12).
 
-An FPU instruction issues alone in slot 0. Its exceptions are taken in WB as today (pre- and post-instruction
+An FPU instruction issues alone in slot 0. Its exceptions are taken in WB (pre- and post-instruction
 frames as in `ap68040_fpif.sv`).
+
+**What overlapping the FPU needs** (after T028 and T018; today every FPU uop stays in EX until `ap68040_fpif` is done with it):
+
+- An arithmetic operation may already finish after its instruction has committed (`bg`, `f_pdone`), and the FPU keeps its own registers in
+  order (`fr_valid`). What is missing is letting *integer* instructions pass: the uops of an FMOVE, FADD and so on hold EX for CHK,
+  GET, DISP and END.
+- State that passes from uop to uop of one instruction without a register number: `opw_q`, `ext_q` (CHK to all others), `eaa`, `eav` and `latch`
+  (the operand and its address, to DISP), `done_q`, `fx_q`, `go` (DISP to END), `get_q` (GET, MVR, CRR to the transfers), `list`, `slot`, `mv_slots`
+  (LIST to RT_FMV and MVR), `fr_kind` (SV0, RS0 to RT_FLONG, RT_FBUSY), `sx_v` to `sx_kill` (a store's exception, DISP to END). One set exists, so
+  one FPU instruction at a time may be between CHK and END; a second one waits at CHK.
+- State that passes from instruction to instruction: FPSR (condition codes to FBcc, FScc, FDBcc, FTRAPcc; the exception bytes to the next
+  operation), FPCR (rounding, enables), FPIAR, `pend` and `pend_vec` (the exception the next FPU instruction takes), the frame registers `fstate_*`
+  (a trap to FSAVE, FRESTORE to the resumed operation), `fpu_used` (NULL or IDLE). All are read at CHK, or later in the same instruction, and `bg`
+  makes the reader wait: enough as long as FPU instructions stay in order among themselves.
+- Precision: `go` says that the uop will commit, so an FPU uop must still not start before the older uops cannot trap any more. A
+  conditional on `f_cc`, an FMOVE to Dn or memory, FSAVE and FMOVEM stay blocking, as do all of them while an exception is
+  enabled in FPCR (`en0` = 0). RR needs one bit "an FPU operation is under way" for these, no compare per register.
+- An interrupt between two instructions needs nothing: the operation that is under way ends by itself, and FSAVE waits for `bg`. The commit port needs
+  nothing either: FP registers are compared as a stream of writes.
 
 ## 10. AMMX unit
 
