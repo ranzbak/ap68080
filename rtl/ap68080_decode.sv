@@ -516,8 +516,8 @@ module ap68080_decode
 			r.ea0.m = a.fea[0] ? EM_AIP : EM_APD; r.ea0.r = op[2:0];
 			r.ea1.m = a.fea[0] ? EM_AIP : EM_APD; r.ea1.r = op[11:9];
 		end
-		// (FMOVE(M) of control registers and FMOVEM to memory are on the list as well)
-		r.t0    = a.t0 || (op[15:6] == 10'b1111_0010_00 && w1[15] && w1[13]);
+		// (FMOVE(M) of control registers and FMOVEM are on the list as well, to memory only: not to Dn or An)
+		r.t0    = a.t0 || (op[15:6] == 10'b1111_0010_00 && op[5:4] != 2'd0 && w1[15] && w1[13]);
 		r.mi    = r.ea0.mi != 2'd0 || r.ea1.mi != 2'd0;
 		r.br_v  = s.br_v; r.kind = s.kind; r.known = s.pr.known; r.way = s.pr.way;
 		r.pred  = s.br_v && (s.pr.taken || s.uncond || s.ret);

@@ -464,7 +464,8 @@ def generate(header_path: str, dat_path: str, out_path: str,
                     # side effect replace it with their instruction address.
                     # Seeding it with startpc made FBcc/FScc/FMOVEM preservation
                     # checks look like RTL failures and hid missing updates.
-                    test["fpiar"] = 0xFFFFFFFF
+                    # cur keeps it, as cur_regs does: the next test's results of a byte or word are changes of it.
+                    cur["fpiar"] = test["fpiar"] = 0xFFFFFFFF
                     test["sr"] = ((ccr & 0xFF) if maxccr >= 32
                                   else (0x1F if ccr & 1 else 0))
                     test["sr"] |= sr_bits | (hdr.interrupt_mask << 8)

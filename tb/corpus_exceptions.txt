@@ -3,7 +3,10 @@
 # The numbers are the reference model's, for --sample 300:24 (FINT_HW makes no difference to them):
 #   CPUTEST_SIM=$PWD/build/ref/ref_cputest tb/run_cputest.py <data040> --full --sample 300:24 [--plusarg +x080] ...
 # Any other number fails the run, so that a listed reason cannot hide another defect (as it hid instruction cache hits
-# with CACR.IE off, T017).  ?: not known, always a failure: the corpus folder at hand has no FPU group; T018 fills them in.
+# with CACR.IE off, T017).  ?: not known, always a failure.  T018 could not fill them in: no
+# corpus on this machine has these four slices.  The generator was stopped in BasicFPU before the arithmetic; FDMOVE,
+# FMOVE and FSMOVE are there.  With such a corpus: the command above without --fp64, X080=0; the count must be the same
+# with the core as CPUTEST_SIM.
 #
 # (a) Defects of the corpus generator: a real 68040 fails these too.  Described in the AP68040's
 #     doc/CPUTEST_UPSTREAM_REPORT.md.  A run with --sample 300:24 meets 23 of the 25.

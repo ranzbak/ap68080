@@ -32,9 +32,9 @@ start:
         move.w  #$2700,sr
         moveq   #0,d7
         fmove.l #$4000,fpcr
-        sourcecase fadd,x,fp1,$a0000000,1
-        sourcecase fsqrt,x,fp1,$a0000000,1
-        sourcecase fcmp,x,fp1,$a0000000,1
+        sourcecase fadd,x,fp1,$a0000000,$800     ; 64 bits: 1
+        sourcecase fsqrt,x,fp1,$a0000000,$800     ; 64 bits: 1
+        sourcecase fcmp,x,fp1,$a0000000,$800     ; 64 bits: 1
         sourcecase fadd,x,snan,$a0000000,1
         sourcecase fsqrt,x,snan,$a0000000,1
         sourcecase fadd,s,snan_s,$20000000,0
@@ -48,7 +48,7 @@ start:
         fsave   (FRAME).l
         check   (FRAME+28).l,$7fff0000
         check   (FRAME+32).l,$a0000000
-        check   (FRAME+36).l,1
+        check   (FRAME+36).l,$800        ; 64 bits: 1 (53: a NaN keeps one bit)
 
         move.l  #datatype_handler,($dc).w
         move.l  #snan_handler,($d8).w
@@ -86,7 +86,7 @@ datatype_handler:
         check   (FRAME+88).l,$7fff0000
         cmp.l   (FRAME+92).l,d3
         bne     fail
-        check   (FRAME+96).l,1
+        check   (FRAME+96).l,$800        ; 64 bits: 1
         fmove.l fpsr,d0
         and.l   #$ff00,d0
         check   d0,0             ; datatype precedes arithmetic status

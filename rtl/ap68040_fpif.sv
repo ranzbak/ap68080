@@ -91,7 +91,8 @@ module ap68040_fpif
 	output logic  [7:0] mv_slots,       // FMOVEM slots that hold a register
 	output logic  [2:0] cr_slots,       // FMOVEM control slots FPCR FPSR FPIAR
 	output logic  [4:0] sv_words,       // FSAVE frame long words
-	output logic  [4:0] rs_words        // FRESTORE frame long words
+	output logic  [4:0] rs_words,       // FRESTORE frame long words
+	output logic  [1:0] fr_kind         // that frame: 0 NULL, 1 IDLE, 2 UNIMP, 3 BUSY
 );
 
 localparam logic [3:0] FC_CHK = 4'd0, FC_DISP = 4'd1, FC_GET = 4'd2, FC_END = 4'd3,
@@ -288,8 +289,6 @@ logic  [2:0] slot;
 logic        mvr_wait;         // MVR: the raw read port's set-up cycle
 logic        crr_wait;         // CRR: the control register read's cycle
 logic [95:0] get_q;            // the long words GET returns
-logic  [1:0] sv_kind;          // FSAVE frame: 0 NULL, 1 IDLE, 2 UNIMP, 3 BUSY
-logic  [1:0] rs_kind;          // FRESTORE frame, same codes
 
 // the words decoded: CHK's own, else the latched ones
 wire [15:0] opw = (sub == FC_CHK) ? bw : opw_q;
@@ -453,8 +452,8 @@ end
 function automatic logic [6:0] kbytes(input logic [1:0] k);
 	kbytes = (k == 2'd3) ? 7'd100 : (k == 2'd2) ? {UNIMP_WORDS, 2'b00} : 7'd4;
 endfunction
-assign sv_words = (sv_kind == 2'd3) ? 5'd25 : (sv_kind == 2'd2) ? UNIMP_WORDS : 5'd1;
-assign rs_words = (rs_kind == 2'd3) ? 5'd25 : (rs_kind == 2'd2) ? UNIMP_WORDS : 5'd1;
+assign sv_words = (fr_kind == 2'd3) ? 5'd25 : (fr_kind == 2'd2) ? UNIMP_WORDS : 5'd1;
+assign rs_words = sv_words;
 function automatic logic [1:0] rs_kind_of(input logic [31:0] h);
 	rs_kind_of = (h == BUSY_HDR) ? 2'd3 : (h == UNIMP_HDR) ? 2'd2 :
 	             (h[31:24] == 8'd0) ? 2'd0 : 2'd1;
@@ -552,7 +551,7 @@ always_comb begin
 					// dispatched (below): DISP's outcome
 					if (f_unimp) begin
 						xvec = VEC_FLINE; xfmt = 4'd2; xnext = 1'b1;
-						xaddr = eav ? eaa : pc; xcommit = 1'b1;
+						xaddr = eav ? eaa : 32'd0; xcommit = 1'b1;
 					end
 					else if (f_unsupp) begin
 						xvec = VEC_UNSUP; xfmt = 4'd3; xnext = 1'b1;
@@ -567,7 +566,7 @@ always_comb begin
 				end
 				else if (chk_x) begin
 					xvec = chk_ill ? VEC_ILL : VEC_FLINE;
-					if (chk_un) begin xfmt = 4'd2; xnext = 1'b1; end
+					if (chk_un) begin xfmt = 4'd2; xnext = 1'b1; xaddr = 32'd0; end
 				end
 				else if (fuse) hold = 1'b1;    // dispatching this cycle
 			end
@@ -593,7 +592,7 @@ always_comb begin
 				end
 				else if (go && f_unimp) begin
 					xvec = VEC_FLINE; xfmt = 4'd2; xnext = 1'b1;
-					xaddr = eav ? eaa : pc; xcommit = 1'b1;
+					xaddr = eav ? eaa : 32'd0; xcommit = 1'b1;
 				end
 				else if (go && f_unsupp) begin
 					xvec = VEC_UNSUP; xfmt = 4'd3; xnext = 1'b1;
@@ -647,9 +646,9 @@ always_comb begin
 				end
 				res_g = ea_pd ? -{25'd0, kbytes(sv_now)} : {25'd0, kbytes(sv_now)};
 			end
-			FC_SVW: res_g = (sv_kind == 2'd3) ? busy_word(imm[6:2]) :
-			              (sv_kind == 2'd2) ? unimp_word(imm[6:2]) :
-			              (sv_kind == 2'd1) ? IDLE_HDR : 32'd0;
+			FC_SVW: res_g = (fr_kind == 2'd3) ? busy_word(imm[6:2]) :
+			              (fr_kind == 2'd2) ? unimp_word(imm[6:2]) :
+			              (fr_kind == 2'd1) ? IDLE_HDR : 32'd0;
 			FC_RS0: begin
 				if (bg) hold = 1'b1;
 				res_g = {25'd0, kbytes(rs_kind_of(av))};
@@ -686,9 +685,9 @@ always_comb begin
 		FC_DBCC: res = {bv[31:16], bv[15:0] - 16'd1};
 		FC_COND: res = {bv[31:8], {8{fp_cond(is_bcc ? opw[5:0] : ext[5:0], f_cc)}}};   // FScc
 		FC_SV0:  res = ea_pd ? -{25'd0, kbytes(sv_now)} : {25'd0, kbytes(sv_now)};
-		FC_SVW:  res = (sv_kind == 2'd3) ? busy_word(imm[6:2]) :
-		               (sv_kind == 2'd2) ? unimp_word(imm[6:2]) :
-		               (sv_kind == 2'd1) ? IDLE_HDR : 32'd0;
+		FC_SVW:  res = (fr_kind == 2'd3) ? busy_word(imm[6:2]) :
+		               (fr_kind == 2'd2) ? unimp_word(imm[6:2]) :
+		               (fr_kind == 2'd1) ? IDLE_HDR : 32'd0;
 		FC_RS0:  res = {25'd0, kbytes(rs_kind_of(av))};
 		default: ;
 	endcase
@@ -780,7 +779,7 @@ always_ff @(posedge clk) begin
 		sx_v <= 1'b0; sx_vec <= '0; sx_fmt <= '0; sx_addr <= '0; sx_kill <= 1'b0;
 		list <= '0; mv_slots <= '0; mv_lsb <= 1'b0; mv_rev <= 1'b0; mv_st <= 1'b0; mv_m1 <= 1'b0; mv_l <= 1'b0;
 		slot <= '0; mvr_wait <= 1'b0; crr_wait <= 1'b0; get_q <= '0;
-		sv_kind <= '0; rs_kind <= '0;
+		fr_kind <= '0;
 		f_req <= 1'b0; f_crwe <= 1'b0; f_iawe <= 1'b0; f_bsun <= 1'b0; f_fmwe <= 1'b0; f_rst <= 1'b0;
 		f_fsave_ack <= 1'b0; f_rest_idle <= 1'b0; f_rest_unimp <= 1'b0; f_pendcap <= 1'b0;
 		f_class <= '0; f_fmt <= '0; f_srcr <= '0; f_dstr <= '0; f_fmsel <= '0; f_opm <= '0;
@@ -968,8 +967,8 @@ always_ff @(posedge clk) begin
 			end
 			FC_END: if (adv) begin
 				sx_v <= 1'b0; sx_kill <= 1'b0;
-				if (is_fsave) f_fsave_ack <= (sv_kind >= 2'd2);
-				if (is_frest) case (rs_kind)
+				if (is_fsave) f_fsave_ack <= (fr_kind >= 2'd2);
+				if (is_frest) case (fr_kind)
 					2'd0: begin f_rst <= 1'b1; pend <= 1'b0; end
 					2'd1: begin f_rest_idle <= 1'b1; pend <= 1'b0; end
 					2'd2: begin
@@ -991,13 +990,13 @@ always_ff @(posedge clk) begin
 				endcase
 			end
 			FC_SV0: if (adv) begin
-				sv_kind <= sv_now;
+				fr_kind <= sv_now;
 				// a frame extraction consumes the pending exception; the
 				// frameless fallback was taken as this uop's exception
 				pend <= 1'b0;
 			end
 			FC_RS0: if (adv) begin
-				rs_kind <= rs_kind_of(av);
+				fr_kind <= rs_kind_of(av);
 				r_busy  <= (av == BUSY_HDR);
 			end
 			FC_RSW: if (adv) begin
@@ -1005,7 +1004,7 @@ always_ff @(posedge clk) begin
 				logic [4:0] f;             // the field it holds (ap040_fpu's frestore_wf)
 				k = immb[6:2];
 				f = 5'h1F;
-				if (rs_kind == 2'd3) case (k)
+				if (fr_kind == 2'd3) case (k)
 					5'd2:  r_cusavepc <= av[31:24];
 					5'd6:  f = 5'd0;
 					5'd7:  f = 5'd1;
@@ -1024,7 +1023,7 @@ always_ff @(posedge clk) begin
 					5'd24: f = 5'd14;
 					default: ;
 				endcase
-				else if (rs_kind == 2'd2) case (REV40 ? k + 5'd2 : k)
+				else if (fr_kind == 2'd2) case (REV40 ? k + 5'd2 : k)
 					5'd1:  f = 5'd4;
 					5'd3:  f = 5'd5;
 					5'd4:  f = 5'd6;

@@ -9,6 +9,7 @@
 #include "../ref/ref_bench.h"
 #include <algorithm>
 #include <cstdarg>
+#include <deque>
 #include <map>
 #ifndef LOCK_SELF
 #include "svdpi.h"
@@ -72,6 +73,7 @@ public:
 	std::string corrupt;            // +corrupt=
 	u64  corrupt_at = 100, commits = 0, insns = 0;
 	bool failed = false, corrupted = false;
+	size_t fp_tail = 1;             // FP writes that may still be under way when the program ends
 	std::vector<std::pair<u32, bool>> berrs;   // where the core got bus errors since the last access error
 
 	bool load(const char *hex) {
@@ -114,7 +116,6 @@ public:
 			self = false;
 			exc = false;
 			irq = 0;
-			fps.clear();
 			cur = c;
 			first_commit = commits;
 			// one-uop instructions that may jump to themselves: every commit is an instruction.
@@ -127,12 +128,19 @@ public:
 		if (c.upd_we) put(c.upd_reg, c.upd_val);
 		if (c.reg_we) put(c.rnum, c.val);
 		if (c.store) for (int i = 0; i < c.st_size; i++) stores[c.st_addr + i] = c.st_data >> 8 * (c.st_size - 1 - i);
-		if (c.fp_we) fps.push_back({c.fp_reg, c.fp});
+		if (c.fp_we && !fp_write(c.fp_reg, c.fp)) return false;
 		if (c.exc) { exc = true; cur.vec = c.vec; if (c.vec > 24 && c.vec < 32) irq = c.vec - 24; }
 		return c.last == 1 ? check() : true;
 	}
+	bool fp_write(int reg, FpReg v) {
+		if (failed || boot) return !failed;
+		if (spoil_now("fp")) { v.m ^= 1 << 11; spoiled(); }
+		fp_core.push_back({{reg, v}, 0});
+		return fp_match(FP_LATE);
+	}
 	bool end() {
 		if (open && cur.last == -1) check();
+		if (!failed) fp_match(fp_tail);
 		if (!failed && !corrupt.empty() && !corrupted) { printf("LOCK FAIL: nothing to corrupt from commit %llu on\n", (unsigned long long)corrupt_at); failed = true; }
 		if (!failed && !insns) { puts("LOCK FAIL: no commit seen"); failed = true; }
 		if (!failed) printf("LOCK PASS %llu instructions, %llu commits\n", (unsigned long long)insns, (unsigned long long)commits);
@@ -150,7 +158,6 @@ private:
 	int  irq = 0;                   // the level of an interrupt; the exception may end as another one (its vector is odd)
 	u64  first_commit = 0;
 	std::map<u32, u8> stores;
-	std::vector<Step::FpWrite> fps;
 
 	u32 model(int i) const { return i < 15 ? cpu.r[i] : i == 15 ? cpu.usp() : i == 16 ? cpu.isp() : cpu.msp(); }
 	// 18 to 31: the microcode's temporaries; 32 to 39 D0-D7, all 64 bits; 40 to 63 E0-E23; 64 to 71 B0-B7 (doc/INTERFACES.md 3)
@@ -174,9 +181,27 @@ private:
 		else if (spoil_now("pc")) c.pc ^= 2;
 		else if (spoil_now("stdata") && c.store) c.st_data ^= 1;
 		else if (spoil_now("staddr") && c.store) c.st_addr ^= 4;
-		else if (spoil_now("fp") && c.fp_we) c.fp.m ^= 1 << 11;
 		else return;
 		spoiled();
+	}
+	// FP register writes are compared in their order, not with their instruction: the core's FPU ends an operation after
+	// the instruction has committed.  FP_LATE: how many may be under way
+	struct FpW { Step::FpWrite w; u32 pc; };
+	std::deque<FpW> fp_core, fp_model;
+	static constexpr size_t FP_LATE = 16;
+	bool fp_match(size_t late) {
+		for (; !fp_core.empty() && !fp_model.empty(); fp_core.pop_front(), fp_model.pop_front()) {
+			const FpW c = fp_core.front(), m = fp_model.front();
+			if (c.w.reg == m.w.reg && c.w.val == m.w.val) continue;
+			bad("  FP register    fp%d %04x.%016llx, model fp%d %04x.%016llx (pc %08x)\n", c.w.reg, c.w.val.se, (unsigned long long)c.w.val.m,
+			    m.w.reg, m.w.val.se, (unsigned long long)m.w.val.m, m.pc);
+			return false;
+		}
+		// (a write of the core comes at most in the instruction that is still open)
+		if (fp_model.size() > late || fp_core.size() > FP_LATE)
+			bad("  FP register    %zu writes more in the %s, first fp%d (pc %08x)\n", std::max(fp_model.size(), fp_core.size()),
+			    fp_core.empty() ? "model" : "core", (fp_core.empty() ? fp_model : fp_core).front().w.reg, fp_core.empty() ? fp_model.front().pc : cur.pc);
+		return !failed;
 	}
 
 	void bad(const char *fmt, ...) {
@@ -233,20 +258,9 @@ private:
 			else if (it->second.second) { u32 p; if (LockMem::map(a, p)) mem.m[p] = v; }     // undefined: the core's value counts
 		}
 		for (auto &[a, v] : want) if (!stores.count(a) && !v.second) bad("  store %08x %18s %18x\n", a, "none", v.first);
-		if (fp_seen |= !fps.empty()) {
-			for (size_t i = 0; i < std::max(fps.size(), s.fps.size()); i++) {
-				if (i < fps.size() && i < s.fps.size() && fps[i].reg == s.fps[i].reg && fps[i].val == s.fps[i].val) continue;
-				auto show = [&](const std::vector<Step::FpWrite> &v) {
-					char b[40] = "none";
-					if (i < v.size()) snprintf(b, sizeof b, "fp%d %04x.%016llx", v[i].reg, v[i].val.se, (unsigned long long)v[i].val.m);
-					return std::string(b);
-				};
-				bad("  FP register    core %s, model %s\n", show(fps).c_str(), show(s.fps).c_str());
-			}
-		}
-		return !failed;
+		for (auto &w : s.fps) fp_model.push_back({w, cur.pc});
+		return fp_match(FP_LATE);
 	}
-	bool fp_seen = false;           // the source reports FP register writes
 };
 }  // namespace ap68080
 
@@ -273,7 +287,7 @@ struct Source : Bench {                 // tb_ap68080.sv with the model as the c
 int main(int argc, char **argv) {
 	std::string corrupt, image;
 	u64 at = 100;
-	Config c{.fp_bits = 64, .fint_hw = false, .x080 = true};        // what the imported programs expect
+	Config c{.fint_hw = false, .x080 = true};
 	for (int i = 1; i < argc; i++) {
 		if (!strncmp(argv[i], "+corrupt=", 9)) corrupt = argv[i] + 9;
 		else if (!strncmp(argv[i], "+corrupt_at=", 12)) at = strtoull(argv[i] + 12, nullptr, 0);
@@ -346,16 +360,16 @@ void lock_init(const char *image, const char *corrupt, int corrupt_at, int sr_ma
 void lock_reset() { lock->reset(); }
 void lock_bus(int a, int d, svBit rd, svBit err) { lock->bus(a, d, rd, err); }
 void lock_end() { lock->end(); }
+svBit lock_fp(int reg, int se, long long m) { return lock->fp_write(reg, {u16(se), u64(m)}); }
 svBit lock_commit(int pc, int opw, int sr, svBit last_v, svBit last,
                   svBit reg_we, int rnum, long long val, svBit upd_we, int upd_reg, int upd_val,
                   svBit store, int st_addr, int st_size, long long st_data,
-                  svBit fp_we, int fp_reg, int fp_se, long long fp_m, svBit exc, int vec) {
+                  svBit exc, int vec) {
 	Commit k;
 	k.pc = pc, k.opw = opw, k.sr = sr, k.last = last_v ? last : -1;
 	k.reg_we = reg_we, k.rnum = rnum, k.val = val;
 	k.upd_we = upd_we, k.upd_reg = upd_reg, k.upd_val = upd_val;
 	k.store = store, k.st_addr = st_addr, k.st_size = 1 << st_size, k.st_data = st_data;
-	k.fp_we = fp_we, k.fp_reg = fp_reg, k.fp = {u16(fp_se), u64(fp_m)};
 	k.exc = exc, k.vec = vec;
 	return lock->commit(k);
 }

@@ -42,6 +42,8 @@ module ap68080_units
 	output logic             dk, tk,                // with fin: no register write; the branch is taken
 	output logic  [2:0]      bf_nb,                 // for transfers that depend on a unit (rt_t)
 	output logic             cas2_eq,
+	output logic  [7:0]      fp_slots,
+	output logic  [1:0]      fp_frame,
 	// control registers
 	output logic             smode, master,
 	output logic [31:0]      cacr, vbr,
@@ -261,24 +263,22 @@ module ap68080_units
 	generate if (FPU_ON) begin : g_fpu
 		logic        hold, dkill, taken, xnext, xcommit, st_kill;
 		logic [31:0] res, xaddr;
-		logic  [7:0] xvec, mv_slots;
+		logic  [7:0] xvec;
 		logic  [3:0] xfmt;
-		logic  [2:0] cr_slots;
-		logic  [4:0] sv_words, rs_words;
 		ap68040_fpif fpif (.clk, .nreset(!rst), .ex_v(fp_v), .sub(u.cond), .fuse(u.sz == SZ_W), .ea_we(u.ea_we), .eal(u.sz == SZ_B),
 			.imm(u.imm), .immb(u.imm_b), .av(ua), .bv(ub), .aw(u.w[31:16]), .bw(u.w[15:0]),
 			.dw_a(x.alt[31:16]), .dw_b(x.alt[15:0]), .dw_ld(go), .latch(u_rd ? uld : latch), .ea(uea), .pc,
 			.safe(1'b1), .adv(!hold), .kill(1'b0), .hold, .res, .dkill, .taken, .xvec, .xfmt, .xnext, .xaddr, .xcommit, .st_kill,
-			.mv_slots, .cr_slots, .sv_words, .rs_words);
+			.mv_slots(fp_slots), .cr_slots(), .sv_words(), .rs_words(), .fr_kind(fp_frame));
 		always_ff @(posedge clk) begin
 			fp_v   <= !rst && (go ? x.un == U_FP : fp_v && hold);
 			fp_fin <= !rst && fp_v && !hold;
 			fp_res <= res; fp_dk <= dkill; fp_tk <= taken;
-			fp_x   <= '{v: fp_v && !hold && xvec != 8'd0, k: X_EXC, vec: xvec, fv: 1'b1, fmt: xfmt, next: xnext, keep: xcommit, addr: xaddr};
+			fp_x   <= '{v: fp_v && !hold && xvec != 8'd0, k: X_EXC, vec: xvec, fv: 1'b1, fmt: xfmt, next: xnext, keep: xcommit, addr: xaddr, nost: st_kill};
 		end
 	end
 	else begin : g_nofpu
-		assign {fp_v, fp_dk, fp_tk, fp_x, fp_res} = '0;
+		assign {fp_v, fp_dk, fp_tk, fp_x, fp_res, fp_slots, fp_frame} = '0;
 		always_ff @(posedge clk) fp_fin <= u1 && u.un == U_FP;
 	end endgenerate
 
@@ -371,7 +371,7 @@ module ap68080_units
 	assign dk       = fp_fin ? fp_dk : md_r ? md_ovf : u.un == U_CM ? cm_dk : div && (ovf || div0);
 	assign tk       = fp_fin && fp_tk;
 	always_ff @(posedge clk) begin
-		ux <= '{v: 1'b1, k: X_EXC, vec: 8'd5, fv: 1'b0, fmt: 4'd0, next: 1'b1, keep: 1'b1, addr: fp_x.addr};
+		ux <= '{v: 1'b1, k: X_EXC, vec: 8'd5, fv: 1'b0, fmt: 4'd0, next: 1'b1, keep: 1'b1, addr: fp_x.addr, nost: 1'b0};
 		if (fp_fin) ux <= fp_x;
 		else if (u.un == U_CT && u.op == OP_RTEF) begin ux.v <= fbad; ux.vec <= 8'd14; ux.next <= 1'b0; end
 		else if (u.un == U_CT && u.op == OP_RTE)  begin ux.v <= fmt1; ux.k <= X_RTE; end

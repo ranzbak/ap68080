@@ -1,0 +1,16 @@
++cap=3
+t_fpu
+t_fpexc
+t_fpmove
+t_fpiar_cc
+t_fmovecr_ea
+t_fscale_int0
+t_fpu_frames
+t_fpu_frame_class
+t_fpu_frame_cmd
+t_fpu_frame_snan
+t_fpu_resume
+t_fpu_t0
+t_fpu_late
+t_irq_fpu
+audit_fpu_ea

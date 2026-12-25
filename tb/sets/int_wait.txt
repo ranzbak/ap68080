@@ -2,3 +2,4 @@
 t_integer T021 a store into the next instruction, no CINV (in step for 910 of 956 instructions)
 t_cacr_off T020 failure 7 = 1 (CACR.IE off: the instruction cache still hits) + 2 (DE off: a load does not hit) + 4 (DE off: a store leaves the old value in the line)
 t_dbccl T030 failure 1: DBcc.L (odd displacement word) compares and writes 16 bits of the counter
+t_fpmove_clk T020+FPU-overlap CINVL has no effect yet (failure 1187: the clock stands still); after T020 failure 1087: a load to the FPU takes 10 clocks, the limit is 7, because every FPU uop waits for the one before (ARCHITECTURE.md 9; after T028)

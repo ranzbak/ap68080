@@ -23,7 +23,7 @@ int main(int argc, char **argv) {
 	static Mem mem;
 	Ref cpu(mem, Config{.fp_bits = 53, .fint_hw = false});
 	u32 v[40];
-	unsigned long n = 0, bad = 0, kinds[4] = {}, denorm = 0, open[3] = {};
+	unsigned long n = 0, bad = 0, kinds[4] = {};
 	auto reg = [](const u32 *w) { return FpReg{u16(w[0] >> 16), u64(w[1]) << 32 | w[2]}; };
 	for (;;) {
 		for (int i = 0; i < 40; i++) if (fscanf(f, "%x", &v[i]) != 1) goto end;
@@ -77,20 +77,10 @@ int main(int argc, char **argv) {
 			for (int i = 0; i < len; i++) w[25 - len + i] = mem.get(a + 4 + 4 * i);     // the words of the BUSY frame, UNIMP is its end
 			fpt = {w[19], w[20], w[21]}, et = {w[22], w[23], w[24]}, wbt = {w[7], w[8], w[9]};
 			W3 xf{fr[6], fr[7], fr[8]}, xe{fr[9], fr[10], fr[11]};
-			// a denormal single or double: the manual has exponent 0 (figure 9-9), doc/ARCHITECTURE.md section 9 its value
-			if (cls == 2 && (fmt == 1 || fmt == 5) && kind == 2 && !(v[7] << 1 >> (fmt == 1 ? 24 : 21))) { denorm++; xe.w[0] &= 0x80000000; }
-			bool packed = cls == 2 && fmt == 3;                  // undefined fields (UM 9.8); DTAG: see doc/VERIFICATION.md
-			if (packed) { fpt.w[0] = fpt.w[1] = xf.w[0] = xf.w[1] = et.w[0] = xe.w[0] = 0; w[15] = fr[2] << 29; w[17] = fr[3] << 29; }
 			if (w[16] >> 16 != fr[0] || w[13] >> 16 != fr[1]) what = "frame: command words";
 			else if (w[15] >> 29 != fr[2] || w[17] >> 29 != fr[3]) what = "frame: tags";
 			else if (!(et == xe)) what = "frame: ETEMP";
 			else if (!(fpt == xf) && cls != 3) what = "frame: FPTEMP";
-		}
-		// Where the unit and the manual differ, or the manual is silent (doc/VERIFICATION.md section 3)
-		if (what) {
-			if (cls == 3 && fmt == 3 && op == 4 && !strcmp(what, "frame: command words")) { open[0]++; continue; }
-			if (cls == 2 && kind == 1 && fr[2] >= 4 && !strcmp(what, "frame: ETEMP")) { open[1]++; continue; }
-			if ((op == 0x24 || op == 0x27) && (fpsr1 & 0x1000) && !strcmp(what, "result")) { open[2]++; continue; }
 		}
 		if (what && bad++ < 20) {
 			printf("MISMATCH %s: class %x op %02x fmt %x fpcr %04x fpsr %08x  memory %08x_%08x_%08x\n", what, cls, op, fmt, fpcr, fpsr, v[7], v[8], v[9]);
@@ -110,8 +100,6 @@ int main(int argc, char **argv) {
 	}
 end:
 	printf("%lu instructions: %lu done, %lu unimplemented, %lu data type, %lu exceptions\n", n, kinds[0], kinds[1], kinds[2], kinds[3]);
-	printf("known differences, not counted: %lu denormal operand's exponent, %lu FMOVE.P with k = 4, %lu unnormal or denormal operand of an unimplemented instruction, "
-	       "%lu overflow of FSGLDIV or FSGLMUL\n", denorm, open[0], open[1], open[2]);
 	printf("%s model with 53 bits: %lu mismatches\n", bad || !n ? "FAIL" : "PASS", bad);
 	return bad || !n;
 }
