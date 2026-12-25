@@ -27,6 +27,7 @@ struct Bus {
 struct Config {
 	int  fp_bits = 53;      // mantissa bits of the FPU: 53 (the core, decision D6) or 64 (a 68040, the imported programs)
 	bool fint_hw = true;    // FINT and FINTRZ in hardware (doc/ISA.md section 5)
+	bool ftrans_hw = false; // FSIN, FCOS, FSINCOS and FTAN in the core (T072)
 	bool x080 = false;      // the 68080 additions (doc/ISA.md sections 3 and 6)
 	int  pcr_mode = 1;      // MOVEC PCR: 0 never, 1 once PCR_KEY was written to it, 2 always (decision D4, task T043)
 };
@@ -210,8 +211,9 @@ private:
 	void   fp_general(), fp_command(), fp_cond_insn(), fsave(), frestore(), fp_pending();
 	void   fp_store(u16 cmd), fp_ctrl(u16 cmd), fp_movem(u16 cmd);
 	void   fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw);
+	void   fp_trans(u16 cmd, const FpReg &src, const FpReg &raw, int stag);
 	bool   fp_cond(int predicate);
-	static FpOp fp_unpack(const FpReg &v);
+	static FpOp fp_unpack(const FpReg &v), fp_sum(FpOp a, FpOp b), fp_product(const FpOp &a, const FpOp &b), fp_quotient(const FpOp &a, const FpOp &b);
 	FpReg  fp_round(FpOp &, int bits, int emin, int emax, u32 &exc);
 	FpReg  fp_round_to(FpOp &, int prec, u32 &exc);
 	FpReg  fp_nan() const { return {0x7FFF, ~u64(0) << (64 - cfg.fp_bits)}; }     // the default NaN
@@ -223,5 +225,6 @@ private:
 	[[noreturn]] void fp_datatype(u16 cmd, const FpReg &src, int stag, const FpReg &dst, int dtag, u32 e, u32 addr, u16 packed_low = 0);
 	bool   fp_unimplemented(int opm) const;
 	bool   fp_hardware(int opm) const;
+	bool   fp_tr(int opm) const;                          // FSIN, FCOS, FSINCOS, FTAN, and the core has them
 };
 }  // namespace ap68080

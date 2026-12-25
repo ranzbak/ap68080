@@ -284,6 +284,7 @@ PACKOUT	equ	*
 	call	<fmove.p fp1,(a1){d0}>	; $4020
 	call	<fsin.d (a0),fp0>	; $4040
 	call	<fetox.d (a0),fp0>	; $4060
+	call	<fsincos.x fp1,fp0:fp3>	; $4080: the cosine
 
 ;----------------------------------------------------------------------- exec.library, as much as the start-up code calls
 	org	EXEC-$3C0		; (and dos.library, for the tool)

@@ -42,6 +42,27 @@ What T027 found wrong beside the trigonometry is wrong again without T071: FTENT
 
 ## Plan
 
+1. **Method**, tried in Python with 53-bit steps, then in the reference model: `tools/ftrans.py` (its head describes it). x times 1/(2 pi) by Payne and Hanek for
+   every size of argument (exact products of 24-bit parts; a row of constants for every 16 exponents), 128 table angles a quadrant with 24 + 53 bits each,
+   two terms of the series, the result as an unevaluated sum of two registers that the last operation adds in the user's rounding. No branch in the programs.
+2. **Where the program runs: a sequencer inside the FPU unit**, not the core's microcode.
+
+   | | in `ap68080_fpu.sv` | `useq` |
+   |---|---|---|
+   | Exactness | the state machine keeps the instruction as it does FDIV: committed or released, nothing visible until the end; interrupt, trace, bus error need nothing | working registers that are saved nowhere: every uop could be interrupted; restart, and proof that it ends |
+   | Instructions behind | integer code goes on (T029), as behind FDIV | the pipeline is full for 100 clocks |
+   | Interrupts | as with FDIV: integer code at once, the handler's FSAVE waits for the end (at most 230 clocks: FTAN) | wait or drop |
+   | Speed | one operation a clock, scheduled by the script | an FPU uop needs the issue rules, no working registers in FP0 to FP7 |
+   | LUTs | counter, address of two ROMs, wider register addresses; constants enter through the write port, which has the multiplexer already | about the same, and constants must pass the operand path |
+   | Critical paths | none of the named ones | `uw_raw`, the worst of the core |
+3. The registers are the FPU's LUT RAM (32 deep in the same LUTs, 8 used today). Scheduling, forwarding and register allocation are done by the script, no interlock.
+4. Special operands, tiny ones (below 2^-63), rounding, range, FPSR and frames in the state machine that is there. What the library leaves was read from it in the model
+   (`build/proto`, not kept): INEX2 always for a finite argument that is not 0, written registers with INEX2 enabled, unchanged ones with OPERR or SNAN enabled.
+5. Tests: `t_ftrans` (directed), `t_ftrans_rand` in lock step, `sw/fpacc` on the RTL, planted faults, then the sets with `FTRANS_HW` = 0 and 1.
+
 ## Progress
+
+- 2026-12-26: method and model. `tools/fpacc_ref.py run --hw --n 4000` (model): FSIN, FCOS, FSINCOS at most 0.54 units, FTAN 1.7, for all doubles to 2^1023;
+  next to multiples of pi/2 6e4 units (a 68040: 6e14).
 
 ## Result
