@@ -43,11 +43,20 @@ From T017:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+(2026-12-25)
+1. **One program per row**, `t_conf_c7`, `c8`, `c9`, `c10`, `c15`, `c21`, with a common frame `tb/asm/conf.i`: every check has two expectations, the bench's
+   `$F2E8` bit 3 (`X080`) picks. Written from the manuals and `doc/ISA.md`, tried on the model first, then on the core with both values. Planted faults in both directions:
+   a 68080 rule missing with `X080=1`, one that leaks into `X080=0`.
+2. **The corpus, round by round.** `tb/run_cputest.py` with `X080=1`: the model runs the same job with `+x080`; every round must have the same mismatches (what, expected, got).
+   So the model carries E, B and accumulators from round to round, as the core does. Each differing round gets its row of section 6 from its instruction, or it is a FAIL.
+3. **`tb/x080_slices.txt`**: slice, mismatches, rows; the runner holds the run to it, as to `corpus_exceptions.txt`.
+4. The whole corpus once with `X080=1`, in shards that go on where they stopped. With `X080=0` only the slices of MOVEC2, ILLEGAL and MVSR2.
 
 ## Progress
 
 (dated lines, only added to)
+
+- 2026-12-25: the six programs pass on the model and on the core, both values of `X080`. Basic MOVEC2/0001 with `X080=0`: 16 mismatches again, Default MOVEC2/0001 4.
 
 ## Result
 

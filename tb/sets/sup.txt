@@ -25,3 +25,9 @@ t_movem_irq
 t_region
 t_cacr_off
 t_ttmode
+t_conf_c7
+t_conf_c8
+t_conf_c9
+t_conf_c10
+t_conf_c15
+t_conf_c21

@@ -336,9 +336,7 @@ task automatic check_final();
 	if (frame_len != 0) begin
 		for (int i = 0; i < frame_len; i++)
 			if (((rd8(cap_sp + i) ^ frame_b[i]) & frame_m[i]) != 8'd0) begin
-				if (mism < report_lim)
-					$display("  frame byte %0d at %08x mask=%02x", i, cap_sp + i, frame_m[i]);
-				mismatch("exception frame", frame_b[i], rd8(cap_sp + i));
+				mismatch($sformatf("exception frame byte %0d", i), frame_b[i], rd8(cap_sp + i));
 			end
 	end
 	else if (!(flags & F_IGNORE_EXC) && e_exc == 8'd4) begin

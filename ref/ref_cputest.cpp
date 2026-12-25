@@ -123,6 +123,7 @@ int main(int argc, char **argv) {
 	wrn(ENTRY, 2, 0x4E73);
 	cfg.fp_bits = expect ? 53 : 64;
 	static State ex;
+	Ref::Wide wide_regs;     // 68080: the monitor program does not load these, a round finds what the one before left
 	for (jr = 0; jr < jn; jr++) {
 		if (get(4) != 0x524E4432) { puts("FAIL: record desync"); return 1; }
 		test_idx = get(4); round_idx = get(4);
@@ -175,6 +176,7 @@ int main(int argc, char **argv) {
 		cpu->set_sp(1, frm);
 		cpu->set_sp(2, in.msp);
 		cpu->vbr = CAPV;
+		cpu->w = wide_regs;
 		if (fl & 1) {
 			for (int i = 0; i < 8; i++) cpu->fp[i] = cpu->fp_to_reg(in.fp[i], true);
 			cpu->fpcr = in.fpcr; cpu->fpsr = in.fpsr; cpu->fpiar = in.fpiar;
@@ -205,6 +207,7 @@ int main(int argc, char **argv) {
 			} else if (tb && e_exc && at == STUBS + 16 * e_exc) ;
 			else { bad("unexpected trace", 0, rdn(sp, 2)); done = true; }
 		}
+		wide_regs = cpu->w;
 		ran++;
 		if (expect && (fl & 1)) {
 			int cls = cmd >> 13, m = cmd >> 10 & 7, n = cmd >> 7 & 7, k = cmd & 0x7F;
