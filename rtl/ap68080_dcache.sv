@@ -30,6 +30,8 @@ module ap68080_dcache
 )(
 	input  wire logic                  clk, rst,
 	input  wire logic                  de,         // a miss fills a line (CACR.DE); lines that are there serve and take stores without it
+	input  wire logic                  inv,        // empty it: a pulse, with nothing under way here
+	output logic                       rdy,        // ... done
 	// DC1
 	input  wire logic                  d1_v,
 	input  wire ag_t                   d1,
@@ -141,7 +143,7 @@ module ap68080_dcache
 	end
 
 	//----------------------------------------------------------------------
-	// the RAMs: read in DC1; written by a store leaving the buffer, a fill, the sweep after reset
+	// the RAMs: read in DC1; written by a store leaving the buffer, a fill, the sweep (after reset, and `inv`)
 	//----------------------------------------------------------------------
 	logic [WAYS-1:0]        vic;              // the way the next fill takes, one-hot, in turn
 	logic [WAYS-1:0][1:0][3:0] dwe;           // [way][bank][byte]; bank 0: lanes 0-3, byte 3: the first
@@ -331,6 +333,7 @@ module ap68080_dcache
 	st_t  st;
 	wire logic replay = kill && !redir;
 	assign solo    = part_ok;
+	assign rdy     = sweep[IW];
 	assign dr_v    = st == W_BUS;
 	assign dr_fill = filling;
 	assign dr      = ra_q;
@@ -340,7 +343,8 @@ module ap68080_dcache
 			vic <= WAYS'(1); filling <= 1'b0;
 		end
 		else begin
-			if (!sweep[IW]) sweep <= sweep + 1'b1;
+			if (inv) sweep <= '0;
+			else if (!sweep[IW]) sweep <= sweep + 1'b1;
 			case (st)
 				W_SWEEP: if (sweep[IW]) begin st <= W_GO; go <= 1'b1; end
 				W_FULL:  if (scnt <= (SW+1)'(1)) begin st <= W_GO; go <= 1'b1; end

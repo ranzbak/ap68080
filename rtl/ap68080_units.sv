@@ -41,7 +41,9 @@ module ap68080_units
 	// instruction cache invalidation: held until taken, then until done
 	output logic             inv_v, inv_all,
 	output logic [31:6]      inv_addr,
-	input  wire logic        inv_rdy, inv_done
+	input  wire logic        inv_rdy, inv_done,
+	output logic             dc_inv,                // empty the data cache (a pulse); from the next clock on dc_rdy says when that is done
+	input  wire logic        dc_rdy
 );
 	ux_t         u;
 	logic        u1;                                // T+1
@@ -211,7 +213,8 @@ module ap68080_units
 
 	//----------------------------------------------------------------------
 	// control registers; NOP; cache maintenance.  The instruction cache is emptied when CACR.IE is cleared: no fetch hits while it
-	// is off, and nothing old is in it when it is on again.  The data cache still serves and writes its lines without DE
+	// is off, and nothing old is in it when it is on again.  The data cache still serves and writes its lines without DE.
+	// CINV and CPUSH empty the whole data cache, whatever their scope: it is write-through so far, a line may go at any time (T021)
 	//----------------------------------------------------------------------
 	wire logic   ct_v = u.un == U_CT;
 	// SR is written when the stores in front have reached the bus, and the instruction ends when the new mask has met the
@@ -225,9 +228,9 @@ module ap68080_units
 	logic        fbad;
 	logic [15:0] sr_n;
 	logic [31:0] spr;
-	typedef enum logic [1:0] {M_IDLE, M_ST, M_REQ, M_INV} mst_t;
+	typedef enum logic [2:0] {M_IDLE, M_ST, M_DC, M_REQ, M_INV} mst_t;
 	mst_t        ms;
-	logic        m_fin, m_ic;                       // the instruction cache is to be invalidated
+	logic        m_fin, m_ic, m_dc;                 // the instruction cache, the data cache is to be invalidated
 	assign smode    = sr[13];
 	assign master   = sr[12];
 	assign sfc2     = sfc[2];
@@ -235,7 +238,8 @@ module ap68080_units
 	assign inv_v    = ms == M_REQ;
 	assign inv_all  = u.op == OP_SPW || u.imm_b[4]; // all, or a page
 	assign inv_addr = ua[31:6];
-	assign m_fin    = (ms == M_ST && !st_busy && !m_ic) || (ms == M_INV && inv_done);
+	assign m_fin    = (ms == M_ST && !st_busy && !m_ic && !m_dc) || (ms == M_DC && dc_rdy && !dc_inv && !m_ic) ||
+	                   (ms == M_INV && inv_done);
 	assign ffmt = ua[15:12];
 	assign fbad = ffmt > 4'd3 && ffmt != 4'd7;
 	always_comb begin
@@ -265,11 +269,16 @@ module ap68080_units
 	always_ff @(posedge clk) begin
 		case (ms)
 			M_IDLE:  if (u1 && ct_v && (u.op == OP_MISC || u.op == OP_SPW)) ms <= M_ST;
-			M_ST:    if (!st_busy) ms <= m_ic ? M_REQ : M_IDLE;
+			M_ST:    if (!st_busy) ms <= m_dc ? M_DC : m_ic ? M_REQ : M_IDLE;
+			M_DC:    if (dc_rdy && !dc_inv) ms <= m_ic ? M_REQ : M_IDLE;
 			M_REQ:   if (inv_rdy) ms <= M_INV;
 			default: if (inv_done) ms <= M_IDLE;
 		endcase
-		if (u1) m_ic <= u.op == OP_SPW ? u.imm_b[7:0] == 8'h02 && cacr[15] && !ua[15] : u.cond == 4'd3 && u.imm_b[7];
+		if (u1) begin
+			m_ic <= u.op == OP_SPW ? u.imm_b[7:0] == 8'h02 && cacr[15] && !ua[15] : u.cond == 4'd3 && u.imm_b[7];
+			m_dc <= u.op == OP_MISC && u.cond == 4'd3 && u.imm_b[6];
+		end
+		dc_inv <= ms == M_ST && !st_busy && m_dc;
 		if (u1 && ct_v && u.op == OP_SPW) case (u.imm_b)
 			8'h00:   sfc  <= ua[2:0];
 			8'h01:   dfc  <= ua[2:0];
@@ -282,7 +291,7 @@ module ap68080_units
 		if ((srs && c == 3'd4) || (stop && m_fin)) sr <= sr_n[15:8];
 		if (sr_we) sr <= sr_d;
 		if (rst) begin
-			sr <= 8'h27; cacr <= '0; vbr <= '0; ms <= M_IDLE;
+			sr <= 8'h27; cacr <= '0; vbr <= '0; ms <= M_IDLE; dc_inv <= 1'b0;
 			for (int i = 0; i < 4; i++) tt[i][15] <= 1'b0;
 		end
 	end

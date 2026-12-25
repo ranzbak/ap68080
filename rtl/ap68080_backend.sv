@@ -103,7 +103,7 @@ module ap68080_backend
 	logic  [7:0]                 cp_exc;
 	logic [31:0]                 cp_pc, x_ipc;
 	logic  [2:0]                 bf_nb;
-	logic                        cas2_eq, sfc2, dfc2;
+	logic                        cas2_eq, sfc2, dfc2, dc_inv, dc_rdy;
 	logic [31:0]                 ua, ub, u_res;
 	logic  [4:0]                 u_fl, u_fm;
 	assign redir   = kill && kredir;
@@ -119,7 +119,7 @@ module ap68080_backend
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
-	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N)) dcache (.clk, .rst, .de(dc_de), .d1_v, .d1, .d1_cach(dc_cach),
+	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N)) dcache (.clk, .rst, .de(dc_de), .inv(dc_inv), .rdy(dc_rdy), .d1_v, .d1, .d1_cach(dc_cach),
 		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
 		.go, .part_next, .solo, .dw_v, .dw, .dw_data, .dw_rdy, .dr_v, .dr_fill, .dr,
 		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err));
@@ -143,12 +143,12 @@ module ap68080_backend
 		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON)) units (.clk, .rst, .go(ex_v[0] && ex_first && !ex_slow && !kill), .x(ux), .rd(ex_rd),
 			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .fin(u_fin), .fin_wait(u_wfin),
 			.u_res, .u_fl, .u_fm, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
-			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done);
+			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .dc_inv, .dc_rdy);
 	end
 	else begin : g_nounits                       // two slots: their uops go through the ALU, without a meaning
-		assign {u_fin, u_wfin, u_dk, u_tk, bf_nb, cas2_eq, u_res, u_fl, u_fm, master, sfc2, dfc2, cacr, vbr, sr, uexc, inv_v, inv_all, inv_addr} = '0;
+		assign {u_fin, u_wfin, u_dk, u_tk, bf_nb, cas2_eq, u_res, u_fl, u_fm, master, sfc2, dfc2, cacr, vbr, sr, uexc, inv_v, inv_all, inv_addr, dc_inv} = '0;
 		assign smode = 1'b1;
-		wire unused = &{1'b0, sr_we, sr_d, dw_busy};
+		wire unused = &{1'b0, sr_we, sr_d, dw_busy, dc_rdy};
 	end endgenerate
 	ap68080_biu biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_v, .dw, .dw_data, .dw_rdy, .dw_busy, .dr_v, .dr_fill, .dr,
 		.if_v(fill_req), .if_addr(fill_addr), .if_cach(fill_cach), .dr_beat, .if_beat(fill_v), .if_last(fill_last), .if_keep(fill_keep), .rd_word, .rd_be,

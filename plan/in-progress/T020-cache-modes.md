@@ -75,8 +75,29 @@ Part 2:
 - 2026-12-25: found while reading for part 1, fixed: without CACR.DE the data cache was not looked at, so a store went past a line that was there and the
   old line served when DE came back. As on the 68040 DE only stops new lines. `t_region` 62-66.
 - 2026-12-25: found by T017, fixed: with IE cleared the instruction cache still hit. The MOVEC now invalidates it. `t_region` 67-69.
+- 2026-12-25: with that the MOVEC2 slices of the corpus went from 25 and 11 mismatches to 14001 and 27: the replay changes memory behind the core and
+  relies on CPUSHA, which did nothing for the data cache; until then a cleared DE had hidden it. CINV and CPUSH now empty the data cache.
+  `t_region` 70-71.
 - 2026-12-25: the condition "row a has nothing" in the quiet clocks of fetch changed no result when it was taken out in a copy: removed.
 
 ## Result
 
 (test command, result, commit hash)
+
+Part 1:
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh t_region` | ALL PASSED, 4 port modes; `ref/run_ref.sh t_region`: REF PASS |
+| `tb/run_lock.sh t_region +wait=0`, `+wait=rand` | LOCK PASS |
+| `tb/run_tests.sh` with the programs of `sup.txt`, `int_all.txt` | ALL PASSED |
+| the same with `+amiga` (all data noncachable, device in the map) | ALL PASSED before the CACR changes; not run again |
+| `tb/run_unit.sh fetch +seeds=60`, `PIPES=1` and `2`; `backend +seeds=200`, both; `useq` | PASS (`backend` before the CINV change, `PIPES=1` again after it) |
+| `tb/run_cputest.py ... --sample 300:24 --instruction MOVEC2 --slice 0001` | Basic 16, Default 4 mismatches with `X080=0`, all TC; 731 and 292 with `X080=1` |
+| T017's `t_cacr_off` (branch t017) | ALL PASSED, LOCK PASS (before the CINV change) |
+
+Planted faults, in copies, each found: fetch does not wait for devices; the wait without the 8 quiet clocks (`t_region`); without `empty`; a noncachable load
+taken as cached; the lines of a crossing load in the wrong order; IE cleared without invalidation; a fill without DE; no lookup without DE;
+CINV without the data cache; FC2 from SR (`t_exceptions`). Not found by `tb_fetch` alone: the 8 quiet clocks, its model has no clocks between D1 and issue.
+
+Not checked: timing (paths made longer: `iv[0]` to `qc`; `b_go`; `miss_addr` through the region compare to `miss_dev`; one bit more in `acc_t`).

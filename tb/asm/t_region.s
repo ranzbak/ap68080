@@ -13,6 +13,7 @@
 ;   60-61 chip RAM is never in the data cache, fast RAM is
 ;   62-66 CACR.DE clear: a line that is there serves and takes stores, no new one comes
 ;   67-69 CACR.IE cleared: nothing old runs, then or later
+;   70-71 CPUSH and CINV of the data cache: memory is read again
 
 FAILREG	equ	$F100
 DONEREG	equ	$F102
@@ -622,7 +623,25 @@ x	set	x+4
 	cnop	0,16
 .smc:	moveq	#1,d1
 	rts
-.c3:
+.c3:	move.l	#$80008000,d0
+	movec	d0,cacr
+	move.l	(a2),d1
+	move.l	#$99999999,($F2F4).l
+	move.l	#$A000,($F2F0).l
+	nop
+	move.l	(MAP).l,d2
+	move.l	(MAP).l,d2
+	cpushl	dc,(a2)
+	move.l	(a2),d1
+	chkl	d1,$99999999,70
+	move.l	#$AAAAAAAA,($F2F4).l
+	move.l	#$A000,($F2F0).l
+	nop
+	move.l	(MAP).l,d2
+	move.l	(MAP).l,d2
+	cinva	dc
+	move.l	(a2),d1
+	chkl	d1,$AAAAAAAA,71
 	move.w	#$600D,(DONEREG).l
 	bra.s	*
 

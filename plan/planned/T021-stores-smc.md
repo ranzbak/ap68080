@@ -44,6 +44,8 @@ From T017:
 From T020 (part 1):
 - MOVES shows its function code on the bus; `HAVE_MOVESFC` is 1 in `tb/asm/t_exceptions.s`.
 - A MOVEC that clears CACR.IE invalidates the instruction cache through the states CINV uses (`ms` in `ap68080_units.sv`).
+- CINV and CPUSH of the data cache, any scope, empty all of it by the sweep of the tags (`dc_inv`, state `M_DC`): right as long as it is
+  write-through. With copyback they need scopes and pushes. The corpus replay depends on it (`cpusha dc` in `cputest_mon.s`).
 - While IE is set, a store into cached code still leaves the old words in the instruction cache, in chip RAM too: the core's own writes do not
   come back on the snoop port.
 
