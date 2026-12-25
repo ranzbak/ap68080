@@ -114,3 +114,17 @@ Kickstart's gain is all from step 1. mpega was not run (a third-party program); 
 **Defects in earlier work:** `tb/ref040/build.sh` did not build since T021 (fixed). `t_exceptions` 141 counted on a refetch (changed).
 
 **Limits:** code that ran from low memory with the ROM overlay on and runs there again after it went off, with only branches between and at most four blocks, is seen as it was. No known program does that; CINV or any exception drops the blocks.
+
+## Gate on the VM (2026-12-25, `syn/gate_t024.sh`; the tree has T023, not T036)
+
+- Core alone at 7.315 ns: WNS +0.075, 24,267 LUTs (T022: 23,716), 12,983 flip-flops, 46.5 BRAM, 21 DSP.
+- Full device (56,470 LUTs, 96.7 % of the slices) at 7.815 ns: WNS +0.391, reaches 7.42 ns: **1.39 ns left at 8.815** (T022: 1.33).
+- The script's FAIL was two new messages in the synthesis log: bit 7 of the special status word is always 0, and `sec` of the second push is always 1. Both are
+  meant so and stand in `syn/log_waivers.txt` now; the check passes.
+
+## Behind the merge with T036 (2026-12-25, on the VM)
+
+The sets `fpu`, `mem`, `sup`, `ammx` and `int_all` ALL PASSED; the units `useq`, `fill`, `fetch +seeds=60`, `backend`, `snoop`, `slow`, `mem_port_model` PASS; `t_irq_fuzz` 12 seeds and `t_irq_fpu` 6 LOCK PASS;
+every program of the sets in lock step with `+wait=rand`: 128 PASS, 4 FAIL as before: `t_ammxirq`, `t_m16u`, `t_x080` at MOVE16 `$0ED8`, and `t_reset`.  No corpus run yet: T019.
+`sim/ap080_bridge` in the superproject: test 9 rewritten (the loop is fetched again after other code), PASS; with the instruction cache left on, it fails.
+
