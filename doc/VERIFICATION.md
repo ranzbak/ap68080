@@ -133,7 +133,7 @@ The pipeline is new, so directed tests are not enough.
 | `python3 ref/check_decode.py` | Which of the 65,536 operation words are legal, against `tools/isa.py` | 1 s |
 | `CPUTEST_SIM=$PWD/build/ref/ref_cputest tb/run_cputest.py <data040> --fp64 --full --sample 300:24 --work build/ref/cputest` | The cputest corpus on the model instead of the simulator | 40 min on 2 cores |
 | `tb/run_unit.sh fpu53 +seeds=40 +notiming +dump=$PWD/build/ref/fpu53.txt; build/ref/ref_fpu53 build/ref/fpu53.txt` | The model with 53 mantissa bits against the references of T026: result, FPSR, vector, stored data, state frame of every instruction | 1 min |
-| `sw/fpacc/run.sh [calls per group]` | The functions that 68040.library emulates, run through its FPSP with 64 and 53 bits against exact values (mpmath). Needs the library (`$LIB68040`), else SKIPPED. 64 bits: PASS; 53 bits: FAIL until T027's findings are repaired. `tools/fpacc_ref.py --sim`: on the RTL | 8 s |
+| `sw/fpacc/run.sh [calls per group]` | The functions that 68040.library emulates, run through its FPSP with 64 and 53 bits against exact values (mpmath). Needs the library (`$LIB68040`), else SKIPPED. First `sw/fixfpsp/FixFPSP`'s own cases (repair, second run, CHECK, 64 bits, no library, one bit changed). Then 64 bits: PASS; 53 bits: must FAIL; 53 bits after FixFPSP: PASS; the last line is `FPACC RUN PASS`. `tools/fpacc_ref.py run --sim`: on the RTL | 25 s |
 
 `ref/ap68080_ref.h` is the interface: `Bus` is the memory, `step()` executes one instruction with the exception it causes
 (or one pending trace, or one interrupt) and returns PC, operation word, vector, stores and FP register writes.

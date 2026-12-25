@@ -19,7 +19,8 @@ STEPS	equ	$F2AC
 EXEC	equ	$7000			; the stub's base, vectors at negative offsets
 LIBBASE	equ	$1C400
 LIB	equ	$20000
-LIBINIT	equ	LIB+$7E			; from its RT_INIT table
+LIBEND	equ	$2AC00
+HEAP	equ	$30000			; what AllocMem gives
 RECS	equ	$40000
 R_CODE	equ	0			; address of the routine
 R_K	equ	2			; k factor of a packed store
@@ -38,11 +39,17 @@ R_LEN	equ	28
 	org	$400
 count:	dc.l	0			; calls (from the script)
 haspcr:	dc.l	0			; not 0: make PCR readable first
+libinit: dc.l	0			; the library's init function, 0: no library
+tool:	dc.l	0			; an Amiga program to run then (sw/fixfpsp),
+runs:	dc.l	0			; how often,
+option:	dc.l	0			; what its ReadArgs() finds
 
 start:	move.l	#.spent,8.w		; the bench fails the first read at $xxxxF140, whatever the upper half: here, not in a record
 	tst.l	$F140
 .spent:	lea	$C000,sp
 	move.l	#unexp,8.w
+	move.l	#trap1,33*4.w
+	move.l	#trap2,34*4.w
 	clr.l	alerted
 	tst.l	haspcr.w
 	beq.s	.nopcr
@@ -54,6 +61,7 @@ start:	move.l	#.spent,8.w		; the bench fails the first read at $xxxxF140, whatev
 	move.l	d0,a4
 	move.w	#$200,$10(a4)		; negative and positive size, as MakeLibrary leaves them
 	move.w	#$BA,$12(a4)
+	move.w	#40,EXEC+$14.w		; lib_Version: Kickstart 3.1
 	sub.l	a0,a0
 	lea	EXEC.w,a6
 	move.w	#$4EF9,d0
@@ -63,6 +71,13 @@ start:	move.l	#.spent,8.w		; the bench fails the first read at $xxxxF140, whatev
 	move.l	#alert,-$6A(a6)
 	move.w	d0,-$228(a6)		; OpenLibrary: whatever it is, its functions return 0; mmu.library's -36 then says "no MMU"
 	move.l	#openl,-$226(a6)
+	move.w	d0,-198(a6)
+	move.l	#alloc,-196(a6)
+	move.w	d0,-798(a6)		; ReadArgs, PutStr
+	move.l	#rdargs,-796(a6)
+	move.w	d0,-948(a6)
+	move.l	#putstr,-946(a6)
+	move.l	#heap0,heapp
 	move.w	d0,-$114(a6)		; FindName: input.device is there, nothing else
 	move.l	#findn,-$112(a6)
 	move.w	#$4E75,d0
@@ -71,9 +86,34 @@ start:	move.l	#.spent,8.w		; the bench fails the first read at $xxxxF140, whatev
 	move.w	d0,-$84(a6)
 	move.w	d0,-$8A(a6)
 	move.l	a4,d0
-	jsr	LIBINIT
-	move.l	#$C0DE0027,PRINT
+	move.l	libinit.w,d1
+	beq.s	.nolib
+	move.l	d1,a1
+	jsr	(a1)
+.nolib:	move.l	d0,libres
+	move.l	runs.w,d7		; the tool: as a program of the Amiga, in user mode
+	beq.s	.notool
+	move.l	#memhd,EXEC+322.w
+	move.l	a6,4.w
+.tool:	bsr	libsum
+	move.l	#$C0DE0071,PRINT
 	move.l	d0,PRINT
+	lea	$B000,a0
+	move.l	a0,usp
+	move.l	d7,-(sp)
+	move.l	tool.w,a1
+	move.w	#0,sr
+	jsr	(a1)
+	trap	#2			; -> .back
+.back:	move.l	(sp)+,d7
+	move.l	d0,PRINT
+	bsr	libsum
+	move.l	d0,PRINT
+	subq.l	#1,d7
+	bne.s	.tool
+.notool:
+	move.l	#$C0DE0027,PRINT
+	move.l	libres,PRINT
 	move.l	alerted,PRINT
 	movec	tc,d0
 	move.l	d0,PRINT
@@ -92,9 +132,10 @@ start:	move.l	#.spent,8.w		; the bench fails the first read at $xxxxF140, whatev
 	moveq	#0,d1			; how many of the vectors point into the library
 	lea	vecs(pc),a2
 	lea	saved,a3
+	movec	vbr,a1			; 37.30 moves the vectors
 .hook:	move.w	(a2)+,d0		; count in front of the library's handler
 	beq.s	.hooked
-	move.w	d0,a0
+	lea	(a1,d0.w),a0
 	move.l	(a0),d2
 	move.l	d2,(a3)+
 	cmp.l	#LIB,d2
@@ -245,22 +286,51 @@ PACKOUT	equ	*
 	call	<fetox.d (a0),fp0>	; $4060
 
 ;----------------------------------------------------------------------- exec.library, as much as the start-up code calls
-	org	EXEC-$300
-	rept	128
+	org	EXEC-$3C0		; (and dos.library, for the tool)
+	rept	160
 	moveq	#0,d0			; success for what has no result, "not found" for the rest
 	rts
 	nop
 	endr
 	org	EXEC
 	dcb.b	$128,0
-	dc.w	$007F			; AttnFlags: 68040 with its FPU
+	dc.w	$004F			; AttnFlags: 68040 with its FPU; the 68881 and 68882 bits come with the library (40.2 asks for them)
 	dc.w	0
 	dcb.b	$100,0
-superv:	clr.w	-(sp)
-	pea	.back(pc)
-	move.w	sr,-(sp)
-	jmp	(a5)
-.back:	rts
+superv:	trap	#1			; from user and from supervisor mode; the function gets the frame for its RTE
+	rts
+trap1:	jmp	(a5)
+trap2:	move.l	2(sp),a0		; back from user mode
+	addq.l	#8,sp
+	jmp	(a0)
+libsum:	lea	LIB,a0
+	moveq	#0,d0
+.l:	rol.l	#1,d0
+	add.l	(a0)+,d0
+	cmp.l	#LIBEND,a0
+	bcs.s	.l
+	rts
+alloc:	move.l	heapp,d1
+	add.l	d1,d0
+	addq.l	#7,d0
+	and.w	#$FFF8,d0
+	move.l	d0,heapp
+	move.l	d1,d0
+	rts
+rdargs:	move.l	d2,a0
+	move.l	option.w,(a0)
+	moveq	#1,d0
+	rts
+putstr:	move.l	d1,a0
+	move.l	#$7E000000,d0
+.c:	move.b	(a0)+,d0
+	beq.s	.end
+	move.l	d0,PRINT
+	bra.s	.c
+.end:	rts
+	cnop	0,4
+exlist:	dc.l	memhd,0,memhd		; MemList: one region, all of the memory
+memhd:	dc.l	exlist+4,exlist,0,0,0,0,$100000
 openl:	move.l	a6,d0
 	rts
 findn:	moveq	#0,d0
@@ -272,6 +342,9 @@ alert:	move.l	d7,alerted
 	rts
 
 alerted	equ	$A000
+heapp	equ	$A080
+libres	equ	$A084
+heap0	equ	HEAP
 n11	equ	$A004
 n48	equ	$A008
 n55	equ	$A00C
