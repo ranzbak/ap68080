@@ -87,6 +87,14 @@ of a pair is in T060b.
 
 (dated lines, only added to)
 
+- 25 Dec: two lanes, two queues, `turn`, the pair table from the microcode; first pairs without a branch or a store in slot 0.
+- 25 Dec: a Bcc predicted not taken in slot 0; ADDQ and SUBQ to An beside an address (`aq`: 4.5 -> 12.6 % on the clock model).
+- 25 Dec, first gate (a1dee4d): +6,008 LUTs.  Lane 1 gets a small decoder: the predecoder says which instructions it can take (`lane1()`).
+- 26 Dec: random programs found ADDQ to A7 in supervisor mode as `aq` (its bank has the registers 8 to 15): not for ISP and MSP.
+- 26 Dec, second gate (fa736df): WNS +0.500, +5,503 LUTs.  For size: slot 1 without bit operations, Scc, sign-extended words, X; lane 1 without PC-relative
+  operands; no way around lane 1's queue.  No clock lost with it on Dhrystone and Whetstone.
+- 26 Dec: random seed 205 (seeds 1 to 200 had passed): an update of ISP took `aq`'s sum away from A0.  Fixed, 56 cases in `t_pair`.
+
 ## Result
 
 (test command, result, commit hash)
