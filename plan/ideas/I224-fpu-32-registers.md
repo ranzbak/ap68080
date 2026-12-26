@@ -10,3 +10,5 @@ What changed since W303 was written (ApolloKnowledgeBase, origin/main bdcfc2d, 2
 
 So there are two encodings: BANK (the library as released) and the new one (after the port). Look which the released library uses before building anything.
 FMOVEM and FSAVE have no place for the extra registers. LUTs and timing: not worked out. The FPU's register RAM is 32 deep already, part of it used by T072.
+
+**2026-12-27 (Paul): parked,** together with the 3D unit: both look experimental on Apollo's side. Look again when a released `maggie.library` uses the new FPU encoding.
