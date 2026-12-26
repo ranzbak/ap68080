@@ -89,3 +89,6 @@ Not checked: two pipes inside a core (T060); that D2 takes slot 0 and leaves slo
 
 For T060: `syn/gate_t062f/*.patch` fit `ap68080_fetch.sv` of b226b3c only. The end of a group is written twice now, in `g_slot` (what goes out) and in the table `pe` (how far the pointer moves): a new
 condition for slot 1 must go into both, or instructions are lost or come twice. `tb_fetch` finds that in the first seed.
+
+**Gate on the VM** (26 December, `syn/gate_t062f.sh`, b226b3c): PASS, both logs clean. WNS at 8.815 ns: one pipe +1.522 (before +1.355); two pipes +0.468 (before +0.322,
+items 1 and 2 only +0.202); two pipes at 85 % density +0.886 (before +0.086). LUTs 3,238 (before 3,184) and 3,844 (before 3,677).
