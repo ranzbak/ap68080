@@ -11,7 +11,7 @@
 		{ "name": "dcache + biu",       "inst": ["backend/dcache", "backend/biu"], "luts": 3740 },
 		{ "name": "register file, low", "inst": ["backend/low"],            "luts": 720 },
 		{ "name": "FPU with fpif",      "inst": ["backend/g_units.units/g_fpu.fpif"], "luts": 6600 },
-		{ "name": "muldiv",             "inst": ["backend/g_units.units/md"],   "luts": 1045 },
+		{ "name": "divide",             "inst": ["backend/g_units.units/md"],   "luts": 450 },
 		{ "name": "slow",               "inst": ["backend/g_units.units/slow"], "luts": 880 },
 		{ "name": "AMMX",               "inst": ["backend/g_units.units/ammx"], "luts": 2750 }
 	],
@@ -25,6 +25,7 @@
 		{ "name": "direction table",                "inst": "fetch/u_bht",                                            "count": 1, "ramb36": 0, "ramb18": 1 },
 		{ "name": "decoder attribute ROM",          "inst": "decode",                                                 "count": 1, "ramb36": 7, "ramb18": 1 },
 		{ "name": "microcode ROM",                  "inst": "issue",                                                  "count": 1, "ramb36": 4, "ramb18": 0 },
-		{ "name": "sine: programs and tables",      "inst": "backend/g_units.units/g_fpu.fpif/fpu/g_ftrans\\.ftrans",  "count": 1, "ramb36": 3, "ramb18": 0 }
+		{ "name": "sine: programs and tables",      "inst": "backend/g_units.units/g_fpu.fpif/fpu/g_ftrans\\.ftrans",  "count": 1, "ramb36": 3, "ramb18": 0 },
+		{ "name": "divide: reciprocals",            "inst": "backend/g_units.units/md",                               "count": 1, "ramb36": 0, "ramb18": 1 }
 	]
 }

@@ -192,7 +192,7 @@ write their own state (FPU registers, AMMX registers, SR, latches) directly.
 | Bit field | BFSET 2, BF 4, BFINS 5 | offset and width; field to the top, changed, back |
 | CHK2, CMP2: compare | 3 | |
 | CAS, CAS2: compare | 2 to 3 + 5 | a register that is not written, or a store that waits for the result |
-| Divide | 36 + 5 | 5: RR restarts when it is done |
+| Divide | 14 | DIVx.W: 15 clocks from its start to that of the next instruction, whatever the operands; DIVx.L 17, 64 by 32 bits too: one uop in front for the high half, one behind for the remainder. Before T065 41 and 56 |
 | FPU: all but operations that cannot trap (section 9) | its own + 5; 3 or 4 for uops that only move data | |
 | a unit's uop that stores | its own + 5 | |
 
@@ -352,7 +352,8 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 | `ap68080_dcache.sv` | new (trial: `study/rtl/x_dc.sv`) | DC1..DC3, store buffer, cache modes: `MEMORY.md` |
 | `ap68080_exec.sv` | new (trial: `study/rtl/x_ex.sv`) | one `ap68080_alu.sv` per pipe |
 | `ap68080_alu.sv`, `ap68080_alu_pkg.sv` | `ap68040_alu.sv` | controls decoded in DC3; Z of a sum beside the adder. The old module is the reference of `tb/unit/tb_alu.sv` |
-| `ap68080_units.sv` | new, around the next two, the multiplier, `ap68040_muldiv.sv` (divide only) and the FPU | only in pipe 0 |
+| `ap68080_units.sv` | new, around the next three, the multiplier and the FPU | only in pipe 0 |
+| `ap68080_div.sv` | new (T065) | divide: below |
 | `ap68080_slow.sv` | `ap68040_alu_slow.sv` | shifts, BCD, PACK; the shifter is one right funnel whose amount is formed one clock earlier. Reference of `tb/unit/tb_slow.sv` |
 | `ap68080_bf.sv` | new; function of `ap68040_backend.sv` | bit fields: one rotator of 40 bits used two or three times (T016) |
 | `ap68080_werr.sv` | new | the stores that had a bus error, until commit has made their frames |
@@ -364,6 +365,15 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 | `ap68040_fpif.sv` | nearly unchanged | FPU instruction interface, frames, exceptions |
 | `ap68080_ammx.sv` | `ap68040_ammx.sv` | three clocks (T012; reference of `tb/unit/tb_ammx.sv`); PMULA, BFLYB, MINTERM, LSLQ, LSRQ (T032) |
 | `ap68080.sv` | new | top |
+
+**Divide** (`ap68080_div.sv`, T065). Not iterative: twelve clocks in a row, each with its own multipliers, so nothing is multiplexed; it uses DSP blocks (19), which are free, instead of LUTs.
+Divisor and dividend are multiplied by the same power of two, each with its own sign, so that both are positive and the divisor is D' in [2^31, 2^32]. A table of 512 straight lines gives
+1/D' from below with an error under 2^-17.9. Two estimates of 16 bits (q1, q2) follow, each with its exact remainder; q1 * 2^16 + q2 is the quotient or one more, and the sign of the second
+remainder says which. `tools/divrom.py` makes the table and has the proof, over every D'; the assertions in the module check its two bounds in every simulation. The remainder is n - q * a in 32
+bits, of the operands as they came. A quotient that does not fit is seen at the shifted dividend (more than 64 bits) or at the quotient itself (34 bits and a sign).
+The length is fixed, so RR restarts before the end (`wake`), as it does for the units with a known `n`. Two things differ: a divisor of 0 ends the uop in T+1, with a trap; and a quotient that
+overflows leaves the register alone, so at the end (`u_no`) the address stage forgets that EX writes it. DIVx.L writes Dq like DIVx.W; the uop behind it (MDRES) brings Dr as a late result, and none
+if Dr is Dq or if the quotient has overflowed.
 
 `ap68040_atc.sv` and the table-walk part of `ap68040_dmu.sv` are not carried over.
 

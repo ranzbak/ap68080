@@ -48,6 +48,8 @@ module ap68080_agen
 	input  wire logic                          mnt,         // nothing is under way: the long word at mnt_a goes through DC1 to DC3
 	input  wire logic      [31:2]              mnt_a,
 	input  wire logic                          u_fin, u_dk, // a unit's last clock; its uop does not write its register
+	input  wire logic                          u_wake,      // it ends in 4 clocks: RR goes on now, as for a uop with uop.n
+	input  wire logic                          u_no,        // ... it ends now, and does not write its register
 	input  wire logic      [2:0]               bf_nb,       // rt_t: bytes that hold the bit field; CAS2 found its operands equal
 	input  wire logic                          cas2_eq,
 	input  wire logic                          smode, sfc2, dfc2,   // FC2 of the accesses; MOVES: of SFC, DFC
@@ -200,7 +202,7 @@ module ap68080_agen
 			else if (rr_go) first <= 1'b0;
 			if (kill || commit) alone <= 1'b0;
 			else if (rr_go && first) alone <= solo;
-			if (kill || u_fin) blk <= 1'b0;
+			if (kill || u_fin || u_wake) blk <= 1'b0;
 			else if (rr_go) blk <= rr.a.late ? rr.x[0].n == N_ROX : rr.x[0].n != 3'd0 && !f_left;
 			else if (bn == 3'd1) blk <= 1'b0;
 			lbh <= FUSE && rr_go && rr.x[PIPES-1].lb;
@@ -401,6 +403,7 @@ module ap68080_agen
 			pv       <= {pv[3:0], {PIPES{1'b0}}};
 			if (u_fin)    pv <= {pv[0] & {PIPES{!u_dk}}, {(4*PIPES){1'b0}}};
 			else if (blk) pv <= {pv[3:1], {PIPES{1'b0}}, pv[0]};
+			if (u_no)     pv[4] <= '0;
 			for (int p = 0; p < PIPES; p++) if (rr_go) pv[0][p] <= rr.v[p] && rr.x[p].d_v && !rr.x[p].late && !rr_aq[p];
 			if (rr_go) begin
 				if (rr.a.upd_v) spec[rr.a.upd_reg] <= 1'b1;

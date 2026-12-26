@@ -37,11 +37,22 @@ Word divides first (16 bits of quotient, half the steps); two bits a clock with 
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+1. A divider without iteration, `rtl/ap68080_div.sv`: the divisor is normalised, a reciprocal from a table of 512 straight lines (one block RAM of 18 Kbit) gives two estimates of 16 bits,
+   each followed by its exact remainder. Everything that is wide goes through DSP blocks, also the two shifts and the change of sign (a product with +-2^s), so nothing needs a
+   multiplexer in LUTs. Expected: about 300 LUTs instead of 832. The bound of the estimate is proven over every divisor (`tools/divrom.py check`): one correction at most.
+2. 12 clocks from start to done, the same for every operand, so RR can go on 4 clocks before the end like for a unit with a known `n`. A quotient that overflows then needs care: the address
+   stage must forget that EX writes the register.
+3. DIVx.L: the DIV uop writes Dq itself, the remainder comes as a late result, and not at all if Dr is Dq. One uop less.
+4. Tests first: loops 25 to 31 in `t_overlap` (clocks of every form, with a reader as operand and as address); `tb_div`, the unit against the simulator's division; long divides
+   with and without overflow in `tb_backend`, in front of every kind of reader and writer.
 
 ## Progress
 
 (dated lines, only added to)
+
+- 26 Dec: loops 25 to 31 of `t_overlap` fail on main (31f9f2e): 41 clocks for DIVx.W, 56 for DIVx.L. IMath there 408.0 clocks a round with one pipe, 385.0 with two; Dhrystone 944.5 and
+  785.6, Whetstone 522,166 and 518,746.
+- 26 Dec: `ap68080_div` passes `tb_div`; in the core IMath takes 223.0 and 200.0 clocks a round with DIV writing no register; now it writes Dq.
 
 ## Result
 

@@ -30,7 +30,7 @@ module ap68080_cmtq
 	logic take;
 	function automatic ent_t late(input ent_t x);
 		late = x;
-		if (lw.v && lw.d_v && x.r && x.rt == lw.tag) begin late.r = 1'b0; late.c[0].val = {32'd0, u_res}; end
+		if (lw.v && x.r && x.rt == lw.tag) begin late.r = 1'b0; late.c[0].val = {32'd0, u_res}; late.c[0].reg_we = lw.d_v; end     // (a divide that overflowed writes nothing)
 		for (int f = 0; f < 5; f++) if (lw.v && lw.we[f] && x.ft[f] == lw.tag) begin
 			if (x.f0[f]) begin late.f0[f] = 1'b0; late.c[0].sr[f] = lw.f[f]; end
 			if (x.f[f])  begin late.f[f]  = 1'b0; late.c[1].sr[f] = lw.f[f]; end

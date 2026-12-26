@@ -20,7 +20,7 @@ M32 = 0xFFFFFFFF
 CNT = {1: 0xFFFF, 2: 0xFFFFFFFF}                            # DBcc.W, DBcc.L (68080): the counter's bits
 OP = dict(MOV=0, ADD=1, ADDX=2, SUB=3, SUBX=4, CMP=5, AND=6, OR=7, EOR=8, NOT=9, NEG=10, NEGX=11, CLR=12, EXT=13, EXTB=14,
           SWAP=15, BTST=30, BCHG=31, BCLR=32, BSET=33, SCC=34, EA=35, BCC=36, DBCC=37, ABCD=17, PACK=20, ASL=22, ASR=23, LSL=24, LSR=25,
-          ROL=26, ROR=27, ROXL=28, ROXR=29, SPR=44, MUL=48, DIV=49, MDRES=51, AM=63)
+          ROL=26, ROR=27, ROXL=28, ROXR=29, SPR=44, MUL=48, DIV=49, MDHI=50, MDRES=51, AM=63)
 SHIFTS = 'ASL ASR LSL LSR ROL ROR ROXL ROXR'.split()
 U_SH, U_MD, U_AM, U_CT = 1, 2, 4, 5
 EX1, EXM, LDH, BS1, BS2, STR, STH, STL = 0, 1, 2, 3, 5, 6, 7, 8          # sub-operations of AM (cond)
@@ -50,7 +50,7 @@ class Cpu:
         self.mem = {}
         self.nc = {}                                        # reads per noncachable byte
         self.w = [0] * 32                                   # AMMX: E0-E23 from 8 on, below them the upper halves of D0-D7
-        self.q = self.p = self.md = 0                       # its latch, its products; the last 64-bit product or division
+        self.q = self.p = self.md = self.hi = 0             # its latch, its products; the last 64-bit product or division (None: overflow); MDHI
 
     def rb(self, a):
         if a not in self.mem:
@@ -127,10 +127,21 @@ class Cpu:
                 return 0, nz(t >> 32, 32) & 8 | (t == 0) << 2 | x << 4
             v = u['sz'] == 2 and t >> 32 != (M32 if u['cond'] & 1 and t >> 31 & 1 else 0)
             return t & M32, nz(t, 32) | v << 1 | x << 4
-        if nm == 'DIV':                                     # DIVU.W
-            if b // am > 0xFFFF:
-                return None, old & 28 | 2
-            return b % am << 16 | b // am, nz(b // am, 16) | x << 4
+        if nm == 'MDHI':
+            self.hi = a
+            return None, old
+        if nm == 'DIV':
+            sg = u['cond'] & 1
+            s = lambda v, w: v - (1 << w) if sg and v >> (w - 1) else v
+            n, d = s(self.hi << 32 | b, 64) if u['cond'] & 2 else s(b, 32), s(am, bits)
+            q = abs(n) // abs(d) * (-1 if (n < 0) != (d < 0) else 1)
+            ok = -(1 << (bits - 1)) <= q < 1 << (bits - 1) if sg else q < 1 << bits
+            r, q = (n - q * d) & mask, q & mask
+            if bits == 32:
+                self.md = r << 32 | q if ok else None
+            return (r << 16 | q if bits == 16 else q) if ok else None, nz(q, bits) | x << 4 if ok else old & 28 | 2
+        if nm == 'MDRES' and self.md is None:
+            return None, old
         if nm == 'MDRES':
             return self.md >> (0 if u['cond'] & 1 else 32) & M32, old
         if nm == 'AM':
@@ -247,8 +258,8 @@ def uop(**k):
 def unit(name, **k):
     """a uop of a unit, as ap68080_issue.sv makes it"""
     un = U_SH if name in SHIFTS + ['ABCD', 'PACK'] else U_MD if name in ('MUL', 'DIV', 'MDRES') else U_AM if name == 'AM' else U_CT
-    n = {'ROXL': 3, 'ROXR': 3, 'MUL': 4, 'MDRES': 4, 'DIV': 7, 'AM': 4}.get(name, 2)
-    u = uop(op=name, un=un, n=n, late=name not in ('DIV', 'SPR'), **k)
+    n = {'ROXL': 3, 'ROXR': 3, 'MUL': 4, 'MDRES': 2 if k.get('cond', 0) & 2 else 4, 'DIV': 7, 'MDHI': 0, 'AM': 4}.get(name, 2)
+    u = uop(op=name, un=un, n=n, late=name not in ('DIV', 'MDHI', 'SPR'), **k)
     if name == 'AM':
         ext, opw, sub = u['target'] >> 16, u['target'] & 0xFFFF, u['cond']
         rv, rb, rd = (opw >> 4 & 16) | opw & 15, (opw >> 3 & 16) | ext >> 12, (opw >> 2 & 16) | ext >> 8 & 15
@@ -389,7 +400,9 @@ class Gen:
             return [unit('MUL', cond=2 + r.randrange(2), ccr_we=15, a_src=REG, a_reg=S, b_src=REG, b_reg=D, **k),
                     unit('MDRES', cond=0, d_v=1, d_reg=S, **k), unit('MDRES', cond=1, d_v=1, d_reg=D, **k)]
         if x < 0.65:
-            return [unit('DIV', sz=1, ccr_we=15, a_src=IMM, imm=r.randrange(1, 1 << r.randrange(1, 17)), b_src=REG, b_reg=D, d_v=1, d_reg=D, **k)]
+            if r.random() < 0.5:
+                return self.divl(D, S, r.randrange(4), r.randrange(1, 1 << r.randrange(1, 33)), r.choice(self.dregs), **k)
+            return [unit('DIV', sz=1, cond=r.randrange(2), ccr_we=15, a_src=IMM, imm=r.randrange(1, 1 << r.randrange(1, 17)), b_src=REG, b_reg=D, d_v=1, d_reg=D, **k)]
         if x < 0.68:
             return [unit('SPR', sz=1, imm=0x21, b_src=REG, b_reg=D, d_v=1, d_reg=D, **k)]
         if x < 0.8:
@@ -406,6 +419,11 @@ class Gen:
             for u in us:
                 u.update(a_src=MEM, mem=1)
         return us
+
+    def divl(self, D, S, cond, a, H, **k):
+        """DIVU.L, DIVS.L #a,Dr:Dq; bit 1 of cond: 64 bits, the high half in H"""
+        return [unit('MDHI', a_src=REG, a_reg=H, **k), unit('DIV', cond=cond, ccr_we=15, a_src=IMM, imm=a, b_src=REG, b_reg=D, d_v=1, d_reg=D, **k),
+                unit('MDRES', cond=2, d_v=S != D, d_reg=S, **k)]
 
     def one(self, wrong=False):
         r, D, A = self.rnd, self.rnd.choice(self.dregs), self.rnd.randrange(8, 16)
@@ -594,11 +612,19 @@ class Gen:
         D0, D1, D2, A0, A1, r = 0, 1, 2, 8, 9, self.rnd
         P = lambda f=uop, **k: self.group([f(pc=self.pc, opw=0x4C00, **k)])
         am = lambda sub, w, **k: P(unit, name='AM', cond=sub, target=w, **k)
+        def divl(*regs):                                    # about every second one overflows
+            us = self.divl(*regs[:3], 0x70000001, regs[3], pc=self.pc, opw=0x4C00)
+            for u in us:
+                u['ilen'] = int(u is us[-1])
+                self.group([u])
         makers = dict(
             shift=lambda: P(unit, name='LSL', ccr_we=31, a_src=IMM, imm=3, b_src=REG, b_reg=D0, d_v=1, d_reg=D0),
             rol=lambda: P(unit, name='ROL', ccr_we=15, a_src=IMM, imm=3, b_src=REG, b_reg=D0, d_v=1, d_reg=D0),
             rox=lambda: P(unit, name='ROXL', ccr_we=31, a_src=IMM, imm=3, b_src=REG, b_reg=D0, d_v=1, d_reg=D0),
             mul=lambda: P(unit, name='MUL', cond=1, ccr_we=15, a_src=REG, a_reg=D1, b_src=REG, b_reg=D0, d_v=1, d_reg=D0),
+            div=lambda: P(unit, name='DIV', sz=1, ccr_we=15, a_src=IMM, imm=r.choice((0x7001, 0xF001)), b_src=REG, b_reg=D0, d_v=1, d_reg=D0),
+            div_r=lambda: divl(D2, D0, 2, D0),
+            div_q=lambda: divl(D0, D0, 3, r.choice((D2, 3))),
             am_d=lambda: am(EX1, words(D0, 9, 10, 17)),
             am_e=lambda: am(EX1, words(20, 9, 10, 17)),
             pmul=lambda: (am(BS1, words(20, 9, 10, 0x1B)), am(BS2, words(20, 9, 10, 0x1B))),
