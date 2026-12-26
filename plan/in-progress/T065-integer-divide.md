@@ -62,4 +62,24 @@ Word divides first (16 bits of quotient, half the steps); two bits a clock with 
 
 ## Result
 
-(test command, result, commit hash)
+RTL: 1163a2b, 30c6644 and c14495c (the table that 30c6644 has only half of). DIVx.W takes 15 clocks, DIVx.L 17, or 18 if the next instruction reads the remainder; 41 and 56 before.
+Runs on the VM (`-p1`, `-p2`: PIPES=1, PIPES=2), after the merge of main:
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh`, p1 and p2 | ALL PASSED, both: 672 runs each; `t_fpmove_clk` WAITS for T068 as on main. The limits of the divide are loops 25 to 31 of `t_overlap` |
+| `tb/run_rand.sh 1 1000 PIPES=2` | RAND PASS: 1000 seeds, 4,238,644 instructions |
+| `SETS=/root/tools/data040 ONLY="--instruction DIVU.W ..." tb/vm_corpus.sh`, p1 and p2 | CORPUS PASS, both: 27 slices, 30,155 rounds (SAMPLE=300:24, not full); 19 PASS, 8 XFAIL (ODD_EXC, listed before) |
+| `tb/run_lock.sh t_muldiv_div +irq=rand`, with +wait=rand and with +snoop=40, 3 seeds, p1 and p2 | LOCK PASS, 1,134,753 to 1,134,792 instructions each |
+| `tb/run_unit.sh backend`, p1 and p2: 60 seeds, and 20 with +events=-1 | PASS |
+| `tb/run_dualrand.sh 1 100` with UNITS=1 and p2; `1 60` two pipes against one | ALL IN STEP, 5,963,336 instructions; ALL SAME |
+| `tb/run_unit.sh div`, `tools/divrom.py check`, `tb/build_decode.sh`, `tb/lint.sh` | PASS |
+| `tb/run_unit.sh useq`, X080=1 and 0 | first FAIL, 36 mismatches: DIVx.L with Dr = Dq has no remainder now, the AP68040 writes one. The bench knows it (c. "differs"), then PASS; planted (the remainder not dropped): caught |
+
+| Clocks | one pipe, before | after | two pipes, before | after |
+|---|---|---|---|---|
+| IMath, a round (limit 300) | 408.0 | 214.0 | 385.0 | 191.0 |
+| Dhrystone, an iteration | 944.5 | 905.5 | 785.6 | 746.6 |
+| Whetstone, a loop | 522,166 | 522,166 | 518,746 | 518,746 |
+
+Open: `syn/gate_t065.sh` (margin, LUTs, whether Vivado puts the divider's sums into DSP blocks). The row of the divider in `syn/test/util_good.rpt` is an estimate; replace it with the gate's.
