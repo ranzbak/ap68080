@@ -70,6 +70,24 @@ an access finds it (`t_ttmode` 30-38):
 **Whole lines** (CINV, CPUSH, the victim of a miss, a noncachable hit, the sweep after reset) are done by one state machine (`ks` in `ap68080_dcache.sv`), one
 line at a time, with nothing else under way: the addresses pass AG to DC3 as those of a long word load, so no RAM has a second reader. Clocks beside
 the bus: a victim that is clean 1 to 2, a dirty one about 10 and 6 a long word; CINVA and CPUSHA 1 to 6 for each of the 256 sets.
+
+**An interrupt ends CPUSHA and CPUSHP** (T074; `t_cpushirq`, `bench_cpusha`). Written back whole, 960 dirty lines take 110,000 clocks (0.97 ms) with a memory that answers at once and 307,000
+(2.7 ms) with 15 clocks more for every access: 6 clocks and a bus write for each long word. An interrupt above the mask ends the instruction behind the 16 bytes in progress (`cm_int`, `cm_cut`),
+and it runs again after RTE (ARCHITECTURE.md section 6).
+
+- Each run goes on where the last one stopped: `rp` is the set, or the line of the page, `rm` its ways that are left. From there it goes once round, over all sets. So a run that is not cut has seen
+  every line, whatever ran in between (another task's CPUSHA, a page of its own), and `rp` is only a hint about where dirty lines are.
+- A run does at least 16 bytes, or comes to the next multiple of 32 sets (8 lines of a page), before it can be cut. In a line that is cut the blocks written are clean and the others stay dirty;
+  the line keeps its tag. Lines that are done are invalid.
+- Handlers can dirty lines for ever. The units count the runs that passed the last set (`laps`); after five, interrupts wait for the end once. A CPUSH of the handler itself, at a higher mask, does not
+  end the count (`cut_m`).
+- CPUSHA BC and CPUSHP BC invalidate the instruction cache in the run that is not cut, at its end; an interrupt that waits then, in front of these 128 clocks, still cuts it. What was fetched behind the
+  instruction is thrown away in either case.
+- CINVA is not cut: when it runs again it would drop what the handler has stored. It takes 512 clocks, and 128 for the instruction cache. CINVP, CPUSHL and CINVL are short.
+
+**Data in sequence uses a quarter of the data cache** (found in T074, not changed): the way for the next line (`vic`) moves on by one with every fill, whatever the set. Lines n and n + 256
+have the same set and, for 256 is a multiple of 4, the same way. A stream longer than 16 KB overwrites itself (`plan/ideas/I219-victim-way.md`).
+
 There is no write buffer for a victim: its dirty blocks are on the bus before the fill starts.
 
 A miss fetches the 64-byte line as four 16-byte bursts on today's wrapper port, the one holding the address first. In the data cache the store buffer drains first, a dirty

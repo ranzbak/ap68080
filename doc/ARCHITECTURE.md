@@ -317,6 +317,10 @@ Interrupts are taken in WB between two instructions, never inside a
 microcode sequence. (The AP68040 also takes them inside MOVEM, MOVE16 and bit fields; not built, for they are done in tens of
 clocks here.)
 
+**CPUSHA and CPUSHP** (T074) take up to 2.7 ms, so an interrupt ends them early (MEMORY.md section 2). The unit then ends with `X_AGAIN`: attention without an exception. The uop is no commit, its instruction
+is not traced, and `x_pc` is its own PC, so the frame of the interrupt holds the address of the CPUSH itself. If the request has gone away before the choice, the program goes on there too. From the pins
+to the read of a clock by the handler's first instruction: at most 504 clocks (4.4 us) with 15 clocks in front of every access (`t_cpushirq`).
+
 **One place decides** (`ap68080_commit.sv`, T017). `x_any` is a register: an interrupt above the mask, T1 or T0 in force, a trace
 that is due, a store or a chipset write into code (MEMORY.md section 4). With it, the last uop of an instruction ends in a flush without a jump, as an instruction with an exception
 does. The state machine behind it needs three clocks (cause, next PC, choice) and then writes T8 to T12, one a clock, through the

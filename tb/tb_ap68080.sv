@@ -65,6 +65,7 @@
 //   $F298 long  a write copies $F2DC into $F29C                            //
 //   $F2AC long  (read) the clock                                           //
 //   $F2B0 long  (read) counts its own bus reads into $F2B4                 //
+//   $F2B8 long  (read) the clock in which $F148 or $F16E raised the level  //
 //   $F2D0 long  watch window start, $F2D4 its end (exclusive): data reads  //
 //               in it are counted into $F2D8, writes into $F2DC (beats)    //
 //   $F2E0 long  every access to the long word at the written address ends in a //
@@ -345,6 +346,7 @@ always_ff @(posedge clk) begin
 			end
 		end
 		if (ipl_delay != 0) begin ipl_delay <= ipl_delay - 1'd1; if (ipl_delay == 1) ipl_lvl <= 3'd2; end
+		if (ipl_delay == 1 || ipl_skw == 1) mem.mem[16'hF2B8 >> 2] <= cycles;
 		if (ipl_pulse != 0) begin ipl_pulse <= ipl_pulse - 1'd1; if (ipl_pulse == 1) ipl_lvl <= 3'd0; end
 		if (ipl_step != 0)  begin ipl_step  <= ipl_step - 1'd1;  if (ipl_step == 1)  ipl_lvl <= ipl_next; end
 		if (ipl_skw != 0)   begin ipl_skw   <= ipl_skw - 1'd1;   if (ipl_skw == 1)   ipl_lvl <= ipl_skw_lvl; end
