@@ -8,7 +8,7 @@ PRM = ("mov+alu", "moveq+alu", "load+ext", "moveq+load(movz)", "ext+ext", "quad 
 NEW = ("mov+alu mem", "load+alu", "cmp+bcc")
 REG = ("mov+alu", "moveq+alu", "load+ext", "moveq+load(movz)", "ext+ext", "mov+alu mem", "load+alu")          # no new data path
 ROWS = [(k, (k,)) for k in PRM + NEW] + [("all of the PRM", PRM), ("those without a new data path", REG), ("all", PRM + NEW)]
-def par(W, FI, fuse): return sweep.cand(S.F, W, 8, 5, 1, 8, **{**S.D64, **S.T029, "fuse": fuse, "FI": FI})
+def par(W, FI, fuse): return {**sweep.cand(S.F, W, 8, 5, 1, 8, **{**S.D64, **S.T029, "FI": FI}), "fuse": fuse}     # (cand takes yes or no)
 if __name__ == "__main__":
     for n in sys.argv[1:]:
         t = pipe.load(n); cols = [(1, 1), (1, 99), (2, 2), (2, 99)]

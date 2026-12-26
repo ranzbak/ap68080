@@ -214,7 +214,7 @@ always @(posedge clk) if (rst_n) begin : main
 		if (e.len != rb) begin fail($sformatf("instruction %0d: pc %h: %0d words, should be %0d", n_i, e.pc, e.len, rb)); break; end
 		mis = e.nxt != rd; isbr = rc[2:0] != 7;
 		if (isbr) begin
-			res.v <= 1; res.taken <= rc[3]; res.known <= e.pred.known; res.way <= e.pred.way;
+			res.v <= 1; res.taken <= rc[3]; res.tk_r <= rc[3]; res.known <= e.pred.known; res.way <= e.pred.way;
 			res.kind <= rc[2:0] == 0 ? BR_COND : rc[2:0] == 3 ? BR_RET : rc[2:0] inside {2, 5} ? BR_CALL : BR_JUMP;
 			res.retarget <= e.pred.taken && rc[3] && {e.pred.target, 1'b0} != rd;
 			res.last <= 31'((e.pc >> 1) + 32'(e.len) - 1); res.target <= rd[31:1];

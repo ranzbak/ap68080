@@ -12,6 +12,9 @@
 // that long, so nothing has to stop behind it: for uop.n clocks, or until u_fin if the number is not known.  A uop with a
 // `late` result leaves EX at once.  What depends on it waits here, by its register, its flags or its AMMX register.
 //
+// With FUSE slot 1 may have a Bcc that reads the flags which slot 0 writes (ex_t.lb): it is resolved in WB, a clock later than others, and what is
+// in EX then goes without effect if the prediction was wrong.  A unit cannot take its start back: its uop does not leave RR directly behind such a pair.
+//
 // A group of two: what issue has to see to is checked at the end of this file; what may happen between the two, ap68080_commit.sv.
 `default_nettype none
 module ap68080_agen
@@ -21,6 +24,7 @@ module ap68080_agen
 	import ap68080_pkg::RT_HEAD, ap68080_pkg::RT_TAIL, ap68080_pkg::RT_CAS2, ap68080_pkg::RT_FMV, ap68080_pkg::RT_FLONG, ap68080_pkg::RT_FBUSY;
 #(
 	parameter int PIPES = ap68080_pkg::PIPES,
+	parameter bit FUSE  = ap68080_pkg::FUSE,
 	parameter int QD    = 16
 )(
 	input  wire logic                          clk, rst,
@@ -109,6 +113,7 @@ module ap68080_agen
 		slot1.br = v ? x.br : BR_NONE;
 		{slot1.a_sxw, slot1.a_upd, slot1.imm_b, slot1.alt, slot1.n, slot1.late, slot1.wst} = '0;
 		slot1.un = ap68080_pkg::U_NONE; slot1.last = 1'b1;
+		slot1.lb = FUSE && v && x.lb;
 	endfunction
 
 	//----------------------------------------------------------------------
@@ -137,14 +142,15 @@ module ap68080_agen
 		           frd: in_uop[0].frd, wa: in_uop[0].wa, wb: in_uop[0].wb, wd: in_uop[0].wd,
 		           fpu: in_uop[0].un == U_FP, fp: in_uop[0].fp};
 		if (PIPES > 1) for (int p = 0; p < PIPES; p++) if (in_v[p] && in_uop[p].aq) begin in_g.a.idx_v = 1'b1; in_g.a.idx = iu[p].d_reg; end
-		for (int p = 1; p < PIPES; p++) in_g.a.frd |= in_uop[p].frd & {2{in_v[p]}};
+		for (int p = 1; p < PIPES; p++) in_g.a.frd |= in_uop[p].frd & {2{in_v[p]}} & {1'b1, !(FUSE && iu[0].ccr_we[3:0] == 4'hF)};     // (slot 0's: no wait)
 		for (int p = 0; p < PIPES; p++) begin
 			in_g.x[p] = '{op: iu[p].op, sz: iu[p].sz, cond: iu[p].cond, ccr_we: iu[p].ccr_we,
 			              a_src: iu[p].a_src, a_reg: iu[p].a_reg, a_sxw: iu[p].a_sxw, a_upd: iu[p].a_upd,
 			              b_src: iu[p].b_src, b_reg: iu[p].b_reg, b_upd: iu[p].b_upd,
 			              imm: iu[p].imm, imm_b: iu[p].imm_b, d_v: iu[p].d_v, d_reg: iu[p].d_reg,
 			              br: iu[p].br, pred: iu[p].pred, alt: iu[p].target, un: in_uop[p].un, n: in_uop[p].n,
-			              late: in_uop[p].late, wst: in_uop[p].wst, last: iu[p].last};
+			              late: in_uop[p].late, wst: in_uop[p].wst, last: iu[p].last,
+			              lb: FUSE && p == 1 && in_uop[p].frd[0] && iu[0].ccr_we[3:0] != 4'd0};
 		end
 		in_g.pc   = iy.pc;
 		in_g.ilen = iy.ilen;
@@ -159,6 +165,7 @@ module ap68080_agen
 	logic        rr_v;
 	grp_t        rr, win_q;
 	logic        first, alone;               // the next group to leave RR was replayed; it runs alone
+	logic        lbh;                        // the group of the clock before has a late branch
 	logic        blk;                        // the last group is in a unit, or on the way there
 	logic  [2:0] bn;
 	assign in_fire = in_v[0] && in_rdy && !(kill && redir);
@@ -172,7 +179,7 @@ module ap68080_agen
 	always_ff @(posedge clk) begin
 		if (rst) begin
 			wp <= '0; rp <= '0; cp <= '0;
-			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; blk <= 1'b0; bad <= 1'b0; empty <= 1'b0; clear <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
+			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; blk <= 1'b0; lbh <= 1'b0; bad <= 1'b0; empty <= 1'b0; clear <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
 		end
 		else begin
 			wp <= wp_n;
@@ -196,6 +203,7 @@ module ap68080_agen
 			if (kill || u_fin) blk <= 1'b0;
 			else if (rr_go) blk <= rr.a.late ? rr.x[0].n == N_ROX : rr.x[0].n != 3'd0 && !f_left;
 			else if (bn == 3'd1) blk <= 1'b0;
+			lbh <= FUSE && rr_go && rr.x[PIPES-1].lb;
 			// an exception from the front end: the uop stops here and is taken once all in front of it have committed
 			bad <= rr_v && rr.bad && !kill && (QA+1)'(rp - cp) == (QA+1)'(1);
 		end
@@ -321,7 +329,7 @@ module ap68080_agen
 			.ra(rrn[g]), .q(front[g]));
 	end endgenerate
 	always_comb begin
-		rr_hold = rr.bad || l_hold || f_hold;
+		rr_hold = rr.bad || l_hold || f_hold || (lbh && rr.x[0].un != ap68080_pkg::U_NONE);
 		for (int k = 0; k < 2; k++) begin
 			if (rrv[k] && aq_h[k]) rr_hold = 1'b1;
 			for (int s = 0; s < 4; s++) for (int p = 0; p < PIPES; p++)
@@ -403,6 +411,7 @@ module ap68080_agen
 		if (u_fin) pr[4] <= pr[0];
 		for (int p = 0; p < PIPES; p++) if (rr_go) pr[0][p] <= rr.x[p].d_reg;
 		ag_x <= rr.x;
+		if (PIPES == 1) ag_x[0].lb <= 1'b0;
 		if (f_left) ag_x[0].n <= 3'd0;
 		for (int p = 0; p < PIPES; p++)
 			if (rr.x[p].br == BR_COND && rr.x[p].pred) ag_x[0].alt <= rr.pc + {27'd0, rr.ilen, 1'b0};
@@ -531,7 +540,7 @@ module ap68080_agen
 			end
 			if (hit(x.d_v, x.d_reg, y) || hit(x.upd_v, x.upd_reg, y) ||
 			    (x.d_v && y.d_v && x.d_reg == y.d_reg) || (x.upd_v && y.d_v && x.upd_reg == y.d_reg) || (y.upd_v && x.d_v && y.upd_reg == x.d_reg)) bad_pair = "a register of both";
-			if ((x.ccr_we[4] && in_uop[PIPES-1].frd[1]) || (x.ccr_we[3:0] != 4'd0 && in_uop[PIPES-1].frd[0])) bad_pair = "a flag of slot 0 read in slot 1";
+			if ((x.ccr_we[4] && in_uop[PIPES-1].frd[1]) || (x.ccr_we[3:0] != 4'd0 && in_uop[PIPES-1].frd[0] && !(FUSE && y.op == OP_BCC && y.br == BR_COND && !y.d_v))) bad_pair = "a flag of slot 0 read in slot 1";
 			if (bad_pair != "") begin $display("FAIL: agen: a group of two with %s, pc %08x, %08x", bad_pair, x.pc, y.pc); $finish; end
 		end
 	end endgenerate

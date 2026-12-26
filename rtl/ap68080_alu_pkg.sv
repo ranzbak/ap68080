@@ -87,5 +87,20 @@ package ap68080_alu_pkg;
 		{alu_slot1.ux, alu_slot1.fbit, alu_slot1.fchk, alu_slot1.fccr, alu_slot1.tcc} = '0;
 		{alu_slot1.bit_v, alu_slot1.bset, alu_slot1.bclr, alu_slot1.tas, alu_slot1.scc, alu_slot1.ea} = '0;
 	endfunction
+	// a condition, of the flags {N,Z,V,C}
+	function automatic logic cc(input logic [3:0] cond, f);
+		logic t;
+		case (cond[3:1])
+			3'd0:    t = 1'b1;                       // T, F
+			3'd1:    t = !f[0] && !f[2];             // HI, LS
+			3'd2:    t = !f[0];                      // CC, CS
+			3'd3:    t = !f[2];                      // NE, EQ
+			3'd4:    t = !f[1];                      // VC, VS
+			3'd5:    t = !f[3];                      // PL, MI
+			3'd6:    t = f[3] == f[1];               // GE, LT
+			default: t = !f[2] && f[3] == f[1];      // GT, LE
+		endcase
+		cc = t ^ cond[0];
+	endfunction
 endpackage
 `default_nettype wire

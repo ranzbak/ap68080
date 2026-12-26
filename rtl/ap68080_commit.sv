@@ -28,6 +28,9 @@
 // again: it is in slot 0 after that.  All but the first are an `att` without an exception, whose next PC is slot 1's.  An access of
 // slot 1 that is cut has not reached the bus, but for the read whose bus error is the reason.
 //
+// A late branch (ex_t.lb, slot 1's) is resolved in WB, in `v`'s clock.  If its prediction was wrong (`lmis`) the group in EX has no effect, and
+// the redirect is in the next clock.  With x_any set it is cut off: so an `att` never meets one.
+//
 // So nothing is recognised in two places, and an interrupt waits for one thing only: the end of the instruction (its routine's
 // last uop, if that was an exception: then it comes before the handler's first instruction).
 //
@@ -71,6 +74,7 @@ module ap68080_commit
 	output logic                               we_pop, we_frz,      // frz: no store may begin, the newest entry stays the newest
 	output logic                               we_ld,               // a load that has waited for the stores does not commit: ex_flt
 	input  wire logic                          ex_st, ex_slot,
+	input  wire logic                          ex_lb, w_lb, w_tk, w_wrong,
 	input  wire logic                          ex_last, ex_u, ex_trap, ex_chk,
 	input  wire logic      [PIPES-1:0]         ex_odd,
 	input  wire uexc_t                         ux,          // with ex_u
@@ -135,6 +139,7 @@ module ap68080_commit
 	logic drop1;                                 // slot 1 was behind a wrongly predicted branch: ccr has its flags
 	logic [4:0]  upd_reg;
 	logic [31:0] upd_val;
+	logic        was;                            // this kill is a late branch's
 	logic        att, mis;                       // this kill is for the state machine; the target is not the predicted one
 	logic        x_any, t_we, we_stp;
 	logic        cs;                             // this instruction has stored into code
@@ -143,12 +148,14 @@ module ap68080_commit
 	logic        trc;                            // a trace may be due at the next boundary
 	wire logic mis0   = ex_mis[0];
 	wire logic two    = PIPES > 1 && ex_v[PIPES-1];
-	assign     cut    = two && (trc || (ex_slot ? ex_flt : ex_code));
+	wire logic lbw    = PIPES > 1 && v[PIPES-1] && w_lb;
+	wire logic lmis   = PIPES > 1 && v[PIPES-1] && w_wrong;
+	assign     cut    = two && (trc || (ex_lb && x_any) || (ex_slot ? ex_flt : ex_code));
 	wire logic only0  = two && (cut || mis0);
 	wire logic no_acc = only0 && ex_slot;                                     // the access is slot 1's
 	wire logic flt    = ex_v[0] && ex_flt && !(two && ex_slot);
 	wire logic replay = ex_slow && !flt && !no_acc;
-	wire logic done   = !rst && !kill && ex_v[0] && !ex_w && (!ex_slow || no_acc);          // the group commits
+	wire logic done   = !rst && !kill && !lmis && ex_v[0] && !ex_w && (!ex_slow || no_acc);          // the group commits
 	wire logic uxv    = ex_u && ux.v;
 	wire logic odd1   = two && !only0 && ex_odd[PIPES-1];
 	wire logic odd    = ex_odd[0] || odd1;
@@ -161,14 +168,15 @@ module ap68080_commit
 		assign drop1 = 1'b0;
 	end
 	always_ff @(posedge clk) begin
-		kill   <= !rst && !kill && (bad || fe || (ex_v[0] && (ex_slow || (!ex_w && (|(ex_v & ex_mis) || ((x_any || ex_code) && ex_last) || uxv || ex_trap || odd)))));
-		att    <= (!rst && !kill && (bad || fe || flt)) || (done && (((x_any || ex_code) && ex_last) || uxv || ex_trap || odd || cut));
-		redir  <= !replay;
+		kill   <= !rst && !kill && (lmis || bad || fe || (ex_v[0] && (ex_slow || (!ex_w && (|(ex_v & ex_mis) || ((x_any || ex_code) && ex_last) || uxv || ex_trap || odd)))));
+		att    <= (!rst && !kill && !lmis && (bad || fe || flt)) || (done && (((x_any || ex_code) && ex_last) || uxv || ex_trap || odd || cut));
+		redir  <= !replay || lmis;
+		was    <= lmis;
 		mis    <= ex_v[0] && mis_n;
 		taken  <= ex_taken;
-		target <= two && !mis0 ? ex_tgt[PIPES-1] : ex_tgt[0];
+		if (!lmis) target <= two && !mis0 ? ex_tgt[PIPES-1] : ex_tgt[0];
 		for (int p = 0; p < PIPES; p++) begin
-			v[p]     <= !rst && !kill && ex_v[p] && !ex_w && !replay && !flt && !(p > 0 && only0);
+			v[p]     <= !rst && !kill && !lmis && ex_v[p] && !ex_w && !replay && !flt && !(p > 0 && only0);
 			d_v[p]   <= ex_d_v[p];
 			d_reg[p] <= ex_d_reg[p];
 		end
@@ -204,9 +212,10 @@ module ap68080_commit
 		end
 	end
 	assign jump    = kill && redir && !att;
-	assign res     = '{v: (PIPES > 1 && cp_bs1 ? v[PIPES-1] : v[0]) && cp_bs.v, kind: cp_bs.kind, taken: taken, known: cp_bs.known, way: cp_bs.way,
-	                   retarget: cp_bs.wrong || (mis && cp_bs.pred && taken), last: cp_bs.last,
-	                   target: mis ? target[31:1] : cp_bs.target};
+	wire logic res_t = lbw ? w_tk : taken, res_m = lbw ? w_wrong : mis;
+	assign res     = '{v: (PIPES > 1 && cp_bs1 ? v[PIPES-1] : v[0]) && cp_bs.v, kind: cp_bs.kind, taken: res_t, known: cp_bs.known, way: cp_bs.way,
+	                   retarget: cp_bs.wrong || (res_m && cp_bs.pred && res_t), last: cp_bs.last,
+	                   target: res_m ? target[31:1] : cp_bs.target, tk_r: taken, was: was};
 	assign st_push = st;
 	always_comb begin
 		rf_we[0] = upd_v; rf_wa[0] = upd_reg; rf_wd[0] = upd_val;
@@ -408,6 +417,9 @@ module ap68080_commit
 	logic [31:0] s_ea; logic [1:0] s_sz; logic s_slot;
 	always_ff @(posedge clk) if (ex_rejd && !kill && !rst && (ex_st || ex_code || ex_u || ex_trap || |(ex_v & ex_mis) || two || t_we)) begin
 		$display("FAIL: commit: a uop with a store, an exception or a branch is rejected late"); $finish;
+	end
+	always_ff @(posedge clk) if (!rst && ((lbw && kill) || (lmis && ex_v[0] && (ex_u || ex_w)))) begin
+		$display("FAIL: commit: a late branch in WB with a kill, or a unit behind it"); $finish;
 	end
 	always_ff @(posedge clk) begin s_ea <= ex_ea; s_sz <= ex_size; s_slot <= ex_slot; end
 	always_comb begin

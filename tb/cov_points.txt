@@ -582,6 +582,9 @@ pair branch first right
 pair branch first wrong
 pair branch second right
 pair branch second wrong
+pair late branch right
+pair late branch wrong
+pair late branch cut
 pair jump second
 pair return second
 pair load first

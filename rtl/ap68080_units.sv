@@ -157,12 +157,16 @@ module ap68080_units
 	//----------------------------------------------------------------------
 	// shifts, rotates, BCD, PACK
 	//----------------------------------------------------------------------
-	// X may be that of the shift right before, whose flags are on their way to the CCR
-	wire logic [4:0] ccr_x = {lw.v && lw.we[4] ? lw.f[4] : ccr[4], ccr[3:0]};
+	// X may be that of the shift right before, whose flags are on their way to the CCR.  Only for shifts and rotates: ABCD, SBCD, NBCD have waited in RR
+	wire logic x_n = lw.v && lw.we[4] ? lw.f[4] : ccr[4];
+`ifndef SYNTHESIS
+	logic go_q; always_ff @(posedge clk) go_q <= go && !rst;
+	always_ff @(posedge clk) if (go_q && u.op inside {OP_ABCD, OP_SBCD, OP_NBCD} && x_n != ccr[4]) begin $display("FAIL: units: a BCD operation before its X"); $finish; end
+`endif
 	logic [31:0] sh_res, bcd_res;
 	logic  [4:0] sl_fl;
 	logic        shift;
-	ap68080_slow slow (.clk, .go, .op_n(x.op), .sz_n(x.sz), .cnt_n(a[5:0]), .op(u.op), .a(ua), .sel(u.w[27:16]), .pf({u.cond[0], u.w[7]}), .b(ub), .ccr(ccr_x),
+	ap68080_slow slow (.clk, .go, .op_n(x.op), .sz_n(x.sz), .cnt_n(a[5:0]), .op(u.op), .a(ua), .sel(u.w[27:16]), .pf({u.cond[0], u.w[7]}), .b(ub), .ccr, .x_n,
 		.shift, .sh_res, .bcd_res, .fl(sl_fl));
 
 	//----------------------------------------------------------------------

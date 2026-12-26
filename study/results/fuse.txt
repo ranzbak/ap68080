@@ -1,0 +1,90 @@
+
+dhry: 520064 instructions; clocks without fusing, PIPES/decoders 1/1: 806852, 1/-: 784883, 2/2: 698545, 2/-: 697658
+  mov+alu                            0.60   0.62   0.69   0.69      9.3
+  moveq+alu                          0.20   0.21   0.23   0.23      3.1
+  load+ext                           0.20   0.21   0.23   0.23      3.1
+  moveq+load(movz)                   0.00   0.00   0.00   0.00      0.0
+  ext+ext                            0.00   0.00   0.00   0.00      0.0
+  quad move/clr                      1.00   1.03   1.04   1.27     15.5
+  subq+bcc                           0.20   0.21   0.46   0.46      3.1
+  mov+alu mem                        0.40   0.41   0.23   0.23     12.4
+  load+alu                           0.00   0.00   0.00   0.00      0.0
+  cmp+bcc                            6.90   7.09   6.69  11.45    107.1
+  all of the PRM                     2.10   2.16   2.43   2.66     32.6
+  those without a new data path      1.40   1.44   1.39   1.39     27.9
+  all                                9.40   9.66   9.35  14.22    152.2
+
+whet: 185384 instructions; clocks without fusing, PIPES/decoders 1/1: 962781, 1/-: 959486, 2/2: 952013, 2/-: 951682
+  mov+alu                            0.00   0.00   0.00   0.00      0.2
+  moveq+alu                          0.17   0.17   0.17   0.17      8.8
+  load+ext                           0.00   0.00   0.00   0.00      0.0
+  moveq+load(movz)                   0.00   0.00   0.00   0.00      0.0
+  ext+ext                            0.00   0.00   0.00   0.00      0.0
+  quad move/clr                      0.00   0.00   0.00   0.00      0.0
+  subq+bcc                           0.00   0.00   0.00   0.00      0.0
+  mov+alu mem                        0.00   0.00   0.00   0.00      0.2
+  load+alu                           0.48   0.48   0.48   0.48     24.7
+  cmp+bcc                            0.68   0.61   0.87   0.94     37.3
+  all of the PRM                     0.17   0.17   0.17   0.17      9.0
+  those without a new data path      0.66   0.66   0.66   0.65     33.8
+  all                                1.34   1.27   1.52   1.60     71.1
+
+a0: 670091 instructions; clocks without fusing, PIPES/decoders 1/1: 1571524, 1/-: 1443660, 2/2: 1408302, 2/-: 1406284
+  mov+alu                            0.66   0.72   0.61   0.62     15.5
+  moveq+alu                          0.07   0.08   0.08   0.08      3.3
+  load+ext                           0.00   0.00   0.00   0.00      0.0
+  moveq+load(movz)                   0.00   0.00   0.00   0.00      0.0
+  ext+ext                            0.00   0.00   0.00   0.00      0.0
+  quad move/clr                      0.00   0.00  -0.00   0.00      0.0
+  subq+bcc                           0.00   0.00   0.00   0.00      0.0
+  mov+alu mem                        0.00   0.00   0.00   0.00      0.0
+  load+alu                           0.01   0.00   0.00   0.00      0.2
+  cmp+bcc                            9.55  10.38   1.54  10.90    229.0
+  all of the PRM                     0.73   0.80   0.69   0.69     18.7
+  those without a new data path      0.74   0.80   0.69   0.70     19.0
+  all                               10.29  11.19   2.23  11.60    248.0
+
+a1: 667143 instructions; clocks without fusing, PIPES/decoders 1/1: 1564501, 1/-: 1431713, 2/2: 1398227, 2/-: 1396155
+  mov+alu                            0.32   0.35   0.35   0.35      7.4
+  moveq+alu                          0.17   0.19   0.07   0.07      5.6
+  load+ext                           0.00   0.00   0.00   0.00      0.0
+  moveq+load(movz)                   0.00   0.00   0.00   0.00      0.0
+  ext+ext                            0.00   0.00   0.00   0.00      0.0
+  quad move/clr                      0.00   0.00  -0.00   0.00      0.0
+  subq+bcc                           0.00   0.00   0.00   0.00      0.0
+  mov+alu mem                        0.00   0.00   0.00   0.00      0.0
+  load+alu                           0.00   0.00   0.00   0.00      0.1
+  cmp+bcc                            9.88  10.79   1.52  11.29    236.5
+  all of the PRM                     0.50   0.54   0.42   0.42     13.0
+  those without a new data path      0.50   0.54   0.42   0.43     13.2
+  all                               10.38  11.33   1.94  11.72    249.6
+
+si: 54190 instructions; clocks without fusing, PIPES/decoders 1/1: 66816, 1/-: 66523, 2/2: 44549, 2/-: 44416
+  mov+alu                            0.00   0.00   0.00   0.00      0.0
+  moveq+alu                          0.00   0.00   0.00   0.00      0.0
+  load+ext                           0.00   0.00   0.00   0.00      0.0
+  moveq+load(movz)                   0.00   0.00   0.00   0.00      0.0
+  ext+ext                            3.83   3.84  -0.02   0.00     47.2
+  quad move/clr                      0.00   0.00   0.00   0.00      0.0
+  subq+bcc                           0.00   0.00   0.00   0.00      0.0
+  mov+alu mem                        0.00   0.00   0.00   0.00      0.0
+  load+alu                           0.00   0.00   0.00   0.00      0.0
+  cmp+bcc                            0.10   0.09   0.14   0.14      1.2
+  all of the PRM                     3.83   3.84  -0.02   0.00     47.2
+  those without a new data path      3.83   3.84  -0.02   0.00     47.2
+  all                                3.93   3.93   0.12   0.14     48.4
+
+im: 126677 instructions; clocks without fusing, PIPES/decoders 1/1: 428227, 1/-: 428006, 2/2: 397958, 2/-: 397875
+  mov+alu                            1.12   1.12   1.21   1.21     47.4
+  moveq+alu                          0.00   0.00   0.00   0.00      0.0
+  load+ext                           0.00   0.00   0.00   0.00      0.0
+  moveq+load(movz)                   0.00   0.00   0.00   0.00      0.0
+  ext+ext                            0.00   0.00   0.00   0.00      0.0
+  quad move/clr                      0.00   0.00   0.00   0.00      0.0
+  subq+bcc                           0.02   0.02   0.02   0.03      0.5
+  mov+alu mem                        0.00   0.00   0.00   0.00      0.0
+  load+alu                           0.84   0.84   0.30   0.30     28.4
+  cmp+bcc                            0.30   0.30   0.32   0.32     10.1
+  all of the PRM                     1.14   1.14   1.22   1.24     47.9
+  those without a new data path      1.96   1.96   1.51   1.51     75.8
+  all                                2.28   2.28   1.83   1.86     86.4
