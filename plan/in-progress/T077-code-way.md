@@ -47,6 +47,16 @@ Read the turn a clock earlier into a register, as T075 did. If that costs a cloc
 
 (dated lines, only added to)
 
+- 26 Dec: `t_icway` fails on main with 12 KB (test 1), with one and two pipes and in all modes of the memory port; 4 and 8 KB read nothing in round 2. With a turn for each set it passes. The bench got a counter for code (`$F2CC`).
+- 26 Dec: `bench_nocache`: with both caches off some loops got slower by up to 6 % and its start-up loop by 27 % (two pipes): blocks of two sets that may not be cached met in one way (plan, 5). So after a fill that was not kept the
+  next way after the last one is taken, as before: `way_n = fl_keep ? turn : fl_way + 1`, one LUT for each bit. All its clocks are now those of main, with +slowack=7 as well.
+- 26 Dec: planted faults, 12, each in a copy with one and two pipes in `tb_fetch` (30 seeds) and two pipes in `t_icway` (all modes). Both catch eight: the turn stands still, moves two steps, is one for all sets, one for all with
+  a step more behind set 127, one for two sets, is read at F1's address, the way moves in the middle of a fill, or between its data and its tag. Only the new check in `tb_fetch` finds: the way moves behind the victim's tag when the fill was not
+  the set's next (`fl_way <= turn` as `fl_inv` ends), no rule for fills that are not kept. `fl_vv` always 0 or of another way: `tb_fetch` with two pipes (a store into code on its way is not noticed, seed 5); with one pipe not in 30 seeds.
+- 26 Dec: a fault of the new check itself: seed 66 with one pipe, "a tag of ways 0100, the fill's way is 1". A reset between two seeds came in the clock in which a turn moves on (seen with a print of that case): the core's turn moved, the bench's
+  copy did not. The bench now takes the turns over from the core during a reset. Seeds 1 to 200 pass with one and two pipes.
+- 26 Dec: the first VM run of the program legs had no `sw/` in its copies ("aborting", as in T075). Run again.
+
 ## Result
 
 (test command, result, commit hash)

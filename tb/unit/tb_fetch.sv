@@ -139,8 +139,10 @@ endtask
 // The way of a fill: the tag that goes, the rows that are written and the tag that comes are of one way, the next one of its set; behind a fill
 // that was not kept the one after that fill's
 logic [1:0] w_turn [IC_KB * 4] = '{default: '0}; logic [1:0] w_f = 0; logic w_kept = 1; int n_fill = 0;
-always @(posedge clk) if (!rst_n) w_kept = 1;
-else begin : ways
+always @(posedge clk) if (!rst_n) begin             // (a reset may come in the clock in which a turn moves on; any turn is a good start)
+	w_kept = 1;
+	foreach (w_turn[i]) w_turn[i] = dut.turns.mem[i];
+end else begin : ways
 	automatic int k = int'(fill_addr[31:6] % (IC_KB * 4));
 	if (|tag_we && !dut.sweep && !dut.inv_c2) begin
 		if (!tag_wv) begin
