@@ -56,7 +56,7 @@ module ap68080_issue
 	logic  [PIPES-1:0][QA:0]    qw, qr;
 	logic  [PIPES-1:0][QA-1:0]  h_ix, tix;
 	logic  [PIPES-1:0]          tv, ne, we, pop, half;
-	logic                       h_v, h_free, have, nul, turn, h_lane, pair;
+	logic                       h_v, h_free, have, nul, turn, h_lane, pair, h_aq, h2_aq;       // h_aq: uop_t.aq
 	always_comb begin                             // (the fields that a routine does not look at stay as they are)
 		qi = r;
 		we = r_v;
@@ -85,14 +85,14 @@ module ap68080_issue
 		assign first = hd[0];
 		assign have  = ne[0] || r_v[0];
 		assign pop   = h_free && have;
-		assign turn  = 1'b0; assign h_lane = 1'b0; assign nul = 1'b0; assign pair = 1'b0;
+		assign turn  = 1'b0; assign h_lane = 1'b0; assign h_aq = 1'b0; assign h2_aq = 1'b0; assign nul = 1'b0; assign pair = 1'b0;
 	end else begin : g_two
 		// f0, f1, fx: the registers {An, number} of op[2:0] or EA0, of op[11:9] or EA1, and an index; u: used, w: written
 		typedef struct packed {
 			logic       s0, s1;                   // may be in slot 0, 1
 			logic       u0, u1, ux, w0, w1;
 			logic [3:0] f0, f1, fx;
-			logic       ad, frd, fwr;             // uses the address stage; reads, writes flags
+			logic       ad, ix, aq, frd, fwr, br; // uses the address stage; ... with an index; ... but is ADDQ or SUBQ #,An; reads, writes flags; a branch
 			dord_t      o;
 		} pat_t;
 		`include "gen/ap68080_pair.svh"
@@ -117,11 +117,14 @@ module ap68080_issue
 			p.w0 = t.sp || t.wy || (t.e0 && (d.ea0.m == EM_AIP || d.ea0.m == EM_APD || (t.w0 && d.ea0.m <= EM_AN)));
 			p.w1 = t.wx || (t.e1 && (d.ea1.m == EM_AIP || d.ea1.m == EM_APD || (t.w1 && d.ea1.m <= EM_AN)));
 			p.ad  = t.ag || m0 || m1;
+			p.ix  = x0 || x1 || (d.ea0.m <= EM_AN && (t.av || (t.v0 && d.sz != SZ_L)));       // (MOVEA.L Rn,An has Rn as base)
+			p.aq  = t.ag && t.ya && t.wy;
+			p.br  = t.br;
 			p.frd = (t.frd && !(t.cc && d.opw[11:9] == 3'd0)) || (t.eop && (d.eop == OP_ADDX || d.eop == OP_SUBX || d.eop == OP_NEGX));
 			p.fwr = t.fwr;
 			st    = (t.w0 && m0) || (t.w1 && m1);
 			p.s1  = t.ok && !x_v && d.exc == 8'd0 && !d.mi && !d.po && !d.t0 && d.ren == 4'd0 && !d.ba && !o.odd && !o.nul;
-			p.s0  = p.s1 && !t.br && !st;
+			p.s0  = p.s1 && !st && !(t.br && (d.pred || !t.cc));
 			p.o   = o;
 			if (x_v) p.o = '0;
 			return p;
@@ -132,7 +135,7 @@ module ap68080_issue
 		pat_t [1:0] pi, pq;
 		pat_t       a, b;
 		dord_t      oh;
-		logic       tn, hl;
+		logic       tn, hl, two;
 		for (genvar g = 0; g < 2; g++) begin : g_p
 			assign pi[g] = pat(r[g], ro[g]);
 			ap68080_lutram #(.AW(QA), .DW($bits(pat_t))) p (.clk, .we(we[g]), .wa(qw[g][QA-1:0]), .wd(pi[g]), .ra(qr[g][QA-1:0]), .q(pq[g]));
@@ -145,13 +148,15 @@ module ap68080_issue
 		assign nul    = !turn && oh.nul;
 		assign a = pq[turn];                      // the oldest and the next one
 		assign b = pq[!turn];
-		assign pair = &ne && (turn || a.o.fol) && a.s0 && b.s1 && !(a.ad && b.ad) &&
-		              !hit(a.w0, a.f0, b) && !hit(a.w1, a.f1, b) && !(a.fwr && b.frd) &&           // rule 4
-		              !(a.ad && (hit(b.w0, b.f0, a) || hit(b.w1, b.f1, a)));                        // rule 5
+		// one address stage: beside another use of it, ADDQ #,An is an ALU's operation, whose sum the next address can have (uop_t.aq)
+		assign two  = a.ad && b.ad;
+		assign pair = &ne && (turn || a.o.fol) && a.s0 && b.s1 && !(two && !(a.aq && !b.ix) && !(b.aq && !a.ix)) && !(a.br && b.br) &&       // rules 2, 3
+		              !hit(a.w0, a.f0, b) && !hit(a.w1, a.f1, b) && !(a.fwr && b.frd);             // rule 4
 		assign pop[0] = h_free && (turn ? pair : have);
 		assign pop[1] = h_free && (turn ? have : pair);
 		always_ff @(posedge clk) begin
 			if (h_free) hl <= turn;
+			if (h_free) begin h_aq <= pair && two && !(b.aq && !a.ix); h2_aq <= two && b.aq && !a.ix; end
 			if (pop[0])      tn <= oh.fol && !(pop[1] && !turn);
 			else if (pop[1]) tn <= 1'b0;
 			if (rst || flush) tn <= 1'b0;
@@ -162,17 +167,17 @@ module ap68080_issue
 		bit  st;
 		initial st = $test$plusargs("pairs") != 0;
 		always_ff @(posedge clk) if (st && !rst && !flush) begin
-			nc[0]++;
-			if (!h_free) nc[1]++; else if (!have) nc[2]++; else if (nul) nc[3]++;
-			else if (pair) nc[4]++;
-			else if (!(ne[turn] && ne[!turn])) nc[5]++;                 // the next one was not in the queue
-			else if (!turn && !a.o.fol) nc[6]++;                        // there is none in lane 1
-			else if (!a.s0) nc[a.s1 ? 7 : 8]++;                         // a branch or a store in slot 0; ... an instruction that goes alone
-			else if (!b.s1) nc[9]++;
-			else if (a.ad && b.ad) nc[10]++;
-			else if (a.fwr && b.frd) nc[11]++;
-			else nc[12]++;                                              // registers
-			if (h_v && !h_free) nc[!room ? 13 : 14]++;                  // no room in the window; more uops
+			nc[0] <= nc[0] + 1;
+			if (!h_free) nc[1] <= nc[1] + 1; else if (!have) nc[2] <= nc[2] + 1; else if (nul) nc[3] <= nc[3] + 1;
+			else if (pair) nc[4] <= nc[4] + 1;
+			else if (!(ne[turn] && ne[!turn])) nc[5] <= nc[5] + 1;                 // the next one was not in the queue
+			else if (!turn && !a.o.fol) nc[6] <= nc[6] + 1;                        // there is none in lane 1
+			else if (!a.s0) nc[a.s1 ? 7 : 8] <= nc[a.s1 ? 7 : 8] + 1;                         // a branch or a store in slot 0; ... an instruction that goes alone
+			else if (!b.s1) nc[9] <= nc[9] + 1;
+			else if (two && !(a.aq && !b.ix) && !(b.aq && !a.ix)) nc[10] <= nc[10] + 1;
+			else if (a.fwr && b.frd) nc[11] <= nc[11] + 1;
+			else nc[12] <= nc[12] + 1;                                              // registers
+			if (h_v && !h_free) nc[!room ? 13 : 14] <= nc[!room ? 13 : 14] + 1;                  // no room in the window; more uops
 		end
 		final if (st) $display("PAIRS %p", nc);
 `endif
@@ -192,6 +197,7 @@ module ap68080_issue
 	logic [$bits(uword_t)-1:0] uw_raw;
 	uword_t      uw;
 	logic [9:0]  upc, na;
+	logic        emit;                            // h gives a uop in this clock
 	always_ff @(posedge clk) uw_raw <= urom[na];
 	assign uw = uword_t'(uw_raw);
 	logic [PIPES-1:0] em;                         // slots that get a uop
@@ -211,7 +217,7 @@ module ap68080_issue
 			if (rst || flush) h2_v <= 1'b0;
 		end
 		assign em[1] = emit && h2_v;
-		ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .S1(1'b1)) iu (.clk, .rst, .flush, .emit(em[1]), .rec(h2), .word(w2), .sq('0),
+		ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .S1(1'b1), .VB(1'b1)) iu (.clk, .rst, .flush, .emit(em[1]), .aq(h2_aq), .rec(h2), .word(w2), .sq('0),
 			.use0(uses(h2.ea0.m, w2, S_EA0, 1'b1)), .use1(uses(h2.ea1.m, w2, S_EA1, 1'b0)), .h_tg(h_lane ? tgs[0] : tgs[1]), .sp_reg, .m_v(), .u_v(u_v[1]), .u(u[1]));
 	end endgenerate
 
@@ -233,7 +239,7 @@ module ap68080_issue
 	logic [5:0]  j_c;
 	logic [9:0]  j_t;
 	logic        ind0, ind1, ptr, ptr1;           // the pointer of EA0 / EA1 is loaded; this uop loads one
-	logic        emit, done, jc;
+	logic        done, jc;
 	logic        ixr;                             // the number has come: it is in the record now, as what the instruction says
 	logic [1:0]  ixk;                             // ... and is that of an 0 AMMX register, 1 An, 2 Bn, 3 none
 	logic        mv_act, mv_copy, mv_t11, mv_one, mv_an;  // MOVEM (below)
@@ -371,7 +377,7 @@ module ap68080_issue
 	logic  m_v;
 	assign sq = '{s_use1: s_use1, ptr: ptr, ptr1: ptr1, ind0: ind0, ind1: ind1, ixr: ixr, mv_act: mv_act, mv_one: mv_one, mv_an: mv_an, mv_ld: mv_ld,
 	              mv_t11: mv_t11, mv_n: mv_n, mv_off: mv_off, mv_add: mv_add, mv_mask: mv_mask};
-	ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW)) iu (.clk, .rst, .flush, .emit, .rec(h), .word(uw), .sq, .use0, .use1,
+	ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .VB(PIPES > 1)) iu (.clk, .rst, .flush, .emit, .aq(h_aq), .rec(h), .word(uw), .sq, .use0, .use1,
 		.h_tg(tgs[PIPES > 1 && h_lane ? PIPES-1 : 0]), .sp_reg, .m_v, .u_v(u_v[0]), .u(u[0]));
 	assign empty = !h_v && !(|ne) && !m_v;
 endmodule

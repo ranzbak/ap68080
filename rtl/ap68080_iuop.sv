@@ -14,10 +14,12 @@ module ap68080_iuop
 #(
 	parameter bit X080    = ap68080_pkg::X080,
 	parameter bit FINT_HW = ap68080_pkg::FINT_HW,
-	parameter bit S1      = 1'b0
+	parameter bit S1      = 1'b0,
+	parameter bit VB      = 1'b0       // MOVEA.L Rn,An has Rn as base: beside uop_t.aq the index is not free
 )(
 	input  wire logic        clk, rst, flush,
 	input  wire logic        emit,                // h and uw give a uop in this clock
+	input  wire logic        aq,                  // ADDQ, SUBQ #,An as an ALU's operation (uop_t.aq)
 	input  wire drec_t       rec,
 	input  wire uword_t      word,
 	input  wire iseq_t       sq,                  // slot 0: what the sequencer says
@@ -159,7 +161,7 @@ module ap68080_iuop
 		logic        [15:0] opc;
 `endif
 		logic               words;                // the unit gets the instruction's two words, not a target
-		logic               t0, ser;
+		logic               t0, ser, aq;
 		unit_t              un;                   // the uop's unit, before MOVEM and pointers
 		logic         [2:0] n;
 		logic               miss;                 // the core cannot do this yet
@@ -247,6 +249,14 @@ module ap68080_iuop
 		mn.off = (uw.dyn == 3'd4 && !crl[2 - uw.dynk[1:0]]) ||
 		         (mn.op == OP_FPU && (mn.cnd == FC_CRR || mn.cnd == FC_CRW) && !crl[2 - uw.cval[1:0]]);
 		mn.t0  = h.t0;
+		mn.aq  = aq;
+		if (aq) begin
+			mn.op = OP_ADD; mn.sz = SZ_L; mn.uw.ag = AGM_NONE;
+			mn.oa = '{v: 1'b1, src: OS_IMM, r: 5'd0, mem: 1'b0};
+			mn.ob = '{v: 1'b1, src: OS_REG, r: areg(h.opw[2:0], sp_reg), mem: 1'b0};
+			mn.od = mn.ob;
+			mn.sa = {{13{uw.dsel == DS_NQUICK}}, 4'd0} | {13'd0, uw.dsel == DS_NQUICK ? 4'd0 - {h.opw[11:9] == 3'd0, h.opw[11:9]} : {h.opw[11:9] == 3'd0, h.opw[11:9]}};
+		end
 `ifndef SYNTHESIS
 		mn.opc = h.opc;
 `endif
@@ -415,6 +425,9 @@ module ap68080_iuop
 			AGM_VAL0, AGM_ADDV: begin
 				nu.ag = 1'b1; nu.base_v = m.uw.ag == AGM_ADDV; nu.base = m.rb;
 				if (m.me.m == EM_IMM) nu.disp = (m.isz == SZ_W) ? {{16{m.me.bd[15]}}, m.me.bd[15:0]} : m.me.bd;
+				else if (VB && m.uw.ag == AGM_VAL0 && m.isz == SZ_L) begin
+					nu.base_v = 1'b1; nu.base = (m.me.m == EM_AN) ? m.bre : {m.ren, 1'b0, m.me.r};
+				end
 				else begin
 					nu.idx_v = 1'b1; nu.idx = (m.me.m == EM_AN) ? m.bre : {m.ren, 1'b0, m.me.r}; nu.idx_l = m.isz == SZ_L;
 				end
@@ -562,6 +575,7 @@ module ap68080_iuop
 			u.u.mem = M_NONE; u.u.upd_v = 1'b0; u.u.d_v = 1'b0; u.u.br = BR_NONE; u.u.ccr_we = 5'd0;
 		end
 		u.slot = S1;
+		u.aq   = m.aq;
 		u.bs = '{v: m.br_v && m.uw.br != BR_NONE, kind: m.kind, pred: m.pred, known: m.known, way: m.way, wrong: m.wrong,
 		         last: m.npc[31:1] - 31'd1, target: m.tg[31:1], jc: m.jc};
 `ifndef SYNTHESIS
