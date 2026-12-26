@@ -14,7 +14,8 @@ module ap68080_iuop
 #(
 	parameter bit X080    = ap68080_pkg::X080,
 	parameter bit FINT_HW = ap68080_pkg::FINT_HW,
-	parameter bit S1      = 1'b0
+	parameter bit S1      = 1'b0,
+	parameter bit VB      = 1'b0       // MOVEA.L Rn,An has Rn as base: beside uop_t.aq the index is not free
 )(
 	input  wire logic        clk, rst, flush,
 	input  wire logic        emit,                // h and uw give a uop in this clock
@@ -424,6 +425,9 @@ module ap68080_iuop
 			AGM_VAL0, AGM_ADDV: begin
 				nu.ag = 1'b1; nu.base_v = m.uw.ag == AGM_ADDV; nu.base = m.rb;
 				if (m.me.m == EM_IMM) nu.disp = (m.isz == SZ_W) ? {{16{m.me.bd[15]}}, m.me.bd[15:0]} : m.me.bd;
+				else if (VB && m.uw.ag == AGM_VAL0 && m.isz == SZ_L) begin
+					nu.base_v = 1'b1; nu.base = (m.me.m == EM_AN) ? m.bre : {m.ren, 1'b0, m.me.r};
+				end
 				else begin
 					nu.idx_v = 1'b1; nu.idx = (m.me.m == EM_AN) ? m.bre : {m.ren, 1'b0, m.me.r}; nu.idx_l = m.isz == SZ_L;
 				end

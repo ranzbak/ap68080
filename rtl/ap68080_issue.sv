@@ -92,7 +92,7 @@ module ap68080_issue
 			logic       s0, s1;                   // may be in slot 0, 1
 			logic       u0, u1, ux, w0, w1;
 			logic [3:0] f0, f1, fx;
-			logic       ad, aq, frd, fwr, br;     // uses the address stage; ... but is ADDQ or SUBQ #,An; reads, writes flags; a branch
+			logic       ad, ix, aq, frd, fwr, br; // uses the address stage; ... with an index; ... but is ADDQ or SUBQ #,An; reads, writes flags; a branch
 			dord_t      o;
 		} pat_t;
 		`include "gen/ap68080_pair.svh"
@@ -117,6 +117,7 @@ module ap68080_issue
 			p.w0 = t.sp || t.wy || (t.e0 && (d.ea0.m == EM_AIP || d.ea0.m == EM_APD || (t.w0 && d.ea0.m <= EM_AN)));
 			p.w1 = t.wx || (t.e1 && (d.ea1.m == EM_AIP || d.ea1.m == EM_APD || (t.w1 && d.ea1.m <= EM_AN)));
 			p.ad  = t.ag || m0 || m1;
+			p.ix  = x0 || x1 || (d.ea0.m <= EM_AN && (t.av || (t.v0 && d.sz != SZ_L)));       // (MOVEA.L Rn,An has Rn as base)
 			p.aq  = t.ag && t.ya && t.wy;
 			p.br  = t.br;
 			p.frd = (t.frd && !(t.cc && d.opw[11:9] == 3'd0)) || (t.eop && (d.eop == OP_ADDX || d.eop == OP_SUBX || d.eop == OP_NEGX));
@@ -149,14 +150,13 @@ module ap68080_issue
 		assign b = pq[!turn];
 		// one address stage: beside another use of it, ADDQ #,An is an ALU's operation, whose sum the next address can have (uop_t.aq)
 		assign two  = a.ad && b.ad;
-		assign pair = &ne && (turn || a.o.fol) && a.s0 && b.s1 && !(two && !a.aq && !b.aq) && !(a.br && b.br) &&       // rules 2, 3
-		              !hit(a.w0, a.f0, b) && !hit(a.w1, a.f1, b) && !(a.fwr && b.frd) &&           // rule 4
-		              !(a.ad && !two && (hit(b.w0, b.f0, a) || hit(b.w1, b.f1, a)));                // rule 5
+		assign pair = &ne && (turn || a.o.fol) && a.s0 && b.s1 && !(two && !(a.aq && !b.ix) && !(b.aq && !a.ix)) && !(a.br && b.br) &&       // rules 2, 3
+		              !hit(a.w0, a.f0, b) && !hit(a.w1, a.f1, b) && !(a.fwr && b.frd);             // rule 4
 		assign pop[0] = h_free && (turn ? pair : have);
 		assign pop[1] = h_free && (turn ? have : pair);
 		always_ff @(posedge clk) begin
 			if (h_free) hl <= turn;
-			if (h_free) begin h_aq <= pair && two && !b.aq; h2_aq <= two && b.aq; end
+			if (h_free) begin h_aq <= pair && two && !(b.aq && !a.ix); h2_aq <= two && b.aq && !a.ix; end
 			if (pop[0])      tn <= oh.fol && !(pop[1] && !turn);
 			else if (pop[1]) tn <= 1'b0;
 			if (rst || flush) tn <= 1'b0;
@@ -174,7 +174,7 @@ module ap68080_issue
 			else if (!turn && !a.o.fol) nc[6] <= nc[6] + 1;                        // there is none in lane 1
 			else if (!a.s0) nc[a.s1 ? 7 : 8] <= nc[a.s1 ? 7 : 8] + 1;                         // a branch or a store in slot 0; ... an instruction that goes alone
 			else if (!b.s1) nc[9] <= nc[9] + 1;
-			else if (two && !a.aq && !b.aq) nc[10] <= nc[10] + 1;
+			else if (two && !(a.aq && !b.ix) && !(b.aq && !a.ix)) nc[10] <= nc[10] + 1;
 			else if (a.fwr && b.frd) nc[11] <= nc[11] + 1;
 			else nc[12] <= nc[12] + 1;                                              // registers
 			if (h_v && !h_free) nc[!room ? 13 : 14] <= nc[!room ? 13 : 14] + 1;                  // no room in the window; more uops
@@ -217,7 +217,7 @@ module ap68080_issue
 			if (rst || flush) h2_v <= 1'b0;
 		end
 		assign em[1] = emit && h2_v;
-		ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .S1(1'b1)) iu (.clk, .rst, .flush, .emit(em[1]), .aq(h2_aq), .rec(h2), .word(w2), .sq('0),
+		ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .S1(1'b1), .VB(1'b1)) iu (.clk, .rst, .flush, .emit(em[1]), .aq(h2_aq), .rec(h2), .word(w2), .sq('0),
 			.use0(uses(h2.ea0.m, w2, S_EA0, 1'b1)), .use1(uses(h2.ea1.m, w2, S_EA1, 1'b0)), .h_tg(h_lane ? tgs[0] : tgs[1]), .sp_reg, .m_v(), .u_v(u_v[1]), .u(u[1]));
 	end endgenerate
 
@@ -377,7 +377,7 @@ module ap68080_issue
 	logic  m_v;
 	assign sq = '{s_use1: s_use1, ptr: ptr, ptr1: ptr1, ind0: ind0, ind1: ind1, ixr: ixr, mv_act: mv_act, mv_one: mv_one, mv_an: mv_an, mv_ld: mv_ld,
 	              mv_t11: mv_t11, mv_n: mv_n, mv_off: mv_off, mv_add: mv_add, mv_mask: mv_mask};
-	ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW)) iu (.clk, .rst, .flush, .emit, .aq(h_aq), .rec(h), .word(uw), .sq, .use0, .use1,
+	ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .VB(PIPES > 1)) iu (.clk, .rst, .flush, .emit, .aq(h_aq), .rec(h), .word(uw), .sq, .use0, .use1,
 		.h_tg(tgs[PIPES > 1 && h_lane ? PIPES-1 : 0]), .sp_reg, .m_v, .u_v(u_v[0]), .u(u[0]));
 	assign empty = !h_v && !(|ne) && !m_v;
 endmodule
