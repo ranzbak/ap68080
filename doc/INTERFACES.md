@@ -32,7 +32,7 @@ to them.
 |---|---|---|
 | `fq_t` | F4 to D1, one row of the window | `w[8]` (an aligned block of 16 bytes), `pd[8]` (length 3 bits, branch 1 bit), `pc` of the block, `start` (first word used), `pred_taken` with `stop` (the branch's last word is `stop`-1), `pred_target`, `way`, `known` |
 | `dslot_t` | D1 to D2 | `opw`, `ext[4]`, `pc`, `len`, `more`, `cont`, `pred` (`taken`, `target`, `known`, `way`) |
-| `bres_t` | EX to fetch | a resolved branch: `v`, `kind`, `taken`, `known` and `way` from `pred`, `retarget`, `last`, `target` |
+| `bres_t` | EX to fetch | a resolved branch: `v`, `kind`, `taken`, `known` and `way` from `pred`, `retarget`, `last`, `target`, `tk_r`, `was` |
 | `drec_t` | D2 to D3 | an instruction: first micro-address `rt`, operation, size, `exc`, immediate, both operand addresses worked out, `t0` (on the 68040's T0 trace list), the branch's prediction; for E and B registers `rt2`, `po`, `wr`, `ren`, `wx`, `wy` (ARCHITECTURE.md section 8). With a BANK prefix `pc` and `ilen` are those of the prefix and the instruction together, and the commit port's operation word is the prefix. An exception routine, RTE's second round and the way out of STOP enter as a record too: the back end gives `x_rt` and `x_pc` with `x_v`, and write back has put what the routine reads into the temporaries T8 to T12. The branch target `tg` comes one clock later; its bit 0 is 1 for a direct branch to an odd address |
 | `uop_t` | D3 to RR | `u`: the AP68040's `uop_t` (field list: `ap68040_pkg.sv`), beside it `rb_hi` (reads the wide file), `fuse_kind`, `slot`, and for the commit port `opw`. `u` means what it means in the AP68040, with these differences: `ser` (which includes writes of SR) comes with `br` = BR_IMM to the next instruction; `upd2_*`, `dmv`/`dma`, `ras`, `bst`, `first`, `exr` are always 0. D3 builds `mfc`, `mprog`, `mlock`, `mlocke`, `mwi`, `dyn`/`dynk`, `t0cof`, but the back end does not use them yet (T016, T017, T018, T020). A direct branch to an odd address leaves D3 with `exc` = 3, taken or not. An operation the core has no unit for leaves with `exc` = `EXC_MISS` ($FF, no vector) and no effects, and the core halts at it: `miss` in `ap68080_issue.sv` has the list |
 | `ex_t` | AG to WB | per slot: the fields of `uop_t` that operand read, ALU, branch and write back use |
@@ -70,7 +70,8 @@ Between units and data cache: `dc_do` (a pulse) starts `dc_op` (`dcop_t`: `all`,
   elsewhere is removed inside the unit. The target must still be checked in EX.
 - **EX to fetch.** `res` reports each branch of the right path once, in program order, with `known` and `way` as
   delivered; `last` is the address of its last word. `ex_v` with `ex_pc` (a register) redirects; if a branch causes it,
-  `res` comes in the same clock. A redirect reaches D1's output 5 clocks later. A fused or killed branch must not be reported
+  `res` comes in the same clock, or in the clock before with `was` in this one (a late branch, ARCHITECTURE.md section 5). `tk_r` is `taken` for a branch that
+  comes in the clock of its redirect, from a register. A redirect reaches D1's output 5 clocks later. A fused or killed branch must not be reported
   twice.
 - **D2 to fetch.** `dec_v` for a branch that is always taken, has a target D2 can compute, and came without `pred.taken`:
   `dec_kind`, `dec_last`, `dec_target`. A return goes to `ras_top` (valid in the clock of `dec_v`), which D2 keeps as the

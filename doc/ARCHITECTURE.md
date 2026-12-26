@@ -6,7 +6,7 @@ Marks: (M) measured in `study/`, (P) published, (E) estimated. Experiments are n
 ## 1. Shape
 
 An in-order pipeline of 17 stages that issues **groups**: one instruction per clock with `PIPES=1`, up to two
-with `PIPES=2`, each of which may be a fused pair (`FUSE=1`). A group moves through the stages as one unit; there
+with `PIPES=2`. A group moves through the stages as one unit; there
 is no reordering, no renaming and no slot sliding. This is the structure of the real 68080 (15 stages, groups,
 two pipes in released cores: `ORIGIN.md`).
 
@@ -17,7 +17,7 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 | Parameter | Values | Default | Meaning |
 |---|---|---|---|
 | `PIPES` | 1, 2 | 1 until task T062 passes | instructions issued per clock |
-| `FUSE` | 0, 1 | 0 until task T061 | fused pairs |
+| `FUSE` | 0, 1 | 0 | a compare and its branch in one group (section 5), with `PIPES=2` |
 | `X080` | 0, 1 | 1 | 68080 behaviour where it conflicts with the 68040 (`ISA.md` section 6) |
 | `FINT_HW` | 0, 1 | 1 | FINT/FINTRZ in hardware |
 | `FTRANS_HW` | 0, 1 | 1 | FSIN, FCOS, FSINCOS, FTAN by a program in the FPU (section 9); 0: vector 11, as a 68040 |
@@ -107,7 +107,7 @@ Forwarding into EX (operands of the ALUs):
 The ALU operands are read in DC3, not in RR: read in RR they would miss the results of the four groups in between. So
 EX needs one forwarding source per slot, not two.
 | CCR of the previous clock | condition of Bcc/Scc/DBcc/ADDX... | fixed |
-| CCR of slot 0, same clock | slot 1 **only** for a fused compare-and-branch | fixed; costs margin (E3: +0.35 ns with, +0.67 ns without), so it is part of `FUSE` |
+| CCR of slot 0, same clock | none: with `FUSE` slot 1's Bcc looks at the CCR in WB (section 5) | - |
 
 Forwarding into AG (base and index registers):
 
@@ -220,8 +220,7 @@ Flushes (all take effect on a clock edge; the redirect address is a register):
 | Exception, access error, trace, interrupt, STOP, RESET | WB | everything; the front end then stays empty (`hold`) | nothing: the microcode of `ap68080_commit.sv`'s choice comes from D3's queue; its last uop jumps |
 | Store into a line of code that is in the I-cache or on its way (MEMORY.md section 4) | WB, at the end of the instruction | everything; through `ap68080_commit.sv` as an interrupt | next instruction, when the line is invalid |
 
-A branch is resolved in EX from the **registered** flags. A compare and its branch in the same group are only
-possible as a fused pair. Resolving every branch in the clock of its compare would give +1 to +10 % (model row
+A branch is resolved in EX from the **registered** flags, or in WB if its compare is in the same group (section 5). Resolving every branch in the clock of its compare would give +1 to +10 % (model row
 C7) and is ideas file I206.
 
 ## 4. Issue rules (`PIPES=2`)
@@ -234,7 +233,7 @@ Slot 1 goes with slot 0 only if all of these hold; otherwise it waits one clock 
    taken; one branch at most.
 3. One address per clock: memory operand, LEA, MOVEA, ADDA, SUBA, ADDQ and SUBQ to An, push and pop use it. But ADDQ or SUBQ to An goes beside any
    address without an index: its sum comes from its slot's ALU then (`aq`), and AG also works it out for the addresses that follow.
-4. Slot 1 reads no register and no flag that slot 0 writes (except in a fused pair), and writes no register that
+4. Slot 1 reads no register and no flag that slot 0 writes (except a Bcc the flags, section 5), and writes no register that
    slot 0 writes.
 5. (Not needed any more: slot 1 may write an address register that slot 0 uses; AG has read it; that holds when the pair is replayed too.)
 6. No trace bit is set. No interrupt is pending. The back end sees to this one (below).
@@ -263,7 +262,7 @@ again and is in slot 0 then, where everything works as with one pipe.
 |---|---|
 | Wrong prediction in slot 0 | redirect to the target, as for a branch alone |
 | Slot 1's access is forbidden, had a bus error, or waited for a store that had one | the state machine, without an exception: to slot 1's PC. The access comes again and faults in slot 0 |
-| T1, T0 or a trace that is due | the state machine: the trace of slot 0's instruction |
+| T1, T0 or a trace that is due; `x_any` in front of a late branch (section 5) | the state machine: the trace of slot 0's instruction |
 | Store of slot 0 into code | the state machine: slot 1's instruction is fetched when the line is invalid |
 
 An interrupt, a store's bus error and a chipset write into code are taken behind slot 1: the pair commits whole. That is the end of an instruction too, and it
@@ -281,20 +280,22 @@ critical path, would have one more input. An `aq` never comes alone, and there i
 Measured on the traces (`study/results/sweep.txt`): 80 to 89 % of the clocks issue one instruction even with
 three slots allowed; the second pipe plus fusing gives 5 to 15 %.
 
-## 5. Fused pairs (`FUSE=1`)
+## 5. Compare and branch in one group (`FUSE=1`, T061; two pipes only)
 
-Detected in D2, turned into one uop that occupies one slot. Both instructions commit together; an exception
-reports the first one's PC and nothing of the pair has happened. Never fused: across a predicted-taken branch,
-with a trace bit set, when the second instruction is a branch target in the BTC.
+Not a fused uop: an instruction that writes the flags in slot 0 and a Bcc that reads them in slot 1 are an ordinary pair with a mark (`ex_t.lb`, "late
+branch"; not DBcc). Rule 4 allows it. Everything said about pairs in section 4 holds, but for this:
 
-| Pair | Becomes | Share of instructions (M) |
-|---|---|---|
-| MOVE Dx,Dy + op Dz,Dy | three-operand op | 0.3 to 19 % |
-| MOVEQ #n,Dy + op Dz,Dy | op with immediate | up to 4 % |
-| MOVEQ #0,Dy + MOVE.B/W mem,Dy | zero-extending load | up to 3 % |
-| MOVE.B/W mem,Dy + EXT/EXTB Dy | sign-extending load | 0.1 to 0.5 % |
-| MOVE.L/CLR.L pairs on consecutive addresses | one 64-bit store | 0 to 2.6 % |
-| SUBQ/ADDQ/CMP/TST + Bcc | compare-and-branch | 0.2 to 0.4 % |
+- **The branch is resolved in WB**, from the CCR, which has slot 0's flags then: flags, condition and "wrong" are three levels; behind the ALU in the same clock they
+  do not fit. A Bcc in the group behind its compare is resolved in the same clock as this one, so a wrong prediction costs what it costs without the pair.
+- **A wrong prediction** (`lmis` in `ap68080_commit.sv`): the group behind is in EX then. It does not commit, and its access has not been on the bus. The redirect
+  comes in the next clock; the CCR comes back from the committed one, as after every kill.
+- **`res` comes in WB, a clock before the redirect** (`bres_t.was`). The way from the CCR ends in registers of the fetch unit: the address of the direction table looks at
+  `bres_t.tk_r`, a register, because no late branch is reported in the clock of a redirect.
+- **A uop for a unit** does not leave RR directly behind such a pair: a unit cannot take its start back. It waits one clock.
+- **Cut**: with `x_any` set (an interrupt and the like) the pair is cut in front of the branch.
+
+The other pairs of the 68080's manual (MOVE + op, MOVEQ + op, zero and sign extending loads, two MOVE.L to one 64-bit store) bring 2.1 to 2.7 % of Dhrystone together
+on the model, and less than 1 % of the other traces (`study/results/fuse.txt`): not built.
 
 ## 6. Precise state
 
@@ -312,7 +313,7 @@ frame's WB1 or PD0 to PD3. A load that had to wait for stores ends there too (`w
 error's frame and of STOP. Order at a boundary: the instruction's own exception, RESET, trace, a store's error, interrupt, STOP.
 A fetch error is asked for a second time when the program is sure to get there, then `fe_v` goes to WB beside the window, which is empty.
 
-Interrupts are taken in WB between two instructions, never between the halves of a fused pair and never inside a
+Interrupts are taken in WB between two instructions, never inside a
 microcode sequence. (The AP68040 also takes them inside MOVEM, MOVE16 and bit fields; not built, for they are done in tens of
 clocks here.)
 
