@@ -59,8 +59,7 @@ Read the turn a clock earlier into a register, as T075 did. If that costs a cloc
 
 ## Result
 
-Beats of code read from the bus in the second round (`t_icway`, one pipe / two pipes, `+wait=0`; the first round reads 256 a KB with step 64, half of that with step 128;
-above that come lines that fetch asked for behind a branch or that were lost twice):
+Beats of code read from the bus in the second round (`t_icway`, one pipe / two pipes, `+wait=0`; the first round reads 256 a KB with step 64, half of that with step 128):
 
 | Span | 4 KB | 8 | 12 | 16 | 24 | 30 |
 |---|---:|---:|---:|---:|---:|---:|
