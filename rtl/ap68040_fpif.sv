@@ -639,7 +639,7 @@ always_comb begin
 				pred = is_bcc ? opw[5:0] : ext[5:0];
 				c = fp_cond(pred, f_cc);
 				if (pred[4] && f_cc[0] && f_bsun_en) begin
-					xvec = VEC_BSUN;
+					xvec = VEC_BSUN; dkill = 1'b1; st_kill = 1'b1;     // (taken in front of the instruction: nothing is written)
 				end
 				else if (sub == FC_DBCC) begin
 					res_g = dbcc_res;

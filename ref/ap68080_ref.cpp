@@ -235,9 +235,10 @@ bool Ref::brd(u32 a, int n, int fc, u32 &d) {
 // UM 8.4.6.2.  tt = 1: MOVE16; ma: a protected region begins inside the operand, whose first byte FA names all the same
 void Ref::fault(const Acc &x, bool atc, bool ma) {
 	Fault f{};
-	int size = x.tt == 1 ? 3 : x.n == 4 ? 0 : x.n;
-	f.fa = x.tt == 1 ? x.a & ~15u : x.a;
-	f.ssw = ma << 11 | atc << 10 | x.lock << 9 | x.rd << 8 | size << 5 | x.tt << 3 | x.fc;
+	const bool line = x.tt == 1 && x.rd;     // a MOVE16's store is reported as a long word of its own (doc/ISA.md C23)
+	int size = line ? 3 : x.n == 4 ? 0 : x.n;
+	f.fa = line ? x.a & ~15u : x.a;
+	f.ssw = ma << 11 | atc << 10 | x.lock << 9 | (x.rd && !(x.wi && atc)) << 8 | size << 5 | line << 3 | x.fc;
 	throw f;
 }
 
@@ -251,7 +252,7 @@ int Ref::mode_of(const Acc &x, bool code, int off) {
 		u32 t = tt[i + (code ? 0 : 2)];
 		if (!(t & 0x8000) || ((t >> 14 & 1) == 0 && bool(t & 0x2000) != su)) continue;
 		if (((a ^ t) >> 24) & ~(t >> 16) & 0xFF) continue;
-		if ((t & 4) && (!x.rd || x.lock)) fault(x, true, off);
+		if ((t & 4) && (!x.rd || x.lock || x.wi)) fault(x, true, off);   // (in front of the read: doc/MEMORY.md section 3)
 		return nc ? 2 : t >> 5 & 3;
 	}
 	return nc ? 2 : 0;
@@ -259,7 +260,7 @@ int Ref::mode_of(const Acc &x, bool code, int off) {
 
 // Write a dirty line back.  It is clean then, whatever happens (UM 8.4.6.6: the frame has the data).
 void Ref::push(Line &x, int) {
-	bool d = x.d;
+	bool d = x.v && x.d;
 	x.d = false;
 	if (!d) return;
 	u32 pd[4];
@@ -343,8 +344,9 @@ bool Ref::wr_part(const Acc &x, int mode, u32 a, int n, const u8 *in) {
 
 u32 Ref::load(const Acc &x) {
 	u8 b[4];
-	int n1 = std::min(x.n, 16 - int(x.a & 15)), m = mode_of(x, false), m2 = n1 < x.n ? mode_of(x, false, n1) : m;
+	int n1 = std::min(x.n, 16 - int(x.a & 15)), m = mode_of(x, false), m2 = n1 < x.n && m < 2 ? mode_of(x, false, n1) : m;
 	rd_part(x, m, x.a, n1, b);
+	if (n1 < x.n && m >= 2) m2 = mode_of(x, false, n1);      // (a noncachable first half is read before the second is looked at)
 	if (n1 < x.n) rd_part(x, m2, x.a + n1, x.n - n1, b + n1);
 	u32 v = 0;
 	for (int i = 0; i < x.n; i++) v = v << 8 | b[i];
@@ -496,10 +498,10 @@ Ref::Ea Ref::ea(int mode, int reg, int size, int modes) {
 	default: return {Ea::Imm, 0, 0, size == 4 ? fetch32() : fetch() & mask(size)};
 	}
 }
-u32 Ref::get(const Ea &e, int n, bool lock) {
+u32 Ref::get(const Ea &e, int n, bool lock, bool wi) {
 	if (e.k == Ea::Reg) return gr(e.reg) & mask(n);
 	if (e.k == Ea::Imm) return e.imm;
-	return load({e.a, n, dfcode(), true, lock, false, 0});
+	return load({e.a, n, dfcode(), true, lock, false, 0, wi});
 }
 void Ref::put(const Ea &e, int n, u32 v, bool lock) {
 	if (e.k == Ea::Reg) set_d(e.reg, n, v);
@@ -617,7 +619,7 @@ void Ref::op0() {
 			legal(DATA_ALT);
 			u32 imm = sext(fetch(), 2);
 			Ea e = ea(4, DATA_ALT);
-			put(e, 4, add(get(e, 4), imm, 4, false));
+			put(e, 4, add(modify(e, 4), imm, 4, false));
 		}
 		else if ((op & 0x3F) == 0x3C && kind != 5) cas2();
 		else cas();
@@ -641,7 +643,7 @@ void Ref::op0() {
 	legal(kind == 6 ? DATA & ~IMM : DATA_ALT);
 	imm = n == 4 ? fetch32() : fetch() & mask(n);
 	Ea e = ea(n, DATA);
-	u32 d = get(e, n);
+	u32 d = modify(e, n, kind != 6);
 	switch (kind) {
 	case 0: d |= imm; nz(d, n); break;
 	case 1: d &= imm; nz(d, n); break;
@@ -657,7 +659,7 @@ void Ref::bitop(int kind, u32 bit, bool imm) {
 	bool dn = !(op & 0x38);
 	int n = dn ? 4 : 1;
 	Ea e = ea(n, kind ? DATA_ALT : imm ? DATA & ~IMM : DATA);
-	u32 v = get(e, n), m = 1u << (bit & (dn ? 31 : 7));
+	u32 v = modify(e, n, kind), m = 1u << (bit & (dn ? 31 : 7));
 	flags(Z, v & m ? 0 : Z);
 	if (kind) put(e, n, kind == 1 ? v ^ m : kind == 2 ? v & ~m : v | m);
 }
@@ -682,9 +684,9 @@ void Ref::moves() {
 	flow = true;
 	Ea a = ea(n, MEM_ALT);
 	int fc = e & 0x800 ? dfc : sfc, reg = e >> 12;
-	// UM 8.4.6.7: program space is a data reference here; the alternate codes 0, 3, 4, 7 have TT = 10
-	int tm = fc == 2 ? 1 : fc == 6 ? 5 : fc;
-	Acc x{a.a, n, tm, !(e & 0x800), false, false, tm == 1 || tm == 5 ? 0 : 2};
+	// UM 8.4.6.7: program space is a data reference here; the alternate codes 0, 3, 4, 7 go to memory
+	// as data too, and the bus and the frame show 1 or 5 (doc/ISA.md 4.1)
+	Acc x{a.a, n, (fc & 4) | 1, !(e & 0x800), false, false, 0};
 	if (e & 0x800) store(x, r[reg] & mask(n));
 	else set_d(reg, n, load(x));
 }
@@ -815,7 +817,7 @@ void Ref::op4() {
 	case 0x0: case 0x2: case 0x4: case 0x6: {
 		Ea e = ea(n, DATA_ALT);
 		if (kind == 2) { put(e, n, 0); nz(0, n); return; }
-		u32 v = get(e, n);
+		u32 v = modify(e, n);
 		if (kind == 6) { v = ~v; nz(v, n); }
 		else v = sub(0, v, n, kind == 0, false);
 		put(e, n, v);
@@ -832,7 +834,7 @@ void Ref::op4() {
 		}
 		if ((op & 0xC0) == 0x00) {                   // NBCD
 			Ea e = ea(1, DATA_ALT);
-			put(e, 1, bcd_sub(0, get(e, 1)));
+			put(e, 1, bcd_sub(0, modify(e, 1)));
 			return;
 		}
 		if ((op & 0xF8) == 0x40) { u32 v = gr(x) >> 16 | gr(x) << 16; set_d(x, 4, v); nz(v, 4); return; }
@@ -1099,7 +1101,7 @@ void Ref::op5() {
 		if (cfg.x080 && (op & 0xF8) == 8) { w.b[op & 7] += op & 0x100 ? -q : q; return; }      // ADDQ.L #,Bn (addq-bn.md)
 		Ea e = ea(n, n == 1 ? DATA_ALT : ALT);
 		if (e.k == Ea::Reg && e.reg >= 8) { r[e.reg] += op & 0x100 ? -q : q; return; }
-		u32 v = get(e, n);
+		u32 v = modify(e, n);
 		put(e, n, op & 0x100 ? sub(v, q, n, false, false) : add(v, q, n, false));
 		return;
 	}
@@ -1188,7 +1190,7 @@ void Ref::op8() {
 		return;
 	}
 	Ea e = ea(n, op & 0x100 ? MEM_ALT : DATA);
-	u32 v = get(e, n) | (r[dn] & mask(n));
+	u32 v = modify(e, n, op & 0x100) | (r[dn] & mask(n));
 	nz(v, n);
 	if (op & 0x100) put(e, n, v);
 	else set_d(dn, n, v);
@@ -1215,7 +1217,7 @@ void Ref::op9d() {
 	}
 	if (op & 0x100) {
 		Ea e = ea(n, MEM_ALT);
-		put(e, n, calc(get(e, n), r[dn], false));
+		put(e, n, calc(modify(e, n), r[dn], false));
 	} else {
 		u32 s = get(ea(n, n == 1 ? DATA : ALL), n);
 		set_d(dn, n, calc(r[dn], s, false));
@@ -1242,7 +1244,7 @@ void Ref::opb() {
 		return;
 	}
 	Ea e = ea(n, DATA_ALT);
-	u32 v = get(e, n) ^ (gr(banked(dn, ba)) & mask(n));
+	u32 v = modify(e, n) ^ (gr(banked(dn, ba)) & mask(n));
 	nz(v, n);
 	put(e, n, v);
 }
@@ -1271,7 +1273,7 @@ void Ref::opc() {
 	case 0x180: if (cfg.x080) { sub(r[dn], w.b[ry], 4, false, true); return; }          // CMP.L Bn,Dn (cmp-bn.md)
 	}
 	Ea e = ea(n, op & 0x100 ? MEM_ALT : DATA);
-	u32 v = get(e, n) & r[dn] & mask(n);
+	u32 v = modify(e, n, op & 0x100) & r[dn] & mask(n);
 	nz(v, n);
 	if (op & 0x100) put(e, n, v);
 	else set_d(dn, n, v);
@@ -1281,7 +1283,7 @@ void Ref::ope() {
 	if ((op & 0xC0) == 0xC0) {
 		if (op & 0x800) { bitfield(); return; }
 		Ea e = ea(2, MEM_ALT);
-		put(e, 2, shift(op >> 9 & 3, op & 0x100, get(e, 2), 1, 2));
+		put(e, 2, shift(op >> 9 & 3, op & 0x100, modify(e, 2), 1, 2));
 		return;
 	}
 	int n = size_of(op), c = op >> 9 & 7, x = banked(op & 7, eb);
@@ -1310,8 +1312,8 @@ void Ref::bitfield() {
 		nb = (o + w + 7) / 8;
 		// the pieces the bus unit reads: up to four bytes, then a fifth
 		int n1 = std::min(nb, 4);
-		for (int i = 0; i < n1;) { int c = n1 - i == 4 ? 4 : n1 - i >= 2 ? 2 : 1; all = all << 8 * c | load({base + i, c, dfcode(), true, false, false, 0}); i += c; }
-		if (nb == 5) all = all << 8 | rd(base + 4, 1);
+		for (int i = 0; i < n1;) { int c = n1 - i == 4 ? 4 : n1 - i >= 2 ? 2 : 1; all = all << 8 * c | load({base + i, c, dfcode(), true, false, false, 0, writes}); i += c; }
+		if (nb == 5) all = all << 8 | load({base + 4, 1, dfcode(), true, false, false, 0, writes});
 		sh = 8 * nb - o - w;
 		f = u32(all >> sh) & ones;
 	}

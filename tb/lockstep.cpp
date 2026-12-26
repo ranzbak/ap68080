@@ -37,19 +37,25 @@ struct LockMem : Bus {
 	int pk_n = 1;
 	bool pk_snoop = false;
 	bool amiga = false;             // $F180
+	std::map<u32, u8> lost;         // stores to places without memory whose bus error has not been taken: the core may forward them
+	bool forward = true;            // it did: this instruction has no access error
 	bool cached(u32 a, bool code) override { return !amiga || a >> 24 == 1 || (code && a >> 12 != 0xDFF); }
 
 	static bool map(u32 a, u32 &p) { p = a >> 12 == 0xDFF ? a & 0xFFFF : a & 0xFFFFF; return !(a & 0xFCF00000) || (a >> 26 == 0 && a >> 24 && (a >> 20 & 15) == 15) || a >> 12 == 0xDFF; }
 	bool read(u32 a, int n, int, u32 &d) override {
 		u32 p;
-		if (!map(a, p)) return false;
 		d = 0;
+		if (!map(a, p)) {
+			bool any = false;           // (some of its bytes: the cache asks for whole long words)
+			for (int i = 0; i < n; i++) { auto l = lost.find(a + i); any |= l != lost.end(); d = d << 8 | (l == lost.end() ? 0 : l->second); }
+			return any && forward;
+		}
 		for (int i = 0; i < n; i++) d = d << 8 | m[p + i];
 		return true;
 	}
 	bool write(u32 a, int n, int, u32 d) override {
 		u32 p;
-		if (!map(a, p)) return false;
+		if (!map(a, p)) { for (int i = 0; i < n; i++) lost[a + i] = d >> 8 * (n - 1 - i); return false; }
 		for (int i = 0; i < n; i++) m[p + i] = d >> 8 * (n - 1 - i);
 		// the bench's writes into the memory behind the core (shortcut: at once; $F2FC's delay is ignored)
 		u16 v = n == 4 ? d >> 16 : d;
@@ -158,6 +164,12 @@ public:
 		}
 		return !failed;
 	}
+	// a long word of the core's memory at the end of a program that has written its caches back
+	void mem_word(u32 a, u32 d) {
+		u32 m;
+		mem.read(a, 4, 5, m);
+		if (m != d && a % 0x10000 < 0xF000 && !cpu.halted) bad("  memory %08x %17x %18x\n", a, d, m);
+	}
 	bool end() {
 		if (open && cur.last == -1) check();
 		if (!failed) fp_match(fp_tail);
@@ -264,6 +276,8 @@ private:
 		open = false;
 		insns++;
 		if (spoil_now("sr")) { cur.sr ^= 0x10; spoiled(); }     // here: only the last commit's SR counts
+		const Ref::AccErr was = frame.value_or(Ref::AccErr{});
+		const bool stored = frame.has_value(), lost = !mem.lost.empty();
 		if (exc && cur.vec == 2) {
 			for (u32 a : berrs) cpu.inject_berr(a);
 			berrs.clear();
@@ -272,9 +286,22 @@ private:
 		} else cpu.set_access_error(nullptr);
 		if (irq && !cpu.inject_irq(irq))
 			bad("  interrupt      level %d: not allowed here, the model's SR is %04x\n", irq, cpu.sr);
+		mem.forward = !exc || cur.vec != 2;
 		const Step &s = cpu.step();
+		if (cur.vec == 2 && exc && was.wb1s) for (u32 i = 0; i < 8; i++) mem.lost.erase((was.fa & ~3u) + i);
 		// the model stops at the first write of a double fault's frame, the core when all are out: nothing may commit after this
 		if (cpu.halted && exc) return fp_match(FP_LATE);
+		// MOVEM, MOVE2 and FMOVEM.X that end in an access error, an earlier store's too, have loaded the registers in front of it
+		// (doc/ISA.md 4.1): RTE does all again.  (The model has not begun if it is a store's, and
+		// does not load what the core had from a store that failed.)
+		u32 xw;
+		if (exc && cur.vec == 2 && LockMem::map(cur.pc + 2, xw)) {
+			xw = mem.m[xw] << 8 | mem.m[xw + 1];
+			const u32 list = (cur.opw & 0xFF80) == 0x4C80 ? xw : cur.opw >> 8 == 0x0E && !(xw & 0x800) && (xw & 0x400 || (xw & 0x3F) == 0x11) ? 0xFF : 0;
+			if (stored || lost) for (int i = 0; i < 15; i++) if (list >> i & 1) cpu.r[i] = shadow[i];
+			if (cur.opw >> 6 == 0xF200 >> 6 && xw >> 13 == 6 && fp_match(FP_LATE) && fp_model.empty())
+				for (; !fp_core.empty(); fp_core.pop_front()) cpu.fp[fp_core.front().w.reg] = fp_core.front().w.val;
+		}
 		if (cur.pc != s.pc) bad("  %-14s %18x %18x\n", "pc", cur.pc, s.pc);
 		else if (s.insn && cur.opw != s.opw && s.vec < 0) bad("  %-14s %18x %18x\n", "operation word", cur.opw, s.opw);
 		if ((exc ? cur.vec : -1) != s.vec) bad("  %-14s %18d %18d\n", "exception", exc ? cur.vec : -1, s.vec);
@@ -294,7 +321,7 @@ private:
 			auto it = want.find(a);
 			if (it == want.end()) bad("  store %08x %18x %18s\n", a, v, "none");
 			else if (!it->second.second && it->second.first != v) bad("  store %08x %18x %18x\n", a, v, it->second.first);
-			else if (it->second.second) { u32 p; if (LockMem::map(a, p)) mem.m[p] = v; }     // undefined: the core's value counts
+			else if (it->second.second) { u32 p; if (LockMem::map(a, p)) { mem.m[p] = v; cpu.poke(a, v); } }     // undefined: the core's value counts
 		}
 		for (auto &[a, v] : want) if (!stores.count(a) && !v.second) bad("  store %08x %18s %18x\n", a, "none", v.first);
 		for (auto &w : s.fps) fp_model.push_back({w, cur.pc});
@@ -402,6 +429,7 @@ void lock_reset() { lock->reset(); }
 void lock_bus(int a, int d, svBit rd, svBit err) { lock->bus(a, d, rd, err); }
 void lock_frame(int fa, int ssw, int wb1s, int d0, int d1, int d2, int d3) { lock->frame = Ref::AccErr{u32(fa), u16(ssw), u16(wb1s), {u32(d0), u32(d1), u32(d2), u32(d3)}}; }
 void lock_end() { lock->end(); }
+void lock_mem(int a, int d) { lock->mem_word(a, d); }
 svBit lock_fp(int reg, int se, long long m) { return lock->fp_write(reg, {u16(se), u64(m)}); }
 svBit lock_wide(int reg, int we, long long v) { return lock->wide_write(reg, we, u64(v)); }
 svBit lock_commit(int pc, int opw, int sr, svBit last_v, svBit last,

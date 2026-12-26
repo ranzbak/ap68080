@@ -257,6 +257,7 @@ module ap68080_dcache
 	logic [31:0]            fw_d;
 	logic [SB_N-1:0]        one;
 	logic [2:0]             pf;
+	wire logic              np = m2.part && d1_wp && (m2.wr || m2.wi);      // a second line that is protected is not touched
 	always_comb begin
 		for (int w = 0; w < WAYS; w++) raw[w] = tq[w] == {1'b1, m2.a.ln[31:IW+6]};
 		fok  = fl2 && (fg[0] || m2.a.be[0:3] == '0) && (fg[1] || m2.a.be[4:7] == '0);
@@ -322,14 +323,14 @@ module ap68080_dcache
 		for (int l = 0; l < 8; l++) hs[l] <= fbe[l] ? '0 : hit;
 		fd3   <= fd;
 		way3  <= hit;
-		miss3 <= hit == '0 && ((m2.rd && need != '0 && !fw_sb && pf == '0) || (m2.wr && d1_cach && d1_cb && de && !(nofill && m2.hold)));
-		ev3   <= !d1_cach && raw != '0 && (m2.rd || m2.wr);
-		fl3   <= fl2 && (m2.rd || m2.wr) && !(fok && d1_cach && !(m2.wr && d1_cb));
+		miss3 <= hit == '0 && !np && ((m2.rd && need != '0 && !fw_sb && pf == '0) || (m2.wr && d1_cach && d1_cb && de && !(nofill && m2.hold)));
+		ev3   <= !np && !d1_cach && raw != '0 && (m2.rd || m2.wr);
+		fl3   <= !np && fl2 && (m2.rd || m2.wr) && !(fok && d1_cach && !(m2.wr && d1_cb));
 		l1 <= m2.rd && pf[0]; l2 <= m2.rd && pf[1];
 		for (int p = 0; p < 4; p++)
 			ls[p] <= m2.ea[2:0] + (m2.size == SZ_B ? 3'd0 : m2.size == SZ_W ? 3'd1 : 3'd3) - 3'(p);
 		c3 <= m2.xline && !(m2.hold && part_ok) ? C_CROSS :
-		      !m2.rd || need == '0             ? C_NONE  :
+		      !m2.rd || need == '0 || np       ? C_NONE  :
 		      !d1_cach                         ? C_READ  :
 		      conf                             ? C_CONF  : C_NONE;
 		// DC3 -> EX

@@ -74,6 +74,8 @@ public:
 	void set_access_error(const AccErr *e) { acc_errs.clear(); if (e) acc_errs.push_back(*e); }
 	// Another master wrote here: the instruction cache drops the line.
 	void snoop(u32 addr);
+	// Lock-step: the core's value of a byte that is undefined, if the byte is in the data cache.
+	void poke(u32 addr, u8 v) { if (Line *l = dc.find(addr)) l->b[addr & 15] = v; }
 
 	// The programmer's model.  r[15] is the active stack pointer; sp_of() finds the others.
 	u32   r[16] = {};
@@ -148,7 +150,7 @@ private:
 	// memory: caches and transparent translation
 	struct Line { u32 tag = 0; bool v = false, d = false; u8 b[16]; };
 	struct Cache { Line l[64][4]; int next = 0; Line *find(u32 a); } dc, ic;
-	struct Acc { u32 a; int n; int fc; bool rd, lock, noalloc; int tt; };       // one operand access
+	struct Acc { u32 a; int n; int fc; bool rd, lock, noalloc; int tt; bool wi = false; };       // one operand access; wi: a read, a write follows
 	[[noreturn]] void fault(const Acc &, bool atc, bool ma = false);
 	bool  brd(u32 a, int n, int fc, u32 &d);
 	int   mode_of(const Acc &, bool code, int off = 0);
@@ -176,7 +178,8 @@ private:
 	Ea    ea(int size, int modes);                   // the operation word's bits 5..0; modes: which are legal
 	Ea    ea(int mode, int reg, int size, int modes);
 	u32   index(u32 base);
-	u32   get(const Ea &, int size, bool lock = false);
+	u32   get(const Ea &, int size, bool lock = false, bool wi = false);
+	u32   modify(const Ea &e, int size, bool really = true) { return get(e, size, false, really); }      // the read of an operand that is written too
 	void  put(const Ea &, int size, u32 v, bool lock = false);
 	void  set_d(int n, int size, u32 v);
 

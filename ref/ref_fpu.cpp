@@ -523,6 +523,8 @@ void Ref::fp_command() {
 	u16 x = fetch();
 	int cls = x >> 13, fmt = x >> 10 & 7, opm = x & 0x7F, dn = x >> 7 & 7;
 	int m = op >> 3 & 7, ry = op & 7;
+	// MC68040UM table 8-4: an exception that waits (priority 2) is taken in front of illegal and F-line (priority 3)
+	if (cls != 4 && cls != 5) fp_pending();
 	if (cls == 1) fline();
 	if (cls == 4 || cls == 5) { fp_ctrl(x); return; }
 	if (cls >= 6) { fp_movem(x); return; }
@@ -561,7 +563,7 @@ void Ref::fp_command() {
 	if (soft) {
 		if (!bad) fp_frame(0x30, x, src, stag, dst, tag_of(dst), stag == PACKED ? E1 : 0, u16(w[0]));
 		fp_pend = 0;
-		if (!constant) fpsr &= ~0xFF00u;                        // t_fpu 158
+		if (!constant && !bad) fpsr &= ~0xFF00u;                // t_fpu 158, t_fbsun 9
 		throw Trap{11, 2, pc, addr};
 	}
 	bool two = dyadic_op(kind_of(opm));
@@ -589,6 +591,11 @@ void Ref::fp_store(u16 x) {
 	int tag = tag_of(v);
 	Ea e = reg ? Ea{Ea::Reg, ry, 0, 0} : ea(n, 0x1FD);
 	u32 addr = e.k == Ea::Mem ? e.a : 0;
+	if (e.k == Ea::Mem) {              // an access error (priority 1) goes before what the FPU has to say (UM table 8-4)
+		Acc a{addr, std::min(n, 4), dfcode(), false, false, false, 0};
+		mode_of(a, false);
+		mode_of(a, false, a.n - 1);
+	}
 	fpiar = ipc;
 	if (pack || tag == DENORM) fp_datatype(x, v, tag, v, tag, pack ? E1 | TB : TB, addr);
 	fpsr &= ~0xFF00u;
@@ -693,9 +700,17 @@ void Ref::fp_movem(u16 x) {
 	}
 	// The walk through the registers and their long words depends on the mode in the command word, the direction in
 	// memory on the effective address; they fit each other in legal programs only (t_fpu 168-177).
-	for (int i = 0; i < 8; i++) if (list & 0x80 >> i) {
+	// -(An): from the lowest address up; an access error's address is the first byte of the lowest register.
+	const u32 end = a - 12 * n;
+	const bool up = down && !post;
+	if (up) a = end;
+	for (int j = 0; j < 8; j++) if (int i = up ? 7 - j : j; list & 0x80 >> i) {
 		const FpReg &v = fp[post ? i : 7 - i];
 		u32 w[3] = {u32(v.se) << 16, u32(v.m >> 32), u32(v.m)};
+		if (up) {
+			for (u32 q : w) { wr(a, 4, q); a += 4; }
+			continue;
+		}
 		if (!post) std::swap(w[0], w[2]);
 		for (u32 q : w) {
 			if (down) a -= 4;
@@ -703,8 +718,7 @@ void Ref::fp_movem(u16 x) {
 			if (!down) a += 4;
 		}
 	}
-	(void)n;
-	if (down) r[8 + ry] = a;
+	if (down) r[8 + ry] = end;
 }
 
 //------------------------------------------------------------------------------------------------- conditionals
@@ -766,8 +780,12 @@ void Ref::fp_cond_insn() {
 	} else if (trap) {
 		if (fp_cond(p & 0x1F)) throw Trap{7, 2, pc, ipc};
 	} else {
-		bool t = fp_cond(p & 0x1F);
-		put(ea(1, 0x1FD), 1, t ? 0xFF : 0);
+		const u32 an = r[8 + ry];
+		Ea e = ea(1, 0x1FD);
+		if (e.k == Ea::Mem) mode_of({e.a, 1, dfcode(), false, false, false, 0}, false);     // an access error goes before BSUN (UM table 8-4)
+		bool t;
+		try { t = fp_cond(p & 0x1F); } catch (const Trap &) { r[8 + ry] = an; throw; }
+		put(e, 1, t ? 0xFF : 0);
 	}
 }
 

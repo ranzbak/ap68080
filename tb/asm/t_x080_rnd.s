@@ -290,7 +290,7 @@ t4:
 	dc.w	$0E10,$4C74
 	dc.w	$710C,$ECB9
 	dc.w	$53C3
-	lea	(4,sp),sp
+	dc.w	$4FEF,$0004
 	dc.w	$3F3D,$83E5
 	dc.w	$FECD,$2F10
 	dc.w	$7102,$ECC2,$018E
@@ -445,7 +445,7 @@ t8:
 	dc.w	$4CC9,$3A27
 	dc.w	$7102,$0681,$FA39,$118B
 	dc.w	$710D,$4402
-	lea	(4,sp),sp
+	dc.w	$4FEF,$0004
 	dc.w	$3F3D,$698A
 	move.l	#t9,resume
 	dc.w	$0E10,$A403
@@ -660,7 +660,7 @@ t17:
 	dc.w	$0E1A,$081E
 	dc.w	$1070,$7A32
 	dc.w	$0E79,$6890,$0000,$40E0
-	lea	(4,sp),sp
+	dc.w	$4FEF,$0004
 	dc.w	$3F3D,$1FBF
 	dc.w	$7102,$EC01
 	dc.w	$4C20,$04AD
@@ -747,7 +747,7 @@ t20:
 	dc.w	$F633,$4A39
 	dc.w	$7106,$7CD7
 	dc.w	$1843
-	lea	(4,sp),sp
+	dc.w	$4FEF,$0004
 	dc.w	$3F3D,$A4DE
 	dc.w	$710C,$3006
 	dc.w	$710D,$EDA0
@@ -918,7 +918,7 @@ t26:
 	dc.w	$F632,$C4C7
 	dc.w	$0E79,$08D3,$0000,$4122
 	dc.w	$0E43,$0BD0
-	lea	(4,sp),sp
+	dc.w	$4FEF,$0004
 	dc.w	$3F3D,$2582
 	dc.w	$0E79,$18D0,$0000,$40C4
 	dc.w	$FE8B,$A80A
@@ -1144,7 +1144,7 @@ t33:
 	dc.w	$2011
 	dc.w	$7100,$1811
 	dc.w	$7100,$103A,$FFD2
-	lea	(4,sp),sp
+	dc.w	$4FEF,$0004
 	dc.w	$3F3D,$5CC9
 	dc.w	$7108,$32C4
 	dc.w	$C685
@@ -1160,7 +1160,7 @@ t33:
 	dc.w	$4CC2,$4832
 	dc.w	$7107,$E971
 	dc.w	$7100,$0441,$C986
-	lea	(4,sp),sp
+	dc.w	$4FEF,$0004
 	dc.w	$3F3D,$DAE1
 	bsr.l	dump
 	dc.w	$0E51,$30D3
@@ -1266,7 +1266,7 @@ t37:
 	dc.w	$7105,$E895
 	dc.w	$21C5,$4122
 	dc.w	$7101,$55C9,$0005,$5284
-	lea	(4,sp),sp
+	dc.w	$4FEF,$0004
 	dc.w	$3F3D,$E45B
 	dc.w	$4C39,$34E5,$0000,$40EA
 	dc.w	$710C,$33C0,$0000,$4104
