@@ -107,6 +107,18 @@ Acceptance, on the VM with the RTL of 2da4f93; p1: PIPES=1, p2: PIPES=2 FUSE=1:
 | `tb/lint.sh`, `ref/run_ref.sh t_dcway` | LINT PASS, REF PASS (stops where the model has a smaller cache) |
 | `syn/gate_t075.sh` | not run yet (main session) |
 
+The RTL in the branch (3be5951: the turn is read at replay, into a register) came after that, when main brought T074's timing change. The VM was down, so it ran on the PC, a smaller set, in copies with these checks in the data
+cache: the registered turn is the one that `kln` would read; `kln` is the line of the miss and `ks` rests at `pick`; `vic` is steady from the push to the end of the fill.
+
+| Command, 3be5951 | p1 | p2 |
+|---|---|---|
+| `tb/run_unit.sh fill +seeds=40` | PASS | PASS |
+| `tb/run_tests.sh`, all programs, +wait=rand | ALL PASSED, 171 | ALL PASSED, 171 |
+| ... the clocks of each program against the version before | the same (`t_dcway` itself had got longer) | the same |
+| `tb/run_rand.sh 1 120 +irq=rand` | RAND PASS, 624,823 | RAND PASS, 622,244 |
+| t_dcway, t_cpushirq, t_cbsplit, t_cmodes, t_cache*, t_berr*, bench_cpusha, t_cpushcode, all modes | ALL PASSED, 44 | ALL PASSED, 44 |
+| `tb/lint.sh` | LINT PASS | |
+
 Cost: 512 bits of LUT RAM with two addresses, 2 registers, no clock. Paths: new and short are `mw.a.ln` -> `turns` -> `turn`, `turn` -> `turns` (D), `turn` -> `vic`, `pick` -> `turns` (WE). In front of `k_go` the
 dirty bits are chosen by the register `turn` (a LUT6 a bit of four) where they were masked by the register `vic` (LUT5). The write enables of the tag and data RAMs still begin at the register `vic`.
 
