@@ -402,18 +402,12 @@ void Ref::fp_trans(u16 cmd, const FpReg &src, const FpReg &raw, int stag) {
 	if (is_nan(src)) {
 		if (is_snan(src)) exc |= SNAN;
 		res[0] = res[1] = {src.se, src.m | QUIET};
-	} else if (is_inf(src)) { exc |= OPERR; res[0] = res[1] = fp_nan(); }
+	} else if (is_inf(raw)) { exc |= OPERR; res[0] = res[1] = fp_nan(); }
 	else if (is_zero(raw)) { res[0] = make(sign_of(src), 0, 0); res[1] = make(false, 16383, TOP); }
 	else {
 		FpOp x = fp_unpack(src);
-		if (!(raw.m & TOP)) {                                 // the core normalises first, then rounds to its 53 bits
-			x = fp_unpack(raw);
-			const int e = x.e;
-			u32 none = 0;
-			x.e = 16383;
-			x = fp_unpack(fp_round(x, cfg.fp_bits, 0, 0x7FFE, none));
-			x.e += e - 16383;
-		}
+		if (is_inf(src)) x.m = (u128)TOP << 64;               // the largest numbers, rounded up: 2^16384
+		else if (!x.m) { x.e = -1; x.st = true; }             // not 0, but none of its bits is among the 53
 		exc |= INEX2;
 		if (x.e < 0x3FC0) {                                   // below 2^-63: x, and 1 less nothing
 			u64 low = prec == SNG ? ONES << 40 : ONES << 11;

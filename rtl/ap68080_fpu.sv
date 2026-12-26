@@ -364,8 +364,8 @@ logic        u_v, u_fin, u_neg, u_sgl, u_fi, u_af, u_bf, u_cv;
 logic  [1:0] u_k;
 logic [DW-1:0] u_a, u_b, u_d, u_cd;
 logic [68:0] u_c;
-// x below 2^-63 (once it is normalised): the result is x, or 1
-wire         tiny     = p1_ae[16] || (!p1_ae[14] && !(&p1_ae[13:6]));
+// x below 2^-63 (once it is normalised), or none of its bits among the 53: the result is x, or 1
+wire         tiny     = !p1_am[52] || p1_ae[16] || (!p1_ae[14] && !(&p1_ae[13:6]));
 wire         tr_start = FTRANS_HW && fst == S_T0 && !tiny;
 wire         tr_fin   = tr_on && u_fin && u_d[0] == r_tan;
 generate
@@ -1175,7 +1175,10 @@ always_ff @(posedge clk) begin : fsm
 					fpsr[9] <= 1'b1; fpsr[3] <= 1'b1;
 					nst = S_LD;
 				end
-				else begin p1_x <= 1'b1; nst = S_X; end
+				else begin
+					p1_x <= 1'b1; nst = S_X;
+					if (!p1_am[52]) begin fpsr[11] <= 1'b1; fpsr[5] <= 1'b1; end
+				end
 			end
 			S_TU: if (FTRANS_HW && tr_fin) begin
 				tr_on <= 1'b0;
