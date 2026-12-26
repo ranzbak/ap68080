@@ -101,3 +101,6 @@ On the VM, in a copy that compares the three with their unregistered values in e
 Gate, 2026-12-26 (main session), `syn/gate_t074.sh` at 137284a: two pipes WNS +0.197 ns, 28,452 LUTs, 52 BRAM; one pipe +0.583 ns, 24,163 LUTs; both logs clean. The script says FAIL for two paths of 10 levels, `kln` to `ks`,
 slack 1.23 and 1.36 ns. Accepted: T065's and T067's fits had the same paths with 10 levels and 0.73 to 1.01 ns, so T074 did not make them, and they are far from the worst.
 Open: the proof on the board. Before: a ZModem transfer at 57,600 baud on image p3a (without T074) stepped back 80 times in its first 297 KB, 2.2 KB/s.
+
+Board, 2026-12-26, ZModem (`sz -b`) at 57,600 baud, sent by the Ink session: image p3a (without T074) 132 step-backs, 637,952 bytes sent again, about 2,200 to 2,500 B/s (MpegaCombo.zip, 504,958 bytes);
+image p5a (with T074) none, nothing sent again, 5,453 B/s (Mesh.zip, 568,711 bytes). Two different files, so not a strict comparison; p5a also has T065, T067, T069 and T075. 115,200 baud not tried.
