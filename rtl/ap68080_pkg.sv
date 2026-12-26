@@ -3,7 +3,7 @@
 `default_nettype none
 package ap68080_pkg;
 	parameter int PIPES    = 1;      // issue slots per clock
-	parameter bit FUSE     = 1'b0;   // fuse instruction pairs
+	parameter bit FUSE     = 1'b1;   // with two pipes: a compare and its branch in one group (doc/ARCHITECTURE.md section 5)
 	parameter bit X080     = 1'b1;   // 68080 instructions
 	parameter bit FINT_HW  = 1'b1;   // FINT and FINTRZ in hardware
 	parameter bit FTRANS_HW = 1'b1;  // FSIN, FCOS, FSINCOS, FTAN in the core (ap68080_ftrans.sv); 0: vector 11, as a 68040

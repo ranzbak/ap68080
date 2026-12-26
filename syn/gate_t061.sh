@@ -1,12 +1,12 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 # Task T061 on the VM: the core alone with two pipes, with and without FUSE, both at 8.815 ns.  Needs 8 cores and 32 GB, about an hour.
-#   skelf_113  PIPES=2 FUSE=1      skel2_113  PIPES=2
+#   skelf_113  PIPES=2 FUSE=1      skel2_113  PIPES=2 FUSE=0
 # Exit 1 if a fit or a check fails or if WNS is under 0.  The LUTs of FUSE are the difference (at most 300).
 cd "$(dirname "$0")/.." || exit 1
 export TMO=${TMO:-10800}
 THREADS=4 syn/ooc.sh skelf_113 ap68080 8.815 PIPES=2 FUSE=1 &
-THREADS=4 syn/ooc.sh skel2_113 ap68080 8.815 PIPES=2 &
+THREADS=4 syn/ooc.sh skel2_113 ap68080 8.815 PIPES=2 FUSE=0 &
 wait
 rc=0
 num() { sed -n "s/.* $2 \([0-9]*\).*/\1/p" "build/syn/$1/result.txt" 2>/dev/null; }

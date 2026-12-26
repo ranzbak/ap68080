@@ -2,7 +2,7 @@
 
 ## 1. Top level `ap68080`
 
-Parameters (defaults in brackets): `PIPES` (1), `FUSE` (0), `X080` (1), `FINT_HW` (1), `FTRANS_HW` (1; FSIN, FCOS, FSINCOS, FTAN), `PCR_MODE` (1; ISA.md C11), `DC_KB` (64), `IC_KB` (32),
+Parameters (defaults in brackets): `PIPES` (1), `FUSE` (1; for `PIPES=2` only), `X080` (1), `FINT_HW` (1), `FTRANS_HW` (1; FSIN, FCOS, FSINCOS, FTAN), `PCR_MODE` (1; ISA.md C11), `DC_KB` (64), `IC_KB` (32),
 `FPU_DIV` (1), `FPU` (1; 0 removes the FPU for trial fits only, never for a shipped image), `BTC_N` (1024),
 `BTC_WAYS` (4), `BHT_N` (4096), `RAS_N` (16), `SB_N` (4), `XC7` (0).
 
@@ -117,7 +117,7 @@ connects it in the tap:
 | access errors | Not on the port. The tap gives the model the operand's address of a load (`lock_bus` with `err`), and of a store or a fetch the frame (`lock_frame`): the model takes it at the commit where the core did, and compares what was stacked. WB1D is taken over, not checked: `t_berr` does that | T023 |
 | `last` | this commit ends its instruction | `u.last` of the uop (T012) |
 | FP registers | not in the port: an operation may write its register after its instruction has committed. The tap hands over every write of the FPU's register file in order (`lock_fp`), and the harness compares that stream with the model's writes; one may be at most 16 instructions late | T018, one pipe |
-| `fused` | two instructions in one commit | the harness does not know it yet: with `FUSE=1` it must step the model twice and compare once |
+| `fused` | always 0: with `FUSE=1` compare and branch are two uops of one group, each with its own commit | - |
 | the 68080 registers | Not on the port. `tb/lock_tap.sv` reads the write port of the wide file (`lock_wide`): bits 63-32 of D0-D7, E0-E23, B0-B7. The harness compares the values each register gets, in order, not the instruction they belong to; a write that changes nothing may be missing. It must come within 32 instructions of the model's | T032 |
 | two results | BFLYB/W, TRANSHI/LO, UNPACK1632 and MOVE2: each write as above | T032 |
 | masked stores | STOREM, STOREILM, STOREM3, STOREC read eight bytes, merge and write all eight, also with a mask of 0. The harness takes a byte written with its old value where the model has none. T021 may use byte enables instead | T032 |

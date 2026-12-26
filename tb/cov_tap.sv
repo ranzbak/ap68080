@@ -223,11 +223,14 @@ module cov_tap;
 				`COV("pair fwd base wb1", `AG.rrv[0] && `AG.rrs[0] == 3)
 				`COV("pair fwd index wb1", `AG.rrv[1] && `AG.rrs[1] == 3)
 			end
+			`COV("pair late branch right", `WB.lbw && !`WB.lmis)
+			`COV("pair late branch wrong", `WB.lmis)
 			if (`WB.done && `WB.two) begin                                       // EX, the pair commits or is cut
 				`COV("pair branch first right", `EX.ex_x[0].br == 1 && !`BE.ex_mis[0])
 				`COV("pair branch first wrong", `EX.ex_x[0].br == 1 && `BE.ex_mis[0])
 				`COV("pair branch second right", !`BE.ex_mis[0] && `EX.ex_x[1].br == 1 && !`BE.ex_mis[1])
 				`COV("pair branch second wrong", !`BE.ex_mis[0] && `EX.ex_x[1].br == 1 && `BE.ex_mis[1])
+				`COV("pair late branch cut", `WB.ex_lb && `WB.cut)
 				`COV("pair jump second", `EX.ex_x[1].br == ap68040_pkg::BR_IMM || `EX.ex_x[1].br == ap68040_pkg::BR_EA)
 				`COV("pair return second", `EX.ex_x[1].br == ap68040_pkg::BR_A)
 				`COV("pair load first", `BE.ex_rd && !`WB.ex_slot)

@@ -4,7 +4,7 @@
 // for this program, clock counts included.
 `default_nettype none
 module ap68080_pair #(
-	parameter int PIPES = 1, parameter bit FUSE = 0, X080 = 1, FINT_HW = 1, FTRANS_HW = 1, parameter int PCR_MODE = 1, FPU_DIV = 1
+	parameter int PIPES = 1, parameter bit FUSE = 1, X080 = 1, FINT_HW = 1, FTRANS_HW = 1, parameter int PCR_MODE = 1, FPU_DIV = 1
 )(
 	input  wire logic         clk, rst_n, rst_req,
 	output logic              rst_ack, mem_req, mem_write, mem_instr, mem_line, mem_cach,

@@ -51,7 +51,7 @@ localparam logic [31:0] F_CHECK_FPIAR = 32'h0000_0020;
 `define PIPES 1
 `endif
 `ifndef FUSE
-`define FUSE 0
+`define FUSE 1
 `endif
 `ifndef X080
 `define X080 1

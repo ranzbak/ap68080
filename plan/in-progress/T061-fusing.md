@@ -71,4 +71,18 @@ Only compare and branch, with two pipes (`PIPES=2 FUSE=1`): the only kind that r
 
 ## Result
 
-(test command, result, commit hash)
+`FUSE=1` is the default; it has an effect with `PIPES=2` only.  `rtl/` is 1fbef03's but for that default; `t060-latex` (BCD without the late X) is in it.
+
+| Command (on 1fbef03, `FUSE` given) | Result |
+|---|---|
+| `DEFS="+define+PIPES=2 +define+FUSE=1" tb/run_rand.sh 1 1000` | 1000 seeds in step, 0 failed, 4,242,013 instructions |
+| `DEFS="+define+PIPES=2 +define+FUSE=1" tb/run_tests.sh` | ALL PASSED (t_fpmove_clk waits for T068) |
+| the same with `PIPES=1 FUSE=1` and `PIPES=2 FUSE=0`, `MODE=+wait=0` | ALL PASSED, clocks as T060's in all 168 programs of each |
+| `tb/run_dualrand.sh 1 100` with FUSE; `UNITS=0`, `UNITS=1` with 101 100 | ALL SAME; ALL IN STEP, 11,926,950 instructions |
+| `tb/run_unit.sh` fetch, backend (PIPES=1, 2), alu, slow | PASS |
+| `tb/run_bench.sh PIPES=2` | Dhrystone 819.5 -> 785.5 clocks a pass, -4.1 % (gate 2 %); Whetstone 520,753 -> 518,745, -0.4 % |
+| `syn/gate_t061.sh` on 501289e, without t060-latex | FUSE=1 +0.457 ns, 28,887 LUTs; FUSE=0 +0.281 ns, 28,783: +104 LUTs, no clock; its log is clean with the waiver for `x[lb]` |
+
+With the defaults changed: lint, 60 random seeds with two pipes (the three points of the late branch covered), t_fuse, t_cutbr, t_s1irq, t_overlap, t_bcd.
+
+Not done: a fit of the merged state (with t060-latex); the netlist bench with FUSE; the board.  The other pairs of the manual: under the gate.

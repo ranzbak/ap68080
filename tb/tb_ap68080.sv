@@ -95,7 +95,7 @@
 `define PIPES 1
 `endif
 `ifndef FUSE
-`define FUSE 0
+`define FUSE 1
 `endif
 `ifndef X080
 `define X080 1

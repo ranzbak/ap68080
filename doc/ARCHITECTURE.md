@@ -17,7 +17,7 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 | Parameter | Values | Default | Meaning |
 |---|---|---|---|
 | `PIPES` | 1, 2 | 1 until task T062 passes | instructions issued per clock |
-| `FUSE` | 0, 1 | 0 | a compare and its branch in one group (section 5), with `PIPES=2` |
+| `FUSE` | 0, 1 | 1 | a compare and its branch in one group (section 5), with `PIPES=2` |
 | `X080` | 0, 1 | 1 | 68080 behaviour where it conflicts with the 68040 (`ISA.md` section 6) |
 | `FINT_HW` | 0, 1 | 1 | FINT/FINTRZ in hardware |
 | `FTRANS_HW` | 0, 1 | 1 | FSIN, FCOS, FSINCOS, FTAN by a program in the FPU (section 9); 0: vector 11, as a 68040 |

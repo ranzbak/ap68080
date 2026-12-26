@@ -44,7 +44,7 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 **The second pipe, measured** (M T060, `ad11333`). The core alone at 8.815 ns: 28,792 LUTs with `PIPES=2`, 24,547 with one, so **+4,245** (first gate: +6,008); 50.5 block RAMs; WNS +0.218 /
 +0.498 ns. The first image with two pipes (p2b): 47,181 LUTs, 15,082 slices (95.2 %), 117 block RAM tiles, 66 DSP, every clock met (CPU +0.184 ns). Of that the CPU 28,170 LUTs, 50.5 tiles,
 21 DSP: `fetch` 4,140, `decode` with `issue` 5,476, `agen` 1,814, `exec` 1,950, `commit` 536, `dcache` with `biu` 1,774, registers 652, FPU with `fpif` 6,113, `muldiv` 832,
-`slow` 398, AMMX 2,406, bit fields 748. `syn/budget.json` has the ceilings for two pipes, from this image.
+`slow` 398, AMMX 2,406, bit fields 748. `syn/budget.json` has the ceilings for two pipes, from this image. `FUSE=1` (T061) adds 104 LUTs to the core alone, 28,783 -> 28,887 (M).
 
 What the requested items cost on top of this, and why they are not in the sum:
 
