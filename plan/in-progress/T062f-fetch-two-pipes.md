@@ -25,3 +25,9 @@ Part of T062, done before the second pipe itself (T060) is there. Only `rtl/ap68
   word had come with a bus error. If the word was good when its block was read again (the error of the first reading came only once), the instruction had a wrong length:
   `pc 00014cde (30bb): 4 words, should be 2`. Now such a word counts as not known, and D1 finds the length when it has it. The compare for "last word of the line" moved from
   the predecoder's output to its input register with it.
+- 2026-12-26: `tb_fetch` with two pipes counts the cases that only slot 1 has (15, printed at the end) and fails if one never came. New besides: bus errors (every fourth
+  seed), instructions that stay in EX for up to 90 clocks, `known`, `way` and `target` against the entries of the branch cache.
+- 2026-12-26: the last part of a long instruction came with another instruction in slot 1, against `doc/INTERFACES.md` ("alone in slot 0"). Now it is alone. Two pipes only.
+- 2026-12-26: whole trace of the bench, `+noerr`, RTL of `main` against 50b38ed: the same for one pipe (490,249 lines) and for two (429,785 lines): the loop's new form changes nothing.
+- 2026-12-26: `IC_KB=8` fails the bench's check of `st_hit`: the table of lines that have left the tags holds six address bits and needs 16 KB or more, as the
+  RTL says since T021. The small build of the bench is `IC_KB=16 BTC_N=64` from now on.

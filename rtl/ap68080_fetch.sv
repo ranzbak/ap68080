@@ -633,7 +633,7 @@ generate for (g = 0; g < PIPES; g++) begin : g_slot
 				for (int i = 0; i < 16; i++) c[i] = win[i+k];
 				w[k] = c[p];
 			end
-			ok = g_slot[0].v && !g_slot[0].ep && !sl_more && len != 3'd0 && len <= 3'd4;
+			ok = g_slot[0].v && !g_slot[0].ep && !sl_more && !sl_cont && len != 3'd0 && len <= 3'd4;
 		end
 	end
 	assign e5  = {1'b0, p} + {2'b0, len};
@@ -674,7 +674,7 @@ end else begin : g_l2
 		e1 = e0 + 5'(n1);
 		p0 = e0 > 5'd8 ? b.pred_taken && {1'b0, e0[2:0]} == b.stop : a.pred_taken && e0[3:0] == a.stop;
 		p1 = e1 > 5'd8 ? b.pred_taken && {1'b0, e1[2:0]} == b.stop : a.pred_taken && e1[3:0] == a.stop;
-		pe[i] = (p0 || sl_more || n1 == 3'd0 || n1 > 3'd4 || e1[4] || (e1 > 5'd8 && !b_go)) ? {p0, e0[3:0]} : {p1, e1[3:0]};
+		pe[i] = (p0 || sl_more || sl_cont || n1 == 3'd0 || n1 > 3'd4 || e1[4] || (e1 > 5'd8 && !b_go)) ? {p0, e0[3:0]} : {p1, e1[3:0]};
 	end
 	assign {last_ep, last_e} = pe[rp];
 end endgenerate

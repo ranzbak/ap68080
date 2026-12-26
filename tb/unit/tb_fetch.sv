@@ -52,7 +52,7 @@ logic [31:0] alone;                                // behind an instruction that
 typedef enum { C_PAIR, C_CROSS, C_BEHIND, C_TAKEN, C_TAKEN_CROSS, C_TAKEN0, C_BAD, C_BAD_STALL, C_BAD_DEC, C_DEC, C_RET, C_FIRST, C_PART, C_UNK, C_FE, C_FE_CROSS, C_N } c_t;
 int n2 [C_N]; string n2s [C_N] = '{"two", "slot 1 over the block's edge", "slot 1 in the next block", "slot 1 taken", "slot 1 taken, over the edge",
 	"slot 0 taken, alone", "slot 1's prediction refused", "... under a stall", "... and slot 0 a branch that only D2 knows",
-	"slot 1 a branch that only D2 knows", "slot 1 a return that only D2 knows", "two right behind a redirect", "slot 1 behind a last part",
+	"slot 1 a branch that only D2 knows", "slot 1 a return that only D2 knows", "two right behind a redirect", "the last part of a long one, alone",
 	"slot 0 given out, the next of unknown length", "slot 0 given out, a bus error in the next", "... which begins in a good block"};
 task automatic pairs();
 	automatic logic [4:0] e = {1'b0, d1[PIPES-1].pc[3:1]} + 5'(d1[PIPES-1].len);
@@ -62,16 +62,16 @@ task automatic pairs();
 	end
 	if (d1_v[PIPES-1]) begin
 		if (!d1_v[0]) fail("slot 1 without slot 0");
-		if (d1[PIPES-1].len > 4 || d1[PIPES-1].more || d1[PIPES-1].cont || d1[0].more) fail("not an instruction for slot 1");
+		if (d1[PIPES-1].len > 4 || d1[PIPES-1].more || d1[PIPES-1].cont || d1[0].more || d1[0].cont) fail("not an instruction for slot 1");
 		n2[C_PAIR]++;
 		n2[C_FIRST] += int'(was_red);
-		n2[C_PART] += int'(d1[0].cont);
 		n2[C_CROSS] += int'(e > 8);
 		n2[C_BEHIND] += int'(d1[PIPES-1].pc[31:4] != d1[0].pc[31:4]);
 		n2[C_TAKEN] += int'(d1[PIPES-1].pred.taken);
 		n2[C_TAKEN_CROSS] += int'(d1[PIPES-1].pred.taken && e > 8);
 	end
 	if (d1_v[0]) was_red = 0;
+	n2[C_PART] += int'(d1_v[0] && d1[0].cont && !d1[0].more && dut.a_v && dut.b_v);
 	n2[C_UNK] += int'(d1_v[0] && !d1_v[PIPES-1] && dut.a_v && !dut.exh && {dut.a.pc, dut.rp} == d1[0].pc + 31'(d1[0].len) && dut.a.pd[dut.rp].len == 0);
 endtask
 task automatic fail(input string s);
