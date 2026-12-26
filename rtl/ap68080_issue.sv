@@ -103,7 +103,7 @@ module ap68080_issue
 		function automatic pat_t pat(input drec_t d, input dord_t o);
 			pairt_t t;
 			pat_t   p;
-			logic   m0, m1, x0, x1, st;
+			logic   m0, m1, x0, x1, st, ok, ex;
 			t  = pair_tab(d.rt);
 			m0 = t.e0 && d.ea0.m >= EM_AI && d.ea0.m != EM_IMM && d.ea0.m != EM_NONE;
 			m1 = t.e1 && d.ea1.m >= EM_AI && d.ea1.m != EM_IMM && d.ea1.m != EM_NONE;
@@ -121,11 +121,13 @@ module ap68080_issue
 			p.ix  = x0 || x1 || (d.ea0.m <= EM_AN && (t.av || (t.v0 && d.sz != SZ_L)));       // (MOVEA.L Rn,An has Rn as base)
 			p.aq  = t.ag && t.ya && t.wy && !(smode && d.opw[2:0] == 3'd7);      // (the back end has it for the registers 8 to 15: not for ISP, MSP)
 			p.br  = t.br;
-			p.frd = (t.frd && !(t.cc && d.opw[11:9] == 3'd0)) || (t.eop && (d.eop == OP_ADDX || d.eop == OP_SUBX || d.eop == OP_NEGX));
+			ex    = t.eop && (d.eop == OP_ADDX || d.eop == OP_SUBX || d.eop == OP_NEGX);
+			p.frd = (t.frd && !(t.cc && d.opw[11:9] == 3'd0)) || ex;
 			p.fwr = t.fwr;
 			st    = (t.w0 && m0) || (t.w1 && m1);
-			p.s1  = t.ok && !x_v && d.exc == 8'd0 && !d.mi && !d.po && !d.t0 && d.ren == 4'd0 && !d.ba && !o.odd;
-			p.s0  = p.s1 && !st && !(t.br && (d.pred || !t.cc));
+			ok    = t.ok && !x_v && d.exc == 8'd0 && !d.mi && !d.po && !d.t0 && d.ren == 4'd0 && !d.ba && !o.odd;
+			p.s1  = ok && t.s1 && !ex;
+			p.s0  = ok && !st && !(t.br && (d.pred || !t.cc));
 			p.o   = o;
 			if (x_v) p.o = '0;
 			return p;

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // D3, clocks I1 and I2 of one slot: from a record and a microcode word to a micro-operation (ap68080_issue.sv).
 //
-// S1: slot 1, for instructions of one uop that ap68080_pair.svh has.  It leaves out what none of them needs: jumps, MOVEM, pointers,
-// units, exceptions, the registers of the wide file, and selectors.
+// S1: slot 1, for instructions of one uop that ap68080_pair.svh has with `s1`.  It leaves out what none of them needs: jumps, MOVEM, pointers,
+// units, exceptions, the registers of the wide file, words with a sign extended, immediates but for the ALU's operand a and an address, and selectors.
 `default_nettype none
 module ap68080_iuop
 	import ap68040_pkg::*, ap68040_upkg::*;
@@ -47,11 +47,17 @@ module ap68080_iuop
 			h.ea0.mi = 2'd0; h.ea1.mi = 2'd0; h.ea0.od = 32'd0; h.ea1.od = 32'd0;
 			uw = word;
 			uw.mfc = MFC_NORM; uw.lock = 1'b0; uw.locke = 1'b0; uw.wi = 1'b0; uw.ser = 1'b0; uw.loop = 1'b0; uw.dyn = 3'd0; uw.dynk = 5'd0;
-			uw.noupd = 1'b0; uw.upd2 = 1'b0; uw.jc = JC_NEVER; uw.jt = 10'd0; uw.cval = 16'd0; uw.last = 1'b1; uw.cond_inst[2:1] = 2'd0;
+			uw.noupd = 1'b0; uw.upd2 = 1'b0; uw.jc = JC_NEVER; uw.jt = 10'd0; uw.cval = 16'd0; uw.last = 1'b1; uw.cond_inst = 3'd1; uw.cond = 4'd0;
+			uw.sxw = 2'd0; if (uw.b == S_OPW) uw.b = S_NONE;
+			uw.agb = word.agb == S_NONE ? S_NONE : word.agb == S_AX ? S_AX : S_AY; uw.agw = word.agw == S_NONE ? S_NONE : word.agw == S_AX ? S_AX : S_AY;
 		end
 `ifndef SYNTHESIS
 		uword_t  w0;
-		always_comb begin w0 = word; w0.jt = 10'd0; end
+		always_comb begin
+			w0 = word; w0.jt = 10'd0;
+			if (w0.b == S_OPW) w0.b = S_NONE;                                            // (a mark that nobody reads)
+			if (w0.br != BR_COND) begin w0.cond_inst = 3'd1; w0.cond = 4'd0; end
+		end
 		always_ff @(posedge clk) if (emit && !flush && !rst && (w0 !== uw || rec.exc != 8'd0 || rec.mi || rec.po || rec.t0 || rec.ren != 4'd0 || rec.ba))
 			begin $display("FAIL: slot 1 cannot do the instruction at %08x", rec.pc); $finish; end
 `endif
@@ -205,7 +211,7 @@ module ap68080_iuop
 			default: mn.ival = h.imm;
 		endcase
 		mn.sa  = small_(uw.a, h, uw.cval);
-		mn.sb  = small_(uw.b, h, uw.cval);
+		mn.sb  = S1 ? 17'd0 : small_(uw.b, h, uw.cval);
 		mn.imm = h.imm; mn.opw = h.opw; mn.ext1 = h.ext1;
 		if (uw.cond_inst == 3'd7) begin        // AMMX STORE and LOAD between a temporary and register wx or wy (cval bit 0); bit 7: ap68080_ammx.sv
 			mn.opw  = {8'hFE, {2{wn[4]}}, 6'd0};
@@ -378,6 +384,7 @@ module ap68080_iuop
 			DS_SZB:    dsv = {24'd0, bytes(m.isz, 1'b0)};
 			default:   dsv = {{16{m.uw.cval[15]}}, m.uw.cval};
 		endcase
+		if (S1) dsv = {{28{m.uw.dsel == DS_NQUICK}}, 4'd0} | {28'd0, m.uw.dsel == DS_NQUICK ? 4'd0 - {m.opw[11:9] == 3'd0, m.opw[11:9]} : {m.opw[11:9] == 3'd0, m.opw[11:9]}};
 		amt = bytes(m.msz, m.me.r == 3'd7);
 		pd  = m.me.m == EM_APD; pi = m.me.m == EM_AIP;
 		// an operand's address

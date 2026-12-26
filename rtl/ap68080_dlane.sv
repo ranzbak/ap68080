@@ -68,8 +68,8 @@ module ap68080_dlane
 	                              input logic [15:0] w4);
 		ea_t e;
 		logic [31:0] bdx, pcs;
-		logic        full;
-		full = LONG && w0[8];
+		logic        fx;                          // a full extension word
+		fx = LONG && w0[8];
 		// the full-format base displacement (AX/PCX), formed for every mode, so
 		// PC16 and PCX (exclusive) add the PC with one adder
 		case (w0[5:4])
@@ -77,7 +77,7 @@ module ap68080_dlane
 			2'd3:    bdx = {w1, w2};
 			default: bdx = 32'd0;
 		endcase
-		if (!full) bdx = {{24{w0[7]}}, w0[7:0]};
+		if (!fx) bdx = {{24{w0[7]}}, w0[7:0]};
 		pcs = pcb + ((idx == EM_PC16) ? sx16(w0) : bdx);
 		e = '0;
 		e.m    = idx;
@@ -92,7 +92,7 @@ module ap68080_dlane
 				e.xr = w0[14:12];
 				e.xl = w0[11];
 				e.sc = w0[10:9];
-				if (full) begin
+				if (fx) begin
 					logic [15:0] o0, o1;
 					e.bs = w0[7];
 					e.is = w0[6];

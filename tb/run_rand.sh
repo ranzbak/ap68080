@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 # Random programs (tools/rand/gen.py) on the core in lock step with the reference model; at the end memory is compared too.
-# Usage: tb/run_rand.sh [first seed] [count] [+plusarg ...]
+# Usage: tb/run_rand.sh [first seed] [count] [+plusarg ...] [NAME=value ...], NAME an option of the core (PIPES=2)
 # Every seed has its own program, options of the core (X080, FINT_HW) and mode of the memory port, see opts below; a plusarg
 # goes to every run, in front of the seed's.  JOBS=<n> (2) at a time.  DEFS="+define+PIPES=2 ...": for every build.
 # X=<X080><FINT_HW>: all seeds with these options ("11").  CORE=<directory>: another checkout's rtl/.  GEN="--drop 3,7-9": to gen.py.
@@ -11,7 +11,7 @@
 set -e
 cd "$(dirname "$0")/.."
 first=1 count=200 n=0 plus=()
-for a; do case $a in +*) plus+=("$a");; *) if [ $n = 0 ]; then first=$a; else count=$a; fi; n=$((n + 1));; esac; done
+for a; do case $a in +*) plus+=("$a");; *=*) DEFS="$DEFS +define+$a";; *) if [ $n = 0 ]; then first=$a; else count=$a; fi; n=$((n + 1));; esac; done
 export VASM=${VASM:-/opt/amiga-cc/vbcc/bin/vasmm68k_mot} GEN COV KEEP X
 export D=${D:-build/rand}
 mkdir -p "$D/cov"
