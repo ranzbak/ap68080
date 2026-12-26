@@ -15,6 +15,7 @@ DM=10 python3 pipe.py  <trace> ...      # E1: validation against the AP68040's o
 python3 sweep.py <trace> ...            # E2
 python3 pred.py  <trace> ...            # E2b
 python3 cache.py <trace> ...            # E2c
+python3 way.py   <trace> ...            # E2d
 ```
 
 Traces are not in the repository (400 MB). To make them: take `rtl tb tools` of the AP68040 (branch queue12),
@@ -100,6 +101,14 @@ Instruction cache 32 KB with 64-byte lines: 0.04 / 0.28 / 0.19 / 0.09.
 Conclusion: the 64-byte line is worth 3.5 times; 128 KB over 64 KB is worth under 3 % of the misses and costs
 16 block RAM tiles. A miss costs more with a 64-byte line (estimated 700 ns against 458 ns); the sweep includes
 that.
+
+## E2d. The way of the next line (`model/way.py`, `results/way.txt`; T075)
+
+- Question: what does one turn for all sets, moved by every fill, cost against a turn for each set and against LRU (which E2c assumed)?
+- Result (M), data misses per 1000 instructions, 64 KB, copyback (all / set / LRU): mpega 1.82 / 1.49 / 1.36, Ink C 2.05 / 1.97 / 1.90, Ink AMMX 3.68 / 3.50 / 3.31, Dhrystone 0.02 in all three.
+  Without lines for stores: mpega 1.08 / 0.85 / 0.84, Ink C 1.23 / 1.14 / 1.12. Instruction cache 32 KB: mpega 0.364 / 0.282 / 0.282, the others alike.
+- The traces were made anew from the same programs: mpega the same million uops as in E2c, Ink from the same clock on but with other images (E2c has 0.92 and 1.92 for LRU).
+- Conclusion: a turn for each set gets most of what LRU would give, in a RAM of 2 bits a set. An invalid way first gives nothing here: after the start no line is invalid.
 
 ## E3. Execute loop: ALUs, forwarding, flags, branch (`rtl/x_ex.sv`)
 
