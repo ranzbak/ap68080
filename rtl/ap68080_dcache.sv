@@ -449,12 +449,11 @@ module ap68080_dcache
 	logic [WAYS-1:0] rm;
 	logic       kcm, kfst, kmay, kpart;       // kcm: `ks` works for the units; kfst: the first set; kpart: cut, with ways of this set left
 	logic       klast, kmark;                 // K_END: that was all; ... enough to be cut
+	logic [WAYS-1:0][3:0] dirty_q;            // these three are a clock old: in K_END and K_SEL what they come from has stood since K_LOOK
 	wire logic  kint  = kcm && kop.push && kop.page && cm_int;
 	always_comb begin
 		kinc = kln[IW+5:6] + 1'b1;
 		if (!kop.all) for (int i = 6; i < IW; i++) kinc[i] = kln[6+i];
-		klast = kop.vic || !kop.page || (!kop.all ? kinc[5:0] == rp[5:0] : rm == '1 ? kinc == rp : kln[IW+5:6] == rp && !kfst);
-		kmark = kinc[2:0] == '0 && (!kop.all || kinc[4:3] == '0);
 	end
 	assign mnt   = ks != K_IDLE;
 	assign mnt_a = {kln, kb, kl};
@@ -466,11 +465,14 @@ module ap68080_dcache
 	always_comb begin
 		ks_w = kq & (~kq + 1'b1);
 		ks_d = '0; ks_t = '0;
-		for (int w = 0; w < WAYS; w++) if (ks_w[w]) begin ks_d |= dirty[w]; ks_t |= tq[w][TW-1:0]; end
+		for (int w = 0; w < WAYS; w++) if (ks_w[w]) begin ks_d |= dirty_q[w]; ks_t |= tq[w][TW-1:0]; end
 		if (!kop.push) ks_d &= kop.page || kop.all ? 4'd0 : ~(4'd1 << knm);
 		kb = kd[0] ? 2'd0 : kd[1] ? 2'd1 : kd[2] ? 2'd2 : 2'd3;
 	end
 	always_ff @(posedge clk) begin
+		klast   <= kop.vic || !kop.page || (!kop.all ? kinc[5:0] == rp[5:0] : rm == '1 ? kinc == rp : kln[IW+5:6] == rp && !kfst);
+		kmark   <= kinc[2:0] == '0 && (!kop.all || kinc[4:3] == '0);
+		dirty_q <= dirty;
 		kn <= kn + 3'd1;
 		case (ks)
 			K_LOOK: if (filling) kn <= 3'd0;                  // (its tag is not there yet)
