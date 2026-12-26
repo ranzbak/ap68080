@@ -379,14 +379,15 @@ logic            d1_unk;                          // D1 waits with an instructio
 logic            busy_q, gn_we, gn_clr, gn_dn, gn_all;
 logic [7:0]      gn_ep, gn_epn, gn_q, gn_sq;      // an entry counts if it has this number; after 256 numbers an old one counts by mistake
 logic [11:6]     gn_a;
-logic            f3_vv;                           // the way that a fill for F3 takes has a line
+logic [3:0]      f3_tv;                           // which ways of F3's set have a line
+logic            fl_vv;                           // ... the way that the fill takes had one
 ap68080_bram #(.AW(IW), .DW(4 * 27), .NP(4), .OREG(0)) u_stag (.clk, .we(tag_we), .wa(tag_wa), .wd({4{tag_wd}}),
 	.ra(st_ln[6 +: IW]), .q(st_q));
 always_comb begin
 	st_hit = ((busy || busy_q || force_x) && fl_a[31:6] == st_a) || gn_all || gn_q == gn_ep;
 	for (int i = 0; i < 4; i++) st_hit |= (st_q[i].v && st_q[i].t == st_a[31 -: TW]) || (kv[i] && ka[i][31:6] == st_a);
 	kr     = fl_inv && kv[fl_way];
-	gn_we  = (inv_c2 && |hw_r) || (fl_inv && f3_vv) || kr || (rp2 && force_x);
+	gn_we  = (inv_c2 && |hw_r) || (fl_inv && fl_vv) || kr || (rp2 && force_x);
 	gn_a   = inv_c2 ? inv_a[11:6] : kr ? ka[fl_way][11:6] : fl_a[11:6];   // (a fill takes a line of its own set: IC_KB 16 or more)
 	gn_clr = ex_v || (&qc && !d1_unk && !gn_dn);  // (once in a wait: it must not run through all numbers)
 	gn_epn = gn_ep + 8'(gn_clr);
@@ -402,10 +403,10 @@ assign st_new = fl_inv;
 always_ff @(posedge clk) begin
 	st_a   <= st_ln;
 	busy_q <= busy;
-	if ((f2_v && !miss) || rp2) f3_vv <= tag_q[fl_rr].v;
+	if ((f2_v && !miss) || rp2) for (int i = 0; i < 4; i++) f3_tv[i] <= tag_q[i].v;
 	gn_ep  <= gn_epn;
 	gn_dn  <= &qc && (gn_dn || !d1_unk);
-	gn_all <= (gn_all && !gn_clr) || (inv_c2 && rp2 && force_x) || (kr && f3_vv);
+	gn_all <= (gn_all && !gn_clr) || (inv_c2 && rp2 && force_x) || (kr && fl_vv);
 	if (sweep) gn_all <= 1'b1;
 	if (!rst_n) begin gn_all <= 1'b0; gn_ep <= '0; end
 end
@@ -443,12 +444,16 @@ logic        sl_act, sl_go;                       // ... it uses the predecoder
 logic        sure, x_hold;                        // nothing older is left; the miss waits for that
 logic        fl_own, fl_inv, fl_val, fl_past;     // (fl_kill: drop the line); it is the held block's; tag writes that wait
 logic        fl_keep, fl_drain, fl_end;
-logic [1:0]  fl_rr;
 logic        inv_same;
 logic        fe_b, fe_1, none;                    // the fill for the held block had such an error; the program is sure to get
                                                   // there, or was not when it asked before; nothing issued since ex_v
 logic        fl_bad;                              // the fill has had an error
 logic [3:0]  hw_r;
+// Every set takes its ways in turn, from any start; the turn moves on with the victim's tag.  After a fill that was not kept (caches off) the next way after the
+// last one is taken instead: four such blocks in a loop, of any sets, then have four ways.  fl_way stays until the next fill.
+logic [1:0]  turn, way_n;
+ap68080_lutram #(.AW(IW), .DW(2)) turns (.clk, .we(fl_inv), .wa(fl_a[6 +: IW]), .wd(fl_way + 2'd1), .ra(f3_pc[6 +: IW]), .q(turn));
+assign way_n    = fl_keep ? turn : fl_way + 2'd1;
 assign x_wait   = xs != X_IDLE;
 assign miss_addr = f3_pc[31:16];
 assign x_hold   = (miss_dev || fe_1) && !sure;
@@ -464,7 +469,7 @@ always_ff @(posedge clk) begin
 	rp1 <= 1'b0; rp2 <= rp1 && !flush;
 	if (miss) xs <= (busy || f3_fb) ? X_WAIT : X_START;
 	else if (xs == X_START && !busy && !sl_act && !sweep && !x_hold) begin
-		xs <= X_WAIT; busy <= 1'b1; fl_a <= f3_pc[31:4]; fl_way <= fl_rr; fl_rr <= fl_rr + 1'b1;
+		xs <= X_WAIT; busy <= 1'b1; fl_a <= f3_pc[31:4]; fl_way <= way_n; fl_vv <= f3_tv[way_n];
 		fl_own <= 1'b1; fl_inv <= 1'b1; fl_kill <= 1'b0; fl_dev <= miss_dev; fl_bad <= 1'b0;
 		if (none && !a_v && !r_v) fe_1 <= 1'b1;
 	end else if (xs == X_WAIT && !busy && !sweep && !fe_v) begin
@@ -494,7 +499,7 @@ always_ff @(posedge clk) begin
 	if ((ex_v && !res.v && !res.was) || sweep) kv <= '0;
 	if (!rst_n) begin
 		xs <= X_IDLE; rp1 <= 1'b0; rp2 <= 1'b0; busy <= 1'b0; fl_inv <= 1'b0; fl_val <= 1'b0; fill_req <= 1'b0;
-		fl_rr <= '0; force_x <= 1'b0; fl_own <= 1'b0; fl_kill <= 1'b0; kv <= '0; fe_1 <= 1'b0; fe_v <= 1'b0;
+		fl_keep <= 1'b1; force_x <= 1'b0; fl_own <= 1'b0; fl_kill <= 1'b0; kv <= '0; fe_1 <= 1'b0; fe_v <= 1'b0;
 	end
 end
 assign fill_addr = fl_a;

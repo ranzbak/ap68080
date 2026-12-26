@@ -66,6 +66,7 @@
 //   $F2AC long  (read) the clock                                           //
 //   $F2B0 long  (read) counts its own bus reads into $F2B4                 //
 //   $F2B8 long  (read) the clock in which $F148 or $F16E raised the level  //
+//   $F2CC long  counts the beats of code read in the watch window          //
 //   $F2D0 long  watch window start, $F2D4 its end (exclusive): data reads  //
 //               in it are counted into $F2D8, writes into $F2DC (beats)    //
 //   $F2E0 long  every access to the long word at the written address ends in a //
@@ -389,6 +390,8 @@ always_ff @(posedge clk) begin
 				else       mem.mem[16'hF2DC >> 2] <= mem.mem[16'hF2DC >> 2] + 1;
 			end
 		end
+		if (ev && !ev_err && ev_code && ev_addr >= mem.mem[16'hF2D0 >> 2] && ev_addr < mem.mem[16'hF2D4 >> 2])
+			mem.mem[16'hF2CC >> 2] <= mem.mem[16'hF2CC >> 2] + 1;
 		if (wr) begin
 			if (wa == 16'hF294 && ev_be == 4'b1111) mem.mem[16'hF2A8 >> 2] <= ev_data;
 			if (wa == 16'hF298)                     mem.mem[16'hF29C >> 2] <= mem.mem[16'hF2DC >> 2];

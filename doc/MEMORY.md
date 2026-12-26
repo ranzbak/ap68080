@@ -89,7 +89,9 @@ and it runs again after RTE (ARCHITECTURE.md section 6).
 as another). It is read as the group in WB is sent back (`replay`), into the register `turn`, and is taken into `vic` where W_VIC ends (`pick`); `vic` then stays from the victim's push to the last beat of the fill. A fill that ends in a
 bus error has used its turn. One turn for all sets, moved by every fill (before T075), put lines n and n + 256 into the same way: data in sequence used 16 of the 64 KB: a second round
 over 24 KB missed on two lines of three, from 32 KB on on every line. Misses on traces: study E2d; LRU would save a few per cent of them more. An invalid way does not go first: the traces have no such case.
-**The instruction cache still has one turn for all its sets** (`fl_rr` in `ap68080_fetch.sv`, 128 sets): code in sequence uses 8 of its 32 KB (`plan/ideas/I221-code-way.md`).
+**The instruction cache does the same** (T077, `t_icway`; `turns` in `ap68080_fetch.sv`, 2 bits for each of its 128 sets): code in sequence used 8 of its 32 KB before. The turn is read at the address of the held block where the
+fill starts, into `fl_way`, which stays until the next fill, and moves on in the clock in which the victim's tag goes. After a fill that was not kept (caches off, a device, a bus error) the way after the last one is taken, whatever the
+set: such blocks of 16 bytes are found through `kv`, one for each way, so a loop of four of them, in any sets, runs without the bus as before (`bench_nocache`: the same clocks). The turn of the set then goes on from there.
 
 There is no write buffer for a victim: its dirty blocks are on the bus before the fill starts.
 

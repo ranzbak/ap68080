@@ -167,8 +167,8 @@ else, at the step `ref/run_ref.sh` knows; with that place changed in a copy they
 |---|---|
 | t_ammxi, t_ammxirq, t_m16u, t_x080 | MOVE16 (AMMX) `$0ED8`, which ISA.md 3.1 does not build (section 8, 1) |
 
-Five more stop there because they measure what the model does not have (T019): `t_cache2` and `t_cmodes` count the beats of 64-byte lines, `t_dcway` those of a 64 KB data cache, `t_region` 72 the
-beats of a device's 16-byte code blocks, `t_overlap` clocks. All before that place is checked, and in lock step all five pass to the end.
+Six more stop there because they measure what the model does not have (T019): `t_icway` counts the beats of code, `t_cache2` and `t_cmodes` count the beats of 64-byte lines, `t_dcway` those of a 64 KB data cache, `t_region` 72 the
+beats of a device's 16-byte code blocks, `t_overlap` clocks. All before that place is checked, and in lock step all six pass to the end.
 
 `t_ammxi`, `t_ammx` and `t_ammxirq` have the whole list of `ISA.md` 3.2 since T032 and expect traps only where that table has them. Of the 68040 programs only `t_fpu` notices
 the switches (a double in Dn, FINT): it leaves those traps out where the bench word `$F2E8` says the hardware does it.

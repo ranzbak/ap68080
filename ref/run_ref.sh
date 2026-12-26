@@ -12,9 +12,9 @@ rows="t_x080_have t_x080_moviw t_x080_perm t_x080_movex t_x080_moveh t_x080_move
 ext=" t_conf_c7 t_conf_c8 t_conf_c9 t_conf_c10 t_conf_c15 t_conf_c21 t_pcr t_ammx t_ammx2 t_ammxi t_ammxirq t_bccsx t_dbccl t_m16u t_x080 t_fint t_fmove_dn t_fmoverz t_fdbcc_l t_skel t_berr_sweep $rows"
 empty=" t_ammx t_ammx2 t_ammxi t_ammxirq t_dbccl t_m16u t_x080 t_fint t_fmove_dn t_fmoverz t_fdbcc_l $rows"
 # With them four stop at the first thing the AP68040 has otherwise (doc/VERIFICATION.md 3a), after this many steps.
-# Five measure what the model does not have: t_cache2 and t_cmodes the beats of 64-byte lines, t_dcway a 64 KB data cache, t_region (72) those of a
+# Six measure what the model does not have: t_icway the beats of code, t_cache2 and t_cmodes the beats of 64-byte lines, t_dcway a 64 KB data cache, t_region (72) those of a
 # device's 16-byte blocks of code, t_overlap clocks.
-stops=" t_ammxi+x080:2274023 t_ammxirq+x080:45729 t_m16u+x080:3557 t_x080+x080:3698 t_cache2:42 t_cmodes:32 t_region:16510 t_overlap:1116 t_dcway:24406 "
+stops=" t_ammxi+x080:2274023 t_ammxirq+x080:45729 t_m16u+x080:3557 t_x080+x080:3698 t_cache2:42 t_cmodes:32 t_region:16510 t_overlap:1116 t_dcway:24406 t_icway:8388 "
 mkdir -p build/ref
 tb/build_asm.sh "${progs[@]}" > build/ref/asm.log 2>&1 || { cat build/ref/asm.log; exit 1; }
 make -s -f ref/Makefile
