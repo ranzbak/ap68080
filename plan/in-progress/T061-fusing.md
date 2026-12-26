@@ -86,3 +86,6 @@ Only compare and branch, with two pipes (`PIPES=2 FUSE=1`): the only kind that r
 With the defaults changed: lint, 60 random seeds with two pipes (the three points of the late branch covered), t_fuse, t_cutbr, t_s1irq, t_overlap, t_bcd.
 
 Not done: a fit of the merged state (with t060-latex); the netlist bench with FUSE; the board.  The other pairs of the manual: under the gate.
+
+2026-12-26, main session: merged (2e54cc2). Running on the VM: `syn/gate_t061.sh` on the merged state, the whole image and the Kickstart boot with PIPES=2 FUSE=1. Then its
+own netlist run.
