@@ -53,7 +53,7 @@ module ap68080_agen
 	input  wire logic                          smode, sfc2, dfc2,   // FC2 of the accesses; MOVES: of SFC, DFC
 	input  wire logic      [7:0]               fp_slots,    // FMOVEM: the slots with a register; the kind of FPU state frame
 	input  wire logic      [1:0]               fp_frame,
-	input  wire logic                          fp_jam, fp_slow,
+	input  wire logic                          fp_jam, fp_odd, fp_slow,
 	input  wire logic                          frej,        // with kill: the group is an FPU operation that has to wait in EX
 	input  wire logic                          ln_v,        // the late result that is written in the next clock
 	input  wire logic      [4:0]               ln_d,
@@ -282,7 +282,8 @@ module ap68080_agen
 	//----------------------------------------------------------------------
 	// RR: the FPU.  An operation that cannot trap, for all that is known here, leaves EX at once (f_left; ap68040_fpif.sv).  What it
 	// writes can be read by one that leaves RR 5 clocks later.  Nothing of the FPU follows one for its state machine (fp.lng) before
-	// that is done: fl has it until fp_jam does.  fc: what the last uop has written is not in fp_slow yet.
+	// that is nearly done (fp_jam), or one that will go there because the last ones did
+	// (fp_odd): fl has it until fp_jam does.  fc: what the last uop has written is not in fp_slow yet.
 	// frq: the replayed group must wait in EX
 	//----------------------------------------------------------------------
 	logic            frq, f_left, f_hold;
@@ -299,7 +300,7 @@ module ap68080_agen
 	always_ff @(posedge clk) begin
 		fv <= {fv[2:0], rr_go && rr.a.fp.w && f_left};
 		fd <= {fd[2:0], rr.a.fp.d};
-		fl <= {fl[5], fl[4:0] & {5{!kill}}, rr_go && rr.a.fp.lng && f_left};
+		fl <= {fl[5], fl[4:0] & {5{!kill}}, rr_go && (rr.a.fp.lng || (fp_odd && rr.a.fp.w)) && f_left};
 		if (rr_go && rr.a.fp.sys) fc <= 3'd5;
 		else if (!blk && fc != 3'd0) fc <= fc - 3'd1;
 		if (kill && !redir) frq <= frq || frej;
