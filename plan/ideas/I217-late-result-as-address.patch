@@ -1,0 +1,45 @@
+diff --git a/rtl/ap68080_agen.sv b/rtl/ap68080_agen.sv
+index 098f955..2c34a9f 100644
+--- a/rtl/ap68080_agen.sv
++++ b/rtl/ap68080_agen.sv
+@@ -209,13 +209,13 @@ module ap68080_agen
+ 
+ 	//----------------------------------------------------------------------
+ 	// RR: late results.  A uop that leaves RR in clock r is in EX in r+5; its result is written in w = r+5+n, and is in time
+-	//   for EX     of a uop that leaves RR in r+n: it reads the registers in w, or takes the result itself in w (FW = 0)
++	//   for EX     of a uop that leaves RR in r+n: it reads the registers in w, or takes the result itself in w (with two pipes a clock
++	//              before that, `n_res`, into the operand register, for the forwarding input is slot 1's)
+ 	//   for AG     r+n+4, the same way
+ 	//   for flags  r+n+1
+ 	// The registers are D0-D7 and the microcode's T0: bit 3 of the number is 0 (ap68080_issue.sv), so 16 busy bits do.
+ 	// A kill leaves those alone whose uop may have been in EX before it; for the rest nothing is so late that it matters.
+ 	//----------------------------------------------------------------------
+-	localparam int FW = PIPES == 1 ? 0 : 1;      // for AG: two pipes have no free input there, it is one clock later (EX: into the operand register, `n_res`)
+ 	logic [6:0]       lv;                        // [s]: issued s+1 clocks ago, with a late register
+ 	logic [6:0][3:0]  lr;
+ 	logic [6:0][2:0]  ln;
+@@ -253,7 +253,7 @@ module ap68080_agen
+ 			ba[q] <= l_new && l_ix == 4'(q);
+ 			for (int s = 0; s < 7; s++) if (lv[s] && lr[s] == 4'(q)) begin
+ 				if (s + 2 < int'(ln[s]))          bx[q] <= 1'b1;
+-				if (s + 2 < int'(ln[s]) + 4 + FW) ba[q] <= 1'b1;
++				if (s + 2 < int'(ln[s]) + 4) ba[q] <= 1'b1;
+ 			end
+ 		end
+ 		wn = {1'b0, wr[3:1]};
+diff --git a/rtl/ap68080_backend.sv b/rtl/ap68080_backend.sv
+index 9621f7b..b37d8be 100644
+--- a/rtl/ap68080_backend.sv
++++ b/rtl/ap68080_backend.sv
+@@ -172,8 +172,10 @@ module ap68080_backend
+ `ifndef SYNTHESIS
+ 	always_ff @(posedge clk) if (!rst && lw.d_v && cm_we[0]) begin $display("FAIL: a late result and an address update at once"); $finish; end
+ `endif
++	// (a unit's result in the clock before `u_res`, for base and index: with one pipe AG has an input for u_res)
++	wire logic [1:0] rfv_ag = {PIPES > 1 && ln_v && ln_d == ra_ag[1], PIPES > 1 && ln_v && ln_d == ra_ag[0]};
+ 	ap68080_rf #(.NW(PIPES + 1), .NR(2 * PIPES + 2), .DW(32), .NX(PIPES)) low (.clk, .we(rf_we), .wa(rf_wa), .wd(rf_wd),
+-		.ra({ra_ex, ra_ag}), .xd((32*PIPES)'({n_res, ex_upd_val})), .fv({rfv_ex, 2'b00}), .fs({rfs_ex, 6'd0}), .rd({rd_ex, rd_ag}));
++		.ra({ra_ex, ra_ag}), .xd((32*PIPES)'({n_res, ex_upd_val})), .fv({rfv_ex, rfv_ag}), .fs({rfs_ex, {2{3'(2 * PIPES + 3)}}}), .rd({rd_ex, rd_ag}));
+ 	ap68080_rf #(.NW(1), .NR(3), .DW(64)) wide (.clk, .we(w_we), .wa(w_wa), .wd(w_wd), .ra(w_ra), .xd('0), .fv('0), .fs('0), .rd(w_rd));
+ 	ap68080_agen #(.PIPES(PIPES)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .empty, .ra(ra_ag), .rd(rd_ag),
+ 		.commit, .kill, .redir(kredir), .wb_res, .go, .clear, .part_next, .solo, .mnt(dc_mnt), .mnt_a, .u_fin(u_wfin), .u_dk, .fp_jam, .fp_slow, .frej, .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .smode, .sfc2, .dfc2, .ln_v, .ln_d, .u_res, .cp_bs, .cp_bs1, .cp_pc0, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
