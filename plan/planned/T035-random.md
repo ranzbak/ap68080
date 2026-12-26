@@ -59,23 +59,25 @@ A failing seed is kept as `tb/asm/rand_<seed>.s` and becomes a directed test wit
   two more, both the model's or the comparison's (FMOVEM.X in an access error). Third (2276 seeds): one more, the model's (FPSR).
 - 2026-12-25: the interrupts' own random numbers from T050; run_rand.sh no longer builds a simulator when another one is given. Last start on the VM.
 - 2026-12-25: that run's first two failures, seeds 4388 (model) and 4855 (comparison), fixed with directed tests while it went on; the core did not change.
+- 2026-12-25: `main` merged again (T050, T027, T071); the 10,000 seeds once more on the VM with the fixed model.
+- 2026-12-26: `main` merged (T043); the local checks repeated on it.
 
 ## Result
 
 Commits d81f2e8, 34cc4d5, 86bedc6, 1b9c1fa, 6cabb54, 649be03, 243a0c7 (T050's random numbers for the interrupts, cherry-picked), 3531eb5, f95de75, 3db92de, on branch t035.
-All results of random programs are from after 243a0c7, on the core with the three changes below; the local ones with the model of 3db92de, the VM's with that of 3531eb5.
+All results of random programs are from after 243a0c7, on the core with the three changes below; which model a run on the VM had is in the table.
 
 | Command | Result |
 |---|---|
-| `COV=1 tb/run_rand.sh 1 200` (this PC, JOBS=2, 3.5 minutes) | 200 seeds in step, 0 failed, 819,416 instructions, 35,276,045 clocks, RAND PASS |
+| `COV=1 tb/run_rand.sh 1 200` (this PC, JOBS=2, 3.5 minutes) | 200 seeds in step, 0 failed, 819,492 instructions, 35,281,794 clocks, RAND PASS (with T043 merged) |
 | `tb/cov_check.py` | 552 of 552 points hit |
-| VM: `tb/run_rand.sh 1 10000` | @R1@ |
-| VM: `GEN="--caches 0" tb/run_rand.sh 20001 1500` | @R2@ |
-| VM: `GEN="--caches 1" tb/run_rand.sh 20001 1500` (the same programs, caches on) | @R3@ |
+| VM: `tb/run_rand.sh 1 10000` | first run, model of 3531eb5: 9,995 in step, 5 failed (4388, 4855, 6389, 7149, 8577; 42,566,665 instructions), RAND FAIL. All five are the two defects fixed in f95de75 and 3db92de and pass with them. Second run, the branch with T050 merged (291e8f5), stopped before the VM's end: 9,402 in step (seeds 1 to 9403 without one that still ran), 0 failed, 39,981,196 instructions, 1,871,741,937 clocks; seeds 9404 to 10000 not repeated |
+| VM: `GEN="--caches 0" tb/run_rand.sh 20001 1500` | 1,499 in step, 1 failed (20401, the defect of f95de75; passes with it), RAND FAIL |
+| VM: `GEN="--caches 1" tb/run_rand.sh 20001 1500` (the same programs, caches on) | 1,498 in step, 2 failed (20401, and 20483, the defect of 3db92de; both pass with the fixes), RAND FAIL; not repeated as a whole |
 | `tb/run_tests.sh` | ALL PASSED (t_fpmove_clk WAITS for T068, as on main) |
-| `DEFS="+define+X080=0 +define+FINT_HW=0" tb/run_tests.sh` | ALL PASSED (the same one waits) |
-| `ref/run_ref.sh all`; `make -C ref test` | 161 passed, 8 stop at a known difference, 0 failed; 1534 tests, 0 failed |
-| `tb/run_lock.sh` t_fpexc t_fpiar_cc t_fpu t_fpu_dep t_ttmode t_berr t_x080_rnd t_fbsun t_wpframe t_berr_two t_cache2 t_smc_near t_xinv, `+wait=rand` | LOCK PASS each |
+| `DEFS="+define+X080=0 +define+FINT_HW=0" tb/run_tests.sh` | ALL PASSED (the same one waits); before T043 was merged |
+| `ref/run_ref.sh all`; `make -C ref test` | 166 passed, 8 stop at a known difference, 0 failed; 1535 tests, 0 failed |
+| `tb/run_lock.sh` t_fpexc t_fpiar_cc t_fpu t_fpu_dep t_ttmode t_berr t_x080_rnd t_fbsun t_wpframe t_berr_two t_cache2 t_smc_near t_xinv t_movem t_sbyoung t_pcr t_cpushcode t_cpushpatch, `+wait=rand` | LOCK PASS each |
 | `tb/lint.sh`; `tb/run_unit.sh useq`, `backend` | LINT PASS; PASS |
 
 `FUSE=0/1`: not run, the core has no fusing yet. `PIPES=2`: `DEFS="+define+PIPES=2" tb/run_rand.sh ...` once T060 exists; the comparison of the wide and
