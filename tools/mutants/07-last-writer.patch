@@ -1,0 +1,7 @@
+fault: two ports write one register: the table does not learn who was last
+test: tb/run_lock.sh t_ea +wait=0
+--- a/rtl/ap68080_rf.sv
++++ b/rtl/ap68080_rf.sv
+@@ -62 +62 @@
+-					for (int p = w + 1; p < NW; p++) if (we[p] && wa[p] == wa[w]) tw[w] = 1'b0;
++					for (int p = 0; p < NW; p++) if (p != w && we[p] && wa[p] == wa[w]) tw[w] = 1'b0;

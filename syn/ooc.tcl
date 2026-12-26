@@ -11,11 +11,16 @@ set_param general.maxThreads $THR
 set_param messaging.defaultLimit 1000000
 foreach f $FILES { if {[string match *.v $f]} { read_verilog $f } else { read_verilog -sv $f } }
 set incs {}; foreach f $FILES { lappend incs [file dirname $f] }
+if {[info exists ::env(AREA)]} {         ;# these cells are synthesised for area
+  set fh [open $O/area.xdc w]
+  foreach c $::env(AREA) { puts $fh "set_property BLOCK_SYNTH.STRATEGY {AREA_OPTIMIZED} \[get_cells $c\]" }
+  close $fh; read_xdc -unmanaged $O/area.xdc
+}
 if {[llength $gen]} { synth_design -top $TOP -part xc7a100tfgg676-2 -mode out_of_context -include_dirs [lsort -unique $incs] -generic $gen
 } else { synth_design -top $TOP -part xc7a100tfgg676-2 -mode out_of_context -include_dirs [lsort -unique $incs] }
 create_clock -name clk -period $PER [get_ports clk]
 if {[llength [get_ports -quiet clk2]]} { create_clock -name clk2 -period 17.630 [get_ports clk2]; set_clock_groups -asynchronous -group clk -group clk2 }
-opt_design
+if {[info exists ::env(OPT_DIRECTIVE)]} { opt_design -directive $::env(OPT_DIRECTIVE) } else { opt_design }
 if {[info exists ::env(DENSE)]} {    ;# squeeze the logic into a region filled to DENSE of its LUTs, as in a full device
   set luts [llength [get_cells -hier -filter {IS_PRIMITIVE && (REF_NAME =~ LUT* || REF_NAME =~ RAM*)}]]
   for {set h 8} {$h < 150} {incr h 2} {

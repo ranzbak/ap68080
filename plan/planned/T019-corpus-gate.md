@@ -60,6 +60,7 @@ From T013:
 - 16:52 merged main (T040, T046: plan files only)
 - 17:42 the sampled corpus is through: CORPUS PASS. The tail had idle cores, for the pieces were unequal: `run_cputest.py --shard` now sorts by length, `vm_corpus.sh` has 1,000 pieces, the longest first
 - 17:43 the VM stopped itself (idle at the end of a paid hour). The main session started another and runs the whole corpus there from a copy of this tree; here, locally, the slices that the fix can touch
+- 2026-12-26 22:47 the sampled corpus is complete for the core on the board (b9eaefc, `PIPES=2 X080=0 FINT_HW=0`): CORPUS PASS, 7,745 of 7,745 slices, 1,878,049 rounds, 7,722 PASS, 23 XFAIL (all listed, as many as on the model), 0 FP mismatches
 
 ## Result
 
