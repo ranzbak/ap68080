@@ -1,6 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 # Task T067 on the VM: FDIV and FSQRT with 18 bits a step.  Needs 12 cores and 48 GB, about an hour.
+#   fpu_128             first and by itself, minutes: the FPU in its shell of registers at 7.815 ns; if it fails, the others are not started
 #   old_137, skel_137   the core with one pipe at 7.315 ns, before the task and now: what it costs
 #   full_128            one pipe in a device filled like the final image (13 filler blocks), at 7.815 ns
 #   skel2_113           two pipes, the core alone, at 8.815 ns
@@ -11,6 +12,15 @@
 cd "$(dirname "$0")/.." || exit 1
 [ -d obj/old/rtl ] || { sed -n 8p "$0"; exit 1; }
 export TMO=${TMO:-10800}
+num() { sed -n "s/.* $2 \([0-9.]*\).*/\1/p" "build/syn/$1/result.txt" 2>/dev/null; }
+wns() { sed -n 's/.*WNS \(-\{0,1\}[0-9.]*\).*/\1/p' "build/syn/$1/result.txt" 2>/dev/null; }
+rm -f build/syn/fpu_128/result.txt
+THREADS=8 syn/ooc.sh fpu_128 fpu53_sh 7.815
+if ! awk -v w="$(wns fpu_128)" 'BEGIN {exit !(w != "" && w >= 0)}'; then
+	echo "-- fpu_128, the ten worst end points: slack, levels, routing / delay, from, to"
+	head -10 build/syn/fpu_128/paths.txt
+	echo "GATE T067 FAIL: the FPU alone is too slow"; exit 1
+fi
 THREADS=3 obj/old/syn/ooc.sh old_137 ap68080 7.315 PIPES=1 &
 THREADS=3 syn/ooc.sh skel_137 ap68080 7.315 PIPES=1 &
 THREADS=3 syn/ooc.sh full_128 full 7.815 PIPES=1 NF=13 &
@@ -18,8 +28,6 @@ THREADS=3 syn/ooc.sh skel2_113 ap68080 8.815 PIPES=2 &
 wait
 rc=0
 mkdir -p build/syn/old_137 && cp obj/old/build/syn/old_137/*.{txt,rpt} build/syn/old_137/
-num() { sed -n "s/.* $2 \([0-9.]*\).*/\1/p" "build/syn/$1/result.txt" 2>/dev/null; }
-wns() { sed -n 's/.*WNS \(-\{0,1\}[0-9.]*\).*/\1/p' "build/syn/$1/result.txt" 2>/dev/null; }
 n=$(grep -cE '^\| +g_f\[[0-9]+\]\.f ' build/syn/full_128/hier.rpt); l=$(num full_128 LUT)
 echo "full_128: $n filler blocks in hier.rpt, ${l:-no} LUTs"
 [ "$n" = 13 ] && [ "${l:-0}" -ge 38000 ] || { echo "NOT FULL"; rc=1; }

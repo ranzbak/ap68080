@@ -7,7 +7,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 good = open(here + "/util_good.rpt").read().splitlines()
 # the report is older than T067: a row for the divide's table, made up until a report of a fit with it is here
 FT = next(i for i, l in enumerate(good) if " ap68080_ftrans " in l)
-good.insert(FT + 1, "|           fdiv                     |                       ap68080_fdiv |          0 |          0 |       0 |    0 |     0 |      1 |      0 |          7 |")
+good.insert(FT + 1, "|           fdiv                     |                       ap68080_fdiv |          0 |          0 |       0 |    0 |     0 |      1 |      0 |          6 |")
 HEAD = next(i for i, l in enumerate(good) if l.startswith("| ap68080 "))
 
 

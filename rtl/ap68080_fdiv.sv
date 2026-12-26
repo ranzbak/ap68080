@@ -63,15 +63,18 @@ module ap68080_fdiv (
 	/* verilator lint_on UNUSEDSIGNAL */
 	wire signed  [20:0] d  = ds[23:3];
 
-	// M, S
+	// M, S: every product fits one DSP block (25 x 18, signed); y3 is what y2's is short of, 7 bits that count
 	wire         [56:0] m  = !run ? {2'd0, sq ? a : b, 2'd0} : sq ? qq : {2'd0, a, 2'd0};
 	(* use_dsp = "yes" *) logic signed [38:0] y0, y1;
 	(* use_dsp = "yes" *) logic signed [23:0] y2;
-	wire signed  [57:0] rn = $signed({y2, 34'd0}) + 58'($signed({y1, 17'd0})) + 58'(y0);
+	logic         [6:0] y3;
+	wire          [6:0] yt = y2[23:17] - y3;
+	wire signed  [57:0] rn = $signed({yt, y2[16:0], 34'd0}) + 58'($signed({y1, 17'd0})) + 58'(y0);
 	always_ff @(posedge clk) if (ce) begin
 		y0 <= -(d * $signed({1'b0, m[16:0]}));
 		y1 <= $signed({22'd0, rm[15:0], 1'b0}) - d * $signed({1'b0, m[33:17]});
-		y2 <= $signed(rm[39:16]) - 24'(d * $signed({1'b0, m[56:34]}));
+		y2 <= $signed(rm[39:16]) - 24'(d * $signed({1'b0, m[50:34]}));
+		y3 <= d[6:0] * {1'b0, m[56:51]};
 		if (!(dec || run || inj))                                  rm <= '0;
 		else if (dec || ps || (run && !pa && !pm && j[0]))         rm <= rn;
 	end

@@ -74,6 +74,17 @@ The proof is a computation in 50-digit decimals, not interval arithmetic with di
 - Two other rules for `fp_odd` (the last operation, the last two went to the state machine) made FMatrix slower (531,600 and 530,728 against 516,184 with none) and are gone. `fp_odd` holds back only operations that write a register:
   otherwise a chain of `FMOVE.S FPn,(An)` behind a NaN went from 19 to 26 clocks (found by `t_overlap`'s new loop (33) in front of loop 18).
 
+2026-12-26, midday:
+- Merged main with T065 (cc0960d). Both tasks had added loops 25 and 26 to `t_overlap`; this task's are 32 and 33 now.
+- **First gate (main session, cc0960d): FAIL, timing.** PIPES=2 at 8.815 ns WNS -0.747; one pipe reaches 9.58 ns alone, 9.61 in the full device; main before the merge 7.18. Cost in it: +46 LUTs, +27 FF, +1 block RAM, +7 DSP. Cause:
+  y2's product was 21 x 24 bits; a DSP block takes 25 x 18, so Vivado chained two with an adder in LUTs. Only the simulator and yosys had seen the unit; yosys' 7 DSP blocks for 6 products would have shown it, and I did not look.
+- Fix: y2 has 17 bits of the multiplicand, and its 6 upper bits times the digit, of which 7 bits count, have a register of their own (y3). Same clocks, same results: the unit before and now with the same inputs, 100,000,006 clocks
+  (3,638,652 operations as the state machine drives them, between them random control lines and operands): every output and the whole remainder equal at every clock; with one bit less in y3 they differ at clock 13. So
+  the corpus and the seeds from before stay valid. yosys: 6 DSP blocks.
+- After the fix: `tools/fdiv.py check` PASS; `tb/run_fdiv_old.sh +n=3000000 +seed=11` 0 mismatches; `fpu53 +n=400000` PASS; lint PASS. Planted again, all FAIL: one bit less in y3, no y3, the digit without its last bit, no
+  correction of the last bit, no sticky bit.
+- `syn/gate_t067.sh` fits the FPU alone first (7.815 ns, minutes) and stops there if it is too slow.
+
 ## Result
 
 Commits 63a6e36 (unit, table, bench, the way behind the state machine), 2983bfd and the ones after it (tests, gate, documents).

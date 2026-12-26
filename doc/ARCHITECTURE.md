@@ -455,7 +455,7 @@ pipelined (68080: 10 and 22, pipelined); a divide by a power of two 12.
 1/(2 sqrt x) (1024 x 36, one block RAM, value and slope), M multiplies the digit by the divisor or by twice the root so far, S takes the product out of the remainder. The remainder is exact, so an estimate
 need not be: the next digit, which overlaps, takes in what it left. `tools/fdiv.py` makes the table and proves from its 1,024 intervals that the last digit is off by less than one unit of place 54. So the
 sign of the last remainder says whether the quotient is one unit less (P2's subtraction takes it off, `p2_bo`) and whether it is 0 is the sticky bit; P5 rounds as for any other result. Every precision, mode, denormal result and
-exception goes that way, so nothing is rounded twice. The table and the first remainder come while the state machine classifies. 7 DSP blocks.
+exception goes that way, so nothing is rounded twice. The table and the first remainder come while the state machine classifies. 6 DSP blocks.
 
 `FPU_DIV` = 2 (half clock, two-clock constraint on the cells of `u_fpu`) was the fallback had T026 missed the full clock;
 it is not needed (`BUDGET.md` section 4).
