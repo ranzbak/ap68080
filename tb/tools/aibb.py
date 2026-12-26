@@ -2,7 +2,11 @@
 """AIBB 6.5's own test code as bench programs (nothing of AIBB is in this repository).
 
   aibb.py <AIBB executable> <out dir>            one image per test and loop count
-  aibb.py run <out dir> <simulator> [test...]    clocks for each round, and the test's time at MHZ (113.44)
+  aibb.py run <out dir> <simulator> [test...]    one table row a test: clocks a round here, on a V4 and on a 68060, and the
+                                                 test's time at MHZ (113.44)
+
+A name alone is the 68020 code with AIBB's "40 Math"; .CP is "CP Math" (68881 code), .000 the 68000 code.  Savage, TranTest and FTrace have
+no .CP here: FASIN, FATAN, FETOX, FLOGN and others trap to a library that is not on the bench.
 
 The executable is packed (PowerPacker); its code and data hunks are loaded at fixed addresses.  A library base whose
 vectors do nothing stands in for exec, intuition and timer.device; the two DoIO calls around the timed part write the
@@ -17,7 +21,20 @@ TESTS = {'Sieve': (0xf15c, 0xf1ce, 2, (1, 3), 200), 'Sort': (0xfb6c, 0xfc27, 1, 
          'IMath': (0x1045c, 0x105b4, 4, (200, 1200), 100000), 'Dhrystone': (0xf638, 0xf8ba, 2, (101, 601), 50000),
          'Savage': (0x10fdc, 0x1103e, 2, (20, 120), 40000), 'FMath': (0x12130, 0x1231a, 2, (100, 1100), 20000),
          'FMatrix': (0x16dc6, 0x170d8, 2, (1, 3), 50), 'CplxTest': (0x1f424, 0x1f8b8, 2, (20, 120), 3000),
-         'TranTest': (0x1a6a0, 0x1a988, 2, (5, 25), 8000)}
+         'TranTest': (0x1a6a0, 0x1a988, 2, (5, 25), 8000), 'EmuTest': (0x234b0, 0x3924e, 2, (9, 59), 12287),
+         'InstTest': (0x1fc74, 0x1fc7c, 4, (20, 120), 8000), 'FTrace': (0x1c748, 0x1c90c, 2, (10, 60), 1500),
+         'FMath.CP': (0x11c48, 0x11e32, 2, (100, 1100), 20000), 'FMatrix.CP': (0x166b8, 0x169de, 2, (1, 3), 50),
+         'CplxTest.CP': (0x1e4e0, 0x1e974, 2, (20, 120), 3000),
+         'Sieve.000': (0xf08c, 0xf110, 2, (1, 3), 200), 'Sort.000': (0xfa54, 0xfb13, 1, (1, 2), 5), 'Matrix.000': (0xfc78, 0xff39, 1, (1, 3), 50),
+         'IMath.000': (0x10264, 0x103f8, 4, (200, 1200), 100000), 'Dhrystone.000': (0xf218, 0xf4a4, 2, (101, 601), 50000),
+         'EmuTest.000': (0x21498, 0x3924e, 2, (9, 59), 12287)}      # EmuTest: the loop count of the program it emulates, less one
+# published results, study/README.md E15.  A600 in seconds (AIBB 6.5's own file), V4 at 85 MHz as a multiple of it (AIBB 6.8, 68020, CP Math);
+# A1200 in seconds (the same file), Blizzard 1260 at 50 MHz as a multiple of that (68000 code, CP Math)
+MARK = {'Sieve': (66.33534, 111.06, 15.27979, 7.47), 'Sort': (59.39045, 103.88, 22.0958, 19.33), 'Matrix': (23.66899, 147.40, 6.476018, 11.57),
+        'IMath': (93.88014, 420.27, 11.04795, 7.27), 'Dhrystone': (5e4 / 1596.821, 101.02, 5e4 / 3252.454, 27.54),
+        'EmuTest': (73.52056 / 1.377171, 104.02, 73.52056 / 2.558333, 28.24), 'InstTest': (17.184 / .4611626, 108.37, 17.184 / .8090691, 24.97),
+        'Savage': (699.3194, 2005.98, 332.2301, 380.83), 'FMath': (72.2768, 979.24, 41.85445, 184.92), 'FMatrix': (32.15297, 216.98, 13.86991, 22.51),
+        'TranTest': (907.0575, 439.19, 427.7689, 240.54), 'FTrace': (490.9315, 1644.99, 230.1976, 288.70), 'CplxTest': (40.08627, 172.25, 20.75222, 42.45)}
 
 def unpack(f):
     d = open(f, 'rb').read()
@@ -94,6 +111,7 @@ start:	move.l	#$00008020,d0
 	move.l	#libb,4.w
 	move.l	#$50000,heap
 	lea	$48000,a4
+	move.l	#libb,-$7fb6(a4)
 	move.l	#libb,$5210(a4)
 	move.l	#libi,$5220(a4)
 	clr.w	-$7ec0(a4)
@@ -146,7 +164,7 @@ def build(exe, out):
         for o, k in rel: b[o:o + 4] = ((int.from_bytes(b[o:o + 4], 'big') + BASE[k]) & 0xffffffff).to_bytes(4, 'big')
         img[BASE[h]:BASE[h] + len(b)] = b
     for n, (e, at, w, counts, full) in TESTS.items():
-        a = next(x for x in range(e, e + 0x400, 2) if code[x:x + 4] == bytes.fromhex('43ec1abc'))
+        a = next(x for x in range({'FTrace': 0x1c7c8}.get(n, e), e + 0x400, 2) if code[x:x + 4] == bytes.fromhex('43ec1abc'))
         ret = BASE[3] + code.index(bytes.fromhex('4eaefe38'), a) + 4
         s, b = os.path.join(out, 'start.s'), os.path.join(out, 'start.bin')
         open(s, 'w').write(START % (BASE[3] + e, ret))
@@ -162,13 +180,14 @@ def run(out, sim, names):
     for n in names or TESTS:
         _, _, _, counts, full = TESTS[n]; c = []
         for k in counts:
-            o = subprocess.run([sim, '+prog=%s/%s_%d.hex' % (out, n, k), '+timeout=40000000'] + os.environ.get('PLUS', '').split(), capture_output=True, text=True).stdout
+            o = subprocess.run([sim, '+prog=%s/%s_%d.hex' % (out, n, k), '+timeout=200000000'] + os.environ.get('PLUS', '').split(), capture_output=True, text=True).stdout
             s = re.findall(r'^STAMP .*cycles=(\d+)', o, re.M)
             if len(s) != 2: print(n, k, 'FAILED:', [l for l in o.splitlines() if 'FAIL' in l][:1], len(s), 'stamps'); break
             c.append(int(s[1]))
         else:
-            r = (c[1] - c[0]) / (counts[1] - counts[0]); t = (c[0] + (full - counts[0]) * r) / mhz / 1e6
-            print('%-10s %10.1f clocks a round, %.4f s at %g MHz' % (n, r, t, mhz), flush=True); continue
+            r = (c[1] - c[0]) / (counts[1] - counts[0]); t = (c[0] + (full - counts[0]) * r) / mhz / 1e6; a, v, b, m = MARK[n.split('.')[0]]
+            f = full + n.startswith('EmuTest'); v, m = a / v * 85e6 / f, b / m * 50e6 / f
+            print('| %s | %s | %s | %.2f | %s | %.2f | %.3f s |' % (n, *('%.*f' % (x < 1e4, x) for x in (r, v)), r / v, '%.*f' % (m < 1e4, m), r / m, t), flush=True); continue
         bad = 1
     return bad
 
