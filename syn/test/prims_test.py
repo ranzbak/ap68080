@@ -7,7 +7,7 @@ netlist and each set of its parameters and tied ports (LUTs: 60 tables of each s
 values, tied ones stay; addresses are drawn from few values, so that a write and a read meet.  Outputs that the netlist uses are
 compared before every clock.  Run by syn/test/prims_test.sh."""
 import re, sys
-text = open(sys.argv[1]).read()
+text = re.sub(r"\\(NLW_\S*UNCONNECTED) ", r"\1", open(sys.argv[1]).read())       # escaped names of unconnected outputs, too
 prims = "BUF INV LUT1 LUT2 LUT3 LUT4 LUT5 LUT6 LUT6_2 MUXF7 MUXF8 CARRY4 FDRE FDSE SRL16E RAM32M RAM64M RAM32X1D RAM64X1D RAM128X1D RAM32X1S RAMB36E1 RAMB18E1 DSP48E1".split()
 OUT = {"O", "O5", "O6", "CO", "Q", "DOA", "DOB", "DOC", "DOD", "DPO", "SPO", "DOADO", "DOBDO", "DOPADOP", "DOPBDOP", "ACOUT", "BCOUT", "P", "PCOUT"}
 SKIP = {"CASCADEOUTA", "CASCADEOUTB", "DBITERR", "SBITERR", "ECCPARITY", "RDADDRECC", "CARRYCASCOUT", "MULTSIGNOUT", "OVERFLOW", "UNDERFLOW",
