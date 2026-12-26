@@ -122,7 +122,8 @@ First part done; the acceptance of the whole task (T070's table) is open.
 | every `t_*` in lock step, two pipes, `+wait=rand` | 142 in step; `t_ammxirq`, `t_ammxi`, `t_m16u`, `t_x080` ($0ED8) and `t_pins` leave the model, main's core does at the same commits (`t_ammxi` not compared) |
 | `tb/run_unit.sh backend` (`PIPES=1`, `PIPES=2`, `+events=-1`), `fetch`, `useq` | PASS |
 | `tb/lint.sh`, `tb/build_decode.sh` | PASS |
-| on the state merged with T067 | see below |
+| on the state merged with T067, against its main (d20821c): `tb/run_tests.sh` with `MODE="+wait=rand"`, `tb/run_dualrand.sh 6001 100`; one pipe, and two with the four parameters 0 | every line and every clock equal |
+| there, two pipes: `tb/run_tests.sh`; `tb/run_rand.sh 4001 200`; `backend` | ALL PASSED; RAND PASS; PASS |
 
 Clocks on the state merged with T065 and T067 (4b8d277; each rule alone brings what it brings in the table above, FMatrix 1,601 clocks for 1,627):
 
@@ -144,7 +145,7 @@ Clocks on the state merged with T065 and T067 (4b8d277; each rule alone brings w
 operand selectors in I1: one more choice, from a register (`h_mv`), not from the microcode word. The pair decision itself has the same number of inputs (`ma` replaces `aq`), and AG's index register has no
 multiplexer more. `bk[ar.d]` comes from a register of its own.
 
-**Not checked:** timing and LUTs (`syn/gate_t069.sh`), the corpus with two pipes, the netlist run, AIBB Sort, mpega, Ink.
+**Not checked** (`t_ammxi` apart): timing and LUTs (`syn/gate_t069.sh`), the corpus with two pipes, the netlist run, AIBB Sort, mpega, Ink.
 
 **What is left:** two addresses a clock (a second port of the data cache) and the registers that slot 0 writes: another machine, not a rule. A PEA of a constant address could be one uop instead of two: about 7 to 12 clocks a pass (E),
 and one pipe would have them too.
