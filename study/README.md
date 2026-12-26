@@ -242,6 +242,8 @@ that.
 - Does the V4 have two pipes or three? The PRM (December 2026) says three from core 11350 on, the core's developer says the third
   comes in a future core. The measured 1.55 fits either.
 - The first screenshot (SysInfo 4.3, 147,281 and 81.67 MFLOPS, no clock shown) fits a V4 at 85 MHz: 81 MFLOPS is what Apollo states for 85.
+- **On the board** (Paul, 26 December 2026, image p5a, AIBB 6.5, code 68020, "40 Math"; index and time): IMath 560.57 (0.17 s; `tb/tools/aibb.py` said 190 clocks = 560, the V4 has 480.66), FMath 404.69 (0.18 s),
+  FMatrix 145.26 (0.22 s), Savage 1,230.75 (0.57 s). With 68000 code and SC Math: IMath 190.53 (0.49 s). AIBB's A4000-40 has 41.28, 214.39, 19.13 and 246.41. These are the values before T068.
 - Not covered: AIBB's Sort and EmuTest; the V4's version of AIBB is 6.8, the code here is from 6.5.
 
 ## What did not work
