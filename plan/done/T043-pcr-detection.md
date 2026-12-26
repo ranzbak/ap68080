@@ -109,3 +109,6 @@ programs that read PCR after the key and take any readable PCR for a 68060.
 
 **After the merge into main** (652c31b): `tb/lint.sh` PASS; `t_pcr`, `t_ec040`, `t_reset`, `t_cpushpatch` PASS with `+wait=rand`. The whole set and the synthesis check on
 the merged tree have not run yet: they run once, together with T035's merge.
+
+**The whole gate** (26 December, VM): directed set in four memory modes on 107cd78, 653 PASS, nothing failed but `t_fpmove_clk`, which waits for T068; on 167ff99 the unit benches alu,
+ammx, backend, fetch, fill, mem_port_model, slow, snoop, useq PASS and the core fit WNS +0.507 ns at 8.815 ns, 24,517 LUTs, 46.5 block RAMs, LOG CLEAN.
