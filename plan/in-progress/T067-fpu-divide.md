@@ -72,7 +72,7 @@ The proof is a computation in 50-digit decimals, not interval arithmetic with di
   round have an infinity or a NaN as operand. Each takes the state machine, 14 clocks from one to the next. `study/README.md` E15 corrected.
 - So the way behind the state machine got shorter: `soon` lets RR issue 5 clocks before it is done (EX still checks and replays), and `fp_odd` keeps the next one back after a replay for that reason. This helps every FDIV by 5 clocks, too.
 - Two other rules for `fp_odd` (the last operation, the last two went to the state machine) made FMatrix slower (531,600 and 530,728 against 516,184 with none) and are gone. `fp_odd` holds back only operations that write a register:
-  otherwise a chain of `FMOVE.S FPn,(An)` behind a NaN went from 19 to 26 clocks (found by `t_overlap`'s new loop 26 in front of loop 18).
+  otherwise a chain of `FMOVE.S FPn,(An)` behind a NaN went from 19 to 26 clocks (found by `t_overlap`'s new loop (33) in front of loop 18).
 
 ## Result
 

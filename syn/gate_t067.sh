@@ -4,8 +4,8 @@
 #   old_137, skel_137   the core with one pipe at 7.315 ns, before the task and now: what it costs
 #   full_128            one pipe in a device filled like the final image (13 filler blocks), at 7.815 ns
 #   skel2_113           two pipes, the core alone, at 8.815 ns
-# Before: the RTL of the commit in front of the task goes to obj/old (the VM's copy has no .git):
-#   mkdir -p obj/old && git archive 31f9f2e | tar x -C obj/old
+# Before: the RTL of main in front of the merge (it has T065) goes to obj/old (the VM's copy has no .git):
+#   mkdir -p obj/old && git archive 7558935 | tar x -C obj/old
 # Exit 1 if a fit or a check fails, if it costs more than 800 LUTs, one block RAM or 8 DSP blocks, if the full device does not
 # reach 7.815 ns (+1.0 ns at 8.815 ns), or if the core with two pipes is slower than 8.815 ns.
 cd "$(dirname "$0")/.." || exit 1

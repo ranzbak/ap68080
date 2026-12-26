@@ -167,15 +167,15 @@ loops:	begin	10			; DBRA alone
 	endr
 	fsub.x	fp1,fp4
 	finish	17,32
-	begin	25			; a root, and the next one waits
+	begin	32			; a root, and the next one waits
 	fsqrt.x	fp3,fp1
 	fsub.x	fp1,fp4
-	finish	25,33
-	begin	26			; infinities and NaNs, each needs the one before
+	finish	32,33
+	begin	33			; infinities and NaNs, each needs the one before
 	fadd.x	fp5,fp6
 	fmove.x	fp6,fp7
 	fmove.x	fp7,fp6
-	finish	26,30
+	finish	33,30
 	; these hold the CPU; the additions are for a memory port that is slower than the stores
 	begin	18
 	fmove.s	fp0,(a0)
@@ -216,6 +216,48 @@ loops:	begin	10			; DBRA alone
 	move.l	(a0,d0.l),d2
 	endr
 	finish	9,29,32
+	; divides: whatever the operands, DIVx.W 15 clocks to the next instruction, DIVx.L 17, and one more if that wants the remainder
+	move.l	#$12345678,d0
+	begin	25			; each needs the one before
+	rept	4
+	divu.w	d1,d0
+	endr
+	finish	25,61
+	begin	26
+	rept	4
+	divs.w	#-7,d0
+	add.l	d1,d0
+	endr
+	finish	26,65,64
+	begin	27
+	rept	4
+	divu.l	d1,d0
+	endr
+	finish	27,69
+	begin	28
+	rept	4
+	divs.l	d1,d2:d0		; 64 by 32 bits; most overflow
+	endr
+	finish	28,72
+	begin	29
+	rept	4
+	divsl.l	d1,d2:d0
+	add.l	d2,d3
+	endr
+	finish	29,77,76
+	moveq	#0,d0
+	begin	30			; a quotient as an address: 4 clocks more
+	rept	4
+	divu.w	d1,d0
+	move.l	(a0,d0.l),d2
+	endr
+	finish	30,81,80
+	begin	31
+	rept	4
+	divu.l	d1,d0
+	move.l	(a0,d0.l),d2
+	endr
+	finish	31,85,84
 	rts
 
 media:	amx	1,8,0,8			; e0, e1 from themselves: known values

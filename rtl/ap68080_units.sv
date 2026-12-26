@@ -8,6 +8,7 @@
 //            passes through the ALU as a MOVE of u_res (ap68080_exec.sv)
 //
 // With uop.n = n clocks fin comes in T+n-1.  N_WAIT: RR waits for fin_wait.  n = 0: no result, the uop does not wait.
+// A divide has N_WAIT, for it may trap in T+1, but else its last clock is known: wake, in T+9, lets RR go on as uop.n = 14 would.
 //
 // Shift and BCD, multiply and AMMX take a uop every clock (ROXL and ROXR every second) if its result may come `late`: it has
 // left EX, there is no fin.  `lc` counts down to its last clock; in T+n u_res has the result, which backend writes into the
@@ -35,6 +36,7 @@ module ap68080_units
 	input  wire logic        st_busy,               // stores wait in the store buffer
 	input  wire logic        we_v,                  // ... one had a bus error: a STOP does nothing yet, it comes again
 	output logic             fin, fin_wait,
+	output logic             wake, no,              // fin comes in 4 clocks; ... is now, and there is no result
 	output logic [31:0]      u_res,
 	output logic [31:0]      n_res,                 // ... a clock before, for two slots
 	output logic [4:0]       u_fl, u_fm,            // flags, and which of them do not come from the ALU's MOVE
@@ -92,7 +94,7 @@ module ap68080_units
 				U_AM:    c <= N_AM - 3'd1;
 				U_BF:    c <= x.op == OP_BFSET ? 3'd1 : x.cond[2:0] == 3'd7 ? 3'd4 : 3'd3;
 				U_CM:    c <= x.op == OP_CAS2W || x.op == OP_CAS2R ? 3'd1 : 3'd2;
-				U_CT:    c <= x.n == N_ACC ? N_ACC - 3'd1 : x.op == OP_SPR || x.op == OP_RTEF || x.op == OP_MDRES ? 3'd1 : x.op == OP_SRLOG || x.op == OP_RTE ? 3'd5 : 3'd0;
+				U_CT:    c <= x.n == N_ACC ? N_ACC - 3'd1 : x.op == OP_SPR || x.op == OP_RTEF ? 3'd1 : x.op == OP_SRLOG || x.op == OP_RTE ? 3'd5 : 3'd0;
 				default: c <= 3'd0;
 			endcase
 			if (x.late) c <= 3'd0;
@@ -116,11 +118,13 @@ module ap68080_units
 	logic [3:0][2:0] ls;
 	logic  [2:0] us;                                // usel_t
 	logic        us_sh;
+	logic        md_done, md_ovf;                   // the divide's last clock; its quotient does not fit
 	wire logic   l_new = go && x.late && (x.l_d || x.l_we != 5'd0);
-	function automatic logic [2:0] usel(input unit_t un, input logic late);
+	wire logic   mul   = !(x.op == OP_DIV || (x.op == OP_MDRES && x.cond[1]));    // of U_MD: from the multiplier
+	function automatic logic [2:0] usel(input unit_t un, input logic m);
 		case (un)
 			U_SH:    usel = S_BCD;
-			U_MD:    usel = late ? S_MUL : S_DIV;
+			U_MD:    usel = m ? S_MUL : S_DIV;
 			U_FP:    usel = S_FP;
 			U_AM:    usel = S_AM;
 			U_BF:    usel = S_BF;
@@ -134,13 +138,13 @@ module ap68080_units
 		ls <= ls >> 3;
 		for (int k = 0; k < 4; k++) if (l_new && x.n == 3'(k + 1)) begin
 			lv[k] <= 1'b1;
-			lc[k] <= '{d_v: x.l_d, d: x.d_reg, we: x.l_we, tag: now, sz: x.un == U_MD ? SZ_L : x.sz};
-			ls[k] <= usel(x.un, 1'b1);
+			lc[k] <= '{d_v: x.l_d && !(x.op == OP_MDRES && x.cond[1] && md_ovf), d: x.d_reg, we: x.l_we, tag: now, sz: x.un == U_MD ? SZ_L : x.sz};
+			ls[k] <= usel(x.un, mul);
 		end
 		if (rst) lv <= '0;
 		if (lv[2]) begin us <= ls[2]; us_sh <= ls[2] == S_BCD; end           // of the shifter only ROXL and ROXR come through lc[2]
 		else if (go && (!x.late || x.n == N_SH)) begin
-			us    <= usel(x.un, x.late);
+			us    <= usel(x.un, mul);
 			us_sh <= x.op inside {OP_ASL, OP_LSL, OP_ASR, OP_LSR, OP_ROL, OP_ROR, OP_ROXL, OP_ROXR};
 		end
 	end
@@ -177,17 +181,15 @@ module ap68080_units
 	wire logic   sg   = u.cond[0];
 	wire logic   wd   = u.sz == SZ_W;
 	wire logic   div0 = u1 && md_v && div && (wd ? ua[15:0] == 16'd0 : ua == 32'd0);
-	logic        md_busy, md_done, md_ovf, ovf;
 	logic [31:0] md_hi, md_lo, hiin, md_res, mu_res;
 	logic  [4:0] md_fl, md_fm, mu_fl, mu_fm;
 	always_ff @(posedge clk) if (u1 && u.op == OP_MDHI) hiin <= ua;
-	ap68040_muldiv #(.DSTEPS(2), .MPIPE(1)) md (.clk, .nreset(!rst), .kill(1'b0), .start(u1 && md_v && div && !div0), .is_div(1'b1), .sign_op(sg),
-		.op_a(wd ? {{16{sg && ua[15]}}, ua[15:0]} : ua), .op_lo(ub), .op_hi(u.cond[1] ? hiin : {32{sg && ub[31]}}),
-		.busy(md_busy), .done(md_done), .res_hi(md_hi), .res_lo(md_lo), .ovf(md_ovf));
+	ap68080_div md (.clk, .rst, .start(u1 && md_v && div && !div0), .sg, .wd,
+		.a(wd ? {{16{sg && ua[15]}}, ua[15:0]} : ua), .lo(ub), .hi(u.cond[1] ? hiin : {32{sg && ub[31]}}),
+		.wake, .done(md_done), .r(md_hi), .q(md_lo), .ovf(md_ovf));
 	always_comb begin
-		ovf    = md_ovf || (wd && (sg ? md_lo[31:15] != {17{md_lo[15]}} : md_lo[31:16] != 16'd0));
-		md_res = wd ? {md_hi[15:0], md_lo[15:0]} : md_lo;
-		md_fm  = ovf ? 5'b01111 : 5'd0;
+		md_res = u.op == OP_MDRES ? md_hi : {wd ? md_hi[15:0] : md_lo[31:16], md_lo[15:0]};
+		md_fm  = md_ovf ? 5'b01111 : 5'd0;
 		md_fl  = {1'b0, ccr[3:2], 2'b10};
 		if (div0) begin md_fm = 5'b01111; md_fl = {1'b0, ccr[3:1], 1'b0}; end
 	end
@@ -439,7 +441,6 @@ module ap68080_units
 		endcase
 		if (u.sz != SZ_L) spr[31:16] = ub[31:16];
 		if (u.sz == SZ_B) spr[15:8]  = ub[15:8];
-		if (u.op == OP_MDRES) spr = u.cond[0] ? md_lo : md_hi;
 		if (u.op == OP_RTEF)  spr = ffmt[3:1] == 3'd0 ? 32'd8 : ffmt[2] ? 32'd60 : 32'd12;
 		if (u.op == OP_RTE)   spr = ub;
 	end
@@ -476,10 +477,10 @@ module ap68080_units
 	//----------------------------------------------------------------------
 	// the result
 	//----------------------------------------------------------------------
-	wire logic md_r = u.op == OP_MDRES;             // the second result of a divide
-	assign fin      = c == 3'd1 || (md_done && div) || div0 || fp_fin || m_fin;
-	assign fin_wait = fin && w;
-	assign dk       = fp_fin ? fp_dk : md_r ? md_ovf : u.un == U_CM ? cm_dk : (div && (ovf || div0)) || pcr_no;
+	assign fin      = c == 3'd1 || md_done || div0 || fp_fin || m_fin;
+	assign fin_wait = fin && w && !md_done;
+	assign no       = md_done && md_ovf;
+	assign dk       = fp_fin ? fp_dk : u.un == U_CM ? cm_dk : (div && (md_ovf || div0)) || pcr_no;
 	assign tk       = fp_fin && fp_tk;
 	always_comb begin
 		case (us)
@@ -521,7 +522,7 @@ module ap68080_units
 	end
 `ifndef SYNTHESIS
 	always_ff @(posedge clk) if (!rst) begin
-		if (u1 && (md_busy || (fp_v && u.un != U_FP))) begin $display("FAIL: units: a uop while another is under way"); $finish; end
+		if (u1 && fp_v && u.un != U_FP) begin $display("FAIL: units: a uop while another is under way"); $finish; end
 		for (int k = 0; k < 3; k++) if (l_new && x.n == 3'(k + 1) && lv[k+1]) begin $display("FAIL: units: two late results at once"); $finish; end
 		if ((fin && lv[1]) || (l_new && x.n < N_SH)) begin $display("FAIL: units: a late result while a unit that blocks ends"); $finish; end
 	end

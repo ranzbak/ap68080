@@ -257,8 +257,9 @@ R('UNPK_M',
 R('MULW', U(op='EOP', cond='EC', a='EA0', b='DX', d='DX', ccr='NZVC', last=1))
 R('DIVW', U(op='EOP', cond='EC', a='EA0', b='DX', d='DX', ccr='NZVC', last=1))
 # long forms: ext word Dl/Dq = 14:12, Dh/Dr = 2:0, bit 11 signed, bit 10
-# 64-bit.  Write order follows the 68040: MULx.L 64 writes Dh then Dl,
-# DIVx.L writes Dr then Dq (a shared register keeps low / quotient).
+# 64-bit.  A register that is both keeps the low half, the quotient: MULx.L 64
+# writes Dh then Dl; DIVx.L writes Dq, then Dr if it is another one
+# (ap68080_iuop.sv; cond bit 1 of MDRES: the divide's).
 R('MULL',
   U(jc='EXT10', jt='MULL.2'),
   U(op='MUL', cond='X1', sz='L', a='EA0', b='X1DL', d='X1DL', ccr='NZVC', last=1),
@@ -270,9 +271,8 @@ R('MULL',
 R('MACL', U(op='MUL', cond=5, sz='L', a='EA0', b='X1DL', last=1))
 R('DIVL',
   U(op='MDHI', a='X1DH'),
-  U(op='DIV', cond='X1', sz='L', a='EA0', b='X1DL', ccr='NZVC'),
-  U(op='MDRES', cond=0, d='X1DH'),
-  U(op='MDRES', cond=1, d='X1DL', last=1))
+  U(op='DIV', cond='X1', sz='L', a='EA0', b='X1DL', d='X1DL', ccr='NZVC'),
+  U(op='MDRES', cond=2, d='X1DH', last=1))
 
 # CHK
 R('CHK', U(op='CHK', a='EA0', b='DX', ccr='NZVC', last=1))
