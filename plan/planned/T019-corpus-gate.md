@@ -107,3 +107,8 @@ From T023 (2026-12-25):
 Whole image `b3` (superproject 8898e1bb, core 5cb18fd): 42,792 LUTs, 14,440 slices (91.1 %), 115 BRAM, 66 DSP, WNS **+0.077**, WHS +0.036, every clock met. Worst: the DDR3 scheduler; the core's worst +0.287, `biu/mem_addr` to the SDRAM read buffer of the superproject.
 
 **Open: the whole corpus on the core** (about 200 processor hours), running on the VM from `build/t019d`, in stretches; results in `build/t019d/build/corpus`.
+
+- 26 December 2026, 01:08: the unsampled corpus (`SAMPLE=full`, X080=0, FINT_HW=0, frozen copy `build/t019d`) from 21:30 to its time limit: **246 of 7,745 slices, 1.71 of
+  29.8 million rounds, no failure**; CORPUS INCOMPLETE 7499. "FAIL: the corpus decided no FP round" in its log is said of a single piece in which only the model decided;
+  0 mismatches between corpus and model. The VM was shared (load 38 on 16 cores): about 22 processor hours for 6 % of the rounds, so nearer 400 processor hours for all than
+  the 200 above (rough). Another core starts from the beginning (the results hang on the hash of the sources), so the rest waits for the core that ships.
