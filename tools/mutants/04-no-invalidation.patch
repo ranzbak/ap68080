@@ -1,0 +1,7 @@
+fault: a store into code leaves the line in the instruction cache
+test: prog t_smc_near +wait=0
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -409 +409 @@
+-	assign xi_v    = push && (push2 ? code2 : st_code);
++	assign xi_v    = 1'b0;

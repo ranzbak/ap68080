@@ -253,14 +253,17 @@ two addresses of the same memory, double faults, the reset line in the middle of
 
 ## 4. Mutants
 
-A checker counts only after it has caught a planted fault (trap B4). `tools/mutants/` holds one-line RTL patches;
-`tools/mutants/run.sh` applies each to a copy, runs the named suite and expects FAIL.
+A checker counts only after it has caught a planted fault (trap B4). `tools/mutants/` holds RTL patches of one changed line, each with the fault and the one test that must catch it in its head;
+`JOBS=5 tools/mutants/run.sh [patch ...]` (on the VM, 5 to 6 minutes) applies each to a copy, with `PIPES=2 FUSE=1`, runs its test and expects a check that fails; the test must pass without the fault. A patch that no longer fits, a build
+that fails, or a test without a result is an ERROR, not a catch. To make one: `diff -U0` (no context: work beside the line does not break it), from a line that is in the file once.
 
-Start set (T034), each with the suite that must catch it: forwarding from the wrong pipe; a stale flag for a Bcc
+Start set (T034): forwarding from the wrong pipe; a stale flag for a Bcc
 in the second slot; a fused pair that keeps the first instruction's destination; a missing instruction-cache
 invalidation on a store; a store that commits on a flushed path; a load forwarded from a store of another size;
 the last-writer table of the register file not updated on a double write; DBcc.L treated as DBcc.W; a
 predecoded length used after the line was rewritten; an interrupt taken between the halves of a fused pair.
+Two of them have no place in this RTL, for a fused pair is two uops (ARCHITECTURE.md section 5), and stand for the nearest: slot 1's result written to slot 0's destination; an interrupt
+in front of the Bcc of a pair (that is allowed) which stacks the PC behind it.
 Gate: 100 % of the mutants caught. A surviving mutant is a missing test, written before the task closes.
 
 ## 5. Coverage

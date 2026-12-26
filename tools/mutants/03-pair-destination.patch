@@ -1,0 +1,7 @@
+fault: slot 1's result goes to the destination of slot 0
+test: tb/run_lock.sh t_pair +wait=0
+--- a/rtl/ap68080_commit.sv
++++ b/rtl/ap68080_commit.sv
+@@ -185 +185 @@
+-			d_reg[p] <= ex_d_reg[p];
++			d_reg[p] <= ex_d_reg[0];
