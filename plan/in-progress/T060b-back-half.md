@@ -63,7 +63,7 @@ Not asked: trace bits, interrupts and stores in the last slot. The back end cuts
   160 seeds with two pipes, 48 with one (`+flat`, the same programs), PASS. `PIPES=1`: 28 programs with `+wait=0` take the same clocks as before.
 - 2026-12-26: found by that bench: the target of an odd jump alone in its group was taken from slot 1 (the stacked address was 0); ORs of `taken` for a uop that is no branch.
   DBcc's override has been on the ALU's result since `3425ddb` (T012).
-- 2026-12-26: 44 planted faults, one at a time, all caught by `tb_backend PIPES=2` (seed 0; seeds 1 to 40 with `+events=-1`; 1 to 20 with odd jumps). Two were not
+- 2026-12-26: 43 planted faults, one at a time, all caught by `tb_backend PIPES=2` (seed 0; seeds 1 to 40 with `+events=-1`; 1 to 20 with odd jumps). Two were not
   at first: slot 1 committed behind a store into code (the program itself is then still right; now a check of its own), and flags of slot 1 not ending the wait
   for late ones (only clocks; now in the directed program). Faults: each cause of a cut left out, slot 1's flags, branch, store data or owed flags after a cut; each forwarding
   source and hold of slot 1 taken from slot 0; a unit's result, its clocks, its write bypass; PC, branch and target of the wrong slot; 11 in `aq`.
