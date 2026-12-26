@@ -1,0 +1,23 @@
+--- a/rtl/ap68080_fetch.sv
++++ b/rtl/ap68080_fetch.sv
+@@ -664,18 +664,6 @@
+ 	assign last_e = g_slot[0].e; assign last_ep = g_slot[0].ep;
+ end else begin : g_l2
+-	// iv[1] ? g_slot[1] : g_slot[0], but worked out for all eight places at once, so that rp picks at the end: the pointer's loop
+-	// is two LUT levels shorter than through the two slots one after the other
+-	logic [7:0][4:0] pe;
+-	always_comb for (int i = 0; i < 8; i++) begin
+-		logic [2:0] n0, n1; logic [4:0] e0, e1; logic p0, p1;
+-		n0 = wl[i]; n1 = '0;
+-		for (int n = 1; n < 6; n++) if (n0 == 3'(n)) n1 |= wl[i+n];
+-		e0 = 5'(i) + 5'(n0);
+-		e1 = e0 + 5'(n1);
+-		p0 = e0 > 5'd8 ? b.pred_taken && {1'b0, e0[2:0]} == b.stop : a.pred_taken && e0[3:0] == a.stop;
+-		p1 = e1 > 5'd8 ? b.pred_taken && {1'b0, e1[2:0]} == b.stop : a.pred_taken && e1[3:0] == a.stop;
+-		pe[i] = (p0 || sl_more || sl_cont || n1 == 3'd0 || n1 > 3'd4 || e1[4] || (e1 > 5'd8 && !b_go)) ? {p0, e0[3:0]} : {p1, e1[3:0]};
+-	end
+-	assign {last_ep, last_e} = pe[rp];
++	assign last_e  = iv[1] ? g_slot[1].e  : g_slot[0].e;
++	assign last_ep = iv[1] ? g_slot[1].ep : g_slot[0].ep;
+ end endgenerate
+ 
