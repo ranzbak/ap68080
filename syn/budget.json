@@ -1,15 +1,15 @@
 {
-	"_": "Ceilings for syn/check_util.py from doc/BUDGET.md: section 1 (core, image), section 2 for one pipe + 10 % (modules), section 3 as built (rams). Instance names are regular expressions; Vivado's __<n> suffix is ignored. Change the document and this file together.",
+	"_": "Ceilings for syn/check_util.py from doc/BUDGET.md: section 1 (core, image), for PIPES=2: the modules that grew are the first image's (p2b) + 10 %, the others section 2; the RAMs as built there. With one pipe the ROMs of decode and issue differ. Instance names are regular expressions; Vivado's __<n> suffix is ignored. Change the document and this file together.",
 	"core":  { "luts": 37000, "bram": 66 },
 	"image": { "luts": 56349, "bram": 135 },
 	"modules": [
-		{ "name": "fetch",              "inst": ["fetch"],                  "luts": 2970 },
-		{ "name": "decode + issue",     "inst": ["decode", "issue"],        "luts": 3630 },
-		{ "name": "agen",               "inst": ["backend/agen"],           "luts": 1067 },
-		{ "name": "exec",               "inst": ["backend/exec"],           "luts": 1243 },
+		{ "name": "fetch",              "inst": ["fetch"],                  "luts": 4550 },
+		{ "name": "decode + issue",     "inst": ["decode", "issue"],        "luts": 6020 },
+		{ "name": "agen",               "inst": ["backend/agen"],           "luts": 2000 },
+		{ "name": "exec",               "inst": ["backend/exec"],           "luts": 2150 },
 		{ "name": "commit",             "inst": ["backend/wb"],             "luts": 3300 },
 		{ "name": "dcache + biu",       "inst": ["backend/dcache", "backend/biu"], "luts": 3740 },
-		{ "name": "register file, low", "inst": ["backend/low"],            "luts": 374 },
+		{ "name": "register file, low", "inst": ["backend/low"],            "luts": 720 },
 		{ "name": "FPU with fpif",      "inst": ["backend/g_units.units/g_fpu.fpif"], "luts": 6600 },
 		{ "name": "muldiv",             "inst": ["backend/g_units.units/md"],   "luts": 1045 },
 		{ "name": "slow",               "inst": ["backend/g_units.units/slow"], "luts": 880 },
@@ -23,8 +23,8 @@
 		{ "name": "I-cache tags, and the stores' copy", "inst": "fetch/u_s?tag",                                      "count": 2, "ramb36": 1, "ramb18": 1 },
 		{ "name": "BTC, 4 ways",                    "inst": "fetch/g_btc\\[\\d\\]\\.u_btc",                           "count": 4, "ramb36": 1, "ramb18": 0 },
 		{ "name": "direction table",                "inst": "fetch/u_bht",                                            "count": 1, "ramb36": 0, "ramb18": 1 },
-		{ "name": "decoder attribute ROM",          "inst": "decode",                                                 "count": 1, "ramb36": 6, "ramb18": 1 },
-		{ "name": "microcode ROM",                  "inst": "issue",                                                  "count": 1, "ramb36": 3, "ramb18": 1 },
+		{ "name": "decoder attribute ROM",          "inst": "decode",                                                 "count": 1, "ramb36": 7, "ramb18": 1 },
+		{ "name": "microcode ROM",                  "inst": "issue",                                                  "count": 1, "ramb36": 4, "ramb18": 0 },
 		{ "name": "sine: programs and tables",      "inst": "backend/g_units.units/g_fpu.fpif/fpu/g_ftrans\\.ftrans",  "count": 1, "ramb36": 3, "ramb18": 0 }
 	]
 }
