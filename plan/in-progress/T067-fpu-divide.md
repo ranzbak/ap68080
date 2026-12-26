@@ -127,9 +127,19 @@ FMath is now 1.09 times as fast as on the AP68040 (552 clocks at 56.72 MHz). Wha
 | `tb/lint.sh`; `syn/test/check_util_test.py` | LINT PASS; PASS |
 | yosys, the FPU alone (E for the cost) | LUTs 5,885 to 5,876, FF +86, DSP 9 to 16 (15 after the timing fix), RAMB36 3 to 4 |
 | `tb/build_fpu_pipe.sh`; `tb/run_unit.sh backend` with PIPES=1 and 2 | PASS; PASS, PASS |
-@REST@
+| `tb/run_fdiv_old.sh`, seeds 101, 102, 103, 3,000,000 each (VM) | PASS, 0 mismatches each |
+| FPU corpus, `tb/vm_corpus.sh` with 300:24, X080=0, FINT_HW=0, FBASIC FILLG FINT FPACK and FBASIC2, PIPES=1 and PIPES=2 (VM) | 905 / 905 and 48 / 48 PASS with each, 0 mismatches between corpus and model |
+| `tb/run_tests.sh`, all programs in all modes, PIPES=1 and PIPES=2 (VM and this PC) | 672 PASS with each; `t_fpmove_clk` WAITS (T068) in 4 runs, as before |
+| `tb/run_rand.sh 1 1000` with PIPES=2 (VM, in blocks of 50) | 1,000 seeds in step, 0 failed, 4,223,677 instructions |
+| the same after the timing fix: `t_overlap`, `t_fp*`, `t_ft*`, `t_irq_fpu`, PIPES=1 and 2 (this PC) | 76 PASS with each |
+| **Merged state** (T065, timing fix; the RTL of the gate, cdab174): `tb/run_tests.sh`, all programs in all modes, PIPES=1 and PIPES=2 (VM) | 676 PASS with each; `t_fpmove_clk` WAITS (T068) in 4 runs |
+| the same, `tb/run_rand.sh 1 200` with PIPES=2 (VM) | 200 seeds in step, 0 failed, 841,535 instructions |
+
+The corpus and the 1,000 seeds ran on the branch before T065 was merged and before the timing fix, which changes no output at any clock (Progress).
 
 **Planted faults** (each in a copy). `tb/run_fdiv_old.sh`'s bench, 300,000 operations, stops with FAIL for: no correction of the last bit (`p2_bo` 0); no sticky bit from the remainder; one table entry with another leading digit;
 the estimate's constant 0; the digit without its last bit. `rej` without `jam` in `ap68080_units.sv` (an operation leaves EX while the state machine is busy): `t_fpu_dep`, `t_fpu_opnd` and `t_overlap` FAIL. A first plant there, `fp_jam` in
 place of `jam`, passed everything: by the time the uop is in EX the two differ in no case found; it may be no fault at all. It showed that `t_fpu_opnd` did not cover a denormal result and an early reader; it does now, and only
 with that part does it find the fault.
+
+**Not checked:** the board; a netlist run (`syn/netlist_regress.sh`) with the new unit; Quartus (only `syn/quartus/check.py`'s list has the table). The corpus was not repeated on the merged state.
