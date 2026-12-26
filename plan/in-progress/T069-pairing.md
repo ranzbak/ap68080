@@ -124,7 +124,7 @@ First part done; the acceptance of the whole task (T070's table) is open.
 | `tb/lint.sh`, `tb/build_decode.sh` | PASS |
 | on the state merged with T067 | see below |
 
-Clocks on the state merged with T065 and T067 (4b8d277; each rule alone gives the same number of clocks as in the table above):
+Clocks on the state merged with T065 and T067 (4b8d277; each rule alone brings what it brings in the table above, FMatrix 1,601 clocks for 1,627):
 
 | | one pipe | two, rules off | two, all four | two pipes bring |
 |---|---|---|---|---|
