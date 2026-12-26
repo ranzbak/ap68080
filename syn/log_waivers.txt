@@ -135,3 +135,19 @@ Synth 8-7129\] Port ag_x\[1\]\[(n|un|wst)\].* in module ap68080_exec
 Synth 8-6014\] .* element (ex_x_reg\[1\]\[(imm|imm_b|late|l_d|n|op|sz|un)\]|x[123]_reg\[1\]\[(n|un|wst)\]) was removed.*/ap68080_exec\.sv
 # The first word of the front row is always slot 0's: whether it may go to slot 1 does not matter.
 Synth 8-6014\] .* element a_reg\[pd\]\[0\]\[len1\] was removed.*/ap68080_fetch\.sv
+# Slot 1's part of the pipe: no sign-extended word, no update of operand a, no X as an operand, one uop an instruction (`last`), no late flags; the
+# group has one branch target, in slot 0's register.
+Synth 8-3333\] propagating constant 0 across .*\((agen/\\(ag_x_reg\[1\]|rr_reg\[x\]\[1\])\[a_sxw\]|exec/\\(ex_c_reg\[1\]\[ux\]|ex_x_reg\[1\]\[l_we\]\[[0-4]\]|sxw_q_reg\[1\]|x1_reg\[1\]\[a_upd\])) \)
+Synth 8-3333\] propagating constant 1 across .*\((agen/\\(ag_x_reg\[1\]|rr_reg\[x\]\[1\])|exec/\\(ex_x|x[123])_reg\[1\])\[last\] \)
+Synth 8-6014\] .* element (ex_x|x[123])_reg\[1\]\[alt\] was removed.*/ap68080_exec\.sv
+Synth 8-7129\] Port ag_x\[1\]\[alt\]\[[0-9]+\] in module ap68080_exec
+# The same files with one pipe: no class of lane 1 in the predecode bits (len1, one, the prefix), nothing that says what slot 1 is (ro, aq), no cut
+# pair in write back, no operand register that takes a unit's result early (n_res; u_res does it in EX).
+Synth 8-3333\] propagating constant 0 across .*\((bk_r_reg|\\q_reg\[one\] |\\r_reg\[pd\]\[[0-7]\]\[len1\]\[[01]\] |wb/c_cut_reg)\)
+Synth 8-6014\] .* element [ab]_reg\[pd\]\[[0-7]\]\[len1\] was removed.*/ap68080_fetch\.sv
+Synth 8-6014\] .* element (c_s0|trc)_reg was removed.*/ap68080_commit\.sv
+Synth 8-7129\] Port (cp_bs1|cp_pc0\[[0-9]+\]) in module ap68080_commit
+Synth 8-7129\] Port (cut|n_res\[[0-9]+\]) in module ap68080_exec
+Synth 8-7129\] Port (d\[one\]|pre) in module ap68080_pdlen
+Synth 8-7129\] Port in_uop\[0\]\[aq\] in module ap68080_agen
+Synth 8-7129\] Port ro\[0\]\[(fol|odd)\] in module ap68080_issue
