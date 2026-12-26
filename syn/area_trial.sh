@@ -20,6 +20,6 @@ for t in ${FITS:-area_0 area_all area_most}; do
 	echo "== $t: $(cat $d/result.txt)"; grep -E '^\| Slice ' $d/util.rpt
 	awk -F'|' '$2 ~ /^ *(backend|agen|biu|dcache|exec|g_units.units|ammx|bf|g_fpu.fpif|fpu|md|slow.*|low|wb|decode|fetch|issue) *$/ {gsub(/ /, "", $2); printf "%s %d  ", $2, $4} END {print ""}' $d/hier.rpt
 	head -12 $d/paths.txt
-	sh syn/check_log.sh $d/vivado.log | tail -3
+	bash syn/check_log.sh $d/vivado.log | tail -3
 done
 exit $rc
