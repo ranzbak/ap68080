@@ -9,22 +9,23 @@
 #   NAME=<n>       results in build/netlist/<n>/ (main)          SRC=<dir>   the checkout or copy whose rtl/ is meant (this one)
 #   JOBS=<n> (6)   THREADS=<n> (4)  VIVADO=<program>             SYNTH=0     no Vivado: take the netlist that is there
 #   OBJ=<dir>      Verilator's directory outside of this tree, so that a VM keeps it from run to run
+#   PIPES=2        the core with two pipes (1); with a NAME of its own both netlists stay
 #   SEEDS=<n>      random programs (200, none if programs are named), from seed SEED1 (1) on;  DIRECTED=0: only these
 # On the VM: tools/cloud/hzsim.sh run <this directory> . -- env VASM=/root/tools/vasmm68k_mot bash syn/netlist_regress.sh
 # Last line: NETLIST PASS or NETLIST FAIL.
 R=$(cd "$(dirname "$0")/.." && pwd); cd "$R" || exit 1
 SRC=$(cd "${SRC:-.}" && pwd) name=${NAME:-main}
-export JOBS=${JOBS:-6}
+export JOBS=${JOBS:-6} PIPES=${PIPES:-1}
 [ -z "$OBJ" ] || { mkdir -p "$OBJ"; [ -e obj ] || ln -s "$OBJ" obj; }
 d=$R/build/netlist/$name; mkdir -p "$d"
 files=$("$SRC/tools/rtl_files.sh" | tr ' ' '\n' | sed "s|^|$SRC/|" | tr '\n' ' ')
 rc=0
-sum=$(cat syn/netlist.tcl $files "$SRC"/rtl/gen/*.svh "$SRC"/rtl/fpu/*.svh | md5sum)
+sum=$PIPES$(cat syn/netlist.tcl $files "$SRC"/rtl/gen/*.svh "$SRC"/rtl/fpu/*.svh | md5sum)
 if [ "${SYNTH:-1}" = 1 ] && [ "$sum" != "$(cat "$d/src.md5" 2>/dev/null)" ]; then
 	rm -f "$d/src.md5" "$d/net.v"
 	[ -d /root/lib/tinfo5 ] && tinfo=/root/lib/tinfo5
 	(cd "$d" && LD_LIBRARY_PATH=$tinfo LC_ALL=C nice "${VIVADO:-/opt/Xilinx/Vivado/2023.2/bin/vivado}" -mode batch -nojournal -log vivado.log \
-		-source "$R/syn/netlist.tcl" -tclargs . "${THREADS:-4}" "$files" PIPES=1 > run.out 2>&1)
+		-source "$R/syn/netlist.tcl" -tclargs . "${THREADS:-4}" "$files" PIPES=$PIPES > run.out 2>&1)
 	grep -q '^NETLIST DONE' "$d/run.out" || { grep -m3 ERROR "$d/run.out"; echo "NETLIST FAIL: no netlist"; exit 1; }
 	sed -i '/^`ifndef GLBL/,$d' "$d/net.v"      # Vivado's glbl module: only its own primitives need it
 	echo "$sum" > "$d/src.md5"
@@ -33,7 +34,7 @@ fi
 [ ! -f "$d/vivado.log" ] || syn/check_log.sh "$d/vivado.log" || rc=1
 
 sim() {
-	DEFS="+define+NETLIST=$name -Wno-IMPLICIT -Wno-ASCRANGE -Wno-UNOPTFLAT" INCS="-I$SRC/rtl -I$SRC/rtl/fpu" VJ=$JOBS \
+	DEFS="+define+NETLIST=$name +define+PIPES=$PIPES -Wno-IMPLICIT -Wno-ASCRANGE -Wno-UNOPTFLAT" INCS="-I$SRC/rtl -I$SRC/rtl/fpu" VJ=$JOBS \
 		SRCS="$files $R/syn/sim/prims.sv $R/syn/sim/ap68080_pair.sv $d/net.v" tb/build_sim.sh || { echo "NETLIST FAIL: no simulator"; exit 1; }
 }
 # Without a simulator run_tests.sh and run_rand.sh build that of the RTL: every PASS must be the netlist bench's own.  A program that
