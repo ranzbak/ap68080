@@ -55,7 +55,7 @@ A mutant that survives is a missing test: write it, in this task.
 
 | Mutant | Suite | First failing check |
 |---|---|---|
-| 01 forwarding: slot 1 gets slot 0's result for its own | `t_s1fwd` | test 12: SWAP in slot 1, then a BMI on its result |
+| 01 forwarding: slot 1 gets slot 0's result for its own | `t_s1fwd` | test 12: NEG.L in slot 1, then a BMI on its result |
 | 02 the Bcc of a pair looks at the flags before slot 0 | `t_fuse` | 32: ADDQ behind CMP and Bcc counted wrongly |
 | 03 slot 1's result goes to slot 0's destination | `t_pair`, lock step | commit 11, pc $424: D6 is 1, model 3 |
 | 04 a store into code invalidates nothing | `t_smc_near` | test 2: the instruction 2 bytes behind the store |
