@@ -408,6 +408,11 @@ function automatic logic op_in_hw(input logic [6:0] op);
 	endcase
 endfunction
 
+// FSIN, FTAN, FCOS, FSINCOS: in hardware with the parameter FTRANS_HW (a packed operand never)
+function automatic logic trans_op(input logic [6:0] op);
+	trans_op = op == 7'h0E || op == 7'h0F || op == 7'h1D || op[6:3] == 4'b0110;
+endfunction
+
 // predecode of a queue word taken as an operation word (computed as the
 // word enters the instruction queue, so D1 never decodes in its loop)
 typedef struct packed {

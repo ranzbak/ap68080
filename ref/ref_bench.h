@@ -12,7 +12,7 @@
 namespace ap68080 {
 class Bench : public Bus {
 public:
-	explicit Bench(Config c = {}) : cpu(*this, c), m(1 << 20), x080(c.x080), fint(c.fint_hw), pcr(c.pcr_mode) {}
+	explicit Bench(Config c = {}) : cpu(*this, c), m(1 << 20), x080(c.x080), fint(c.fint_hw), ftrans(c.ftrans_hw), pcr(c.pcr_mode) {}
 	Ref  cpu;
 	int  result = 0;                // 0 running, 1 passed, 2 failed
 	int  errors = 0;
@@ -32,7 +32,7 @@ public:
 		for (u32 a = 0; a + 1 < m.size() && fscanf(f, "%x", &w) == 1; a += 2) { m[a] = w >> 8; m[a + 1] = w; }
 		fclose(f);
 		setl(0xF160, 7 << 16);      // +cap=7
-		setl(0xF2E8, 2 | x080 << 3 | fint << 4 | pcr << 5);     // reset empties the instruction cache; one pipe; bit 3: 68080 extensions; 4: FINT; 5, 6: PCR_MODE
+		setl(0xF2E8, 2 | x080 << 3 | fint << 4 | pcr << 5 | ftrans << 7);     // reset empties the instruction cache; one pipe; bit 3: 68080 extensions; 4: FINT; 5, 6: PCR_MODE; 7: FSIN
 		return true;
 	}
 	void reset() {
@@ -76,6 +76,7 @@ public:
 			for (int i = 0; i < 16; i++) printf("%s%08x", i == 0 ? " d " : i == 8 ? " a " : " ", cpu.r[i]);
 			for (auto &w : s.stores) printf(" [%08x.%d]=%x", w.addr, w.size, w.data);
 			for (auto &w : s.fps) printf(" fp%d=%04x.%016llx", w.reg, w.val.se, (unsigned long long)w.val.m);
+			printf(" fpcr=%04x fpsr=%08x", cpu.fpcr, cpu.fpsr);
 			puts("");
 		}
 		if (on_step) on_step(s);
@@ -156,7 +157,7 @@ public:
 
 private:
 	std::vector<u8> m;
-	bool x080, fint;
+	bool x080, fint, ftrans;
 	int  pcr;
 	bool berr = true, fberr = false, dtea = false, wtea = false, snoop = false, four = false, many = false;
 	u16  fberr_a = 0, dtea_a = 0, fbk = 0;

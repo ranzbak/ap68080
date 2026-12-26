@@ -123,3 +123,7 @@ a directed test with numbers (named above); the generator has changed since, so 
 
 **Not checked:** time (a program that is only slow passes), the corpus with the three changes of rtl/, timing. Longer paths: fpif's condition to `dkill` and `st_kill`; `np` (a flop and one LUT) into
 `miss3`, `ev3`, `fl3`, `c3` of the data cache; `st_busy` into `x_add`, `x_un` and `sx` of commit. `syn/gate_t019.sh` measures them unchanged.
+
+**After the merge into main** (26 December): `tb/run_rand.sh 9000 1001` on the VM on 7b38484 (with T043 and T062f): 1,001 seeds in step, 0 failed, 4,291,188 instructions,
+196,326,345 clocks, RAND PASS. With the second run (9,402 seeds, 0 failed; its log read again) every seed from 1 to 10,000 has passed since the last fix of model and
+comparison, on two states of the RTL. The directed set, the core fit and the netlist of 107cd78 run beside this; the sampled corpus with the three changes of rtl/ is open.
