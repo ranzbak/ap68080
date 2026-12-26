@@ -137,6 +137,10 @@ module tb_backend
 	logic running = 1'b0;
 	string path;
 	logic [31:0] rq [$];               // redirects: the port may be behind them (rtl/ap68080_cmtq.sv)
+	function automatic uop_t left(input logic [4:0] r);     // what is left in a slot without a uop: all that it could wait for or change
+		left = '0; left.u.a_src = ap68040_pkg::OS_REG; left.u.a_reg = r; left.u.b_src = ap68040_pkg::OS_REG; left.u.b_reg = r; left.u.d_v = 1'b1; left.u.d_reg = r; left.u.ccr_we = 5'h1F;
+		left.u.ag = 1'b1; left.u.upd_v = 1'b1; left.u.upd_reg = r; left.u.base_v = 1'b1; left.u.base = r; left.u.mem = 2'd2; left.u.br = ap68040_pkg::BR_IMM; left.frd = 2'b11; left.aq = 1'b1; left.slot = 1'b1;
+	endfunction
 	always_comb begin
 		in_v = '0; in_uop = '0;
 		more = running && gi < ng && !idle && (!wait_red || hd[gi].wrong);
@@ -145,6 +149,7 @@ module tb_backend
 			in_v[p]   = more && p < int'(hd[gi].n) - int'(gh);
 			in_uop[p] = gu[gi][gh ? 1 : p];
 			if (gh) in_uop[p].aq = 1'b0;     // (alone it is an ADD)
+			if (p > 0 && !in_v[p] && gi > 0) in_uop[p] = left(gu[gi - 1][0].u.d_reg);
 		end
 		if (rtv) begin
 			in_v[0] = 1'b1;

@@ -330,7 +330,7 @@ class Gen:
                    pc=self.pc, opw=self.rnd.getrandbits(16), ilen=1)
 
     def pointer(self, n):
-        c = [i for i in range(8, 16) if 0x100 <= self.c.r[i] < TOP - 0x100]
+        c = [i for i in range(8, 18) if 0x100 <= self.c.r[i] < TOP - 0x100]
         if self.hot in c and self.rnd.random() < 0.5:       # what an ADDQ in one of the last groups wrote
             return self.hot
         return self.rnd.choice(c) if c else None
@@ -548,7 +548,7 @@ class Gen:
 
     def random_program(self, n):
         for i in range(32):
-            v = self.rnd.getrandbits(32) if i < 8 else self.target() if i < 16 else self.rnd.getrandbits(12)
+            v = self.rnd.getrandbits(32) if i < 8 else self.target() if i < 18 else self.rnd.getrandbits(12)
             self.group([uop(op='MOV', ccr_we=31 if i == 31 else 0, a_src=IMM, imm=v, d_v=1, d_reg=i, pc=self.pc)])
         # flags: X is defined by a first ADD
         self.group([uop(op='ADD', ccr_we=31, a_src=IMM, imm=1, b_src=REG, b_reg=self.dregs[0], d_v=1, d_reg=self.dregs[0], pc=self.pc)])
@@ -570,7 +570,7 @@ class Gen:
                 # the second as decoded behind the first, with registers as they are now (it depends on none that change)
                 pc = self.pc
                 self.pc += 2 * us[0]['ilen']
-                b = self.addq(us[0]['base'] if us[0]['base_v'] and us[0]['base'] > 7 and self.rnd.random() < 0.5 else self.rnd.randrange(8, 16)) if q < 0.3 else self.pick()
+                b = self.addq(us[0]['base'] if us[0]['base_v'] and 7 < us[0]['base'] < 16 and self.rnd.random() < 0.5 else self.rnd.randrange(8, 16)) if q < 0.3 else self.pick()
                 self.pc = pc
                 if pairs(us[0], b):
                     us.append(b)
@@ -796,6 +796,10 @@ class Gen:
                             if not pairs(*x): continue
                         g(x); nop(d); y1 = y(); g(y1 if isinstance(y1, list) else [y1], 2 if d == 0 and w != 3 else 1)
                         g([I(6, A0)]); g([A(4, D1), Q(A0, 4)]); g([Q(A0, 4), I(7, A1)]); g([I(6, A0)])
+        for a in range(8, 16):                              # an update of a register that is no An, but has the number of one in its low bits
+            for x in (a + 8, a + 16):
+                reg(a, L); reg(x, L + 0x40); nop(8)
+                g([I(4, x), Q(a, 4)]); g([I(5, x, pinc=1, upd_v=1, upd_reg=x, upd_amt=4)]); g([I(6, a)])
 
 
 def main():

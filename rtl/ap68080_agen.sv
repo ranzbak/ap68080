@@ -219,9 +219,10 @@ module ap68080_agen
 		         (rr.a.upd_v && wr[0]) || (rr.a.res && ((rr.x[0].n == N_SH && wr[1]) || (rr.x[0].n == N_ROX && wr[2]))) ||
 		         (rr.x[0].n != 3'd0 && !rr.a.late && !f_left && far);               // a unit that stays in EX has the result bus alone
 		for (int p = 0; p < PIPES; p++)
-			if ((rr.x[p].a_src == OS_REG && !rr.x[p].a_reg[3] && bx[{rr.x[p].a_reg[4], rr.x[p].a_reg[2:0]}]) ||
+			if (rr.v[p] &&
+			   ((rr.x[p].a_src == OS_REG && !rr.x[p].a_reg[3] && bx[{rr.x[p].a_reg[4], rr.x[p].a_reg[2:0]}]) ||
 			    (rr.x[p].b_src == OS_REG && !rr.x[p].b_reg[3] && bx[{rr.x[p].b_reg[4], rr.x[p].b_reg[2:0]}]) ||
-			    (rr.x[p].d_v             && !rr.x[p].d_reg[3] && bx[{rr.x[p].d_reg[4], rr.x[p].d_reg[2:0]}])) l_hold = 1'b1;
+			    (rr.x[p].d_v             && !rr.x[p].d_reg[3] && bx[{rr.x[p].d_reg[4], rr.x[p].d_reg[2:0]}]))) l_hold = 1'b1;
 		for (int k = 0; k < 2; k++) if (rrv[k] && !rrn[k][3] && ba[{rrn[k][4], rrn[k][2:0]}]) l_hold = 1'b1;
 		if (hv[0] && ((rr.a.wa.v && hr[0] == rr.a.wa.r) || (rr.a.wb.v && hr[0] == rr.a.wb.r))) l_hold = 1'b1;
 		for (int s = 1; s < 4; s++) if (rr.a.wst && hv[s] && hr[s] == rr.a.wb.r) l_hold = 1'b1;
@@ -437,7 +438,7 @@ module ap68080_agen
 			av <= rr_go && ar.v != '0 && !rst;
 			an <= rr.a.idx[2:0]; am <= ar.imm; ao <= rrd[1]; as <= rrs[1];
 			if (rr_go) begin
-				if (rr.a.upd_v) bk[rr.a.upd_reg[2:0]] <= 1'b0;
+				if (rr.a.upd_v && rr.a.upd_reg[4:3] == 2'b01) bk[rr.a.upd_reg[2:0]] <= 1'b0;
 				if (ar.v != '0) bk[rr.a.idx[2:0]] <= 1'b1;
 			end
 		end
