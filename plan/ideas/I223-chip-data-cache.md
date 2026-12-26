@@ -22,3 +22,7 @@ Asked by Paul, 26 December 2026. Today code from chip RAM is cached, data never 
 | copy chip to chip, a long word | 194 | 44 | 49 |
 
 Even a hit in the second-level cache costs about 19 clocks: the way there and back, not the SDRAM, is the cost.
+
+**First, whatever becomes of this idea:** the 16-byte line buffer of `cpu_cache_new` does not see the chipset's writes (known since September; 20 of 20 in `sim/sdram_coherency +nobg`, with and without the storage).
+With Turbo chip RAM a program that polls a word the chipset changes can read the old value until another read displaces the line. A data cache would fetch its line through that buffer again after the snoop, so
+the buffer has to be snooped first. The attempt of Stage E4a made the board worse, before the cause of that board's faults (the SDRAM phase of chip accesses) was found: try again.
