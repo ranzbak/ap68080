@@ -142,11 +142,11 @@ operands `a`, `b`, load data and address: the uop will commit. `fin` in its last
 and `tk` (branch taken); `u_res`, `u_fl` and `u_fm` (which flags come from the unit) are registers, valid in the clock
 after. A uop carries its unit `un` and the number of clocks `n`: `fin` comes in T + `n` - 1. `n` = `N_WAIT` if the length is not
 known, if the uop may leave its register alone, or if it stores: then RR waits for `fin_wait` (the FPU's stores may have a fixed `n`: END is behind them). `n` = 0: the uop only writes
-the unit's state and does not wait. `rej` in T: the group is to be issued again and `go` stays 0; `rej_x`: and is to wait in EX then (FPU operations, ARCHITECTURE.md 9). `rej_d` says the same of the operand, later in the clock: `go` comes all the same, and the FPU does not see the uop.
+the unit's state and does not wait. A divide has `N_WAIT` because it may trap; without a trap `wake`, 4 clocks before `fin`, lets RR go on as for a fixed `n`, and `no` with `fin` says that it writes nothing. `rej` in T: the group is to be issued again and `go` stays 0; `rej_x`: and is to wait in EX then (FPU operations, ARCHITECTURE.md 9). `rej_d` says the same of the operand, later in the clock: `go` comes all the same, and the FPU does not see the uop.
 
 | Unit | Start | Done | Clocks |
 |---|---|---|---|
-| `ap68040_muldiv` (divide) | `start`, operands | `done`, result | up to 38 |
+| `ap68080_div` (divide) | `start` in T+1, operands, which stay | `wake` in T+9, `done` in T+13 with quotient and overflow; the remainder's high half one clock later; all stay until the next divide | 12 from `start` to `done` |
 | multiplier (in `ap68080_units.sv`) | registered operands (T+1), 33 bits with sign | product register in T+3, `u_res` in T+4 | 4, one accepted per clock |
 | `ap68080_slow` (shifts, BCD, PACK/UNPK) | `go` with operation, size and count in the clock before the registered operands | next clock; ROXL, ROXR 1 more | 1 to 2 |
 | `ap68080_bf` (bit fields) | `go` with `cond` in the clock before the registered operands; the last byte of 3 or 5 from the latch (OP_LATCH) | `res`, `fl` after 3 clocks, BFINS 4; `nb` two clocks after BFSET's T, kept until the next BFSET | 2 (BFSET), 4, 5 |

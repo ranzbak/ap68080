@@ -290,7 +290,11 @@ module ap68080_iuop
 			end
 			OP_AM:  begin mn.un = U_AM; mn.n = N_AM; end
 			OP_SPR, OP_RTEF: begin mn.un = U_CT; mn.n = acc ? N_ACC : 3'd2; end
-			OP_SRLOG, OP_RTE, OP_MDRES: begin mn.un = U_CT; mn.n = N_WAIT; end      // (MDRES may leave its register alone)
+			OP_MDRES: begin                    // a divide's remainder is there; a product comes by the multiplier's pipeline
+				mn.un = U_MD; mn.n = mn.cnd[1] ? N_SH : N_MUL;
+				if (mn.cnd[1] && h.ext1[2:0] == h.ext1[14:12]) mn.od.v = 1'b0;       // the quotient has gone there
+			end
+			OP_SRLOG, OP_RTE: begin mn.un = U_CT; mn.n = N_WAIT; end
 			OP_SPW, OP_LATCH, OP_MDHI: begin mn.un = U_CT; mn.n = acc ? N_ACC : mn.op == OP_SPW ? N_WAIT : mn.n; end
 			OP_MISC: begin mn.un = U_CT; mn.n = N_WAIT; mn.miss = mn.cnd > 4'd3; end
 			OP_BFSET: begin mn.un = U_BF; mn.n = 3'd2; end
@@ -566,8 +570,6 @@ module ap68080_iuop
 		// store that is still in EX (behind the FPU's stores of a fixed length comes its END, 4 clocks or more)
 		if (!S1 && !m.mv && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE && m.un != U_FP) ? N_WAIT : m.n; end
 		if (!S1 && !m.mv && !m.ptr) begin
-			// the second and third uop of a 64-bit multiply: the multiplier's pipeline again
-			if (m.op == OP_MDRES && !m.opw[6]) begin u.un = U_MD; u.n = N_MUL; end
 			if (m.un == U_AM) begin u.wa = am_a; u.wb = am_b; u.wd = am_d; end
 			if (m.un == U_AM && m.cnd inside {AM_STH, AM_STL} && !am_pk) begin u.wst = 1'b1; u.un = U_NONE; u.n = 3'd0; end
 			u.late = u.un inside {U_SH, U_AM, U_MD} && m.op != OP_DIV && !nu.mem[1] && !(nu.d_v && nu.d_reg[3]);

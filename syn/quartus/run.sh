@@ -16,7 +16,7 @@ rm -f "$d"/core.*.rpt "$d"/core.*.summary
 
 # the sources: the packages, the core, and what it still uses of the AP68040 (the rest is for the unit benches)
 files=$SRC
-[ -n "$files" ] || files=$(tools/rtl_files.sh | tr ' ' '\n' | grep -E '_u?pkg\.sv$|/ap68080|/ap68040_(fpif|muldiv)\.sv$')
+[ -n "$files" ] || files=$(tools/rtl_files.sh | tr ' ' '\n' | grep -E '_u?pkg\.sv$|/ap68080|/ap68040_fpif\.sv$')
 {
 	cat <<-E
 		set_global_assignment -name FAMILY "Cyclone V"
