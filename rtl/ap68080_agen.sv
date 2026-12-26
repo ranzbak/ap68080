@@ -437,7 +437,7 @@ module ap68080_agen
 			av <= rr_go && ar.v != '0 && !rst;
 			an <= rr.a.idx[2:0]; am <= ar.imm; ao <= rrd[1]; as <= rrs[1];
 			if (rr_go) begin
-				if (rr.a.upd_v) bk[rr.a.upd_reg[2:0]] <= 1'b0;
+				if (rr.a.upd_v && rr.a.upd_reg[4:3] == 2'b01) bk[rr.a.upd_reg[2:0]] <= 1'b0;
 				if (ar.v != '0) bk[rr.a.idx[2:0]] <= 1'b1;
 			end
 		end
