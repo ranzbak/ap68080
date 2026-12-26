@@ -231,7 +231,7 @@ that.
 - "Other code": with CP Math the program uses FATAN, FETOX, FLOGN, FASIN. The core has only FSIN, FCOS, FSINCOS and FTAN; the others trap to a library that is not on the bench, so these rows are AIBB's 40 Math, which computes
   them with its own routines. How the V4 does them is not known.
 - **68060/50**: Blizzard 1260 with CyberPatcher, amiga.resource.cx/perf (index against an A1200; the other 68060/50 cards there: IMath the same, FMatrix 22 to 31, Savage 205 to 381, by memory and patches). It ran
-  **68000 code**: IMath takes it 760 clocks, more than its 68020 code can need (derived: 12 MULS.L of 2 clocks, 5 DIVS.L of 38, about 75 others: under 300). The database does not say so; that the other integer tests ran the same
+  **68000 code**: IMath takes it 760 clocks, more than its 68020 code can need (derived: 11 MULS.L of 2 clocks, 5 DIVS.L of 38, 89 others of 1: about 300). The database does not say so; that the other integer tests ran the same
   code is an assumption. Its math is CP Math: without the patches Savage is 21 times slower, which only trapped instructions explain. **D**: xSysInfo's own reference, 82,300 passes a second.
 - Not covered: Flops (V4 17.22 MFlops), BeachBall, MemTest and the graphics tests.
 
