@@ -38,7 +38,21 @@ If the compare-and-branch pair costs the margin (it needs the flags in the same 
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+Only compare and branch, with two pipes (`PIPES=2 FUSE=1`): the only kind that reaches 2 % on Dhrystone (`study/results/fuse.txt`).
+
+1. **No new uop.** An instruction that writes the flags in slot 0 and a Bcc that reads them in slot 1 are an ordinary pair with a mark (`uop_t.lb`, late branch).
+   Rule 4 lets it pass.  So exceptions, replays, commit and cuts stay as they are for pairs.
+2. **The branch is resolved in WB**, from the registered flags: four flags, condition and prediction, two or three levels (`lmis`).  ALU, flags, condition and
+   kill in one clock do not fit.  The group behind it is in EX then; a wrong prediction takes its effect away as one in slot 0 does with slot 1 today: it does not
+   commit, and its access has not been on the bus.  `ccr` comes back from `ccr_arch`.
+3. **What a wrong prediction costs: nothing more than today.**  Alone, the compare is in EX in t and the branch in t+1, the redirect in t+2.  As a pair both are in
+   EX in t, the branch is resolved in t+1, the redirect in t+2.  Against a branch resolved in the clock of its compare (the simulation with -4.4 %) it is one clock
+   more for each wrong prediction of such a branch; the -4.4 % does not include that.
+4. A uop for a unit right behind the pair waits one clock in RR: units start on `go`, which must not know of `lmis` (path to the FPU).
+5. With an event under way (`x_any`: interrupt, trace, a store's error) the pair is cut in front of the branch, as pairs under trace are.
+6. LUTs: about 60 to 150 (estimate, not measured): `lmis`, the gates in write back, the mark through the stages, rule 4.  units/lc -> exec/own_q is not touched.
+7. Measure Dhrystone and Whetstone; under 2 % it goes out.  Tests: t_pair with wrong predictions of such pairs in front of a store, a load from a device, a unit, an
+   exception, another such pair; random programs; planted faults: the group behind not dropped, its flags kept, RR's wait left out, the cut left out.
 
 ## Progress
 
