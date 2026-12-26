@@ -83,3 +83,6 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'inv_*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_exec.sv" -match "*'tr'*"
 // what the snoop unit reads of fetch is left open here: the core's own fit measures it
 lint_off -rule PINCONNECTEMPTY -file "*/fetch_fit.sv"
+// The check of what a group of two may be: a function of a whole uop, a string for the message.
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'u'*"
+lint_off -rule BLKSEQ -file "*/ap68080_agen.sv"

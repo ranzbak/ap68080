@@ -156,6 +156,26 @@ module ap68080_issue
 			else if (pop[1]) tn <= 1'b0;
 			if (rst || flush) tn <= 1'b0;
 		end
+`ifndef SYNTHESIS
+		// +pairs: what became of every record that left the queue, at the end
+		int  nc[16];
+		bit  st;
+		initial st = $test$plusargs("pairs") != 0;
+		always_ff @(posedge clk) if (st && !rst && !flush) begin
+			nc[0]++;
+			if (!h_free) nc[1]++; else if (!have) nc[2]++; else if (nul) nc[3]++;
+			else if (pair) nc[4]++;
+			else if (!(ne[turn] && ne[!turn])) nc[5]++;                 // the next one was not in the queue
+			else if (!turn && !a.o.fol) nc[6]++;                        // there is none in lane 1
+			else if (!a.s0) nc[a.s1 ? 7 : 8]++;                         // a branch or a store in slot 0; ... an instruction that goes alone
+			else if (!b.s1) nc[9]++;
+			else if (a.ad && b.ad) nc[10]++;
+			else if (a.fwr && b.frd) nc[11]++;
+			else nc[12]++;                                              // registers
+			if (h_v && !h_free) nc[!room ? 13 : 14]++;                  // no room in the window; more uops
+		end
+		final if (st) $display("PAIRS %p", nc);
+`endif
 	end endgenerate
 	always_ff @(posedge clk) begin
 		stall <= hold || |half;
