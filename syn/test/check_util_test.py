@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""check_util.py must pass T012's report (util_good.rpt), alone and as a part of an image, and fail on each fault below."""
+"""check_util.py must pass T060's report (util_good.rpt, two pipes), alone and as a part of an image, and fail on each fault below."""
 import os, re, subprocess, sys, tempfile
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -43,7 +43,7 @@ def image(luts, ramb36=79, ramb18=48):          # the core three levels down in 
 
 
 GONE = lambda l: None
-passes = {"T012 alone": good, "in an image": image(45000)}
+passes = {"T060 alone": good, "in an image": image(45000)}
 fails = {
     # traps V2, V4: Vivado merged two ways' RAMs into one, or dropped one
     "merged cache way: no row": edit(r"g_way\[2\]\.g_bank\[1\]\.data", GONE),

@@ -41,7 +41,10 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 | **Sum** | **26,800** | **31,300** | range 24,000 to 30,000 / 28,000 to 35,000 |
 | Image (rest 18,700) | 45,500 (72 %) | 50,000 (79 %) | today 53,317 |
 
-**The second pipe, measured** (M T060, core alone at 8.815 ns, `ad11333`): 28,792 LUTs with `PIPES=2`, 24,547 with one, so **+4,245** (first gate: +6,008); 50.5 block RAMs. WNS +0.218 / +0.498 ns.
+**The second pipe, measured** (M T060, `ad11333`). The core alone at 8.815 ns: 28,792 LUTs with `PIPES=2`, 24,547 with one, so **+4,245** (first gate: +6,008); 50.5 block RAMs; WNS +0.218 /
++0.498 ns. The first image with two pipes (p2b): 47,181 LUTs, 15,082 slices (95.2 %), 117 block RAM tiles, 66 DSP, every clock met (CPU +0.184 ns). Of that the CPU 28,170 LUTs, 50.5 tiles,
+21 DSP: `fetch` 4,140, `decode` with `issue` 5,476, `agen` 1,814, `exec` 1,950, `commit` 536, `dcache` with `biu` 1,774, registers 652, FPU with `fpif` 6,113, `muldiv` 832,
+`slow` 398, AMMX 2,406, bit fields 748. `syn/budget.json` has the ceilings for two pipes, from this image.
 
 What the requested items cost on top of this, and why they are not in the sum:
 
@@ -79,9 +82,11 @@ In the image (M, T025) the CPU has 45 tiles and the rest 68.5: 113.5 of 135, 21.
 | The whole budget above, 64 KB | 47.5 | 116 | 19 |
 | Skeleton with 128 KB (T047, +16) | 61 | 129.5 | 5.5 |
 | The whole budget above, 128 KB | 63.5 | 132 | 3 |
+| **Two pipes, 64 KB, built** (M, p2b) | 50.5 | 117 | 18 |
 
 So 128 KB fits by count and leaves 3 to 5.5 tiles, too few for an ILA with wide probes (T041) or a chipset extension; whether it
-places in time at 96 to 98 % block RAM is not measured. T072 (`FTRANS_HW=1`, the default) needs 3 more (M), which these tables do not have; `syn/budget.json` has them.
+places in time at 96 to 98 % block RAM is not measured. T072 (`FTRANS_HW=1`, the default) needs 3 more (M); only the last row has them, and the second pipe's
+ports: the decoder's ROM is 7 RAMB36 + 1 RAMB18 and the microcode's 4 RAMB36.
 
 DSP: 20 today (multiplier, FPU); AMMX multiplies add 8 to 16. 240 available. Not a limit.
 
