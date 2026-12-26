@@ -115,6 +115,7 @@ Forwarding into AG (base and index registers):
 | WB result | AG base/index | select computed in RR |
 | Late result of a unit, in the clock in which it is written (one pipe only) | AG base/index | select computed in RR |
 | Address update of an uncommitted group further ahead | RR base/index | from the front file: a second copy of the registers that AG writes, valid where the newest writer is an address update; a kill clears the marks |
+| Sum of an ADDQ to An (`aq`, two pipes), two groups ahead or more | RR base/index | from its bank of the front file; the group right behind waits one clock |
 | EX result | AG base/index | **not built at first.** The group waits in RR until the producer is in WB. |
 | Address register update of AG (postincrement, predecrement) of the previous group | AG base | built: the update is computed in AG itself and forwarded AG to AG |
 
@@ -231,13 +232,14 @@ Slot 1 goes with slot 0 only if all of these hold; otherwise it waits one clock 
 3. At most one of the two has a memory operand (one address per clock).
 4. Slot 1 reads no register and no flag that slot 0 writes (except in a fused pair), and writes no register that
    slot 0 writes.
-5. Slot 1 writes no address register that slot 0 uses in its address.
+5. At most one uses the address stage, but for an ADDQ or SUBQ to An beside it (`uop_t.aq`, below). Slot 1 may write a register that slot 0 reads: slot 0
+   has the old value, also when the pair is replayed.
 6. No trace bit is set. No interrupt is pending.
 
 ### What the back end asks of a pair, and what may come between its two uops (T060b)
 
 `ap68080_agen.sv` stops the simulation with a message when a pair breaks one of these: both uops are the only one of their instruction, without exception, without
-a unit, not CHK, not TRAPcc; at most one has an address; at most one is a branch, and in slot 0 only one predicted not taken; rules 4 and 5. Rule 6 and
+a unit, not CHK, not TRAPcc; at most one has an address; at most one is a branch, and in slot 0 only one predicted not taken; rules 4 and 5, `aq` as below. Rule 6 and
 the place of a store are *not* asked: `ap68080_commit.sv` sees to them.
 
 A pair commits as one. Where something has to come between the two, it is **cut**: slot 0 commits, slot 1 has no effect at all, its instruction is fetched
@@ -254,6 +256,13 @@ An interrupt, a store's bus error and a chipset write into code are taken behind
 must be so: the read of slot 1 may have reached a device. For the same reason a cut is known in EX the first time a pair comes there, before its access can go to the
 bus; only the bus error comes later. An exception of slot 0 (access error, jump to an odd address) reports slot 0's PC: a second small table beside the window has it.
 A slow access of either slot replays both.
+
+**ADDQ and SUBQ #,An beside another use of the address stage** (`uop_t.aq`; on the clock model most of what the second pipe brings to Dhrystone: 4.5 % fewer
+clocks without it, 12.6 with it, 6.1 if the sum only comes out of the ALU). The uop is an `ADD.L #imm,An` of the ALU without flags, so commit, replay and cuts know
+nothing of it. A small adder in AG makes the sum once more for the addresses that follow. An comes through the read port and the forwarding of the index, so the
+other uop has no index (that costs nothing on Dhrystone). The sum goes into a bank of its own beside the front file at the end of AG: the next group waits one clock for it as base or
+index, a later one does not. That clock costs nothing on the traces either, and without it the adder of the address, the
+critical path, would have one more input. An `aq` never comes alone, and there is at most one in a group.
 
 Measured on the traces (`study/results/sweep.txt`): 80 to 89 % of the clocks issue one instruction even with
 three slots allowed; the second pipe plus fusing gives 5 to 15 %.

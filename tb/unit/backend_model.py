@@ -657,6 +657,13 @@ class Gen:
                         P(op='BCC')
                     u()
                     P(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2)
+        if self.pipes > 1:                                  # flags of slot 1 behind late ones: nobody waits for those
+            for _ in range(7):
+                P(op='BCC')
+            for dt in (0, 1):                               # (the commit port shows a wait only at the next late result)
+                self.group([unit('MUL', pc=self.pc, cond=1, ccr_we=15, a_src=REG, a_reg=D1, b_src=REG, b_reg=5 + dt, d_v=1, d_reg=5 + dt)], dt)
+                two(other(), U(op='ADD', ccr_we=31, a_src=IMM, imm=9, b_src=REG, b_reg=D2, d_v=1, d_reg=D2))
+                self.group([U(op='SCC', sz=0, cond=4, b_src=REG, b_reg=4, d_v=1, d_reg=4)], 1)
 
     def directed(self):
         g, D0, D1, D2, A0, A1, A7 = self.group, 0, 1, 2, 8, 9, 15

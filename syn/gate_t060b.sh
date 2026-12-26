@@ -33,7 +33,7 @@ awk '$2 > 9' build/syn/be_p2/paths.txt | head -20
 echo "-- the ten worst end points: slack, levels, routing / delay, from, to"
 head -10 build/syn/be_p2/paths.txt
 echo "-- paths that T060b made longer: worst slack, levels, routing / delay, from, to"
-for e in 'g_fin.* exec/own_q' 'exec/own_q_reg' 'commit/.*att\|commit/s_reg' 'exec/ccr' 'exec/ow[et]' 'cp_bs' 'target_reg\|res_reg' 'wb_reg.*/D'; do
+for e in 'g_aq' 'agen/ag_o_reg' 'agen/ag_s_reg' 'win.*/D\|win.*/I' 'd1_reg.*dcache.*ADDR' 'g_fin.* exec/own_q' 'exec/own_q_reg' 'commit/.*att\|commit/s_reg' 'exec/ccr' 'exec/ow[et]' 'cp_bs' 'target_reg\|res_reg' 'wb_reg.*/D'; do
 	echo "$e: $(grep -- "$e" build/syn/be_p2/paths.txt | sort -g | head -1)"
 done
 echo "-- 400 end points by register: how many, worst slack, from, to"

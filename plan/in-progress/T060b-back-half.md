@@ -63,5 +63,15 @@ Not asked: trace bits, interrupts and stores in the last slot. The back end cuts
   160 seeds with two pipes, 48 with one (`+flat`, the same programs), PASS. `PIPES=1`: 28 programs with `+wait=0` take the same clocks as before.
 - 2026-12-26: found by that bench: the target of an odd jump alone in its group was taken from slot 1 (the stacked address was 0); ORs of `taken` for a uop that is no branch.
   DBcc's override has been on the ALU's result since `3425ddb` (T012).
+- 2026-12-26: 44 planted faults, one at a time, all caught by `tb_backend PIPES=2` (seed 0; seeds 1 to 40 with `+events=-1`; 1 to 20 with odd jumps). Two were not
+  at first: slot 1 committed behind a store into code (the program itself is then still right; now a check of its own), and flags of slot 1 not ending the wait
+  for late ones (only clocks; now in the directed program). Faults: each cause of a cut left out, slot 1's flags, branch, store data or owed flags after a cut; each forwarding
+  source and hold of slot 1 taken from slot 0; a unit's result, its clocks, its write bypass; PC, branch and target of the wrong slot; 11 in `aq`.
+- 2026-12-26: a planted fault left wrong memory at the end of a program without a wrong commit: the bench forced its CPUSHA while an instruction line went through the data cache.
+  Not a fault of the core: there CPUSHA sits in EX, and such a line waits for an empty pipe. The bench now stops the lines first.
+- 2026-12-26: asked for by t060: ADDQ #,An beside another use of the address stage (`uop_t.aq`). Compared in yosys, the address stage in small (RR, AG, register file; LUTs with
+  RAM, today 1,200): sum as one more input of AG, own read port: +910; the same through the update's register: +870; An through the index's
+  port, the sum in a bank of its own, one clock of wait: +220, and the adder of the address keeps its inputs. The clock model gives all of them the same
+  (Dhrystone 12.59 % on 120,000 lines of the trace, mpega and Ink no difference), the sum out of the ALU 6.08 %. So the last one is built.
 
 ## Result
