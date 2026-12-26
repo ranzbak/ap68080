@@ -79,3 +79,5 @@ Not asked: trace bits, interrupts and stores in the last slot. The back end cuts
   built: one or two levels more behind the shifter, the longest way to `u_res`). The clocks of both are in the directed program now; planted faults caught.
 
 ## Result
+
+2026-12-26, main session: done. Merged with T060 (4a0e67b); its acceptance set and the netlist run are recorded there.
