@@ -123,3 +123,9 @@ Cost: 512 bits of LUT RAM with two addresses, 2 registers, no clock. Paths: new 
 dirty bits are chosen by the register `turn` (a LUT6 a bit of four) where they were masked by the register `vic` (LUT5). The write enables of the tag and data RAMs still begin at the register `vic`.
 
 Not checked: LUTs and timing (`syn/gate_t075.sh`), the board.
+
+Gate, 2026-12-26 (main session), on commit b9eaefc (T069 and T075 together, main since then): `syn/gate_t075.sh`: two pipes WNS +0.351 ns, 28,543 LUTs, 52 BRAM; one pipe +0.501 ns, 24,228 LUTs; both logs clean.
+`tb/run_tests.sh`, all modes: 688 passed with two pipes and 688 with one (`t_fpmove_clk` waits for T068). `tb/run_rand.sh 1 500 +irq=rand`: RAND PASS for both. Lock step of all `t_*`, two pipes, +wait=rand: 128 in step; `t_ammxirq`, `t_ammxi`,
+`t_m16u`, `t_x080` stop at MOVE16 `$0ED8` (known), `t_cpushirq` is not made for lock step (VERIFICATION.md), 16 are dropped programs. Netlist: 200 random programs in step, the directed set still running at the time of writing.
+Image p5a (`PIPES=2`): WNS +0.090 ns, 47,028 LUTs, 14,293 slices; it boots Kickstart in simulation. Not yet on the board.
+The script says FAIL: the data cache has 32 LUTs more than with T074 (1,492 with two pipes, 1,495 or +21 with one) and the limit was 30. Accepted: the limit was a guess, the core fits and its timing did not get worse. Open: the board.

@@ -178,3 +178,10 @@ The rules cost no LUTs. The script ends with FAIL for two reasons, neither from 
 | `tb/run_rand.sh 1 100 PIPES=2` | RAND PASS, 438,187 instructions |
 | `tb/tools/xsysinfo.py`: one pipe, two with the rules off, two | 616.3, 580.6, 540.4 clocks: 1.140 |
 | every `t_*` in lock step, two pipes, `+wait=rand`, stopped after 128 of 148 (the main session runs the whole set) | 123 in step; not: `t_ammxirq`, `t_ammxi`, `t_m16u`, `t_pins`, at the commits of the run above, and `t_cpushirq` (new with T074) at commit 3,602, pc 742. Not compared with main's core |
+
+Gate, 2026-12-26 (main session), on commit b9eaefc (T069 and T075 together, main since then): `syn/gate_t075.sh`: two pipes WNS +0.351 ns, 28,543 LUTs, 52 BRAM; one pipe +0.501 ns, 24,228 LUTs; both logs clean.
+`tb/run_tests.sh`, all modes: 688 passed with two pipes and 688 with one (`t_fpmove_clk` waits for T068). `tb/run_rand.sh 1 500 +irq=rand`: RAND PASS for both. Lock step of all `t_*`, two pipes, +wait=rand: 128 in step; `t_ammxirq`, `t_ammxi`,
+`t_m16u`, `t_x080` stop at MOVE16 `$0ED8` (known), `t_cpushirq` is not made for lock step (VERIFICATION.md), 16 are dropped programs. Netlist: 200 random programs in step, the directed set still running at the time of writing.
+Image p5a (`PIPES=2`): WNS +0.090 ns, 47,028 LUTs, 14,293 slices; it boots Kickstart in simulation. Not yet on the board.
+`syn/gate_t069.sh` at 214c207 said FAIL for paths of more than 9 levels that the core has with the rules off too, and for constants of lane 1 that are proven above: accepted.
+Open: xSysInfo on the board (2.55 expected, 2.37 without the rules); mpega and Ink were not measured.

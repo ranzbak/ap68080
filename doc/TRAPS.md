@@ -28,6 +28,8 @@ Each one cost days on the AP68040. Sources: the superproject's project notes and
 | T3 | Slices, not LUTs, fill first: 56,349 LUTs was 99.7 % of the slices and still routed, but with no timing margin left. | The image gate is LUTs **and** slices. |
 | T4 | A path between clock domains with a hidden two-cycle rule (clk7_en to sdram_state) was placed too slowly in some builds. | Every multicycle or false path of the CPU is written in the core's own XDC with the reason; none by wildcard. The half-rate FPU island is the only multicycle group. |
 | T5 | Block RAM without output register has 2.1 ns clock-to-out on this part; with it 0.7 ns. | Every block RAM on a 114 MHz path has its output register on or feeds at most two LUT levels. |
+| T6 | Synthesis made copies of the SDRAM input registers (`sdata_reg`) when the ILA was in the design; the copies were not placed in the pad cells and input timing failed by 0.5 ns, seed after seed. | Images p2e, p2f (T040). | `(* IOB = "TRUE", DONT_TOUCH = "true" *)` on such a register in an image with an ILA; look at the pad registers first when input timing fails. |
+| T7 | Vivado can hang in `route_design` (all threads wait, 0 % CPU, the log stands still); a fit of T069 did for 84 minutes. | T069. | When the log of one fit stands still long after its neighbours are done, look at its CPU time, stop it and start it again. |
 
 ## Benches that lied
 
@@ -45,6 +47,7 @@ Each one cost days on the AP68040. Sources: the superproject's project notes and
 | B10 | Verilator 5.032 frees a process that runs into a `fork` in the same clock in which its last `join` ended (a `fork ... join` in a loop): the bench dies with "Illegal instruction", or by luck runs on. The imported FPU bench did. | Wait for a clock edge between a `join` and the next `fork` of the same process. |
 | B11 | Verilator turns `<=` in an `initial` block (and in tasks called from it) into `=`: a bench that drives inputs that way after `@(posedge clk)` is seen by the design one clock early, or not, by luck. | Drive from `always_ff`, or read right after `@(posedge clk)`, then `#1`, then assign with `=` (the `tick` task of `tb/unit/tb_mem_port_model.sv`). |
 | B12 | `tb/run_tests.sh` writes `rtl/gen/` again (through `tools/ucode.py`). Vivado started on the same checkout at the same time read a half-written table: "Net pd_rom does not have driver", 5.5 block RAMs fewer, a fit that is worth nothing. | Synthesis and tests at the same time only from two checkouts, or one after the other; `syn/check_log.sh` on every log. |
+| B13 | An image of core 5ae450e (`PIPES=2`) passed directed, random and lock-step tests, the netlist run, the Kickstart simulation and timing, and did not boot on the board. The cause is not known. | T062, images p2b, p2d. | Every image is booted on the board, and the boot is seen on the serial port, before anything is said about it. |
 
 ## Software facts that surprised us
 
