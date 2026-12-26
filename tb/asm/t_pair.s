@@ -6,7 +6,8 @@
 ;   1,2      the first one's load has an access error: the second has no effect, the stacked PC is the first one's
 ;   3,4      the second one's load has one: the first has its effect, once; the stacked PC is the second one's
 ;   5,6      the same with a store into a write-protected region (one to no memory comes at any time later)
-;   11       trace: every instruction of a run of pairs, one exception each, in order
+;   11       trace: every instruction of a run of pairs, one exception each, in order, with its address
+;   12       trace of a TRAP: the trace frame has the TRAP's address and its routine's
 ;   101-228  an interrupt 1 to 128 clocks after the store that asks for it, in a run of pairs: the stacked PC and the registers agree
 ;   301,302  flags: X of the first one, the others of the second
 ;   401-456  ADDQ, SUBQ #,An beside a uop with an address, one that updates the stack pointer (or nothing) behind, then An as an address
@@ -32,7 +33,11 @@ full	macro				; the queue fills
 	dc.l	unexp
 	endr
 	dc.l	h_irq				; 26
-	rept	229
+	rept	5
+	dc.l	unexp
+	endr
+	dc.l	h_trap				; 32
+	rept	223
 	dc.l	unexp
 	endr
 
@@ -96,6 +101,15 @@ flt	macro				; none or one more in front, first, second, d1 then, number of the 
 	cmp.w	#12,d1
 	bne	fail
 	cmp.w	#12,d2
+	bne	fail
+
+	move.w	#12,d7
+	moveq	#0,d0				; a traced TRAP: behind its exception, in front of its routine
+	lea	(.t1,pc),a4
+	move.w	#$A000,sr
+.t1:	trap	#0
+	move.w	#$2700,sr
+	cmp.w	#2,d0
 	bne	fail
 
 	move.w	#100,d7
@@ -199,13 +213,29 @@ h_acc:	cmp.w	#$7008,(6,sp)
 	bne	fail
 	move.l	a5,(2,sp)
 	rte
-h_trc:	move.l	(2,sp),d4			; the next instruction: 2 bytes further every time
+h_trap:	rte
+h_trc:	cmp.w	#12,d7
+	bne.s	.run
+	addq.w	#1,d0
+	cmp.w	#1,d0
+	bne.s	.r				; (the MOVE to SR)
+	cmp.l	(8,sp),a4
+	bne	fail
+	lea	(h_trap,pc),a5
+	cmp.l	(2,sp),a5
+	bne	fail
+	rte
+.run:	move.l	(2,sp),d4			; the next instruction: 2 bytes further every time
 	sub.l	a4,d4
 	lsr.l	#1,d4
 	addq.w	#1,d0
 	cmp.w	#25,d0
 	beq.s	.r				; (behind MOVE to SR)
 	cmp.w	d0,d4
+	bne	fail
+	move.l	(8,sp),d4			; the traced one's address
+	addq.l	#2,d4
+	cmp.l	(2,sp),d4
 	bne	fail
 	move.l	d1,d4
 	add.l	d2,d4
