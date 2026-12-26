@@ -77,7 +77,7 @@ for m in re.finditer(r"\n  (" + "|".join(prims) + r")(?: #\((.*?)\)\) ?)?\s*(\\\
             use = "".join("0" if x == "-" else "1" for x in b)
             if "1" in use: comp.append(f"    if (({a}_{port}_v & {w}'b{use}) !== ({a}_{port}_m & {w}'b{use})) begin bad = bad + 1; if (!{a}_{port}_x) $display(\"DIFFERS {p} {a} {port}: vendor %h ours %h at %0t\", {a}_{port}_v, {a}_{port}_m, $time); {a}_{port}_x = 1; end")
             body.append(f"  reg {a}_{port}_x = 0;")
-        elif port in CLK: cons.append((port, "clk", "clk") if "s" in b else (port, "1'b0", "1'b0"))
+        elif port in CLK and p + port != "DSP48E1C": cons.append((port, "clk", "clk") if "s" in b else (port, "1'b0", "1'b0"))
         else:
             body.append(f"  reg [{w-1}:0] {a}_{port};")
             t0 = "".join("1" if x == "s" else "0" for x in b); t1 = "".join("1" if x == "1" else "0" for x in b)
