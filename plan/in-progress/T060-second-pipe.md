@@ -100,4 +100,19 @@ of a pair is in T060b.
 
 ## Result
 
-(test command, result, commit hash)
+`rtl/` is that of ad11333; the commits after it have tests, waivers and documents.  Back half: T060b.
+
+| Command | Result |
+|---|---|
+| `tb/run_rand.sh 1 1000 PIPES=2` | 1000 seeds in step, 0 failed, 4,244,731 instructions |
+| `DEFS="+define+PIPES=2" tb/run_tests.sh` | ALL PASSED (t_fpmove_clk waits for T068, with one pipe too) |
+| `tb/run_tests.sh` | ALL PASSED; clocks as in main (0b9757e) in all 664 runs |
+| `tb/run_bench.sh PIPES=2` | Dhrystone 819.6 clocks a pass, 944.5 with one pipe: -13.2 % (gate 8 %); Whetstone 520,753 against 522,166 |
+| `tb/run_dualrand.sh 1 100`; `UNITS=0`, `UNITS=1` with 101 100 | ALL SAME; ALL IN STEP, 11,927,041 instructions |
+| `tb/run_unit.sh` fetch, backend (PIPES=1, 2), useq; `tb/build_decode.sh` | PASS |
+| `syn/gate_t060.sh` (ad11333) | PIPES=2: WNS +0.218 ns, 28,792 LUTs; PIPES=1: +0.498, 24,547; second pipe +4,245 (budget 4,700) |
+
+Planted faults (class, bank, bank0, rule 4, long1, pe, gs): all caught.  `tr_pc`'s cannot be: the register always has the same address as `x_ipc`.
+
+Not checked here: the image, Kickstart and the netlist (main session).  The core alone has more than the 9 levels the rules ask for: 14 to 15 on units/lc -> BCD -> exec/own_q, agen/ag_o; it
+meets the clock.  The cut for it is on `t060-latex` (fcefff9), not merged and not fitted.
