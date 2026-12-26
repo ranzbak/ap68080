@@ -8,6 +8,7 @@ core that produced the trace: the model must reproduce that core's own clock cou
 import sys, collections
 OP_MOV, OP_EA, OP_BCC, OP_DBCC, OP_MUL, OP_DIV, OP_FPU, OP_AM = 0, 35, 36, 37, 48, 49, 55, 63
 CC_READ = {2, 4, 11, 28, 29, 34, 36, 38}        # ADDX SUBX NEGX ROXL ROXR SCC BCC TRAPCC
+CMP_FUSE = {OP_MOV, 1, 3, 5, 6, 7, 8, 12, 30}       # one-clock ops whose flags a branch reads
 ALU_FUSE = {1, 3, 6, 7, 8, 9, 10, 22, 23, 24, 25, 26, 27, 31, 32, 33}
 
 class I:  # one instruction (or one uop in uop mode)
@@ -140,6 +141,11 @@ def fusable(a, b):
     if a.w0 == b.w0 and a.sz == 2 and a.wag and (a.ld or a.st) and a.op in (OP_MOV, 12): return "quad move/clr"
     if a.op == OP_MOV and b.op == OP_MOV and a.sz == 2 and b.sz == 2 and a.wag and a.wag == b.wag and a.ld == b.ld and a.st == b.st and (a.ld + a.st) == 1: return "quad move/clr"
     if a.op == 3 and a.imm_src and a.ccw and b.br == 1 and not a.ld and not a.st: return "subq+bcc"
+    # T061, wider than the PRM's: what one uop of this core can do without a new data path (the operand is renamed), and every compare
+    if a.op == OP_MOV and a.sz == 2 and not a.st and len(a.wex) == 1 and b.wex == a.wex and a.wex & b.rex and not a.wex & b.rag and not b.st and b.op in ALU_FUSE:
+        if b.ld and not a.ld and not a.wag: return "mov+alu mem"
+        if a.ld and not b.ld: return "load+alu"
+    if a.ccw and b.br == 1 and b.op == OP_BCC and not a.st and a.op in CMP_FUSE: return "cmp+bcc"
     return None
 
 def run(tr, P, stats=None):
@@ -149,7 +155,7 @@ def run(tr, P, stats=None):
     wx = [-99] * 32; AE = P.get("wide"); AS = P.get("wide_st", 0)      # clocks from an AMMX uop to a reader of its register, to a store of it
     LAT = P.get("lat", {}); CLAT = P.get("cc_lat", {})                  # clocks a result, its flags come later than the ALU's
     FT = P.get("fp"); fr = [0] * 8; fa = fu = 0                          # FP registers ready; all done; the FPU's state machine free
-    T = 0; slots = 0; mems = 0; only = False; fe = 0; fbytes = 0; busy = 0
+    T = 0; slots = 0; mems = 0; only = False; fe = 0; fbytes = finsn = 0; busy = 0; FI = P.get("FI", 99)      # FI: instructions a clock from the decoders
     lost = collections.Counter(); groups = collections.Counter(); fused = collections.Counter(); six = 0; nfuse_in_group = 0
     i = 0; N = len(tr)
     while i < N:
@@ -162,8 +168,8 @@ def run(tr, P, stats=None):
         ln = sum(p.ln for p in parts)
         # front end
         if c.ln and not ic.hit(c.pc): fe += P["imiss"]; lost["I-cache miss"] += P["imiss"]
-        if fbytes + ln > FB: fe += 1; fbytes = 0
-        fbytes += ln
+        if fbytes + ln > FB or finsn + len(parts) > max(FI, len(parts)): fe += 1; fbytes = finsn = 0
+        fbytes += ln; finsn += len(parts)
         avail = fe + FE
         # operands
         t = max(T, avail, busy); why = "front end" if avail > max(T, busy) else None
@@ -181,7 +187,7 @@ def run(tr, P, stats=None):
             fk, fs, fd = fpu(c); own = fk in ("op", "int", "div")
             w = max([fu] + [fr[r] for r in fs]) if own else fa
             if w > t: t = w; why = "FPU wait"
-        if any(p.ccr for p in parts) and not (fz == "subq+bcc") and rcc > t: t = rcc; why = "flags wait"
+        if any(p.ccr for p in parts) and fz not in ("subq+bcc", "cmp+bcc") and rcc > t: t = rcc; why = "flags wait"
         nm = sum(p.ld + p.st for p in parts); nm = 1 if fz == "quad move/clr" else nm
         n = max(p.n for p in parts)
         if nm > 1 and n == 1: n = min(nm, 2) if M < nm else 1      # two addresses: two clocks unless two address units

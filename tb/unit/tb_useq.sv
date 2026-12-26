@@ -422,13 +422,16 @@ module tb_useq;
 	logic        dec_v;
 	brk_t        dec_kind;
 	logic [31:1] dec_last, dec_target;
-	ap68080_decode #(.X080(X080)) dd (.clk, .rst, .flush(1'b0), .d1_v, .d1, .stall(stall_d), .d1_nop(stall_d ? d1.opw[15:3] : d1_n.opw[15:3]),
-		.smode, .dec_v, .dec_kind, .dec_last, .dec_target, .ras_top(31'h1234_5678), .r_v(r_vd), .r(rec_d), .tg);
+	dslot_t      d1a [1];
+	ap68080_pkg::dord_t ro;
+	assign d1a[0] = d1;
+	ap68080_decode #(.PIPES(1), .X080(X080)) dd (.clk, .rst, .flush(1'b0), .d1_v, .d1(d1a), .stall(stall_d), .d1_nop(stall_d ? d1.opw[15:3] : d1_n.opw[15:3]),
+		.smode, .dec_v, .dec_kind, .dec_last, .dec_target, .ras_top(31'h1234_5678), .r_v(r_vd), .r(rec_d), .ro, .tg);
 	assign r_v = r_vd || inj;
 	assign rec = inj ? rec_i : rec_d;
 	logic ix_v = 1'b0;                               // LOADI, STOREI: the units would give the number of a register
 	always_ff @(posedge clk) ix_v <= u_v && u.u.op == OP_LATCH && u.u.cond[0];
-	ap68080_issue #(.X080(X080), .FINT_HW(X080)) di (.empty(), .clk, .rst, .flush(1'b0), .r_v, .r(rec), .tg, .hold(1'b0), .x_v(1'b0), .x_rt('0), .x_pc('0), .stall(stall_d), .smode, .master, .ix_v, .ix(6'd1), .room, .u_v, .u);
+	ap68080_issue #(.PIPES(1), .X080(X080), .FINT_HW(X080)) di (.empty(), .clk, .rst, .flush(1'b0), .r_v, .r(rec), .ro, .tg, .hold(1'b0), .x_v(1'b0), .x_rt('0), .x_pc('0), .stall(stall_d), .smode, .master, .ix_v, .ix(6'd1), .room, .u_v, .u);
 	int gap = 0;
 	ins_t fi;
 	logic [3:0] fo = 4'd0, fl = 4'd0;                // words given, words of the instruction
@@ -646,7 +649,7 @@ module tb_useq;
 		if (u_v) begin
 			uop_t x;
 			int   k;
-			x = di.nu;
+			x = di.iu.nu;
 			k = idx[1] - 24;
 			// this core's serialising uops are branches to the next instruction
 			run(1, x, x.ser, x.ser ? BR_NONE : x.br);

@@ -13,23 +13,23 @@ module tb_decode;
 	typedef struct packed {q_t pd; pla_t a;} r_t;
 	logic        clk = 1'b0;
 	logic [15:0] wn = '0, q1 = '0, q2 = '0;          // the word that comes next, is in D1, is in R
-	ap68080_pkg::dslot_t d1;
+	ap68080_pkg::dslot_t d1 [1];
 	pd_t         pd0, pd1;
 	r_t          got0, got1;
 	always #5 clk = !clk;
 	always_ff @(posedge clk) begin q1 <= wn; q2 <= q1; end
-	always_comb begin d1 = '0; d1.opw = q1; d1.len = 3'd1; d1.more = 1'b1; end    // (more: R is as far as it goes)
+	always_comb begin d1[0] = '0; d1[0].opw = q1; d1[0].len = 3'd1; d1[0].more = 1'b1; end    // (more: R is as far as it goes)
 	function automatic r_t rf(input pd_t p);
 		rf = '{pd: '{legal: p.legal, sz: p.sz, b: p.b, i0: p.i0, i1: p.i1}, a: ent_attr(p.ent, p.legal)};
 	endfunction
 	ap68040_predec_pla #(.AMMX(1'b0)) p0 (.op(q2), .pd(pd0));
 	ap68040_predec_pla #(.AMMX(1'b1)) p1 (.op(q2), .pd(pd1));
 	for (genvar x = 0; x < 2; x++) begin : g
-		ap68080_decode #(.X080(1'(x))) dd (.clk, .rst(1'b0), .flush(1'b0), .d1_v(1'b1), .d1, .stall(1'b0), .d1_nop(wn[15:3]), .smode(1'b1),
-			.dec_v(), .dec_kind(), .dec_last(), .dec_target(), .ras_top('0), .r_v(), .r(), .tg());
+		ap68080_decode #(.PIPES(1), .X080(1'(x))) dd (.clk, .rst(1'b0), .flush(1'b0), .d1_v(1'b1), .d1, .stall(1'b0), .d1_nop(wn[15:3]), .smode(1'b1),
+			.dec_v(), .dec_kind(), .dec_last(), .dec_target(), .ras_top('0), .r_v(), .r(), .ro(), .tg());
 	end
-	assign got0 = {g[0].dd.r_pd, g[0].dd.an};
-	assign got1 = {g[1].dd.r_pd, g[1].dd.an};
+	assign got0 = {g[0].dd.g_lane[0].dd.r_pd, g[0].dd.g_lane[0].dd.an};
+	assign got1 = {g[1].dd.g_lane[0].dd.r_pd, g[1].dd.g_lane[0].dd.an};
 	logic [11:0] expect_t [0:65535];
 	function automatic logic [3:0] ea_idx(input logic [2:0] m, input logic [2:0] r);
 		if (m != 3'd7) ea_idx = {1'b0, m};

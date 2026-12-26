@@ -128,6 +128,15 @@ package ap68080_pkg;
 		logic  [3:0] r2;
 	} x80_t;
 
+	// D2's operation word table (tools/ucode.py)
+	typedef struct packed {
+		logic [8:0] ent;                          // 511: none; the attribute ROM has zeros there
+		logic [1:0] szc, nfix;
+		logic [2:0] immk;
+		logic       ea0v, ea1v, leg1;
+		logic [4:0] leg0;                         // EA0 is legal: bit 0 for modes 0 to 6, else bit r of mode 7
+	} pdt_t;
+
 	// D2 to D3: an instruction, its address fields worked out
 	typedef struct packed {
 		logic [31:0] pc, npc;
@@ -157,6 +166,21 @@ package ap68080_pkg;
 		logic [15:0] opc;          // for the commit port: opw, or the prefix in front of it
 `endif
 	} drec_t;
+	// ... and with two decoders, beside it: a direct branch to an odd address; the next instruction comes from decoder 1; no
+	// instruction, only its place in the order (a prefix)
+	typedef struct packed {
+		logic        odd, fol, nul;
+	} dord_t;
+
+	// The sequencer of slot 0 to its uop (ap68080_issue.sv to ap68080_iuop.sv)
+	typedef struct packed {
+		logic        s_use1, ptr, ptr1, ind0, ind1;       // memory-indirect addresses: this uop loads a pointer (EA1's); EA0's, EA1's is there
+		logic        ixr;                                 // LOADI: the register's number has come
+		logic        mv_act, mv_one, mv_an, mv_ld, mv_t11;       // MOVEM
+		logic  [3:0] mv_n;
+		logic  [6:0] mv_off, mv_add;
+		logic [17:0] mv_mask;
+	} iseq_t;
 
 	// Units beside the ALU (ap68080_units.sv).  Their uops stay in EX until the result is there; n is the number of
 	// clocks, N_WAIT if it is not known at issue: then RR waits for the unit.
@@ -215,6 +239,8 @@ package ap68080_pkg;
 		logic        rb_hi;      // operand B also reads the wide file
 		logic  [2:0] fuse_kind;  // 0: not a fused pair
 		logic        slot;       // the slot it was issued in
+		logic        aq;         // ADDQ, SUBQ #,An beside a uop that has the address stage: ADD.L #imm,An in the ALU, without flags, and the
+		                         // next group's address may use the sum as if it were an update (imm: -8 to 8; b_reg = d_reg)
 `ifndef SYNTHESIS
 		logic [15:0] opw;        // the operation word, for the commit port
 `endif
