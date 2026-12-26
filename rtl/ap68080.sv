@@ -54,7 +54,7 @@ module ap68080
 	output logic [383:0]      debug_fe
 );
 `ifndef SYNTHESIS
-	initial if (PIPES > 2 || (FUSE && PIPES == 1) || FPU_DIV != 1 || XC7) $error("ap68080: not implemented yet");
+	initial if (PIPES > 2 || FPU_DIV != 1 || XC7) $error("ap68080: not implemented yet");
 `endif
 
 	// reset: one register per part of the core, so that no net crosses the whole of it.  Not to be merged into one
