@@ -133,10 +133,6 @@ module ap68080_backend
 	logic                        ex_w, ex_first, ex_rd, ex_taken, ex_trap, ex_chk, ex_u, ex_last, u_fin, u_wfin, u_dk, u_tk, bad, cp_t0;
 	logic [PIPES-1:0]            ex_odd;
 	uexc_t                       uexc;
-	// as the units give it (n_*), and as EX takes it
-	uexc_t                       n_uexc;
-	logic                        n_fin, n_wfin, n_dk, n_tk;
-	logic  [4:0]                 n_fl, n_fm;
 	logic                        sr_we, quiet, idle, dw_busy;
 	logic [15:8]                 sr, sr_d;
 	logic  [3:0]                 cp_ilen;
@@ -152,7 +148,7 @@ module ap68080_backend
 	logic [11:0]                 wb_ssw;
 	logic  [7:0]                 fp_slots;
 	logic  [1:0]                 fp_frame;
-	logic [31:0]                 ua, ub, u_res;
+	logic [31:0]                 ua, ub, u_res, n_res;
 	logic                        fp_jam, fp_slow, rej, rej_x, u_rej, u_rejd, again, ex_rejd, frej;
 	logic  [4:0]                 u_fl, u_fm;
 	always_ff @(posedge clk) rst_ack <= flushed && rst_req && !dw_busy;
@@ -193,7 +189,7 @@ module ap68080_backend
 		.push(we_push), .fa(we_fa), .data(we_data), .ssw(we_ssw));
 	ap68080_exec #(.PIPES(PIPES)) exec (.clk, .rst, .kill, .ag_v, .ag_x, .d1, .ra(ra_ex), .rd(rd_ex),
 		.ld_q, .ld_ex, .ld_wb, .st_ex_slot(ex_slot), .st_wb_slot(wb_slot), .ex_ea,
-		.ex_w, .ex_first, .ux, .ua, .ub, .u_fin, .u_dk, .u_tk, .u_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .now, .wst_ra, .wst_rd, .cut, .commit(commit_f), .l_arch, .ex_taken, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ex_last,
+		.ex_w, .ex_first, .ux, .ua, .ub, .u_fin, .u_dk, .u_tk, .u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .now, .wst_ra, .wst_rd, .cut, .commit(commit_f), .l_arch, .ex_taken, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ex_last,
 		.ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt, .wb_res, .ccr, .ccr_load, .ccr_arch
 `ifndef SYNTHESIS
 		, .ccr_s0, .wl, .owe, .owe_s0, .owt
@@ -210,19 +206,9 @@ module ap68080_backend
 	// (always slot 0: their uops come alone)
 	generate if (1) begin : g_units
 		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON), .FINT_ON(FINT_ON), .PCR_M(PCR_M)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
-			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .we_v, .fin(n_fin), .fin_wait(n_wfin),
-			.u_res, .u_fl(n_fl), .u_fm(n_fm), .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .ix_v, .ix, .dk(n_dk), .tk(n_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_slow, .rej(u_rej), .rej_x, .rej_d(u_rejd), .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(n_uexc), .sr_we, .sr_d,
+			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .we_v, .fin(u_fin), .fin_wait(u_wfin),
+			.u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_slow, .rej(u_rej), .rej_x, .rej_d(u_rejd), .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .cm_addr, .dc_do, .dc_op, .dc_rdy, .tt);
-	end endgenerate
-	// two slots: the result goes through EX's operand register, so the uop ends a clock later
-	generate if (PIPES == 1) begin : g_fin
-		assign {u_fin, u_wfin, u_dk, u_tk, u_fl, u_fm, uexc} = {n_fin, n_wfin, n_dk, n_tk, n_fl, n_fm, n_uexc};
-	end
-	else begin : g_fin
-		always_ff @(posedge clk) begin
-			{u_fin, u_wfin, u_dk, u_tk, u_fl, u_fm, uexc} <= {n_fin, n_wfin, n_dk, n_tk, n_fl, n_fm, n_uexc};
-			if (rst) {u_fin, u_wfin} <= 2'd0;
-		end
 	end endgenerate
 	ap68080_biu biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_pend, .dw_v(dw_go), .dw, .dw_data, .w_end, .w_bad, .w_addr, .w_data, .dw_rdy(dw_free), .dw_busy, .dr_v, .dr_fill, .dr,
 		.if_v(fill_req && if_ok), .if_addr(fill_addr), .if_cach(fill_cach), .dr_beat, .if_beat(fill_v), .if_last(fill_last), .if_keep(fill_keep), .rd_word, .rd_be,

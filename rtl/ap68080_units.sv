@@ -35,6 +35,7 @@ module ap68080_units
 	input  wire logic        we_v,                  // ... one had a bus error: a STOP does nothing yet, it comes again
 	output logic             fin, fin_wait,
 	output logic [31:0]      u_res,
+	output logic [31:0]      n_res,                 // ... a clock before, for two slots
 	output logic [4:0]       u_fl, u_fm,            // flags, and which of them do not come from the ALU's MOVE
 	output late_t            lw,                    // a late result, in u_res
 	output logic             ln_v,                  // ... in the next clock, for register ln_d
@@ -474,6 +475,19 @@ module ap68080_units
 	assign fin_wait = fin && w;
 	assign dk       = fp_fin ? fp_dk : md_r ? md_ovf : u.un == U_CM ? cm_dk : (div && (ovf || div0)) || pcr_no;
 	assign tk       = fp_fin && fp_tk;
+	always_comb begin
+		case (us)
+			S_BCD:   n_res = bcd_res;
+			S_DIV:   n_res = md_res;
+			S_MUL:   n_res = mu_res;
+			S_FP:    n_res = fp_res;
+			S_AM:    n_res = am_res;
+			S_BF:    n_res = bf_res;
+			S_CM:    n_res = cm_res;
+			default: n_res = spr;
+		endcase
+		if (us_sh) n_res = sh_res;                  // the last multiplexer: a shift is the longest way here
+	end
 	always_ff @(posedge clk) begin
 		ux <= '{v: 1'b1, k: X_EXC, vec: 8'd5, fv: 1'b0, fmt: 4'd0, next: 1'b1, keep: 1'b1, addr: fp_x.addr, nost: 1'b0};
 		if (fp_fin) ux <= fp_x;
@@ -487,17 +501,17 @@ module ap68080_units
 		else if (u.un == U_CM)                    begin ux.v <= cm_trap; ux.vec <= 8'd6; end
 		else if (!div0)                           ux.v <= 1'b0;
 		if (rst || !fin) ux.v <= 1'b0;
+		u_res <= n_res;
 		case (us)
-			S_BCD:   begin u_res <= bcd_res; u_fl <= sl_fl; u_fm <= shift ? 5'b10011 : 5'b11111; end
-			S_DIV:   begin u_res <= md_res; u_fl <= md_fl; u_fm <= md_fm; end
-			S_MUL:   begin u_res <= mu_res; u_fl <= mu_fl; u_fm <= mu_fm; end
-			S_FP:    begin u_res <= fp_res; u_fl <= '0;    u_fm <= '0; end
-			S_AM:    begin u_res <= am_res; u_fl <= '0;    u_fm <= '0; end
-			S_BF:    begin u_res <= bf_res; u_fl <= {1'b0, bf_fl}; u_fm <= 5'b01111; end
-			S_CM:    begin u_res <= cm_res; u_fl <= cm_fl; u_fm <= 5'b01111; end
-			default: begin u_res <= spr;    u_fl <= sr_n[4:0]; u_fm <= {5{srs || u.op == OP_MISC}}; end
+			S_BCD:   begin u_fl <= sl_fl; u_fm <= shift ? 5'b10011 : 5'b11111; end
+			S_DIV:   begin u_fl <= md_fl; u_fm <= md_fm; end
+			S_MUL:   begin u_fl <= mu_fl; u_fm <= mu_fm; end
+			S_FP:    begin u_fl <= '0;    u_fm <= '0; end
+			S_AM:    begin u_fl <= '0;    u_fm <= '0; end
+			S_BF:    begin u_fl <= {1'b0, bf_fl}; u_fm <= 5'b01111; end
+			S_CM:    begin u_fl <= cm_fl; u_fm <= 5'b01111; end
+			default: begin u_fl <= sr_n[4:0]; u_fm <= {5{srs || u.op == OP_MISC}}; end
 		endcase
-		if (us_sh) u_res <= sh_res;                 // the last multiplexer: a shift is the longest way here
 	end
 `ifndef SYNTHESIS
 	always_ff @(posedge clk) if (!rst) begin
