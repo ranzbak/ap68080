@@ -505,8 +505,9 @@ always_ff @(posedge clk) begin                    // invalidation
 end
 
 // predecode: long words move through s[0], s[1], s[2] and into the row buffer; a word sees the three behind it
-typedef struct packed { logic v, k; logic [3:0] ix; logic [31:0] d; } fl_t;     // k: the words in front may look at it
+typedef struct packed { logic v; logic [3:0] ix; logic [31:0] d; } fl_t;
 fl_t         s [3];
+logic        k0, k1;                              // the words in front may look at s[0], s[1]
 logic        sh;
 logic [3:0]  fl_ix;
 logic [31:0] sl_op;                               // the long instruction's operation word, for the predecoder
@@ -518,9 +519,14 @@ always_ff @(posedge clk) begin
 	if (fl_inv) fl_ix <= {fl_a[5:4], 2'b00};
 	else if (fill_v) fl_ix <= fl_ix + 1'b1;
 	if (fill_v && fill_last) fl_drain <= 1'b1;
-	if (sl_go) s[0] <= '{v: 1'b0, k: 1'b0, ix: '0, d: sl_op};
-	else if (sh) s[0] <= '{v: fill_v, k: fill_v && !fill_bad && fl_ix != 4'd0, ix: fl_ix, d: fill_data};
-	if (sh) begin s[1] <= s[0]; s[2] <= s[1]; end
+	if (sl_go) s[0] <= '{v: 1'b0, ix: '0, d: sl_op};
+	else if (sh) s[0] <= '{v: fill_v, ix: fl_ix, d: fill_data};
+	if (sh) begin
+		s[1] <= s[0]; s[2] <= s[1];
+		// known unless it lies in another line, has not come, or came with a bus error (the words in front may be used all the same, and
+		// it may be good when it is read again)
+		k0 <= fill_v && !fill_bad && fl_ix != 4'd0; k1 <= k0;
+	end
 	ic_we <= 1'b0;
 	if (sh && s[2].v) begin
 		{ic_w[{s[2].ix[1:0], 1'b0}], ic_w[{s[2].ix[1:0], 1'b1}]}   <= s[2].d;
@@ -534,13 +540,8 @@ end
 always_comb for (int i = 0; i < 4; i++) ic_ww[i] = ic_we && fl_way == 2'(i);
 ap68080_predec u_pd0 (.clk, .en(sh), .iw(s[0].d[31:16]), .q(s_pd[0]));
 ap68080_predec u_pd1 (.clk, .en(sh), .iw(s[0].d[15:0]),  .q(s_pd[1]));
-// the words behind s[2]: known unless they lie in another line, have not come, or came with a bus error (this block may be used all the
-// same, and they may be good when they are read again)
-logic k1, k0;
-assign k1 = s[1].k;
-assign k0 = k1 && s[0].k;
 ap68080_pdlen u_len0 (.d(s_pd[0]), .w({s[1].d[15:0], s[1].d[31:16], s[2].d[15:0]}),  .wv({k1, k1, 1'b1}), .pd(s_len[0]));
-ap68080_pdlen u_len1 (.d(s_pd[1]), .w({s[0].d[31:16], s[1].d[15:0], s[1].d[31:16]}), .wv({k0, k1, k1}),   .pd(s_len[1]));
+ap68080_pdlen u_len1 (.d(s_pd[1]), .w({s[0].d[31:16], s[1].d[15:0], s[1].d[31:16]}), .wv({k1 && k0, k1, k1}),   .pd(s_len[1]));
 
 // ---------------------------------------------------------------- redirects that come through a register
 always_ff @(posedge clk) begin

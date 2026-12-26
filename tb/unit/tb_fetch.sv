@@ -15,7 +15,8 @@
 // (For an instruction whose length the predecoder did not find D1 wants the block behind it too: that one may be read.)
 module tb_fetch import ap68080_pkg::*; #(
 	parameter int PIPES = 1, parameter int IC_KB = 32, parameter int BTC_N = 1024,
-	parameter int RETMIS = 6                          // returns mispredicted, percent, at most
+	parameter int RETMIS = 6,                         // returns mispredicted, percent, at most
+	parameter int ENTBAD = 1                          // branches whose entry in the branch cache is not what D1 says, percent, at most
 );
 logic clk = 0;
 always #5 clk = ~clk;
@@ -84,6 +85,28 @@ ex_t q [$], cur; logic part;                       // instructions on their way 
 typedef enum { M_IDLE, M_WAIT, M_SEND } m_t; m_t ms; int mt, mn; logic [31:0] line [16]; logic [31:0] ma;
 int smc_n; logic [31:0] smc_a; logic [31:0] smc_next; logic smc, smc_all, smc_sent, inv_busy; int smc_wait;
 
+// what D1 says about a branch's entry in the branch cache against the entries themselves: they change on the way now and then, so this is a rate
+localparam int WAYS = ap68080_pkg::BTC_WAYS, BW = $clog2(BTC_N / WAYS);
+int n_ent = 0, n_entbad = 0;
+logic [PIPES-1:0] e_there, e_ok;                   // an entry for the instruction's last word; it is what D1 says
+for (genvar i = 0; i < PIPES; i++) begin : g_e
+	logic [31:1] last; logic [WAYS-1:0] h, k;
+	assign last = d1[i].pc + 31'(d1[i].len) - 31'd1;
+	for (genvar g = 0; g < WAYS; g++) begin
+		logic v; logic [13:0] tag; logic [2:0] pos; brk_t kind; logic [31:1] tgt;
+		always_comb {v, tag, kind, pos, tgt} = dut.g_btc[g].u_btc.mem[last[4 +: BW]];
+		assign h[g] = v && tag == last[4+BW +: 14] && pos == last[3:1];
+		assign k[g] = h[g] && (!d1[i].pred.taken || (int'(d1[i].pred.way) == g && (kind == BR_RET || tgt == d1[i].pred.target)));   // (way: of the one taken)
+	end
+	assign e_there[i] = |h; assign e_ok[i] = |k;
+end
+task automatic entry(input int i);
+	if (d1[i].more || d1[i].cont) return;
+	if (d1[i].pred.taken && !d1[i].pred.known) fail("taken, but not known");
+	n_ent += int'(e_there[i] || d1[i].pred.known);
+	n_entbad += int'(d1[i].pred.known ? !e_ok[i] : e_there[i]);
+endtask
+
 task automatic d2(input dslot_t s, output logic redirected);
 	st_t st;
 	redirected = 0;
@@ -103,7 +126,7 @@ task automatic d2(input dslot_t s, output logic redirected);
 	if (st.v && cur.len != int'(st.len)) begin fail($sformatf("pc %h (%h): %0d words, should be %0d", cur.pc, mem[ix(cur.pc)], cur.len, st.len)); return; end
 	if (st.v && st.kind == 3'd7 && s.pred.taken) begin fail($sformatf("pc %h: taken, but no branch", cur.pc)); return; end
 	cur.nxt = s.pred.taken ? {s.pred.target, 1'b0} : cur.pc + 32'(2 * cur.len);
-	cur.pred = s.pred; cur.t = now + lat_ex; cur.dec = 0;
+	cur.pred = s.pred; cur.t = now + lat_ex + ($urandom_range(p_err != 0 ? 4 : 39) == 0 ? $urandom_range(90) : 0); cur.dec = 0;      // (some take long, as a division does)
 	if (st.v && st.kind inside {3'd1, 3'd2, 3'd3} && !s.pred.taken) begin       // D2 knows better
 		dec_v <= 1; dec_last <= 31'((cur.pc >> 1) + 32'(cur.len) - 1); dec_target <= st.tgt[31:1]; n_dec++;
 		dec_kind <= st.kind == 1 ? BR_JUMP : st.kind == 2 ? BR_CALL : BR_RET;
@@ -171,7 +194,7 @@ always @(posedge clk) if (rst_n) begin : main
 			fe_w = $urandom_range(6); fe_p = fe_pc; fe_a = fe_fa; t_fe++;
 			if (op != 4 || q.size() != 0 || d1_v != 0 || {fe_pc, 1'b0} != ra) fail($sformatf("bus error for %h, the next instruction is %h, %0d wait in front", {fe_pc, 1'b0}, ra, q.size()));
 			if (fe_fa[31:6] != ma[31:6] || !lbad[fe_fa[5:2]]) fail($sformatf("bus error at %h, which is good", {fe_fa, 1'b0}));
-			if (fe_fa[31:4] < ra[31:4] || (fe_fa[31:4] > 28'((ra + 2 * rb - 2) >> 4) && !(dut.a_v && dut.a.pd[dut.rp].len == 0 && fe_fa[31:4] == ra[31:4] + 1)))
+			if (fe_fa[31:2] < ra[31:2] || (fe_fa[31:4] > 28'((ra + 2 * rb - 2) >> 4) && !(dut.a_v && dut.a.pd[dut.rp].len == 0 && fe_fa[31:4] == ra[31:4] + 1)))
 				fail($sformatf("bus error at %h, the instruction at %h has %0d words", {fe_fa, 1'b0}, ra, rb));
 			if (alone == ra) begin n2[C_FE]++; n2[C_FE_CROSS] += int'(fe_pc[31:4] != fe_fa[31:4]); end
 		end
@@ -216,7 +239,7 @@ always @(posedge clk) if (rst_n) begin : main
 	if (mis || smc) ;
 	else if (!stall && !ex_v && !dec_v) begin
 		for (int s = 0; s < PIPES; s++) if (d1_v[s] && !red) begin
-			d2(d1[s], red);
+			entry(s); d2(d1[s], red);
 			if (red && s == 0 && was_bad) n2[C_BAD_DEC]++;
 			if (red && s == 1) begin n2[C_DEC]++; if (cur.nxt == 32'hffffffff) n2[C_RET]++; end
 		end
@@ -315,7 +338,8 @@ initial begin
 		$display("%0d %s", n2[i], n2s[i]);
 		if (seeds >= 25 && n2[i] == 0 && !$test$plusargs("noerr")) fail({"never happened: ", n2s[i]});
 	end
-	$display("%0d bus errors", t_fe);
+	$display("%0d bus errors; %0d of %0d branches with another entry than D1 said", t_fe, n_entbad, n_ent);
+	if (n_ent >= 1000 && n_entbad * 100 > n_ent * ENTBAD) fail("too many branches with another entry in the branch cache than D1 said");
 	$display("%0d instructions, %0d clocks, %0d of %0d branches mispredicted, %0d of %0d returns, %0d predictions refused in D1",
 		t_i, t_clk, t_mis, t_br, t_retmis, t_ret, t_bad);
 	if (t_ret >= 500 && t_retmis * 100 > t_ret * RETMIS) fail("too many returns mispredicted");
