@@ -26,6 +26,7 @@
 		{ "name": "decoder attribute ROM",          "inst": "decode",                                                 "count": 1, "ramb36": 7, "ramb18": 1 },
 		{ "name": "microcode ROM",                  "inst": "issue",                                                  "count": 1, "ramb36": 4, "ramb18": 0 },
 		{ "name": "sine: programs and tables",      "inst": "backend/g_units.units/g_fpu.fpif/fpu/g_ftrans\\.ftrans",  "count": 1, "ramb36": 3, "ramb18": 0 },
+		{ "name": "divide and root: 1 / a, 1 / (2 sqrt x)", "inst": "backend/g_units.units/g_fpu.fpif/fpu/fdiv", "count": 1, "ramb36": 1, "ramb18": 0 },
 		{ "name": "divide: reciprocals",            "inst": "backend/g_units.units/md",                               "count": 1, "ramb36": 0, "ramb18": 1 }
 	]
 }

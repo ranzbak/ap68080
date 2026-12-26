@@ -56,7 +56,7 @@ module ap68080_units
 	// FPU operations that do not wait in EX: jam, slow as in ap68040_fpif.sv; rej: the one in EX has to be issued again,
 	// rej_x: ... and must wait then, for its operands may trap; rej_d: the same for an operand that comes with the uop, known late
 	// in the clock (all only with a uop in EX; rej_d without rej, which wins)
-	output logic             fp_jam, fp_slow, rej, rej_x, rej_d,
+	output logic             fp_jam, fp_piped, fp_slow, rej, rej_x, rej_d,
 	// control registers
 	output logic             smode, master, sfc2, dfc2,   // the last two: FC2 of MOVES
 	output logic [31:0]      cacr, vbr,
@@ -315,10 +315,11 @@ module ap68080_units
 		logic  [7:0] xvec;
 		logic  [3:0] xfmt;
 		logic        n0;                            // the uop has left EX: no fin
+		logic        jam;                           // as fp_jam, for EX
 		logic  [7:0] ns;
 		ap68040_fpif #(.FINT_HW(FINT_ON), .FTRANS_HW(FTRANS_ON), .X080(X080_ON)) fpif (.clk, .nreset(!rst), .ex_v(fp_v), .sub(u.cond), .fuse(u.sz == SZ_W), .ea_we(u.ea_we), .lcnt(u.sz == SZ_L), .eal(u.sz == SZ_B),
 			.imm(u.imm), .immb(u.imm_b), .av(ua), .bv(ub), .aw(u.w[31:16]), .bw(u.w[15:0]),
-			.dw_a(x.alt[31:16]), .dw_b(x.alt[15:0]), .dw_ld(go), .left(n0), .jam(fp_jam), .slow(fp_slow), .ns, .latch(u_rd ? uld : latch), .ea(uea), .pc,
+			.dw_a(x.alt[31:16]), .dw_b(x.alt[15:0]), .dw_ld(go), .left(n0), .jam, .jam_rr(fp_jam), .piped(fp_piped), .slow(fp_slow), .ns, .latch(u_rd ? uld : latch), .ea(uea), .pc,
 			.safe(1'b1), .adv(!hold), .kill(1'b0), .hold, .res, .dkill, .taken, .xvec, .xfmt, .xnext, .xaddr, .xcommit, .st_kill,
 			.mv_slots(fp_slots), .cr_slots(), .sv_words(), .rs_words(), .fr_kind(fp_frame));
 		always_ff @(posedge clk) begin
@@ -345,7 +346,7 @@ module ap68080_units
 			l     = x.un == U_FP && x.cond == FC_CHK && x.sz == SZ_W && x.n == 3'd0;
 			rej_x = l && ((x.alt[31:29] == 3'b000 && ns[f]) || (x.alt[21] && ns[x.alt[25:23]]));       // (opmode bit 5: two operands)
 			rej_d = l && x.alt[31:29] != 3'b000 && den;
-			rej   = rej_x || (l && fp_jam);
+			rej   = rej_x || (l && jam);
 		end
 `ifndef SYNTHESIS
 		logic [2:0] sn, st;                         // the uop's n; clocks since T+1
@@ -358,7 +359,7 @@ module ap68080_units
 `endif
 	end
 	else begin : g_nofpu
-		assign {fp_v, fp_dk, fp_tk, fp_x, fp_res, fp_slots, fp_frame, fp_jam, fp_slow, rej, rej_x, rej_d} = '0;
+		assign {fp_v, fp_dk, fp_tk, fp_x, fp_res, fp_slots, fp_frame, fp_jam, fp_piped, fp_slow, rej, rej_x, rej_d} = '0;
 		always_ff @(posedge clk) fp_fin <= u1 && u.un == U_FP;
 	end endgenerate
 

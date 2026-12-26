@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""check_util.py must pass T060's report (util_good.rpt, two pipes), alone and as a part of an image, and fail on each fault below."""
+"""check_util.py must pass T067's report (util_good.rpt, two pipes), alone and as a part of an image, and fail on each fault below."""
 import os, re, subprocess, sys, tempfile
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -43,7 +43,7 @@ def image(luts, ramb36=79, ramb18=48):          # the core three levels down in 
 
 
 GONE = lambda l: None
-passes = {"T060 alone": good, "in an image": image(45000)}
+passes = {"T067 alone": good, "in an image": image(45000)}
 fails = {
     # traps V2, V4: Vivado merged two ways' RAMs into one, or dropped one
     "merged cache way: no row": edit(r"g_way\[2\]\.g_bank\[1\]\.data", GONE),
@@ -51,6 +51,7 @@ fails = {
     "one way's I-cache RAM gone": edit(r"g_ic\[3\]\.u_ic", GONE),
     "tag RAM gone": edit(r"g_way\[1\]\.tag", GONE),
     "BTC way halved": edit(r"g_btc\[0\]\.u_btc", lambda l: setcol(setcol(l, 8, 0), 9, 1)),
+    "divide's table in LUTs": edit(r"fdiv", lambda l: setcol(l, 8, 0)),
     "decoder ROM in LUTs": edit(r"decode", lambda l: setcol(setcol(l, 8, 0), 9, 0)),
     "core over its LUTs": edit(r"ap68080", lambda l: setcol(l, 3, 37001)),
     "core over its block RAM": edit(r"ap68080", lambda l: setcol(l, 8, 63)),

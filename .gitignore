@@ -9,3 +9,4 @@ obj/
 *.bin
 *.vvp
 sw/fixfpsp/FixFPSP
+tb/unit/fpu53_sh_old.sv
