@@ -98,7 +98,7 @@ function automatic logic [NENT-1:0] dec_sel(input logic [15:0] op);
 	m[69] = ((op & 16'hffc0) == 16'h44c0);  // MV2SR MOVE_TO_CCR
 	m[70] = ((op & 16'hffc0) == 16'h46c0);  // MV2SR MOVE_TO_SR
 	m[71] = ((op & 16'hfff8) == 16'h4808);  // LINK LINK
-	m[72] = ((op & 16'hffc0) == 16'h4800);  // NBCD UNARY
+	m[72] = ((op & 16'hffc0) == 16'h4800);  // NBCD NBCD
 	m[73] = ((op & 16'hfff8) == 16'h4840);  // SWAP SWAP
 	m[74] = ((op & 16'hffc0) == 16'h4840);  // PEA PEA
 	m[75] = ((op & 16'hfff8) == 16'h4880);  // EXT EXT
@@ -743,7 +743,7 @@ function automatic pla_t ent_attr(input logic [8:0] ent, input logic hit);
 		9'd69: ent_attr = '{1'b1, 9'd69, 10'd111, 7'd0, 4'd0, 1'b0, 5'h0, 2'd1, 12'hffd, 12'h000, 2'd0, 3'd0, 1'b0, 6'd0, 10'd0, 1'b1, 1'b0, 2'd0, 1'b0};  // MV2SR MOVE_TO_CCR
 		9'd70: ent_attr = '{1'b1, 9'd70, 10'd112, 7'd0, 4'd0, 1'b0, 5'h0, 2'd1, 12'hffd, 12'h000, 2'd0, 3'd0, 1'b1, 6'd0, 10'd0, 1'b1, 1'b0, 2'd0, 1'b1};  // MV2SR MOVE_TO_SR
 		9'd71: ent_attr = '{1'b1, 9'd71, 10'd102, 7'd0, 4'd0, 1'b0, 5'h0, 2'd2, 12'h000, 12'h000, 2'd0, 3'd4, 1'b0, 6'd11, 10'd106, 1'b0, 1'b0, 2'd0, 1'b0};  // LINK LINK
-		9'd72: ent_attr = '{1'b1, 9'd72, 10'd10, 7'd19, 4'd0, 1'b0, 5'h1f, 2'd0, 12'h1fd, 12'h000, 2'd0, 3'd0, 1'b0, 6'd0, 10'd0, 1'b1, 1'b0, 2'd0, 1'b0};  // NBCD UNARY
+		9'd72: ent_attr = '{1'b1, 9'd72, 10'd922, 7'd19, 4'd0, 1'b0, 5'h1f, 2'd0, 12'h1fd, 12'h000, 2'd0, 3'd0, 1'b0, 6'd0, 10'd0, 1'b1, 1'b0, 2'd0, 1'b0};  // NBCD NBCD
 		9'd73: ent_attr = '{1'b1, 9'd73, 10'd14, 7'd0, 4'd0, 1'b0, 5'h0, 2'd1, 12'h000, 12'h000, 2'd0, 3'd0, 1'b0, 6'd0, 10'd0, 1'b0, 1'b0, 2'd0, 1'b0};  // SWAP SWAP
 		9'd74: ent_attr = '{1'b1, 9'd74, 10'd30, 7'd0, 4'd0, 1'b0, 5'h0, 2'd2, 12'h7e4, 12'h000, 2'd0, 3'd0, 1'b0, 6'd0, 10'd0, 1'b1, 1'b0, 2'd0, 1'b0};  // PEA PEA
 		9'd75: ent_attr = '{1'b1, 9'd75, 10'd15, 7'd0, 4'd0, 1'b0, 5'h0, 2'd1, 12'h000, 12'h000, 2'd0, 3'd0, 1'b0, 6'd0, 10'd0, 1'b0, 1'b0, 2'd0, 1'b0};  // EXT EXT
@@ -1054,7 +1054,7 @@ function automatic pla_t ent_attr_oh(input logic [NENT-1:0] s);
 	if (s[69]) a = a | {1'b1, 9'd69, 10'd111, 7'd0, 4'd0, 1'b0, 5'h0, 2'd1, 12'hffd, 12'h000, 2'd0, 3'd0, 1'b0, 6'd0, 10'd0, 1'b1, 1'b0, 2'd0, 1'b0};  // MV2SR MOVE_TO_CCR
 	if (s[70]) a = a | {1'b1, 9'd70, 10'd112, 7'd0, 4'd0, 1'b0, 5'h0, 2'd1, 12'hffd, 12'h000, 2'd0, 3'd0, 1'b1, 6'd0, 10'd0, 1'b1, 1'b0, 2'd0, 1'b1};  // MV2SR MOVE_TO_SR
 	if (s[71]) a = a | {1'b1, 9'd71, 10'd102, 7'd0, 4'd0, 1'b0, 5'h0, 2'd2, 12'h000, 12'h000, 2'd0, 3'd4, 1'b0, 6'd11, 10'd106, 1'b0, 1'b0, 2'd0, 1'b0};  // LINK LINK
-	if (s[72]) a = a | {1'b1, 9'd72, 10'd10, 7'd19, 4'd0, 1'b0, 5'h1f, 2'd0, 12'h1fd, 12'h000, 2'd0, 3'd0, 1'b0, 6'd0, 10'd0, 1'b1, 1'b0, 2'd0, 1'b0};  // NBCD UNARY
+	if (s[72]) a = a | {1'b1, 9'd72, 10'd922, 7'd19, 4'd0, 1'b0, 5'h1f, 2'd0, 12'h1fd, 12'h000, 2'd0, 3'd0, 1'b0, 6'd0, 10'd0, 1'b1, 1'b0, 2'd0, 1'b0};  // NBCD NBCD
 	if (s[73]) a = a | {1'b1, 9'd73, 10'd14, 7'd0, 4'd0, 1'b0, 5'h0, 2'd1, 12'h000, 12'h000, 2'd0, 3'd0, 1'b0, 6'd0, 10'd0, 1'b0, 1'b0, 2'd0, 1'b0};  // SWAP SWAP
 	if (s[74]) a = a | {1'b1, 9'd74, 10'd30, 7'd0, 4'd0, 1'b0, 5'h0, 2'd2, 12'h7e4, 12'h000, 2'd0, 3'd0, 1'b0, 6'd0, 10'd0, 1'b1, 1'b0, 2'd0, 1'b0};  // PEA PEA
 	if (s[75]) a = a | {1'b1, 9'd75, 10'd15, 7'd0, 4'd0, 1'b0, 5'h0, 2'd1, 12'h000, 12'h000, 2'd0, 3'd0, 1'b0, 6'd0, 10'd0, 1'b0, 1'b0, 2'd0, 1'b0};  // EXT EXT

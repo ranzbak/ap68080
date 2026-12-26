@@ -53,6 +53,18 @@ localparam logic [31:0] F_CHECK_FPIAR = 32'h0000_0020;
 `ifndef FUSE
 `define FUSE 1
 `endif
+`ifndef PAIR_ST
+`define PAIR_ST 1
+`endif
+`ifndef PAIR_MA
+`define PAIR_MA 1
+`endif
+`ifndef PAIR_LU
+`define PAIR_LU 1
+`endif
+`ifndef PAIR_UN
+`define PAIR_UN 1
+`endif
 `ifndef X080
 `define X080 1
 `endif
@@ -80,7 +92,7 @@ logic        snoop_stb;
 logic [31:0] snoop_addr;
 
 // (the monitor at $42110000 lies in the fast RAM block $4xxxxxxx)
-ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_DIV(`FPU_DIV)) dut (
+ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_DIV(`FPU_DIV)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(1'b0), .rst_ack(),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),

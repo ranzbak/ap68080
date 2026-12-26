@@ -32,11 +32,59 @@ Keep the rules that fit the clock; T070 reports the rest.
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+First part (branch `t069`): the rules that change neither the number of addresses per clock nor what slot 1 may read. "Main's" numbers are those of T062's end (165d7b3).
+
+**1. Measure.** `+pairlog` (simulation only) prints every record that leaves the queue and what RR does in every clock; `tb/tools/pairs.py` sorts by rule and by form, and pairs the same
+stream again without a rule: the most that rule can bring. `+pairs` counts from reset on, so T062's table of xSysInfo was mostly its start; the numbers here are of the measured passes only.
+xSysInfo's loop, 20 passes, 11,613 clocks: 70.8 % groups of one, 10.7 % of two, 8.5 % wait for a result as an address, 5.9 % nothing in the queue, 3.4 % wait for a late result.
+
+| Records of xSysInfo that left alone | |
+|---|---|
+| both need the address stage | 1,887: `MOVE.B (An)+,Dn`, `MOVE.B Dn,(An)+` 729; `MOVE.L An,An`, `MOVE.B (An)+,Dn` 482 |
+| a store in slot 0 | 1,396: `MOVE.B Dn,(An)+`, `Bcc` 713 |
+| a register slot 0 writes | 1,342 |
+| a branch predicted taken in slot 0 | 1,037: `Bcc`, `MOVE.B` 709 |
+| slot 0 goes alone | 1,030: MOVE from memory to memory 206, JSR, PEA, MOVEM |
+| the next one only goes in slot 0, or alone; not there; not in lane 1 | 202, 162; 131; 100 |
+
+A branch predicted **not** taken is no loss: it may be in slot 0 since T060. At most, in % of the clocks:
+
+| Without the rule | xSysInfo | dhry.c | AIBB Dhrystone | Sieve | Matrix | others |
+|---|---|---|---|---|---|---|
+| `st`: store in slot 0 | 6.6 | 0.8 | 1.5 | 2.4 | 1.0 | IMath 0.3, FMatrix 0.4 |
+| `ma`: MOVEA.L Rn,An beside an address | 4.5 | | 0.5 | | | |
+| `lu`: last uop of MOVE mem,mem and PEA in slot 0 | 0.9 | 5.0 | 9.3 | | | |
+| NEG, NOT, NEGX | | | | | | SPEED 5 |
+| branch predicted taken in slot 0 | 6.3, but 0.2 beside `st` and `ma` | 0.5 | 0.8 | 0.8 | | SPEED 1.4, Whetstone 0.5 |
+| MOVEQ's constant into slot 1 | 0.7 | | | | 1.0 | |
+| two addresses / a register of slot 0 (another machine) | | | | - / 11.0 | 6.7 / 7.8 | |
+
+**2. Why the rules exist**: `doc/ARCHITECTURE.md` section 4, "Why the rules are there".
+
+**3. Order**: `PAIR_ST`, `PAIR_MA`, `PAIR_LU`, `PAIR_UN`, each a parameter of the core that only `PIPES=2` looks at. Not: a taken branch in slot 0, MOVEQ, more than one address.
+
+**4. Tests**: `tb/asm/t_pairst.s` (new; what is in it: its header), two stores more as `t_fuse.s`'s flag setters, `tools/dualrand/gen.py`'s pair_op; planted faults for each.
 
 ## Progress
 
-(dated lines, only added to)
+- 2026-12-26: measured (Plan). Each rule alone and all of them, clocks per pass, `PIPES=2 FUSE=1`, no wait states (`+wait=0`):
+
+| | one pipe | rules off | ST | MA | LU | UN | all |
+|---|---|---|---|---|---|---|---|
+| xSysInfo | 616.3 | 580.6 | 565.4 (-2.6 %) | 560.6 (-3.4 %) | 575.6 (-0.9 %) | 580.6 | **540.4 (-6.9 %)** |
+| dhry.c (vbcc) | 944.5 | 785.6 | 779.6 (-0.8 %) | 785.6 | 749.6 (-4.6 %) | 785.6 | 743.6 (-5.4 %) |
+| SysInfo SPEED | 1,011.4 | 716.3 | 716.3 | 716.3 | 716.3 | 671.3 (-6.3 %) | 671.3 (-6.3 %) |
+| Whetstone | 522,166 | 518,745.5 | 0 | 0 | 515,049.5 (-0.7 %) | 0 | 515,049.5 (-0.7 %) |
+| AIBB Dhrystone | 611.4 | 536.4 | 529.4 (-1.3 %) | 535.4 (-0.2 %) | 495.4 (-7.6 %) | 536.4 | 487.4 (-9.1 %) |
+| AIBB Sieve | 378,134.5 | 337,475 | 329,284 (-2.4 %) | 0 | 0 | 0 | 329,284 (-2.4 %) |
+| AIBB Matrix | 294,971.5 | 255,415 | 253,015 (-0.9 %) | 0 | 0 | 0 | 253,015 (-0.9 %) |
+| AIBB CplxTest | 13,289.9 | 13,185.2 | 0 | 13,178 (-0.1 %) | 12,154.1 (-7.8 %) | 0 | 12,147.1 (-7.9 %) |
+| AIBB FMatrix | 531,230 | 500,473.5 | 498,846.5 (-0.3 %) | 0 | 0 | 0 | 498,846.5 (-0.3 %) |
+| AIBB IMath | 408 | 385 | 384 (-0.3 %) | 0 | 0 | 0 | 384 (-0.3 %) |
+| MFLOPS, Savage, FMath, TranTest | 402.4, 2,057.4, 1,314, 13,731 | 401.4, 2,048.4, 1,313, 13,645 | 0 | 0 | 0 | 0 | 0 |
+
+  Each brings 1 % somewhere, none makes a test slower. Not measured: AIBB Sort (11 million clocks a round), mpega and Ink (only traces of them exist).
+- 2026-12-26: MOVEA.L in slot 1 beside an address was in the first version: dhry.c 0.6 % slower (the group behind waits for the bank). Now only in slot 0, and xSysInfo gains more, too.
 
 ## Result
 

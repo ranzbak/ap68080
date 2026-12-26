@@ -170,6 +170,7 @@ localparam logic [9:0] UA_JSR = 10'd94;
 localparam logic [9:0] UA_JSR_K = 10'd96;
 localparam logic [9:0] UA_JMP = 10'd93;
 localparam logic [9:0] UA_RTS = 10'd97;
+localparam logic [9:0] UA_UNARY = 10'd10;
 localparam logic [9:0] UA_FPU_K_LD1 = 10'd328;
 localparam logic [9:0] UA_FPU_K_LD2 = 10'd327;
 localparam logic [9:0] UA_FPU_K_LD4 = 10'd326;
@@ -227,8 +228,8 @@ localparam logic [9:0] UA_M2L_DA = 10'd903;
 localparam logic [9:0] UA_M2L_AD = 10'd908;
 localparam logic [9:0] UA_M2L_AA = 10'd913;
 localparam logic [9:0] UA_M2S = 10'd918;
-localparam logic [9:0] UA_CLR8 = 10'd922;
-localparam logic [9:0] UA_CLR16 = 10'd926;
+localparam logic [9:0] UA_CLR8 = 10'd923;
+localparam logic [9:0] UA_CLR16 = 10'd927;
 // the predecoder table word (tools/ucode.py emit_pdrom)
 typedef struct packed {
 	logic [1:0] kind;

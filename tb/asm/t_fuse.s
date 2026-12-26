@@ -3,8 +3,8 @@
 ; predictions are wrong, and the instruction on the path that was wrong is in EX when that is known.  It must not leave anything behind: every
 ; place counts the times when it was on the right path, and that has to be the number of ones.
 ;
-; Every place has the flags set by CMP, TST, BTST, CMP from memory; the branch goes around the instruction, or to it; none or one more
-; instruction in front.  The number of a failure: 16 * place + those.  998: an unexpected exception
+; Every place has the flags set by CMP, TST, BTST, CMP from memory, MOVE to memory, MOVE from memory to memory; the branch goes around the instruction, or to it; none or one more
+; instruction in front.  The number of a failure: 32 * place + those.  998: an unexpected exception
 
 FAILREG	equ	$F100
 DONEREG	equ	$F102
@@ -31,7 +31,7 @@ start:	move.l	#$80008000,d0
 	lea	($20100).l,a3
 	move.l	#$12345678,d6
 
-flags	macro				; 0 to 3: Z if the bit, d0, is 0
+flags	macro				; 0 to 5: Z if the bit, d0, is 0
 	ifeq	\1
 	cmp.l	d5,d0				; (d5 = 0)
 	endc
@@ -44,10 +44,16 @@ flags	macro				; 0 to 3: Z if the bit, d0, is 0
 	ifeq	\1-3
 	cmp.l	(a3),d5				; the bit is there, too
 	endc
+	ifeq	\1-4
+	move.b	d0,(8,a2)
+	endc
+	ifeq	\1-5
+	move.l	(a3),(8,a2)
+	endc
 	endm
 
 one	macro				; number, flags, 1: the branch goes to it, 1: one more in front; the instruction
-	move.w	#16*\1+4*\3+8*\4+\2,d7
+	move.w	#32*\1+8*\3+16*\4+\2,d7
 	moveq	#0,d1				; the ones
 	moveq	#0,d2				; the instruction's count: a sum, or the shifts of a 1
 	moveq	#1,d3
@@ -95,7 +101,7 @@ one	macro				; number, flags, 1: the branch goes to it, 1: one more in front; th
 
 all	macro				; number, the instruction (it clears Z)
 f	set	0
-	rept	4
+	rept	6
 	one	\1,f,0,0,<\2>
 	one	\1,f,1,0,<\2>
 	one	\1,f,0,1,<\2>
@@ -132,7 +138,7 @@ fail:	move.w	d7,(FAILREG).l
 
 second:	all	8,<move.l d7,(a4)>			; write protected
 	; a pair behind the pair: both bits count
-	move.w	#144,d7
+	move.w	#320,d7
 	moveq	#0,d1
 	moveq	#0,d2
 	moveq	#0,d5

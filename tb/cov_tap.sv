@@ -206,6 +206,9 @@ module cov_tap;
 			`COV("pair order lane 0 first", `IS.em[1] && !`IS.h_lane)
 			`COV("pair order lane 1 first", `IS.em[1] && `IS.h_lane)
 			`COV("pair addq first", `IS.em[1] && `IS.h_aq)
+			`COV("pair movea first", `IS.em[1] && `IS.h_aq && `IS.uw.ag == ap68040_upkg::AGM_VAL0)
+			`COV("pair last uop first", `IS.em[1] && `IS.upc != `IS.h.rt)
+			`COV("pair neg first", `IS.em[1] && `IS.h.rt == ap68040_upkg::UA_UNARY)
 			`COV("pair addq second", `IS.em[1] && `IS.h2_aq)
 			if (`EX.v3[1] && !`EX.ex_w && !`BE.kill) begin                                       // DC3
 				`COV("pair fwd first a wb1", `EX.x3[0].a_src == 0 && `EX.sel[0][0] == 3)
@@ -235,6 +238,8 @@ module cov_tap;
 				`COV("pair return second", `EX.ex_x[1].br == ap68040_pkg::BR_A)
 				`COV("pair load first", `BE.ex_rd && !`WB.ex_slot)
 				`COV("pair load second", `BE.ex_rd && `WB.ex_slot)
+				`COV("pair store first", `BE.ex_st && !`WB.ex_slot)
+				`COV("pair cut code", `BE.ex_code && !`WB.ex_slot)
 				`COV("pair store second", `BE.ex_st && `WB.ex_slot)
 				`COV("pair flags of both", |`EX.ex_x[0].ccr_we && |`EX.ex_x[1].ccr_we)
 				`COV("pair flags x of the first", `EX.ex_x[0].ccr_we[4] && |`EX.ex_x[1].ccr_we && !`EX.ex_x[1].ccr_we[4])

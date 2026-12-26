@@ -185,7 +185,7 @@ class Row:
 ROWS = [Row(e) for e in isa.T]
 for r in ROWS: r.closer = [s for s in ROWS if s is not r and s.mask & r.mask == r.mask and s.val & r.mask == r.val]
 PLAIN = [r for r in ROWS if r.e.rt not in ELSEWHERE and r.e.name != 'MOVEX' and not (r.e.rt == 'SR_LOG')]
-SIMPLE = set('''OP_EA_DN CMP_EA_DN ADDA SUBA CMPA MOVE MOVEA MOVEQ OP_DN_EA IMM_OP IMM_CMP UNARY CLR_W TST QUICK QUICK_A QUICK_SA LEA PEA
+SIMPLE = set('''OP_EA_DN CMP_EA_DN ADDA SUBA CMPA MOVE MOVEA MOVEQ OP_DN_EA IMM_OP IMM_CMP UNARY NBCD CLR_W TST QUICK QUICK_A QUICK_SA LEA PEA
     SHIFT_R SCC EXT EXTB SWAP'''.split())
 COMMON = [r for r in PLAIN if r.e.rt in SIMPLE]
 LONG = [r for r in PLAIN if r.e.rt in 'MULW MULL DIVW DIVL BF_TST BF_EXT BF_MOD MOVEM_MR MOVEM_RM SHIFT_M ADDX_M ADDX_R MOVEP_MR MOVEP_RM TAS'.split()]

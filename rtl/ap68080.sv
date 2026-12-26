@@ -11,6 +11,10 @@ module ap68080
 #(
 	parameter int PIPES    = ap68080_pkg::PIPES,
 	parameter bit FUSE     = ap68080_pkg::FUSE,
+	parameter bit PAIR_ST  = ap68080_pkg::PAIR_ST,
+	parameter bit PAIR_MA  = ap68080_pkg::PAIR_MA,
+	parameter bit PAIR_LU  = ap68080_pkg::PAIR_LU,
+	parameter bit PAIR_UN  = ap68080_pkg::PAIR_UN,
 	parameter bit X080     = ap68080_pkg::X080,
 	parameter bit FINT_HW  = ap68080_pkg::FINT_HW,
 	parameter bit FTRANS_HW = ap68080_pkg::FTRANS_HW,
@@ -166,7 +170,7 @@ module ap68080
 		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit, .st_ln, .st_hit, .st_new, .tag_we, .tag_wv, .tag_ln, .fl_on, .fl_kill, .sn_ln, .sn_gone);
 	ap68080_decode #(.PIPES(PIPES), .X080(X080)) decode (.clk, .rst(rst_d), .flush(redir || hold), .d1_v, .d1, .stall, .d1_nop, .smode,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .r_v, .r, .ro, .tg);
-	ap68080_issue #(.PIPES(PIPES), .FUSE(FUSE), .X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW)) issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .ro, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .ix_v, .ix, .room(u_room), .empty(iss_empty), .u_v, .u);
+	ap68080_issue #(.PIPES(PIPES), .FUSE(FUSE), .PAIR_ST(PAIR_ST), .PAIR_MA(PAIR_MA), .PAIR_LU(PAIR_LU), .PAIR_UN(PAIR_UN), .X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW)) issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .ro, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .ix_v, .ix, .room(u_room), .empty(iss_empty), .u_v, .u);
 `ifndef SYNTHESIS
 	ap68080_pkg::commit_t [1:0] cmt;               // for the benches
 	logic trace;                                   // +cmt: every uop that commits

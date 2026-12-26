@@ -5,6 +5,10 @@
 module ap68080 #(
 	parameter int PIPES   = 1,
 	parameter bit FUSE    = 0,
+	parameter bit PAIR_ST = 0,
+	parameter bit PAIR_MA = 0,
+	parameter bit PAIR_LU = 0,
+	parameter bit PAIR_UN = 0,
 	parameter bit X080    = 1,
 	parameter bit FINT_HW = 0,
 	parameter bit FTRANS_HW = 0,

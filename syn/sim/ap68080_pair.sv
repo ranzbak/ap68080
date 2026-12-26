@@ -4,7 +4,7 @@
 // for this program, clock counts included.
 `default_nettype none
 module ap68080_pair #(
-	parameter int PIPES = 1, parameter bit FUSE = 1, X080 = 1, FINT_HW = 1, FTRANS_HW = 1, parameter int PCR_MODE = 1, FPU_DIV = 1
+	parameter int PIPES = 1, parameter bit FUSE = 1, PAIR_ST = 1, PAIR_MA = 1, PAIR_LU = 1, PAIR_UN = 1, X080 = 1, FINT_HW = 1, FTRANS_HW = 1, parameter int PCR_MODE = 1, FPU_DIV = 1
 )(
 	input  wire logic         clk, rst_n, rst_req,
 	output logic              rst_ack, mem_req, mem_write, mem_instr, mem_line, mem_cach,
@@ -33,7 +33,7 @@ module ap68080_pair #(
 		logic [31:0] mem_addr, mem_wdata, cacr_out, vbr_out, debug_pc;
 	} out_t;
 	out_t r, n;
-	ap68080 #(.PIPES(PIPES), .FUSE(FUSE), .X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .PCR_MODE(PCR_MODE), .FPU_DIV(FPU_DIV)) rtl (
+	ap68080 #(.PIPES(PIPES), .FUSE(FUSE), .PAIR_ST(PAIR_ST), .PAIR_MA(PAIR_MA), .PAIR_LU(PAIR_LU), .PAIR_UN(PAIR_UN), .X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .PCR_MODE(PCR_MODE), .FPU_DIV(FPU_DIV)) rtl (
 		.rst_ack(r.rst_ack), .mem_req(r.mem_req), .mem_write(r.mem_write), .mem_instr(r.mem_instr), .mem_line(r.mem_line), .mem_cach(r.mem_cach),
 		.nresetout(r.nresetout), .cache_maint(r.cache_maint), .debug_halted(r.debug_halted), .mem_size(r.mem_size), .mem_fc(r.mem_fc),
 		.mem_addr(r.mem_addr), .mem_wdata(r.mem_wdata), .cacr_out(r.cacr_out), .vbr_out(r.vbr_out), .debug_pc(r.debug_pc), .debug_fe(), .*);

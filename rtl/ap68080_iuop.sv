@@ -20,7 +20,7 @@ module ap68080_iuop
 )(
 	input  wire logic        clk, rst, flush,
 	input  wire logic        emit,                // h and uw give a uop in this clock
-	input  wire logic        aq,                  // ADDQ, SUBQ #,An as an ALU's operation (uop_t.aq)
+	input  wire logic        aq,                  // ADDQ, SUBQ #,An, and in slot 0 MOVEA.L Rn,An, as an ALU's operation (uop_t.aq)
 	input  wire drec_t       rec,
 	input  wire uword_t      word,
 	input  wire iseq_t       sq,                  // slot 0: what the sequencer says
@@ -259,11 +259,20 @@ module ap68080_iuop
 		mn.t0  = h.t0;
 		mn.aq  = aq;
 		if (aq) begin
-			mn.op = OP_ADD; mn.sz = SZ_L; mn.uw.ag = AGM_NONE;
-			mn.oa = '{v: 1'b1, src: OS_IMM, r: 5'd0, mem: 1'b0};
-			mn.ob = '{v: 1'b1, src: OS_REG, r: areg(h.opw[2:0], sp_reg), mem: 1'b0};
-			mn.od = mn.ob;
-			mn.sa = {{13{uw.dsel == DS_NQUICK}}, 4'd0} | {13'd0, uw.dsel == DS_NQUICK ? 4'd0 - {h.opw[11:9] == 3'd0, h.opw[11:9]} : {h.opw[11:9] == 3'd0, h.opw[11:9]}};
+			mn.sz = SZ_L; mn.uw.ag = AGM_NONE;
+			if (!S1 && uw.ag == AGM_VAL0) begin
+				mn.op = OP_MOV;
+				mn.oa = '{v: 1'b1, src: OS_REG, r: h.ea0.m == EM_AN ? areg(h.ea0.r, sp_reg) : {h.ren[0], 1'b0, h.ea0.r}, mem: 1'b0};
+				mn.od = '{v: 1'b1, src: OS_REG, r: areg(h.opw[11:9], sp_reg), mem: 1'b0};
+				mn.sa = 17'd0;
+			end
+			else begin
+				mn.op = OP_ADD;
+				mn.oa = '{v: 1'b1, src: OS_IMM, r: 5'd0, mem: 1'b0};
+				mn.ob = '{v: 1'b1, src: OS_REG, r: areg(h.opw[2:0], sp_reg), mem: 1'b0};
+				mn.od = mn.ob;
+				mn.sa = {{13{uw.dsel == DS_NQUICK}}, 4'd0} | {13'd0, uw.dsel == DS_NQUICK ? 4'd0 - {h.opw[11:9] == 3'd0, h.opw[11:9]} : {h.opw[11:9] == 3'd0, h.opw[11:9]}};
+			end
 		end
 `ifndef SYNTHESIS
 		mn.opc = h.opc;

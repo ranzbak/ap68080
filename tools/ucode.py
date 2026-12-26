@@ -959,6 +959,7 @@ for _n, _x, _y in (('DD', 0, 0), ('DA', 0, 1), ('AD', 1, 0), ('AA', 1, 1)):
       U(op='MOV', a='T0', d='X1R', ag='FUPD', **_MVA[_x], **({} if _x else dict(b='X1R'))),
       U(op='MOV', a='T1', d='X2R', last=1, **_MVA[_y], **({} if _y else dict(b='X2R'))))
 R('M2S', _fea, U(a='X1R', mem='ST', **_m2), U(a='X2R', mem='ST', dsel='SZB', ccr='NZVC', **_m2), U(ag='FUPD', last=1))
+R('NBCD',    U(op='EOP', b='EA0', d='EA0', ccr='CCR', last=1))       # (as UNARY, whose other operations are the ALU's: they may go in a pair)
 for _n in (8, 16):
     R('CLR%d' % _n, _fea, *[U(sz='L', msz='L', a='ZERO', mem='ST', const=_k, **_m2) for _k in range(0, _n, 4)],
       U(ag='FUPD', last=1))
@@ -1081,7 +1082,7 @@ def emit():
         for n in ['EXC_FMT0', 'EXC_FMT2', 'EXC_FMT7', 'EXC_RESET', 'EXC_IRQ', 'EXC_IRQM', 'EXC_RESUME', 'RTE', 'RTE7',
                   'DEC_EXC', 'BCC', 'BSR', 'DBCC', 'FBCC', 'FDBCC', 'FPU_GEN',
                   'TRAP', 'ILLEGAL', 'MOVEM_RM', 'MOVEM_MR',
-                  'MULL', 'MACL', 'CAS', 'M16U', 'M16S', 'M16L', 'M16UA', 'M16SA', 'M16LA', 'MOVEC_RD', 'MOVEC_WR', 'JSR', 'JSR_K', 'JMP', 'RTS',
+                  'MULL', 'MACL', 'CAS', 'M16U', 'M16S', 'M16L', 'M16UA', 'M16SA', 'M16LA', 'MOVEC_RD', 'MOVEC_WR', 'JSR', 'JSR_K', 'JMP', 'RTS', 'UNARY',
                   'FPU_K_LD1', 'FPU_K_LD2', 'FPU_K_LD4', 'FPU_K_LD8', 'FPU_K_LD12', 'FPU_K_LDQ', 'FPU_K_OUTQ',
                   'FPU_K_IMM8', 'FPU_K_IMM12', 'FPU_K_OUTD', 'FPU_K_OUT1', 'FPU_K_OUT2',
                   'FPU_K_OUT4', 'FPU_K_OUT8', 'FPU_K_OUT12', 'FPU_KMV',
@@ -1351,7 +1352,8 @@ def emit_pdrom80(ents, bits_match, word, pack25):
 # operation of theirs can do in the ALU's one clock, with the selectors that the second slot has (ap68080_iuop.sv, S1).
 PAIR_OPS = set('MOV ADD SUB CMP AND OR EOR NOT NEG NEGX CLR EXT EXTB SWAP BTST BCHG BCLR BSET SCC EA BCC DBCC ADDX SUBX'.split())
 PAIR_SEL = {None, 'EA0', 'EA0R', 'EA1', 'EA1R', 'DX', 'DY', 'AX', 'AY', 'IMM', 'QUICK', 'MOVEQ', 'NPC', 'LD', 'OPW', 'ZERO'}
-PAIR_F = ['ok', 's1', 'e0', 'y', 'ya', 'e1', 'x', 'xa', 'w0', 'wy', 'w1', 'wx', 'ag', 'sp', 'frd', 'cc', 'fwr', 'br', 'eop', 'v0', 'av']
+PAIR_LAST = {'MOVE.2', 'PEA.0'}      # two uops, whose second one may have the next instruction beside it (`lu`): the first one writes T0 and an address register at most
+PAIR_F = ['ok', 's1', 'e0', 'y', 'ya', 'e1', 'x', 'xa', 'w0', 'wy', 'w1', 'wx', 'ag', 'sp', 'frd', 'cc', 'fwr', 'br', 'eop', 'v0', 'av', 'lu']
 
 
 def emit_pair(ents):
@@ -1369,15 +1371,18 @@ def emit_pair(ents):
     for k in sorted(first):
         name, i, u = ROM[k]
         f = u.f
+        lu = '%s.%d' % (name, i) in PAIR_LAST
+        if lu:
+            f = ROM[k + 1][2].f
         ops = first[k] if f['op'] == 'EOP' else {f['op'] or 'MOV'}
         used = [f['a'], f['b'], f['d'], f['agb'], f['agw']]
-        if not (f['last'] and f['jc'] == 'NEVER' and ops <= PAIR_OPS and set(used[:3]) <= PAIR_SEL and set(used[3:]) <= {None, 'AX', 'AY'} and
+        if not (f['last'] and f['jc'] == 'NEVER' and ops <= PAIR_OPS and set(used[:3]) <= PAIR_SEL | ({'T0'} if lu else set()) and set(used[3:]) <= {None, 'AX', 'AY'} and
                 f['ag'] in (None, 'PUSH', 'POP', 'ADDV', 'ADDC', 'VAL0', 'LEA0') and f['cond'] in (None, 'CC') and f['br'] != 'B' and
-                not any(f[n] for n in ('mfc', 'lock', 'locke', 'wi', 'ser', 'noupd', 'upd2', 'loop', 'dyn', 'dynk', 'wide', 'const'))) or name in ('ILLEGAL', 'TRAP', 'AM_GEN'):
+                not any(f[n] for n in ('mfc', 'lock', 'locke', 'wi', 'ser', 'noupd', 'loop', 'dyn', 'dynk', 'wide', 'const')) and (lu or not f['upd2'])) or name in ('ILLEGAL', 'TRAP', 'AM_GEN'):
             continue
-        ea0 = 'EA0' in used or 'EA0R' in used or f['ag'] in ('ADDV', 'VAL0', 'LEA0') or f['dsel'] == 'NIMM'
-        s1 = not (ops & {'BTST', 'BCHG', 'BCLR', 'BSET', 'SCC'}) and f['dsel'] != 'NIMM' and f['sxw'] is None
-        r = dict(ok=1, s1=s1, e0=ea0, y='DY' in used or 'AY' in used, ya='AY' in used, e1='EA1' in used or 'EA1R' in used,
+        ea0 = 'EA0' in used or 'EA0R' in used or f['ag'] in ('ADDV', 'VAL0', 'LEA0') or f['dsel'] == 'NIMM' or (lu and name == 'MOVE')
+        s1 = not lu and not (ops & {'BTST', 'BCHG', 'BCLR', 'BSET', 'SCC'}) and f['dsel'] != 'NIMM' and f['sxw'] is None
+        r = dict(ok=not lu, lu=lu, s1=s1, e0=ea0, y='DY' in used or 'AY' in used, ya='AY' in used, e1='EA1' in used or 'EA1R' in used,
                  x='DX' in used or 'AX' in used, xa='AX' in used, w0=f['d'] == 'EA0', wy=f['d'] in ('DY', 'AY') or f['agw'] == 'AY',
                  w1=f['d'] == 'EA1', wx=f['d'] in ('DX', 'AX') or f['agw'] == 'AX', ag=f['ag'] is not None, sp=f['ag'] in ('PUSH', 'POP'),
                  frd=bool(ops & {'SCC', 'BCC', 'DBCC'}), cc=f['cond'] == 'CC' and f['br'] is not None, fwr=f['ccr'] is not None, br=f['br'] is not None, eop=f['op'] == 'EOP', v0=f['ag'] == 'VAL0', av=f['ag'] == 'ADDV')
@@ -1386,7 +1391,7 @@ def emit_pair(ents):
     with open(os.path.join(OUT, 'ap68080_pair.svh'), 'w') as f:
         f.write('// generated by tools/ucode.py - do not edit\n')
         f.write('// ok: one uop that may go in a group of two; s1: also in slot 1, whose ALU and I2 are smaller.  Its registers: of EA0 (e0), op[2:0] (y, ya: An), of EA1 (e1), op[11:9] (x, xa); w*: written.\n'
-                '// ag: uses the address stage besides operands; sp: of the stack.  frd, fwr: reads (cc: by its condition), writes flags; eop: so may its operation.  v0, av: MOVEA, ADDA of EA0\n')
+                '// ag: uses the address stage besides operands; sp: of the stack.  frd, fwr: reads (cc: by its condition), writes flags; eop: so may its operation.  v0, av: MOVEA, ADDA of EA0; lu: not ok, but its second and last uop may be in slot 0\n')
         f.write('typedef struct packed {\n\tlogic %s;\n} pairt_t;\n' % ', '.join(PAIR_F))
         f.write('function automatic pairt_t pair_tab(input logic [9:0] rt);\n\tcase (rt)\n')
         for k, (b, n) in rows.items():

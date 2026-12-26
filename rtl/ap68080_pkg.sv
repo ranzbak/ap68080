@@ -4,6 +4,10 @@
 package ap68080_pkg;
 	parameter int PIPES    = 1;      // issue slots per clock
 	parameter bit FUSE     = 1'b1;   // with two pipes: a compare and its branch in one group (doc/ARCHITECTURE.md section 5)
+	parameter bit PAIR_ST  = 1'b1;   // with two pipes (section 4): a store in slot 0 of a pair
+	parameter bit PAIR_MA  = 1'b1;   // ... MOVEA.L Rn,An in slot 0 beside an address
+	parameter bit PAIR_LU  = 1'b1;   // ... the last uop of a MOVE from memory to memory or a PEA in slot 0
+	parameter bit PAIR_UN  = 1'b1;   // ... NEG, NEGX, NOT
 	parameter bit X080     = 1'b1;   // 68080 instructions
 	parameter bit FINT_HW  = 1'b1;   // FINT and FINTRZ in hardware
 	parameter bit FTRANS_HW = 1'b1;  // FSIN, FCOS, FSINCOS, FTAN in the core (ap68080_ftrans.sv); 0: vector 11, as a 68040

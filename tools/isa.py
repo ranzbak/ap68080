@@ -142,7 +142,7 @@ add('0100 0010 11.. ....', 'MVSR2', 'MOVE_FROM_CCR', 'W', ea0=DALT)
 add('0100 0100 11.. ....', 'MV2SR', 'MOVE_TO_CCR', 'W', ea0=DATA)
 add('0100 0110 11.. ....', 'MV2SR', 'MOVE_TO_SR', 'W', ea0=DATA, priv=True)
 add('0100 1000 0000 1...', 'LINK', 'LINK', 'L', imm='L')
-add('0100 1000 00.. ....', 'NBCD', 'UNARY', 'B', ea0=DALT)
+add('0100 1000 00.. ....', 'NBCD', 'NBCD', 'B', ea0=DALT)
 # BKPT ($4848) has no row: this core's port has no acknowledge cycle, and its result, vector 4, is what a word without a row gives
 add('0100 1000 0100 0...', 'SWAP', 'SWAP', 'W')
 add('0100 1000 01.. ....', 'PEA',  'PEA',  'L', ea0=CTL)

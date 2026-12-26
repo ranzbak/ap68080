@@ -141,7 +141,7 @@ module ap68080_agen
 		           late: in_uop[0].late, res: in_uop[0].late && (iu[0].d_v || iu[0].ccr_we != 5'd0), wst: in_uop[0].wst,
 		           frd: in_uop[0].frd, wa: in_uop[0].wa, wb: in_uop[0].wb, wd: in_uop[0].wd,
 		           fpu: in_uop[0].un == U_FP, fp: in_uop[0].fp};
-		if (PIPES > 1) for (int p = 0; p < PIPES; p++) if (in_v[p] && in_uop[p].aq) begin in_g.a.idx_v = 1'b1; in_g.a.idx = iu[p].d_reg; end
+		if (PIPES > 1) for (int p = 0; p < PIPES; p++) if (in_v[p] && in_uop[p].aq) begin in_g.a.idx_v = 1'b1; in_g.a.idx = iu[p].op == OP_MOV ? iu[p].a_reg : iu[p].d_reg; end
 		for (int p = 1; p < PIPES; p++) in_g.a.frd |= in_uop[p].frd & {2{in_v[p]}} & {1'b1, !(FUSE && iu[0].ccr_we[3:0] == 4'hF)};     // (slot 0's: no wait)
 		for (int p = 0; p < PIPES; p++) begin
 			in_g.x[p] = '{op: iu[p].op, sz: iu[p].sz, cond: iu[p].cond, ccr_we: iu[p].ccr_we,
@@ -433,12 +433,12 @@ module ap68080_agen
 	end
 
 	//----------------------------------------------------------------------
-	// ADDQ and SUBQ to An beside a uop that has AG (uop_t.aq): the ALU makes the result, and a small adder in AG makes it once more, for
-	// the addresses that follow.  An comes through the index's read port and forwarding: the other uop has no index.  The sum goes
+	// ADDQ and SUBQ to An, and MOVEA.L Rn,An, beside a uop that has AG (uop_t.aq): the ALU makes the result, and a small adder in AG makes it once more, for
+	// the addresses that follow.  An, or Rn, comes through the index's read port and forwarding: the other uop has no index.  The sum goes
 	// to a bank of its own beside `front`, where RR finds it: the next group waits one clock for it, a later one does not
 	//----------------------------------------------------------------------
 	generate if (PIPES > 1) begin : g_aq
-		typedef struct packed { logic [PIPES-1:0] v; logic [4:0] imm; } aq_t;
+		typedef struct packed { logic [PIPES-1:0] v; logic [2:0] d; logic [4:0] imm; } aq_t;
 		aq_t         ai, aw, ar;
 		logic [7:0]  bk;                     // `spec` means this bank
 		logic        av;                     // AG
@@ -448,7 +448,7 @@ module ap68080_agen
 		logic [1:0]  as;
 		always_comb begin
 			ai = '0;
-			for (int p = 0; p < PIPES; p++) if (in_v[p] && in_uop[p].aq) begin ai.v[p] = 1'b1; ai.imm = iu[p].imm[4:0]; end
+			for (int p = 0; p < PIPES; p++) if (in_v[p] && in_uop[p].aq) begin ai.v[p] = 1'b1; ai.d = iu[p].d_reg[2:0]; ai.imm = iu[p].imm[4:0]; end
 		end
 		ap68080_lutram #(.AW(QA), .DW($bits(aq_t))) awin (.clk, .we(in_fire), .wa(wp[QA-1:0]), .wd(ai), .ra(rp[QA-1:0]), .q(aw));
 		assign rr_aq = ar.v;
@@ -461,10 +461,10 @@ module ap68080_agen
 		always_ff @(posedge clk) begin
 			if (rr_take) ar <= rp != wp ? aw : ai;
 			av <= rr_go && ar.v != '0 && !rst;
-			an <= rr.a.idx[2:0]; am <= ar.imm; ao <= rrd[1]; as <= rrs[1];
+			an <= ar.d; am <= ar.imm; ao <= rrd[1]; as <= rrs[1];
 			if (rr_go) begin
 				if (rr.a.upd_v && rr.a.upd_reg[4:3] == 2'b01) bk[rr.a.upd_reg[2:0]] <= 1'b0;
-				if (ar.v != '0) bk[rr.a.idx[2:0]] <= 1'b1;
+				if (ar.v != '0) bk[ar.d] <= 1'b1;
 			end
 		end
 	end
@@ -504,6 +504,11 @@ module ap68080_agen
 	end endgenerate
 
 `ifndef SYNTHESIS
+	// +pairlog: what RR does in every clock, for tb/tools/pairs.py: a group of one, of two; a kill or the data cache, nothing came, a unit, the sum of an aq, a late result, a result that is an address
+	bit lg;
+	initial lg = $test$plusargs("pairlog") != 0;
+	always_ff @(posedge clk) if (lg && !rst)
+		$display("R %s", rr_go ? (PIPES > 1 && rr.v[PIPES-1] ? "2" : "1") : kill || !go || alone ? "K" : !rr_v ? "E" : blk ? "U" : (rrv[0] && aq_h[0]) || (rrv[1] && aq_h[1]) ? "Q" : l_hold || f_hold ? "L" : "A");
 	logic [PIPES-1:0][49:0] sim [QD];
 	always_ff @(posedge clk) if (in_fire) for (int p = 0; p < PIPES; p++)
 		sim[wp[QA-1:0]][p] <= {iu[p].last, |in_uop[p].fuse_kind, in_uop[p].opw, iu[p].pc};
@@ -534,8 +539,8 @@ module ap68080_agen
 			if ((x.br != BR_NONE || in_uop[0].bs.v) && (y.br != BR_NONE || in_uop[PIPES-1].bs.v)) bad_pair = "two branches";
 			if (x.br != BR_NONE && x.pred) bad_pair = "a taken branch in slot 0";
 			for (int p = 0; p < PIPES; p++) if (in_uop[p].aq) begin
-				if (iu[p].op != OP_ADD || iu[p].sz != SZ_L || iu[p].a_src != OS_IMM || iu[p].b_src != OS_REG || iu[p].b_reg != iu[p].d_reg || iu[p].d_reg[4:3] != 2'b01 ||
-				    !iu[p].d_v || iu[p].ccr_we != 5'd0 || adr(iu[p]) || iu[p].br != BR_NONE || iu[p].imm != {{27{iu[p].imm[4]}}, iu[p].imm[4:0]}) bad_pair = "aq in a uop that is no ADDQ to An";
+				if ((iu[p].op == OP_MOV ? iu[p].a_src != OS_REG : iu[p].op != OP_ADD || iu[p].a_src != OS_IMM || iu[p].b_src != OS_REG || iu[p].b_reg != iu[p].d_reg) || iu[p].sz != SZ_L || iu[p].d_reg[4:3] != 2'b01 ||
+				    !iu[p].d_v || iu[p].ccr_we != 5'd0 || adr(iu[p]) || iu[p].br != BR_NONE || iu[p].imm != {{27{iu[p].imm[4]}}, iu[p].imm[4:0]}) bad_pair = "aq in a uop that is no ADDQ to An, no MOVEA";
 				if (iu[1-p].idx_v || in_uop[1-p].aq) bad_pair = "aq beside an index, or another aq";
 			end
 			if (hit(x.d_v, x.d_reg, y) || hit(x.upd_v, x.upd_reg, y) ||

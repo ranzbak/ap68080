@@ -18,6 +18,10 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 |---|---|---|---|
 | `PIPES` | 1, 2 | 1 until task T062 passes | instructions issued per clock |
 | `FUSE` | 0, 1 | 1 | a compare and its branch in one group (section 5), with `PIPES=2` |
+| `PAIR_ST` | 0, 1 | 1 | a store in slot 0 of a pair (section 4, T069), with `PIPES=2` |
+| `PAIR_MA` | 0, 1 | 1 | ... MOVEA.L Rn,An in slot 0 beside an address |
+| `PAIR_LU` | 0, 1 | 1 | ... the last uop of a MOVE from memory to memory or a PEA in slot 0 |
+| `PAIR_UN` | 0, 1 | 1 | ... NEG, NEGX and NOT |
 | `X080` | 0, 1 | 1 | 68080 behaviour where it conflicts with the 68040 (`ISA.md` section 6) |
 | `FINT_HW` | 0, 1 | 1 | FINT/FINTRZ in hardware |
 | `FTRANS_HW` | 0, 1 | 1 | FSIN, FCOS, FSINCOS, FTAN by a program in the FPU (section 9); 0: vector 11, as a 68040 |
@@ -228,11 +232,11 @@ C7) and is ideas file I206.
 Slot 1 goes with slot 0 only if all of these hold; otherwise it waits one clock and becomes slot 0:
 
 1. Both records wait in D3's queues. (Any two neighbours can be a pair; slot 0 and slot 1 are not tied to the slots of D1.)
-2. Both are instructions of one uop that needs the ALU for one clock at most: no unit (shift, multiply, divide, bit field, FPU, AMMX), not
-   privileged, no E or B register, no memory-indirect address. A store or a branch predicted taken only in slot 1; slot 0 may be a branch predicted not
-   taken; one branch at most.
-3. One address per clock: memory operand, LEA, MOVEA, ADDA, SUBA, ADDQ and SUBQ to An, push and pop use it. But ADDQ or SUBQ to An goes beside any
-   address without an index: its sum comes from its slot's ALU then (`aq`), and AG also works it out for the addresses that follow.
+2. Both are instructions of one uop (slot 0: or the second and last one of a MOVE from memory to memory or a PEA, `PAIR_LU`) that needs the ALU for one clock at most: no unit (shift, multiply, divide, bit field, FPU, AMMX), not
+   privileged, no E or B register, no memory-indirect address. A branch predicted taken only in slot 1; slot 0 may be a branch predicted not
+   taken; one branch at most. A store in either (slot 0: `PAIR_ST`).
+3. One address per clock: memory operand, LEA, MOVEA, ADDA, SUBA, ADDQ and SUBQ to An, push and pop use it. But ADDQ or SUBQ to An, and in slot 0
+   MOVEA.L Rn,An (`PAIR_MA`), goes beside any address without an index: its sum comes from its slot's ALU then (`aq`), and AG also works it out for the addresses that follow.
 4. Slot 1 reads no register and no flag that slot 0 writes (except a Bcc the flags, section 5), and writes no register that
    slot 0 writes.
 5. (Not needed any more: slot 1 may write an address register that slot 0 uses; AG has read it; that holds when the pair is replayed too.)
@@ -251,7 +255,7 @@ port for slot 1.
 
 ### What the back end asks of a pair, and what may come between its two uops (T060b)
 
-`ap68080_agen.sv` stops the simulation with a message when a pair breaks one of these: both uops are the only one of their instruction, without exception, without
+`ap68080_agen.sv` stops the simulation with a message when a pair breaks one of these: both uops are the only one of their instruction (slot 0's the last one at least), without exception, without
 a unit, not CHK, not TRAPcc; at most one has an address (but `aq`); at most one is a branch, and in slot 0 only one predicted not taken; rule 4. Rule 6 and
 the place of a store are *not* asked: `ap68080_commit.sv` sees to them.
 
@@ -270,10 +274,25 @@ must be so: the read of slot 1 may have reached a device. For the same reason a 
 bus; only the bus error comes later. An exception of slot 0 (access error, jump to an odd address) reports slot 0's PC: a second small table beside the window has it.
 A slow access of either slot replays both.
 
+**Why the rules are there, and which are not needed** (T069; the clocks of each: `plan/`, T069):
+
+- *A store in slot 0* was left out for the code it may change: slot 1 could be that code. The cut above does it, as for all else that can come between, and what else a store can
+  start is the same as with one pipe: a forbidden address is slot 0's exception (nothing commits), a bus error of a posted store comes at a later end of an instruction,
+  the data and its forwarding know their slot. Slot 1 has no access then: rule 3.
+- *A branch predicted taken in slot 0*: slot 1 would be the target's instruction. The queue has it in the right order, but its PC, the restart behind a cut and the return stack all take slot 1 as
+  the instruction behind slot 0. With stores in slot 0 it brings 0.2 to 1.4 % at most: not built.
+- *Two addresses*: one address stage, one port of the data cache. That stays; MOVEA.L Rn,An needs neither. Only in slot 0: the group behind it waits a clock for the value as an address, and
+  an MOVEA in slot 1 is there right before the instruction that uses it (Dhrystone 0.6 % slower).
+- *A register that slot 0 writes*: both read their operands in the same clock. Up to 11 % on AIBB's Sieve, but a second ALU behind the first does not fit into the clock.
+- *One uop*: what can come between two instructions comes behind the last uop of the first; the ones before it have committed. So the last one may have a partner. It is allowed where the uops
+  before it leave only T0 and an address register (MOVE.2, PEA.0). Not in slot 1: the first uop is no end of an instruction, and a cut there would be one more case.
+- *NEG, NEGX, NOT* went alone because NBCD, which needs the slow unit, had the same microcode routine.
+
 **ADDQ and SUBQ #,An beside another use of the address stage** (`uop_t.aq`; on the clock model most of what the second pipe brings to Dhrystone: 4.5 % fewer
 clocks without it, 12.6 with it, 6.1 if the sum only comes out of the ALU). The uop is an `ADD.L #imm,An` of the ALU without flags, so commit, replay and cuts know
 nothing of it. A small adder in AG makes the sum once more for the addresses that follow. An comes through the read port and the forwarding of the index, so the
-other uop has no index (that costs nothing on Dhrystone). The sum goes into a bank of its own beside the front file at the end of AG: the next group waits one clock for it as base or
+other uop has no index (that costs nothing on Dhrystone). MOVEA.L Rn,An in slot 0 goes the same way: the ALU copies Rn, the port reads Rn, the adder adds 0, and the bank is that of the
+destination. The sum goes into a bank of its own beside the front file at the end of AG: the next group waits one clock for it as base or
 index, a later one does not. That clock costs nothing on the traces either, and without it the adder of the address, the
 critical path, would have one more input. An `aq` never comes alone, and there is at most one in a group.
 

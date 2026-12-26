@@ -14,6 +14,7 @@ s = bytes.fromhex('203c0000c0204e7b0006203c0100c0404e7b10074ef9') + start; b[0x7
 with tempfile.NamedTemporaryFile('w', suffix='.hex') as f:
     f.write('\n'.join('%04x' % struct.unpack('>H', b[j:j + 2]) for j in range(0, len(b), 2))); f.flush()
     o = subprocess.run([sys.argv[2], '+prog=' + f.name, '+timeout=3000000', *sys.argv[3:]], capture_output=True, text=True).stdout
+if 'LOG' in os.environ: open(os.environ['LOG'], 'w').write(o)       # LOG=<file>: for tb/tools/pairs.py, with +pairlog
 c = [int(x) for x in re.findall(r'^STAMP .*cycles=(\d+)', o, re.M)]
 if len(c) < 2 or not re.search('^PASS', o, re.M): sys.exit('FAILED\n' + o[-300:])
 p = c[1] / 20; print('%.1f clocks a pass, xSysInfo about %.2f' % (p, float(os.environ.get('MHZ', 113.44)) * 1e6 / p / 82300))
