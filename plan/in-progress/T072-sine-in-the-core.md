@@ -80,20 +80,20 @@ The core has them: `FTRANS_HW=1`, off by default until `syn/gate_t072.sh` has ru
 | Accuracy | `sw/fpacc/run.sh` with `SIM=` (29,024 calls on the core; 200 for each group again on the final code), `tools/fpacc_ref.py run --hw --n 4000` (model) | PASS, core = model bit for bit. FSIN, FCOS, FSINCOS 0.54 units (limit 1.5), FTAN 1.7 (3), also for arguments up to 2^1023; next to k pi/2 6.3e4 (a 68040: 6e14) |
 | Directed test | `t_ftrans` (1,120 rows, formats, modes, enabled exceptions, interrupt at every point), `t_ftrans_dep`, in lock step; 9 planted faults | LOCK PASS; 9 of 9 found by `t_ftrans` |
 | `FTRANS_HW=0` as before | `tb/run_tests.sh`, four port modes, against main's core | clock for clock the same in all four modes (at efe5aff); final code with `+wait=rand` against main at b905a77: the same, ALL PASSED |
-| `FTRANS_HW=1`, whole set | `tb/run_tests.sh` `+wait=rand` (final code: the FPU set) | ALL PASSED, no test left out: five used FSIN as the instruction that traps and have FATAN now (`t_fpu`, `t_fpu_frames`, `t_fpu_late`, `t_fpu_null`, `t_fmove_dn`) |
+| `FTRANS_HW=1`, whole set | `tb/run_tests.sh` `+wait=rand` (final code: the FPU set) | ALL PASSED, no test left out: six used FSIN as the instruction that traps and have FATAN now (`t_fpu`, `t_fpu_frames`, `t_fpu_late`, `t_fpu_null`, `t_fmove_dn`, `t_fbsun`) |
 | Lock step, all programs | as `tb/run_lock.sh` | `FTRANS_HW=1`: 159 of 163 in step; 0: 159 of 163. Not in step, as on main: the four with MOVE16 (AMMX) `$0ED8` (VERIFICATION.md) |
-| Random programs with the four | T035's `tb/run_rand.sh` on a scratch merge, X=11, seeds 1 to 400; X=00 (no 68080 part, no FINT), 60 seeds | RAND PASS on the final code, both (found two defects before that, see Progress) |
+| Random programs with the four | `tb/run_rand.sh`, `FTRANS_HW=1`, X=11, seeds 1 to 400; X=00 (no 68080 part, no FINT), 60 seeds | RAND PASS on the final code, both (found two defects before that, see Progress) |
 | Interrupt | `t_ftrans_dep +irq=rand`, worst wait | 2 seeds: 660 clocks to the handler's first operation (`t_fpu_dep`, without them: 674). The program itself holds up FPU instructions and FSAVE only: 234 for FTAN; the longest today is CPUSHA/CINVA, 549 |
 | LUTs, block RAM | yosys, FPU alone, against main | `FTRANS_HW=1`: +281 LUTs (6,092 to 6,373; other netlists of the same code gave up to +381), +152 FF, 3 RAMB36, no DSP. 0: the same flip-flops, LUTs +27 (yosys's noise; the logic is gated) |
-| LUT levels | yosys | new paths at most 5; `din` to `p1_ae` 8 as before |
+| LUT levels | yosys | new paths at most 5; `din` to `p1_ae` 8 or 9 with the netlist (main: 8), the limit is 9 |
 | ROMs | yosys, `syn/quartus` map | RAMB36E1 x 3; M10K, 35 ALUTs, 132 registers |
 | Clocks | `sw/fpacc` | FSIN, FCOS 157 (above 2^17: 197), FSINCOS 184 (224), FTAN 234 (274), special and tiny operands 45 to 55; the library 2,489 |
 
 **Paths that got longer** (each by a term or a multiplexer input): the FP register file's read addresses (program or instruction) and with them P1; `din` to `p1_ae`; operand select of `p1_a*`, `p1_b*`; the register file's write
 data and address (`pend_wd`, `pend_wa`: the constants); the rounding mode (`rm_q` instead of FPCR); next state (`fst`), `p1_sgl`, FPSR; the constant ROM's address from `p1_ae`. None of the core's named critical paths.
 
-**For the gate and after it.** `FTRANS_HW=1` as default: the parameter in `rtl/ap68080_pkg.sv`, the FPU's ceiling and 3 more RAMB36 in `syn/budget.json` with `doc/BUDGET.md`. After T035: the opmodes 0E, 0F, 1D and 30 to 37
-into `HARD` of `tools/rand/gen.py`, then `DEFS="+define+FTRANS_HW=1" tb/run_rand.sh`.
+**For the gate and after it.** `FTRANS_HW=1` as default: the parameter in `rtl/ap68080_pkg.sv`, the FPU's ceiling and 3 more RAMB36 in `syn/budget.json` with `doc/BUDGET.md`. `tools/rand/gen.py` has the four since main was
+merged in; `DEFS="+define+FTRANS_HW=1" tb/run_rand.sh` runs them in the core, without it they trap.
 
 **Not checked**: timing and area in Vivado, the board, PIPES=2 (nothing assumes one pipe: the unit sees one FPU instruction at a time), programs that use the library's own trap for these on a real system (packed operands still take it).
 A denormal or unnormal operand is rounded to 53 bits where it stands, as every operand from memory, not after normalising: the bits it loses are more than a number's that is normalised.
