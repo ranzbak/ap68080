@@ -35,6 +35,11 @@
 //
 // The lines that CINV, CPUSH, an eviction or the reset name are dealt with one by one (`ks`) while nothing is under way: agen sends
 // the addresses through DC1 to DC3 as those of long word loads, so the RAMs, the tag compare and ld_q are the ordinary ones.
+//
+// CPUSHA and CPUSHP go once round from the set (the line of the page) `rp` and its ways `rm`.  An interrupt ends them (cm_cut) behind the 16 bytes in
+// progress, when they have written at least that much or have come to a multiple of 32 sets, or 8 lines of a page (kmay); the next run begins with the way behind that,
+// and comes to this set again at its end.  So a run that is not cut has seen everything, and those that are cut do not begin for ever with
+// the same lines, which the handler dirties.
 `default_nettype none
 module ap68080_dcache
 	import ap68040_pkg::*;
@@ -50,6 +55,9 @@ module ap68080_dcache
 	input  wire dcop_t                 cm_op,
 	input  wire logic [31:4]           cm_addr,
 	output logic                       rdy,        // ... done; the last write may still be on the bus
+	input  wire logic                  cm_int,     // an interrupt waits: CPUSHA and CPUSHP end behind the 16 bytes in progress ...
+	output logic                       cm_cut,     // ... with rdy: they have not done everything
+	output logic                       cm_wrap,    // ... and have gone past the last set, or line of the page
 	output logic                       mnt,        // agen: the long word at mnt_a through DC1 to DC3
 	output logic [31:2]                mnt_a,
 	// DC1
@@ -203,6 +211,9 @@ module ap68080_dcache
 	logic [31:6]            kln;              // the line that `ks` is at
 	logic [WAYS-1:0]        kw;               // ways of its set that K_END clears
 	logic                   k_end, k_tag;     // K_END; ... and the tags too
+	logic [WAYS-1:0]        kc;               // the way that `ks` writes; with kcut it stops in the middle of it, kd: the blocks left
+	logic                   kcut;
+	logic [3:0]             kd;
 	acc_t                   ra_q;             // the access being filled or read
 	logic                   ra_part;          // ... by the pass over the second line
 	logic                   filling;          // a line comes in, into way vic:
@@ -235,7 +246,7 @@ module ap68080_dcache
 		for (h = 0; h < 4; h++) begin : g_dirty
 			wire logic st = pop && sb[sr].loc && sb[sr].way[g] &&
 			                ((sb[sr].a.ie[2:1] == 2'(h) && sb[sr].a.be[0:3] != '0) || (sb[sr].a.io[2:1] == 2'(h) && sb[sr].a.be[4:7] != '0));
-			ap68080_lutram #(.AW(IW), .DW(1)) d (.clk, .we(st || (k_end && kw[g])), .wa(k_end ? kln[IW+5:6] : sb[sr].a.ln[IW+5:6]),
+			ap68080_lutram #(.AW(IW), .DW(1)) d (.clk, .we(st || (k_end && (kw[g] || (kcut && kc[g] && !kd[h])))), .wa(k_end ? kln[IW+5:6] : sb[sr].a.ln[IW+5:6]),
 				.wd(!k_end), .ra(kln[IW+5:6]), .q(dirty[g][h]));
 		end
 	end endgenerate
@@ -426,11 +437,20 @@ module ap68080_dcache
 	logic  frun;                              // `ks` works for `flush`
 	logic [1:0] knm, kl, kb;                  // the 16 bytes named; long word and block that go to the bus now
 	logic [2:0] kn;                           // clocks since the address in mnt_a has changed
-	logic [3:0] kd;                           // blocks of the way still to write
 	logic [WAYS-1:0] kq, ks_w;                // ways still to look at; the next of them
 	logic [3:0] ks_d;                         // ... its dirty blocks, those to write
 	logic [TW-1:0] ks_t;                      // ... its tag
 	logic       kset;                         // all, and nothing in this set to write
+	logic [IW-1:0] rp, kinc;                  // kinc: the next set, or line of the page
+	logic [WAYS-1:0] rm;
+	logic       kcm, kfst, kmay, kpart;       // kcm: `ks` works for the units; kfst: the first set; kpart: cut, with ways of this set left
+	logic       klast, kmark;                 // K_END: that was all; ... enough to be cut
+	logic [WAYS-1:0][3:0] dirty_q;            // these three are a clock old: in K_END and K_SEL what they come from has stood since K_LOOK
+	wire logic  kint  = kcm && kop.push && kop.page && cm_int;
+	always_comb begin
+		kinc = kln[IW+5:6] + 1'b1;
+		if (!kop.all) for (int i = 6; i < IW; i++) kinc[i] = kln[6+i];
+	end
 	assign mnt   = ks != K_IDLE;
 	assign mnt_a = {kln, kb, kl};
 	assign kv    = ks == K_WR;
@@ -441,24 +461,37 @@ module ap68080_dcache
 	always_comb begin
 		ks_w = kq & (~kq + 1'b1);
 		ks_d = '0; ks_t = '0;
-		for (int w = 0; w < WAYS; w++) if (ks_w[w]) begin ks_d |= dirty[w]; ks_t |= tq[w][TW-1:0]; end
+		for (int w = 0; w < WAYS; w++) if (ks_w[w]) begin ks_d |= dirty_q[w]; ks_t |= tq[w][TW-1:0]; end
 		if (!kop.push) ks_d &= kop.page || kop.all ? 4'd0 : ~(4'd1 << knm);
 		kb = kd[0] ? 2'd0 : kd[1] ? 2'd1 : kd[2] ? 2'd2 : 2'd3;
 	end
 	always_ff @(posedge clk) begin
+		klast   <= kop.vic || !kop.page || (!kop.all ? kinc[5:0] == rp[5:0] : rm == '1 ? kinc == rp : kln[IW+5:6] == rp && !kfst);
+		kmark   <= kinc[2:0] == '0 && (!kop.all || kinc[4:3] == '0);
+		dirty_q <= dirty;
 		kn <= kn + 3'd1;
 		case (ks)
 			K_LOOK: if (filling) kn <= 3'd0;                  // (its tag is not there yet)
 				else if (kset) begin kw <= '1; ks <= K_END; end
 				else if (kn == 3'd3) begin                    // the tags are there
-					kq <= kop.vic ? vic : kop.all ? {|dirty[3], |dirty[2], |dirty[1], |dirty[0]} : raw;
-					kw <= kop.vic ? vic : kop.all ? '1 : raw;
+					kq <= kop.vic ? vic : kop.all ? {|dirty[3], |dirty[2], |dirty[1], |dirty[0]} & (kfst ? rm : '1) : raw;
+					kw <= kop.vic ? vic : !kop.all ? raw : kfst ? rm : '1;
 					ks <= K_SEL;
 				end
 			K_SEL: begin
-				kq <= kq & ~ks_w; kd <= ks_d; kl <= 2'd0; kn <= 3'd0;
-				if (kq == '0) ks <= K_END;
+				kl <= 2'd0; kn <= 3'd0;
+				if (kq == '0) begin
+					ks <= K_END;
+					if (kcut) kw <= kw & ~kc;
+				end
+				else if (kcut || (kint && kmay)) begin
+					ks <= K_END; kcut <= 1'b1; kpart <= 1'b1;
+					kw <= kw & ~kq & ~(kc & {WAYS{kcut}});
+					if (!kcut) kc <= '0;                      // nothing of this way has been written
+					rp <= kln[IW+5:6]; rm <= ~ks_w + 1'b1;
+				end
 				else begin
+					kq <= kq & ~ks_w; kc <= ks_w; kd <= ks_d;
 					kln[31:IW+6] <= ks_t;
 					if (ks_d != '0) ks <= K_RD;
 				end
@@ -466,27 +499,40 @@ module ap68080_dcache
 			K_RD: if (kn == 3'd5) ks <= K_WR;                     // ld_q has it
 			K_WR: if (dw_rdy) begin
 				kl <= kl + 2'd1; kn <= 3'd0;
-				if (kl == 2'd3) kd[kb] <= 1'b0;
-				ks <= kl == 2'd3 && (kd & (kd - 4'd1)) == '0 ? K_SEL : K_RD;
+				if (kl == 2'd3) begin kd[kb] <= 1'b0; kmay <= 1'b1; end
+				ks <= kl == 2'd3 && ((kd & (kd - 4'd1)) == '0 || kint) ? K_SEL : K_RD;
+				if (kl == 2'd3 && (kd & (kd - 4'd1)) != '0 && kint) kcut <= 1'b1;
 			end
 			K_END: begin
 				kn <= 3'd0; ks <= K_LOOK;
-				kln[IW+5:6] <= kln[IW+5:6] + 1'b1;
-				if (kop.vic || !kop.page || (kop.all ? &kln[IW+5:6] : &kln[11:6])) ks <= K_IDLE;
+				kln[IW+5:6] <= kinc;
+				kfst <= 1'b0;
+				if (kmark) kmay <= 1'b1;
+				if (kinc[5:0] == '0 && (!kop.all || kinc == '0)) cm_wrap <= 1'b1;
+				if (klast && !kcut) ks <= K_IDLE;
+				else if (kcut || (kint && (kmay || kmark))) begin
+					ks <= K_IDLE; cm_cut <= 1'b1;
+					if (!kpart) begin rp <= kinc; rm <= '1; end
+				end
 			end
 			default: ;
 		endcase
 		if (replay) begin kop <= '{all: 1'b0, page: 1'b0, push: 1'b1, vic: cw == C_MISS, keep: 1'b0}; kln <= mw.a.ln; end
 		if (cm) begin
 			kop <= cm_op; kln <= cm_addr[31:6]; knm <= cm_addr[5:4];
-			if (cm_op.page) kln[11:6] <= '0;
-			if (cm_op.all)  kln[IW+5:6] <= '0;
+			if (cm_op.page) kln[11:6] <= rp[5:0];
+			if (cm_op.all)  kln[IW+5:6] <= rp;
 		end
 		if (k_if || k_look) kln <= if_ln;
 		if (k_if) kop <= '{all: 1'b0, page: 1'b0, push: 1'b1, vic: 1'b0, keep: 1'b1};
-		if (k_fl) begin kop <= '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0, keep: 1'b0}; kln <= '0; end
-		if (cm || k_go || k_if || k_fl) begin ks <= K_LOOK; kn <= 3'd0; end
+		if (k_fl) begin kop <= '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0, keep: 1'b0}; kln[IW+5:6] <= rp; end
+		if (cm || k_go || k_if || k_fl) begin
+			ks <= K_LOOK; kn <= 3'd0;
+			kcm <= cm; kfst <= 1'b1; kmay <= 1'b0; kcut <= 1'b0; kpart <= 1'b0; cm_wrap <= 1'b0;
+			if (cm) cm_cut <= 1'b0;
+		end
 		if (rst) begin
+			kcm <= 1'b0; kfst <= 1'b1; kmay <= 1'b0; kcut <= 1'b0; kpart <= 1'b0; cm_wrap <= 1'b0; cm_cut <= 1'b0; rp <= '0; rm <= '1;
 			ks <= K_LOOK; kop <= '{all: 1'b1, page: 1'b1, push: 1'b0, vic: 1'b0, keep: 1'b0}; kln <= '0;
 		end
 	end

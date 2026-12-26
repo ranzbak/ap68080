@@ -55,6 +55,10 @@ once for each long word of their data and code with an error there, in three cac
 long words must give an error. The cputest corpus has no bus errors (its AE groups are address errors): `tb/sets/buserr_insn.txt` runs the instructions whose routines or restart T023 changed.
 **Line fills** (T024). `tb_fill` is the whole core with random programs of loads, stores, CPUSH and CINV on a few lines, most of one set, with chipset writes to the line that is on the bus and
 with bus errors that come once: an access error may name only an operand that holds the bad long word. `bench_miss` and `bench_nocache` are measurements that check their sums: clocks of loops that miss, and without the caches.
+**Interrupts in CPUSH** (T074). `t_cpushirq`: an interrupt at the clocks of CPUSHA and CPUSHP, DC and BC, with eight handlers (stores, CPUSHA and CPUSHP of their own, DE off, write-through, a jump behind the
+CPUSH), interrupts without end, trace, level 7, a bus error on a push, STOP and RESET behind it; memory is read through a noncachable alias. `$F2B8` (read) is the clock in which `$F148` or `$F16E` raised the
+level: more than 567 clocks (5 us) to the handler is an error. So it runs with `+slowack=15` where other programs run with `+noburst`. It is not for the lock step, for it looks at stale copies on purpose;
+`t_cpushcode` and the random programs with `+irq=rand` are (point `flush again`). `bench_cpusha +cb` measures.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv`: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
 every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 33 loops: a wait too many fails as well as one too few.
