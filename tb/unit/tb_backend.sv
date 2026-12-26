@@ -248,6 +248,7 @@ module tb_backend
 					ci <= cutc ? k : k + 1; ch <= cutc;
 					need <= cutc; nback <= epoch;
 					if (cutc) cuts <= cuts + 1;
+					if (events[3] && nv == 2) fail("a pair under trace");
 					if (need && nback == epoch) fail("a commit behind a group that was cut");
 					if (!cutc && nv != int'(hd[k].nc) - int'(ch)) fail($sformatf("%0d slots committed, not %0d", nv, hd[k].nc - 2'(ch)));
 					last_pc <= cmt[nv-1].pc; last_ccr <= ge[k][int'(ch) + nv - 1].ccr;
@@ -281,6 +282,7 @@ module tb_backend
 				end
 				if (verbose) $display("%0d: group %0d pc %08x op %0d", now, k, cmt[0].pc, gu[k][0].u.op);
 			end
+			if (dut.st_push && dut.st_code && !dut.wb_slot && dut.wb.v[PIPES-1] && PIPES > 1) fail("slot 1 commits behind a store into code");
 			if (now - last_c > 3000 && ci < ng) begin
 				fail("no commit for 3000 clocks"); $display("FAIL backend: stuck"); $finish;
 			end
@@ -294,10 +296,11 @@ module tb_backend
 
 	//---------------------------------------------------------------- instruction lines, from memory nobody writes
 	int fi;
+	logic over;                        // no more of them: at the end CPUSHA comes when nothing is under way
 	always_ff @(posedge clk) begin
 		if (rst || !running) begin fill_req <= 1'b0; fi <= 0; end
 		else if (!fill_req) begin
-			if ($urandom % 64 == 0) begin
+			if ($urandom % 64 == 0 && !over) begin
 				fill_req <= 1'b1; fi <= 0; fill_cach <= 1'($urandom); fill_addr <= {16'h000F, 12'($urandom)};
 			end
 		end
@@ -334,7 +337,7 @@ module tb_backend
 		verbose = $test$plusargs("verbose") != 0;
 		for (cur = first; cur < first + seeds && errors == 0; cur++) begin
 			@(posedge clk); #1;
-			rst = 1'b1; running = 1'b0;
+			rst = 1'b1; running = 1'b0; over = 1'b0;
 			events = evm < 0 ? cur % 32 : evm;
 			if (events[3]) force dut.g_units.units.sr = 8'hA7;
 			else release dut.g_units.units.sr;
@@ -349,6 +352,7 @@ module tb_backend
 				@(posedge clk); #1;
 				while (ci < ng && hd[ci].wrong) ci++;
 			end
+			over = 1'b1;
 			repeat (600) @(posedge clk);         // the store buffer runs empty
 			#1 force dut.dc_op = '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0, keep: 1'b0};      // CPUSHA
 			force dut.dc_do = 1'b1;

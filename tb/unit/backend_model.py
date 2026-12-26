@@ -612,6 +612,21 @@ class Gen:
             stl=lambda: am(STL, words(0, 0, 20), disp=0x2014),
             sth_d=lambda: am(STH, words(0, 0, D0), disp=0x2018),
             stl_d=lambda: am(STL, words(0, 0, D0), disp=0x201C))
+        if self.pipes > 1:                                  # the same in slot 1, or beside it
+            U = lambda **k: uop(pc=self.pc, opw=0x4C00, ilen=1, **k)
+            other = lambda **k: U(op='MOV', a_src=IMM, imm=r.getrandbits(32), d_v=1, d_reg=3, **k)
+            def two(a, b):
+                b['pc'] = (a['pc'] + 2) & M32
+                assert pairs(a, b)
+                self.group([a, b])
+            users.update(
+                a1=lambda: two(other(), U(op='ADD', ccr_we=31, a_src=REG, a_reg=D0, b_src=REG, b_reg=D2, d_v=1, d_reg=D2)),
+                over1=lambda: two(other(ccr_we=15), U(op='MOV', a_src=IMM, imm=7, d_v=1, d_reg=D0)),
+                base1=lambda: two(other(), U(op='EA', d_v=1, d_reg=A1, ag=1, base_v=1, base=D0, disp=4)),
+                upd1=lambda: two(other(), U(op='MOV', a_src=MEM, mem=1, base_v=1, base=A0, pinc=1, upd_v=1, upd_reg=A0, upd_amt=4, d_v=1, d_reg=D2)),
+                scc1=lambda: two(other(), U(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2)),
+                scc0=lambda: two(U(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2), other(ccr_we=15)),
+                x1=lambda: two(other(ccr_we=15), U(op='ADD', ccr_we=31, a_src=REG, a_reg=D1, b_src=REG, b_reg=D2, d_v=1, d_reg=D2)))
         P(op='MOV', a_src=IMM, imm=0x2100, d_v=1, d_reg=A0)
         for a in range(0x2000, 0x2400, 64):
             P(op='MOV', a_src=MEM, mem=1, disp=a, d_v=1, d_reg=D2)
@@ -715,6 +730,23 @@ class Gen:
         for k in range(16): ld(D0, L + 4 * k)
         for k in range(4): st(D2, NC + k, 0); ld(D0, NC + k, 0); ld(D1, NC, 2)
         nop(4)
+        if self.pipes == 1:
+            return
+        # two slots: a pair every clock, each reading both results of the one before, straight and crossed
+        A = lambda s, d, **k: P(op='ADD', a_src=REG, a_reg=s, b_src=REG, b_reg=d, d_v=1, d_reg=d, **k)
+        for i in range(12):
+            g([A(D0, D1, ccr_we=31), A(3, D2)] if i & 1 else [A(D1, D0), A(D2, 3, ccr_we=31)], 1)
+            g([A(D1, D0), A(3, D2)] if i & 2 else [A(D2, D0), A(D1, 3)], 1)
+        # an address from each slot; a store's data from each slot to the load behind it; a load beside an ALU uop
+        reg(A0, L); nop(6)
+        g([A(D0, D1), P(op='MOV', a_src=IMM, imm=L + 8, d_v=1, d_reg=A0)]); ld(D0, 0, base_v=1, base=A0, dt=5)
+        M = lambda r, **k: P(op='MOV', a_src=MEM, d_v=1, d_reg=r, mem=1, disp=L + 0x44, **k)
+        T = lambda r, **k: P(op='MOV', a_src=REG, a_reg=r, mem=2, disp=L + 0x44, **k)
+        nop(6)
+        for d in range(6):
+            for x in ([T(D1), A(D2, 3)], [A(D2, 3), T(D1)]):
+                for y in ([M(4), A(D2, 5)], [A(D2, 5), M(4)]):
+                    g(x); nop(d); g(y, 1); g([A(4, D1), A(5, D2)], 1)
 
 
 def main():

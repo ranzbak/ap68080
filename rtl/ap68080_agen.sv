@@ -429,6 +429,8 @@ module ap68080_agen
 		sim[wp[QA-1:0]][p] <= {iu[p].last, |in_uop[p].fuse_kind, in_uop[p].opw, iu[p].pc};
 	always_comb for (int p = 0; p < PIPES; p++) {cp_last[p], cp_fused[p], cp_opw[p], cp_pcs[p]} = sim[cp[QA-1:0]][p];
 	// what the back end asks of a group of two
+	/* verilator lint_off UNUSEDSIGNAL */
+	/* verilator lint_off BLKSEQ */
 	generate if (PIPES > 1) begin : g_rules
 		function automatic logic adr(input uop_t u); adr = u.ag || u.upd_v || u.mem != M_NONE; endfunction
 		function automatic logic hit(input logic v, input logic [4:0] r, input uop_t u, input logic all);     // a register that u reads: for its address, or at all
@@ -451,6 +453,8 @@ module ap68080_agen
 			if (bad_pair != "") begin $display("FAIL: agen: a group of two with %s, pc %08x, %08x", bad_pair, x.pc, y.pc); $finish; end
 		end
 	end endgenerate
+	/* verilator lint_on BLKSEQ */
+	/* verilator lint_on UNUSEDSIGNAL */
 `endif
 endmodule
 `default_nettype wire
