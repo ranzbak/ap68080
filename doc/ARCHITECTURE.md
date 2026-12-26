@@ -99,7 +99,7 @@ Forwarding into EX (operands of the ALUs):
 | Address update of the group in EX | operand register, in DC3 | DC3 |
 | The uop's own address update (`a_upd`, `b_upd`) | operand register, in DC3 | fixed |
 | DC3 load data | EX operand of the same group | fixed (the instruction's own memory operand) |
-| Late result of a unit (`u_res`, one pipe only; T028), in the clock in which it is written | EX operand a/b; operand register in DC3 through the write bypass | DC3, from `ln_v`, `ln_d` one clock ahead |
+| Late result of a unit (`u_res`; T028), in the clock in which it is written | EX operand a/b (with two pipes: a clock before, from `n_res`, into the operand register in DC3); operand register in DC3 through the write bypass | DC3, from `ln_v`, `ln_d` one clock ahead |
 | Store data one group ahead: its EX result | load operand of EX | DC2: same bytes, same address |
 | Store data two groups ahead: its WB result | operand register, in DC3 | DC2: same bytes, same address |
 | Store data three groups ahead or more (WB, store buffer) | bytes into the way select of DC3 | DC2: every byte of the load is there |
@@ -116,6 +116,7 @@ Forwarding into AG (base and index registers):
 | WB result | AG base/index | select computed in RR |
 | Late result of a unit, in the clock in which it is written (one pipe only) | AG base/index | select computed in RR |
 | Address update of an uncommitted group further ahead | RR base/index | from the front file: a second copy of the registers that AG writes, valid where the newest writer is an address update; a kill clears the marks |
+| Sum of an ADDQ to An (`aq`, two pipes), two groups ahead or more | RR base/index | from its bank of the front file; the group right behind waits one clock |
 | EX result | AG base/index | **not built at first.** The group waits in RR until the producer is in WB. |
 | Address register update of AG (postincrement, predecrement) of the previous group | AG base | built: the update is computed in AG itself and forwarded AG to AG |
 
@@ -164,7 +165,9 @@ clock r, EX in T = r + 5, the result is in `u_res` in clock w = T + `n` and is w
 | AMMX, result in D0-D7 | 4 | r + 4 | r + 8 | - |
 | AMMX, result in any register: for the next AMMX uop, for STORE | | r + 2, r + 5 | - | - |
 
-With two pipes each of these is one clock later (the forwarding inputs are taken).
+With two pipes a reader as address is one clock later, through the write bypass of the register file; the others are as in the table. The forwarding inputs `S_R1`
+and `F_WB1` belong to slot 1 then, so an operand takes the result where `u_res` takes it (`n_res`), into its register. The same for the address would cost
+one or two more levels behind the units' longest path; it would bring Dhrystone 1.0 % and Whetstone 0.4 %.
 
 - *Who waits* is known in RR only, from registers: 16 busy bits for operands and 16 for addresses (late results go to D0-D7 and the
   microcode's T0 to T7 only), two counts for the flags, the AMMX registers written in the last four clocks, and one bit per coming clock in
@@ -177,7 +180,8 @@ With two pipes each of these is one clock later (the forwarding inputs are taken
 
 **Units that hold EX** (`ap68080_units.sv`). Their uop stays in EX (`ex_w`) from its first clock T until the unit's result is there; in
 its last clock the result stands in for both operands and the uop passes the ALU as a MOVE (or as a Bcc whose condition the FPU
-gave). So the units add nothing to the paths of EX but one input of the operand multiplexer. Nothing is behind the uop, because RR
+gave). So the units add nothing to the paths of EX but one input of the operand multiplexer. With two pipes that input is slot 1's: the operand
+registers of slot 0 take the result instead, together with `u_res` (`n_res`; one input more in DC3). Nothing is behind the uop, because RR
 has waited: no stage needs a clock enable for it except EX itself. From T+1 on the uop is the oldest one and commits, so the units
 write their own state (FPU registers, AMMX registers, SR, latches) directly.
 
@@ -211,6 +215,7 @@ Flushes (all take effect on a clock edge; the redirect address is a register):
 | A predicted branch is not one, or ends inside an instruction (stale entry) | D1 | F1..D1 | the same instruction; the entry is removed |
 | Instruction cache miss | F3 | F1, F2 | after the fill the block is read again, fetch goes on behind it |
 | Mispredicted direction or target | EX (registered: acts in WB) | F1..EX younger than the branch | correct address |
+| Something between the two uops of a pair (section 4) | WB | slot 1 and everything younger | slot 1's instruction |
 | RTE, MOVE to SR, CINV, MOVEC, NOP | WB, as a jump | everything | the address popped, or next instruction |
 | Exception, access error, trace, interrupt, STOP, RESET | WB | everything; the front end then stays empty (`hold`) | nothing: the microcode of `ap68080_commit.sv`'s choice comes from D3's queue; its last uop jumps |
 | Store into a line of code that is in the I-cache or on its way (MEMORY.md section 4) | WB, at the end of the instruction | everything; through `ap68080_commit.sv` as an interrupt | next instruction, when the line is invalid |
@@ -223,14 +228,55 @@ C7) and is ideas file I206.
 
 Slot 1 goes with slot 0 only if all of these hold; otherwise it waits one clock and becomes slot 0:
 
-1. Both instructions are complete in the window; slot 0 has at most 5 words, slot 1 at most 4.
-2. Slot 0 is not a taken-predicted branch, not microcoded, not an FPU, AMMX, multiply, divide or bit-field
-   instruction, not privileged. Slot 1 is a single-uop instruction.
-3. At most one of the two has a memory operand (one address per clock).
+1. Both records wait in D3's queues. (Any two neighbours can be a pair; slot 0 and slot 1 are not tied to the slots of D1.)
+2. Both are instructions of one uop that needs the ALU for one clock at most: no unit (shift, multiply, divide, bit field, FPU, AMMX), not
+   privileged, no E or B register, no memory-indirect address. A store or a branch predicted taken only in slot 1; slot 0 may be a branch predicted not
+   taken; one branch at most.
+3. One address per clock: memory operand, LEA, MOVEA, ADDA, SUBA, ADDQ and SUBQ to An, push and pop use it. But ADDQ or SUBQ to An goes beside any
+   address without an index: its sum comes from its slot's ALU then (`aq`), and AG also works it out for the addresses that follow.
 4. Slot 1 reads no register and no flag that slot 0 writes (except in a fused pair), and writes no register that
    slot 0 writes.
-5. Slot 1 writes no address register that slot 0 uses in its address.
-6. No trace bit is set. No interrupt is pending.
+5. (Not needed any more: slot 1 may write an address register that slot 0 uses; AG has read it; that holds when the pair is replayed too.)
+6. No trace bit is set. No interrupt is pending. The back end sees to this one (below).
+
+Which first uops qualify, and what they read and write, comes from the microcode: `tools/ucode.py` writes `gen/ap68080_pair.svh`. The registers and the
+rest are worked out when a record enters its queue (`pat_t`, a few bits beside the record), so at the heads only the compares of rule 4 are left.
+
+**The way of two instructions through D1 to I2.** D1 gives out a second instruction only if the predecoder allows it (`lane1()` in `ap68080_predec.sv`): at most three
+words, no full extension word, none that takes an exception in D2, none of the FPU, AMMX or the wide registers, no PC-relative operand, and none that a BANK prefix may be in front of.
+That covers all that can be in a pair but some long ones, and lane 1 of D2 is a small decoder. The others go into lane 0 a clock later. The four predecode
+bits of a word say it too (`pd_enc`): lengths go to 5, so codes are left. Lane 1 runs one clock behind lane 0: its table address is a register then. So lane 1's record is the
+older of the two that come out together; lane 0's record says whether its follower is in lane 1 (`fol`). Each lane has its own queue of 16, and `turn` points at the
+lane with the oldest record. A redirect of lane 1 (a branch only D2 knows) also drops lane 0's record of the same clock. The microcode ROM has a second
+port for slot 1.
+
+### What the back end asks of a pair, and what may come between its two uops (T060b)
+
+`ap68080_agen.sv` stops the simulation with a message when a pair breaks one of these: both uops are the only one of their instruction, without exception, without
+a unit, not CHK, not TRAPcc; at most one has an address (but `aq`); at most one is a branch, and in slot 0 only one predicted not taken; rule 4. Rule 6 and
+the place of a store are *not* asked: `ap68080_commit.sv` sees to them.
+
+A pair commits as one. Where something has to come between the two, it is **cut**: slot 0 commits, slot 1 has no effect at all, its instruction is fetched
+again and is in slot 0 then, where everything works as with one pipe.
+
+| Cause | How it goes on |
+|---|---|
+| Wrong prediction in slot 0 | redirect to the target, as for a branch alone |
+| Slot 1's access is forbidden, had a bus error, or waited for a store that had one | the state machine, without an exception: to slot 1's PC. The access comes again and faults in slot 0 |
+| T1, T0 or a trace that is due | the state machine: the trace of slot 0's instruction |
+| Store of slot 0 into code | the state machine: slot 1's instruction is fetched when the line is invalid |
+
+An interrupt, a store's bus error and a chipset write into code are taken behind slot 1: the pair commits whole. That is the end of an instruction too, and it
+must be so: the read of slot 1 may have reached a device. For the same reason a cut is known in EX the first time a pair comes there, before its access can go to the
+bus; only the bus error comes later. An exception of slot 0 (access error, jump to an odd address) reports slot 0's PC: a second small table beside the window has it.
+A slow access of either slot replays both.
+
+**ADDQ and SUBQ #,An beside another use of the address stage** (`uop_t.aq`; on the clock model most of what the second pipe brings to Dhrystone: 4.5 % fewer
+clocks without it, 12.6 with it, 6.1 if the sum only comes out of the ALU). The uop is an `ADD.L #imm,An` of the ALU without flags, so commit, replay and cuts know
+nothing of it. A small adder in AG makes the sum once more for the addresses that follow. An comes through the read port and the forwarding of the index, so the
+other uop has no index (that costs nothing on Dhrystone). The sum goes into a bank of its own beside the front file at the end of AG: the next group waits one clock for it as base or
+index, a later one does not. That clock costs nothing on the traces either, and without it the adder of the address, the
+critical path, would have one more input. An `aq` never comes alone, and there is at most one in a group.
 
 Measured on the traces (`study/results/sweep.txt`): 80 to 89 % of the clocks issue one instruction even with
 three slots allowed; the second pipe plus fusing gives 5 to 15 %.
@@ -297,9 +343,9 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 |---|---|---|
 | `ap68080_pkg.sv` | new, with the uop struct of `ap68040_pkg.sv` | fields for the E and B registers, 64-bit size, fused forms |
 | `ap68080_fetch.sv` | new (trial: `study/rtl/x_ifq.sv`, `x_btc.sv`) | F1..F4, I-cache 32 KB, predecode at line fill, BTC, gshare, return stack 16, register-call prediction (the AP68040's `predict-fpu` findings) |
-| `ap68080_predec.sv` | `ap68040_predec.sv` | run at line fill, 4 bits per word: length (3) and "branch" (1) |
-| `ap68080_decode.sv` | `ap68040_decode.sv`, `tools/isa.py`, `tools/ucode.py` | D2. The attribute ROM has a register behind it (the AP68040's worst path starts in this RAM: E9); a table of its own (`rtl/gen/ap68080_pd_rom.svh`); no MMU instructions. Reference of `tb/tb_decode.sv` and `tb/unit/tb_useq.sv` |
-| `ap68080_issue.sv` | `ap68040_useq.sv` (trial: `study/rtl/x_join.sv`) | D3 with the microcode sequencer; the microcode is kept. No update of an address register is delayed into a later uop, and MOVEM loads its registers in order from a copy of the address. Groups (section 4 and 5) come with T060 |
+| `ap68080_predec.sv` | `ap68040_predec.sv` | run at line fill, 4 bits per word: length (3) and "branch" (1); with two pipes also "lane 1 of D2 can do it", in the codes that are left |
+| `ap68080_decode.sv` | `ap68040_decode.sv`, `tools/isa.py`, `tools/ucode.py` | D2; the decoder itself, once for each lane, is `ap68080_dlane.sv`. The attribute ROM has a register behind it (the AP68040's worst path starts in this RAM: E9); a table of its own (`rtl/gen/ap68080_pd_rom.svh`); no MMU instructions. Reference of `tb/tb_decode.sv` and `tb/unit/tb_useq.sv` |
+| `ap68080_issue.sv` | `ap68040_useq.sv` (trial: `study/rtl/x_join.sv`) | D3 with the microcode sequencer; the microcode is kept. No update of an address register is delayed into a later uop, and MOVEM loads its registers in order from a copy of the address. Groups: section 4. I1 and I2 of one slot are `ap68080_iuop.sv` |
 | `ap68080_rf.sv` | new (trial: `study/rtl/x_rf.sv`) | section 8 |
 | `ap68080_agen.sv` | new | AG |
 | `ap68080_dcache.sv` | new (trial: `study/rtl/x_dc.sv`) | DC1..DC3, store buffer, cache modes: `MEMORY.md` |

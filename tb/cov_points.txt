@@ -559,3 +559,38 @@ fwd ammx b t3
 fwd ammx b t4
 fwd ammx store t3
 fwd ammx store t4
+# With two pipes only (T060): a program of a core with one has no `pair`.  Not in the list, for issue makes no such pair: a store into code in slot 0, a pair
+# under trace (the instruction that sets the bit empties the queue, and the next one leaves alone); tb_backend has them.
+pair
+pair order lane 0 first
+pair order lane 1 first
+pair addq first
+pair addq second
+pair fwd first a wb1
+pair fwd first b wb1
+pair fwd second a wb0
+pair fwd second b wb0
+pair fwd second a wb1
+pair fwd second b wb1
+pair fwd second a load
+pair fwd second b load
+pair fwd base addq bank
+pair fwd index addq bank
+pair fwd base wb1
+pair fwd index wb1
+pair branch first right
+pair branch first wrong
+pair branch second right
+pair branch second wrong
+pair jump second
+pair return second
+pair load first
+pair load second
+pair store second
+pair flags of both
+pair flags x of the first
+pair flags of the first
+pair cut fault second
+pair irq behind
+pair replay
+pair fault first

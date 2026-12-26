@@ -6,6 +6,7 @@ mem_port_model
 ap68080_backend PIPES=1
 ap68080_backend PIPES=2
 ap68080 PIPES=1
+ap68080 PIPES=2
 full PIPES=1
 ap68080 PIPES=1 FTRANS_HW=1'b1
 ap68080_fpu

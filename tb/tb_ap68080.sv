@@ -74,6 +74,7 @@
 //               bit 7 FSIN, FCOS, FSINCOS and FTAN                        //
 //   $F2F4 long  poke data;  $F2F0 long  poke: memory at the written        //
 //               address = the data, behind the core's back (DMA)           //
+//   $F2F8 long  counts the pairs that commit (instructions in slot 1)      //
 //   $F2FC word  bit 1: a poke drives snoop_stb a clock after it lands;     //
 //               bit 2 a poke writes four lines $10 apart, bit 3 64 lines;  //
 //               bits 15:8 the clocks a poke waits before it lands          //
@@ -135,8 +136,10 @@ wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
 
 `ifdef NETLIST                                  // syn/netlist_regress.sh: the netlist and the RTL side by side
 `define CORE ap68080_pair
+`define CMT dut.rtl.cmt
 `else
 `define CORE ap68080
+`define CMT dut.cmt
 `endif
 `CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(rst_req), .rst_ack(rst_ack),
@@ -303,6 +306,9 @@ function automatic int unsigned irq_r();
 	return irq_rs;
 endfunction
 
+generate if (`PIPES == 2) begin : g_pairs
+	always_ff @(posedge clk) if (`CMT[1].valid) mem.mem[16'hF2F8 >> 2] <= mem.mem[16'hF2F8 >> 2] + 1;
+end endgenerate
 always_ff @(posedge clk) begin
 	cycles <= cycles + 1;
 	mem.mem[16'hF2AC >> 2] <= cycles;
@@ -415,6 +421,11 @@ always_ff @(posedge clk) begin
 	end
 end
 
+logic ctrace;                              // +commits: every micro-operation that commits
+initial ctrace = $test$plusargs("commits") != 0;
+always_ff @(posedge clk) if (ctrace) for (int p = 0; p < `PIPES; p++) if (`CMT[p].valid)
+	$display("%8d C%0d %08x %04x %s%s%s", cycles, p, `CMT[p].pc, `CMT[p].opw, `CMT[p].reg_we ? $sformatf(" r%0d=%x", `CMT[p].rnum, `CMT[p].val[31:0]) : "",
+	         `CMT[p].upd_we ? $sformatf(" u%0d=%x", `CMT[p].upd_reg, `CMT[p].upd_val) : "", `CMT[p].store ? $sformatf(" st %x", `CMT[p].st_addr) : "");
 logic trace;
 always_ff @(posedge clk)
 	if (trace && ev)

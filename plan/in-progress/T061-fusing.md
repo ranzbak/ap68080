@@ -44,6 +44,9 @@ If the compare-and-branch pair costs the margin (it needs the flags in the same 
 
 (dated lines, only added to)
 
+- 2026-12-26: parked, T060 first. No RTL. `study/model/fuse.py` gives the gain of each kind of pair with one and with two pipes; its run was not finished
+  when this was parked, so there are no numbers yet. Dhrystone today: 944.5 clocks a pass, so the gate of 2 % is 19 clocks.
+
 ## Result
 
 (test command, result, commit hash)

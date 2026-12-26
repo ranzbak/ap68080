@@ -25,9 +25,32 @@ package ap68080_pkg;
 		logic       br;            // the instruction starting here is a branch (or call, return)
 		logic [2:0] len;           // its length in words, 1 to 5; 0: longer or not known, D1 works it out
 	} pd_t;
+	typedef struct packed {        // ... with what the second slot needs
+		logic [1:0] len1;          // the length of an instruction that may go into lane 1 of D2, else 0
+		logic       br;
+		logic [2:0] len;
+	} pdw_t;
+	// PIPES=2 keeps a pdw_t in the four bits of a pd_t: len 6, 7 and what no other instruction has.  (A branch of one word that lane 1
+	// does not take: RTR.  Its length is not known then)
+	function automatic pd_t pd_enc(input logic br, input logic [2:0] len, input logic one);
+		pd_enc = !br ? {one, len} : one ? (len == 3'd1 ? 4'd6 : len == 3'd2 ? 4'd7 : 4'd8) :
+		         len == 3'd1 ? 4'd0 : len == 3'd2 ? 4'd14 : len == 3'd3 ? 4'd15 : {len != 3'd0, len};
+	endfunction
+	function automatic pdw_t pd_dec(input pd_t c);
+		case (c)
+			4'd6:    pd_dec = {2'd1, 1'b1, 3'd1};
+			4'd7:    pd_dec = {2'd2, 1'b1, 3'd2};
+			4'd8:    pd_dec = {2'd3, 1'b1, 3'd3};
+			4'd9, 4'd10, 4'd11: pd_dec = {c[1:0], 1'b0, c[2:0]};
+			4'd12, 4'd13:       pd_dec = {2'd0, 1'b1, c[2:0]};
+			4'd14:   pd_dec = {2'd0, 1'b1, 3'd2};
+			4'd15:   pd_dec = {2'd0, 1'b1, 3'd3};
+			default: pd_dec = {2'd0, 1'b0, c[2:0]};
+		endcase
+	endfunction
 	typedef struct packed {        // one aligned block of 16 bytes, F4 to D1; words outside start..stop-1 are not part of it
 		logic [7:0][15:0] w;
-		pd_t  [7:0]       pd;
+		pdw_t [7:0]       pd;
 		logic [31:4]      pc;
 		logic [2:0]       start;       // first word
 		logic             pred_taken;  // the block ends with a branch predicted taken
@@ -65,6 +88,7 @@ package ap68080_pkg;
 	// Predecoder: what the operation word says about the length (brief index extensions assumed)
 	typedef struct packed {
 		logic       br;      // may be in the branch cache
+		logic       one;     // lane 1 of D2 can do it, unless it is longer than 3 words or has a full extension word
 		logic       fpg;     // FPU general instruction: the command word may drop the EA's words
 		logic       imm;     // ... or EA0 is an immediate whose length depends on more than the size: fpg, or ammx
 		logic       amw;     // AMMX immediate of one word (else four)
@@ -129,6 +153,15 @@ package ap68080_pkg;
 		logic  [3:0] r2;
 	} x80_t;
 
+	// D2's operation word table (tools/ucode.py)
+	typedef struct packed {
+		logic [8:0] ent;                          // 511: none; the attribute ROM has zeros there
+		logic [1:0] szc, nfix;
+		logic [2:0] immk;
+		logic       ea0v, ea1v, leg1;
+		logic [4:0] leg0;                         // EA0 is legal: bit 0 for modes 0 to 6, else bit r of mode 7
+	} pdt_t;
+
 	// D2 to D3: an instruction, its address fields worked out
 	typedef struct packed {
 		logic [31:0] pc, npc;
@@ -158,6 +191,28 @@ package ap68080_pkg;
 		logic [15:0] opc;          // for the commit port: opw, or the prefix in front of it
 `endif
 	} drec_t;
+	// a record of lane 1 (ap68080_dlane, LONG=0): the fields that none of its instructions has are zero
+	function automatic drec_t lane1_rec(input drec_t r);
+		lane1_rec = r;
+		lane1_rec.ilen[3:2] = 2'd0; lane1_rec.ext2 = 16'd0; lane1_rec.exc = 8'd0; lane1_rec.mi = 1'b0; lane1_rec.t0 = 1'b0;
+		lane1_rec.ea0.bs = 1'b0; lane1_rec.ea0.is = 1'b0; lane1_rec.ea0.mi = 2'd0; lane1_rec.ea0.od = 32'd0;
+		lane1_rec.ea1.bs = 1'b0; lane1_rec.ea1.is = 1'b0; lane1_rec.ea1.mi = 2'd0; lane1_rec.ea1.od = 32'd0;
+		lane1_rec.rt2 = 10'd0; lane1_rec.po = 1'b0; lane1_rec.wr = 2'd0; lane1_rec.ren = 4'd0; lane1_rec.ba = 1'b0; lane1_rec.wx = 5'd0; lane1_rec.wy = 5'd0;
+	endfunction
+	// ... and with two decoders, beside it: a direct branch to an odd address; the next instruction comes from decoder 1
+	typedef struct packed {
+		logic        odd, fol;
+	} dord_t;
+
+	// The sequencer of slot 0 to its uop (ap68080_issue.sv to ap68080_iuop.sv)
+	typedef struct packed {
+		logic        s_use1, ptr, ptr1, ind0, ind1;       // memory-indirect addresses: this uop loads a pointer (EA1's); EA0's, EA1's is there
+		logic        ixr;                                 // LOADI: the register's number has come
+		logic        mv_act, mv_one, mv_an, mv_ld, mv_t11;       // MOVEM
+		logic  [3:0] mv_n;
+		logic  [6:0] mv_off, mv_add;
+		logic [17:0] mv_mask;
+	} iseq_t;
 
 	// Units beside the ALU (ap68080_units.sv).  Their uops stay in EX until the result is there; n is the number of
 	// clocks, N_WAIT if it is not known at issue: then RR waits for the unit.
@@ -216,6 +271,8 @@ package ap68080_pkg;
 		logic        rb_hi;      // operand B also reads the wide file
 		logic  [2:0] fuse_kind;  // 0: not a fused pair
 		logic        slot;       // the slot it was issued in
+		logic        aq;         // ADDQ, SUBQ #,An beside a uop that has the address stage: ADD.L #imm,An in the ALU, without flags, and the
+		                         // next group's address may use the sum as if it were an update (imm: -8 to 8; b_reg = d_reg)
 `ifndef SYNTHESIS
 		logic [15:0] opw;        // the operation word, for the commit port
 `endif

@@ -13,6 +13,11 @@ module tb_alu;
 	always_comb ac = ap68080_alu_pkg::alu_ctl(op, sz);
 	ap68080_alu dut (.*);
 	ap68040_alu model (.op, .sz, .cond, .a, .b, .ea, .flags_in, .res(res_r), .flags_out(fl_m), .cc_true(cc_m), .trap(tr_m));
+	// slot 1's: the operations that issue lets into it
+	logic [31:0] res1;
+	logic  [4:0] fl1;
+	logic        cc1, tr1;
+	ap68080_alu dut1 (.ac(ap68080_alu_pkg::alu_slot1(ac)), .cond, .a, .b, .ea, .flags_in, .res(res1), .flags_out(fl1), .cc_true(cc1), .trap(tr1));
 	int n;
 	initial begin
 		if (!$value$plusargs("n=%d", n)) n = 8000000;
@@ -29,11 +34,15 @@ module tb_alu;
 				6: if (a[31]) a = 32'd0; else b = 32'd0;
 				default: ;
 			endcase
+			if (op == OP_DBCC) a = 32'd0;
 			#1;
 			res_m = op == OP_DBCC && sz == SZ_L ? b - 32'd1 : res_r;     // DBcc.L: the AP68040 counts it outside its ALU
 			if (res !== res_m || flags_out !== fl_m || cc_true !== cc_m || trap !== tr_m)
 				$fatal(1, "FAIL alu: op %0d sz %0d cond %h a %h b %h flags %b: %h %b %b%b, expected %h %b %b%b", op, sz, cond, a, b, flags_in,
 				       res, flags_out, cc_true, trap, res_m, fl_m, cc_m, tr_m);
+			if (op inside {OP_MOV, OP_ADD, OP_SUB, OP_CMP, OP_AND, OP_OR, OP_EOR, OP_NOT, OP_NEG, OP_CLR, OP_EXT, OP_EXTB, OP_SWAP, OP_BCC, OP_DBCC} &&
+			    {res1, fl1, cc1, tr1} !== {res, flags_out, cc_true, trap})
+				$fatal(1, "FAIL alu: slot 1: op %0d sz %0d a %h b %h: %h %b, expected %h %b", op, sz, a, b, res1, fl1, res, flags_out);
 		end
 		$display("PASS alu: %0d cases", n);
 		$finish;

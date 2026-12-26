@@ -4,7 +4,7 @@
 //   op <word>     executed; opx <word>: ended in an exception            am <n>, fp <n>: operation of an AMMX, FPU instruction
 //   vec <n>       exception taken                                        fwd ...: where an operand came from
 //   stall ...     why something waited or was issued again               flush ...: why everything younger was thrown away
-//   issue ..., fetch ...: special ways through D3 and the front end
+//   issue ..., fetch ...: special ways through D3 and the front end        pair ...: two instructions as one group (PIPES=2)
 // (States and kinds that are enumerations of a module are numbers here: Verilator cannot look them up from outside.)
 `timescale 1ns/1ps
 module cov_tap;
@@ -199,8 +199,54 @@ module cov_tap;
 		end
 	end
 
+	// pairs: how they are made, where slot 1's operands come from, what happens to them
+	generate if (`PIPES == 2) begin : g_pair
+		always_ff @(posedge clk) if (fd != 0 && tb_ap68080.rst_n) begin
+			`COV("pair", 1'b1)                                                   // (this list counts then)
+			`COV("pair order lane 0 first", `IS.em[1] && !`IS.h_lane)
+			`COV("pair order lane 1 first", `IS.em[1] && `IS.h_lane)
+			`COV("pair addq first", `IS.em[1] && `IS.h_aq)
+			`COV("pair addq second", `IS.em[1] && `IS.h2_aq)
+			if (`EX.v3[1] && !`EX.ex_w && !`BE.kill) begin                                       // DC3
+				`COV("pair fwd first a wb1", `EX.x3[0].a_src == 0 && `EX.sel[0][0] == 3)
+				`COV("pair fwd first b wb1", `EX.x3[0].b_src == 0 && `EX.sel[0][1] == 3)
+				`COV("pair fwd second a wb0", `EX.x3[1].a_src == 0 && `EX.sel[1][0] == 2)
+				`COV("pair fwd second b wb0", `EX.x3[1].b_src == 0 && `EX.sel[1][1] == 2)
+				`COV("pair fwd second a wb1", `EX.x3[1].a_src == 0 && `EX.sel[1][0] == 3)
+				`COV("pair fwd second b wb1", `EX.x3[1].b_src == 0 && `EX.sel[1][1] == 3)
+				`COV("pair fwd second a load", `EX.x3[1].a_src == 2)
+				`COV("pair fwd second b load", `EX.x3[1].b_src == 2)
+			end
+			if (`AG.rr_go) begin                                       // RR
+				`COV("pair fwd base addq bank", `AG.rrv[0] && `AG.spec[`AG.rrn[0]] && `AG.aq_b[0])
+				`COV("pair fwd index addq bank", `AG.rrv[1] && `AG.spec[`AG.rrn[1]] && `AG.aq_b[1])
+				`COV("pair fwd base wb1", `AG.rrv[0] && `AG.rrs[0] == 3)
+				`COV("pair fwd index wb1", `AG.rrv[1] && `AG.rrs[1] == 3)
+			end
+			if (`WB.done && `WB.two) begin                                       // EX, the pair commits or is cut
+				`COV("pair branch first right", `EX.ex_x[0].br == 1 && !`BE.ex_mis[0])
+				`COV("pair branch first wrong", `EX.ex_x[0].br == 1 && `BE.ex_mis[0])
+				`COV("pair branch second right", !`BE.ex_mis[0] && `EX.ex_x[1].br == 1 && !`BE.ex_mis[1])
+				`COV("pair branch second wrong", !`BE.ex_mis[0] && `EX.ex_x[1].br == 1 && `BE.ex_mis[1])
+				`COV("pair jump second", `EX.ex_x[1].br == ap68040_pkg::BR_IMM || `EX.ex_x[1].br == ap68040_pkg::BR_EA)
+				`COV("pair return second", `EX.ex_x[1].br == ap68040_pkg::BR_A)
+				`COV("pair load first", `BE.ex_rd && !`WB.ex_slot)
+				`COV("pair load second", `BE.ex_rd && `WB.ex_slot)
+				`COV("pair store second", `BE.ex_st && `WB.ex_slot)
+				`COV("pair flags of both", |`EX.ex_x[0].ccr_we && |`EX.ex_x[1].ccr_we)
+				`COV("pair flags x of the first", `EX.ex_x[0].ccr_we[4] && |`EX.ex_x[1].ccr_we && !`EX.ex_x[1].ccr_we[4])
+				`COV("pair flags of the first", |`EX.ex_x[0].ccr_we && !(|`EX.ex_x[1].ccr_we))
+				`COV("pair cut fault second", `WB.ex_slot && `WB.ex_flt)
+				`COV("pair irq behind", `WB.x_any && `WB.irq)
+			end
+			if (`BE.ex_v[1] && !`BE.kill) begin                                       // EX, it does not
+				`COV("pair replay", `BE.again && !`WB.flt)
+				`COV("pair fault first", `WB.flt)
+			end
+		end
+	end endgenerate
 	// the units' own forwarding
-	generate if (`PIPES == 1) begin : g_u
+	generate if (1) begin : g_u
 		always_ff @(posedge clk) if (fd != 0 && tb_ap68080.rst_n) begin
 			`COV("fwd ammx a t3",    |{`BE.g_units.units.ammx.fwa[0][0], `BE.g_units.units.ammx.fwa[1][0]})
 			`COV("fwd ammx a t4",    |{`BE.g_units.units.ammx.fwa[0][1], `BE.g_units.units.ammx.fwa[1][1]})

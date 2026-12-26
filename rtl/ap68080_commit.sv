@@ -23,6 +23,11 @@
 //            T13 SSW are written as address register updates; an access error: also T7 WB1S and T0 to T3 (PD0 = WB1D, to PD3)
 //   S_BUSY, S_RST   RESET: the data cache writes its dirty lines, the bus unit finishes, then nresetout is low
 //
+// Two slots.  Slot 1 commits only if slot 0 does, and has no effect (`cut`) when something comes between the two: a wrong prediction of
+// slot 0, a trace, a store of slot 0 into code, an access error of slot 1.  Slot 0 commits then, and slot 1's instruction is fetched
+// again: it is in slot 0 after that.  All but the first are an `att` without an exception, whose next PC is slot 1's.  An access of
+// slot 1 that is cut has not reached the bus, but for the read whose bus error is the reason.
+//
 // So nothing is recognised in two places, and an interrupt waits for one thing only: the end of the instruction (its routine's
 // last uop, if that was an exception: then it comes before the handler's first instruction).
 //
@@ -73,6 +78,8 @@ module ap68080_commit
 	input  wire logic      [4:0]               ccr,
 	// the oldest group: in WB, or waiting with an exception
 	input  wire bside_t                        cp_bs,
+	input  wire logic                          cp_bs1,
+	input  wire logic      [31:0]              cp_pc0,
 	input  wire logic      [31:0]              cp_pc,
 	input  wire logic      [3:0]               cp_ilen,
 	input  wire logic      [7:0]               cp_exc,
@@ -82,7 +89,8 @@ module ap68080_commit
 	output logic                               kill, redir, jump, hold,
 	output logic      [31:0]                   target,
 	output bres_t                              res,         // to the fetch unit
-	output logic                               commit,
+	output logic                               commit, commit_f,      // ... and its flags count for ccr_arch
+	output logic                               cut,         // EX: slot 0 commits without slot 1, for another reason than a wrong prediction
 	output logic                               st_push,     // the group's store goes into the store buffer
 	input  wire logic                          ex_code,     // ... and may be one into code that is cached or on its way: its line is
 	output logic                               st_code,     // invalidated, and what follows the instruction is fetched again after that
@@ -132,35 +140,43 @@ module ap68080_commit
 	logic        cs;                             // this instruction has stored into code
 	logic [4:0]  t_reg;
 	logic [31:0] t_val;
+	logic        trc;                            // a trace may be due at the next boundary
 	wire logic mis0   = ex_mis[0];
-	wire logic flt    = ex_v[0] && ex_flt && !(PIPES > 1 && ex_slot && mis0);
-	wire logic replay = ex_slow && !flt && !(PIPES > 1 && ex_slot && mis0);
-	wire logic done   = !rst && !kill && ex_v[0] && !ex_w && !ex_slow;                      // the group commits
+	wire logic two    = PIPES > 1 && ex_v[PIPES-1];
+	assign     cut    = two && (trc || (ex_slot ? ex_flt : ex_code));
+	wire logic only0  = two && (cut || mis0);
+	wire logic no_acc = only0 && ex_slot;                                     // the access is slot 1's
+	wire logic flt    = ex_v[0] && ex_flt && !(two && ex_slot);
+	wire logic replay = ex_slow && !flt && !no_acc;
+	wire logic done   = !rst && !kill && ex_v[0] && !ex_w && (!ex_slow || no_acc);          // the group commits
 	wire logic uxv    = ex_u && ux.v;
-	wire logic odd    = ex_odd[0] || (PIPES > 1 && !mis0 && ex_v[PIPES-1] && ex_odd[PIPES-1]);
+	wire logic odd1   = two && !only0 && ex_odd[PIPES-1];
+	wire logic odd    = ex_odd[0] || odd1;
+	wire logic odd_a  = PIPES > 1 && ex_slot ? odd1 : ex_odd[0];              // ... in the slot with the address
+	wire logic mis_n  = mis0 || (two && !cut && ex_mis[PIPES-1]);
 	if (PIPES > 1) begin : g_drop
-		always_ff @(posedge clk) drop1 <= mis0 && ex_v[PIPES-1];
+		always_ff @(posedge clk) drop1 <= mis0 && two;
 	end
 	else begin : g_nodrop
 		assign drop1 = 1'b0;
 	end
 	always_ff @(posedge clk) begin
 		kill   <= !rst && !kill && (bad || fe || (ex_v[0] && (ex_slow || (!ex_w && (|(ex_v & ex_mis) || ((x_any || ex_code) && ex_last) || uxv || ex_trap || odd)))));
-		att    <= (!rst && !kill && (bad || fe || flt)) || (done && (((x_any || ex_code) && ex_last) || uxv || ex_trap || odd));
+		att    <= (!rst && !kill && (bad || fe || flt)) || (done && (((x_any || ex_code) && ex_last) || uxv || ex_trap || odd || cut));
 		redir  <= !replay;
-		mis    <= |(ex_v & ex_mis);
+		mis    <= ex_v[0] && mis_n;
 		taken  <= ex_taken;
-		target <= mis0 ? ex_tgt[0] : ex_tgt[PIPES-1];
+		target <= two && !mis0 ? ex_tgt[PIPES-1] : ex_tgt[0];
 		for (int p = 0; p < PIPES; p++) begin
-			v[p]     <= !rst && !kill && ex_v[p] && !ex_w && !replay && !flt && !(p > 0 && mis0);
+			v[p]     <= !rst && !kill && ex_v[p] && !ex_w && !replay && !flt && !(p > 0 && only0);
 			d_v[p]   <= ex_d_v[p];
 			d_reg[p] <= ex_d_reg[p];
 		end
 		// the access belongs to ex_slot.  A jump to an odd address leaves the stack pointer and pushes nothing; the FPU
 		// may take its store back
-		st    <= done && ex_st && !odd && !(ex_u && ux.nost) && !(PIPES > 1 && ex_slot && mis0);
+		st    <= done && ex_st && !odd_a && !(ex_u && ux.nost) && !no_acc;
 		st_code <= done && ex_code;
-		upd_v <= (done && ex_upd_v && !odd && !(uxv && ux.k == X_EXC && !ux.keep) && !(PIPES > 1 && ex_slot && mis0)) || t_we;
+		upd_v <= (done && ex_upd_v && !odd_a && !(uxv && ux.k == X_EXC && !ux.keep) && !no_acc) || t_we;
 		upd_reg <= t_we ? t_reg : ex_upd_reg;
 		upd_val <= t_we ? t_val : ex_upd_val;
 		if (ex_rejd && !kill) begin                            // (nothing is in EX while t_we is set)
@@ -169,11 +185,12 @@ module ap68080_commit
 		ccr_load <= kill || rst;
 		if (rst) ccr_arch <= '0;
 		else begin
-			if (v[0] && !drop1 && !we_stp) ccr_arch <= ccr;       // also of a uop that redirects: MOVE to SR writes the flags
+			if (commit_f && !we_stp) ccr_arch <= ccr;       // also of a uop that redirects: MOVE to SR writes the flags
 			for (int f = 0; f < 5; f++) if (l_arch[f]) ccr_arch[f] <= l_f[f];
 		end
 	end
-	assign commit  = v[0];
+	assign commit   = v[0];
+	assign commit_f = v[0] && !drop1;
 	// the address register that a uop before the last one has stepped: its value before that
 	logic        l_last, un_v, x_un;
 	logic  [4:0] un_r;
@@ -187,7 +204,7 @@ module ap68080_commit
 		end
 	end
 	assign jump    = kill && redir && !att;
-	assign res     = '{v: v[0] && cp_bs.v, kind: cp_bs.kind, taken: taken, known: cp_bs.known, way: cp_bs.way,
+	assign res     = '{v: (PIPES > 1 && cp_bs1 ? v[PIPES-1] : v[0]) && cp_bs.v, kind: cp_bs.kind, taken: taken, known: cp_bs.known, way: cp_bs.way,
 	                   retarget: cp_bs.wrong || (mis && cp_bs.pred && taken), last: cp_bs.last,
 	                   target: mis ? target[31:1] : cp_bs.target};
 	assign st_push = st;
@@ -246,6 +263,8 @@ module ap68080_commit
 	logic        vx, vbad;                       // the last routine is or was one of vector 2 or 3, the first or the reset's; a store of it failed
 	logic        fresh;                          // ... and nothing has committed since
 	logic        f_st;                           // the frame is a store's
+	logic        c_s0, c_cut;                    // the cause is slot 0's, of two; slot 1 is cut off
+	wire logic [31:0] c_pc = PIPES > 1 && c_s0 ? cp_pc0 : cp_pc;
 	wire logic   fe     = fe_v && !hold;
 	wire logic   is_tr  = !x_we && (tr || tb[1] || (tb[0] && x_flow));
 	wire logic   is_f2  = x_vec == 8'd3 || x_vec == 8'd5 || x_vec == 8'd6 || x_vec == 8'd7;
@@ -265,7 +284,9 @@ module ap68080_commit
 	always_ff @(posedge clk) begin
 		c_bad <= bad; c_trap <= done && ex_trap; c_chk <= ex_chk; c_odd <= done && odd; c_flt <= flt; c_fe <= fe;
 		c_ux  <= ux; c_ux.v <= done && uxv;
+		c_s0  <= two && (only0 || flt); c_cut <= only0;
 		cs    <= cs_n;
+		trc   <= tb != 2'd0 || tr;
 		x_any <= irq || tb != 2'd0 || tr || cs_n || we_v || vx || (refetch && rtn != R_RESUME);     // (one instruction at least between two)
 		x_v   <= 1'b0; sr_we <= 1'b0; t_we <= 1'b0;
 		vbad  <= vx && (vbad || we_st);
@@ -284,19 +305,19 @@ module ap68080_commit
 			x_rst  <= c_ux.v && c_ux.k == X_RESET;
 			x_stop <= c_ux.v && c_ux.k == X_STOP;
 			x_rte  <= c_ux.v && c_ux.k == X_RTE;
-			x_flow <= cp_t0 || (cp_bs.v && taken) || rtn == R_RTE;
+			x_flow <= (cp_t0 && !c_cut) || (cp_bs.v && taken) || rtn == R_RTE;
 			x_dbl  <= dbl || (c_bad && cp_exc == EXC_MISS);
 			x_vec  <= c_flt || c_fe ? 8'd2 : c_bad ? cp_exc : c_odd ? 8'd3 : c_trap ? (c_chk ? 8'd6 : 8'd7) : c_ux.vec;
 			x_fv   <= c_flt || c_fe || (c_ux.v && c_ux.fv); x_fmt <= c_flt || c_fe ? 4'd7 : c_ux.fmt;
 			x_ssw  <= c_fe ? {9'b0_001_0_00_00, sr[13], 2'b10} : wb_ssw;
-			x_ipc  <= c_fe ? {fe_pc, 1'b0} : cp_pc;
+			x_ipc  <= c_fe ? {fe_pc, 1'b0} : c_pc;
 			x_un   <= c_flt && un_v;
-			x_adr  <= c_fe ? {fe_fa, 1'b0} : c_flt ? wb_ea : c_odd ? {target[31:1], 1'b0} : direct ? {cp_bs.target, 1'b0} : c_ux.v && c_ux.fv ? c_ux.addr : cp_pc;
+			x_adr  <= c_fe ? {fe_fa, 1'b0} : c_flt ? wb_ea : c_odd ? {target[31:1], 1'b0} : direct ? {cp_bs.target, 1'b0} : c_ux.v && c_ux.fv ? c_ux.addr : c_pc;
 			// the PC to stack: this, and in the next clock x_add
 			if (!nestf) x_pc <= nest ? 32'd0 : (!c_exc && mis) || (jsr && !direct) ? target :
-			          (!c_exc && cp_bs.v && cp_bs.pred && taken) || (jsr && direct) ? {cp_bs.target, jsr} : c_fe ? {fe_pc, 1'b0} : cp_pc;
+			          (!c_exc && cp_bs.v && cp_bs.pred && taken) || (jsr && direct) ? {cp_bs.target, jsr} : c_fe ? {fe_pc, 1'b0} : c_exc ? c_pc : cp_pc;     // (cut: slot 1's)
 			x_add  <= nestf || c_fe ? 10'd0 : nest ? {rvec, 2'b00} : c_exc ? follow ? {5'd0, cp_ilen, 1'b0} : !(c_odd || direct) || cp_bs.jc == JC_PC || jsr ? 10'd0 :
-			          cp_bs.jc == JC_JMPX ? 10'd6 : 10'd2 : mis || (cp_bs.v && cp_bs.pred && taken) ? 10'd0 : {5'd0, cp_ilen, 1'b0};
+			          cp_bs.jc == JC_JMPX ? 10'd6 : 10'd2 : mis || c_cut || (cp_bs.v && cp_bs.pred && taken) ? 10'd0 : {5'd0, cp_ilen, 1'b0};
 		end
 		case (sx)
 			// (a unit still has a result to write: CCR, port 0; what the stores bring must be known before an access or address
@@ -385,7 +406,7 @@ module ap68080_commit
 
 `ifndef SYNTHESIS
 	logic [31:0] s_ea; logic [1:0] s_sz; logic s_slot;
-	always_ff @(posedge clk) if (ex_rejd && !kill && !rst && (ex_st || ex_code || ex_u || ex_trap || |(ex_v & ex_mis) || t_we)) begin
+	always_ff @(posedge clk) if (ex_rejd && !kill && !rst && (ex_st || ex_code || ex_u || ex_trap || |(ex_v & ex_mis) || two || t_we)) begin
 		$display("FAIL: commit: a uop with a store, an exception or a branch is rejected late"); $finish;
 	end
 	always_ff @(posedge clk) begin s_ea <= ex_ea; s_sz <= ex_size; s_slot <= ex_slot; end
@@ -394,7 +415,7 @@ module ap68080_commit
 		for (int p = 0; p < PIPES; p++) begin
 			cmt[p].valid = v[p] && rtn != R_RESUME && !we_stp; cmt[p].pc = cp_pcs[p]; cmt[p].opw = cp_opw[p]; cmt[p].fused = cp_fused[p];
 			// an exception's routine belongs to the instruction, and a throwaway frame's RTE goes on
-			cmt[p].last = cp_last[p] && !(kill && att && (c_exc ? !dbl : c_ux.v && c_ux.k == X_RTE));
+			cmt[p].last = cp_last[p] && !(kill && att && p == (v[PIPES-1] ? PIPES-1 : 0) && (c_exc ? !dbl : c_ux.v && c_ux.k == X_RTE));
 			cmt[p].exc = rtn == R_EXC; cmt[p].vec = dbl ? 8'd2 : rvec;
 			cmt[p].reg_we = v[p] && d_v[p]; cmt[p].rnum = {1'b0, d_reg[p]}; cmt[p].val = {32'd0, wb_res[p]};
 			cmt[p].sr = {sr, 3'd0, p == 0 ? ccr_s0 : ccr};

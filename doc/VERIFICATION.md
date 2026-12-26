@@ -12,7 +12,7 @@ this repository under the same paths (task T002).
 | Decoder and sequencer against the AP68040's (T014) | `tb/unit/tb_useq.sv`: `tb/run_unit.sh useq [X080=0] [+seed=<n>]` | Both cores decode the same 600,000 instructions, every operation word at least three times; what their micro-operations do must be equal. Not compared: the 68080 forms the AP68040 does not have (`differs`), of which only the vector is checked. Before that a list of 259 instructions that must run or trap (`ISA.md` sections 3 and 4). A new 68080 row of `ISA.md` gets its line in that list. Both sides read the same microcode ROM and entry table: a wrong word in them is not found here but by the directed programs. | new |
 | cputest corpus replay (WinUAE cputest data for the 68040) | `tb/run_cputest.py`, `tb/tb_cputest.sv`, `tools/cputest/` | **The yardstick for "100 % 68040".** | bench port only |
 | Oracle (Musashi-style dump for comparison) | `tools/oracle/dump68k.cpp` | Seed of the reference model, section 3. | |
-| Random dual-issue programs | `tb/run_dualrand.sh`, `tools/dualrand/gen.py` | Becomes the pipe-count differential: the same random program with `PIPES=1` and `PIPES=2`, every checkpoint equal. | generator gets memory operands and fusable pairs; `UNITS=1` (T028): lock step instead, with one pipe |
+| Random dual-issue programs | `tb/run_dualrand.sh`, `tools/dualrand/gen.py` | Becomes the pipe-count differential: the same random program with `PIPES=1` and `PIPES=2`, every checkpoint equal. | generator gets memory operands and fusable pairs; `UNITS=1` (T028): lock step instead; `UNITS=0`: these programs in lock step |
 | AMMX tests | `tb/asm/t_ammx*.s`, `tb/tools/gen_ammx.py`, `sw/ammxtest` | Unchanged; new rows for the instructions ISA.md marks "build". | |
 | 68080 integer additions (T030) | `tb/asm/t_x080_<row>.s`, `t_x080_off.s` (`X080=0`) by `tb/tools/gen_x080_rows.py`; `t_x080_rnd.s` by `gen_x080_rnd.py [seed] [instructions]` | One program per row of ISA.md 3.1, made of the unit tests of the model (`ref/test_x080.cpp`, values from the manual): D, A, B, E registers, accumulators, flags, memory, vector and PC compared. The random program checks nothing itself: lock step, `+irq=rand`. | new |
 | FINT, FMOVERZ (T036) | `t_fint.s`, `t_fmoverz.s` by `tb/tools/gen_fint.py [rz]` | Results by exact fractions on the host: every place of the binary point, ties and their neighbours, special values, in the four modes; FPSR, `INEX2` enabled, denormal operands. `$F2E8` bit 4 tells a program that the core has FINT. | new |
@@ -55,15 +55,23 @@ once for each long word of their data and code with an error there, in three cac
 long words must give an error. The cputest corpus has no bus errors (its AE groups are address errors): `tb/sets/buserr_insn.txt` runs the instructions whose routines or restart T023 changed.
 **Line fills** (T024). `tb_fill` is the whole core with random programs of loads, stores, CPUSH and CINV on a few lines, most of one set, with chipset writes to the line that is on the bus and
 with bus errors that come once: an access error may name only an operand that holds the bad long word. `bench_miss` and `bench_nocache` are measurements that check their sums: clocks of loops that miss, and without the caches.
-**Units beside the pipeline** (T028). `tb/unit/tb_backend.sv` with one pipe: seed 0 has every kind of late result in front of every kind of reader or
+**Units beside the pipeline** (T028). `tb/unit/tb_backend.sv`: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
 every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 24 loops: a wait too many fails as well as one too few.
+**Lane 1 of the decoder** (T060). `tb/build_decode.sh`: every operation word that the predecoder lets into lane 1, with six sets of words behind it, gives the same record as in lane 0;
+`tb_ap68080` counts the pairs that commit at $F2F8, and `t_s1fwd` asks for them. `t_pair`: what comes between the two of a pair in a program (access errors of either, trace, interrupts
+at every distance), passes with one pipe too.
+
+**Pairs** (T060b). `tb_backend PIPES=2 +events=-1`: random pairs, units between them, and something that comes between or behind the two uops: a store into code, a forbidden
+access, an interrupt, a trace of every instruction, a jump to an odd address. The bench plays the front end and offers only slot 1's uop after a cut. It checks the PC, flags and address of
+every frame, that each uop commits once, that no device byte is read twice, and that the fetch unit hears of each branch once. `PIPES=1 +flat` runs the same programs with one pipe.
 **FPU operations beside the pipeline** (T029). `t_fpu_dep` writes its code at run time: 14 producers of an FP register, FPSR, FPCR or FPIAR in front of 17 readers, 0 to 8
 instructions apart, then chains of 24 drawn ones; random operands (a third no ordinary number), random FPCR, traps, trace, and with `+irq=rand +timeout=30000000` a task switch in
 between. In lock step only: the program itself just compares two runs of the same code.
 `t_fpu_opnd` (T046): one operand (zero, denormal, unnormal, ordinary, each group of bits that the test in EX takes together) from memory or Dn, forwarded or not, and right behind it an integer
 instruction, a branch, a store, a late result or another FPU operation; it checks itself that the trap comes once and that everything around is done once.
-`UNITS=1 tb/run_dualrand.sh 1 200`: random programs with a third of unit instructions, in lock step.
+`UNITS=1 tb/run_dualrand.sh 1 200`: random programs with a third of unit instructions, in lock step. With `DEFS="+define+PIPES=2"`, and `UNITS=0` too, they are
+the best test of slot 1's forwarding: nearly every one has all its sources, of the programs of `tools/rand` one in 30.
 `int_all` (T016) adds the instructions with routines of their own. Their programs, `t_movem`, `t_bf`, `t_bcd`, `t_muldiv_mul`, `t_muldiv_div`, `t_cas`,
 `t_chk2`, `t_move16`, `t_frame` (LINK, UNLK, RTD, RTR, TAS, MOVEP) and `t_mix` (sequences of them), come from
 `tb/tools/gen_t_ucode.py`: every case loads all registers, runs one instruction and adds registers, CCR and 256 bytes round a
@@ -251,7 +259,8 @@ end. The list is `tb/cov_points.txt`; `tb/cov_check.py` prints the points that n
 have. A point never hit fails the milestone gate. `tb/cov_check.py <programs>` does it for the rows and directed programs, with
 the model's trace.
 
-With a second pipe or fusing (T060) the list needs their points: the slot of each row, the fused pair kinds, the sources of slot 1.
+The points `pair ...` are for the core with two pipes (T060): how pairs are made, the sources of slot 1, the ways a pair is cut or issued again. They count
+if the files come from such a core (`COV=1 tb/run_rand.sh 1 200 PIPES=2`). Fusing needs its points still: the kinds of fused pairs.
 
 ## 6. Gate-level and synthesis checks
 

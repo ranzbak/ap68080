@@ -48,6 +48,7 @@ else:
 rows = [e for e in map(lookup, sorted(ops)) if e]
 hit.update({'row %s %s.%s' % (e.pat, e.name, e.sz) for e in rows} - set(hit))
 points = [l.strip() for l in open(REPO / 'tb/cov_points.txt') if l.strip() and l[0] != '#' and l.startswith(only)]
+if 'pair' not in hit: points = [q for q in points if not q.startswith('pair')]            # one pipe
 missing = [q for q in points if q not in hit]
 print('ucode = 1 used:', ' '.join(sorted({e.name for e in rows if e.ucode})) or 'none')
 for q in missing: print('NOT HIT', q)
