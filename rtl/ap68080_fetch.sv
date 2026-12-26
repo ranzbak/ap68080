@@ -38,7 +38,8 @@ module ap68080_fetch import ap68080_pkg::*; #(
 	parameter int PIPES = ap68080_pkg::PIPES,
 	parameter int IC_KB = ap68080_pkg::IC_KB,
 	parameter int BTC_N = ap68080_pkg::BTC_N, parameter int BTC_WAYS = ap68080_pkg::BTC_WAYS,
-	parameter int BHT_N = ap68080_pkg::BHT_N, parameter int RAS_N = ap68080_pkg::RAS_N
+	parameter int BHT_N = ap68080_pkg::BHT_N, parameter int RAS_N = ap68080_pkg::RAS_N,
+	parameter bit X080 = ap68080_pkg::X080
 ) (
 	input  wire logic        clk, rst_n,          // after a reset nothing is fetched before the first ex_v
 	// D1 to D2: taken in every clock without stall; in order, slot 0 first
@@ -353,10 +354,16 @@ ap68080_bram #(.AW(IW+2), .DW(72), .NP(4)) u_icx (.clk, .we(ic_ww), .wa(ic_wa), 
 
 assign miss = f3_v && !f3_hit;
 logic r_v, byp;                                   // byp: into the empty window, not into r
+logic bk_r;                                       // the block before it ended in what may be a BANK prefix: what follows one goes into lane 0
 fq_t  r, rn;
 always_comb begin
 	rn.w           = ic_q[f3_way][127:0];
-	rn.pd          = {ic_qx[f3_way * 18 +: 16], ic_q[f3_way][143:128]};
+	for (int i = 0; i < 8; i++) begin
+		logic [31:0] c;
+		c = {ic_qx[f3_way * 18 +: 16], ic_q[f3_way][143:128]};
+		rn.pd[i] = PIPES == 1 ? {2'd0, c[4*i +: 4]} : pd_dec(c[4*i +: 4]);
+	end
+	if (bk_r) rn.pd[0].len1 = 2'd0;
 	rn.pc          = f3_pc[31:4];
 	rn.start       = f3_pc[3:1];
 	rn.pred_taken  = f3_pt;
@@ -424,6 +431,7 @@ always_ff @(posedge clk) begin
 	f3_v <= ((f2_v && !miss) || rp2) && !flush;
 	r_v  <= f3_v && f3_hit && !flush && !byp;
 	r    <= rn;
+	if (f3_v && f3_hit) bk_r <= PIPES > 1 && X080 && rn.w[7][15:4] == 12'h710;
 	if (!rst_n) begin f3_v <= 1'b0; r_v <= 1'b0; end
 end
 
@@ -507,11 +515,13 @@ end
 // predecode: long words move through s[0], s[1], s[2] and into the row buffer; a word sees the three behind it
 typedef struct packed { logic v; logic [3:0] ix; logic [31:0] d; } fl_t;
 fl_t         s [3];
+logic        k0, k1;                              // the words in front may look at s[0], s[1]
 logic        sh;
 logic [3:0]  fl_ix;
 logic [31:0] sl_op;                               // the long instruction's operation word, for the predecoder
 pdl_t        s_pd [2];
 pd_t         s_len [2];
+logic [2:0]  s_bk;                                // s[2]'s words, and the one in front of them, may be BANK prefixes
 assign sh = fill_v || fl_drain || sl == 4'd1 || sl == 4'd2;
 always_ff @(posedge clk) begin
 	fl_end <= 1'b0;
@@ -520,7 +530,13 @@ always_ff @(posedge clk) begin
 	if (fill_v && fill_last) fl_drain <= 1'b1;
 	if (sl_go) s[0] <= '{v: 1'b0, ix: '0, d: sl_op};
 	else if (sh) s[0] <= '{v: fill_v, ix: fl_ix, d: fill_data};
-	if (sh) begin s[1] <= s[0]; s[2] <= s[1]; end
+	if (sh) begin
+		s[1] <= s[0]; s[2] <= s[1];
+		s_bk <= {s_bk[0], s[1].d[31:20] == 12'h710, s[1].d[15:4] == 12'h710};
+		// known unless it lies in another line, has not come, or came with a bus error (the words in front may be used all the same, and
+		// it may be good when it is read again)
+		k0 <= fill_v && !fill_bad && fl_ix != 4'd0; k1 <= k0;
+	end
 	ic_we <= 1'b0;
 	if (sh && s[2].v) begin
 		{ic_w[{s[2].ix[1:0], 1'b0}], ic_w[{s[2].ix[1:0], 1'b1}]}   <= s[2].d;
@@ -532,14 +548,10 @@ always_ff @(posedge clk) begin
 	if (!rst_n) begin fl_drain <= 1'b0; ic_we <= 1'b0; fl_end <= 1'b0; s[0].v <= 1'b0; s[1].v <= 1'b0; s[2].v <= 1'b0; end
 end
 always_comb for (int i = 0; i < 4; i++) ic_ww[i] = ic_we && fl_way == 2'(i);
-ap68080_predec u_pd0 (.clk, .en(sh), .iw(s[0].d[31:16]), .q(s_pd[0]));
-ap68080_predec u_pd1 (.clk, .en(sh), .iw(s[0].d[15:0]),  .q(s_pd[1]));
-// the words behind s[2]: known unless they lie in another line or have not come
-logic k1, k0;
-assign k1 = s[1].v && s[2].ix != 4'd15;
-assign k0 = k1 && s[0].v && s[1].ix != 4'd15;
-ap68080_pdlen u_len0 (.d(s_pd[0]), .w({s[1].d[15:0], s[1].d[31:16], s[2].d[15:0]}),  .wv({k1, k1, 1'b1}), .pd(s_len[0]));
-ap68080_pdlen u_len1 (.d(s_pd[1]), .w({s[0].d[31:16], s[1].d[15:0], s[1].d[31:16]}), .wv({k0, k1, k1}),   .pd(s_len[1]));
+ap68080_predec #(.PIPES(PIPES), .X080(X080)) u_pd0 (.clk, .en(sh), .iw(s[0].d[31:16]), .q(s_pd[0]));
+ap68080_predec #(.PIPES(PIPES), .X080(X080)) u_pd1 (.clk, .en(sh), .iw(s[0].d[15:0]),  .q(s_pd[1]));
+ap68080_pdlen #(.PIPES(PIPES)) u_len0 (.d(s_pd[0]), .pre(X080 && s_bk[2]), .w({s[1].d[15:0], s[1].d[31:16], s[2].d[15:0]}),  .wv({k1, k1, 1'b1}), .pd(s_len[0]));
+ap68080_pdlen #(.PIPES(PIPES)) u_len1 (.d(s_pd[1]), .pre(X080 && s_bk[1]), .w({s[0].d[31:16], s[1].d[15:0], s[1].d[31:16]}), .wv({k1 && k0, k1, k1}),   .pd(s_len[1]));
 
 // ---------------------------------------------------------------- redirects that come through a register
 always_ff @(posedge clk) begin
@@ -558,6 +570,7 @@ logic          b_go;                              // what crosses out of row a n
 logic          a_v, b_v, src_v, a_free, adv, pop, q_ne, q_we;
 logic [QW:0]   q_w, q_r;
 logic [2:0]    rp;
+(* keep = "true", preserve *) logic [2:0] rp_w;    // a copy of rp for the 80 multiplexers of slot 0's words: rp itself decides the lengths
 logic          exh;                               // row a is used up (its last instruction ended in the next row's branch)
 assign fe_pc = sl_cont ? sl_pc : a_v && !exh ? {a.pc, rp} : f3_pc;
 assign q_ne  = q_w != q_r;
@@ -568,7 +581,8 @@ assign nxt   = byp ? rn : b_v ? b : src;
 assign a_free = !a_v || adv;
 assign pop   = src_v && (a_free || !b_v);
 assign q_we  = r_v && (q_ne || !pop);
-ap68080_lutram #(.AW(QW), .DW($bits(fq_t))) u_q (.clk, .we(q_we), .wa(q_w[QW-1:0]), .wd(r), .ra(q_r[QW-1:0]), .q(qo));
+// (r_v and not q_we: a row that is not used is written with what goes past the empty queue.  q_we comes late.)
+ap68080_lutram #(.AW(QW), .DW($bits(fq_t))) u_q (.clk, .we(r_v), .wa(q_w[QW-1:0]), .wd(r), .ra(q_r[QW-1:0]), .q(qo));
 always_ff @(posedge clk) begin
 	// up to six blocks are on the way when go_r falls: F1, F2, F3, r, and two more addresses
 	go_r <= run && !inv_pend && !(inv_v && inv_rdy) && (q_w - q_r) <= (QW+1)'((1 << QW) - 6);
@@ -581,10 +595,12 @@ end
 // One instruction: from word p, ending before word e (of 16; 8 and up are row b).  In the shift loop: v, e, ep.
 logic [15:0]      win [32];
 logic [2:0]       wl [16];
+logic [1:0]       wl1 [16];                       // ... of what lane 1 can do
 logic [15:0]      wbr;
 always_comb begin
 	for (int i = 0; i < 8; i++) begin
 		win[i] = a.w[i]; win[i+8] = b.w[i]; win[i+16] = '0; win[i+24] = '0;
+		wl1[i] = a.pd[i].len1; wl1[i+8] = b.pd[i].len1;
 		wl[i] = a.pd[i].len; wl[i+8] = b.pd[i].len; wbr[i] = a.pd[i].br; wbr[i+8] = b.pd[i].br;
 	end
 end
@@ -610,26 +626,26 @@ generate for (g = 0; g < PIPES; g++) begin : g_slot
 			for (int k = 0; k < 5; k++) begin
 				logic [15:0] c [8];
 				for (int i = 0; i < 8; i++) c[i] = win[i+k];
-				w[k] = c[rp];
+				w[k] = c[rp_w];
 			end
 			ok = a_v && !exh && !hold && !stall && len != 3'd0;
 		end
 	end else begin : g_second
 		assign p = g_slot[0].e;
 		always_comb begin
-			logic [2:0] cl [8];
+			logic [1:0] cl [8];
 			len = '0;
 			for (int n = 1; n < 6; n++) begin     // slot 0's length only picks one of five
-				for (int i = 0; i < 8; i++) cl[i] = wl[i+n];
-				if (g_slot[0].len == 3'(n)) len |= cl[rp];
+				for (int i = 0; i < 8; i++) cl[i] = wl1[i+n];
+				if (g_slot[0].len == 3'(n)) len |= {1'b0, cl[rp]};
 			end
 			br = wbr[p];
 			for (int k = 0; k < 5; k++) begin
 				logic [15:0] c [16];
 				for (int i = 0; i < 16; i++) c[i] = win[i+k];
-				w[k] = c[p];
+				w[k] = k < 3 ? c[p] : 16'd0;
 			end
-			ok = g_slot[0].v && !g_slot[0].ep && !sl_more && len != 3'd0 && len <= 3'd4;
+			ok = g_slot[0].v && !g_slot[0].ep && !sl_more && !sl_cont && len != 3'd0;
 		end
 	end
 	assign e5  = {1'b0, p} + {2'b0, len};
@@ -659,8 +675,20 @@ end endgenerate
 generate if (PIPES == 1) begin : g_l1
 	assign last_e = g_slot[0].e; assign last_ep = g_slot[0].ep;
 end else begin : g_l2
-	assign last_e  = iv[1] ? g_slot[1].e  : g_slot[0].e;
-	assign last_ep = iv[1] ? g_slot[1].ep : g_slot[0].ep;
+	// iv[1] ? g_slot[1] : g_slot[0], but worked out for all eight places at once, so that rp picks at the end: the pointer's loop
+	// is two LUT levels shorter than through the two slots one after the other
+	logic [7:0][4:0] pe;
+	always_comb for (int i = 0; i < 8; i++) begin
+		logic [2:0] n0; logic [1:0] n1; logic [4:0] e0, e1; logic p0, p1;
+		n0 = wl[i]; n1 = '0;
+		for (int n = 1; n < 6; n++) if (n0 == 3'(n)) n1 |= wl1[i+n];
+		e0 = 5'(i) + 5'(n0);
+		e1 = e0 + 5'(n1);
+		p0 = e0 > 5'd8 ? b.pred_taken && {1'b0, e0[2:0]} == b.stop : a.pred_taken && e0[3:0] == a.stop;
+		p1 = e1 > 5'd8 ? b.pred_taken && {1'b0, e1[2:0]} == b.stop : a.pred_taken && e1[3:0] == a.stop;
+		pe[i] = (p0 || sl_more || sl_cont || n1 == 2'd0 || e1[4] || (e1 > 5'd8 && !b_go)) ? {p0, e0[3:0]} : {p1, e1[3:0]};
+	end
+	assign {last_ep, last_e} = pe[rp];
 end endgenerate
 
 assign d1_nop = is[0].opw[15:3];
@@ -674,10 +702,10 @@ logic       sl_patch, sl_br;
 always_ff @(posedge clk) begin
 	if (a_free) begin
 		a   <= nxt;
-		rp  <= (iv[0] && last_crs) ? last_e[2:0] : nxt.start;
+		{rp, rp_w} <= {2{(iv[0] && last_crs) ? last_e[2:0] : nxt.start}};
 		exh <= iv[0] && last_crs && last_ep;
-	end else if (iv[0]) rp <= last_e[2:0];
-	if (sl_patch) a.pd[rp] <= '{br: sl_br, len: sl_n};
+	end else if (iv[0]) {rp, rp_w} <= {2{last_e[2:0]}};
+	if (sl_patch) a.pd[rp] <= '{len1: 2'd0, br: sl_br, len: sl_n};
 	if (a_free || !b_v) b <= src;
 	if (a_free) a_v <= b_v || src_v || byp;
 	b_go <= a_free ? (b_v && src_v) || nxt.pred_taken : b_v || src_v || a.pred_taken;

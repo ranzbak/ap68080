@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Programs for tb_backend.sv with what every micro-operation must commit: backend_model.py <seed> <pipes> <file>
+"""Programs for tb_backend.sv with what every micro-operation must commit: backend_model.py <seed> <pipes> <file> [flat] [odd]
 
-Seed 0 is the directed program, every other seed a random one.  With one pipe the units beside the ALU are in both: shift, ABCD,
+flat: the groups of two are given as two groups, for a back end with one slot.  odd: jumps through registers and memory also go to
+odd addresses: an exception, for which the group's target is that address, and the program goes on at the even one below.
+Seed 0 is the directed program, every other seed a random one.  The units beside the ALU are in both: shift, ABCD,
 PACK, multiply, AMMX (results that come late), divide and a read of the CCR (they stay in EX).  The model executes the program itself (registers, flags,
 memory); it shares nothing with the RTL but the field meanings of uop_t (rtl/ap68040_pkg.sv).  File, numbers in hex:
   G <kind> <slots> <committed> <redirect> <target> <dt>   a group; kind 1: wrong path, offered until the redirect;
@@ -27,7 +29,7 @@ REG, IMM, MEM, ZERO = range(4)
 BR_NONE, BR_COND, BR_IMM, BR_EA, BR_A, BR_B = range(6)
 FIELDS = ('pc ilen op sz cond ccr_we a_src a_reg a_sxw b_src b_reg imm imm_b ag base_v base idx_v idx idx_l scale disp pinc '
           'upd_v upd_reg upd_amt mem msz d_v d_reg br target pred b_upd a_upd opw un n late frd wa wb wd wst').split()
-EXPECT = 'x_we x_reg x_val x_uwe x_ureg x_uval x_ccr x_st x_sa x_ss x_sd'.split()
+EXPECT = 'x_we x_reg x_val x_uwe x_ureg x_uval x_ccr x_st x_sa x_ss x_sd x_taken x_ea'.split() + ['aq']      # (the last is a field)
 NC = 0x80000                         # from here on noncachable
 TOP = 0xF0000                        # programs stay below; above: instruction fills
 
@@ -216,7 +218,8 @@ class Cpu:
             taken = (not c and b & CNT[u['sz']] != 0) if u['op'] == OP['DBCC'] else c
         tgt = {BR_EA: ea, BR_A: a, BR_B: b}.get(u['br'], u['target'])
         self.ccr = self.ccr & ~u['ccr_we'] | fl & u['ccr_we']
-        if u['upd_v']:
+        odd = u['br'] in (BR_EA, BR_A, BR_B) and tgt & 1        # the address register stays
+        if u['upd_v'] and not odd:
             self.r[u['upd_reg']] = upd
         if u['x_we']:
             self.r[u['d_reg']] = res
@@ -225,8 +228,8 @@ class Cpu:
             assert ea + n <= TOP
             for i in range(n):
                 self.mem[ea + i] = res >> (8 * (n - 1 - i)) & 0xFF
-        u.update(x_reg=u['d_reg'], x_val=res, x_uwe=u['upd_v'], x_ureg=u['upd_reg'], x_uval=upd, x_ccr=self.ccr,
-                 x_st=st, x_sa=ea if st else 0, x_ss=u['msz'] if st else 0, x_sd=res & ((1 << 8 * n) - 1) if st else 0)
+        u.update(x_reg=u['d_reg'], x_val=res, x_uwe=u['upd_v'] and not odd, x_ureg=u['upd_reg'], x_uval=upd, x_ccr=self.ccr,
+                 x_st=st, x_sa=ea if st else 0, x_ss=u['msz'] if st else 0, x_sd=res & ((1 << 8 * n) - 1) if st else 0, x_taken=taken, x_ea=ea)
         return taken, tgt
 
 
@@ -294,19 +297,22 @@ def reads_flags(u):
     return u['br'] == BR_COND or u['op'] in (OP['SCC'], OP['ADDX'], OP['SUBX'], OP['NEGX'])
 
 
+SLOT1 = [OP[x] for x in 'MOV ADD SUB CMP AND OR EOR NOT NEG CLR EXT EXTB SWAP BCC DBCC'.split()]
+
+
 def pairs(a, b):
-    """doc/ARCHITECTURE.md section 4, rules 2 to 5"""
-    return not (a['br'] and a['pred']) and not (a['ag'] and b['ag']) and not (writes(a) & (reads(b) | writes(b))) and \
-        not (writes(b) & adr_regs(a)) and not (a['ccr_we'] and reads_flags(b))
+    """doc/ARCHITECTURE.md section 4, rules 2 to 5, one branch, and what slot 1 can do"""
+    return b['op'] in SLOT1 and not b['a_sxw'] and not b['a_upd'] and b['b_src'] != IMM and b['br'] != BR_B and not (a['br'] and (a['pred'] or b['br'])) and not (a['ag'] and b['ag']) and not (writes(a) & (reads(b) | writes(b))) and \
+        not (a['ccr_we'] and reads_flags(b)) and not (a['aq'] and (b['aq'] or b['idx_v'])) and not (b['aq'] and a['idx_v'])
 
 
 class Gen:
-    def __init__(self, seed, pipes, out):
-        self.rnd, self.pipes, self.out = random.Random(seed), pipes, out
-        self.c, self.pc = Cpu(), 0x1000
+    def __init__(self, seed, pipes, out, flat=False, odd=False):
+        self.rnd, self.pipes, self.out, self.flat, self.odd = random.Random(seed), pipes, out, flat, odd
+        self.c, self.pc, self.hot = Cpu(), 0x1000, None
         self.dregs = self.rnd.sample(range(8), 5)
         self.pool = [self.rnd.randrange(0x4000) & ~63 for _ in range(3)]
-        self.mix = self.rnd.choice((0, 0.2, 0.5, 0.8)) if pipes == 1 else 0     # share of the units
+        self.mix = self.rnd.choice((0, 0.2, 0.5, 0.8))     # share of the units
 
     # ------------------------------------------------------------ one micro-operation
     def target(self):
@@ -320,8 +326,16 @@ class Gen:
             return r.randrange(0x40000)
         return NC + r.randrange(0x200)
 
+    def addq(self, A):
+        """ADDQ or SUBQ to An, for a pair"""
+        self.hot = A
+        return uop(op='ADD', a_src=IMM, imm=self.rnd.choice((-8, -4, -2, -1, 1, 2, 4, 8)) & M32, b_src=REG, b_reg=A, d_v=1, d_reg=A, aq=1,
+                   pc=self.pc, opw=self.rnd.getrandbits(16), ilen=1)
+
     def pointer(self, n):
-        c = [i for i in range(8, 16) if 0x100 <= self.c.r[i] < TOP - 0x100]
+        c = [i for i in range(8, 18) if 0x100 <= self.c.r[i] < TOP - 0x100]
+        if self.hot in c and self.rnd.random() < 0.5:       # what an ADDQ in one of the last groups wrote
+            return self.hot
         return self.rnd.choice(c) if c else None
 
     def ea(self, u, n, wrong=False):
@@ -483,10 +497,12 @@ class Gen:
             u['frd'] = 3 if u['op'] in (OP['ADDX'], OP['SUBX'], OP['NEGX'], OP['ABCD'], OP['SPR']) else int(reads_flags(u) or u['op'] == OP['DIV'])
             self.out.append(' '.join('%x' % (int(u[f]) & M32) for f in FIELDS + EXPECT))
 
-    def run(self, u):
-        """execute u on the right path; returns the redirect address, or None if the prediction was right"""
+    def run(self, u, first=False):
+        """execute u on the right path; returns the redirect address, or None if the prediction was right.  first: another one is in its group"""
         c = self.c
-        if u['br'] in (BR_EA, BR_A, BR_B) and self.rnd.random() < 0.7:     # a good prediction
+        if first:
+            pass                                            # predicted not taken (pairs)
+        elif u['br'] in (BR_EA, BR_A, BR_B) and self.rnd.random() < 0.7:     # a good prediction
             ea = c.address(u)[0]
             u['target'] = {BR_EA: ea, BR_A: c.load(ea, 4) if u['mem'] else 0, BR_B: c.r[u['b_reg']]}[u['br']]
             u['pred'] = 1
@@ -495,7 +511,9 @@ class Gen:
             u['pred'] = int(not t and c.r[u['b_reg']] & CNT[u['sz']] != 0) if u['op'] == OP['DBCC'] else int(t)
         taken, tgt = c.execute(u)
         nxt = (u['pc'] + 2 * u['ilen']) & M32
-        self.pc = tgt if taken else nxt
+        self.pc = tgt & ~1 if taken else nxt
+        if taken and tgt & 1:
+            return tgt
         if u['br'] and (taken != bool(u['pred']) or (taken and tgt != u['target'])):
             return self.pc
         return None
@@ -505,16 +523,23 @@ class Gen:
         if u['mem'] and ea + 8 > TOP:
             return False
         # a jump to an odd address is an exception: the programs of tb/asm/ have those
-        return not (u['br'] in (BR_EA, BR_A, BR_B) and {BR_EA: ea, BR_A: self.c.load(ea, 4) if u['mem'] else 0, BR_B: self.c.r[u['b_reg']]}[u['br']] & 1)
+        return self.odd or not (u['br'] in (BR_EA, BR_A, BR_B) and {BR_EA: ea, BR_A: self.c.load(ea, 4) if u['mem'] else 0, BR_B: self.c.r[u['b_reg']]}[u['br']] & 1)
 
     def group(self, us, dt=0):
         """the uops of one group in program order; what follows a wrong prediction does not commit"""
         red, n = None, 0
+        if len(us) > 1:
+            us[1]['pc'] = (us[0]['pc'] + 2 * us[0]['ilen']) & M32
         for u in us:
-            red, n = self.run(u), n + 1
+            red, n = self.run(u, n + 1 < len(us)), n + 1
             if red is not None:
                 break
-        self.emit(us, committed=n, redirect=red is not None, target=red or 0, dt=dt)
+        if self.flat:
+            for i, u in enumerate(us):
+                last = i == n - 1 and red is not None
+                self.emit([u], kind=int(i >= n), redirect=last, target=red if last else 0, dt=dt)
+        else:
+            self.emit(us, committed=n, redirect=red is not None, target=red or 0, dt=dt)
         if red is not None:
             for _ in range(self.rnd.randrange(12)):
                 for u in self.units(True) if self.rnd.random() < self.mix else [self.one(wrong=True)]:
@@ -528,7 +553,7 @@ class Gen:
 
     def random_program(self, n):
         for i in range(32):
-            v = self.rnd.getrandbits(32) if i < 8 else self.target() if i < 16 else self.rnd.getrandbits(12)
+            v = self.rnd.getrandbits(32) if i < 8 else self.target() if i < 18 else self.rnd.getrandbits(12)
             self.group([uop(op='MOV', ccr_we=31 if i == 31 else 0, a_src=IMM, imm=v, d_v=1, d_reg=i, pc=self.pc)])
         # flags: X is defined by a first ADD
         self.group([uop(op='ADD', ccr_we=31, a_src=IMM, imm=1, b_src=REG, b_reg=self.dregs[0], d_v=1, d_reg=self.dregs[0], pc=self.pc)])
@@ -544,15 +569,18 @@ class Gen:
                         self.group([u])
                     n -= len(us)
                 continue
-            us = [self.pick()]
+            q = self.rnd.random() if self.pipes > 1 else 1  # an ADDQ in slot 1, in slot 0
+            us = [self.addq(self.rnd.randrange(8, 16)) if 0.3 < q < 0.4 else self.pick()]
             if self.pipes > 1 and self.rnd.random() < 0.7:
                 # the second as decoded behind the first, with registers as they are now (it depends on none that change)
                 pc = self.pc
                 self.pc += 2 * us[0]['ilen']
-                b = self.pick()
+                b = self.addq(us[0]['base'] if us[0]['base_v'] and 7 < us[0]['base'] < 16 and self.rnd.random() < 0.5 else self.rnd.randrange(8, 16)) if q < 0.3 else self.pick()
                 self.pc = pc
                 if pairs(us[0], b):
                     us.append(b)
+            if len(us) == 1:
+                us[0]['aq'] = 0
             self.group(us)
             n -= len(us)
 
@@ -600,6 +628,21 @@ class Gen:
             stl=lambda: am(STL, words(0, 0, 20), disp=0x2014),
             sth_d=lambda: am(STH, words(0, 0, D0), disp=0x2018),
             stl_d=lambda: am(STL, words(0, 0, D0), disp=0x201C))
+        if self.pipes > 1:                                  # the same in slot 1, or beside it
+            U = lambda **k: uop(pc=self.pc, opw=0x4C00, ilen=1, **k)
+            other = lambda **k: U(op='MOV', a_src=IMM, imm=r.getrandbits(32), d_v=1, d_reg=3, **k)
+            def two(a, b):
+                b['pc'] = (a['pc'] + 2) & M32
+                assert pairs(a, b)
+                self.group([a, b])
+            users.update(
+                a1=lambda: two(other(), U(op='ADD', ccr_we=31, a_src=REG, a_reg=D0, b_src=REG, b_reg=D2, d_v=1, d_reg=D2)),
+                over1=lambda: two(other(ccr_we=15), U(op='MOV', a_src=IMM, imm=7, d_v=1, d_reg=D0)),
+                base1=lambda: two(other(), U(op='BCC', upd_v=1, upd_reg=A1, ag=1, base_v=1, base=D0, disp=4)),
+                upd1=lambda: two(other(), U(op='MOV', a_src=MEM, mem=1, base_v=1, base=A0, pinc=1, upd_v=1, upd_reg=A0, upd_amt=4, d_v=1, d_reg=D2)),
+                dbcc1=lambda: two(other(), U(op='DBCC', br=BR_COND, target=0x4000, sz=1, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2)),
+                scc0=lambda: two(U(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2), other(ccr_we=15)),
+                x1=lambda: two(other(ccr_we=15), U(op='ADD', ccr_we=31, a_src=REG, a_reg=D1, b_src=REG, b_reg=D2, d_v=1, d_reg=D2)))
         P(op='MOV', a_src=IMM, imm=0x2100, d_v=1, d_reg=A0)
         for a in range(0x2000, 0x2400, 64):
             P(op='MOV', a_src=MEM, mem=1, disp=a, d_v=1, d_reg=D2)
@@ -619,6 +662,25 @@ class Gen:
                         P(op='BCC')
                     u()
                     P(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2)
+        # the clocks of a uop that blocks, of a reader behind it, and of one behind a late result: the same with one and two pipes
+        for dt in (0, 1):
+            for _ in range(7):
+                P(op='BCC')
+            self.group([unit('SPR', pc=self.pc, sz=1, imm=0x21, b_src=REG, b_reg=D2, d_v=1, d_reg=D2)], 2 * dt)
+            self.group([uop(pc=self.pc, op='ADD', ccr_we=31, a_src=REG, a_reg=D2, b_src=REG, b_reg=D1, d_v=1, d_reg=D1)], 1)
+            for u in (dict(a_src=REG, a_reg=5, b_src=REG, b_reg=D2, d_v=1, d_reg=D2), dict(a_src=REG, a_reg=D2, b_src=REG, b_reg=5, d_v=1, d_reg=5)):
+                for _ in range(7):
+                    P(op='BCC')
+                P(unit, name='LSL', ccr_we=31, a_src=IMM, imm=3, b_src=REG, b_reg=5, d_v=1, d_reg=5)
+                self.group([uop(pc=self.pc, op='ADD', **u)], dt)
+                self.group([unit('LSL', pc=self.pc, ccr_we=31, a_src=IMM, imm=3, b_src=REG, b_reg=6, d_v=1, d_reg=6)], 2 * dt)
+        if self.pipes > 1:                                  # flags of slot 1 behind late ones: nobody waits for those
+            for _ in range(7):
+                P(op='BCC')
+            for dt in (0, 1):                               # (the commit port shows a wait only at the next late result)
+                self.group([unit('MUL', pc=self.pc, cond=1, ccr_we=15, a_src=REG, a_reg=D1, b_src=REG, b_reg=5 + dt, d_v=1, d_reg=5 + dt)], dt)
+                two(other(), U(op='ADD', ccr_we=31, a_src=IMM, imm=9, b_src=REG, b_reg=D2, d_v=1, d_reg=D2))
+                self.group([U(op='SCC', sz=0, cond=4, b_src=REG, b_reg=4, d_v=1, d_reg=4)], 1)
 
     def directed(self):
         g, D0, D1, D2, A0, A1, A7 = self.group, 0, 1, 2, 8, 9, 15
@@ -703,15 +765,54 @@ class Gen:
         for k in range(16): ld(D0, L + 4 * k)
         for k in range(4): st(D2, NC + k, 0); ld(D0, NC + k, 0); ld(D1, NC, 2)
         nop(4)
+        if self.pipes == 1:
+            return
+        # two slots: a pair every clock, each reading both results of the one before, straight and crossed
+        A = lambda s, d, **k: P(op='ADD', a_src=REG, a_reg=s, b_src=REG, b_reg=d, d_v=1, d_reg=d, **k)
+        for i in range(12):
+            g([A(D0, D1, ccr_we=31), A(3, D2)] if i & 1 else [A(D1, D0), A(D2, 3, ccr_we=31)], 1)
+            g([A(D1, D0), A(3, D2)] if i & 2 else [A(D2, D0), A(D1, 3)], 1)
+        # an address from each slot; a store's data from each slot to the load behind it; a load beside an ALU uop
+        reg(A0, L); nop(6)
+        g([A(D0, D1), P(op='MOV', a_src=IMM, imm=L + 8, d_v=1, d_reg=A0)]); ld(D0, 0, base_v=1, base=A0, dt=5)
+        M = lambda r, **k: P(op='MOV', a_src=MEM, d_v=1, d_reg=r, mem=1, disp=L + 0x44, **k)
+        T = lambda r, **k: P(op='MOV', a_src=REG, a_reg=r, mem=2, disp=L + 0x44, **k)
+        nop(6)
+        for d in range(6):
+            for x in ([T(D1), A(D2, 3)], [A(D2, 3), T(D1)]):
+                for y in ([M(4), A(D2, 5)], [A(D2, 5), M(4)]):
+                    g(x); nop(d); g(y, 1); g([A(4, D1), A(5, D2)], 1)
+        # ADDQ to An beside an address, in either slot; then An as base, as index, updated, by the ALU, by the next ADDQ: the next group waits a clock
+        reg(A1, L + 0x40); reg(D1, 0); nop(8)
+        Q = lambda r, v: P(op='ADD', a_src=IMM, imm=v & M32, b_src=REG, b_reg=r, d_v=1, d_reg=r, aq=1)
+        I = lambda r, a, **k: P(op='MOV', a_src=MEM, d_v=1, d_reg=r, mem=1, base_v=1, base=a, **k)
+        beside = [lambda: I(4, A1, pinc=1, upd_v=1, upd_reg=A1, upd_amt=4), lambda: P(op='BCC', base_v=1, base=A0, upd_v=1, upd_reg=A1), lambda: I(4, A0),
+                  lambda: P(op='MOV', a_src=REG, a_reg=A0, mem=2, base_v=1, base=A0), lambda: A(D2, 3)]
+        users = [lambda: I(5, A0), lambda: P(op='MOV', a_src=MEM, d_v=1, d_reg=5, mem=1, disp=0, idx_v=1, idx=A0, idx_l=1), lambda: I(5, A0, pinc=1, upd_v=1, upd_reg=A0, upd_amt=4),
+                 lambda: A(A0, 5), lambda: [Q(A0, -4), A(D2, 6)], lambda: [A(D2, 6), Q(A0, 2)]]
+        for q0 in (0, 1):
+            for b in beside:
+                for w, y in enumerate(users):
+                    for d in range(8):
+                        reg(A0, L); reg(A1, L + 0x40); nop(8)
+                        x = [b(), Q(A0, 4)]
+                        if q0:
+                            x = [Q(A0, 4), b()]
+                            if not pairs(*x): continue
+                        g(x); nop(d); y1 = y(); g(y1 if isinstance(y1, list) else [y1], 2 if d == 0 and w != 3 else 1)
+                        g([I(6, A0)]); g([A(4, D1), Q(A0, 4)]); g([Q(A0, 4), I(7, A1)]); g([I(6, A0)])
+        for a in range(8, 16):                              # an update of a register that is no An, but has the number of one in its low bits
+            for x in (a + 8, a + 16):
+                reg(a, L); reg(x, L + 0x40); nop(8)
+                g([I(4, x), Q(a, 4)]); g([I(5, x, pinc=1, upd_v=1, upd_reg=x, upd_amt=4)]); g([I(6, a)])
 
 
 def main():
     seed, pipes, path = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
-    g = Gen(seed, pipes, [])
+    g = Gen(seed, pipes, [], 'flat' in sys.argv[4:], 'odd' in sys.argv[4:])
     if seed == 0:
         g.directed()
-        if pipes == 1:
-            g.late()
+        g.late()
     else:
         g.random_program(1500)
     longs = {a & ~3 for a in g.c.mem}

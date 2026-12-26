@@ -6,6 +6,7 @@ FAILREG	equ	$F100
 DONEREG	equ	$F102
 PRINT	equ	$F104
 CLOCK	equ	$F2AC
+OPTS	equ	$F2E8		; bit 2: two pipes
 BUF	equ	$A000
 N	equ	1024
 
@@ -31,13 +32,19 @@ begin	macro
 	cnop	0,16
 .l\1:
 	endm
-finish	macro				; number, clocks of one round
+finish	macro				; number, clocks of one round; with two pipes, if not the same: slot 1 takes the DBRA or an addition
 	dbra	d7,.l\1
 	clock	d6
 	sub.l	d5,d6
 	move.l	d6,PRINT
 	moveq	#\1,d5
 	sub.l	#N*(\2),d6
+	ifnc	'\3',''
+	btst	#2,(OPTS+3).l
+	beq.s	.o\@
+	add.l	#N*((\2)-(\3)),d6
+.o\@:
+	endc
 	add.l	#N/8,d6
 	cmp.l	#N/8+N-1,d6
 	bhi	bad
@@ -61,7 +68,7 @@ bad:	move.w	d5,FAILREG
 	bra	*
 	cnop	0,64
 go:	bsr	loops
-	move.l	($F2E8).l,d0
+	move.l	(OPTS).l,d0
 	btst	#3,d0
 	beq.s	.n
 	bsr	media
@@ -105,7 +112,7 @@ loops:	begin	10			; DBRA alone
 	add.l	d0,d3
 	add.l	d2,d3
 	endr
-	finish	5,17
+	finish	5,17,15
 	; 64-bit product: three uops
 	begin	6
 	rept	4
@@ -118,7 +125,7 @@ loops:	begin	10			; DBRA alone
 	lsr.l	#1,d0
 	scs	d2
 	endr
-	finish	7,17
+	finish	7,17,16
 	; an integer loop beside FADD, that does not wait for it
 	fmove.l	#1,fp0
 	fmove.l	#2,fp1
@@ -149,7 +156,7 @@ loops:	begin	10			; DBRA alone
 	move.l	(a0),d2
 	fadd.s	(a0),fp3
 	move.l	4(a0),d3
-	finish	16,6
+	finish	16,6,5
 	begin	17			; divide: only the next one waits
 	fmove.x	fp0,fp1
 	fdiv.x	fp3,fp1
@@ -167,7 +174,7 @@ loops:	begin	10			; DBRA alone
 	rept	8
 	add.l	d1,d2
 	endr
-	finish	19,31
+	finish	19,31,30
 	begin	24
 	fcmp.x	fp0,fp3
 	fbgt	.n
@@ -187,17 +194,17 @@ loops:	begin	10			; DBRA alone
 	rept	32			; (see loop 18)
 	add.l	d1,d2
 	endr
-	finish	13,87
+	finish	13,87,86
 	fmove.l	#0,fpcr
 	lea	(BUF).l,a0
-	; a result as an address: 4 clocks more
+	; a result as an address: 4 clocks more (two pipes: 5, ap68080_agen.sv)
 	moveq	#0,d0
 	begin	9
 	rept	4
 	lsl.l	#1,d0
 	move.l	(a0,d0.l),d2
 	endr
-	finish	9,29
+	finish	9,29,32
 	rts
 
 media:	amx	1,8,0,8			; e0, e1 from themselves: known values
@@ -233,5 +240,5 @@ media:	amx	1,8,0,8			; e0, e1 from themselves: known values
 	amx	17,8,9,0		; paddw e0,e1,d0
 	add.l	d0,d2
 	endr
-	finish	23,21
+	finish	23,21,20
 	rts

@@ -59,7 +59,7 @@ start:
         ; F-line handler saves an actual pending UNIMP, without emulation.
         move.l  #$a55a1234,(FRAME-4).l
         move.l  #$5aa54321,(BUFEND).l
-        fsin.x  fp0
+        fatan.x fp0
         move.l  (COUNT).l,d0
         check   d0,1,6
         move.l  (FRAME-4).l,d0
@@ -70,14 +70,14 @@ start:
         check   d0,UNIMP,9
         ifnd    REV40
         move.l  (FRAME+4).l,d0
-        check   d0,$00260000,10
+        check   d0,$00060000,10
         move.l  (FRAME+8).l,d0
         check   d0,0,11
         endif
         move.l  (FRAME+12+BIAS).l,d0
         check   d0,0,12
         move.l  (FRAME+16+BIAS).l,d0
-        check   d0,$000e0000,13
+        check   d0,$000a0000,13
         move.l  (FRAME+20+BIAS).l,d0
         check   d0,0,14
         move.l  (FRAME+24+BIAS).l,d0
@@ -220,7 +220,7 @@ compare_second_unimp:
 
         ; An unimplemented instruction: the frame has all 64 mantissa bits of an extended operand in memory for the FPSP,
         ; although the registers hold 53.
-        dc.w    $f239,$480e             ; FSIN.X wide,FP0
+        dc.w    $f239,$480a             ; FATAN.X wide,FP0
         dc.l    wide
         move.l  (FRAME).l,d0
         check   d0,UNIMP,38

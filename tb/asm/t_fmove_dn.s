@@ -112,7 +112,7 @@ reg	macro
 
 x080:	fmove.s	#1,fp0				; an instruction of the software does not take it: vector 11, format 2, IDLE
 	move.l	#h_sin,($2C).w
-	dc.w	$F203,$540E			; FSIN.D D3,FP0
+	dc.w	$F203,$540A			; FATAN.D D3,FP0
 	move.l	#h_11,($2C).w
 	moveq	#10,d5
 	cmp.l	#$41000000,(d64).w

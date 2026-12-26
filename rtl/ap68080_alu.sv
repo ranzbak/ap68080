@@ -11,7 +11,7 @@ module ap68080_alu
 (
 	input  wire actl_t       ac,
 	input  wire logic  [3:0] cond,
-	input  wire logic [31:0] a, b, ea,
+	input  wire logic [31:0] a, b, ea,           // DBcc: a = 0
 	input  wire logic  [4:0] flags_in,
 	output logic      [31:0] res,
 	output logic       [4:0] flags_out,
@@ -51,7 +51,7 @@ module ap68080_alu
 		m     = {{16{!ac.by && !ac.wd}}, {8{!ac.by}}, 8'hFF};
 		l     = ac.bz ? 32'd0 : b & m;
 		r     = (ac.bz ? b : a) & m;
-		c     = ac.sub ^ (ac.ux && f[4]);
+		c     = (ac.sub && !ac.dec) ^ (ac.ux && f[4]);
 		sum   = {1'b0, l} + ({1'b0, r} ^ {33{ac.sub}}) + 33'(c);
 		sum_c = pick(sum[8], sum[16], sum[32], ac.by, ac.wd);
 		sum_n = pick(sum[7], sum[15], sum[31], ac.by, ac.wd);
@@ -72,16 +72,14 @@ module ap68080_alu
 	always_comb begin
 		logic  [4:0] n;
 		logic [31:0] bm;
-		logic [31:0] dn;
 		for (int i = 0; i < 32; i++) lg[i] = ac.lf[{a[i], b[i]}];
 		lg_n = pick(lg[7], lg[15], lg[31], ac.nb, ac.nw);
 		lg_z = lg[7:0] == 8'd0 && !(ac.z1 && lg[15:8] != 8'd0) && !(ac.z2 && lg[31:16] != 16'd0);
 		n    = {a[4:3] & {2{!ac.by}}, a[2:0]};       // the bit number, by the size of the operand
 		bs   = b[n];
 		bm   = 32'd1 << n;
-		dn   = b - 32'd1;
 		for (int i = 0; i < 32; i++)
-			oth[i] = (ac.sx && (ac.sx15 ? b[15] : b[7])) || (ac.swp && b[i ^ 16]) || (ac.ea && ea[i]) || (ac.dec && dn[i]) ||
+			oth[i] = (ac.sx && (ac.sx15 ? b[15] : b[7])) || (ac.swp && b[i ^ 16]) || (ac.ea && ea[i]) ||
 			         (ac.scc && cc_true) || (ac.tas && (b[i] || i == 7)) ||
 			         (ac.bit_v && (bm[i] ? ac.bset || (!ac.bclr && !b[i]) : b[i]));
 	end

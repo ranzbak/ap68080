@@ -98,8 +98,8 @@ module tb_useq;
 		'{"MOVEC D1,SRP", 48'h4e7b_1807_0000, 8'd0, 8'd8, 8'd0, 8'd8},
 		'{"MOVEC CAAR,D1", 48'h4e7a_1802_0000, 8'd4, 8'd8, 8'd4, 8'd8},
 		'{"MOVEC D1,CAAR", 48'h4e7b_1802_0000, 8'd4, 8'd8, 8'd4, 8'd8},
-		'{"MOVEC PCR,D1", 48'h4e7a_1808_0000, 8'd4, 8'd8, 8'd4, 8'd8},
-		'{"MOVEC D1,PCR", 48'h4e7b_1808_0000, 8'd4, 8'd8, 8'd4, 8'd8},
+		'{"MOVEC PCR,D1", 48'h4e7a_1808_0000, 8'd0, 8'd0, 8'd4, 8'd8},          // (the unit refuses it when PCR is hidden: t_pcr)
+		'{"MOVEC D1,PCR", 48'h4e7b_1808_0000, 8'd0, 8'd8, 8'd4, 8'd8},
 		'{"MOVEC BUSCR,D1", 48'h4e7a_1008_0000, 8'd4, 8'd8, 8'd4, 8'd8},
 		'{"MOVEC D1,BUSCR", 48'h4e7b_1008_0000, 8'd4, 8'd8, 8'd4, 8'd8},
 		'{"MOVE16 (A0)+,(A1)+", 48'hf620_9000_0000, 8'd0, 8'd0, 8'd0, 8'd0},
@@ -422,13 +422,16 @@ module tb_useq;
 	logic        dec_v;
 	brk_t        dec_kind;
 	logic [31:1] dec_last, dec_target;
-	ap68080_decode #(.X080(X080)) dd (.clk, .rst, .flush(1'b0), .d1_v, .d1, .stall(stall_d), .d1_nop(stall_d ? d1.opw[15:3] : d1_n.opw[15:3]),
-		.smode, .dec_v, .dec_kind, .dec_last, .dec_target, .ras_top(31'h1234_5678), .r_v(r_vd), .r(rec_d), .tg);
+	dslot_t      d1a [1];
+	ap68080_pkg::dord_t ro;
+	assign d1a[0] = d1;
+	ap68080_decode #(.PIPES(1), .X080(X080)) dd (.clk, .rst, .flush(1'b0), .d1_v, .d1(d1a), .stall(stall_d), .d1_nop(stall_d ? d1.opw[15:3] : d1_n.opw[15:3]),
+		.smode, .dec_v, .dec_kind, .dec_last, .dec_target, .ras_top(31'h1234_5678), .r_v(r_vd), .r(rec_d), .ro, .tg);
 	assign r_v = r_vd || inj;
 	assign rec = inj ? rec_i : rec_d;
 	logic ix_v = 1'b0;                               // LOADI, STOREI: the units would give the number of a register
 	always_ff @(posedge clk) ix_v <= u_v && u.u.op == OP_LATCH && u.u.cond[0];
-	ap68080_issue #(.X080(X080), .FINT_HW(X080)) di (.empty(), .clk, .rst, .flush(1'b0), .r_v, .r(rec), .tg, .hold(1'b0), .x_v(1'b0), .x_rt('0), .x_pc('0), .stall(stall_d), .smode, .master, .ix_v, .ix(6'd1), .room, .u_v, .u);
+	ap68080_issue #(.PIPES(1), .X080(X080), .FINT_HW(X080)) di (.empty(), .clk, .rst, .flush(1'b0), .r_v, .r(rec), .ro, .tg, .hold(1'b0), .x_v(1'b0), .x_rt('0), .x_pc('0), .stall(stall_d), .smode, .master, .ix_v, .ix(6'd1), .room, .u_v, .u);
 	int gap = 0;
 	ins_t fi;
 	logic [3:0] fo = 4'd0, fl = 4'd0;                // words given, words of the instruction
@@ -590,7 +593,8 @@ module tb_useq;
 			4'h3:    differs = o[5:0] == 6'h3D;                                                            // MOVIW
 			4'h4:    differs = o[8:6] == 3'd5 || o[8:3] == 6'o71 ||                                        // LEA <ea>,Bn, LEA (Bn),An
 			                   o[11:4] == 8'hCC || (o[11:6] == 6'h30 && x[5]) ||                           // PERM; MACL with An, banks
-			                   (o == 16'h4E7B && x[11:1] == 11'h40E);                                      // MOVEC Rn,ACC
+			                   (o == 16'h4E7B && x[11:1] == 11'h40E) ||                                    // MOVEC Rn,ACC
+			                   (o[15:1] == 15'h273D && x[11:0] == 12'h808);                                // MOVEC with PCR
 			4'h5:    differs = o[7:3] == 5'd1;                                                             // ADDQ, SUBQ #,Bn
 			4'hC:    differs = o[8:3] == 6'o60;                                                            // CMP.L Bn,Dn
 			4'hF:    differs = o[11:3] == 9'o306 ||                                                        // TOUCH
@@ -645,7 +649,7 @@ module tb_useq;
 		if (u_v) begin
 			uop_t x;
 			int   k;
-			x = di.nu;
+			x = di.iu.nu;
 			k = idx[1] - 24;
 			// this core's serialising uops are branches to the next instruction
 			run(1, x, x.ser, x.ser ? BR_NONE : x.br);

@@ -3,7 +3,7 @@
 ; of them no ordinary number: zero, denormal, infinite, NAN, far exponents; random rounding, and exceptions enabled in one test of eight.
 ; Every group runs twice from the same random number, the second time from the caches, and must give the same checksum; what is
 ; right says the lock step.  With +irq=rand interrupts switch tasks in between.  The first group runs once more with the T1 trace.
-; build writes a group's code.  The first groups (n above 16) are chains of 24 instructions, drawn from producers, readers and those in between.
+; build writes a group's code.  The first groups (n above NPROD) are chains of 24 instructions, drawn from producers, readers and those in between.
 ;   n  group n (1 = the first producer) gave another checksum      98  the trace took another number of instructions
 ;   99  an unexpected exception
 
@@ -88,6 +88,24 @@ produce	macro				; number; it writes fp1, or a control register
 	ifeq	\1-16
 	dc.w	$F210,$5483		; FINTRZ.D (A0),FP1
 	endc
+	ifeq	\1-17
+	fsin.x	fp0,fp1			; (without them in the core: vector 11)
+	endc
+	ifeq	\1-18
+	fcos.d	(a0),fp1
+	endc
+	ifeq	\1-19
+	fsincos.x fp0,fp2:fp1
+	endc
+	ifeq	\1-20
+	ftan.x	fp1,fp1
+	endc
+	ifeq	\1-21
+	fsincos.s (a1),fp1:fp1
+	endc
+	ifeq	\1-22
+	fcos.x	(a4),fp1
+	endc
 	endm
 
 reader	macro				; number
@@ -147,7 +165,11 @@ reader	macro				; number
 	endc
 	endm
 NREAD	equ	17
+	ifd	FTRANS			; t_ftrans_dep.s: the functions of T072 as producers, the others only in the chains
+NPROD	equ	6
+	else
 NPROD	equ	16
+	endc
 NCHAIN	equ	8
 code	equ	$10000
 
@@ -495,6 +517,24 @@ copy:	movem.l	d1/a0,-(sp)
 	movem.l	(sp)+,d1/a0
 	rts
 
+	ifd	FTRANS
+ptab:	dc.w	p1-ptab,p2-ptab,p3-ptab,p4-ptab,p5-ptab,p6-ptab,p7-ptab,p8-ptab,p9-ptab,p10-ptab,p11-ptab,p12-ptab,p13-ptab,p14-ptab,p15-ptab
+p1:	produce	17
+p2:	produce	18
+p3:	produce	19
+p4:	produce	20
+p5:	produce	21
+p6:	produce	22
+p7:	produce	1
+p8:	produce	2
+p9:	produce	4
+p10:	produce	8
+p11:	produce	9
+p12:	produce	12
+p13:	produce	13
+p14:	produce	15
+p15:
+	else
 ptab:	dc.w	p1-ptab,p2-ptab,p3-ptab,p4-ptab,p5-ptab,p6-ptab,p7-ptab,p8-ptab,p9-ptab,p10-ptab,p11-ptab,p12-ptab,p13-ptab,p14-ptab,p15-ptab,p16-ptab,p17-ptab
 p1:	produce	1
 p2:	produce	2
@@ -513,6 +553,7 @@ p14:	produce	14
 p15:	produce	15
 p16:	produce	16
 p17:
+	endc
 rtab:	dc.w	r1-rtab,r2-rtab,r3-rtab,r4-rtab,r5-rtab,r6-rtab,r7-rtab,r8-rtab,r9-rtab,r10-rtab,r11-rtab,r12-rtab,r13-rtab,r14-rtab,r15-rtab,r16-rtab,r17-rtab,r18-rtab
 r1:	reader	1
 r2:	reader	2

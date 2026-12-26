@@ -178,8 +178,9 @@ bool Ref::fp_hardware(int o) const {
 	case 0x64: case 0x66: case 0x67: case 0x68: case 0x6C: return true;
 	case 0x01: case 0x03: return cfg.fint_hw;
 	}
-	return false;
+	return fp_tr(o);
 }
+bool Ref::fp_tr(int o) const { return cfg.ftrans_hw && (o == 0x0E || o == 0x0F || o == 0x1D || (o & 0x78) == 0x30); }
 bool Ref::fp_unimplemented(int o) const {
 	switch (o) {
 	case 0x01: case 0x02: case 0x03: case 0x06: case 0x08: case 0x09: case 0x0A: case 0x0C: case 0x0D: case 0x0E: case 0x0F:
@@ -188,6 +189,35 @@ bool Ref::fp_unimplemented(int o) const {
 		return !fp_hardware(o);
 	}
 	return false;
+}
+
+// a + b, a * b, a / b, exact but for the sticky bit, of numbers that are not zero (a + b: one may be)
+Ref::FpOp Ref::fp_sum(FpOp a, FpOp b) {
+	if (!a.m) a.e = -1 << 20;
+	if (!b.m) b.e = -1 << 20;
+	if (a.e < b.e || (a.e == b.e && a.m < b.m)) std::swap(a, b);
+	int d = a.e - b.e;
+	a.m >>= 1;
+	b.m >>= 1;
+	b.st = d > 127 ? b.m != 0 : (b.m & (((u128)1 << d) - 1)) != 0;
+	b.m = d > 127 ? 0 : b.m >> d;
+	FpOp x{a.s, a.e + 1, a.s == b.s ? a.m + b.m : a.m - b.m - b.st, b.st};
+	if (x.m || x.st) while (!(x.m >> 127)) { x.m <<= 1; x.e--; }
+	return x;
+}
+Ref::FpOp Ref::fp_product(const FpOp &a, const FpOp &b) {
+	FpOp x{a.s != b.s, a.e + b.e - 16383 + 1, (u128)u64(a.m >> 64) * u64(b.m >> 64), false};
+	if (!(x.m >> 127)) { x.m <<= 1; x.e--; }
+	return x;
+}
+Ref::FpOp Ref::fp_quotient(const FpOp &a, const FpOp &b) {
+	u64 ma = a.m >> 64, mb = b.m >> 64;
+	int e = a.e - b.e + 16383;
+	u128 n = (u128)ma << 64;
+	if (ma >= mb) n >>= 1;
+	else e--;
+	u128 q = n / mb, r1 = n % mb, q2 = (r1 << 64) / mb;
+	return {a.s != b.s, e, q << 64 | q2, (r1 << 64) % mb != 0};
 }
 
 // src, dst: after the check for unsupported data types.  raw: the source as the frame shows it.
@@ -273,17 +303,8 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 		FpOp a = fp_unpack(dst), b = fp_unpack(src);
 		a.s = sd;
 		b.s = ss;
-		if (is_zero(dst)) a.e = -1 << 20;
-		if (is_zero(src)) b.e = -1 << 20;
-		if (a.e < b.e || (a.e == b.e && a.m < b.m)) std::swap(a, b);
-		int d = a.e - b.e;
-		a.m >>= 1;
-		b.m >>= 1;
-		b.st = d > 127 ? b.m != 0 : (b.m & (((u128)1 << d) - 1)) != 0;
-		b.m = d > 127 ? 0 : b.m >> d;
-		x = {a.s, a.e + 1, a.s == b.s ? a.m + b.m : a.m - b.m - b.st, b.st};
+		x = fp_sum(a, b);
 		if (!x.m && !x.st) { res = make(k == 0x38 ? false : (fpcr >> 4 & 3) == 2, 0, 0); break; }
-		while (!(x.m >> 127)) { x.m <<= 1; x.e--; }
 		if (k == 0x38) res = make(x.s, 1, TOP);               // only its sign counts
 		else round(prec);
 		break;
@@ -297,10 +318,8 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 		}
 		if (is_zero(src) || is_zero(dst)) { res = make(s, 0, 0); break; }
 		FpOp a = fp_unpack(dst), b = fp_unpack(src);
-		u64 ma = a.m >> 64, mb = b.m >> 64;
-		if (k == 0x27) { ma &= ONES << 40; mb &= ONES << 40; }
-		x = {s, a.e + b.e - 16383 + 1, (u128)ma * mb, false};
-		if (!(x.m >> 127)) { x.m <<= 1; x.e--; }
+		if (k == 0x27) { a.m &= (u128)ONES << 104; b.m &= (u128)ONES << 104; }
+		x = fp_product(a, b);
 		if (k == 0x27) { rounded = true; res = fp_round(x, 24, 0, 0x7FFE, exc); }
 		else round(prec);
 		break;
@@ -319,14 +338,7 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 			break;
 		}
 		if (is_zero(dst)) { res = make(s, 0, 0); break; }
-		FpOp a = fp_unpack(dst), b = fp_unpack(src);
-		u64 ma = a.m >> 64, mb = b.m >> 64;
-		int e = a.e - b.e + 16383;
-		u128 n = (u128)ma << 64;
-		if (ma >= mb) n >>= 1;
-		else e--;
-		u128 q = n / mb, r1 = n % mb, q2 = (r1 << 64) / mb;
-		x = {s, e, q << 64 | q2, (r1 << 64) % mb != 0};
+		x = fp_quotient(fp_unpack(dst), fp_unpack(src));
 		if (k == 0x24) { rounded = true; res = fp_round(x, 24, 0, 0x7FFE, exc); }
 		else round(prec);
 		break;
@@ -373,6 +385,98 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 		ff.w[17] |= u32(fp_pend == 51) << 20;                 // WBTE15 (WinUAE)
 	}
 	if (!e3) ff.w[15] |= (exc & SNAN ? 7 : 1) << 23;
+	if (exc & SNAN) ff.w[17] |= 1 << 20;
+}
+
+//------------------------------------------------------------------------------------- FSIN, FCOS, FSINCOS, FTAN
+// The microprogram of the core (tools/ftrans.py), word by word; what a word means: rtl/ap68080_ftrans.sv.
+namespace {
+#include "ftrans_rom.h"
+}
+void Ref::fp_trans(u16 cmd, const FpReg &src, const FpReg &raw, int stag) {
+	const int opm = cmd & 0x7F, dn = cmd >> 7 & 7, rm = fpcr >> 4 & 3;
+	const bool both = opm >= 0x30, tan = opm == 0x0F;
+	const int prec = fpcr >> 7 & 1 ? int(DBL) : fpcr >> 6 & 1;
+	u32 exc = 0;
+	FpReg res[2];                                             // the sine or tangent, the cosine
+	if (is_nan(src)) {
+		if (is_snan(src)) exc |= SNAN;
+		res[0] = res[1] = {src.se, src.m | QUIET};
+	} else if (is_inf(raw)) { exc |= OPERR; res[0] = res[1] = fp_nan(); }
+	else if (is_zero(raw)) { res[0] = make(sign_of(src), 0, 0); res[1] = make(false, 16383, TOP); }
+	else {
+		FpOp x = fp_unpack(src);
+		if (is_inf(src)) x.m = (u128)TOP << 64;               // the largest numbers, rounded up: 2^16384
+		else if (!x.m) { x.e = -1; x.st = true; }             // not 0, but none of its bits is among the 53
+		exc |= INEX2;
+		if (x.e < 0x3FC0) {                                   // below 2^-63: x, and 1 less nothing
+			u64 low = prec == SNG ? ONES << 40 : ONES << 11;
+			res[1] = rm == 1 || rm == 2 ? make(false, 16382, low) : make(false, 16383, TOP);
+			if (opm != 0x1D) res[0] = fp_round_to(x, prec, exc);
+		} else {
+			if (x.e >= 0x4000) x.e &= 0x43FF;
+			const int row = x.e >= 0x4000 ? x.e >> 4 & 0x3F : 0;
+			FpReg t[32], was[256], q1{0, 0}, q2{0, 0};        // was: each word's result; q1, q2: read from the ROM one and two words ago
+			t[8] = {u16(x.s << 15 | x.e), u64(x.m >> 64)};
+			int n = 0;
+			const u32 mode = fpcr;
+			auto run = [&](int at, bool want_tan, FpReg &a, FpReg &b) {
+				fpcr = 0;                                     // to nearest
+				for (int s = at;; s++) {
+					const u64 w = ftrans_prog[s];
+					a = t[w >> 8 & 31];
+					b = t[w >> 13 & 31];
+					if (w >> 35 & 1 && (w >> 18 & 1) == want_tan) break;
+					if (w & 1) {
+						u32 none = 0;
+						FpOp p = fp_unpack(a), r = p, d = fp_unpack(b);
+						int k = w >> 1 & 3;
+						p.s ^= w >> 3 & 1;
+						if (k == 1) r = fp_sum(d, p);
+						if (k == 2) { if (p.m && d.m) r = fp_product(p, d); else r.m = 0; }
+						if (w >> 5 & 1) {                     // to an integer
+							int f = 16383 + 52 - p.e;             // its places in 53 bits
+							r = p;
+							if (f > 53) r.m = 0;
+							else if (f == 53) { bool up = (p.m << 1) != 0; r = {p.s, 16383, up ? (u128)TOP << 64 : 0, false}; }
+							else if (f > 0) { u32 e2 = 0; FpReg v = fp_round(r, 53 - f, -1 << 20, 1 << 20, e2); r = fp_unpack(v); }
+						}
+						was[s & 255] = t[w >> 18 & 31] = fp_round(r, w >> 4 & 1 ? 24 : 53, -1 << 20, 1 << 20, none);
+					}
+					if (w >> 33 & 1) t[w >> 28 & 31] = q2;
+					q2 = q1;
+					const int c = w >> 23 & 31, i = n & 127, q = (n >> 7) + ((c & 1) || opm == 0x1D);
+					const bool v = c >> 2 & 1, cs = (q ^ v) & 1;
+					q1 = ftrans_rom[c >> 3 == 3 ? 512 + 4 * i + 2 * cs + (c >> 1 & 1) : c >> 4 ? 8 * row + (c & 7) : 8 * c + 7];
+					if (c >> 3 == 3 && ((q >> 1 & 1) ^ (v && (q & 1)))) q1.se ^= 0x8000;
+					if (w >> 34 & 1) n = was[(s - 6) & 255].m >> 11 & 511;
+				}
+				fpcr = mode;
+			};
+			const int start = (both || tan) << 9 | (row > 0) << 8;
+			FpReg a, b;
+			run(start, tan, a, b);
+			x = tan ? fp_quotient(fp_unpack(b), fp_unpack(a)) : fp_sum(fp_unpack(b), fp_unpack(a));
+			res[both] = fp_round_to(x, prec, exc);
+			if (both) {
+				run(start | 0xF0, false, a, b);
+				x = fp_sum(fp_unpack(b), fp_unpack(a));
+				res[0] = fp_round_to(x, prec, exc);
+			}
+			if (opm == 0x1D) res[1] = res[0];
+		}
+	}
+	const FpReg &r = res[opm == 0x1D];
+	fpsr = (fpsr & 0x00FF00F8) | sign_of(r) << 27 | is_zero(r) << 26 | is_inf(r) << 25 | is_nan(r) << 24;
+	fp_status(exc);
+	fp_pend = fp_enabled(exc);
+	if (!(exc & fpcr & (SNAN | OPERR))) {                     // (with INEX2 or UNFL enabled 68040.library writes the registers, too)
+		if (both) fp_write(opm & 7, res[1]);
+		fp_write(dn, r);
+	}
+	if (!fp_pend) return;
+	fp_frame(0x30, cmd, raw, stag, {0, 0}, 0, E1);
+	ff.w[15] |= (exc & SNAN ? 7 : 1) << 23;
 	if (exc & SNAN) ff.w[17] |= 1 << 20;
 }
 
@@ -427,7 +531,7 @@ void Ref::fp_command() {
 	if (cls == 3) { fp_store(x); return; }
 
 	bool constant = cls == 2 && fmt == 7;                     // FMOVECR
-	bool soft = constant || fp_unimplemented(opm);
+	bool soft = constant || fp_unimplemented(opm) || (fp_tr(opm) && cls == 2 && fmt == 3);     // (a packed operand is the library's)
 	if (constant && (op & 0x3F)) fline();
 	if (!soft && opm >= 0x78) illegal();                      // t_fpu
 	if (!soft && !fp_hardware(opm)) fline();
@@ -463,12 +567,15 @@ void Ref::fp_command() {
 		throw Trap{11, 2, pc, addr};
 	}
 	bool two = dyadic_op(kind_of(opm));
-	if (stag >= DENORM || (two && tag_of(dst) == DENORM)) fp_datatype(x, src, stag, dst, tag_of(dst), stag == PACKED ? E1 : 0, addr, u16(w[0]));
+	const bool tr = fp_tr(opm);
+	if ((stag >= DENORM && !tr) || (two && tag_of(dst) == DENORM)) fp_datatype(x, src, stag, dst, tag_of(dst), stag == PACKED ? E1 : 0, addr, u16(w[0]));
 	fpsr &= ~0xFF00u;
 	ff = {};
 	bool ext = cls == 2 && fmt == 2;
 	fp_cut |= ext && !(fp_to_reg(src, false) == src);
-	fp_arith(x, ext ? fp_to_reg(src, false) : src, dst, src);
+	const FpReg s = ext ? fp_to_reg(src, false) : src;
+	if (tr) fp_trans(x, s, src, stag);
+	else fp_arith(x, s, dst, src);
 }
 
 // FMOVE FPn,<ea>
@@ -726,7 +833,7 @@ void Ref::frestore() {
 	if (f.type != 0x60 || f.w[2] >> 24 != 0xFE || (cmd >> 13 != 0 && cmd >> 13 != 2)) return;
 	// UM 9.8: the exception handler has prepared the operands and has the FPU carry out the instruction
 	if ((cmd & 0x7F) == 5) cmd--;
-	if (!fp_hardware(cmd & 0x7F)) return;
+	if (!fp_hardware(cmd & 0x7F) || fp_tr(cmd & 0x7F)) return;
 	auto operand = [&](int w, bool e15) {
 		FpReg v{u16(f.w[w] >> 16), u64(f.w[w + 1]) << 32 | f.w[w + 2]};
 		int e = exp_of(v);

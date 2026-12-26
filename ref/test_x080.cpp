@@ -524,6 +524,7 @@ void integer() {
 	test("MOVEC pcr,d1 after the key"); { d(0, Ref::PCR_KEY); xd(1, 0x04400101); Ref *c = run({0x4E7B, 0x0808, 0x4E7A, 0x1808}); c->step(); compare(*c, c->step(), -1, CODE + 8); }
 	test("MOVEC d2,pcr after the key: only ESS"); { d(0, Ref::PCR_KEY); d(2, 0xFFFFFFFE); xd(1, 0x04400100); Ref *c = run({0x4E7B, 0x0808, 0x4E7B, 0x2808, 0x4E7A, 0x1808}); c->step(); c->step(); compare(*c, c->step(), -1, CODE + 12); }
 
+	test("PCR: the RESET instruction locks it"); { d(0, Ref::PCR_KEY); Ref *c = run({0x4E7B, 0x0808, 0x4E70, 0x4E7A, 0x1808}); c->step(); c->step(); int v = c->step().vec; tests++; if (v != 4) { failed++; printf("FAIL %s\n", name); } }
 	test("PCR: a reset locks it again"); { d(0, Ref::PCR_KEY); Ref *c = run({0x4E7B, 0x0808, 0x4E7A, 0x1808}); c->step(); c->reset(); c->pc = CODE + 4; int v = c->step().vec; tests++; if (v != 4) { failed++; printf("FAIL %s\n", name); } }
 
 	// move-sr.md, apollo-bit.md

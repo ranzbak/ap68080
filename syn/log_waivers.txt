@@ -52,16 +52,16 @@ Synth 8-7129\] Port x\[(br|ccr_we|d_reg|d_v|pred)\].* in module ap68080_units
 # The AMMX unit takes the instruction's two words whole; bits 15 to 9 are line F's, 7 and 6 of the second are not used.
 Synth 8-7129\] Port (opw\[(9|1[0-5])\]|ext\[[67]\]) in module ap68080_ammx
 # Decoder: fields that one stage uses and the next does not (the register holds the whole struct).
-Synth 8-6014\] .* a_reg\[(ea[01][mv]|econd_v|ent|jc0|jt0|match|nfix|priv|rt|szc)\] .*/ap68080_decode\.sv
+Synth 8-6014\] .* a_reg\[(ea[01][mv]|econd_v|ent|jc0|jt0|match|nfix|priv|rt|szc)\] .*/ap68080_dlane\.sv
 # Issue: the instruction's first micro-address, used as it comes in; the index register's fields, joined into one number; fields of the
 # micro-instruction worked out one stage earlier (op, sz, ccr, cond, jumps, ser).
 Synth 8-6014\] .* h_reg\[(rt|ea[01]\]\[xoff)\] .*/ap68080_issue\.sv
-Synth 8-6014\] .* m_reg\[me\]\[(xa|xoff|xr)\] .*/ap68080_issue\.sv
-Synth 8-6014\] .* m_reg\[uw\]\[(agb|ccr|ccr_inst|cond|cond_inst|d|jc|jt|loop|msz|noupd|op|op_inst|ser|sxw|sz|upd2)\] .*/ap68080_issue\.sv
+Synth 8-6014\] .* m_reg\[me\]\[(xa|xoff|xr)\] .*/ap68080_iuop\.sv
+Synth 8-6014\] .* m_reg\[uw\]\[(agb|ccr|ccr_inst|cond|cond_inst|d|jc|jt|loop|msz|noupd|op|op_inst|ser|sxw|sz|upd2)\] .*/ap68080_iuop\.sv
 # Constant bits: no second operand is An; CACR has bits 31 and 15; MOVEM moves words or long words; FPCR and FPSR have
 # zeros above; an FP exception's vector is 48 to 55; bits 79 to 64 of an extended operand in memory; the remainder's new
 # bit; the top bit of a partial product.
-Synth 8-3333\] propagating constant 0 across .*\((issue/)?\\(ar_reg\[ea1m\]\[1\]|cacr_reg\[30\]|m_reg\[mv_(add|off)\]\[0\]|fp[cs]r_reg\[31\]|pcap_v_reg\[[37]\]|sh_src_reg\[79\]|dr_reg\[0\]|ps2_reg\[88\]) \)
+Synth 8-3333\] propagating constant 0 across .*\((issue/)?(iu/)?\\(ar_reg\[ea1m\]\[1\]|cacr_reg\[30\]|m_reg\[mv_(add\]\[[06]|off\]\[0)\]|fp[cs]r_reg\[31\]|pcap_v_reg\[[37]\]|sh_src_reg\[79\]|dr_reg\[0\]|ps2_reg\[88\]) \)
 Synth 8-3333\] propagating constant 1 across .*\(\\pcap_v_reg\[5\] \)
 
 # T025, by name: a new name still fails.
@@ -74,7 +74,7 @@ Synth 8-7129\] Port snoop_(stb|addr\[[0-9]+\]) in module TG68K is
 Synth 8-6014\] .* element g_ap040\.snp_(stb|addr)_held_reg was removed.*/TG68K\.vhd
 
 # The decoder's exception vectors are 4, 8, 10, 11 and 32 to 47 (TRAP): bits 4, 6 and 7 are 0 (T014).
-Synth 8-3333\] propagating constant 0 .* \((\\?decode/\\?s_reg|issue/\\[hm]_reg)\[exc\]\[[467]\] \)
+Synth 8-3333\] propagating constant 0 .* \(\\?(decode/(g_lane\[0\]\.dd ?/)?\\?s_reg|issue/(iu/)?\\[hm]_reg)\[exc\]\[[467]\] \)
 # T016: variables of one clock's calculation in the compare unit and the bit field unit's step counter: written before they are read.
 Synth 8-6014\] .* element [dhlr]_reg was removed.*/ap68080_units\.sv
 Synth 8-6014\] .* element [emp]_reg was removed.*/ap68080_bf\.sv
@@ -97,8 +97,8 @@ Synth 8-6014\] .* element x3_reg\[0\]\[wst\] was removed.*/ap68080_exec\.sv
 Synth 8-3333\] propagating constant 0 across .*\((\\exc_vec_reg\[7\]|\\sh_dst_reg\[79\]) \)
 Synth 8-6014\] .* element c_ux_reg\[nost\] was removed.*/ap68080_commit\.sv
 # T030: what the 68080 word table says is used up in D1; bit 7 of its micro-address offset is always 0.
-Synth 8-3333\] propagating constant 0 across .*\(decode/\\r_x_reg\[rt\]\[7\] \)
-Synth 8-6014\] .* element s_reg\[x\]\[(ill|k|lin|noi|rt)\] was removed.*/ap68080_decode\.sv
+Synth 8-3333\] propagating constant 0 across .*\(\\?decode/(g_lane\[0\]\.dd ?/)?\\?r_x_reg\[rt\]\[7\] \)
+Synth 8-6014\] .* element s_reg\[x\]\[(ill|k|lin|noi|rt)\] was removed.*/ap68080_dlane\.sv
 # T020: flags of an access that a later stage does not need; exec does not look at the function code, lock, write-inhibit and MOVE16 bits of an access.
 Synth 8-6014\] .* element (m2_reg\[(cb|flt)\]|m3_reg\[wi\]|me_reg\[wi\]|mw_reg\[(flt|wi)\]) was removed.*/ap68080_dcache\.sv
 Synth 8-7129\] Port d1\[(l16|lk|su|wi)\] in module ap68080_exec
@@ -111,3 +111,43 @@ Synth 8-3333\] propagating constant 0 across .*\(\\lst_q_reg\[1\] \)
 # T023, T024: bit 7 of the special status word is always 0 (MC68040UM 8.4.6); push2 is always the second push of a store (`sec`).
 Synth 8-3333\] propagating constant 0 across .*\(wb/\\x_ssw_reg\[7\] \)
 Synth 8-3333\] propagating constant 1 across .*\(dcache/\\mw_i_reg\[sec\] \)
+# T060, two pipes.  Lane 1 of D2 and slot 1 of D3 are the modules of lane 0 and slot 0 with LONG=0, S1=1: what no instruction for them needs falls away.
+# Lane 1: at most three words, no exception, FPU, AMMX, prefix; attributes and the table are read in the same words as lane 0's.
+Synth 8-7129\] Port (d1\[(cont|more|ext\]\[[23]\]\[[0-9]+)\]?|pop\[[0-9]+\]|pre|q_t\[[0-9]+\]|r_a\[[0-9]+\]|smode) in module ap68080_dlane__parameterized0
+# Lane 0: a bank prefix has four bits in `pop`; the attributes that only the predecoder uses.
+Synth 8-7129\] Port (pop|r_a)\[[0-9]+\] in module ap68080_dlane
+Synth 8-6014\] .* element (a_reg\[(fea|t0)\]|r_p1_reg|r_x_reg\[(ba|ill|k|lin|m2|noi|r2|rt|user|wr|x|y)\]|s_reg\[(aimm|exc|pcb|x0\]\[[23]|x1\]\[[2-4]|x\]\[(ba|m2|r2|user|wr|x|y))\]) was removed.*/ap68080_dlane\.sv
+Synth 8-3333\] propagating constant 0 across .*\(\\decode/g_lane\[1\]\.dd/(r_ppc_reg\[31\]|r_x_reg\[rd\]\[0\]|s_reg\[(fimm|x\]\[rd\]\[0)\]|w_reg\[3\]\[13\]) \)
+Synth 8-3333\] propagating constant 1 across .*\(\\decode/g_lane\[1\]\.dd/r_pd_reg\[legal\] \)
+Synth 8-3333\] propagating constant 0 across .*\(\\d1_reg\[1\]\[ext\]\[3\]\[15\] \)
+# The fields of lane 1's records that are always 0 (lane1_rec), and of slot 1's; the microcode address and jumps, which I1 of a slot does not look at.
+Synth 8-7129\] Port r\[1\]\[(ea[01]\]\[(bs|is|mi|od)|ext2|ilen|rt2|wr|wx|wy)\].* in module ap68080_issue
+Synth 8-7129\] Port rec\[(ba|ea[01]\]\[(mi|od|xoff)|econd|exc|ext2|mi|po|ren|rt|rt2|t0|wr|wx|wy)\].* in module ap68080_iuop
+Synth 8-7129\] Port word\[(cond|cond_inst|cval|dyn|dynk|jc|jt|last|lock|locke|loop|mfc|noupd|ser|sxw|upd2|wi)\].* in module ap68080_iuop
+Synth 8-7129\] Port sq\[(mv_(act|add|an|ld|mask|n|off|t11)|ptr|ptr1|s_use1)\].* in module ap68080_iuop is
+Synth 8-6014\] .* element m_reg\[(imm|miss|mv_(add|an|ld|off|t11|t2|t3|x)|n|ptr|un|uw\]\[cval)\] was removed.*/ap68080_iuop\.sv
+Synth 8-3333\] propagating constant 0 across .*\(issue/\\g_h2\.iu /\\m_reg\[(sxw|uw\]\[(a\]\[5|lock\]\[0))\] \)
+Synth 8-3333\] propagating constant 1 across .*\(issue/\\g_h2\.iu /\\m_reg\[uw\]\[last\]\[0\] \)
+# The back end's: slot 1 has no unit; with two pipes a unit's result comes through n_res and own_q, so u_res and the late register's number are not looked at.
+Synth 8-7129\] Port in_uop\[1\]\[(fp\]\[(d|d_v|lng|ov|s|s_v|sys|w)|rt|w[abd]\]\[[rv])\].* in module ap68080_agen
+Synth 8-7129\] Port (ln_d\[[0-4]\]|ln_v|u_res\[[0-9]+\]) in module ap68080_(agen|exec)
+Synth 8-7129\] Port ag_x\[1\]\[(n|un|wst)\].* in module ap68080_exec
+Synth 8-6014\] .* element (ex_x_reg\[1\]\[(imm|imm_b|late|l_d|n|op|sz|un)\]|x[123]_reg\[1\]\[(n|un|wst)\]) was removed.*/ap68080_exec\.sv
+# The first word of the front row is always slot 0's: whether it may go to slot 1 does not matter.
+Synth 8-6014\] .* element a_reg\[pd\]\[0\]\[len1\] was removed.*/ap68080_fetch\.sv
+# Slot 1's part of the pipe: no sign-extended word, no update of operand a, no X as an operand, one uop an instruction (`last`), no late flags; the
+# group has one branch target, in slot 0's register.
+Synth 8-3333\] propagating constant 0 across .*\((agen/\\(ag_x_reg\[1\]|rr_reg\[x\]\[1\])\[a_sxw\]|exec/\\(ex_c_reg\[1\]\[ux\]|ex_x_reg\[1\]\[l_we\]\[[0-4]\]|sxw_q_reg\[1\]|x1_reg\[1\]\[a_upd\])) \)
+Synth 8-3333\] propagating constant 1 across .*\((agen/\\(ag_x_reg\[1\]|rr_reg\[x\]\[1\])|exec/\\(ex_x|x[123])_reg\[1\])\[last\] \)
+Synth 8-6014\] .* element (ex_x|x[123])_reg\[1\]\[alt\] was removed.*/ap68080_exec\.sv
+Synth 8-7129\] Port ag_x\[1\]\[alt\]\[[0-9]+\] in module ap68080_exec
+# The same files with one pipe: no class of lane 1 in the predecode bits (len1, one, the prefix), nothing that says what slot 1 is (ro, aq), no cut
+# pair in write back, no operand register that takes a unit's result early (n_res; u_res does it in EX).
+Synth 8-3333\] propagating constant 0 across .*\((bk_r_reg|\\q_reg\[one\] |\\r_reg\[pd\]\[[0-7]\]\[len1\]\[[01]\] |wb/c_cut_reg)\)
+Synth 8-6014\] .* element [ab]_reg\[pd\]\[[0-7]\]\[len1\] was removed.*/ap68080_fetch\.sv
+Synth 8-6014\] .* element (c_s0|trc)_reg was removed.*/ap68080_commit\.sv
+Synth 8-7129\] Port (cp_bs1|cp_pc0\[[0-9]+\]) in module ap68080_commit
+Synth 8-7129\] Port (cut|n_res\[[0-9]+\]) in module ap68080_exec
+Synth 8-7129\] Port (d\[one\]|pre) in module ap68080_pdlen
+Synth 8-7129\] Port in_uop\[0\]\[aq\] in module ap68080_agen
+Synth 8-7129\] Port ro\[0\]\[(fol|odd)\] in module ap68080_issue

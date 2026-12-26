@@ -7,6 +7,8 @@ module ap68080 #(
 	parameter bit FUSE    = 0,
 	parameter bit X080    = 1,
 	parameter bit FINT_HW = 0,
+	parameter bit FTRANS_HW = 0,
+	parameter int PCR_MODE = 0,
 	parameter int FPU_DIV = 1
 )(
 	input  logic         clk, rst_n, rst_req,

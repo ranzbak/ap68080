@@ -4,6 +4,7 @@
 against exact values from mpmath.
 
   tools/fpacc_ref.py run --bits 64|53 [--n 400] [--only fsin,...] [--limit 1.0] [--fix] [--sim simulator] [--save file]
+  tools/fpacc_ref.py run --hw      the trigonometric functions in the core (T072), without a library: the model, or --sim
   tools/fpacc_ref.py plant         one bit of the library in the model's memory, one result by one unit: both must be found
   tools/fpacc_ref.py startup       what the library's start-up code does (also with a readable PCR)
   tools/fpacc_ref.py tool          sw/fixfpsp/FixFPSP in all the cases in which it must change nothing
@@ -91,13 +92,13 @@ class Call:
         return struct.pack('>HH12s8sI', s.code, s.k & 0xFF, a, dbl(s.b), s.fpcr)
 
 
-def model(calls, bits, poke=None, pcr=False, fix=0, check=0, nolib=False, sim=None):
+def model(calls, bits, poke=None, pcr=False, fix=0, check=0, nolib=False, sim=None, hw=False):
     """Fills in x, r, fpsr, traps, steps of every call; returns the long words of the start-up.
     fix: run FixFPSP so often before the calls; what it said, its return code and whether the library changed: `said`."""
     head = None
     prog = open(DIR + 'fpacc.bin', 'rb').read()
     global used, said
-    used = lib = library()
+    used = lib = bytearray() if hw else library()
     if poke:
         lib[poke[0] - BASE] ^= poke[1]
     procs = []
@@ -106,7 +107,7 @@ def model(calls, bits, poke=None, pcr=False, fix=0, check=0, nolib=False, sim=No
         m = bytearray(RECS + 28 * CHUNK)
         m[:len(prog)] = prog
         m[BASE:BASE + len(lib)] = lib
-        entry = 0 if nolib else init_code(lib)
+        entry = 0 if nolib or hw else init_code(lib)
         if fix:
             t = library(TOOL, TOOLBASE)
             m[TOOLBASE:TOOLBASE + len(t)] = t
@@ -116,7 +117,7 @@ def model(calls, bits, poke=None, pcr=False, fix=0, check=0, nolib=False, sim=No
         with open(name, 'w') as f:
             f.write(bytes(m).hex('\n', 2) + '\n')
         # the core has FINT and FINTRZ in hardware, a 68040 has not
-        arg = ['build/ref/ref_main', name, 'fp_bits=%d' % bits] + ['fint'] * (bits == 53) + ['x080'] * pcr
+        arg = ['build/ref/ref_main', name, 'fp_bits=%d' % bits] + ['fint'] * (bits == 53) + ['x080'] * pcr + ['ftrans'] * hw
         if sim:                                  # the core itself; steps are clocks then
             arg = [sim, '+prog=' + name, '+timeout=2000000000', '+wait=0']
         out = subprocess.run(arg, capture_output=True, text=True).stdout.split('\n')
@@ -135,7 +136,7 @@ def model(calls, bits, poke=None, pcr=False, fix=0, check=0, nolib=False, sim=No
             raise SystemExit('the model stopped: %s, FixFPSP said %s' % (out[-2:], told))
         if head is None:
             head = v[:12]
-        if (head[1] == 0 and not pcr and not nolib) or not any(l.startswith('PASS') for l in out) or len(v) != 12 + 8 * len(c):
+        if (head[1] == 0 and not pcr and not nolib and not hw) or not any(l.startswith('PASS') for l in out) or len(v) != 12 + 8 * len(c):
             raise SystemExit('the model stopped: %s, start-up %s, %d of %d calls' % (out[-2], [hex(x) for x in head], (len(v) - 12) // 8, len(c)))
         for j, x in enumerate(c):
             w = v[12 + 8 * j:20 + 8 * j]
@@ -262,6 +263,16 @@ def corpus(n, only, seed):
         for x in (5e-324, 3e-310, 2.3e-308, -3e-310):       # denormal doubles and the smallest normal one
             if x > 0 or signs or name == 'flognp1':
                 out.append(Call(name, 'denormal', op(o), x, exact=g))
+    if only and 'fsincos.c' in only:             # (the RTL's own, T072: no library)
+        rng = random.Random('fsincos.c %d' % seed)
+        for group, lo, hi in TRIG:
+            for _ in range(n):
+                out.append(Call('fsincos.c', group, 0x4080, rng.choice((-1, 1)) * 2.0 ** rng.uniform(lo, hi), exact=with_prec(mpmath.cos)))
+        for name in only:
+            for _ in range(n):                   # all the other doubles
+                x = rng.choice((-1, 1)) * math.ldexp(1 + rng.random(), rng.randrange(62, 1023))
+                out.append(Call(name, 'to 2^1023', 0x4080 if name == 'fsincos.c' else op(F[name][0]), x,
+                                exact=with_prec(mpmath.cos if name == 'fsincos.c' else F[name][1])))
     for name, (o, f) in DYAD.items():
         if only and name not in only:
             continue
@@ -365,7 +376,7 @@ def judge_packed(c):
     return float(max(abs(v - mpf(x)) - last / 2, 0) / ulp_of(mpf(x))), None
 
 
-def report(calls, bits, limit, save=None):
+def report(calls, bits, limit, save=None, hw=False):
     rows, bad, steps = defaultdict(list), defaultdict(list), defaultdict(list)
     digs, pis = defaultdict(list), defaultdict(list)
     exc = 0
@@ -379,9 +390,11 @@ def report(calls, bits, limit, save=None):
             exc += (c.traps >> 16) + (c.traps & 0xFF)
             if c.group == 'medium':
                 steps[c.fn].append(c.steps)
-            if c.traps == 0 and not (bits == 53 and c.fn in ('fint', 'fintrz')):
+            if hw and c.traps:
+                bad[c.fn].append((c, 'a trap: not in the core'))
+            if c.traps == 0 and not hw and not (bits == 53 and c.fn in ('fint', 'fintrz')):
                 bad[c.fn].append((c, 'no trap: the FPSP did not run'))
-        if err is not None and c.group != 'denormal' and F.get(c.fn, [0] * 3)[2] is TRIG:
+        if err is not None and not hw and c.group != 'denormal' and F.get(c.fn, [0] * 3)[2] is TRIG:
             e = own_pi(c.fn, c.a)
             pis[c.fn, c.group].append(float(abs(mpf(c.r) - e) / ulp_of(e)))
         if hasattr(c, 'dig'):
@@ -393,6 +406,8 @@ def report(calls, bits, limit, save=None):
         v.sort(key=lambda t: t[0])
         e, w = v[-1]
         own = max(pis.get((fn, group), [INF]))
+        if hw:                                                     # T072's limits; next to a multiple of pi/2 what a 68040 has at best
+            limit, own = 1e6 if group == 'k*pi/2' else 3 if fn == 'ftan' else 1.5, INF
         out = e > limit and own > limit                            # (above by the FPSP's short pi only: a 68040 is no better)
         fail += out
         a = '%r' % w.a if isinstance(w.a, float) else w.a.hex()
@@ -479,7 +494,13 @@ def main():
     ap.add_argument('--save')
     ap.add_argument('--sim', help='run on the core: the simulator that tb/build_sim.sh made (clocks in place of instructions)')
     ap.add_argument('--fix', action='store_true', help='run sw/fixfpsp/FixFPSP first')
+    ap.add_argument('--hw', action='store_true', help='FSIN, FCOS, FSINCOS and FTAN of the core (T072), without a library, 53 bits')
     a = ap.parse_args()
+    if a.hw:
+        calls = corpus(a.n, a.only.split(',') if a.only else ['fsin', 'fcos', 'fsincos.s', 'fsincos.c', 'ftan'], a.seed)
+        calls = [c for c in calls if not 0 < abs(c.a) < 2.2e-308]      # (their FMOVE.D into the register is the library's)
+        model(calls, 53, sim=a.sim, hw=True)
+        return 1 if report(calls, 53, 0, a.save, hw=True) else 0
     if not os.path.exists(LIB):
         print('SKIPPED: no 68040.library at %s; nothing was tested' % LIB)
         return 77

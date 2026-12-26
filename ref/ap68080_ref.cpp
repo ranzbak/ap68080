@@ -894,7 +894,7 @@ void Ref::op4() {
 	}
 	}
 	switch (reg) {
-	case 0: super(); reset_req(); bus.reset_out(); return;
+	case 0: super(); reset_req(); pcr_open = false; bus.reset_out(); return;      // (PCR: for a reboot by software)
 	case 1: flow = true; return;                     // NOP
 	case 2: super(); set_sr(fetch()); stopped = true; flow = true; return;
 	case 3: super(); rte(); return;

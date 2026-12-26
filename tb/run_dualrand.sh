@@ -5,16 +5,17 @@
 # checksum must agree.
 # Usage: run_dualrand.sh [first seed] [count]   JOBS=<n> (2), DEFS for both
 # builds, SIM2= and SIM1=<simulator>: no build
-# UNITS=1: programs with the units beside the ALU instead, one pipe in lock step with the reference model
+# UNITS=1: programs with the units beside the ALU instead, in lock step with the reference model (one pipe; DEFS="+define+PIPES=2": two);
+# UNITS=0: the programs without units, in lock step
 set -e
 cd "$(dirname "$0")"
 S0=${1:-1}; N=${2:-50}
 VASM=${VASM:-/opt/amiga-cc/vbcc/bin/vasmm68k_mot}
 if [ -n "$UNITS" ]; then
-	SIM=${SIM:-$(LOCK=1 ./build_sim.sh)}; mkdir -p build/dualrand; export SIM VASM
+	SIM=${SIM:-$(LOCK=1 ./build_sim.sh)}; mkdir -p build/dualrand; export SIM VASM UNITS
 	seq $S0 $((S0 + N - 1)) | xargs -P "${JOBS:-2}" -I{} bash -c '
 		s={}; p=build/dualrand/u$s
-		python3 ../tools/dualrand/gen.py $s $p.s 40 units
+		python3 ../tools/dualrand/gen.py $s $p.s 40 $([ $UNITS = 0 ] || echo units)
 		$VASM -quiet -Fbin -m68040 -no-opt -o $p.bin $p.s && python3 bin2hex.py $p.bin $p.hex
 		cfgs=("+wait=0" "+wait=rand" "+wait=rand +noburst +slowack=6" "+wait=1 +snoop=40")
 		r=$($SIM +prog=$p.hex ${cfgs[$((s % 4))]} +seed=$s +timeout=8000000 2>&1)
