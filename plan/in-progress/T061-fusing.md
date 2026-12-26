@@ -67,7 +67,7 @@ Only compare and branch, with two pipes (`PIPES=2 FUSE=1`): the only kind that r
 - 2026-12-26: built.  Dhrystone 819.5 -> 785.5 clocks a pass (-4.1 %), Whetstone 521,173 -> 518,745 (-0.5 %).  Lock step found one fault: `taken` of a pair cut in front
   of its late branch came from slot 0, so an interrupt there stacked the branch's target (t_s1irq).  `t_cutbr`: the same place with a BSR, right before and after.
 - 2026-12-26: planted, each caught: group behind not dropped (`done`, `v`), its access error taken (`att`), its replay (`redir`), `target` not held, no cut with `x_any`,
-  no wait in front of a unit, slot 0's older late flags not waited for (`frd`), DBcc as a late branch, `taken`.  By t_fuse, t_s1irq or 60 random programs; none by all three.
+  no wait in front of a unit, slot 0's older late flags not waited for (`frd`), DBcc as a late branch, `taken`.  Each by at least one of t_fuse, t_s1irq and 60 random programs; `att` only by t_fuse, `taken` only by t_s1irq.
 
 ## Result
 
