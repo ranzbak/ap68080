@@ -54,3 +54,11 @@ Before that, in the fetch unit (the worst path of T010's two-pipe fit; none of t
 ## Result
 
 (test command, result, commit hash)
+
+## Progress
+
+- 2026-12-26, board: image p2b (5ae450e, PIPES=2) does not boot (black, no disk access, every load; cause open: its core boots in `sim/kick`, also with DDR3). Image **p3a**
+  (2e54cc2, PIPES=2 FUSE=1) boots. Paul: xSysInfo **2.37** against 2.23 with one pipe (b6): **1.063x, under this gate's 1.08**. Ink 20.5 fps, later in the demo 19.6 (b6: 19.6).
+- `tb/tools/xsysinfo.py` runs xSysInfo's own code: 616 -> 581 clocks a pass, 1.061x, so the board does what the RTL does. `c/dhry.c` (vbcc) gives 1.20x: it pairs better.
+  `+pairs` on the whole program, 29,464 clocks: 4,503 pairs; not paired: 4,630 a branch or store in slot 0, 2,531 both need the address stage, 1,571 registers,
+  1,334 nothing in lane 1, 991 an instruction that goes alone, 941 next one not in the queue. First lever for T069: a store in slot 0.
