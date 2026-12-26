@@ -29,7 +29,7 @@ REG, IMM, MEM, ZERO = range(4)
 BR_NONE, BR_COND, BR_IMM, BR_EA, BR_A, BR_B = range(6)
 FIELDS = ('pc ilen op sz cond ccr_we a_src a_reg a_sxw b_src b_reg imm imm_b ag base_v base idx_v idx idx_l scale disp pinc '
           'upd_v upd_reg upd_amt mem msz d_v d_reg br target pred b_upd a_upd opw un n late frd wa wb wd wst').split()
-EXPECT = 'x_we x_reg x_val x_uwe x_ureg x_uval x_ccr x_st x_sa x_ss x_sd x_taken x_ea'.split()
+EXPECT = 'x_we x_reg x_val x_uwe x_ureg x_uval x_ccr x_st x_sa x_ss x_sd x_taken x_ea'.split() + ['aq']      # (the last is a field)
 NC = 0x80000                         # from here on noncachable
 TOP = 0xF0000                        # programs stay below; above: instruction fills
 
@@ -300,13 +300,13 @@ def reads_flags(u):
 def pairs(a, b):
     """doc/ARCHITECTURE.md section 4, rules 2 to 5, and one branch"""
     return not (a['br'] and (a['pred'] or b['br'])) and not (a['ag'] and b['ag']) and not (writes(a) & (reads(b) | writes(b))) and \
-        not (writes(b) & adr_regs(a)) and not (a['ccr_we'] and reads_flags(b))
+        not (a['ccr_we'] and reads_flags(b)) and not (a['aq'] and (b['aq'] or b['idx_v'])) and not (b['aq'] and a['idx_v'])
 
 
 class Gen:
     def __init__(self, seed, pipes, out, flat=False, odd=False):
         self.rnd, self.pipes, self.out, self.flat, self.odd = random.Random(seed), pipes, out, flat, odd
-        self.c, self.pc = Cpu(), 0x1000
+        self.c, self.pc, self.hot = Cpu(), 0x1000, None
         self.dregs = self.rnd.sample(range(8), 5)
         self.pool = [self.rnd.randrange(0x4000) & ~63 for _ in range(3)]
         self.mix = self.rnd.choice((0, 0.2, 0.5, 0.8))     # share of the units
@@ -323,8 +323,16 @@ class Gen:
             return r.randrange(0x40000)
         return NC + r.randrange(0x200)
 
+    def addq(self, A):
+        """ADDQ or SUBQ to An, for a pair"""
+        self.hot = A
+        return uop(op='ADD', a_src=IMM, imm=self.rnd.choice((-8, -4, -2, -1, 1, 2, 4, 8)) & M32, b_src=REG, b_reg=A, d_v=1, d_reg=A, aq=1,
+                   pc=self.pc, opw=self.rnd.getrandbits(16), ilen=1)
+
     def pointer(self, n):
         c = [i for i in range(8, 16) if 0x100 <= self.c.r[i] < TOP - 0x100]
+        if self.hot in c and self.rnd.random() < 0.5:       # what an ADDQ in one of the last groups wrote
+            return self.hot
         return self.rnd.choice(c) if c else None
 
     def ea(self, u, n, wrong=False):
@@ -556,15 +564,18 @@ class Gen:
                         self.group([u])
                     n -= len(us)
                 continue
-            us = [self.pick()]
+            q = self.rnd.random() if self.pipes > 1 else 1  # an ADDQ in slot 1, in slot 0
+            us = [self.addq(self.rnd.randrange(8, 16)) if 0.3 < q < 0.4 else self.pick()]
             if self.pipes > 1 and self.rnd.random() < 0.7:
                 # the second as decoded behind the first, with registers as they are now (it depends on none that change)
                 pc = self.pc
                 self.pc += 2 * us[0]['ilen']
-                b = self.pick()
+                b = self.addq(us[0]['base'] if us[0]['base_v'] and us[0]['base'] > 7 and self.rnd.random() < 0.5 else self.rnd.randrange(8, 16)) if q < 0.3 else self.pick()
                 self.pc = pc
                 if pairs(us[0], b):
                     us.append(b)
+            if len(us) == 1:
+                us[0]['aq'] = 0
             self.group(us)
             n -= len(us)
 
@@ -612,6 +623,21 @@ class Gen:
             stl=lambda: am(STL, words(0, 0, 20), disp=0x2014),
             sth_d=lambda: am(STH, words(0, 0, D0), disp=0x2018),
             stl_d=lambda: am(STL, words(0, 0, D0), disp=0x201C))
+        if self.pipes > 1:                                  # the same in slot 1, or beside it
+            U = lambda **k: uop(pc=self.pc, opw=0x4C00, ilen=1, **k)
+            other = lambda **k: U(op='MOV', a_src=IMM, imm=r.getrandbits(32), d_v=1, d_reg=3, **k)
+            def two(a, b):
+                b['pc'] = (a['pc'] + 2) & M32
+                assert pairs(a, b)
+                self.group([a, b])
+            users.update(
+                a1=lambda: two(other(), U(op='ADD', ccr_we=31, a_src=REG, a_reg=D0, b_src=REG, b_reg=D2, d_v=1, d_reg=D2)),
+                over1=lambda: two(other(ccr_we=15), U(op='MOV', a_src=IMM, imm=7, d_v=1, d_reg=D0)),
+                base1=lambda: two(other(), U(op='EA', d_v=1, d_reg=A1, ag=1, base_v=1, base=D0, disp=4)),
+                upd1=lambda: two(other(), U(op='MOV', a_src=MEM, mem=1, base_v=1, base=A0, pinc=1, upd_v=1, upd_reg=A0, upd_amt=4, d_v=1, d_reg=D2)),
+                scc1=lambda: two(other(), U(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2)),
+                scc0=lambda: two(U(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2), other(ccr_we=15)),
+                x1=lambda: two(other(ccr_we=15), U(op='ADD', ccr_we=31, a_src=REG, a_reg=D1, b_src=REG, b_reg=D2, d_v=1, d_reg=D2)))
         P(op='MOV', a_src=IMM, imm=0x2100, d_v=1, d_reg=A0)
         for a in range(0x2000, 0x2400, 64):
             P(op='MOV', a_src=MEM, mem=1, disp=a, d_v=1, d_reg=D2)
@@ -715,6 +741,42 @@ class Gen:
         for k in range(16): ld(D0, L + 4 * k)
         for k in range(4): st(D2, NC + k, 0); ld(D0, NC + k, 0); ld(D1, NC, 2)
         nop(4)
+        if self.pipes == 1:
+            return
+        # two slots: a pair every clock, each reading both results of the one before, straight and crossed
+        A = lambda s, d, **k: P(op='ADD', a_src=REG, a_reg=s, b_src=REG, b_reg=d, d_v=1, d_reg=d, **k)
+        for i in range(12):
+            g([A(D0, D1, ccr_we=31), A(3, D2)] if i & 1 else [A(D1, D0), A(D2, 3, ccr_we=31)], 1)
+            g([A(D1, D0), A(3, D2)] if i & 2 else [A(D2, D0), A(D1, 3)], 1)
+        # an address from each slot; a store's data from each slot to the load behind it; a load beside an ALU uop
+        reg(A0, L); nop(6)
+        g([A(D0, D1), P(op='MOV', a_src=IMM, imm=L + 8, d_v=1, d_reg=A0)]); ld(D0, 0, base_v=1, base=A0, dt=5)
+        M = lambda r, **k: P(op='MOV', a_src=MEM, d_v=1, d_reg=r, mem=1, disp=L + 0x44, **k)
+        T = lambda r, **k: P(op='MOV', a_src=REG, a_reg=r, mem=2, disp=L + 0x44, **k)
+        nop(6)
+        for d in range(6):
+            for x in ([T(D1), A(D2, 3)], [A(D2, 3), T(D1)]):
+                for y in ([M(4), A(D2, 5)], [A(D2, 5), M(4)]):
+                    g(x); nop(d); g(y, 1); g([A(4, D1), A(5, D2)], 1)
+        # ADDQ to An beside an address, in either slot; then An as base, as index, updated, by the ALU, by the next ADDQ: the next group waits a clock
+        reg(A1, L + 0x40); reg(D1, 0); nop(8)
+        Q = lambda r, v: P(op='ADD', a_src=IMM, imm=v & M32, b_src=REG, b_reg=r, d_v=1, d_reg=r, aq=1)
+        I = lambda r, a, **k: P(op='MOV', a_src=MEM, d_v=1, d_reg=r, mem=1, base_v=1, base=a, **k)
+        beside = [lambda: I(4, A1, pinc=1, upd_v=1, upd_reg=A1, upd_amt=4), lambda: P(op='BCC', base_v=1, base=A0, upd_v=1, upd_reg=A1), lambda: I(4, A0),
+                  lambda: P(op='MOV', a_src=REG, a_reg=A0, mem=2, base_v=1, base=A0), lambda: A(D2, 3)]
+        users = [lambda: I(5, A0), lambda: P(op='MOV', a_src=MEM, d_v=1, d_reg=5, mem=1, disp=0, idx_v=1, idx=A0, idx_l=1), lambda: I(5, A0, pinc=1, upd_v=1, upd_reg=A0, upd_amt=4),
+                 lambda: A(A0, 5), lambda: [Q(A0, -4), A(D2, 6)], lambda: [A(D2, 6), Q(A0, 2)]]
+        for q0 in (0, 1):
+            for b in beside:
+                for w, y in enumerate(users):
+                    for d in range(8):
+                        reg(A0, L); reg(A1, L + 0x40); nop(8)
+                        x = [b(), Q(A0, 4)]
+                        if q0:
+                            x = [Q(A0, 4), b()]
+                            if not pairs(*x): continue
+                        g(x); nop(d); y1 = y(); g(y1 if isinstance(y1, list) else [y1], 2 if d == 0 and w != 3 else 1)
+                        g([I(6, A0)]); g([A(4, D1), Q(A0, 4)]); g([Q(A0, 4), I(7, A1)]); g([I(6, A0)])
 
 
 def main():
