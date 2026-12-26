@@ -73,6 +73,7 @@
 //               bit 2 two pipes, bit 3 AMMX, bit 4 FINT, bits 6:5 PCR_MODE //
 //   $F2F4 long  poke data;  $F2F0 long  poke: memory at the written        //
 //               address = the data, behind the core's back (DMA)           //
+//   $F2F8 long  counts the pairs that commit (instructions in slot 1)      //
 //   $F2FC word  bit 1: a poke drives snoop_stb a clock after it lands;     //
 //               bit 2 a poke writes four lines $10 apart, bit 3 64 lines;  //
 //               bits 15:8 the clocks a poke waits before it lands          //
@@ -299,6 +300,11 @@ function automatic int unsigned irq_r();
 	return irq_rs;
 endfunction
 
+`ifndef NETLIST
+generate if (`PIPES == 2) begin : g_pairs
+	always_ff @(posedge clk) if (dut.cmt[1].valid) mem.mem[16'hF2F8 >> 2] <= mem.mem[16'hF2F8 >> 2] + 1;
+end endgenerate
+`endif
 always_ff @(posedge clk) begin
 	cycles <= cycles + 1;
 	mem.mem[16'hF2AC >> 2] <= cycles;

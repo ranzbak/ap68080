@@ -10,6 +10,7 @@ lint_off -rule VARHIDDEN -file "*_fit.sv" -match "*'PIPES'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*KB'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*BTC_*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'BHT_N'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'X080'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'RAS_N'*"
 lint_off -rule UNUSEDPARAM -file "*/ap68080_pkg.sv"
 // a function reads the bits it needs of an instruction word or a struct
@@ -44,6 +45,8 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_iuop.sv" -match "Bits of signal are
 lint_off -rule VARHIDDEN -file "*/ap68080_dlane.sv" -match "*'r'*"
 // T060.  What only two slots look at, with one of them.
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_issue.sv" -match "*'ro'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fetch.sv" -match "*'wl1'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_decode.sv" -match "*'pfx'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_issue.sv" -match "*'turn'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_issue.sv" -match "*'pair'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_issue.sv" -match "*'h2_aq'*"
