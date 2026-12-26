@@ -53,6 +53,12 @@ Word divides first (16 bits of quotient, half the steps); two bits a clock with 
 - 26 Dec: loops 25 to 31 of `t_overlap` fail on main (31f9f2e): 41 clocks for DIVx.W, 56 for DIVx.L. IMath there 408.0 clocks a round with one pipe, 385.0 with two; Dhrystone 944.5 and
   785.6, Whetstone 522,166 and 518,746.
 - 26 Dec: `ap68080_div` passes `tb_div`; in the core IMath takes 223.0 and 200.0 clocks a round with DIV writing no register; now it writes Dq.
+- 26 Dec: 214.0 and 191.0 clocks a round. Loops 25 to 31 are 61, 65, 69, 72, 77, 81, 85 clocks a round (one pipe). `tb_div` over all dividends of 17 bits by all divisors of 9 (an earlier,
+  longer version of the bench): 136,955,584 divisions, 528,063 overflows, no difference.
+- 26 Dec: planted faults, each in a copy of the tree: 15 in the divider (table, last interval, 2^32, the + 1, the correction, every part of ovf, sign, hold, estimate's top bits, -2^s), all
+  caught by `tb_div`; 7 in the core (overflow not told to RR; wake a clock early, a clock late; the remainder written after an overflow; Dr = Dq; the wrong unit's result; the end told to RR
+  twice), each with one and two pipes, all caught by `tb_backend`, `t_overlap` or `t_muldiv_div` in lock step.
+- 26 Dec: commit 30c6644 holds half of `rtl/gen/ap68080_pd_rom.svh`: it was taken while `tools/ucode.py` wrote it (trap S2). c14495c has all of it, the same as on main.
 
 ## Result
 

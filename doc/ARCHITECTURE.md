@@ -366,7 +366,7 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 | `ap68080_ammx.sv` | `ap68040_ammx.sv` | three clocks (T012; reference of `tb/unit/tb_ammx.sv`); PMULA, BFLYB, MINTERM, LSLQ, LSRQ (T032) |
 | `ap68080.sv` | new | top |
 
-**Divide** (`ap68080_div.sv`, T065). Not iterative: twelve clocks in a row, each with its own multipliers, so nothing is multiplexed; it uses DSP blocks (19), which are free, instead of LUTs.
+**Divide** (`ap68080_div.sv`, T065). Not iterative: twelve clocks in a row, each with its own multipliers, so nothing is multiplexed; it uses DSP blocks (18), which are free, instead of LUTs.
 Divisor and dividend are multiplied by the same power of two, each with its own sign, so that both are positive and the divisor is D' in [2^31, 2^32]. A table of 512 straight lines gives
 1/D' from below with an error under 2^-17.9. Two estimates of 16 bits (q1, q2) follow, each with its exact remainder; q1 * 2^16 + q2 is the quotient or one more, and the sign of the second
 remainder says which. `tools/divrom.py` makes the table and has the proof, over every D'; the assertions in the module check its two bounds in every simulation. The remainder is n - q * a in 32

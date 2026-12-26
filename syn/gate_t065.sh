@@ -17,7 +17,7 @@ for t in skel2_113 skel1_113; do
 	syn/check_log.sh build/syn/$t/vivado.log || rc=1
 	# (a row's columns: instance, module, LUTs, logic, RAM, SRL, FF, RAMB36, RAMB18, DSP)
 	awk -F'|' -v t=$t '$3 ~ /ap68080_div/ && $2 !~ /\(/ {n = 1; ok = $4 <= 450 && $10 == 1 && $9 == 0
-		printf "%s: divider %d LUTs (450), %d flip-flops, %d RAMB18 (1), %d DSP (19): %s\n", t, $4, $8, $10, $11, ok ? "OK" : "FAIL"}
+		printf "%s: divider %d LUTs (450), %d flip-flops, %d RAMB18 (1), %d DSP (18): %s\n", t, $4, $8, $10, $11, ok ? "OK" : "FAIL"}
 		END {if (!n) print t ": no divider in hier.rpt"; exit !(n && ok)}' build/syn/$t/hier.rpt || rc=1
 	awk '/g_units.units\/md\// && $2 > 9 {print "MORE THAN 9 LEVELS: " $0; f = 1} END {exit f}' build/syn/$t/paths.txt || rc=1
 done
