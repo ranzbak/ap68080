@@ -200,7 +200,7 @@ module cov_tap;
 	end
 
 	// the units' own forwarding
-	generate if (`PIPES == 1) begin : g_u
+	generate if (1) begin : g_u
 		always_ff @(posedge clk) if (fd != 0 && tb_ap68080.rst_n) begin
 			`COV("fwd ammx a t3",    |{`BE.g_units.units.ammx.fwa[0][0], `BE.g_units.units.ammx.fwa[1][0]})
 			`COV("fwd ammx a t4",    |{`BE.g_units.units.ammx.fwa[0][1], `BE.g_units.units.ammx.fwa[1][1]})

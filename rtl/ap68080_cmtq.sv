@@ -10,6 +10,7 @@ module ap68080_cmtq
 	input  wire commit_t [1:0]   in,
 	input  wire late_t           wl,             // of slot 0: a late register, from the uop with this tag
 	input  wire logic [4:0]      owe,            // flags still owed, and by which uop
+	input  wire logic [4:0]      owe0,           // ... after slot 0
 	input  wire logic [4:0][2:0] owt,
 	input  wire late_t           lw,             // a late result
 	input  wire logic [31:0]     u_res,
@@ -19,7 +20,7 @@ module ap68080_cmtq
 		commit_t [1:0]   c;
 		logic            r;
 		logic [2:0]      rt;
-		logic [4:0]      f;
+		logic [4:0]      f, f0;
 		logic [4:0][2:0] ft;
 	} ent_t;
 	localparam int N = 16;
@@ -30,17 +31,18 @@ module ap68080_cmtq
 	function automatic ent_t late(input ent_t x);
 		late = x;
 		if (lw.v && lw.d_v && x.r && x.rt == lw.tag) begin late.r = 1'b0; late.c[0].val = {32'd0, u_res}; end
-		for (int f = 0; f < 5; f++) if (lw.v && lw.we[f] && x.f[f] && x.ft[f] == lw.tag) begin
-			late.f[f] = 1'b0; late.c[0].sr[f] = lw.f[f]; late.c[1].sr[f] = lw.f[f];
+		for (int f = 0; f < 5; f++) if (lw.v && lw.we[f] && x.ft[f] == lw.tag) begin
+			if (x.f0[f]) begin late.f0[f] = 1'b0; late.c[0].sr[f] = lw.f[f]; end
+			if (x.f[f])  begin late.f[f]  = 1'b0; late.c[1].sr[f] = lw.f[f]; end
 		end
 	endfunction
 	always_comb begin
-		ei.c = in; ei.r = wl.d_v; ei.rt = wl.tag; ei.f = owe; ei.ft = owt;
+		ei.c = in; ei.r = wl.d_v; ei.rt = wl.tag; ei.f = owe; ei.f0 = owe0; ei.ft = owt;
 		if (wl.d_v) begin ei.c[0].reg_we = 1'b1; ei.c[0].rnum = {1'b0, wl.d}; end
 		ei = late(ei);
 		for (int i = 0; i < N; i++) e[i] = late(q[i]);
 		cmt  = n == 0 ? ei.c : e[0].c;
-		take = (n != 0 || in[0].valid) && (n == 0 ? !ei.r && ei.f == '0 : !e[0].r && e[0].f == '0);
+		take = (n != 0 || in[0].valid) && (n == 0 ? !ei.r && (ei.f | ei.f0) == '0 : !e[0].r && (e[0].f | e[0].f0) == '0);
 		cmt[0].valid = cmt[0].valid && take;
 		cmt[1].valid = cmt[1].valid && take;
 	end

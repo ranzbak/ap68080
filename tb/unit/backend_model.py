@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Programs for tb_backend.sv with what every micro-operation must commit: backend_model.py <seed> <pipes> <file>
+"""Programs for tb_backend.sv with what every micro-operation must commit: backend_model.py <seed> <pipes> <file> [flat] [odd]
 
-Seed 0 is the directed program, every other seed a random one.  With one pipe the units beside the ALU are in both: shift, ABCD,
+flat: the groups of two are given as two groups, for a back end with one slot.  odd: jumps through registers and memory also go to
+odd addresses: an exception, for which the group's target is that address, and the program goes on at the even one below.
+Seed 0 is the directed program, every other seed a random one.  The units beside the ALU are in both: shift, ABCD,
 PACK, multiply, AMMX (results that come late), divide and a read of the CCR (they stay in EX).  The model executes the program itself (registers, flags,
 memory); it shares nothing with the RTL but the field meanings of uop_t (rtl/ap68040_pkg.sv).  File, numbers in hex:
   G <kind> <slots> <committed> <redirect> <target> <dt>   a group; kind 1: wrong path, offered until the redirect;
@@ -27,7 +29,7 @@ REG, IMM, MEM, ZERO = range(4)
 BR_NONE, BR_COND, BR_IMM, BR_EA, BR_A, BR_B = range(6)
 FIELDS = ('pc ilen op sz cond ccr_we a_src a_reg a_sxw b_src b_reg imm imm_b ag base_v base idx_v idx idx_l scale disp pinc '
           'upd_v upd_reg upd_amt mem msz d_v d_reg br target pred b_upd a_upd opw un n late frd wa wb wd wst').split()
-EXPECT = 'x_we x_reg x_val x_uwe x_ureg x_uval x_ccr x_st x_sa x_ss x_sd'.split()
+EXPECT = 'x_we x_reg x_val x_uwe x_ureg x_uval x_ccr x_st x_sa x_ss x_sd x_taken x_ea'.split()
 NC = 0x80000                         # from here on noncachable
 TOP = 0xF0000                        # programs stay below; above: instruction fills
 
@@ -216,7 +218,8 @@ class Cpu:
             taken = (not c and b & CNT[u['sz']] != 0) if u['op'] == OP['DBCC'] else c
         tgt = {BR_EA: ea, BR_A: a, BR_B: b}.get(u['br'], u['target'])
         self.ccr = self.ccr & ~u['ccr_we'] | fl & u['ccr_we']
-        if u['upd_v']:
+        odd = u['br'] in (BR_EA, BR_A, BR_B) and tgt & 1        # the address register stays
+        if u['upd_v'] and not odd:
             self.r[u['upd_reg']] = upd
         if u['x_we']:
             self.r[u['d_reg']] = res
@@ -225,8 +228,8 @@ class Cpu:
             assert ea + n <= TOP
             for i in range(n):
                 self.mem[ea + i] = res >> (8 * (n - 1 - i)) & 0xFF
-        u.update(x_reg=u['d_reg'], x_val=res, x_uwe=u['upd_v'], x_ureg=u['upd_reg'], x_uval=upd, x_ccr=self.ccr,
-                 x_st=st, x_sa=ea if st else 0, x_ss=u['msz'] if st else 0, x_sd=res & ((1 << 8 * n) - 1) if st else 0)
+        u.update(x_reg=u['d_reg'], x_val=res, x_uwe=u['upd_v'] and not odd, x_ureg=u['upd_reg'], x_uval=upd, x_ccr=self.ccr,
+                 x_st=st, x_sa=ea if st else 0, x_ss=u['msz'] if st else 0, x_sd=res & ((1 << 8 * n) - 1) if st else 0, x_taken=taken, x_ea=ea)
         return taken, tgt
 
 
@@ -295,18 +298,18 @@ def reads_flags(u):
 
 
 def pairs(a, b):
-    """doc/ARCHITECTURE.md section 4, rules 2 to 5"""
-    return not (a['br'] and a['pred']) and not (a['ag'] and b['ag']) and not (writes(a) & (reads(b) | writes(b))) and \
+    """doc/ARCHITECTURE.md section 4, rules 2 to 5, and one branch"""
+    return not (a['br'] and (a['pred'] or b['br'])) and not (a['ag'] and b['ag']) and not (writes(a) & (reads(b) | writes(b))) and \
         not (writes(b) & adr_regs(a)) and not (a['ccr_we'] and reads_flags(b))
 
 
 class Gen:
-    def __init__(self, seed, pipes, out):
-        self.rnd, self.pipes, self.out = random.Random(seed), pipes, out
+    def __init__(self, seed, pipes, out, flat=False, odd=False):
+        self.rnd, self.pipes, self.out, self.flat, self.odd = random.Random(seed), pipes, out, flat, odd
         self.c, self.pc = Cpu(), 0x1000
         self.dregs = self.rnd.sample(range(8), 5)
         self.pool = [self.rnd.randrange(0x4000) & ~63 for _ in range(3)]
-        self.mix = self.rnd.choice((0, 0.2, 0.5, 0.8)) if pipes == 1 else 0     # share of the units
+        self.mix = self.rnd.choice((0, 0.2, 0.5, 0.8))     # share of the units
 
     # ------------------------------------------------------------ one micro-operation
     def target(self):
@@ -483,10 +486,12 @@ class Gen:
             u['frd'] = 3 if u['op'] in (OP['ADDX'], OP['SUBX'], OP['NEGX'], OP['ABCD'], OP['SPR']) else int(reads_flags(u) or u['op'] == OP['DIV'])
             self.out.append(' '.join('%x' % (int(u[f]) & M32) for f in FIELDS + EXPECT))
 
-    def run(self, u):
-        """execute u on the right path; returns the redirect address, or None if the prediction was right"""
+    def run(self, u, first=False):
+        """execute u on the right path; returns the redirect address, or None if the prediction was right.  first: another one is in its group"""
         c = self.c
-        if u['br'] in (BR_EA, BR_A, BR_B) and self.rnd.random() < 0.7:     # a good prediction
+        if first:
+            pass                                            # predicted not taken (pairs)
+        elif u['br'] in (BR_EA, BR_A, BR_B) and self.rnd.random() < 0.7:     # a good prediction
             ea = c.address(u)[0]
             u['target'] = {BR_EA: ea, BR_A: c.load(ea, 4) if u['mem'] else 0, BR_B: c.r[u['b_reg']]}[u['br']]
             u['pred'] = 1
@@ -495,7 +500,9 @@ class Gen:
             u['pred'] = int(not t and c.r[u['b_reg']] & CNT[u['sz']] != 0) if u['op'] == OP['DBCC'] else int(t)
         taken, tgt = c.execute(u)
         nxt = (u['pc'] + 2 * u['ilen']) & M32
-        self.pc = tgt if taken else nxt
+        self.pc = tgt & ~1 if taken else nxt
+        if taken and tgt & 1:
+            return tgt
         if u['br'] and (taken != bool(u['pred']) or (taken and tgt != u['target'])):
             return self.pc
         return None
@@ -505,16 +512,21 @@ class Gen:
         if u['mem'] and ea + 8 > TOP:
             return False
         # a jump to an odd address is an exception: the programs of tb/asm/ have those
-        return not (u['br'] in (BR_EA, BR_A, BR_B) and {BR_EA: ea, BR_A: self.c.load(ea, 4) if u['mem'] else 0, BR_B: self.c.r[u['b_reg']]}[u['br']] & 1)
+        return self.odd or not (u['br'] in (BR_EA, BR_A, BR_B) and {BR_EA: ea, BR_A: self.c.load(ea, 4) if u['mem'] else 0, BR_B: self.c.r[u['b_reg']]}[u['br']] & 1)
 
     def group(self, us, dt=0):
         """the uops of one group in program order; what follows a wrong prediction does not commit"""
         red, n = None, 0
         for u in us:
-            red, n = self.run(u), n + 1
+            red, n = self.run(u, n + 1 < len(us)), n + 1
             if red is not None:
                 break
-        self.emit(us, committed=n, redirect=red is not None, target=red or 0, dt=dt)
+        if self.flat:
+            for i, u in enumerate(us):
+                last = i == n - 1 and red is not None
+                self.emit([u], kind=int(i >= n), redirect=last, target=red if last else 0, dt=dt)
+        else:
+            self.emit(us, committed=n, redirect=red is not None, target=red or 0, dt=dt)
         if red is not None:
             for _ in range(self.rnd.randrange(12)):
                 for u in self.units(True) if self.rnd.random() < self.mix else [self.one(wrong=True)]:
@@ -707,11 +719,10 @@ class Gen:
 
 def main():
     seed, pipes, path = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
-    g = Gen(seed, pipes, [])
+    g = Gen(seed, pipes, [], 'flat' in sys.argv[4:], 'odd' in sys.argv[4:])
     if seed == 0:
         g.directed()
-        if pipes == 1:
-            g.late()
+        g.late()
     else:
         g.random_program(1500)
     longs = {a & ~3 for a in g.c.mem}

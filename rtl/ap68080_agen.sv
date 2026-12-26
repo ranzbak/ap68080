@@ -11,6 +11,8 @@
 // A uop of a unit beside the ALU stays in EX for more than one clock (ap68080_units.sv).  RR lets nothing follow it for
 // that long, so nothing has to stop behind it: for uop.n clocks, or until u_fin if the number is not known.  A uop with a
 // `late` result leaves EX at once.  What depends on it waits here, by its register, its flags or its AMMX register.
+//
+// A group of two: what issue has to see to is checked at the end of this file; what may happen between the two, ap68080_commit.sv.
 `default_nettype none
 module ap68080_agen
 	import ap68040_pkg::*;
@@ -54,6 +56,8 @@ module ap68080_agen
 	input  wire logic      [31:0]              u_res,
 	// the oldest group: in the clock it is in WB
 	output ap68080_pkg::bside_t                cp_bs,
+	output logic                               cp_bs1,      // ... which is that of slot 1
+	output logic      [31:0]                   cp_pc0,      // of slot 0
 	output logic      [31:0]                   cp_pc,       // of its youngest uop, as the next three
 	output logic       [3:0]                   cp_ilen,
 	output logic       [7:0]                   cp_exc,
@@ -181,7 +185,8 @@ module ap68080_agen
 			// an exception from the front end: the uop stops here and is taken once all in front of it have committed
 			bad <= rr_v && rr.bad && !kill && (QA+1)'(rp - cp) == (QA+1)'(1);
 		end
-		if (rr_go) bn <= rr.a.late ? 3'd1 : rr.x[0].n;       // a rotate through X needs its unit for one clock more
+		// a rotate through X needs its unit for one clock more; with two pipes the unit's uop does (ap68080_backend.sv)
+		if (rr_go) bn <= rr.a.late ? 3'd1 : rr.x[0].n + 3'(PIPES > 1 && rr.x[0].n != N_WAIT);
 		else if (bn != N_WAIT) bn <= bn - 3'd1;
 		if (rr_take) rr <= rp != wp ? win_q : in_g;
 	end
@@ -399,19 +404,53 @@ module ap68080_agen
 	//----------------------------------------------------------------------
 	// beside the window: what the oldest group's branch tells the fetch unit, its address, and what an exception needs
 	//----------------------------------------------------------------------
-	logic [$bits(cp_bs)+44:0] sq;
+	localparam int SDW = $bits(cp_bs) + 45;
+	logic [SDW-1:0] sq;
 	/* verilator lint_off UNUSEDSIGNAL */
 	wire uop_t iy = PIPES > 1 && in_v[PIPES-1] ? iu[PIPES-1] : iu[0];
 	/* verilator lint_on UNUSEDSIGNAL */
-	ap68080_lutram #(.AW(QA), .DW($bits(cp_bs) + 45)) side (.clk, .we(in_fire), .wa(wp[QA-1:0]),
-		.wd({in_uop[0].bs, iy.pc, iy.ilen, iy.exc, iy.t0cof}), .ra(cp_n[QA-1:0]), .q(sq));
+	wire logic bs1 = PIPES > 1 && in_v[PIPES-1] && in_uop[PIPES-1].bs.v;
+	ap68080_lutram #(.AW(QA), .DW(SDW)) side (.clk, .we(in_fire), .wa(wp[QA-1:0]),
+		.wd({in_uop[bs1 ? PIPES-1 : 0].bs, iy.pc, iy.ilen, iy.exc, iy.t0cof}), .ra(cp_n[QA-1:0]), .q(sq));
 	always_ff @(posedge clk) {cp_bs, cp_pc, cp_ilen, cp_exc, cp_t0} <= sq;
+	generate if (PIPES > 1) begin : g_side1
+		logic [32:0] sq1;
+		ap68080_lutram #(.AW(QA), .DW(33)) side1 (.clk, .we(in_fire), .wa(wp[QA-1:0]), .wd({bs1, iu[0].pc}), .ra(cp_n[QA-1:0]), .q(sq1));
+		always_ff @(posedge clk) {cp_bs1, cp_pc0} <= sq1;
+	end
+	else begin : g_noside1
+		assign cp_bs1 = 1'b0;
+		assign cp_pc0 = cp_pc;
+	end endgenerate
 
 `ifndef SYNTHESIS
 	logic [PIPES-1:0][49:0] sim [QD];
 	always_ff @(posedge clk) if (in_fire) for (int p = 0; p < PIPES; p++)
 		sim[wp[QA-1:0]][p] <= {iu[p].last, |in_uop[p].fuse_kind, in_uop[p].opw, iu[p].pc};
 	always_comb for (int p = 0; p < PIPES; p++) {cp_last[p], cp_fused[p], cp_opw[p], cp_pcs[p]} = sim[cp[QA-1:0]][p];
+	// what the back end asks of a group of two
+	generate if (PIPES > 1) begin : g_rules
+		function automatic logic adr(input uop_t u); adr = u.ag || u.upd_v || u.mem != M_NONE; endfunction
+		function automatic logic hit(input logic v, input logic [4:0] r, input uop_t u, input logic all);     // a register that u reads: for its address, or at all
+			hit = v && ((u.base_v && u.base == r) || (u.idx_v && u.idx == r) || (all && ((u.a_src == OS_REG && !u.a_upd && u.a_reg == r) || (u.b_src == OS_REG && !u.b_upd && u.b_reg == r))));
+		endfunction
+		string bad_pair;
+		always_ff @(posedge clk) if (!rst && in_fire && in_v[PIPES-1]) begin
+			uop_t x, y;
+			x = iu[0]; y = iu[PIPES-1];
+			bad_pair = "";
+			for (int p = 0; p < PIPES; p++)
+				if (!iu[p].last || iu[p].exc != 8'd0 || in_uop[p].un != ap68080_pkg::U_NONE || in_uop[p].n != 3'd0 || in_uop[p].late || in_uop[p].wst ||
+				    iu[p].op == OP_CHK || iu[p].op == OP_TRAPCC) bad_pair = "a uop that has to come alone";
+			if (adr(x) && adr(y)) bad_pair = "two addresses";
+			if ((x.br != BR_NONE || in_uop[0].bs.v) && (y.br != BR_NONE || in_uop[PIPES-1].bs.v)) bad_pair = "two branches";
+			if (x.br != BR_NONE && x.pred) bad_pair = "a taken branch in slot 0";
+			if (hit(x.d_v, x.d_reg, y, 1'b1) || hit(x.upd_v, x.upd_reg, y, 1'b1) || hit(y.d_v, y.d_reg, x, 1'b0) || hit(y.upd_v, y.upd_reg, x, 1'b0) ||
+			    (x.d_v && y.d_v && x.d_reg == y.d_reg) || (x.upd_v && y.d_v && x.upd_reg == y.d_reg) || (y.upd_v && x.d_v && y.upd_reg == x.d_reg)) bad_pair = "a register of both";
+			if ((x.ccr_we[4] && in_uop[PIPES-1].frd[1]) || (x.ccr_we[3:0] != 4'd0 && in_uop[PIPES-1].frd[0])) bad_pair = "a flag of slot 0 read in slot 1";
+			if (bad_pair != "") begin $display("FAIL: agen: a group of two with %s, pc %08x, %08x", bad_pair, x.pc, y.pc); $finish; end
+		end
+	end endgenerate
 `endif
 endmodule
 `default_nettype wire
