@@ -2,19 +2,47 @@
 ; exception enabled, and with BSUN enabled, which no store raises, but then every store waits in EX.  Memory, FPSR and FPIAR must be
 ; the same.  Two registers with every pair of a table's values, ordinary and not, so that a store that needs the unit follows one that does not and
 ; the other way round; every rounding mode; addresses at every place of a line, so that a long word that crosses it is issued again.
-;   1 memory  2 FPSR  3 FPIAR  99 an exception
+; First FMOVEM to addresses that it may not write: an F-line exception each time, and nothing is written.
+;   1 memory  2 FPSR  3 FPIAR  4 no F-line exception for an address  99 an exception
 FAILREG	equ	$F100
 DONEREG	equ	$F102
 bufa	equ	$6000
 bufb	equ	$6100
+; \1 the operation word; twice, for the second time fetch and decode have it already
+bad_ea	macro
+	moveq	#1,d6
+.a\@:	lea	(.b\@,pc),a5
+	moveq	#0,d5
+	fmove.x	fp0,fp1
+	dc.w	\1,$F0C0,0
+	bra	bad
+.b\@:	tst.l	d5
+	beq	bad
+	dbra	d6,.a\@
+	endm
+
 	org	0
 	dc.l	$8000,start
-	rept	254
+	rept	9
+	dc.l	unexp
+	endr
+	dc.l	fline
+	rept	244
 	dc.l	unexp
 	endr
 	org	$400
 start:	move.l	#$80008000,d0
 	movec	d0,cacr
+	lea	(bufa).l,a0
+	moveq	#4,d7
+	bad_ea	$F200			; D0
+	bad_ea	$F208			; A0
+	bad_ea	$F218			; (A0)+
+	bad_ea	$F23A			; (d16,PC)
+	bad_ea	$F23B			; (d8,PC,D0)
+	bad_ea	$F23C			; #
+	cmp.l	#bufa,a0
+	bne	bad
 	moveq	#0,d6			; the test's number
 	moveq	#0,d5			; how many are done
 next:	move.l	d6,d0			; two operands
@@ -66,6 +94,9 @@ next:	move.l	d6,d0			; two operands
 	blo	next
 	move.w	#$600D,(DONEREG).l
 	bra	*
+fline:	moveq	#1,d5			; to a5
+	move.l	a5,2(sp)
+	rte
 unexp:	moveq	#99,d7
 bad:	move.w	d7,(FAILREG).l
 	move.w	#$BAD0,(DONEREG).l

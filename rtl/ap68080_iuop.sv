@@ -555,7 +555,7 @@ module ap68080_iuop
 	logic [2:0] mk, mr;
 	logic [1:0] mw;
 	always_comb begin
-		fm_l  = m.un == U_FP && m.opw[8:6] == 3'd0 && m.ext1[15:13] == 3'b111 && !m.ext1[11] && m.opw[5:3] != 3'd3;
+		fm_l  = m.un == U_FP && m.opw[8:6] == 3'd0 && m.ext1[15:13] == 3'b111 && !m.ext1[11] && m.opw[5:4] != 2'd0 && m.opw[5:3] != 3'd3 && (m.opw[5:3] != 3'd7 || m.opw[2:1] == 2'd0);
 		fm_d  = fm_l && nu.mem[1];
 		ml_ld = m.cnd == FC_CHK;
 		mk    = 3'd0;

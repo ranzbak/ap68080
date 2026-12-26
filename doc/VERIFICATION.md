@@ -75,7 +75,7 @@ often, and the most that it costs.
 access, an interrupt, a trace of every instruction, a jump to an odd address. The bench plays the front end and offers only slot 1's uop after a cut. It checks the PC, flags and address of
 every frame, that each uop commits once, that no device byte is read twice, and that the fetch unit hears of each branch once. `PIPES=1 +flat` runs the same programs with one pipe.
 **FPU stores without a unit** (T068). `t_fpstore` makes every store twice, with no exception enabled (the short way) and with BSUN enabled (the old one): memory, FPSR and FPIAR must agree, for
-13 by 13 operands, FMOVE.S, .D, .X and FMOVEM, the four rounding modes and every offset in a cache line. `t_berr_sweep` has a bus error on each long word of them. `t_fnop`: FNOP with and without
+13 by 13 operands, FMOVE.S, .D, .X and FMOVEM, the four rounding modes and every offset in a cache line.  First: FMOVEM to an address it may not write takes the F-line exception. `t_berr_sweep` has a bus error on each long word of them. `t_fnop`: FNOP with and without
 something pending, also when the branch cache has a "taken" for its address. `t_fpmove_clk`: limits on the clocks of each (still waits for the front end, `tb/sets/int_wait.txt`).
 
 **FPU operations beside the pipeline** (T029). `t_fpu_dep` writes its code at run time: 14 producers of an FP register, FPSR, FPCR or FPIAR in front of 17 readers, 0 to 8

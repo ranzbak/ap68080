@@ -60,7 +60,52 @@ Then the FPU corpus, `t_fpu` in lock step, random programs, one pipe and two; `s
   operation was replayed, 56 clocks for four instead of 24 (`t_overlap` 35 to 37): `nmw`. Planted: the second pass a clock early, the first pass rounded to single: both caught by `fpu53`.
 - `t_fpmove_clk`: seven rows pass, 1090 (FADD.X #imm) needs 13.4 clocks, limit 11. It is `sl` in `rtl/ap68080_fetch.sv`: with step 5 going to 9 when there is no EA1 it is 10.4 and the program passes with one pipe.
   Taken out again: T077 has that file. The three lines are in the Result.
+- 27 December, the corpus found a fault that no directed test and no random program had: FMOVEM of registers to an address that it may not write (Dn, An, PC-relative, immediate) must take the F-line
+  exception, but its CHK had left EX (four slices of FMOVEM.X; the simulation check in `fpif` stopped them). `fm_l` in `ap68080_iuop.sv` excluded only (An)+. `t_fpstore` has the six addresses now; it failed before the fix.
 
 ## Result
 
-(test command, result, commit hash)
+Branch `t068`: FNOP cc62adc, de639c4; stores 167f0e7; integer operand 21933d8; gate 'T068: gate script' and the ones after it. The stores and the integer operand share `fpif`, `fpu` and `agen`: to leave
+one out, revert its commit, the integer operand first.
+
+| Acceptance | Result |
+|---|---|
+| `tb/run_tests.sh`, PIPES=1 and PIPES=2 (VM) | ALL PASSED both, but `t_fpmove_clk` still WAITS: **not reached**, one row of eight (1090, FADD.X #imm, 13.4 clocks, limit 11) |
+| MFLOPS loop, at most 100 clocks a pass | 82.5 / 81.5 (402.4 / 401.4 before): reached |
+| Whetstone, at least 15 % fewer clocks | 381,760 / 374,146 (470,484 / 463,367 before), -18.9 % / -19.3 %: reached |
+| FPU corpus, 300:24, X080=0, FINT_HW=0, FBASIC FILLG FINT FPACK and FBASIC2 (VM) | CORPUSRESULT |
+| Fit, `syn/gate_t068.sh` | not run yet |
+
+| Clocks, one pipe / two | before | now |
+|---|---:|---:|
+| FNOP, nothing pending, in a loop of register operations | 13 or more | 1 |
+| FMOVE.S; FMOVE.D FPn,(An) (goal 2 to 3: a uop more than that) | 17; 21 | 3; 4 |
+| FMOVEM.X of two registers, out and in | 53 | 45 |
+| FADD.L (An),FPn to the next one | 19 | 6 |
+| AIBB FMath | 1,014 / 1,013 | 990 / 989 |
+| AIBB FMatrix | 516,302 / 483,263 | 428,078 / 395,706 |
+| AIBB CplxTest | 12,663 / 11,519 | 11,203 / 10,080 |
+| AIBB Savage | 1,632 / 1,623 | 1,419 / 1,410 |
+| AIBB TranTest | 11,324 / 11,238 | 9,702 / 9,615 |
+| xSysInfo, clocks a pass | 616.3 / 540.4 | 616.3 / 540.4 |
+
+FNOP alone gives the whole MFLOPS figure, the stores alone Whetstone and nearly all of AIBB; the integer operand gives nothing on Whetstone and 1 to 2.5 % on four of the five AIBB tests.
+
+| Check (one pipe and two) | Result |
+|---|---|
+| Lock step, 4 seeds with random interrupts, 14 FPU programs and `t_overlap`; `t_fpu` with X080=0, FINT_HW=0 (VM) | LOCK PASS, all |
+| `tb/run_rand.sh 1 400` (VM) | RAND PASS both, 0 failed |
+| `tb/run_unit.sh fpu53 +seeds=20 +n=100000`; `backend` | PASS, 0 mismatches; PASS |
+| `tb/run_unit.sh useq` | first 204 mismatches: FMOVEM's uops get their register in iuop, which the bench took for damage; it knows them now, for these fields only: PASS with X080=1 and 0 |
+| `tb/run_fdiv_old.sh +n=200000 +seed=3`; `sw/fpacc/run.sh 200` on the core with two pipes; `tb/lint.sh` | PASS, 0 mismatches; FPACC RUN PASS; LINT PASS |
+
+**Row 1090**, for whoever has `rtl/ap68080_fetch.sv` after T077: in state 5 of `sl`, `sl <= s_pd[0].l1 == 2'd0 ? 4'd9 : 4'd6; sl_brr <= s_pd[0].br;`, and without the `sl_brr` in state 8. Tried: 10.4 clocks, the
+program passes with one pipe in three memory modes. Nothing else ran with it. Then `t_fpmove_clk` comes off `tb/sets/int_wait.txt`.
+
+**Size** (yosys, the FPU alone; not a fit): stores +104 LUTs and 12 RAM32M (48 LUTs), integer operand +24. With the hand-counted rest (agen, iuop, exec) about 300 for the stores. `syn/budget.json` gives the FPU
+with fpif 6,600 LUTs and it had 6,457: it will probably be over, by some tens. The budget is unchanged; the main session decides after the fit.
+
+**Paths longer:** `pipe_issue` (one term, `nm[4]`); the D inputs of `jam` and `jam_rr`; P1's control bits; the reject in EX (`st_ok`, `imm[0]`); RR's FPU hold (`fp_bsy`, `fv` of 6). New: `rf_st` through the rounding of
+a single to the constant in DC3.
+
+**Not checked:** any fit; the board; a netlist run; Ink (no trace of it in `study/`); a program that has a store take a bus error in lock step (`t_berr_sweep` has one on every long word, with its own checks only).
