@@ -24,6 +24,7 @@ module ap68080_slow
 	input  wire logic  [1:0] pf,                  // ... its flags: of the upper half; else of a long word
 	input  wire logic [31:0] b,
 	input  wire logic  [4:0] ccr,
+	input  wire logic        x_n,                 // X for shifts and rotates, which do not wait for one that is late
 	output logic             shift,               // not BCD, PACK, UNPK
 	output logic      [31:0] sh_res, bcd_res,
 	output logic       [4:0] fl                   // N and Z of a shift: from the ALU's MOVE of the result
@@ -70,9 +71,9 @@ module ap68080_slow
 		end
 		else if (rox) begin ra <= rx; ci <= rx[4:0] - 5'd1; end
 		nx_q <= nx;
-		x_q  <= x_in;
-		rxv  <= by ? {46'd0, x_in, b[7:0], x_in, b[7:0]} : wd ? {30'd0, x_in, b[15:0], x_in, b[15:0]} :
-		        {b[30:0], x_in, b};
+		x_q  <= x_n;
+		rxv  <= by ? {46'd0, x_n, b[7:0], x_n, b[7:0]} : wd ? {30'd0, x_n, b[15:0], x_n, b[15:0]} :
+		        {b[30:0], x_n, b};
 	end
 
 	//----------------------------------------------------------------------
@@ -112,7 +113,7 @@ module ap68080_slow
 		else if (n == 6'd0)        c = 1'b0;
 		else if (!rot && n > size) c = asr && msb;
 		else                       c = b[ci];
-		x  = rox || (n != 6'd0 && !rot) ? c : x_in;
+		x  = rox || (n != 6'd0 && !rot) ? c : x_n;
 		y  = bm ^ {bm[30:0], 1'b0};
 		vl = 1'b0;
 		for (int i = 0; i < 32; i++)
@@ -145,7 +146,7 @@ module ap68080_slow
 		pk  = (op == OP_PACK ? b[15:0] : {4'd0, b[7:4], 4'd0, b[3:0]}) + a[15:0];
 		for (int i = 0; i < 4; i++) pm[8*i +: 8] = ab[{~sel[3*i +: 3], 3'b000} +: 8];
 		bcd_res = b;
-		bfl     = ccr;
+		bfl     = {x_n, ccr[3:0]};
 		case (op)
 			OP_ABCD: begin
 				bcd_res[7:0] = ad;
@@ -157,7 +158,7 @@ module ap68080_slow
 			end
 			OP_PERM: begin
 				bcd_res = pm;
-				bfl = {ccr[4], pm[15] && !pf[1] && !pf[0] || pm[31] && (pf[1] || pf[0]),
+				bfl = {x_n, pm[15] && !pf[1] && !pf[0] || pm[31] && (pf[1] || pf[0]),
 				       (pm[31:16] == 16'd0 || (!pf[1] && !pf[0])) && (pm[15:0] == 16'd0 || pf[1]), 2'b00};
 			end
 			OP_PACK: bcd_res[7:0] = {pk[11:8], pk[3:0]};

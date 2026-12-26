@@ -15,7 +15,7 @@ module tb_slow;
 	logic shift, sim_c;
 	logic [11:0] sel;
 	logic [1:0] pf = '0;
-	ap68080_slow dut (.cnt_n(an[5:0]), .*);
+	ap68080_slow dut (.cnt_n(an[5:0]), .x_n(ccr[4]), .*);
 	ap68040_alu_slow model (.op, .shk, .sz, .a, .b, .cnt(a[5:0]), .nx_q, .nx, .nxl_q, .nxl, .flags_in(ccr), .res(ref_r), .flags_out(ref_f), .sim_c);
 	always_comb shk = {op == OP_ROXR, op == OP_ROXL, op == OP_ROR, op == OP_ROL, op == OP_LSR, op == OP_ASR, op == OP_LSL, op == OP_ASL};
 	always_ff @(posedge clk) begin
