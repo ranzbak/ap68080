@@ -101,6 +101,39 @@ row:	addq.l	#1,d7
 	bra	pass
 	endc
 
+;------------------------------------------------------------- operands from memory with bits the registers have not, not normalised
+; (lock step compares; here only FCOS of the smallest number, rounded down: below 1, not 1)
+	lea	mem_x,a0
+	moveq	#30,d5
+.memx:	move.l	#$B0,d3
+.memr:	fmove.l	d3,fpcr
+	fsin.x	(a0),fp1
+	fmove.l	fpsr,d1
+	fcos.x	(a0),fp2
+	fmove.l	fpsr,d1
+	ftan.x	(a0),fp3
+	fmove.l	fpsr,d1
+	fsincos.x (a0),fp4:fp5
+	fmove.l	fpsr,d1
+	sub.w	#$10,d3
+	bpl.s	.memr
+	lea	12(a0),a0
+	cmp.l	#mem_e,a0
+	bne.s	.memx
+	fmove.l	#$20,fpcr
+	fcos.x	mem_x,fp2
+	fmove.l	#0,fpcr
+	fcmp.l	#1,fp2
+	fbge	bad
+	bra	form
+	cnop	0,4
+mem_x:	dc.l	0,0,$3F
+	dc.l	0,0,$400, 0,0,$FFF, $80000000,0,1, $80000000,0,$7FF, 0,1,$FFFFFFFF, 0,$7FFFFFFF,$FFFFFFFF
+	dc.l	$3FFF0000,0,$3F, $40300000,0,$FFF, $BFFF0000,0,$1FFFFF, $40000000,$12345678,$9ABCDEF1, $C0000000,$7FFFFFFF,$FFFFFFFF
+	dc.l	$3FFF0000,$C90FDAA2,$2168C235, $3FC00000,$FFFFFFFF,$FFFFFFFF, $3FBF0000,$FFFFFFFF,$FFFFFFFF, $BFFE0000,$FFFFFFFF,$FFFFFFFF
+	dc.l	$40000000,0,0, $FFFF0000,0,$1, $7FFF0000,$12345678,$1, $7FFE0000,$FFFFFFFF,$FFFFFFFF, $00000000,$80000000,$1
+mem_e:
+form:
 ;------------------------------------------------------------------------------------ formats and addressing modes
 	fmove.l	#0,fpcr
 one	macro				; format, operand, register that must have moved (or nothing), by what
