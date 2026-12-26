@@ -59,4 +59,50 @@ Read the turn a clock earlier into a register, as T075 did. If that costs a cloc
 
 ## Result
 
-(test command, result, commit hash)
+Beats of code read from the bus in the second round (`t_icway`, one pipe / two pipes, `+wait=0`; the first round reads 256 a KB with step 64, half of that with step 128;
+above that come lines that fetch asked for behind a branch or that were lost twice):
+
+| Span | 4 KB | 8 | 12 | 16 | 24 | 30 |
+|---|---:|---:|---:|---:|---:|---:|
+| Step 64, before | 0 | 0 | 2,080 / 1,008 | 2,032 | 4,096 / 6,128 | 5,632 |
+| Step 128, before | 0 | 0 | 1,008 / 1,024 | 4,064 / 2,032 | 4,096 / 6,112 | 5,632 |
+| After, both steps | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Code misses per 1000 instructions on the traces of T075 (`study/README.md` E2d, counted again): mpega 0.364 before, 0.282 after; 0.282 is also LRU, every miss is a line's first. Ink C 0.073, the same.
+
+Clocks (bench memory without waits), before and after, one pipe / two pipes; these programs fit in 8 KB of code or nearly, so nothing changes:
+
+| | Before | After |
+|---|---:|---:|
+| dhry.c, a pass | 905.5 / 704.6 | the same |
+| whet.c, a loop | 470,484 / 463,368 | the same |
+| xSysInfo, a pass; with +slowack=15 | 616.3 / 540.4; 616.3 / 542.1 | the same |
+| SysInfo SPEED, MFLOPS | 959.4, 402.4 / 619.3, 401.4 | the same |
+| AIBB CplxTest | 12,662.7 / 11,519.1 | 12,662.8 / 11,539.4 (+0.18 %) |
+| AIBB Sieve, Sort, Matrix, FMatrix | 378,134.5, 11,025,620, 294,935, 516,302 / 329,284, 7,654,211, 253,015, 483,262.5 | within 0.01 % |
+| AIBB IMath, Dhrystone, Savage, FMath, TranTest | | the same |
+| `bench_nocache`, +slowack=0 and 7, twelve loops | | the same |
+
+Acceptance; p1: PIPES=1, p2: PIPES=2 FUSE=1; on the VM if not said otherwise:
+
+| Command | p1 | p2 |
+|---|---|---|
+| `tb/run_tests.sh`, all programs, all modes | ALL PASSED: 692 runs, 4 of `t_fpmove_clk` wait for T068 | the same |
+| `tb/run_rand.sh 1 300 +irq=rand` | RAND PASS: 1,512,636 instructions in step | RAND PASS: 1,511,908 |
+| `tb/run_lock.sh`, +wait=rand: t_icway t_smc_near t_cpushcode t_cpushpatch t_snstress t_cache t_cache2 t_cacr_off t_region t_xinv t_loops t_btic t_btb t_eredir t_cutbr t_berr_sweep t_berr_two | LOCK PASS | LOCK PASS |
+| ... `t_irq_fuzz` +irq=rand +seeds=10, `t_cpushcode` +irq=rand +seeds=8 | LOCK PASS: 181,956 and 2,399,471 | LOCK PASS: 182,030 and 2,398,213 |
+| ... t_snkill, t_snoop, t_snirq (programs of `dropped.txt`: they need a second bus master) | LOCK FAIL, "the program failed, but in step" | the same |
+| `tb/run_unit.sh fetch +seeds=200` (on the PC, with the repaired check) | PASS | PASS |
+| `tb/run_unit.sh fetch IC_KB=16 BTC_N=64 RETMIS=100 ENTBAD=100 +seeds=20` (PC) | | PASS |
+| ... with IC_KB=8 | | FAIL, seed 6: "a store there is not noticed"; main fails too (seed 2): the unit needs 16 KB or more, as its comment at `gn_a` says |
+| `tb/run_unit.sh` snoop, fill, backend; `tb/lint.sh`; `ref/run_ref.sh t_icway` | PASS (the last stops where the model does not count) | |
+| `syn/gate_t077.sh` | not run yet (main session) | |
+
+The RTL tested is that of 3afcfc4; only `tb_fetch` has changed since.
+
+Cost: 256 bits of LUT RAM with two addresses, 3 registers more (`f3_tv` for `f3_vv`; `fl_rr` is gone, `fl_vv` is new), no clock.
+
+Paths. New: `f3_pc` -> `turns` -> `way_n` -> `fl_way`, and on through a choice of four to `fl_vv`; `fl_a`, `fl_way`, `fl_inv` -> `turns` (write). Shorter: from the tags' block RAM to `f3_tv` there is only the enable, where
+the way was chosen for `f3_vv`. The address of the tag and data RAMs, the hit, and the write enables (from the register `fl_way`) are as before. None of the critical paths of today is touched.
+
+Not checked: LUTs and timing (`syn/gate_t077.sh`), the netlist, the board.
