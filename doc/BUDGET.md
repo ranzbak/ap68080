@@ -24,7 +24,7 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 | Module | `PIPES=1` | `PIPES=2` | Basis |
 |---|---:|---:|---|
 | FPU with `fpif` (53-bit mantissa) | 5,200 | 5,200 | M 4,619 for `ap68080_fpu` out of context (T026) and 570 for `fpif` in an image (`~/build_vm/s2_v5/deep/util_hier14.rpt`); the 80-bit unit: 9,464. T072 (`FTRANS_HW=1`) adds 200 (M, `syn/gate_t072.sh`). T036 adds about 300 (E: yosys counts 5,695 before and 6,126 after for `ap68080_fpu`, at 0.8 of which Vivado ends) |
-| divide (`ap68080_div`) | 300 | 300 | E T065, yosys: 430, of which 140 are sums that belong into DSP blocks; one block RAM of 18 Kbit, 18 DSP. The iterative one before: 832 (M, image p2b) |
+| divide (`ap68080_div`) | 300 | 300 | M T065, fit of the core with two pipes: 272 LUTs, one block RAM of 18 Kbit, 22 DSP. The iterative one before: 832 (M, image p2b) |
 | `alu_slow` | 800 | 800 | M today 818 |
 | `exec`: ALU per pipe, forwarding, flags, branch | 1,130 | 2,350 | M T011: 1,130 / 2,346 (one ALU 353) |
 | `commit`: frames, control registers, interrupts, trace | 3,000 | 3,200 | E from today's backend (3,900) less what moves to `exec`. So far 98 (M T011, one pipe): register write and redirect only |

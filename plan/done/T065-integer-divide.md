@@ -82,4 +82,13 @@ Runs on the VM (`-p1`, `-p2`: PIPES=1, PIPES=2), after the merge of main:
 | Dhrystone, an iteration | 944.5 | 905.5 | 785.6 | 746.6 |
 | Whetstone, a loop | 522,166 | 522,166 | 518,746 | 518,746 |
 
-Open: `syn/gate_t065.sh` (margin, LUTs, whether Vivado puts the divider's sums into DSP blocks). The row of the divider in `syn/test/util_good.rpt` is an estimate; replace it with the gate's.
+`syn/gate_t065.sh` on the VM, 26 Dec:
+
+| Fit at 8.815 ns | WNS | LUTs | divider |
+|---|---:|---:|---|
+| two pipes, FUSE=1 | +0.394 ns (`fpsr` to `f_din`, 12 levels, as before) | 28,332 | 272 LUTs (limit 450), 203 FF, 1 RAMB18, 22 DSP |
+| one pipe | +0.621 ns | 24,072 | 273 LUTs, the same |
+| divider alone | +2.035 ns, 1 level | 167 | 22 DSP |
+
+The gate's first run said FAIL for 15 messages in the one-pipe log. All are T061's late branch, which one pipe does not have; `syn/log_waivers_1pipe.txt` waives them for a log with
+PIPES=1 only (`syn/test/check_log_test.sh`, planted: the list used for every log, caught). Both logs are clean with it. Not done: the netlist run of a core with this divider (with the next image).

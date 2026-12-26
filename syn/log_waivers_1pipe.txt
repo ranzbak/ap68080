@@ -1,0 +1,6 @@
+# Like log_waivers.txt, but only for a log in which PIPES is bound to 1 everywhere: with two pipes each of these is a fault.
+# T061: slot 1's late branch (FUSE) does not exist, nor a slot that is cut off.
+Synth 8-3333\] propagating constant 0 across .*\((agen/\\ag_x_reg\[0\]|exec/\\(ex_x|x1)_reg\[0\])\[lb\] \)
+Synth 8-3333\] propagating constant 0 across .*\(wb/was_reg\)
+Synth 8-6014\] .* element c_cut_reg was removed.*/ap68080_commit\.sv
+Synth 8-7129\] Port (ex_lb|w_lb|w_tk|w_wrong) in module ap68080_commit
