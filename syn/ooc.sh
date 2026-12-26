@@ -4,6 +4,7 @@
 # Results in build/syn/<name>/: result.txt (one line, also printed), util.rpt, hier.rpt, top20.rpt, timing.rpt, vivado.log.
 # Several fits can run at the same time under different names. The environment reaches ooc.tcl:
 #   DENSE=<0..1>     squeeze the logic into a region filled to this share of its LUTs
+#   AREA="<cells>"   synthesise these cells for area    OPT_DIRECTIVE=<name>  for opt_design, ExploreArea as in the image
 #   THROUGH="<cells>" also report the worst paths through these cells
 #   THREADS=<n> (2)  TMO=<seconds> (3000)  VIVADO=<program>
 # On the VM, from the superproject:  tools/cloud/hzsim.sh run <this directory> . -- bash syn/<script with ooc.sh lines>.sh
