@@ -94,6 +94,9 @@ of a pair is in T060b.
 - 26 Dec, second gate (fa736df): WNS +0.500, +5,503 LUTs.  For size: slot 1 without bit operations, Scc, sign-extended words, X; lane 1 without PC-relative
   operands; no way around lane 1's queue.  No clock lost with it on Dhrystone and Whetstone.
 - 26 Dec: random seed 205 (seeds 1 to 200 had passed): an update of ISP took `aq`'s sum away from A0.  Fixed, 56 cases in `t_pair`.
+- 26 Dec: 08b2006: WNS +0.182, +5,132 LUTs.  ad11333: WNS +0.218, 28,792 LUTs against 24,547 with one pipe (+0.498): +4,245, the budget of 4,700 is met.  `rtl/` frozen there.
+- 26 Dec: on ad11333's `rtl/`: 1,000 random seeds in step (4,244,731 instructions), all directed programs in all memory modes (t_fpmove_clk waits for T068).
+- 26 Dec: coverage points of pairs, waivers for both logs, the netlist bench with `PIPES=2`.  Side branch `t060-latex` (fcefff9): BCD without the late X, not merged.
 
 ## Result
 
