@@ -657,6 +657,18 @@ class Gen:
                         P(op='BCC')
                     u()
                     P(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2)
+        # the clocks of a uop that blocks, of a reader behind it, and of one behind a late result: the same with one and two pipes
+        for dt in (0, 1):
+            for _ in range(7):
+                P(op='BCC')
+            self.group([unit('SPR', pc=self.pc, sz=1, imm=0x21, b_src=REG, b_reg=D2, d_v=1, d_reg=D2)], 2 * dt)
+            self.group([uop(pc=self.pc, op='ADD', ccr_we=31, a_src=REG, a_reg=D2, b_src=REG, b_reg=D1, d_v=1, d_reg=D1)], 1)
+            for u in (dict(a_src=REG, a_reg=5, b_src=REG, b_reg=D2, d_v=1, d_reg=D2), dict(a_src=REG, a_reg=D2, b_src=REG, b_reg=5, d_v=1, d_reg=5)):
+                for _ in range(7):
+                    P(op='BCC')
+                P(unit, name='LSL', ccr_we=31, a_src=IMM, imm=3, b_src=REG, b_reg=5, d_v=1, d_reg=5)
+                self.group([uop(pc=self.pc, op='ADD', **u)], dt)
+                self.group([unit('LSL', pc=self.pc, ccr_we=31, a_src=IMM, imm=3, b_src=REG, b_reg=6, d_v=1, d_reg=6)], 2 * dt)
         if self.pipes > 1:                                  # flags of slot 1 behind late ones: nobody waits for those
             for _ in range(7):
                 P(op='BCC')

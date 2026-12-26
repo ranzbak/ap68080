@@ -186,8 +186,7 @@ module ap68080_agen
 			// an exception from the front end: the uop stops here and is taken once all in front of it have committed
 			bad <= rr_v && rr.bad && !kill && (QA+1)'(rp - cp) == (QA+1)'(1);
 		end
-		// a rotate through X needs its unit for one clock more; with two pipes the unit's uop does (ap68080_backend.sv)
-		if (rr_go) bn <= rr.a.late ? 3'd1 : rr.x[0].n + 3'(PIPES > 1 && rr.x[0].n != N_WAIT);
+		if (rr_go) bn <= rr.a.late ? 3'd1 : rr.x[0].n;      // (a rotate through X needs its unit for one clock more)
 		else if (bn != N_WAIT) bn <= bn - 3'd1;
 		if (rr_take) rr <= rp != wp ? win_q : in_g;
 	end
@@ -200,7 +199,7 @@ module ap68080_agen
 	// The registers are D0-D7 and the microcode's T0: bit 3 of the number is 0 (ap68080_issue.sv), so 16 busy bits do.
 	// A kill leaves those alone whose uop may have been in EX before it; for the rest nothing is so late that it matters.
 	//----------------------------------------------------------------------
-	localparam int FW = PIPES == 1 ? 0 : 1;      // two pipes have no free input at EX and AG: one clock later
+	localparam int FW = PIPES == 1 ? 0 : 1;      // for AG: two pipes have no free input there, it is one clock later (EX: into the operand register, `n_res`)
 	logic [6:0]       lv;                        // [s]: issued s+1 clocks ago, with a late register
 	logic [6:0][3:0]  lr;
 	logic [6:0][2:0]  ln;
@@ -236,7 +235,7 @@ module ap68080_agen
 			bx[q] <= l_new && l_ix == 4'(q);
 			ba[q] <= l_new && l_ix == 4'(q);
 			for (int s = 0; s < 7; s++) if (lv[s] && lr[s] == 4'(q)) begin
-				if (s + 2 < int'(ln[s]) + FW)     bx[q] <= 1'b1;
+				if (s + 2 < int'(ln[s]))          bx[q] <= 1'b1;
 				if (s + 2 < int'(ln[s]) + 4 + FW) ba[q] <= 1'b1;
 			end
 		end

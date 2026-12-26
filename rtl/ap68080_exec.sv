@@ -8,7 +8,7 @@
 //
 // A uop of a unit (one slot only) stays in EX while `ex_w`: nothing is behind it (ap68080_agen.sv).  In its last clock
 // the unit's result stands in for both operands and the uop is a MOVE, or a Bcc whose condition is the unit's.
-// With one slot the result has slot 1's input of the operand multiplexers; with two it goes through the operand registers, a clock later.
+// With one slot the result has slot 1's input of the operand multiplexers; with two it goes into the operand registers instead of `u_res`.
 //
 // A uop with a late result passes EX like one that writes nothing.  Per flag the CCR knows which one owes it: `owe`, and `owt`,
 // the clock (modulo 8) in which that uop was here.  A younger writer of the flag ends that; so does the late value.
@@ -36,7 +36,7 @@ module ap68080_exec
 	output ee_t                                ux,
 	output logic      [31:0]                   ua, ub,
 	input  wire logic                          u_fin, u_dk, u_tk,
-	input  wire logic [31:0]                   u_res,
+	input  wire logic [31:0]                   u_res, n_res,
 	input  wire logic [4:0]                    u_fl, u_fm,
 	input  wire late_t                         lw,          // a late result: its value is in u_res
 	input  wire logic                          ln_v,        // ... in the next clock (used with one slot only)
@@ -145,6 +145,7 @@ module ap68080_exec
 				own[p][k] = rd[p][k];
 				if (ue.v && ue.r == rn[k])                own[p][k] = ue.d;
 				if (k == 0 ? x3[p].a_upd : x3[p].b_upd)      own[p][k] = u3.d;
+				if (PIPES > 1 && ln_v && ln_d == rn[k])     own[p][k] = n_res;
 				if (src == OS_MEM)                           own[p][k] = wb_res[PIPES > 1 && st_wb_slot ? PIPES-1 : 0];
 				if (k == 0 && x3[p].a_sxw)                   own[p][k][31:16] = {16{own[p][k][15]}};
 				if (src == OS_IMM)  own[p][k] = k == 0 ? x3[p].imm : {{15{x3[p].imm_b[16]}}, x3[p].imm_b};
@@ -162,7 +163,7 @@ module ap68080_exec
 		end
 	always_ff @(posedge clk) begin
 		own_q <= own; sel_q <= u_fin ? {(2*PIPES){PIPES == 1 ? S_R1 : S_OWN}} : sel;
-		if (PIPES > 1 && u_fin) own_q[0] <= {2{u_res}};
+		if (PIPES > 1 && ex_w) own_q[0] <= {2{n_res}};         // (nothing else is on its way)
 		for (int p = 0; p < PIPES; p++) sxw_q[p] <= x3[p].a_sxw && !u_fin;
 	end
 

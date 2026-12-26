@@ -98,7 +98,7 @@ Forwarding into EX (operands of the ALUs):
 | Address update of the group in EX | operand register, in DC3 | DC3 |
 | The uop's own address update (`a_upd`, `b_upd`) | operand register, in DC3 | fixed |
 | DC3 load data | EX operand of the same group | fixed (the instruction's own memory operand) |
-| Late result of a unit (`u_res`; with two pipes only through the write bypass, a clock later; T028), in the clock in which it is written | EX operand a/b; operand register in DC3 through the write bypass | DC3, from `ln_v`, `ln_d` one clock ahead |
+| Late result of a unit (`u_res`; T028), in the clock in which it is written | EX operand a/b (with two pipes: a clock before, from `n_res`, into the operand register in DC3); operand register in DC3 through the write bypass | DC3, from `ln_v`, `ln_d` one clock ahead |
 | Store data one group ahead: its EX result | load operand of EX | DC2: same bytes, same address |
 | Store data two groups ahead: its WB result | operand register, in DC3 | DC2: same bytes, same address |
 | Store data three groups ahead or more (WB, store buffer) | bytes into the way select of DC3 | DC2: every byte of the load is there |
@@ -164,8 +164,9 @@ clock r, EX in T = r + 5, the result is in `u_res` in clock w = T + `n` and is w
 | AMMX, result in D0-D7 | 4 | r + 4 | r + 8 | - |
 | AMMX, result in any register: for the next AMMX uop, for STORE | | r + 2, r + 5 | - | - |
 
-With two pipes the readers as operand and as address, and the writer of the same register, are one clock later: the forwarding inputs `S_R1` and `F_WB1`
-belong to slot 1 then, and the result comes through the write bypass of the register file. The flags are as in the table.
+With two pipes a reader as address is one clock later, through the write bypass of the register file; the others are as in the table. The forwarding inputs `S_R1`
+and `F_WB1` belong to slot 1 then, so an operand takes the result where `u_res` takes it (`n_res`), into its register. The same for the address would cost
+one or two more levels behind the units' longest path; it would bring Dhrystone 1.0 % and Whetstone 0.4 %.
 
 - *Who waits* is known in RR only, from registers: 16 busy bits for operands and 16 for addresses (late results go to D0-D7 and the
   microcode's T0 to T7 only), two counts for the flags, the AMMX registers written in the last four clocks, and one bit per coming clock in
@@ -178,8 +179,8 @@ belong to slot 1 then, and the result comes through the write bypass of the regi
 
 **Units that hold EX** (`ap68080_units.sv`). Their uop stays in EX (`ex_w`) from its first clock T until the unit's result is there; in
 its last clock the result stands in for both operands and the uop passes the ALU as a MOVE (or as a Bcc whose condition the FPU
-gave). So the units add nothing to the paths of EX but one input of the operand multiplexer. With two pipes that input is slot 1's: the result goes
-through the operand register of slot 0 (one input more in DC3) and such a uop takes one clock more than the table says. Nothing is behind the uop, because RR
+gave). So the units add nothing to the paths of EX but one input of the operand multiplexer. With two pipes that input is slot 1's: the operand
+registers of slot 0 take the result instead, together with `u_res` (`n_res`; one input more in DC3). Nothing is behind the uop, because RR
 has waited: no stage needs a clock enable for it except EX itself. From T+1 on the uop is the oldest one and commits, so the units
 write their own state (FPU registers, AMMX registers, SR, latches) directly.
 

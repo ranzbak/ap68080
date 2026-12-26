@@ -73,5 +73,9 @@ Not asked: trace bits, interrupts and stores in the last slot. The back end cuts
   RAM, today 1,200): sum as one more input of AG, own read port: +910; the same through the update's register: +870; An through the index's
   port, the sum in a bank of its own, one clock of wait: +220, and the adder of the address keeps its inputs. The clock model gives all of them the same
   (Dhrystone 12.59 % on 120,000 lines of the trace, mpega and Ink no difference), the sum out of the ALU 6.08 %. So the last one is built.
+- 2026-12-26: Whetstone was 5.4 % slower with two pipes (550,182 clocks a pass, 522,166 with one): every uop that holds EX took a clock more, and every reader of a late result.
+  The result now goes into the operand registers in the clock in which `u_res` takes it. Measured with the front half of fa736df (Dhrystone clocks a run, Whetstone a pass):
+  before 824.5, 550,182; uops that hold EX 821.5, 522,619; and late results as operands 818.5, 521,173 (built); and as addresses 810.5, 519,325 (not
+  built: one or two levels more behind the shifter, the longest way to `u_res`). The clocks of both are in the directed program now; planted faults caught.
 
 ## Result
