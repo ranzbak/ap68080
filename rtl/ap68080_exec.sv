@@ -49,6 +49,8 @@ module ap68080_exec
 	output logic      [2:0]                    now,         // the tag of a uop that is in EX
 	output logic      [4:0]                    wst_ra,      // DC2: an AMMX register to store
 	input  wire logic [63:0]                   wst_rd,
+	output logic      [7:0]                    fst_ra,      // ... an FP register: format, register, long word
+	input  wire logic [31:0]                   fst_rd,
 	// EX
 	output logic      [PIPES-1:0]              ex_v,
 	output logic      [PIPES-1:0]              ex_d_v,
@@ -122,8 +124,8 @@ module ap68080_exec
 		end
 		// the store of an AMMX register is a MOVE of a constant from here on; the low half of D0-D7 is in the register file
 		if (x2[0].wst) begin
-			x3[0].op <= OP_MOV; x3[0].imm <= x2[0].cond == AM_STH ? wst_rd[63:32] : wst_rd[31:0];
-			x3[0].a_src <= x2[0].cond == AM_STH || wst_ra[4:3] != 2'd0 ? OS_IMM : OS_REG; x3[0].a_reg <= x2[0].b_reg;
+			x3[0].op <= OP_MOV; x3[0].imm <= x2[0].op == OP_FPU ? fst_rd : x2[0].cond == AM_STH ? wst_rd[63:32] : wst_rd[31:0];
+			x3[0].a_src <= x2[0].op == OP_FPU || x2[0].cond == AM_STH || wst_ra[4:3] != 2'd0 ? OS_IMM : OS_REG; x3[0].a_reg <= x2[0].b_reg;
 		end
 		em3 <= em2;
 		u2 <= '{v: d1.upd_v, r: d1.upd_reg, d: d1.upd_val};
@@ -132,6 +134,7 @@ module ap68080_exec
 	end
 	assign ux = ex_x[0];
 	assign wst_ra = {x2[0].alt[7], x2[0].alt[31:28]};
+	assign fst_ra = {x2[0].alt[28:23], x2[0].imm[3:2]};
 	always_comb for (int p = 0; p < PIPES; p++) begin ex_d_v[p] = ex_x[p].d_v; ex_d_reg[p] = ex_x[p].d_reg; end
 	assign {ex_upd_v, ex_upd_reg, ex_upd_val} = ue;
 

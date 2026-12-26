@@ -56,6 +56,7 @@ module ap68080_agen
 	input  wire logic      [7:0]               fp_slots,    // FMOVEM: the slots with a register; the kind of FPU state frame
 	input  wire logic      [1:0]               fp_frame,
 	input  wire logic                          fp_jam, fp_odd, fp_slow,
+	input  wire logic      [7:0]               fp_bsy,      // these FP registers are not in the register file yet
 	input  wire logic                          frej,        // with kill: the group is an FPU operation that has to wait in EX
 	input  wire logic                          ln_v,        // the late result that is written in the next clock
 	input  wire logic      [4:0]               ln_d,
@@ -288,27 +289,40 @@ module ap68080_agen
 	// (fp_odd): fl has it until fp_jam does.  fc: what the last uop has written is not in fp_slow yet.
 	// frq: the replayed group must wait in EX
 	//----------------------------------------------------------------------
-	logic            frq, f_left, f_hold;
-	logic [3:0]      fv;                         // [s]: issued s+1 clocks ago, writes an FP register
-	logic [3:0][2:0] fd;
+	// A store of an FP register: DC2 reads it (r+3), so what writes it left RR 12 clocks earlier (FMOVEM's: 6); fv knows 6 of them, then fp_bsy does.
+	// Then it needs no unit, and what follows its CHK does not either (f_way; bit 0 of the CHK's constant).  Not for a register
+	// that is not ordinary: that one was rejected (frq), or the last operations had such numbers.  f_way needs no copy for a kill: a store that
+	// waits lets no CHK pass before its last long word is in EX, and what turns the way of the next one (frq, fp_odd, fp_slow) comes with a kill.
+	//----------------------------------------------------------------------
+	logic            frq, f_left, f_hold, f_way, way_n;
+	logic [2:0]      fm;                         // clocks until FMOVEM's last register is there
+	logic [5:0]      fv;                         // [s]: issued s+1 clocks ago, writes an FP register
+	logic [5:0][2:0] fd;
 	logic [6:0]      fl;
 	logic [2:0]      fc;
-	assign f_left = rr.a.fp.ov && !fp_slow && !(first && frq);
+	assign f_left = (rr.a.fp.ov && !fp_slow && !(first && frq && !rr.a.fp.st)) || (rr.a.fp.sd && f_way);
+	assign way_n  = rr.a.fp.st && !fp_slow && !(first && frq) && !fp_odd;
 	always_comb begin
 		f_hold = (rr.a.fpu && (fp_jam || fl != 7'd0)) || (rr.a.fp.ov && fc != 3'd0);
 		for (int s = 0; s < 4; s++)
 			if (fv[s] && ((rr.a.fp.s_v && fd[s] == rr.a.fp.s) || (rr.a.fp.d_v && fd[s] == rr.a.fp.d))) f_hold = 1'b1;
+		if (rr.a.fp.r && (way_n || !rr.a.fp.st)) begin
+			if (fp_bsy[rr.a.fp.s] || fm != 3'd0) f_hold = 1'b1;
+			for (int s = 0; s < 6; s++) if (fv[s] && fd[s] == rr.a.fp.s) f_hold = 1'b1;
+		end
 	end
 	always_ff @(posedge clk) begin
-		fv <= {fv[2:0], rr_go && rr.a.fp.w && f_left};
-		fd <= {fd[2:0], rr.a.fp.d};
+		fm <= rr_go && rr.a.fp.mw ? 3'd5 : fm - 3'(fm != 3'd0);
+		fv <= {fv[4:0], rr_go && rr.a.fp.w && f_left};
+		fd <= {fd[4:0], rr.a.fp.d};
+		if (rr_go && rr.a.fp.st) f_way <= way_n;
 		fl <= {fl[5], fl[4:0] & {5{!kill}}, rr_go && (rr.a.fp.lng || (fp_odd && rr.a.fp.w)) && f_left};
 		if (rr_go && rr.a.fp.sys) fc <= 3'd5;
 		else if (!blk && fc != 3'd0) fc <= fc - 3'd1;
 		if (kill && !redir) frq <= frq || frej;
 		else if (kill || commit) frq <= 1'b0;
 		if (rst || kill) fv <= '0;
-		if (rst) begin fl <= '0; fc <= 3'd0; frq <= 1'b0; end
+		if (rst) begin fl <= '0; fc <= 3'd0; fm <= 3'd0; frq <= 1'b0; end
 	end
 
 	//----------------------------------------------------------------------
@@ -417,6 +431,8 @@ module ap68080_agen
 		ag_x <= rr.x;
 		if (PIPES == 1) ag_x[0].lb <= 1'b0;
 		if (f_left) ag_x[0].n <= 3'd0;
+		if (rr.a.fp.st) ag_x[0].imm[0] <= way_n;
+		if (f_left && rr.a.fp.sd && !rr.a.fp.se) begin ag_x[0].un <= ap68080_pkg::U_NONE; ag_x[0].wst <= 1'b1; end
 		for (int p = 0; p < PIPES; p++)
 			if (rr.x[p].br == BR_COND && rr.x[p].pred) ag_x[0].alt <= rr.pc + {27'd0, rr.ilen, 1'b0};
 		ag_o <= rrd; ag_s <= rrs;

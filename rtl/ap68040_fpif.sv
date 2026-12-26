@@ -103,6 +103,12 @@ module ap68040_fpif
 	output logic        piped,          // an operation that has left EX went into the pipeline, the clock before
 	output logic        slow,           // an exception is enabled or pending, or an operation released: every CHK waits in EX
 	output logic  [7:0] ns,             // registers that may hold an operand that traps
+	// a store of a register that is ordinary (st_ok) needs no uop here but its CHK, which sends its status through the pipeline.
+	// The value is read beside it, st_ra: format, register, long word; bsy: these registers do not have theirs yet
+	output logic  [7:0] st_ok,
+	output logic  [7:0] bsy,            // (for a uop in RR, that reads three clocks later)
+	input  logic  [7:0] st_ra,
+	output logic [31:0] st_rd,
 
 	// dynamic cancels at AG
 	output logic  [7:0] mv_slots,       // FMOVEM slots that hold a register
@@ -209,6 +215,7 @@ logic        f_soon;           // the state machine is about to finish
 logic        f_pdone;          // the request went into the pipeline (this cycle)
 logic        f_taken;          // ... or the state machine has it
 logic        en0;
+logic  [7:0] f_wn;             // registers that the pipeline writes later than in 3 clocks
 logic        hv, hl;           // the request registers (f_class ... f_dnice) hold a request; it is one that has `left`
 logic        ld;               // they can be loaded
 logic        frun;             // the state machine works on one that has left
@@ -249,7 +256,7 @@ ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X
 	.fm_sel(f_fmsel), .fm_we(f_fmwe), .fm_wdata(f_din), .fm_rdata(f_fmrd),
 	.use_set(f_use), .fpu_used(f_used), .pbusy(f_pbusy), .soon(f_soon), .pdone(f_pdone),
 	.okv_next(f_okvn), .sel_x(1'b1), .aok_x(f_aok), .bok_x(f_bok),
-	.opmode_n(n_opm), .op_class_n(n_class), .src_fmt_n(n_fmt), .n_ld(ld), .taken(f_taken), .fr_ns(ns), .en0(en0),
+	.opmode_n(n_opm), .op_class_n(n_class), .src_fmt_n(n_fmt), .n_ld(ld), .taken(f_taken), .fr_ns(ns), .en0(en0), .wr_n(f_wn), .st_ok(st_ok), .st_ra(st_ra), .st_rd(st_rd),
 	.fstate_unimp(s_unimp),
 	.fstate_cmd1(s_cmd1), .fstate_cmd3(s_cmd3),
 	.fstate_stag(s_stag), .fstate_dtag(s_dtag), .fstate_flags(s_flags),
@@ -300,6 +307,9 @@ logic [95:0] get_q;            // the long words GET returns
 
 // an operation that has left EX, in its one clock here
 wire        fst = ex_v && left && sub == FC_CHK && fuse;
+// ... and a store that has, and needs nothing else (imm): the pipeline gets its status only (opclass 001)
+wire        fss = ex_v && left && sub == FC_CHK && eal && imm[0];
+wire        fsq = fst || fss;
 // the words decoded: CHK's own, else the latched ones
 wire [15:0] opw = (sub == FC_CHK) ? bw : opw_q;
 wire [15:0] ext = (sub == FC_CHK) ? aw : ext_q;
@@ -552,7 +562,7 @@ always_comb begin
 		// FPU state (registers, FPSR, condition codes, control registers,
 		// frames) is current only once the pipelined operations complete:
 		// only a new operation (CHK, EAL, DISP) goes ahead of them
-		else if (f_pbusy && !((sub == FC_CHK && !chk_st) || sub == FC_EAL || sub == FC_DISP || sub == FC_GET))
+		else if (f_pbusy && !left && !((sub == FC_CHK && !chk_st) || sub == FC_EAL || sub == FC_DISP || sub == FC_GET))
 			hold = 1'b1;
 		else case (sub)
 			FC_CHK: begin
@@ -738,11 +748,12 @@ typedef struct packed {
 req_t       rn, qo;
 logic [2:0] qw, qr;
 wire        q_ne = qw != qr;
-wire        push = fst && (q_ne || !ld);
+wire        push = fsq && (q_ne || !ld);
 ap68080_lutram #(.AW(2), .DW($bits(req_t))) queue (.clk, .we(push), .wa(qw[1:0]), .wd(rn), .ra(qr[1:0]), .q(qo));
 always_comb begin
 	rn.cls = ocl; rn.fmt = fmt; rn.opm = opm; rn.dst = ext[9:7];
-	rn.src = (sub == FC_DISP && ocl == 3'b011) ? ext[9:7] : ext[12:10];
+	rn.src = ((sub == FC_DISP || fss) && ocl == 3'b011) ? ext[9:7] : ext[12:10];
+	if (fss) begin rn.cls = 3'b001; rn.opm = fmt == 3'd1 ? 7'h40 : 7'h44; end       // (rounds as FSMOVE or FDMOVE)
 	rn.din = din_of(fmt, av, bv, latch);
 	rn.nice = nice_mem(rn.din, fmt);
 end
@@ -750,22 +761,23 @@ assign ld    = !hv || f_taken;
 assign fbusy = (hv && hl) || q_ne || frun;
 assign slow  = !en0 || pend || bg;
 always_ff @(posedge clk)
-	if (!nreset) begin qw <= '0; qr <= '0; hv <= 1'b0; hl <= 1'b0; frun <= 1'b0; jam <= 1'b0; jam_rr <= 1'b0; piped <= 1'b0; end
+	if (!nreset) begin qw <= '0; qr <= '0; hv <= 1'b0; hl <= 1'b0; frun <= 1'b0; jam <= 1'b0; jam_rr <= 1'b0; piped <= 1'b0; bsy <= '0; end
 	else begin
 		if (push) qw <= qw + 3'd1;
 		if (q_ne && ld) qr <= qr + 3'd1;
-		if (ld) begin hv <= q_ne || fst || req; hl <= q_ne || fst; end
+		if (ld) begin hv <= q_ne || fsq || req; hl <= q_ne || fsq; end
 		frun <= (hv && hl && f_taken && !f_pdone) || (frun && !f_done);
 		piped <= hv && hl && f_pdone;
 		jam  <= (hv && hl && !f_pdone) || q_ne || push || (frun && !f_done);
 		jam_rr <= (hv && hl && !f_pdone) || q_ne || push || (frun && !f_done && !f_soon);
+		bsy  <= f_wn | {8{(hv && hl && !f_pdone) || q_ne || push || (frun && !f_done)}} | ({7'd0, fst && opm != 7'h38 && opm != 7'h3A} << ext[9:7]);
 	end
 // synthesis translate_off
 always_ff @(posedge clk) if (nreset) begin
 	if (push && 3'(qw - qr) == 3'd4) begin $display("FAIL: fpif: the queue is full"); $finish; end
 	if (((hv && hl) || frun) && (f_unimp || f_unsupp || f_excreq)) begin $display("FAIL: fpif: an operation that has left EX traps"); $finish; end
 	if (ex_v && left && !fst && (hold || xvec != 8'd0)) begin $display("FAIL: fpif: uop %0d has left EX, but waits or traps", sub); $finish; end
-	if (fst && slow) begin $display("FAIL: fpif: an operation has left EX in the slow state"); $finish; end
+	if (fsq && slow) begin $display("FAIL: fpif: an operation has left EX in the slow state"); $finish; end
 end
 // synthesis translate_on
 
@@ -783,7 +795,7 @@ always_comb begin
 	n_opm   = f_opm;
 	n_fmt   = f_fmt;
 	if (q_ne)            {n_class, n_fmt, n_srcr, n_dstr, n_opm} = {qo.cls, qo.fmt, qo.src, qo.dst, qo.opm};
-	else if (fst || req) {n_class, n_fmt, n_srcr, n_dstr, n_opm} = {rn.cls, rn.fmt, rn.src, rn.dst, rn.opm};
+	else if (fsq || req) {n_class, n_fmt, n_srcr, n_dstr, n_opm} = {rn.cls, rn.fmt, rn.src, rn.dst, rn.opm};
 end
 
 // FMOVEM: the list l, its registers in slot order, and the first of them
@@ -864,14 +876,14 @@ always_ff @(posedge clk) begin
 			f_class <= n_class;
 			f_opm   <= n_opm;
 			f_fmt   <= n_fmt;
-			if (q_ne || fst || req) begin
+			if (q_ne || fsq || req) begin
 				f_din   <= q_ne ? qo.din : rn.din;
 				f_dnice <= q_ne ? qo.nice : rn.nice;
 			end
 		end
 		f_aok  <= ld ? f_okvn[n_srcr] : f_okvn[f_srcr];
 		f_bok  <= ld ? f_okvn[n_dstr] : f_okvn[f_dstr];
-		if (fst) begin                   // nobody reads FPIAR before all that have left are done
+		if (fsq) begin                   // nobody reads FPIAR before all that have left are done
 			f_iawe <= 1'b1;
 			f_iapc <= pc;
 			mv_on  <= 1'b0;

@@ -547,7 +547,28 @@ module ap68080_iuop
 	wire logic odd = m.br_v && m.tg[0] && m.uw.br != BR_NONE;     // a direct branch to an odd address, taken or not
 	// the FPU's: an operation (the fused CHK) that the hardware does, on operands it has the format for; and the CHK of a
 	// store or a condition, which finds nothing wrong with the instruction's words
+	// FMOVEM of a static list to memory (its routine): MVR and two GETs for each register of the list, which are stores without a unit.
+	// ml: the registers left, in the order of their addresses
 	ap68080_pkg::freg_t fr;
+	logic       fm_l, fm_d, ml_ld;
+	logic [7:0] ml;
+	logic [2:0] mk, mr;
+	logic [1:0] mw;
+	always_comb begin
+		fm_l  = m.un == U_FP && m.opw[8:6] == 3'd0 && m.ext1[15:13] == 3'b111 && !m.ext1[11] && m.opw[5:3] != 3'd3;
+		fm_d  = fm_l && nu.mem[1];
+		ml_ld = m.cnd == FC_CHK;
+		mk    = 3'd0;
+		for (int k = 7; k >= 0; k--) if (ml[k]) mk = 3'(k);
+		// (a list in the other order than its address mode's: the words are reversed, too; as ap68040_fpif.sv has it)
+		mr    = mk ^ {3{m.ext1[12] == (m.opw[5:3] == 3'd4)}};
+		mw    = m.cnd == FC_MVR ? 2'd0 : nu.imm[3:2];
+		if (m.ext1[12] == (m.opw[5:3] == 3'd4)) mw = 2'd2 - mw;
+	end
+	always_ff @(posedge clk) if (!S1 && m_v) begin
+		if (ml_ld) for (int k = 0; k < 8; k++) ml[k] <= m.opw[5:3] == 3'd4 ? m.ext1[k] : m.ext1[7-k];
+		else if (fm_d && nu.imm[3]) ml <= ml & (ml - 8'd1);
+	end
 	always_comb begin
 		logic       gen, dn, ari, mem, i;
 		logic [6:0] o;
@@ -561,12 +582,18 @@ module ap68080_iuop
 		ari = m.ext1[15:13] == 3'b000 || (m.ext1[15:13] == 3'b010 && f != 3'd3 && f != 3'd7 && !(dn && !i && f != 3'd1 && !(X080 && f == 3'd5)) && m.opw[5:3] != 3'd1);
 		mem = m.opw[5:4] != 2'd0 ? m.opw[5:3] != 3'd7 || m.opw[2:1] == 2'd0 : dn && (i || f == 3'd1 || (X080 && f == 3'd5));      // data alterable
 		fr.ov  = m.un == U_FP && m.cnd == FC_CHK && (m.sz == SZ_W ? gen && ari && (op_in_hw(o) || (FINT_HW && (o == 7'h01 || o == 7'h03)) || tr) :
-		         gen ? m.ext1[15:13] == 3'b011 && mem : m.opw[8] == 1'b0);
+		         gen ? (m.ext1[15:13] == 3'b011 && mem) || (fm_l && m.sz == SZ_B) : m.opw[8] == 1'b0);
 		fr.sys = m.un == U_FP && (m.cnd == FC_CRW || (m.cnd == FC_END && !gen));
 		fr.s_v = fr.ov && m.sz == SZ_W && m.ext1[15:13] == 3'b000;
 		fr.d_v = fr.ov && m.sz == SZ_W && o[5] && o != 7'h3A;
 		fr.w   = fr.ov && m.sz == SZ_W && o != 7'h38 && o != 7'h3A;
-		fr.s   = f;
+		// a store of a single, double or extended (its routine: the CHK has the address, sz B)
+		fr.st  = m.un == U_FP && gen && m.ext1[15:13] == 3'b011 && mem && !dn && f inside {3'd1, 3'd2, 3'd5} && m.cnd == FC_CHK && m.sz == SZ_B;
+		fr.sd  = m.un == U_FP && gen && m.ext1[15:13] == 3'b011 && !dn && f inside {3'd1, 3'd2, 3'd5} && m.cnd inside {FC_DISP, FC_GET, FC_END};
+		fr.se  = m.cnd == FC_END;
+		fr.r   = fr.st || fm_d;
+		fr.mw  = m.un == U_FP && m.cnd == FC_MVW;
+		fr.s   = fm_d ? mr : fr.st ? m.ext1[9:7] : f;
 		fr.d   = m.ext1[9:7];
 		// divide, root, FSGLMUL, FSIN and its like, and an integer operand to anything but a move (q_static in ap68080_fpu.sv)
 		fr.lng = m.sz == SZ_W && (o inside {7'h20, 7'h24, 7'h60, 7'h64, 7'h04, 7'h41, 7'h45, 7'h27} || tr || (m.ext1[15:13] != 3'b000 && i && o[5]));
@@ -581,6 +608,8 @@ module ap68080_iuop
 		if (!S1 && !m.mv && !m.ptr) begin
 			if (m.un == U_AM) begin u.wa = am_a; u.wb = am_b; u.wd = am_d; end
 			if (m.un == U_AM && m.cnd inside {AM_STH, AM_STL} && !am_pk) begin u.wst = 1'b1; u.un = U_NONE; u.n = 3'd0; end
+			if (fm_d) begin u.wst = 1'b1; u.un = U_NONE; u.n = 3'd0; u.u.target[28:23] = {3'd2, mr}; u.u.imm[3:0] = {mw, 2'd0}; end
+			if (fm_l && m.cnd == FC_END) u.n = 3'd0;             // (nothing to wait for, no exception)
 			u.late = u.un inside {U_SH, U_AM, U_MD} && m.op != OP_DIV && !nu.mem[1] && !(nu.d_v && nu.d_reg[3]);
 		end
 		if (S1 || (!m.mv && !m.ptr)) begin

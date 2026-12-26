@@ -1,0 +1,117 @@
+; AP68080 (T068): a store of an FP register that needs no unit gives what the FPU's state machine gives.  The same stores run twice: with no
+; exception enabled, and with BSUN enabled, which no store raises, but then every store waits in EX.  Memory, FPSR and FPIAR must be
+; the same.  Two registers with every pair of a table's values, ordinary and not, so that a store that needs the unit follows one that does not and
+; the other way round; every rounding mode; addresses at every place of a line, so that a long word that crosses it is issued again.
+;   1 memory  2 FPSR  3 FPIAR  99 an exception
+FAILREG	equ	$F100
+DONEREG	equ	$F102
+bufa	equ	$6000
+bufb	equ	$6100
+	org	0
+	dc.l	$8000,start
+	rept	254
+	dc.l	unexp
+	endr
+	org	$400
+start:	move.l	#$80008000,d0
+	movec	d0,cacr
+	moveq	#0,d6			; the test's number
+	moveq	#0,d5			; how many are done
+next:	move.l	d6,d0			; two operands
+	divu.w	#NTAB,d0
+	move.l	d0,d1
+	swap	d1
+	mulu.w	#12,d1
+	divu.w	#NTAB,d0		; (its quotient is below 65536 / NTAB)
+	swap	d0
+	mulu.w	#12,d0
+	lea	(tab).l,a0
+	lea	(a0,d1.l),a1
+	lea	(a0,d0.l),a0
+	move.l	d5,d4			; the rounding mode
+	and.l	#$30,d4
+	move.l	d6,d3			; the place in the line
+	mulu.w	#5,d3
+	add.l	d5,d3
+	and.l	#$F,d3
+	lea	(bufa).l,a2
+	bsr	run
+	move.l	d1,a5
+	move.l	d2,a6
+	or.w	#$8000,d4
+	lea	(bufb).l,a2
+	bsr	run
+	moveq	#2,d7
+	cmp.l	a5,d1
+	bne	bad
+	moveq	#3,d7
+	cmp.l	a6,d2
+	bne	bad
+	moveq	#1,d7
+	lea	(bufa).l,a2
+	moveq	#31,d0
+.c:	move.l	(a2),d1
+	cmp.l	bufb-bufa(a2),d1
+	bne	bad
+	clr.l	(a2)
+	clr.l	bufb-bufa(a2)
+	addq.l	#4,a2
+	dbra	d0,.c
+	addq.l	#1,d6
+	cmp.l	#NTAB*NTAB,d6
+	blo	next
+	moveq	#0,d6
+	add.l	#$11,d5
+	cmp.l	#$44,d5
+	blo	next
+	move.w	#$600D,(DONEREG).l
+	bra	*
+unexp:	moveq	#99,d7
+bad:	move.w	d7,(FAILREG).l
+	move.w	#$BAD0,(DONEREG).l
+	bra	*
+
+; d1 FPSR, d2 FPIAR; a2 the buffer, d3 the offset in it
+run:	fmove.l	d4,fpcr
+	fmovem.x (a0),fp1
+	fmovem.x (a1),fp2
+	fmove.l	#0,fpsr
+	fmove.w	#-3,fp3
+	add.l	d3,a2
+	fadd.x	fp3,fp3
+	fmove.x	fp1,fp4
+	fmove.x	fp2,fp5
+	fmove.d	fp1,(a2)+
+	fmove.s	fp2,(a2)+
+	fmove.s	fp1,(a2)+
+	fmove.x	fp2,(a2)+
+	fmovem.x fp3/fp5,(a2)
+	lea	48(a2),a2
+	fmove.d	fp3,-(a2)
+	fmovem.x fp1-fp2,-(a2)
+	fmove.d	fp2,24(a2)
+	fmove.s	fp4,40(a2)
+	fmove.l	fpsr,d1
+	fmove.s	fp1,44(a2)
+	fmove.l	fpiar,d2
+	fmove.l	fpsr,d0
+	rol.l	#3,d1
+	add.l	d0,d1
+	fmove.l	#0,fpcr
+	rts
+
+	cnop	0,4
+tab:	dc.l	$3FFF0000,$80000000,0		; 1
+	dc.l	$C0000000,$C90FDAA2,$2168C000	; -pi: 53 bits, single is inexact
+	dc.l	$40100000,$FFFFFF80,$00000000	; half way to the next power of two
+	dc.l	$BFF00000,$80000180,$00000000	; a tie to even, up
+	dc.l	$3FF00000,$80000080,$00000000	; ... down
+	dc.l	0,0,0
+	dc.l	$80000000,0,0
+	dc.l	$403C0000,$FFFFFFFF,$FFFFF800	; the last number that is ordinary, or near it
+	dc.l	$40700000,$ABCDEF12,$34567800	; far: too large for the short way
+	dc.l	$BF800000,$87654321,$0FEDC800	; too small for it
+	dc.l	$43100000,$FFFFFFFF,$FFFFF800	; no single
+	dc.l	$7FFF0000,0,0			; infinite
+	dc.l	$FFFF0000,$C0000000,$12345800	; NAN
+NTAB	equ	(*-tab)/12

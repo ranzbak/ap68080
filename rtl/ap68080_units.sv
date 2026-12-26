@@ -46,6 +46,9 @@ module ap68080_units
 	output logic             u_late,                // one comes in a later clock than this: exceptions wait
 	input  wire logic  [4:0] wst_ra,                // an AMMX register to store
 	output logic      [63:0] wst_rd,
+	input  wire logic  [7:0] fst_ra,                // an FP register to store: format, register, long word
+	output logic      [31:0] fst_rd,
+	output logic       [7:0] fp_bsy,                // as in ap68040_fpif.sv
 	output logic             ix_v,                  // LOADI, STOREI: the register's number is in ix
 	output logic       [5:0] ix,
 	output logic             dk, tk,                // with fin: no register write; the branch is taken
@@ -319,10 +322,11 @@ module ap68080_units
 		logic  [3:0] xfmt;
 		logic        n0;                            // the uop has left EX: no fin
 		logic        jam;                           // as fp_jam, for EX
-		logic  [7:0] ns;
+		logic  [7:0] ns, st_ok;
+		logic        xs;                            // the CHK of a store that needs no unit
 		ap68040_fpif #(.FINT_HW(FINT_ON), .FTRANS_HW(FTRANS_ON), .X080(X080_ON)) fpif (.clk, .nreset(!rst), .ex_v(fp_v), .sub(u.cond), .fuse(u.sz == SZ_W), .ea_we(u.ea_we), .lcnt(u.sz == SZ_L), .eal(u.sz == SZ_B),
 			.imm(u.imm), .immb(u.imm_b), .av(ua), .bv(ub), .aw(u.w[31:16]), .bw(u.w[15:0]),
-			.dw_a(x.alt[31:16]), .dw_b(x.alt[15:0]), .dw_ld(go), .left(n0), .jam, .jam_rr(fp_jam), .piped(fp_piped), .slow(fp_slow), .ns, .latch(u_rd ? uld : latch), .ea(uea), .pc,
+			.dw_a(x.alt[31:16]), .dw_b(x.alt[15:0]), .dw_ld(go), .left(n0), .jam, .jam_rr(fp_jam), .piped(fp_piped), .slow(fp_slow), .ns, .st_ok, .bsy(fp_bsy), .st_ra(fst_ra), .st_rd(fst_rd), .latch(u_rd ? uld : latch), .ea(uea), .pc,
 			.safe(1'b1), .adv(!hold), .kill(1'b0), .hold, .res, .dkill, .taken, .xvec, .xfmt, .xnext, .xaddr, .xcommit, .st_kill,
 			.mv_slots(fp_slots), .cr_slots(), .sv_words(), .rs_words(), .fr_kind(fp_frame));
 		always_ff @(posedge clk) begin
@@ -347,13 +351,17 @@ module ap68080_units
 				default: den = 1'b0;
 			endcase
 			l     = x.un == U_FP && x.cond == FC_CHK && x.sz == SZ_W && x.n == 3'd0;
-			rej_x = l && ((x.alt[31:29] == 3'b000 && ns[f]) || (x.alt[21] && ns[x.alt[25:23]]));       // (opmode bit 5: two operands)
+			xs    = x.un == U_FP && x.cond == FC_CHK && x.sz == SZ_B && x.imm[0];
+			rej_x = (xs && !st_ok[x.alt[25:23]]) || l && ((x.alt[31:29] == 3'b000 && ns[f]) || (x.alt[21] && ns[x.alt[25:23]]));       // (opmode bit 5: two operands)
 			rej_d = l && x.alt[31:29] != 3'b000 && den;
-			rej   = rej_x || (l && jam);
+			rej   = rej_x || ((l || xs) && jam);
 		end
 `ifndef SYNTHESIS
 		logic [2:0] sn, st;                         // the uop's n; clocks since T+1
+		logic       way;                            // the last CHK of a store: it needs no unit
 		always_ff @(posedge clk) begin
+			if (go && x.un == U_FP && x.cond == FC_CHK) way <= x.sz == SZ_B && x.imm[0];
+			if (go && x.un == U_FP && x.cond inside {FC_DISP, FC_GET, FC_END} && x.alt[31:29] == 3'b011 && (x.n == 3'd0) != way) begin $display("FAIL: units: a store of an FP register goes another way than its CHK"); $finish; end
 			if (go) sn <= x.n;
 			st <= go ? 3'd0 : st + 3'(st != 3'd7);
 			if (fp_v && n0 && hold) begin $display("FAIL: units: FPU uop %0d has left EX, but waits", u.cond); $finish; end
@@ -362,7 +370,7 @@ module ap68080_units
 `endif
 	end
 	else begin : g_nofpu
-		assign {fp_v, fp_dk, fp_tk, fp_x, fp_res, fp_slots, fp_frame, fp_jam, fp_piped, fp_slow, rej, rej_x, rej_d} = '0;
+		assign {fp_v, fp_dk, fp_tk, fp_x, fp_res, fp_slots, fp_frame, fp_jam, fp_piped, fp_slow, rej, rej_x, rej_d, fst_rd, fp_bsy} = '0;
 		always_ff @(posedge clk) fp_fin <= u1 && u.un == U_FP;
 	end endgenerate
 

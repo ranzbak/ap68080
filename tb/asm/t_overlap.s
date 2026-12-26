@@ -189,13 +189,13 @@ loops:	begin	10			; DBRA alone
 	; these hold the CPU; the additions are for a memory port that is slower than the stores
 	begin	18
 	fmove.s	fp0,(a0)
-	finish	18,19
+	finish	18,5
 	begin	19
 	fmove.d	fp0,(a0)
 	rept	8
 	add.l	d1,d2
 	endr
-	finish	19,31,30
+	finish	19,13,12
 	begin	24
 	fcmp.x	fp0,fp3
 	fbgt	.n
@@ -215,7 +215,7 @@ loops:	begin	10			; DBRA alone
 	rept	32			; (see loop 18)
 	add.l	d1,d2
 	endr
-	finish	13,87,86
+	finish	13,78,77
 	fmove.l	#0,fpcr
 	lea	(BUF).l,a0
 	; a result as an address: 4 clocks more (two pipes: 5, ap68080_agen.sv)

@@ -24,3 +24,6 @@ t_fpu_opnd
 t_ftrans
 t_ftrans_dep
 t_fbsun
+t_fnop
+t_fpstore
+t_fpmove_clk

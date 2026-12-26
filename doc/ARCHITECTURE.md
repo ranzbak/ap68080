@@ -536,25 +536,39 @@ goes to what must know in this clock: `kill`, `att`, `redir`, `v` and `upd_v` of
 that valid bit nothing comes of it. Such a uop has no store, no branch and no trap of its own: whoever gives it one must look here.
 
 A replay costs 10 clocks and is the only way back; once an operation has left EX it is never taken back and never traps (simulation stops if it does).
-What a kill leaves in `fv`, `fl` and `fc` ages out: it can cost clocks, not order. Operations wait for the FPU's request registers in a queue of four; two is the most there can be.
+What a kill leaves in `fl` and `fc` ages out: it can cost clocks, not order. Operations wait for the FPU's request registers in a queue of four; two is the most there can be.
+
+**Stores beside the pipeline** (T068). FMOVE.S, .D and .X of a register to memory need no unit when the register is ordinary (`okv`: zero, or an exponent in single's range), no exception is
+enabled and no frame is waiting: nothing can come of them but INEX2. Then the CHK leaves EX at once, and what follows is a store of a constant, as with an AMMX register (`wst`): DC2 reads a
+third copy of FP0 to FP7 (`rf_st`), rounds a single, and writes the long word into the constant of the uop, one a clock.
+- *The way* is chosen in RR for the CHK (`way_n`), goes with it as bit 0 of its constant, and the uops behind it take the same (`f_way`). EX rejects a CHK whose register is not ordinary
+  (`st_ok`) and one that comes while an operation waits (`jam`); the replay (`frq`) and stores beside unusual operands (`fp_odd`) take the old way, where only the CHK leaves early.
+- *The status* (FPSR exception byte, INEX2, FPIAR) goes through the FPU's pipeline in the order of the program, as FSMOVE or FDMOVE with the operation class 001: it writes no register and no
+  condition codes. The rounding in DC2 and the one in the pipeline are two circuits; `t_fpstore` compares them.
+- *The register* has to be in the register file, not only ready: a store leaves RR 12 clocks or more behind what writes it. `fv` knows the first 6 of them, from then on the FPU says it
+  (`fp_bsy`: written by what is in P1 to P4, or by one that waits). FMOVEM's writes: `fm`, 5 clocks behind the last MVW.
+- *A bus error or an interrupt* finds the store as it finds any other: the CHK's status is sent again when the instruction is, and is the same.
+- FMOVEM of a static list to memory takes the same uops: iuop walks the list (`ml`). Integer and packed formats, Dn, dynamic lists and stores with an exception enabled block as before.
+
+FNOP is one uop, the CHK of an FBcc that is never taken (T068): it waits for the pipeline as every condition does. If the branch cache says "taken" for it, it goes the way of FBF.
 
 *Everything else blocks in EX as after T018*, and waits there first until the queue and the state machine are empty (`fbusy`) and, if it reads what the pipeline writes, that too (`f_pbusy`):
-stores (FMOVE to memory or Dn), FBcc, FScc, FDBcc and FTRAPcc, control registers, FMOVEM, FSAVE, FRESTORE, packed operands, FMOVECR, operations for the FPSP, and all operations
-while an exception is enabled. So exceptions, frames and trace are those of T018. The CHK in front of a store or a condition does not wait. GET, LIST, MVR and END have a fixed length of 3 clocks, CRR 4.
+stores that do not take the way above, FBcc, FScc, FDBcc and FTRAPcc, control registers, FMOVEM, FSAVE, FRESTORE, packed operands, FMOVECR, operations for the FPSP, and all operations
+while an exception is enabled. So exceptions, frames and trace are those of T018. The CHK in front of a store or a condition does not wait. There GET, LIST, MVR and END have a fixed length of 3 clocks, CRR 4.
 
 State that passes from uop to uop of one instruction without a register number (`opw_q`, `ext_q`, `eaa`, `get_q`, `sx_v` ...) belongs to these blocking instructions only.
 
-| Clocks (`t_overlap`, without DBRA) | T018 | T029 (divide: T067) |
-|---|---:|---:|
-| FADD.X, FMOVE.X, FMUL.X, FMOVE.D (An),FPn | 9 to 10 | 1; for a dependent one 5 |
-| FDIV.X; FSQRT.X | 72; 71 | 1; for the next FPU instruction 21; 24 |
-| FMOVE.S FPn,(An); FMOVE.D | 28; 36 | 17; 21 |
-| FCMP and FBcc | 23 | 14 |
-| FMOVE.L FPSR,Dn; Dn,FPCR | 42; 39 | 18; 16 |
-| FMOVEM.X of two registers, out and in | 100 | 53 |
+| Clocks (`t_overlap`, without DBRA) | T018 | T029 (divide: T067) | T068 |
+|---|---:|---:|---:|
+| FADD.X, FMOVE.X, FMUL.X, FMOVE.D (An),FPn | 9 to 10 | 1; for a dependent one 5 | |
+| FDIV.X; FSQRT.X | 72; 71 | 1; for the next FPU instruction 21; 24 | |
+| FMOVE.S FPn,(An); FMOVE.D | 28; 36 | 17; 21 | 3; 4 |
+| FCMP and FBcc | 23 | 14 | |
+| FMOVE.L FPSR,Dn; Dn,FPCR | 42; 39 | 18; 16 | |
+| FMOVEM.X of two registers, out and in | 100 | 53 | 26 (`t_fpmove_clk`) |
 
 Whetstone: 836,991 clocks a loop before, 557,408 now. Of these 33 % are clocks in which a store holds the CPU: about half of them its own 17 or 21, the rest the wait for its operand, often a
-quotient; control registers 7 %, FMOVEM 7 %. Next step: ideas I214 (stores). With T067's divide 470,484 clocks a loop, 522,166 just before.
+quotient; control registers 7 %, FMOVEM 7 %. With T067's divide 470,484 clocks a loop, 522,166 just before; with T068's stores 381,760.
 With two pipes the FPU stays in slot 0: `fv`, `fl` and `fc` count clocks, not uops.
 
 ## 10. AMMX unit
