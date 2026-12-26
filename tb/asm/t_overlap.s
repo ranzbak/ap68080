@@ -157,6 +157,8 @@ loops:	begin	10			; DBRA alone
 	fadd.s	(a0),fp3
 	move.l	4(a0),d3
 	finish	16,6,5
+	fmove.s	#$7F800000,fp5
+	fmove.x	fp5,fp6
 	begin	17			; divide: only the next one waits
 	fmove.x	fp0,fp1
 	fdiv.x	fp3,fp1
@@ -164,7 +166,16 @@ loops:	begin	10			; DBRA alone
 	add.l	d1,d2
 	endr
 	fsub.x	fp1,fp4
-	finish	17,83
+	finish	17,32
+	begin	32			; a root, and the next one waits
+	fsqrt.x	fp3,fp1
+	fsub.x	fp1,fp4
+	finish	32,33
+	begin	33			; infinities and NaNs, each needs the one before
+	fadd.x	fp5,fp6
+	fmove.x	fp6,fp7
+	fmove.x	fp7,fp6
+	finish	33,30
 	; these hold the CPU; the additions are for a memory port that is slower than the stores
 	begin	18
 	fmove.s	fp0,(a0)

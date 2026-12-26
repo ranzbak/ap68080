@@ -152,7 +152,7 @@ module cov_tap;
 		if (`WB.done && `WB.uxv) begin
 			`COV("flush unit exception", `WB.ux.k == ap68080_pkg::X_EXC)
 			`COV("flush stop",       `WB.ux.k == ap68080_pkg::X_STOP)
-			`COV("flush again",      `WB.ux.v && `WB.ux.k == ap68080_pkg::X_AGAIN)
+			`COV("flush again",      `WB.ux.k == ap68080_pkg::X_AGAIN)
 			`COV("flush reset",      `WB.ux.k == ap68080_pkg::X_RESET)
 			`COV("flush rte",        `WB.ux.k == ap68080_pkg::X_RTE)
 		end
