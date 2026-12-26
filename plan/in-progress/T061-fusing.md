@@ -92,3 +92,9 @@ own netlist run.
 
 2026-12-26, main session: `syn/gate_t061.sh` on the merged state (2e54cc2, with t060-latex): GATE T061 PASS. FUSE=1 28,847 LUTs, WNS +0.595 ns; FUSE=0 28,766 LUTs,
 +0.462 ns (before t060-latex +0.218 to +0.281); FUSE costs 81 LUTs; the log is clean.
+
+2026-12-26, main session, core 2e54cc2 with PIPES=2 FUSE=1:
+- Kickstart 3.1 (`sim/kick`): KICK PASS, first disk access at 951.57 ms.
+- Whole image p3a: every clock met, clk_114 +0.285 ns, the tightest +0.048 (clk_148); 47,407 LUTs, 95.30 % of the slices, 117 block RAMs, 66 DSP; UTIL OK; against p2b's log one new
+  message, the waived `x[lb]`.
+- Netlist run: log clean, 200 random programs in step (715,936 instructions). The directed set runs in six parts.
