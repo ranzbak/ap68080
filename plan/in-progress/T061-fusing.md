@@ -89,3 +89,6 @@ Not done: a fit of the merged state (with t060-latex); the netlist bench with FU
 
 2026-12-26, main session: merged (2e54cc2). Running on the VM: `syn/gate_t061.sh` on the merged state, the whole image and the Kickstart boot with PIPES=2 FUSE=1. Then its
 own netlist run.
+
+2026-12-26, main session: `syn/gate_t061.sh` on the merged state (2e54cc2, with t060-latex): GATE T061 PASS. FUSE=1 28,847 LUTs, WNS +0.595 ns; FUSE=0 28,766 LUTs,
++0.462 ns (before t060-latex +0.218 to +0.281); FUSE costs 81 LUTs; the log is clean.
