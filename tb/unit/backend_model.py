@@ -614,6 +614,7 @@ class Gen:
             upd=lambda: P(op='MOV', a_src=MEM, mem=1, base_v=1, base=A0, pinc=1, upd_v=1, upd_reg=A0, upd_amt=4, d_v=1, d_reg=D2),
             scc=lambda: P(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
             addx=lambda: P(op='ADDX', ccr_we=31, a_src=REG, a_reg=D1, b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
+            abcd=lambda: P(unit, name='ABCD', sz=0, ccr_we=31, a_src=REG, a_reg=D1, b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
             rox=lambda: P(unit, name='ROXR', ccr_we=31, a_src=IMM, imm=2, b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
             sh0=lambda: P(unit, name='LSR', ccr_we=31, a_src=ZERO, b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
             spr=lambda: P(unit, name='SPR', sz=1, imm=0x21, b_src=REG, b_reg=D2, d_v=1, d_reg=D2),
