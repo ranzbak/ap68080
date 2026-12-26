@@ -107,4 +107,28 @@ A branch predicted **not** taken is no loss: it may be in slot 0 since T060. At 
 
 ## Result
 
-(test command, result, commit hash)
+First part done; the acceptance of the whole task (T070's table) is open.
+
+**xSysInfo's Dhrystone: 540.4 clocks a pass with two pipes, 616.3 with one: 1.140 (T062: 580.6, 1.062; the board measured 1.063).** The target was 1.08. With the board's one-pipe number that is about 2.55.
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh` with `PIPES=1`, and with `PIPES=2` and the four parameters 0, against main (7558935) | every line equal, clocks included: 681 lines each (every program, four modes of the port) |
+| `tb/run_dualrand.sh 5001 100`, the same two pairs of builds | registers, memory and clocks equal |
+| `tb/run_tests.sh`, `PIPES=1`; `PIPES=2` | ALL PASSED; `t_fpmove_clk` waits for T068 |
+| `COV=1 tb/run_rand.sh 1 1000 PIPES=2`; `tb/cov_check.py` | RAND PASS, 1,000 seeds in step, 4,242,966 instructions; 593 of 593 points hit, five of them new |
+| `tb/run_dualrand.sh 1 1000` (one pipe against two) | ALL SAME, 9.2 % fewer clocks |
+| `UNITS=1 tb/run_dualrand.sh 1 300`, `UNITS=0 ... 1001 300`, two pipes | ALL IN STEP, 36 million instructions |
+| every `t_*` in lock step, two pipes, `+wait=rand` | 142 in step; `t_ammxirq`, `t_ammxi`, `t_m16u`, `t_x080` ($0ED8) and `t_pins` leave the model, main's core does at the same commits (`t_ammxi` not compared) |
+| `tb/run_unit.sh backend` (`PIPES=1`, `PIPES=2`, `+events=-1`), `fetch`, `useq` | PASS |
+| `tb/lint.sh`, `tb/build_decode.sh` | PASS |
+| on the state merged with T067 | see below |
+
+**Paths made longer** (by hand, not measured): record at the queue's entry to `pat_t` (one more term for `s0`, and the compare with UNARY); `issue/uw_raw` (`last`) to slot 1's valid bit in I1, one input more; slot 0's
+operand selectors in I1: one more choice, from a register (`h_mv`), not from the microcode word. The pair decision itself has the same number of inputs (`ma` replaces `aq`), and AG's index register has no
+multiplexer more. `bk[ar.d]` comes from a register of its own.
+
+**Not checked:** timing and LUTs (`syn/gate_t069.sh`), the corpus with two pipes, the netlist run, AIBB Sort, mpega, Ink.
+
+**What is left:** two addresses a clock (a second port of the data cache) and the registers that slot 0 writes: another machine, not a rule. A PEA of a constant address could be one uop instead of two: about 7 to 12 clocks a pass (E),
+and one pipe would have them too.
