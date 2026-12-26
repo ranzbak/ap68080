@@ -35,11 +35,22 @@ The three parts are independent: keep those that pass.
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+Order as in the ideas: FNOP (smallest, alone decides the MFLOPS figure), stores (Whetstone), integer operand. Each part has its own commits.
+
+1. **FNOP (I215).** `FBF.W *+4` (`$F280 $0000`) that fetch did not predict taken gets a routine of one uop, the CHK alone. The CHK of a condition may leave EX at once already
+   (`fr.ov`); what made FNOP wait is the COND behind it, which has nothing to test. Slow, pending or enabled: the CHK waits and traps as today.
+   Tests: `t_overlap` loop of register operations with FNOP (clocks), FNOP takes an enabled exception at its own PC, FSAVE behind FNOP, trace, an FBcc of the same address with a stale prediction.
+2. **Stores (I214).** DISP and GET as uops without a unit (the way of `wst`), when the CHK may leave, no exception is enabled and the register is `fr_nice`; the status goes through the pipeline
+   as an operation without a result. Else replay, and the store blocks as today. FMOVEM the same way. Row 1090 of `t_fpmove_clk` (FADD.X #imm) is the front end's: looked at last.
+   Tests: `t_fpmove_clk`, `t_overlap` 18 and 19 with lower limits, `t_fpu_dep` 3, 4, 6, 16; planted: the register read a clock early, the way of the next store taken.
+3. **Integer operand (I211).** The small form: the normalising pass as a pipeline instruction, P6 back into P1 with the operation. Tests: `t_overlap` FADD.L, `tb_fpu53`, `t_fpu_opnd`.
+
+Then the FPU corpus, `t_fpu` in lock step, random programs, one pipe and two; `syn/gate_t068.sh`.
 
 ## Progress
 
-(dated lines, only added to)
+- 26 December 2026, before the change (982f7bf), clocks with one pipe / two: MFLOPS loop 402.4 / 401.4; Whetstone 470,484 / 463,367; FMath 1,014 / 1,013; FMatrix 516,302 / 483,263;
+  CplxTest 12,663 / 11,519; Savage 1,632 / 1,623; TranTest 11,324 / 11,238; xSysInfo 616.3 / 540.4.
 
 ## Result
 
