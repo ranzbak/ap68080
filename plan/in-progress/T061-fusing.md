@@ -46,6 +46,10 @@ If the compare-and-branch pair costs the margin (it needs the flags in the same 
 
 - 2026-12-26: parked, T060 first. No RTL. `study/model/fuse.py` gives the gain of each kind of pair with one and with two pipes; its run was not finished
   when this was parked, so there are no numbers yet. Dhrystone today: 944.5 clocks a pass, so the gate of 2 % is 19 clocks.
+- 2026-12-26: `study/results/fuse.txt`: only compare and branch reaches the gate (Dhrystone 6.9 % of the clocks with one pipe, 6.7 to 11.5 with two); all pairs of the PRM
+  together 2.1 to 2.7 %, on Whetstone and the other traces less than 1.  Measured in RTL simulation with two pipes (T060), the branch in slot 1 with the
+  flags of slot 0 in the same clock: 824.5 -> 788.5 clocks a pass (-4.4 %).  That path does not fit in a clock (ALU, flags, condition, kill), so the plan is an
+  ordinary pair whose branch is resolved from the registered flags one clock later, with the group behind it dropped in WB.
 
 ## Result
 
