@@ -90,7 +90,10 @@ start:	move.l	#.spent,8.w		; the bench fails the first read at $xxxxF140, whatev
 	beq.s	.nolib
 	move.l	d1,a1
 	jsr	(a1)
-.nolib:	move.l	d0,libres
+	bra.s	.libd
+.nolib:	move.l	#$8000,d1		; no library that takes the bench's registers out of the data cache: STEPS
+	movec	d1,cacr
+.libd:	move.l	d0,libres
 	move.l	runs.w,d7		; the tool: as a program of the Amiga, in user mode
 	beq.s	.notool
 	move.l	#memhd,EXEC+322.w
@@ -195,7 +198,7 @@ next:	lea	$C000,sp		; (also from an exception that nobody expected)
 	move.l	d4,PRINT
 	move.l	d5,PRINT
 	sub.l	d2,d3
-	subq.l	#1,d3
+	subq.l	#2,d3
 	move.l	d3,PRINT
 more:	lea	R_LEN(a5),a5
 	subq.l	#1,d7
@@ -250,8 +253,8 @@ h55:	hook	n55,8
 call	macro
 	move.l	STEPS,d2
 	\1
+	fmove.l	fpsr,d4			; (and wait for the result)
 	move.l	STEPS,d3
-	fmove.l	fpsr,d4
 	rts
 	cnop	0,32
 	endm
@@ -261,8 +264,8 @@ n	set	0
 	rept	128
 	move.l	STEPS,d2
 	dc.w	$F200,$0400+n
+	fmove.l	fpsr,d4			; (and wait for the result)
 	move.l	STEPS,d3
-	fmove.l	fpsr,d4
 	rts
 	cnop	0,32
 n	set	n+1
@@ -272,8 +275,8 @@ n	set	0
 	rept	128
 	move.l	STEPS,d2
 	dc.w	$F200,$5C00+n
+	fmove.l	fpsr,d4			; (and wait for the result)
 	move.l	STEPS,d3
-	fmove.l	fpsr,d4
 	rts
 	cnop	0,32
 n	set	n+1
@@ -284,6 +287,7 @@ PACKOUT	equ	*
 	call	<fmove.p fp1,(a1){d0}>	; $4020
 	call	<fsin.d (a0),fp0>	; $4040
 	call	<fetox.d (a0),fp0>	; $4060
+	call	<fsincos.x fp1,fp0:fp3>	; $4080: the cosine
 
 ;----------------------------------------------------------------------- exec.library, as much as the start-up code calls
 	org	EXEC-$3C0		; (and dos.library, for the tool)

@@ -230,6 +230,7 @@ The rows marked "read" are from the code of the file named (disassembled in T003
 | Item | Who needs it | Decision |
 |---|---|---|
 | FINT, FINTRZ in hardware | Code built with `-m68060` (mpega.library, faad: project notes of 2026-12-23). On a 68040 they trap and 68040.library emulates them: same result, about 100 times slower. | Execute in hardware. Invisible to 68040 software except for speed. Parameter `FINT_HW`, default 1; with 0 they trap as on the 68040 (needed for the cputest FINT groups, which pin the trap frames). The result has extended precision whatever the FPCR says (PRM, WinUAE, FPSP), the only exceptions are INEX2 and SNAN; a denormal operand traps to vector 55 as for FMOVE, so 68040.library still sees those. |
+| FSIN, FCOS, FSINCOS, FTAN in the core | Programs without 68040.library, and speed: 157 clocks for an FSIN, not 2,489; the library is wrong above 15 pi on 53 bits (T027) | Parameter `FTRANS_HW` (T072), default 0 until its gate has passed; with 0 they trap as on the 68040. Results within a unit of a double, FPSR as the library leaves it (`ARCHITECTURE.md` section 9). Unlike the 68080 no register is destroyed. A packed operand still traps. |
 | MOVEC PCR ($808) | 68080 programs and tools read the 68080 id $0440 (PRM `prm/integer/movec.md`) | Section 6, row "PCR". |
 | LPSTOP | Listed as kept on the 68080 (`core-at-a-glance.md`); ApolloOS idle | Not built: no Amiga software found that needs it; it traps (line F) as on the 68040. Ideas file I203. |
 | PLPA, HALT, PULSE, BUSCR, the 68060 exception frames, the 68060 FPU frames, removal of MOVEP/CAS2/CHK2/64-bit MUL/DIV | Nothing that runs on a 68040 or a 68080 | Not built. The removed instructions stay, as on the 68040. |
@@ -247,7 +248,7 @@ what the cputest corpus runs against).
 |---|---|---|---|---|---|
 | C1 | FPU precision | 80-bit extended, IEEE rounding in all modes | 64-bit inside; FDIV/FSQRT about 40 bits (`pitfalls/fpu-precision-and-rounding.md`) | Software that needs extended results (some maths packages, FPSP itself, long double); cputest FPU groups | **68080 (decision D6, Paul 2026-12-24): 53 mantissa bits.** FDIV/FSQRT correctly rounded, 15-bit exponent kept: `ARCHITECTURE.md` section 9. Not under a switch. |
 | C2 | FMOVEM.X and FMOVE.X memory layout | Motorola extended | "Apollo extended", low mantissa bits in the unused word; newer cores to use the normal one (`prm/fpu/fmovem.md`) | Programs that build extended constants by hand (they expect Motorola) | 68040 layout, the low 11 mantissa bits zero. |
-| C3 | Unimplemented FPU instructions (FSIN, FETOX, ...; FINT on the 040) | trap to FPSP (68040.library) | run in "microcode", E23 destroyed (`prm/fpu-unit.md`) | Only speed, and code that runs with no 68040.library | 68040 traps; FINT/FINTRZ in hardware (section 5). A program for the 68080 that uses FSIN without the library gets a line F exception here: needs 68040.library loaded, which SetPatch does. |
+| C3 | Unimplemented FPU instructions (FSIN, FETOX, ...; FINT on the 040) | trap to FPSP (68040.library) | run in "microcode", E23 destroyed (`prm/fpu-unit.md`) | Only speed, and code that runs with no 68040.library | 68040 traps; FINT/FINTRZ, and FSIN, FCOS, FSINCOS, FTAN with `FTRANS_HW`, in hardware (section 5). A program for the 68080 that uses FETOX (or, with `FTRANS_HW=0`, FSIN) without the library gets a line F exception here: needs 68040.library loaded, which SetPatch does. |
 | C4 | FSAVE/FRESTORE frames | 68040 NULL/IDLE/UNIMP/BUSY frames | not documented | exec's task switch, FPSP | 68040. |
 | C5 | Trace (SR T1, T0) | both | T1 only, and only in special cores (`pitfalls/no-trace-mode-on-regular-cores.md`) | Debuggers (MonAm, HRTmon single step), copy protections | 68040, complete. A fused pair is not fused while a trace bit is set. |
 | C6 | Exception frames | formats $0, $2, $3, $4 (FPU), $7 | 68060 style; divide-by-zero and CHK frames point to the next instruction | Debuggers, exec's alert code, 68040.library | 68040. |
@@ -284,7 +285,7 @@ in the task file named.
 | FP8-FP31, three-operand and "3DNOW" FPU | encodings without semantics; BANK form dropped by Apollo | W303 |
 | SPLAT, PABS, new MOVE8/16/32 forms, MOVS/MOVZ at $0E00, CLR32, HINT, RPC, BGND | not documented | W304 |
 | TEX, REX | belongs to the SAGA chipset | W305 |
-| 68080 "microcode" transcendentals in the core | conflicts with the 68040 (it traps to the library); possible later behind a parameter | I201 |
+| 68080 "microcode" transcendentals in the core | FSIN, FCOS, FSINCOS, FTAN: built (`FTRANS_HW`). The others conflict with the 68040 (it traps to the library); T072 has a proposal | I201, T072 |
 | Line A instructions | in no released 68080 core | W304 |
 | MMU | requested: none, as the 68080 | - |
 

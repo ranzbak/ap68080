@@ -10,7 +10,7 @@
 		{ "name": "commit",             "inst": ["backend/wb"],             "luts": 3300 },
 		{ "name": "dcache + biu",       "inst": ["backend/dcache", "backend/biu"], "luts": 3740 },
 		{ "name": "register file, low", "inst": ["backend/low"],            "luts": 374 },
-		{ "name": "FPU with fpif",      "inst": ["backend/g_units.units/g_fpu.fpif"], "luts": 5720 },
+		{ "name": "FPU with fpif",      "inst": ["backend/g_units.units/g_fpu.fpif"], "luts": 6600 },
 		{ "name": "muldiv",             "inst": ["backend/g_units.units/md"],   "luts": 1045 },
 		{ "name": "slow",               "inst": ["backend/g_units.units/slow"], "luts": 880 },
 		{ "name": "AMMX",               "inst": ["backend/g_units.units/ammx"], "luts": 2750 }
@@ -24,6 +24,7 @@
 		{ "name": "BTC, 4 ways",                    "inst": "fetch/g_btc\\[\\d\\]\\.u_btc",                           "count": 4, "ramb36": 1, "ramb18": 0 },
 		{ "name": "direction table",                "inst": "fetch/u_bht",                                            "count": 1, "ramb36": 0, "ramb18": 1 },
 		{ "name": "decoder attribute ROM",          "inst": "decode",                                                 "count": 1, "ramb36": 6, "ramb18": 1 },
-		{ "name": "microcode ROM",                  "inst": "issue",                                                  "count": 1, "ramb36": 3, "ramb18": 1 }
+		{ "name": "microcode ROM",                  "inst": "issue",                                                  "count": 1, "ramb36": 3, "ramb18": 1 },
+		{ "name": "sine: programs and tables",      "inst": "backend/g_units.units/g_fpu.fpif/fpu/g_ftrans\\.ftrans",  "count": 1, "ramb36": 3, "ramb18": 0 }
 	]
 }

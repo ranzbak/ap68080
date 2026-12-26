@@ -48,4 +48,4 @@ n/a
 - a microprogram that uses the FPU's own adder and multiplier: a sequencer, a few working registers and the way into the FPU, about 500 to 1,000 LUTs and 1 or 2 block RAMs for program and constants; about 150 to 300 clocks for FSIN (E, all of it: no design, no fit). The methods and constants of T071 can be used, so the accuracy is known to be reachable.
 Packed decimal stays with the library in both. Look at it after T062 (two pipes), when the space that is left is known. First step then: the micro-operations of FSIN counted in the model, and a trial fit of the sequencer.
 
-**2026-12-25:** Paul decided for the microprogram with block RAM: task T072.
+**2026-12-25:** Paul decided for the microprogram with block RAM: task T072. FSIN, FCOS, FSINCOS and FTAN are built there; its Result has the proposal for the exponentials and logarithms.

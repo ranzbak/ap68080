@@ -55,6 +55,7 @@ module ap68040_fpif
 	parameter logic [7:0] FPU_REVISION = 8'h41,
 	parameter bit         FPU_PIPE     = 1,
 	parameter bit         FINT_HW      = 0,   // FINT and FINTRZ in hardware
+	parameter bit         FTRANS_HW    = 0,   // FSIN, FCOS, FSINCOS and FTAN in hardware
 	parameter bit         X080         = 0    // 68080: a double in a data register, FMOVERZ, FMOVEURZ, FDBcc.L
 )(
 	input  logic        clk,
@@ -231,7 +232,7 @@ logic [31:0] f_rwd;
 logic  [7:0] r_cusavepc;
 logic        r_et15, r_fpt15, r_busy;
 
-ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .X080(X080)) fpu (
+ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X080)) fpu (
 	.clk(clk), .nreset(nreset), .ce(1'b1),
 	.req(hv), .op_class(f_class), .opmode(f_opm), .wb_ok(f_wbok),
 	.src_fmt(f_fmt), .src_r(f_srcr), .dst_r(f_dstr),
@@ -327,7 +328,7 @@ wire  [2:0] crl      = (ext[12:10] == 3'd0) ? 3'b001 : ext[12:10];
 // decode is registered as the uop enters EX -- off the hold and exception
 // paths; the live decode checks it in simulation)
 function automatic logic hw_op(input logic [6:0] op);
-	hw_op = op_in_hw(op) || (FINT_HW && (op == 7'h01 || op == 7'h03));
+	hw_op = op_in_hw(op) || (FINT_HW && (op == 7'h01 || op == 7'h03)) || (FTRANS_HW && trans_op(op));
 endfunction
 function automatic logic [6:0] chk_dec(input logic [15:0] ow, input logic [15:0] ew);
 	logic [1:0] oc;
