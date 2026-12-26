@@ -117,3 +117,10 @@ Planted faults (class, bank, bank0, rule 4, long1, pe, gs): all caught.  `tr_pc`
 
 Not checked here: Kickstart, the netlist and the board (main session).  The core alone has more than the 9 levels the rules ask for: 14 to 15 on units/lc -> BCD -> exec/own_q, agen/ag_o; it
 meets the clock.  The cut for it is on `t060-latex` (fcefff9), not merged and not fitted.
+
+**After the hand-back** (26 December, main session):
+- Kickstart 3.1 in the superproject (`sim/kick/run.sh AP080=1`, core ad11333 with PIPES=2): KICK PASS, all eight milestones in the same order, first disk access at 951.66 ms
+  (one pipe, 107cd78: 951.39 ms; this part of the boot waits for ROM, chip registers and delays). Pairs commit in the same clock in its trace.
+- Whole image (`tools/vivado/image_080.sh`, 5ae450e, PIPES=2): every clock met, clk_114 +0.184 ns, the tightest (clk_ddr or another) +0.053; 47,181 LUTs, 95.15 % of the slices, 117
+  block RAMs. An image of fa736df, with the ADDQ fault, met them too (+0.005); it is not for the board.
+- Open: the netlist run with two pipes (`PIPES=2 NAME=two syn/netlist_regress.sh`, started 03:22), the board (T062).
