@@ -58,11 +58,54 @@ What T027 found wrong beside the trigonometry is wrong again without T071: FTENT
 3. The registers are the FPU's LUT RAM (32 deep in the same LUTs, 8 used today). Scheduling, forwarding and register allocation are done by the script, no interlock.
 4. Special operands, tiny ones (below 2^-63), rounding, range, FPSR and frames in the state machine that is there. What the library leaves was read from it in the model
    (`build/proto`, not kept): INEX2 always for a finite argument that is not 0, written registers with INEX2 enabled, unchanged ones with OPERR or SNAN enabled.
-5. Tests: `t_ftrans` (directed), `t_ftrans_rand` in lock step, `sw/fpacc` on the RTL, planted faults, then the sets with `FTRANS_HW` = 0 and 1.
+5. Tests: `t_ftrans` (directed), `t_ftrans_dep` in lock step, T035's random programs, `sw/fpacc` on the RTL, planted faults, then the sets with `FTRANS_HW` = 0 and 1.
 
 ## Progress
 
 - 2026-12-26: method and model. `tools/fpacc_ref.py run --hw --n 4000` (model): FSIN, FCOS, FSINCOS at most 0.54 units, FTAN 1.7, for all doubles to 2^1023;
   next to multiples of pi/2 6e4 units (a 68040: 6e14).
 
+- 2026-12-26: RTL (`ap68080_ftrans.sv`, states `S_T0` and `S_TU`), right at the first run of `sw/fpacc`. Then found by the tests, each fixed: an unnormal operand looped for ever (`t_ftrans`); the model took
+  the sine's underflow for FCOS of a tiny operand (`t_ftrans_dep`); an unnormal operand was rounded to 24 bits first when the FPCR said single precision (T035's random programs, 4 of 267 seeds).
+- 2026-12-26: main merged (T043). `$F2E8` bits 5 and 6 are its PCR mode, so bit 7 says FTRANS_HW.
+- 2026-12-26: random seed 377: a denormal from memory that is all below the 53 bits kept was 0 for the model and not for the core. Now tiny in both, with INEX2 and UNFL; `t_ftrans` has raw operands
+  from memory in every mode and precision, and found the largest numbers, which rounding makes 2^16384 (infinity in the model).
+
 ## Result
+
+The core has them: `FTRANS_HW=1`, off by default until `syn/gate_t072.sh` has run. All figures below are from simulation and yosys; **no Vivado run yet**.
+
+| Acceptance | Command | Result |
+|---|---|---|
+| Accuracy | `sw/fpacc/run.sh` with `SIM=` (29,024 calls on the core; 200 for each group again on the final code), `tools/fpacc_ref.py run --hw --n 4000` (model) | PASS, core = model bit for bit. FSIN, FCOS, FSINCOS 0.54 units (limit 1.5), FTAN 1.7 (3), also for arguments up to 2^1023; next to k pi/2 6.3e4 (a 68040: 6e14) |
+| Directed test | `t_ftrans` (1,120 rows, formats, modes, enabled exceptions, interrupt at every point), `t_ftrans_dep`, in lock step; 9 planted faults | LOCK PASS; 9 of 9 found by `t_ftrans` |
+| `FTRANS_HW=0` as before | `tb/run_tests.sh`, four port modes, against main's core | clock for clock the same in all four modes (at efe5aff); final code with `+wait=rand` against main at b905a77: the same, ALL PASSED |
+| `FTRANS_HW=1`, whole set | `tb/run_tests.sh` `+wait=rand` (final code: the FPU set) | ALL PASSED, no test left out: five used FSIN as the instruction that traps and have FATAN now (`t_fpu`, `t_fpu_frames`, `t_fpu_late`, `t_fpu_null`, `t_fmove_dn`) |
+| Lock step, all programs | as `tb/run_lock.sh` | `FTRANS_HW=1`: 159 of 163 in step; 0: 159 of 163. Not in step, as on main: the four with MOVE16 (AMMX) `$0ED8` (VERIFICATION.md) |
+| Random programs with the four | T035's `tb/run_rand.sh` on a scratch merge, X=11, seeds 1 to 400; X=00 (no 68080 part, no FINT), 60 seeds | RAND PASS on the final code, both (found two defects before that, see Progress) |
+| Interrupt | `t_ftrans_dep +irq=rand`, worst wait | 2 seeds: 660 clocks to the handler's first operation (`t_fpu_dep`, without them: 674). The program itself holds up FPU instructions and FSAVE only: 234 for FTAN; the longest today is CPUSHA/CINVA, 549 |
+| LUTs, block RAM | yosys, FPU alone, against main | `FTRANS_HW=1`: +281 LUTs (6,092 to 6,373; other netlists of the same code gave up to +381), +152 FF, 3 RAMB36, no DSP. 0: the same flip-flops, LUTs +27 (yosys's noise; the logic is gated) |
+| LUT levels | yosys | new paths at most 5; `din` to `p1_ae` 8 as before |
+| ROMs | yosys, `syn/quartus` map | RAMB36E1 x 3; M10K, 35 ALUTs, 132 registers |
+| Clocks | `sw/fpacc` | FSIN, FCOS 157 (above 2^17: 197), FSINCOS 184 (224), FTAN 234 (274), special and tiny operands 45 to 55; the library 2,489 |
+
+**Paths that got longer** (each by a term or a multiplexer input): the FP register file's read addresses (program or instruction) and with them P1; `din` to `p1_ae`; operand select of `p1_a*`, `p1_b*`; the register file's write
+data and address (`pend_wd`, `pend_wa`: the constants); the rounding mode (`rm_q` instead of FPCR); next state (`fst`), `p1_sgl`, FPSR; the constant ROM's address from `p1_ae`. None of the core's named critical paths.
+
+**For the gate and after it.** `FTRANS_HW=1` as default: the parameter in `rtl/ap68080_pkg.sv`, the FPU's ceiling and 3 more RAMB36 in `syn/budget.json` with `doc/BUDGET.md`. After T035: the opmodes 0E, 0F, 1D and 30 to 37
+into `HARD` of `tools/rand/gen.py`, then `DEFS="+define+FTRANS_HW=1" tb/run_rand.sh`.
+
+**Not checked**: timing and area in Vivado, the board, PIPES=2 (nothing assumes one pipe: the unit sees one FPU instruction at a time), programs that use the library's own trap for these on a real system (packed operands still take it).
+A denormal or unnormal operand is rounded to 53 bits where it stands, as every operand from memory, not after normalising: the bits it loses are more than a number's that is normalised.
+
+**Second step, a proposal (nothing built; all numbers E, from the word counts of the four programs here).** The present ROMs are full: 4 x 256 words of program (103 to 163 used of each, no room for whole programs), all 1,024 words of
+constants. A second pair of the same size is 3 more block RAMs (6 in all, two over this task's limit; T047's 128 KB D-cache would then not fit).
+
+| Group | Method | LUTs | Block RAM | Clocks |
+|---|---|---:|---:|---:|
+| FETOX, FTWOTOX, FTENTOX (FETOXM1 with a second path near 0) | x log2(b) = k + n/128 + f from exact 24-bit products, 2^(n/128) as 24 + 53 bits from a table, three to four terms, then k added to the exponent | 120 to 200: an integer from the pipeline added to the result's exponent, overflow and underflow before the start, FPSR | with the next row 3 | 120 to 150 |
+| FLOGN, FLOG10, FLOG2 (FLOGNP1: 1 + x as two registers) | x = 2^k m, 1/c and log c from a table of 128, r = m/c - 1 exact in two products, k log 2 + log c + series as hi + lo; next to 1 the two parts cancel, so c = 1 there | 120 to 200: the exponent as a number, the table's index from the operand, DZ and OPERR | | 140 to 180 |
+| Packed output | 17 digits need 10^n as a sum of two registers up to n = 4,932, a product of 106 bits, an integer of 57 bits and its digits, and the k factor | 400 to 700 and a microcode sequence | 1 to 2 | 300 to 500 |
+
+The first two are worth it only if a program is found that needs their speed: FixFPSP (T071) brings FTENTOX and the logarithms to 3.5 units without a gate. Packed output: leave it to the library, for nothing that must be
+fast prints with it. The arcus functions and hyperbolic ones were good on 53 bits (T027) and stay there too.
