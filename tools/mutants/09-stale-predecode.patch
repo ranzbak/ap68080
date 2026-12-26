@@ -1,0 +1,9 @@
+fault: the predecoded lengths of a block (its upper half) are written once, not when its line is written again
+test: tb/run_unit.sh fetch +seeds=2 PIPES=2
+--- a/rtl/ap68080_fetch.sv
++++ b/rtl/ap68080_fetch.sv
+@@ -353 +353,3 @@
+-ap68080_bram #(.AW(IW+2), .DW(72), .NP(4)) u_icx (.clk, .we(ic_ww), .wa(ic_wa), .wd({4{2'b00, ic_pd[7:4]}}), .ra(ic_ra), .q(ic_qx));
++logic [(4 << IW)-1:0][3:0] seen = '0;
++always_ff @(posedge clk) seen[ic_wa] <= seen[ic_wa] | ic_ww;
++ap68080_bram #(.AW(IW+2), .DW(72), .NP(4)) u_icx (.clk, .we(ic_ww & ~seen[ic_wa]), .wa(ic_wa), .wd({4{2'b00, ic_pd[7:4]}}), .ra(ic_ra), .q(ic_qx));

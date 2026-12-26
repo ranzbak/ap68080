@@ -1,0 +1,7 @@
+fault: an interrupt between the two of a pair stacks the PC behind both: the branch is never made
+test: tb/run_lock.sh t_irq_fuzz +wait=0 +irq=rand
+--- a/rtl/ap68080_commit.sv
++++ b/rtl/ap68080_commit.sv
+@@ -302 +302 @@
+-		c_s0  <= two && (only0 || flt); c_cut <= only0;
++		c_s0  <= two && (only0 || flt); c_cut <= only0 && !x_irq;

@@ -1,0 +1,7 @@
+fault: a load takes the data of a store of another size in DC2 or DC3 as it is
+test: prog t_stld +wait=0
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -190 +190 @@
+-		pc_ <= {oe.all, o3.all && o3.same && !m1.nofw, o2.all && o2.same && !m1.nofw};
++		pc_ <= {oe.all, o3.all && !m1.nofw, o2.all && !m1.nofw};

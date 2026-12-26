@@ -1,0 +1,7 @@
+fault: a Bcc in slot 1 looks at the flags from before slot 0
+test: prog t_fuse +wait=0 +timeout=1500000
+--- a/rtl/ap68080_exec.sv
++++ b/rtl/ap68080_exec.sv
+@@ -226 +226 @@
+-	assign w_tk    = ap68080_alu_pkg::cc(w_cond, ccr[3:0]);
++	assign w_tk    = ap68080_alu_pkg::cc(w_cond, ccr_arch[3:0]);

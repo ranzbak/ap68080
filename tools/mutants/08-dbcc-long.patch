@@ -1,0 +1,7 @@
+fault: DBcc.L counts in the low word, as DBcc.W
+test: prog t_dbccl +wait=0
+--- a/rtl/ap68080_alu_pkg.sv
++++ b/rtl/ap68080_alu_pkg.sv
+@@ -76 +76 @@
+-			OP_DBCC:   begin alu_ctl.dec = 1'b1; alu_ctl.sub = 1'b1; alu_ctl.by = 1'b0; alu_ctl.wd = sz != SZ_L; alu_ctl.rs = {sz == SZ_L ? R_SUM : R_B, R_SUM, R_SUM}; end
++			OP_DBCC:   begin alu_ctl.dec = 1'b1; alu_ctl.sub = 1'b1; alu_ctl.by = 1'b0; alu_ctl.wd = 1'b1; alu_ctl.rs = {R_B, R_SUM, R_SUM}; end
