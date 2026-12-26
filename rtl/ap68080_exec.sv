@@ -25,6 +25,8 @@ module ap68080_exec
 	input  wire ag_t                           d1,
 	// register file, DC3: {b, a} per slot
 	output logic      [PIPES-1:0][1:0][4:0]    ra,
+	output logic      [PIPES-1:0][1:0]         rfv,         // not the register, but one of the words that the file's multiplexer
+	output logic      [PIPES-1:0][1:0][2:0]    rfs,         // has beside it: result of slot 0, 1 in WB, ex_upd_val, n_res (RF_*)
 	input  wire logic [PIPES-1:0][1:0][31:0]   rd,
 	// data cache: load data at the start of EX; or DC3: the load takes the data of the store in EX (ld_ex) or in WB
 	input  wire logic [31:0]                   ld_q,
@@ -36,7 +38,8 @@ module ap68080_exec
 	output ee_t                                ux,
 	output logic      [31:0]                   ua, ub,
 	input  wire logic                          u_fin, u_dk, u_tk,
-	input  wire logic [31:0]                   u_res, n_res,
+	input  wire logic [31:0]                   u_res,
+	input  wire logic [31:0]                   n_res,       // used with two slots only
 	input  wire logic [4:0]                    u_fl, u_fm,
 	input  wire late_t                         lw,          // a late result: its value is in u_res
 	input  wire logic                          ln_v,        // ... in the next clock (used with one slot only)
@@ -80,6 +83,7 @@ module ap68080_exec
 	ee_t  [PIPES-1:0] ex_x;
 	ap68080_alu_pkg::actl_t [PIPES-1:0] ex_c;    // what the ALU has to do, decoded in DC3
 	logic [PIPES-1:0] em2, em3, ex_em;           // jump to the effective address, and it is not the predicted one
+	wire logic d1_ne = d1.ea != x1[0].alt;       // (`alt` is slot 0's, for the group's branch in either slot)
 	typedef struct packed { logic v; logic [4:0] r; logic [31:0] d; } upd_t;
 	upd_t u2, u3, ue;
 	always_ff @(posedge clk) begin
@@ -97,7 +101,7 @@ module ap68080_exec
 		end
 		x1 <= ag_x; x2 <= x1; x3 <= x2;
 		if (!ex_w) for (int p = 0; p < PIPES; p++) begin
-			ex_c[p] <= ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz);
+			ex_c[p] <= p == 0 ? ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz) : ap68080_alu_pkg::alu_slot1(ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz));
 			ex_x[p] <= '{op: x3[p].op, sz: x3[p].sz, cond: x3[p].cond, ccr_we: x3[p].late ? 5'd0 : x3[p].ccr_we, imm: x3[p].imm[7:0], imm_b: x3[p].imm_b[7:0],
 			             d_v: x3[p].d_v && !x3[p].late, d_reg: x3[p].d_reg, br: x3[p].br, pred: x3[p].pred, alt: x3[p].alt, un: x3[p].un, n: x3[p].n,
 			             late: x3[p].late, l_d: x3[p].late && x3[p].d_v, l_we: x3[p].late ? x3[p].ccr_we : 5'd0, last: x3[p].last};
@@ -109,8 +113,8 @@ module ap68080_exec
 			if (u_dk) ex_x[0].d_v <= 1'b0;
 		end
 		for (int p = 0; p < PIPES; p++) begin
-			if (x1[p].br == BR_EA) x2[p].alt <= d1.ea;
-			em2[p] <= x1[p].br == BR_EA && d1.ea != x1[p].alt;
+			if (x1[p].br == BR_EA) x2[0].alt <= d1.ea;
+			em2[p] <= x1[p].br == BR_EA && d1_ne;
 		end
 		// the store of an AMMX register is a MOVE of a constant from here on; the low half of D0-D7 is in the register file
 		if (x2[0].wst) begin
@@ -134,7 +138,17 @@ module ap68080_exec
 	logic [PIPES-1:0][1:0][31:0] own, own_q;
 	logic [PIPES-1:0][1:0][1:0]  sel, sel_q;
 	logic [PIPES-1:0]            sxw_q;
+	localparam logic [2:0] RF_WB0 = 3'(PIPES + 2), RF_WB1 = 3'(PIPES + 3), RF_UE = 3'(2 * PIPES + 2), RF_N = 3'(2 * PIPES + 3);
 	always_comb for (int p = 0; p < PIPES; p++) ra[p] = {x3[p].b_reg, x3[p].a_reg};
+	always_comb for (int p = 0; p < PIPES; p++) for (int k = 0; k < 2; k++) begin
+		rfv[p][k] = 1'b1;
+		if ((k == 0 ? x3[p].a_src : x3[p].b_src) == OS_MEM) rfs[p][k] = PIPES > 1 && st_wb_slot ? RF_WB1 : RF_WB0;
+		else if (PIPES > 1 && ln_v && ln_d == ra[p][k])     rfs[p][k] = RF_N;
+		else begin
+			rfv[p][k] = ue.v && ue.r == ra[p][k];
+			rfs[p][k] = RF_UE;
+		end
+	end
 	always_comb
 		for (int p = 0; p < PIPES; p++) begin
 			logic [1:0][4:0] rn;
@@ -142,13 +156,9 @@ module ap68080_exec
 			for (int k = 0; k < 2; k++) begin
 				logic [1:0] src;
 				src = k == 0 ? x3[p].a_src : x3[p].b_src;
-				own[p][k] = rd[p][k];
-				if (ue.v && ue.r == rn[k])                own[p][k] = ue.d;
-				if (k == 0 ? x3[p].a_upd : x3[p].b_upd)      own[p][k] = u3.d;
-				if (PIPES > 1 && ln_v && ln_d == rn[k])     own[p][k] = n_res;
-				if (src == OS_MEM)                           own[p][k] = wb_res[PIPES > 1 && st_wb_slot ? PIPES-1 : 0];
-				if (k == 0 && x3[p].a_sxw)                   own[p][k][31:16] = {16{own[p][k][15]}};
-				if (src == OS_IMM)  own[p][k] = k == 0 ? x3[p].imm : {{15{x3[p].imm_b[16]}}, x3[p].imm_b};
+				own[p][k] = (k == 0 ? x3[p].a_upd : x3[p].b_upd) ? u3.d : rd[p][k];
+				if (k == 0 && x3[p].a_sxw) own[p][k][31:16] = {16{own[p][k][15]}};
+				if (src == OS_IMM)  own[p][k] = k == 0 ? x3[p].imm : {{15{x3[p].imm_b[16]}}, x3[p].imm_b};      // (slot 1's b never is)
 				if (src == OS_ZERO) own[p][k] = '0;
 				sel[p][k] = S_OWN;
 				if (src == OS_MEM) begin
@@ -190,9 +200,9 @@ module ap68080_exec
 			endcase
 			taken[g] = ex_x[g].br != BR_COND || (ex_c[g].dec ? !cc[g] && (b[g][15:0] != 16'd0 || (!ex_c[g].wd && b[g][31:16] != 16'd0)) : cc[g]);
 			ex_mis[g] = ex_x[g].br != BR_NONE && (taken[g] != ex_x[g].pred || ex_em[g] ||
-				(ex_x[g].br == BR_A && a[g] != ex_x[g].alt) || (ex_x[g].br == BR_B && b[g] != ex_x[g].alt));
-			ex_odd[g] = (ex_x[g].br == BR_A && a[g][0]) || (ex_x[g].br == BR_B && b[g][0]) || (ex_x[g].br == BR_EA && ex_x[g].alt[0]);
-			ex_tgt[g] = ex_x[g].br == BR_A ? a[g] : ex_x[g].br == BR_B ? b[g] : ex_x[g].alt;
+				(ex_x[g].br == BR_A && a[g] != ex_x[0].alt) || (g == 0 && ex_x[g].br == BR_B && b[g] != ex_x[0].alt));
+			ex_odd[g] = (ex_x[g].br == BR_A && a[g][0]) || (g == 0 && ex_x[g].br == BR_B && b[g][0]) || (ex_x[g].br == BR_EA && ex_x[0].alt[0]);
+			ex_tgt[g] = ex_x[g].br == BR_A ? a[g] : g == 0 && ex_x[g].br == BR_B ? b[g] : ex_x[0].alt;
 		end
 		// a DBcc whose condition holds leaves its register alone
 		logic [31:0] r;

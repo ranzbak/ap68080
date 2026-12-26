@@ -12,7 +12,8 @@ package ap68080_alu_pkg;
 		logic  [2:0][1:0] rs;                // result: upper half, byte 1, byte 0
 		logic        xsum, fsum, flog, fbit, fchk, fccr;     // where the flags come from
 		logic        tcc;                    // TRAPcc
-		logic        sx, sx15, swp, bit_v, bset, bclr, tas, scc, ea, dec;      // the other results; dec: DBcc
+		logic        sx, sx15, swp, bit_v, bset, bclr, tas, scc, ea;      // the other results
+		logic        dec;                    // DBcc: the adder makes b - 1 (a = 0)
 	} actl_t;
 
 	function automatic actl_t alu_ctl(input logic [6:0] op, input logic [1:0] sz);
@@ -72,12 +73,19 @@ package ap68080_alu_pkg;
 			end
 			OP_SCC:    begin alu_ctl.scc = 1'b1; alu_ctl.rs = {R_B, R_B, R_OTH}; end
 			OP_EA:     begin alu_ctl.ea  = 1'b1; alu_ctl.rs = {3{R_OTH}}; end
-			OP_DBCC:   begin alu_ctl.dec = 1'b1; alu_ctl.rs = {sz == SZ_L ? R_OTH : R_B, R_OTH, R_OTH}; end
+			OP_DBCC:   begin alu_ctl.dec = 1'b1; alu_ctl.sub = 1'b1; alu_ctl.by = 1'b0; alu_ctl.wd = sz != SZ_L; alu_ctl.rs = {sz == SZ_L ? R_SUM : R_B, R_SUM, R_SUM}; end
 			OP_TRAPCC: alu_ctl.tcc = 1'b1;
 			OP_CHK:    begin alu_ctl.fchk = 1'b1; alu_ctl.sub = 1'b1; end
 			OP_CCRLOG: alu_ctl.fccr = 1'b1;
 			default: ;
 		endcase
+	endfunction
+
+	// what issue lets into slot 1 (tools/ucode.py) has no bit operation, Scc, TAS, CHK, TRAPcc, no X and no change of the flags alone
+	function automatic actl_t alu_slot1(input actl_t c);
+		alu_slot1 = c;
+		{alu_slot1.ux, alu_slot1.fbit, alu_slot1.fchk, alu_slot1.fccr, alu_slot1.tcc} = '0;
+		{alu_slot1.bit_v, alu_slot1.bset, alu_slot1.bclr, alu_slot1.tas, alu_slot1.scc, alu_slot1.ea} = '0;
 	endfunction
 endpackage
 `default_nettype wire

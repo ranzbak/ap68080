@@ -297,9 +297,12 @@ def reads_flags(u):
     return u['br'] == BR_COND or u['op'] in (OP['SCC'], OP['ADDX'], OP['SUBX'], OP['NEGX'])
 
 
+SLOT1 = [OP[x] for x in 'MOV ADD SUB CMP AND OR EOR NOT NEG CLR EXT EXTB SWAP BCC DBCC'.split()]
+
+
 def pairs(a, b):
-    """doc/ARCHITECTURE.md section 4, rules 2 to 5, and one branch"""
-    return not (a['br'] and (a['pred'] or b['br'])) and not (a['ag'] and b['ag']) and not (writes(a) & (reads(b) | writes(b))) and \
+    """doc/ARCHITECTURE.md section 4, rules 2 to 5, one branch, and what slot 1 can do"""
+    return b['op'] in SLOT1 and not b['a_sxw'] and not b['a_upd'] and b['b_src'] != IMM and b['br'] != BR_B and not (a['br'] and (a['pred'] or b['br'])) and not (a['ag'] and b['ag']) and not (writes(a) & (reads(b) | writes(b))) and \
         not (a['ccr_we'] and reads_flags(b)) and not (a['aq'] and (b['aq'] or b['idx_v'])) and not (b['aq'] and a['idx_v'])
 
 
@@ -525,6 +528,8 @@ class Gen:
     def group(self, us, dt=0):
         """the uops of one group in program order; what follows a wrong prediction does not commit"""
         red, n = None, 0
+        if len(us) > 1:
+            us[1]['pc'] = (us[0]['pc'] + 2 * us[0]['ilen']) & M32
         for u in us:
             red, n = self.run(u, n + 1 < len(us)), n + 1
             if red is not None:
@@ -633,9 +638,9 @@ class Gen:
             users.update(
                 a1=lambda: two(other(), U(op='ADD', ccr_we=31, a_src=REG, a_reg=D0, b_src=REG, b_reg=D2, d_v=1, d_reg=D2)),
                 over1=lambda: two(other(ccr_we=15), U(op='MOV', a_src=IMM, imm=7, d_v=1, d_reg=D0)),
-                base1=lambda: two(other(), U(op='EA', d_v=1, d_reg=A1, ag=1, base_v=1, base=D0, disp=4)),
+                base1=lambda: two(other(), U(op='BCC', upd_v=1, upd_reg=A1, ag=1, base_v=1, base=D0, disp=4)),
                 upd1=lambda: two(other(), U(op='MOV', a_src=MEM, mem=1, base_v=1, base=A0, pinc=1, upd_v=1, upd_reg=A0, upd_amt=4, d_v=1, d_reg=D2)),
-                scc1=lambda: two(other(), U(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2)),
+                dbcc1=lambda: two(other(), U(op='DBCC', br=BR_COND, target=0x4000, sz=1, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2)),
                 scc0=lambda: two(U(op='SCC', sz=0, cond=r.randrange(2, 16), b_src=REG, b_reg=D2, d_v=1, d_reg=D2), other(ccr_we=15)),
                 x1=lambda: two(other(ccr_we=15), U(op='ADD', ccr_we=31, a_src=REG, a_reg=D1, b_src=REG, b_reg=D2, d_v=1, d_reg=D2)))
         P(op='MOV', a_src=IMM, imm=0x2100, d_v=1, d_reg=A0)

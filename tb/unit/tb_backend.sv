@@ -70,7 +70,7 @@ module tb_backend
 					{u.u.target, u.u.pred, u.u.b_upd, u.u.a_upd, u.opw} = {v[30], v[31][0], v[32][0], v[33][0], v[34][15:0]};
 					{u.un, u.n, u.late, u.frd, u.wa, u.wb, u.wd, u.wst} = {v[35][2:0], v[36][2:0], v[37][0], v[38][1:0], v[39][5:0], v[40][5:0], v[41][5:0], v[42][0]};
 					u.slot = p[0]; u.aq = v[56][0];
-					u.bs = '{v: u.u.br != 3'd0, kind: BR_COND, pred: u.u.pred, known: 1'b0, way: '0, wrong: 1'b0, last: u.u.pc[31:1], target: u.u.target[31:1], jc: JC_PC};
+					u.bs = '{v: u.u.br != 3'd0, kind: BR_COND, pred: u.u.pred, known: 1'b0, way: '0, wrong: 1'b0, last: u.u.pc[31:1] + 31'(u.u.ilen) - 31'd1, target: u.u.target[31:1], jc: JC_PC};
 					gu[ng][p] = u;
 					ge[ng][p] = {v[43][0], v[44][4:0], v[45], v[46][0], v[47][4:0], v[48], v[49][4:0], v[50][0], v[51], v[52][1:0], v[53], v[54][0], v[55]};
 				end
@@ -231,7 +231,7 @@ module tb_backend
 			else p = 1;
 		end
 		if (k >= ng) fail("a branch after the end");
-		else if (res.last != gu[k][p].u.pc[31:1] || res.taken != ge[k][p].taken) fail($sformatf("branch at %08x taken %b, not %08x %b", {res.last, 1'b0}, res.taken, gu[k][p].u.pc, ge[k][p].taken));
+		else if (res.last != gu[k][p].u.pc[31:1] + 31'(gu[k][p].u.ilen) - 31'd1 || res.taken != ge[k][p].taken) fail($sformatf("branch at %08x taken %b, not %08x %b", {res.last, 1'b0}, res.taken, gu[k][p].u.pc, ge[k][p].taken));
 		ri <= p == 1 ? k + 1 : k; rp <= p == 1 ? 0 : 1;
 	end
 
