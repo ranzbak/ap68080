@@ -472,9 +472,9 @@ before the end, and an operation that is thrown away leaves nothing. FSINCOS run
 
 | | clocks to the result, \|x\| < 2^17 | above | through 68040.library |
 |---|---:|---:|---:|
-| FSIN, FCOS | 157 | 197 | 2,489 |
-| FSINCOS | 184 | 224 | |
-| FTAN | @FTAN@ | |
+| FSIN, FCOS | 152 | 192 | 2,489 |
+| FSINCOS | 179 | 219 | |
+| FTAN | 184 | 224 | |
 
 Right to 0.54 units of a double (FTAN 1.7), measured with 4,000 random arguments in each range up to 2^1023; next to a multiple of pi/2 up to 6e4 units (a 68040, T027: 6e14). Below 2^-63 the sine is x and the cosine 1 (in RZ and RM the number before 1).
 As 68040.library leaves it: INEX2 for every finite operand but 0; an infinity gives the default NaN and OPERR; the register is written with INEX2 or UNFL enabled and kept with OPERR or SNAN; the exception
