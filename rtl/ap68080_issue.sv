@@ -18,8 +18,8 @@
 //
 // PIPES=2: records enter in the order lane 0, lane 1 (`fol`), lane 0 ...; `turn` is the lane that has the oldest.  The one behind it goes
 // with it, as h2, when both wait in the queue and the issue rules (doc/ARCHITECTURE.md section 4) allow it.  What the rules look at is
-// worked out when a record enters the queue (pat_t).  Both instructions are one uop then, so they leave together.  Rule 6 is the back
-// end's: it cuts a pair when a trace bit is set or an interrupt waits.
+// worked out when a record enters the queue (pat_t).  The second one is one uop, and leaves with the last one of the first.  Rule 6 is
+// the back end's: it cuts a pair when a trace bit is set or an interrupt waits.
 module ap68080_issue
 	import ap68040_pkg::*, ap68040_upkg::*;
 	import ap68080_pkg::drec_t, ap68080_pkg::dord_t, ap68080_pkg::iseq_t, ap68080_pkg::lane1_rec;

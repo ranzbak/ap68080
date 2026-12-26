@@ -120,7 +120,7 @@ Forwarding into AG (base and index registers):
 | WB result | AG base/index | select computed in RR |
 | Late result of a unit, in the clock in which it is written (one pipe only) | AG base/index | select computed in RR |
 | Address update of an uncommitted group further ahead | RR base/index | from the front file: a second copy of the registers that AG writes, valid where the newest writer is an address update; a kill clears the marks |
-| Sum of an ADDQ to An (`aq`, two pipes), two groups ahead or more | RR base/index | from its bank of the front file; the group right behind waits one clock |
+| Sum of an ADDQ to An, value of a MOVEA.L Rn,An (`aq`, two pipes), two groups ahead or more | RR base/index | from its bank of the front file; the group right behind waits one clock |
 | EX result | AG base/index | **not built at first.** The group waits in RR until the producer is in WB. |
 | Address register update of AG (postincrement, predecrement) of the previous group | AG base | built: the update is computed in AG itself and forwarded AG to AG |
 
@@ -282,7 +282,7 @@ A slow access of either slot replays both.
 - *A branch predicted taken in slot 0*: slot 1 would be the target's instruction. The queue has it in the right order, but its PC, the restart behind a cut and the return stack all take slot 1 as
   the instruction behind slot 0. With stores in slot 0 it brings 0.2 to 1.4 % at most: not built.
 - *Two addresses*: one address stage, one port of the data cache. That stays; MOVEA.L Rn,An needs neither. Only in slot 0: the group behind it waits a clock for the value as an address, and
-  an MOVEA in slot 1 is there right before the instruction that uses it (Dhrystone 0.6 % slower).
+  a MOVEA in slot 1 is there right before the instruction that uses it (Dhrystone 0.6 % slower).
 - *A register that slot 0 writes*: both read their operands in the same clock. Up to 11 % on AIBB's Sieve, but a second ALU behind the first does not fit into the clock.
 - *One uop*: what can come between two instructions comes behind the last uop of the first; the ones before it have committed. So the last one may have a partner. It is allowed where the uops
   before it leave only T0 and an address register (MOVE.2, PEA.0). Not in slot 1: the first uop is no end of an instruction, and a cut there would be one more case.
