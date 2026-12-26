@@ -239,6 +239,8 @@ package ap68080_pkg;
 		logic        rb_hi;      // operand B also reads the wide file
 		logic  [2:0] fuse_kind;  // 0: not a fused pair
 		logic        slot;       // the slot it was issued in
+		logic        aq;         // ADDQ, SUBQ #,An beside a uop that has the address stage: ADD.L #imm,An in the ALU, without flags, and the
+		                         // next group's address may use the sum as if it were an update (imm: -8 to 8; b_reg = d_reg)
 `ifndef SYNTHESIS
 		logic [15:0] opw;        // the operation word, for the commit port
 `endif
