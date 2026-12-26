@@ -22,5 +22,7 @@ Whether every WHDLoad title fails; whether the option NoMMU changes it (WHDLoad 
 ## Progress
 
 - 26 Dec: `x_whd0` to `x_whd3` (branch t076): t_cpushcode with all 256 combinations of DTT0, ITT0, CACR before and CACR after; T073 had 14 of them and none with the caches off before.
+  All 16 runs PASS on the VM (+wait=rand, with and without +irq=rand, one pipe and two): the cache modes alone are not it. Eleven places in a line, not 32.
+- 26 Dec: Paul is asked to try WHDLoad's NoMMU and to send .whdl_register.
 
 ## Result
