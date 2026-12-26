@@ -103,4 +103,5 @@ slack 1.23 and 1.36 ns. Accepted: T065's and T067's fits had the same paths with
 Open: the proof on the board. Before: a ZModem transfer at 57,600 baud on image p3a (without T074) stepped back 80 times in its first 297 KB, 2.2 KB/s.
 
 Board, 2026-12-26, ZModem (`sz -b`) at 57,600 baud, sent by the Ink session: image p3a (without T074) 132 step-backs, 637,952 bytes sent again, about 2,200 to 2,500 B/s (MpegaCombo.zip, 504,958 bytes);
-image p5a (with T074) none, nothing sent again, 5,453 B/s (Mesh.zip, 568,711 bytes). Two different files, so not a strict comparison; p5a also has T065, T067, T069 and T075. 115,200 baud not tried.
+image p5a (with T074) none, nothing sent again, 5,453 B/s (Mesh.zip, 568,711 bytes). Two different files, so not a strict comparison; p5a also has T065, T067, T069 and T075.
+At 115,200 baud, p5a with the same file as p3a (MpegaCombo.zip): no step-back, 10,472 B/s, one run.
