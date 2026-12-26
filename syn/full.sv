@@ -3,7 +3,7 @@
 // placement and routing as the rest of an image does.  A register at every port of the core, so that its ports are timed.
 // NB of the blocks have block RAMs: the rest of the design has 68 tiles.
 `default_nettype none
-module full #(parameter int PIPES = 1, parameter int NF = 12, parameter int NB = 12, parameter bit FTRANS_HW = 1'b0) (
+module full #(parameter int PIPES = 1, parameter int NF = 12, parameter int NB = 12, parameter bit FTRANS_HW = 1'b1) (
 	input  wire logic         clk, clk2, rst_n, rst_req,
 	output logic              rst_ack,
 	output logic              mem_req, mem_write, mem_instr, mem_line, mem_cach,

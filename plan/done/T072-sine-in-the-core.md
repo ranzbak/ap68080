@@ -109,3 +109,9 @@ constants. A second pair of the same size is 3 more block RAMs (6 in all, two ov
 
 The first two are worth it only if a program is found that needs their speed: FixFPSP (T071) brings FTENTOX and the logarithms to 3.5 units without a gate. Packed output: leave it to the library, for nothing that must be
 fast prints with it. The arcus functions and hyperbolic ones were good on 53 bits (T027) and stay there too.
+
+**Gate on the VM** (26 December, `syn/gate_t072.sh`, de6ad5f): GATE T072 PASS, LOG CLEAN. +200 LUTs (24,606 to 24,806), +3.0 block RAMs. Alone at 7.315 ns WNS +0.317 without
+and +0.190 with it; in the full device (13 filler blocks, 57,063 LUTs) +0.040 at 7.815 ns, 1.04 ns left at 8.815. `din` -> `p1_ae` is not among the worst paths.
+`DEFS="+define+FTRANS_HW=1" tb/run_tests.sh` in all four modes on de6ad5f: 661 PASS, ALL PASSED (`t_fpmove_clk` waits for T068).
+**`FTRANS_HW` is 1 by default now**, in the package, the benches and the pair of `syn/sim`; `tb_cputest` keeps 0 (the corpus is a 68040's). After that: LINT PASS; smoke, `t_fbsun`,
+`t_fpu`, `t_ftrans`, `t_pcr` PASS; `X=11 tb/run_rand.sh 1 60` RAND PASS. Open: two pipes, the board, the netlist.

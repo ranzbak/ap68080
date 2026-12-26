@@ -20,7 +20,7 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 | `FUSE` | 0, 1 | 0 until task T061 | fused pairs |
 | `X080` | 0, 1 | 1 | 68080 behaviour where it conflicts with the 68040 (`ISA.md` section 6) |
 | `FINT_HW` | 0, 1 | 1 | FINT/FINTRZ in hardware |
-| `FTRANS_HW` | 0, 1 | 0 (1 in the image once T072's gate has passed) | FSIN, FCOS, FSINCOS, FTAN by a program in the FPU (section 9); 0: vector 11, as a 68040 |
+| `FTRANS_HW` | 0, 1 | 1 | FSIN, FCOS, FSINCOS, FTAN by a program in the FPU (section 9); 0: vector 11, as a 68040 |
 | `PCR_MODE` | 0, 1, 2 | 1 | PCR never readable, after the key, always (`ISA.md` C11) |
 | `DC_KB` | 16, 32, 64, 128 | 64 | data cache size |
 | `FPU_DIV` | 1, 2 | 1 | core clocks per FPU step; 2 is the fallback of task T026 |

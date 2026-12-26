@@ -9,7 +9,7 @@
 `define FINT_HW 1
 `endif
 `ifndef FTRANS_HW
-`define FTRANS_HW 0
+`define FTRANS_HW 1
 `endif
 `ifndef PCR_MODE
 `define PCR_MODE 1
