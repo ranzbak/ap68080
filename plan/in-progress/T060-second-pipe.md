@@ -124,3 +124,7 @@ meets the clock.  The cut for it is on `t060-latex` (fcefff9), not merged and no
 - Whole image (`tools/vivado/image_080.sh`, 5ae450e, PIPES=2): every clock met, clk_114 +0.184 ns, the tightest (clk_ddr or another) +0.053; 47,181 LUTs, 95.15 % of the slices, 117
   block RAMs. An image of fa736df, with the ADDQ fault, met them too (+0.005); it is not for the board.
 - Open: the netlist run with two pipes (`PIPES=2 NAME=two syn/netlist_regress.sh`, started 03:22), the board (T062).
+
+2026-12-26, main session: netlist run (`PIPES=2 NAME=two bash syn/netlist_regress.sh`, checkout at 831b855, `rtl/` identical to main cb055a7 and to image
+p2b's 5ae450e): 664 directed runs and 200 random programs (713,248 instructions, 34.9 M clocks) with no difference between netlist and RTL. The script's last
+line was NETLIST FAIL only because its checkout had the older `log_waivers.txt`; the same log is clean with main's. Open: the board (T062).
