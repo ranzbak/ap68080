@@ -57,7 +57,7 @@ long words must give an error. The cputest corpus has no bus errors (its AE grou
 with bus errors that come once: an access error may name only an operand that holds the bad long word. `bench_miss` and `bench_nocache` are measurements that check their sums: clocks of loops that miss, and without the caches.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv`: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
-every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 31 loops: a wait too many fails as well as one too few.
+every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 33 loops: a wait too many fails as well as one too few.
 **Divide** (T065). `tools/divrom.py check`: the table's error over every divisor, and from it the proof that one correction is enough. `tb/run_unit.sh div`: the unit against the simulator's division,
 all dividends of 14 bits by all divisors of 8, signed and unsigned, then random ones with corner values at full width. The limits on the clocks of every form are loops 25 to 31 of `t_overlap`.
 **Lane 1 of the decoder** (T060). `tb/build_decode.sh`: every operation word that the predecoder lets into lane 1, with six sets of words behind it, gives the same record as in lane 0;
@@ -74,6 +74,10 @@ between. In lock step only: the program itself just compares two runs of the sam
 instruction, a branch, a store, a late result or another FPU operation; it checks itself that the trap comes once and that everything around is done once.
 `UNITS=1 tb/run_dualrand.sh 1 200`: random programs with a third of unit instructions, in lock step. With `DEFS="+define+PIPES=2"`, and `UNITS=0` too, they are
 the best test of slot 1's forwarding: nearly every one has all its sources, of the programs of `tools/rand` one in 30.
+**FDIV and FSQRT** (T067). `tools/fdiv.py` makes their table and proves the bound; `tools/fdiv.py model <n>` runs the unit's integers against exact arithmetic. `tb/run_fdiv_old.sh [+n=<operations>] [+seed=<n>]`
+compares the FPU with the one before T067 (from git), one operation at a time: every precision and mode, exceptions enabled or not, operands from registers, memory and BUSY frames, quotients and roots
+that are exact, a tie or one unit beside; outcome, vector, all 64 result bits, FPSR and the state frame must be equal. It prints the clocks of both. A table entry that is a little off can escape random
+operands; the proof covers it, and the script checks the file against it first.
 `int_all` (T016) adds the instructions with routines of their own. Their programs, `t_movem`, `t_bf`, `t_bcd`, `t_muldiv_mul`, `t_muldiv_div`, `t_cas`,
 `t_chk2`, `t_move16`, `t_frame` (LINK, UNLK, RTD, RTR, TAS, MOVEP) and `t_mix` (sequences of them), come from
 `tb/tools/gen_t_ucode.py`: every case loads all registers, runs one instruction and adds registers, CCR and 256 bytes round a

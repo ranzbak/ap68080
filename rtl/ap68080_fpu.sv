@@ -80,6 +80,7 @@ module ap68080_fpu
 	output logic  [7:0] fr_ns,       // register r may hold a denormal or unnormal: an operation that reads it may trap
 	output logic        en0,         // no exception is enabled
 	output wire         pbusy,
+	output wire         soon,        // it will be done in at most 5 clocks, if the result is in range
 	output logic        fstate_unimp,
 	output logic [15:0] fstate_cmd1,
 	output logic [15:0] fstate_cmd3,
@@ -303,14 +304,18 @@ logic  [2:0] w_g;
 wire  [95:0] w_img = {w_s, w_e[14:0], 16'd0, w_m, w_g[2], 1'b0, |w_g[1:0], 7'd0, w_up};
 
 // what S_INJ loads into P2
-logic        x_s, x_near, x_st, x_sgl, x_dv;
+logic        x_s, x_near, x_st, x_sgl;
 logic  [1:0] x_pr;
 logic        x_sg;                 // FSGLMUL, FSGLDIV: single significand, extended exponent
 logic [17:0] x_e;
 logic  [5:0] x_sh;
 logic [17:0] x_d;                  // a shift count before it is limited
-logic [54:0] qv, mk;               // quotient or root; the position of its next bit
-logic [55:0] dr;                   // the remainder
+logic  [1:0] x_q;                  // what goes into its larger operand:
+localparam logic [1:0] Q_0 = 2'd0, Q_DV = 2'd1, Q_RSA = 2'd2, Q_RSB = 2'd3;     // nothing, the quotient or root, an operand of a frame
+logic        dv_run;               // fst == S_DIV
+wire         dv_sq = !r_op[5] && !r_op[3];      // (of FDIV, FSQRT and FTAN)
+wire         dv_last, dv_neg, dv_nz;
+wire  [55:1] dv_q;
 
 // the state machine's result
 logic        a_s, at_n, at_i, at_z;
@@ -338,7 +343,7 @@ logic        p1_neg, p1_abs, p1_ni, p1_af, p1_bf;
 logic        p1_as, p1_bs;
 logic [16:0] p1_ae, p1_be;
 logic [52:0] p1_am, p1_bm;
-logic        p2_near, p2_mul, p2_es, p2_st, p2_sx, p3_near, p3_mul, p3_es, p3_st, p3_sx, p4_near, p4_mul, p4_es, p4_st, p4_sx;
+logic        p2_near, p2_mul, p2_es, p2_st, p2_bo, p2_sx, p3_near, p3_mul, p3_es, p3_st, p3_sx, p4_near, p4_mul, p4_es, p4_st, p4_sx;
 logic        p2_s, p3_s, p4_s, p5_s, p6_s, p2_z, p3_z, p4_z, p5_z, p6_z;
 logic [17:0] p2_e, p3_e, p4_e, p5_e;
 logic [16:0] p6_e;
@@ -586,6 +591,14 @@ wire  [16:0] s1_d2 = s1_be - s1_ae;
 wire         s1_es = (p1_k == 2'd1) && (s1_sa != s1_bs);
 wire         inj   = (fst == S_INJ);
 logic [52:0] mul_x, mul_y;
+logic [54:0] qv;
+always_comb
+	case (x_q)
+		Q_DV:    qv = dv_q;
+		Q_RSA:   qv = {sh_src[63:12], sh_src[11] | (&sh_src[94:80] && |sh_src[10:0]), sh_src[10:9] & {2{!(&sh_src[94:80])}}};
+		Q_RSB:   qv = {sh_dst[63:12], sh_dst[11] | (&sh_dst[94:80] && |sh_dst[10:0]), sh_dst[10:9] & {2{!(&sh_dst[94:80])}}};
+		default: qv = 55'd0;
+	endcase
 
 always_ff @(posedge clk) if (ce) begin
 	mul_x   <= s1_am;
@@ -598,7 +611,8 @@ always_ff @(posedge clk) if (ce) begin
 	p2_near <= inj ? x_near : (p1_ni || p1_fi || (s1_es && (aswap ? s1_d1[16:1] == 16'd0 : s1_d2[16:1] == 16'd0)));
 	p2_fi   <= p1_fi && !inj; p2_rz <= p1_rz;
 	p2_sx   <= !inj && !p1_ni && !p1_fi;                                  // a difference of zero takes the mode's sign
-	p2_st   <= inj && (x_st || (x_dv && |dr));
+	p2_st   <= inj && (x_st || (x_q == Q_DV && dv_nz));
+	p2_bo   <= inj && x_q == Q_DV && dv_neg;                              // the quotient or root is one less
 	p2_bm   <= inj ? qv[54:2] : aswap ? s1_am : s1_bm;
 	p2_bg   <= inj ? qv[1:0] : 2'd0;
 	p2_sm   <= inj ? w_m : s1_mv ? 53'd0 : aswap ? s1_bm : s1_am;
@@ -676,7 +690,7 @@ always_ff @(posedge clk) if (ce) begin
 	         p2_e[17:6] == 12'h100 ? (p2_e[5:0] <= 6'd51 ? 6'd51 - p2_e[5:0] : 6'd0) :
 	         p2_e == 18'd16383 ? 6'd52 : p2_e == 18'd16382 ? 6'd53 : $signed(p2_e) < 18'sd16382 ? 6'd54 : 6'd0;
 	p3_sv <= shr_sticky({p2_sm, p2_sg}, p2_sh);
-	p3_nm <= {p2_bm, p2_bg} - (p2_sh[0] ? {1'b0, p2_sm, 1'b0} : {p2_sm, 2'd0});
+	p3_nm <= {p2_bm, p2_bg} - (p2_sh[0] ? {1'b0, p2_sm, 1'b0} : {p2_sm, 2'd0}) - {54'd0, p2_bo};
 	// P3
 	p4_d <= p3_d; p4_nw <= p3_nw; p4_sgl <= p3_sgl; p4_near <= p3_near; p4_mul <= p3_mul; p4_es <= p3_es;
 	p4_s <= p3_s; p4_z <= p3_z || (p3_lo && !f_up); p4_e <= p3_lo ? 18'd16382 : p3_e; p4_st <= p3_st; p4_sx <= p3_sx;
@@ -748,30 +762,9 @@ always_ff @(posedge clk) if (ce) begin
 	if (p5_z) begin p6_m <= 53'd0; p6_e <= 17'd0; end
 end
 
-// divide and square root, one bit a clock: the remainder doubles; the trial is the divisor, or twice the root so far
-// plus the new bit.  Weight of bit 53 of dr and of bit 54 of qv: 1.
-wire         dv_sq = (r_k == K_SQ);
-wire  [55:0] dv_t  = dv_sq ? {1'b0, qv} | {2'd0, mk[54:1]} : {2'd0, p1_am, 1'b0};
-/* verilator lint_off UNUSEDSIGNAL */      // (bit 55 is zero whenever the difference is taken)
-wire  [56:0] dv_d  = {1'b0, dr} - {1'b0, dv_t};
-/* verilator lint_on UNUSEDSIGNAL */
-wire         dv_ge = !dv_d[56];
-always_ff @(posedge clk) if (ce) begin
-	if (fst == S_DEC) begin
-		dr <= !dv_sq ? {2'd0, a_p2 ? 53'd0 : p1_bm, 1'b0} : p1_ae[0] ? {2'd0, p1_am, 1'b0} : {1'b0, p1_am, 2'd0};
-		mk <= {1'b1, 54'd0};
-		qv <= (r_k == K_DIV && a_p2) ? {p1_bm, 2'd0} : 55'd0;       // by a power of two: the dividend's mantissa
-	end
-	else if (fst == S_DIV) begin
-		dr <= {dv_ge ? dv_d[54:0] : dr[54:0], 1'b0};
-		mk <= {1'b0, mk[54:1]};
-		qv <= qv | (mk & {55{dv_ge}});
-	end
-	else if (fst == S_UNF || fst == S_RS0) qv <= 55'd0;
-	else if (fst == S_RSA) qv <= {sh_src[63:12], sh_src[11] | (&sh_src[94:80] && |sh_src[10:0]), sh_src[10:9] & {2{!(&sh_src[94:80])}}};
-	else if (fst == S_RSB) qv <= {sh_dst[63:12], sh_dst[11] | (&sh_dst[94:80] && |sh_dst[10:0]), sh_dst[10:9] & {2{!(&sh_dst[94:80])}}};
-end
-wire         dv_last = mk[0] || (dv_sq && mk[1]);
+// divide and square root: 9 and 12 clocks in S_DIV
+ap68080_fdiv fdiv (.clk(clk), .ce(ce), .sq(dv_sq), .odd(!p1_ae[0]), .a(p1_am), .b(p1_bm), .cls(fst == S_CLS), .dec(fst == S_DEC), .run(dv_run), .inj(inj),
+	.last(dv_last), .q(dv_q), .neg(dv_neg), .nz(dv_nz));
 
 always_ff @(posedge clk)
 	if (!nreset) begin p2_x <= 1'b0; p3_x <= 1'b0; p4_x <= 1'b0; p5_x <= 1'b0; p6_x <= 1'b0; end
@@ -832,6 +825,8 @@ assign bsun_enable = fpcr[15];
 assign wb_ok       = wb_r && !en_any && !r_more;
 assign accepted    = acc_r;
 assign cur_vec     = fp_exception_vector(fpsr[15:8] & fpcr[15:8]);
+assign soon = !r_more && (wb_r || fst == S_LD || (fst == S_X && r_xk == X_OP && (p3_x || p4_x || p5_x || p6_x)) ||
+              ((fst == S_TAG || fst == S_DEC) && r_hw && !r_st && r_k != K_CMP && ((&sh_src[94:80]) || (r_dy && (&sh_dst[94:80])))));   // (infinity, NaN: S_LD)
 wire   [6:0] fr_cmd_op  = (fstate_cmd1[6:0] == 7'h05) ? 7'h04 : fstate_cmd1[6:0];
 wire         fr_hw      = op_in_hw(fr_cmd_op);
 wire         fr_e1      = fr_hw || is_trans(fr_cmd_op);
@@ -861,7 +856,7 @@ always_ff @(posedge clk) begin : fsm
 		fstate_flags <= 3'd0; fstate_fpt <= 96'd0; fstate_et <= 96'd0; fstate_grs <= 3'd0;
 		fstate_wbt <= 96'd0; fstate_fpiar_c <= 32'd0;
 		p1_x <= 1'b0; pcap_q <= 1'b0; r_res <= 1'b0; r_rz <= 1'b0; r_us <= 1'b0;
-		r_tr <= 1'b0; r_c <= 1'b0; r_prog <= 1'b0; tr_on <= 1'b0; rm_q <= 2'd0;
+		r_tr <= 1'b0; r_c <= 1'b0; r_prog <= 1'b0; tr_on <= 1'b0; rm_q <= 2'd0; dv_run <= 1'b0;
 	end
 	else if (ce) begin
 		nst  = fst;
@@ -1044,15 +1039,17 @@ always_ff @(posedge clk) begin : fsm
 			end
 
 			S_DEC: begin : dec
-				logic nan;
+				logic nan, p2d;
+				p2d = a_p2 && !dv_sq;
 				sh_stag <= r_pk ? 3'd7 : r_cr ? 3'd1 :
 				           frame_tag(a_n, a_i, a_z, a_u, r_mem && !r_x);
 				sh_dtag <= r_pk ? 3'd0 : frame_tag(b_n, b_i, b_z, b_u, 1'b0);
 				if (a_z && r_mem && !r_x) sh_src[94:80] <= 15'd0;
 				cap_unimp <= 1'b0; cap_t <= 1'b0; cap_e1 <= 1'b0; cap_pk <= 1'b0;
 				w_g <= 3'd0; w_s <= p1_as;
-				w_m <= r_st ? p1_am : 53'd0;
-				x_near <= !r_st; x_st <= 1'b0; x_dv <= !r_st; x_s <= r_st ? p1_as : dv_sq ? 1'b0 : sxor;
+				// (a divisor that is a power of two: the dividend's mantissa, as a store's)
+				w_m <= r_st ? p1_am : p2d ? p1_bm : 53'd0;
+				x_near <= !r_st && !p2d; x_st <= 1'b0; x_q <= (r_st || p2d) ? Q_0 : Q_DV; x_s <= r_st ? p1_as : dv_sq ? 1'b0 : sxor;
 				x_sgl <= (x_pr == 2'd1) && (!r_st || r_fmt == 3'd1);
 				x_sh  <= !r_st ? 6'd0 : |x_d[17:6] ? 6'd63 : x_d[5:0];
 				a_sel <= A_P6; at_n <= 1'b0; at_i <= 1'b0; at_z <= 1'b0;
@@ -1158,7 +1155,7 @@ always_ff @(posedge clk) begin : fsm
 								fpsr[10] <= 1'b1; fpsr[4] <= 1'b1;
 							end
 							else if (b_z || a_i) begin at_z <= 1'b1; a_sel <= A_ZERO; end
-							else nst = a_p2 ? S_INJ : S_DIV;
+							else nst = p2d ? S_INJ : S_DIV;
 					endcase
 					nacc = (nst == S_X || nst == S_DIV || nst == S_INJ || nst == S_T0 || nst == S_TU);
 				end
@@ -1180,11 +1177,14 @@ always_ff @(posedge clk) begin : fsm
 					if (!p1_am[52]) begin fpsr[11] <= 1'b1; fpsr[5] <= 1'b1; end
 				end
 			end
-			S_TU: if (FTRANS_HW && tr_fin) begin
-				tr_on <= 1'b0;
-				rm_q  <= fpcr[5:4];
-				if (r_tan) begin r_k <= K_DIV; nst = S_TAG; end      // the sine is the dividend
-				else begin p1_x <= 1'b1; nst = S_X; end
+			S_TU: if (FTRANS_HW) begin
+				if (tr_fin) begin
+					tr_on <= 1'b0;
+					rm_q  <= fpcr[5:4];
+					if (r_tan) r_k <= K_DIV;             // the sine is the dividend; a clock for the table
+					else begin p1_x <= 1'b1; nst = S_X; end
+				end
+				else if (!tr_on) nst = S_TAG;
 			end
 
 			S_DIV: if (dv_last) nst = S_INJ;
@@ -1240,7 +1240,7 @@ always_ff @(posedge clk) begin : fsm
 			end
 			S_USH: begin
 				x_sh <= |x_d[17:6] ? 6'd63 : x_d[5:0];
-				x_e  <= x_emin; x_near <= 1'b0; x_st <= 1'b0; x_dv <= 1'b0; x_s <= w_s;
+				x_e  <= x_emin; x_near <= 1'b0; x_st <= 1'b0; x_q <= Q_0; x_s <= w_s;
 				nst = S_INJ;
 			end
 
@@ -1317,7 +1317,7 @@ always_ff @(posedge clk) begin : fsm
 				sh_src <= {fstate_et[95], (rs_na != 7'd0) ? 15'd0 : fstate_et[94:80], 16'd0, fstate_et[63:0]};
 				sh_dst <= {fstate_fpt[95], (rs_nb != 7'd0) ? 15'd0 : fstate_fpt[94:80], 16'd0, fstate_fpt[63:0]};
 				rs_ca <= rs_na; rs_cb <= rs_nb;
-				w_m <= 53'd0; w_g <= 3'd0; x_sh <= 6'd0; x_dv <= 1'b0; x_sgl <= 1'b0;
+				w_m <= 53'd0; w_g <= 3'd0; x_sh <= 6'd0; x_sgl <= 1'b0;
 				nst = S_RSH;
 			end
 			S_RSH: begin
@@ -1334,12 +1334,12 @@ always_ff @(posedge clk) begin : fsm
 				if (!la && !lb) nst = S_RSB;
 			end
 			S_RSB: begin
-				r_xk <= X_RSB; x_e <= {3'd0, sh_dst[94:80]} - {11'd0, rs_cb}; x_s <= sh_dst[95];
+				r_xk <= X_RSB; x_q <= Q_RSB; x_e <= {3'd0, sh_dst[94:80]} - {11'd0, rs_cb}; x_s <= sh_dst[95];
 				x_near <= !(&sh_dst[94:80]); x_st <= !(&sh_dst[94:80]) && |sh_dst[8:0];
 				nst = S_INJ;
 			end
 			S_RSA: begin
-				r_xk <= X_RSA; x_e <= {3'd0, sh_src[94:80]} - {11'd0, rs_ca}; x_s <= sh_src[95];
+				r_xk <= X_RSA; x_q <= Q_RSA; x_e <= {3'd0, sh_src[94:80]} - {11'd0, rs_ca}; x_s <= sh_src[95];
 				x_near <= !(&sh_src[94:80]); x_st <= !(&sh_src[94:80]) && |sh_src[8:0];
 				w_m <= 53'd0; w_g <= 3'd0;
 				nst = S_INJ;
@@ -1371,6 +1371,7 @@ always_ff @(posedge clk) begin : fsm
 		end
 
 		fst    <= nst;
+		dv_run <= nst == S_DIV;
 		idle_r <= nst == S_IDLE;
 		wb_r   <= nst == S_WB;
 		acc_r  <= nacc;

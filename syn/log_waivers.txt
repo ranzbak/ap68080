@@ -42,7 +42,7 @@ Synth 8-6014\] .* m2_reg\[a\]\[cach\] .*/ap68080_dcache\.sv
 # The unused 16 bits of a Motorola extended operand in memory.
 Synth 8-7129\] Port fm_wdata\[(6[4-9]|7[0-9])\] in module ap68080_fpu
 # Variables of one clock's calculation in the state machine: written before they are read, so no register is wanted.
-Synth 8-6014\] .* element (nst|nacc|fsm\.(dec\.nan|pcap\.(sn|st)|rsl\.(la|lb)|tag\.(ea1|eb1|fa0|fb0)))_reg was removed.*/ap68080_fpu\.sv
+Synth 8-6014\] .* element (nst|nacc|fsm\.(dec\.(nan|p2d)|pcap\.(sn|st)|rsl\.(la|lb)|tag\.(ea1|eb1|fa0|fb0)))_reg was removed.*/ap68080_fpu\.sv
 
 # T012, by field: a new name still fails.
 # Inputs of the core without a use yet: interrupts (T017), the RTG memory's cache mode (T020).  A cache line is addressed without bits 5 to 0.

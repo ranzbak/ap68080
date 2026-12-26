@@ -4,6 +4,7 @@
 ; in front of integer instructions, branches, stores, late results and other FPU operations; from memory and from the caches.
 ; Each test: the trap comes once or not at all, the address register steps once, what follows is done once, FP1 is right.
 ; assembled with vasmm68k_mot -Fbin -m68040
+; Then a denormal quotient and its reader, 0 to 24 instructions behind (T067: it is issued before the quotient is there).
 ; Failure code: 1 trap or no trap, 2 the address, 3 to 5 what follows, 6 the operation behind, 7 FP1, 99 an unexpected exception
 
 FAILREG	equ	$F100
@@ -53,6 +54,7 @@ again:	lea	(ops_s).l,a5
 	cmp.l	#ops_e,a5
 	bne.s	.x
 	bsr	imm
+	bsr	result
 	dbra	d7,again
 	move.w	#$2700,sr
 	move.w	#$600D,(DONEREG).l
@@ -101,6 +103,36 @@ refer_\1:
 	refer	s
 	refer	d
 	refer	x
+
+; a quotient that is denormal, and an operation that reads it: one trap, not more, not less
+quot	macro				; operation, instructions between
+	moveq	#0,d5
+	fmove.x	(tiny).l,fp1
+	fnop
+	\1	fp4,fp1
+	rept	\2
+	addq.l	#1,d4
+	endr
+	fadd.x	fp1,fp3
+	fnop
+	subq.l	#1,d5
+	beq.s	.ok\@
+	moveq	#1,d6
+	bra	bad
+.ok\@:
+	endm
+result:	fmovem.x fp3/fp4,-(sp)
+	fmove.w	#1027,fp4
+n	set	0
+	rept	25
+	quot	fdiv.x,n
+	quot	fsgldiv.x,n
+n	set	n+1
+	endr
+	fmovem.x (sp)+,fp3/fp4
+	rts
+	cnop	0,4
+tiny:	dc.l	$00050000,$C0000000,$00001000
 
 ; what stands behind the operation: d6 becomes 1
 behind	macro				; number

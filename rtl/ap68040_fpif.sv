@@ -99,6 +99,8 @@ module ap68040_fpif
 
 	// for uops on their way: an operation whose CHK does not wait (`left`) goes on beside everything else
 	output logic        jam,            // one of them may not have gone into the FPU's pipeline: no more of them, and wait
+	output logic        jam_rr,         // the same for a uop in RR: it will find jam gone in EX, 5 clocks later (or be issued again)
+	output logic        piped,          // an operation that has left EX went into the pipeline, the clock before
 	output logic        slow,           // an exception is enabled or pending, or an operation released: every CHK waits in EX
 	output logic  [7:0] ns,             // registers that may hold an operand that traps
 
@@ -203,6 +205,7 @@ logic  [1:0] f_crsel;
 logic [31:0] f_crwd, f_iapc;
 logic        f_done, f_accepted, f_unimp, f_unsupp, f_excreq, f_used, f_wbok;
 logic        f_pbusy;          // pipelined operations in flight
+logic        f_soon;           // the state machine is about to finish
 logic        f_pdone;          // the request went into the pipeline (this cycle)
 logic        f_taken;          // ... or the state machine has it
 logic        en0;
@@ -244,7 +247,7 @@ ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X
 	.bsun_req(f_bsun), .bsun_enable(f_bsun_en),
 	.ia_we(f_iawe), .ia_wdata(f_iapc),
 	.fm_sel(f_fmsel), .fm_we(f_fmwe), .fm_wdata(f_din), .fm_rdata(f_fmrd),
-	.use_set(f_use), .fpu_used(f_used), .pbusy(f_pbusy), .pdone(f_pdone),
+	.use_set(f_use), .fpu_used(f_used), .pbusy(f_pbusy), .soon(f_soon), .pdone(f_pdone),
 	.okv_next(f_okvn), .sel_x(1'b1), .aok_x(f_aok), .bok_x(f_bok),
 	.opmode_n(n_opm), .op_class_n(n_class), .src_fmt_n(n_fmt), .n_ld(ld), .taken(f_taken), .fr_ns(ns), .en0(en0),
 	.fstate_unimp(s_unimp),
@@ -747,13 +750,15 @@ assign ld    = !hv || f_taken;
 assign fbusy = (hv && hl) || q_ne || frun;
 assign slow  = !en0 || pend || bg;
 always_ff @(posedge clk)
-	if (!nreset) begin qw <= '0; qr <= '0; hv <= 1'b0; hl <= 1'b0; frun <= 1'b0; jam <= 1'b0; end
+	if (!nreset) begin qw <= '0; qr <= '0; hv <= 1'b0; hl <= 1'b0; frun <= 1'b0; jam <= 1'b0; jam_rr <= 1'b0; piped <= 1'b0; end
 	else begin
 		if (push) qw <= qw + 3'd1;
 		if (q_ne && ld) qr <= qr + 3'd1;
 		if (ld) begin hv <= q_ne || fst || req; hl <= q_ne || fst; end
 		frun <= (hv && hl && f_taken && !f_pdone) || (frun && !f_done);
+		piped <= hv && hl && f_pdone;
 		jam  <= (hv && hl && !f_pdone) || q_ne || push || (frun && !f_done);
+		jam_rr <= (hv && hl && !f_pdone) || q_ne || push || (frun && !f_done && !f_soon);
 	end
 // synthesis translate_off
 always_ff @(posedge clk) if (nreset) begin
