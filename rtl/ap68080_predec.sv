@@ -80,7 +80,7 @@ always_comb begin
 	d.fpg = ok && ar.rt == UA_FPU_GEN;
 	d.imm = ok && (ar.rt == UA_FPU_GEN || ar.rt == UA_AM_GEN) && i0 == EM_IMM;
 	d.amw = o[8];
-	d.one = PIPES > 1 && ok && lane1(o);
+	d.one = PIPES > 1 && ok && lane1(o) && i0 != EM_PC16 && i0 != EM_PCX;     // (lane 1 has no adder for a PC-relative operand)
 	d.x0  = ok && (i0 == EM_AX || i0 == EM_PCX);
 	d.x1  = ok && (i1 == EM_AX || i1 == EM_PCX);
 	d.b   = ok ? 3'd1 + {1'b0, ar.nfix} + {1'b0, n} : 3'd1;      // an illegal word: one word, and D2's exception

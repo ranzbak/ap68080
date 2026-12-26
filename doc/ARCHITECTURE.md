@@ -242,7 +242,7 @@ Which first uops qualify, and what they read and write, comes from the microcode
 rest are worked out when a record enters its queue (`pat_t`, a few bits beside the record), so at the heads only the compares of rule 4 are left.
 
 **The way of two instructions through D1 to I2.** D1 gives out a second instruction only if the predecoder allows it (`lane1()` in `ap68080_predec.sv`): at most three
-words, no full extension word, none that takes an exception in D2, none of the FPU, AMMX or the wide registers, and none that a BANK prefix may be in front of.
+words, no full extension word, none that takes an exception in D2, none of the FPU, AMMX or the wide registers, no PC-relative operand, and none that a BANK prefix may be in front of.
 That covers all that can be in a pair but some long ones, and lane 1 of D2 is a small decoder. The others go into lane 0 a clock later. The four predecode
 bits of a word say it too (`pd_enc`): lengths go to 5, so codes are left. Lane 1 runs one clock behind lane 0: its table address is a register then. So lane 1's record is the
 older of the two that come out together; lane 0's record says whether its follower is in lane 1 (`fol`). Each lane has its own queue of 16, and `turn` points at the

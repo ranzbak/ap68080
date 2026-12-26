@@ -78,7 +78,7 @@ module ap68080_dlane
 			default: bdx = 32'd0;
 		endcase
 		if (!fx) bdx = {{24{w0[7]}}, w0[7:0]};
-		pcs = pcb + ((idx == EM_PC16) ? sx16(w0) : bdx);
+		pcs = LONG ? pcb + ((idx == EM_PC16) ? sx16(w0) : bdx) : 32'd0;
 		e = '0;
 		e.m    = idx;
 		e.r    = r;
@@ -375,7 +375,7 @@ module ap68080_dlane
 		am  = LONG && op[15:9] == 7'h7F;
 		sn.pc = r_pc; sn.pc2 = r_pc2; sn.ilen = r_len; sn.sz = r_pd.sz; sn.pr = r_pr;
 		sn.npc = r_pc + 31'(r_len);
-		sn.pcb = r_pc + 31'(r_pd.b);
+		sn.pcb = LONG ? r_pc + 31'(r_pd.b) : 31'd0;
 		sn.w   = {w2, w1, op};
 		// a register to register FPU instruction does not evaluate its EA field
 		sn.i0  = (fpg && w1[15:13] == 3'b000) ? EM_NONE : r_pd.i0;
@@ -412,7 +412,7 @@ module ap68080_dlane
 		fdbcc = LONG && op[15:3] == 13'b1111_0010_0100_1;
 		jmp   = op[15:6] == 10'b0100_1110_11;
 		jsr   = op[15:6] == 10'b0100_1110_10;
-		dir   = sn.i0 == EM_ABSW || sn.i0 == EM_ABSL || sn.i0 == EM_PC16;
+		dir   = sn.i0 == EM_ABSW || sn.i0 == EM_ABSL || (LONG && sn.i0 == EM_PC16);
 		sn.ret    = op == 16'h4E75 || (LONG && (op == 16'h4E74 || op == 16'h4E77));
 		sn.direct = r_pd.legal && (bcc || dbcc || fbcc || fdbcc || ((jmp || jsr) && dir));
 		sn.uncond = r_pd.legal && ((bcc && op[11:9] == 3'd0) || ((jmp || jsr) && dir));
