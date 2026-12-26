@@ -491,18 +491,18 @@ fintp_e:
 	fmove.l	#7,fp0		; FPU in use again
 	move.l	#$202C,(exp_fmt).l
 	move.w	#1,(save_unimp).l
-	dc.w	$F200,$000E	; fsin.x fp0: transcendental, FPSP route
+	dc.w	$F200,$000A	; fatan.x fp0: transcendental, FPSP route
 	chkcnt	cnt_fpunimp,1,43
 	move.l	(unimp_frame+$00).l,d0
 	chkl	d0,$41300000,260	; revision $41, 48-byte payload
 	move.l	(unimp_frame+$04).l,d0
-	chkl	d0,$00260000,261	; CMDREG3B mapping of command $000E
+	chkl	d0,$00060000,261	; CMDREG3B mapping of command $000A
 	move.l	(unimp_frame+$08).l,d0
 	chkl	d0,0,262		; reserved
 	move.l	(unimp_frame+$0C).l,d0
 	chkl	d0,0,263		; normalized STAG, no GRS/WBT bits
 	move.l	(unimp_frame+$10).l,d0
-	chkl	d0,$000E0000,264	; CMDREG1B
+	chkl	d0,$000A0000,264	; CMDREG1B
 	move.l	(unimp_frame+$14).l,d0
 	chkl	d0,0,265		; normalized DTAG
 	move.l	(unimp_frame+$18).l,d0
@@ -545,7 +545,7 @@ unimp_pd_ok:
 	move.l	(a1),d0
 	chkl	d0,$41300000,275
 	move.l	$10(a1),d0
-	chkl	d0,$000E0000,276
+	chkl	d0,$000A0000,276
 	move.l	$28(a1),d0
 	chkl	d0,$40010000,277
 
@@ -664,7 +664,7 @@ frt_ok:
 	chkl	d0,$41300000,217	; and it is still the UNIMP frame
 	sub.w	#1,(cnt_fpunimp).l
 
-; Consecutive transcendentals on DIFFERENT registers.  Hardware reported an
+; Consecutive transcendentals on DIFFERENT registers (FATAN: FSIN may be in the core, T072).  Hardware reported an
 ; exception on the SECOND of a back-to-back FSIN.X pair (HRTmon caught it at
 ; the FSIN.X FP1 following an FSIN.X FP0), the same "first one works, the
 ; next one traps" shape as the unimplemented-state re-signal bug.  Each must
@@ -677,23 +677,23 @@ frt_ok:
 	move.l	#$202C,(exp_fmt).l
 	move.w	(cnt_fpunimp).l,d5
 	move.w	#1,(save_unimp).l
-	dc.w	$F200,$000E	; fsin.x fp0
+	dc.w	$F200,$000A	; fatan.x fp0
 	move.l	(unimp_frame+$10).l,d0
-	chkl	d0,$000E0000,189	; CMDREG1B: opclass 0, src X, dst FP0
+	chkl	d0,$000A0000,189	; CMDREG1B: opclass 0, src X, dst FP0
 	move.w	#1,(save_unimp).l
-	dc.w	$F200,$048E	; fsin.x fp1  (src FP1, dst FP1)
+	dc.w	$F200,$048A	; fatan.x fp1  (src FP1, dst FP1)
 	move.l	(unimp_frame+$10).l,d0
-	chkl	d0,$048E0000,190	; ...dst FP1, not a stale FP0 frame
+	chkl	d0,$048A0000,190	; ...dst FP1, not a stale FP0 frame
 	move.w	#1,(save_unimp).l
-	dc.w	$F200,$090E	; fsin.x fp2  (src FP2, dst FP2)
+	dc.w	$F200,$090A	; fatan.x fp2  (src FP2, dst FP2)
 	move.l	(unimp_frame+$10).l,d0
-	chkl	d0,$090E0000,191	; ...dst FP2
+	chkl	d0,$090A0000,191	; ...dst FP2
 	move.w	(cnt_fpunimp).l,d0
 	sub.w	d5,d0
 	and.l	#$FFFF,d0
 	chkl	d0,3,192		; exactly three traps, one per instruction
 	; cnt_fpunimp is a RUNNING total that later tests assert exact values
-	; of, so hand it back unchanged (the same idiom the FSIN test above
+	; of, so hand it back unchanged (the same idiom the FATAN test above
 	; uses for cnt_fpunsup).
 	sub.w	#3,(cnt_fpunimp).l
 
@@ -708,7 +708,7 @@ frt_ok:
 	move.w	(cnt_fpunimp).l,d5
 	move.w	#1,(nosave_unimp).l
 	fmove.l	#7,fp0
-	dc.w	$F200,$000E	; fsin.x fp0: traps, handler does NOT FSAVE
+	dc.w	$F200,$000A	; fatan.x fp0: traps, handler does NOT FSAVE
 	fmove.l	#3,fp1
 	dc.w	$F23C,$4023	; fmul.l #$20AB,fp0 -- HARDWARE op, must execute
 	dc.l	$000020AB
@@ -716,7 +716,7 @@ frt_ok:
 	move.w	(cnt_fpunimp).l,d0
 	sub.w	d5,d0
 	and.l	#$FFFF,d0
-	chkl	d0,1,193		; ONE trap: the FSIN only, not the FMUL
+	chkl	d0,1,193		; ONE trap: the FATAN only, not the FMUL
 	fmove.l	fp0,d0
 	chkl	d0,$0000E4AD,194	; and the FMUL actually multiplied (7*$20AB)
 	sub.w	#1,(cnt_fpunimp).l

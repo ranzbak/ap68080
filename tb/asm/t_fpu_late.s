@@ -87,7 +87,7 @@ loop:
 	chkl	d5,143,8
 	moveq	#11,d4
 	lsl.l	#4,d4
-	fsin.x	fp1,fp5			; 9 unimplemented, behind a shift
+	fatan.x	fp1,fp5			; 9 unimplemented, behind a shift
 	chkl	d5,176,9
 	fcmp.x	fp2,fp2
 	moveq	#0,d2

@@ -92,11 +92,11 @@ start:	lea	buf,a0
 	dc.w	$F200,$2000		; no such command: F-line
 	e
 	t	20,IDLE
-	dc.w	$F200,$580E		; FSIN.B D0,FP0
+	dc.w	$F200,$580A		; FATAN.B D0,FP0
 	fmove.l	#1,fp0
 	e
 	t	21,IDLE
-	dc.w	$F208,$580E		; FSIN.B A0: unimplemented, and no place for the operand: no frame
+	dc.w	$F208,$580A		; FATAN.B A0: unimplemented, and no place for the operand: no frame
 	e
 	move.w	#$600D,$F102
 s:	bra.s	s

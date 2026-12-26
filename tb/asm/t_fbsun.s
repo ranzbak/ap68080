@@ -7,7 +7,7 @@
 ;   7     the same FSNGLE without the enable bit does write
 ;   8     an exception that waits (overflow, enabled) is taken in front of the illegal FPU word behind it, whose own comes
 ;         when it is there again (MC68040UM table 8-4: priority 2 and 3; seeds 14, 36, 50)
-;   9     FSIN.X D0, FSINCOS.D D0 (no place for that operand, no instruction of the FPU): line F, FPSR as it was (seed 2186)
+;   9     FATAN.X D0, FETOX.D D0 (no place for that operand, no instruction of the FPU): line F, FPSR as it was (seed 2186)
 ;   98    an unexpected exception
 
 FAILREG	equ	$F100
@@ -78,8 +78,8 @@ start:	move.l	#$11223344,(buf).l
 	fmove.l	#0,fpcr				; 9
 	fmove.l	#$0208,fpsr
 	clr.l	d6
-	dc.w	$F200,$480E
-	dc.w	$F200,$54B7
+	dc.w	$F200,$480A
+	dc.w	$F200,$5490
 	cmp.l	#2,d6
 	bne	fail_9
 	fmove.l	fpsr,d0

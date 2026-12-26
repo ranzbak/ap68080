@@ -1,0 +1,508 @@
+; FSIN, FCOS, FTAN and FSINCOS in the core (T072).  Without them ($F2E8 bit 7 = 0): passes at once.
+; 1. The table: operands of every class, the rounding modes and precisions, FPSR; from a register.
+; 2. Every format from every addressing mode, against FMOVE and the function; a packed operand still traps.
+; 3. Exceptions enabled: INEX2 writes the register and comes with the next FPU instruction, OPERR and SNAN keep it.
+; 4. Behind it: an interrupt at every point of the calculation, a trace, FSAVE, FRESTORE of a NULL frame, a trap; registers that
+;    are none of its business.
+; Failure: 1 result, 2 FPSR, 3 cosine of FSINCOS, 4 operand changed; 10 + format an addressing mode, 20 packed, 30 to 39 exceptions,
+; 40 to 49 behind it, 99 an exception.  $F104: the row, then what came.
+res	equ	$20100
+cnt	equ	$20180
+	org	0
+	dc.l	$20000,start
+	rept	7
+	dc.l	unexp
+	endr
+	dc.l	h_trace				; 9
+	dc.l	unexp
+	dc.l	h_f				; 11
+	rept	13
+	dc.l	unexp
+	endr
+	dc.l	unexp,h_irq
+	rept	5
+	dc.l	unexp
+	endr
+	dc.l	h_trap				; TRAP #0
+	rept	15
+	dc.l	unexp
+	endr
+	rept	8
+	dc.l	h_fp
+	endr
+	rept	200
+	dc.l	unexp
+	endr
+	org	$400
+start:	move.l	($F2E8).l,d0
+	btst	#7,d0
+	beq	pass
+	move.l	#$80008000,d0
+	movec	d0,cacr
+;------------------------------------------------------------------------------------ the table
+	lea	tab,a0
+	moveq	#0,d7
+row:	addq.l	#1,d7
+	move.l	(a0),d0
+	moveq	#0,d1
+	move.w	d0,d1
+	swap	d0
+	fmove.l	#0,fpcr
+	fmovem.x (a0),fp6			; (moves a0 not)
+	fmovem.x 4(a0),fp3
+	fmove.l	#77,fp1
+	fmove.l	#78,fp2
+	fmove.l	#0,fpsr
+	fmove.l	d1,fpcr
+	subq.w	#2,d0
+	bmi.s	.sin
+	beq.s	.cos
+	subq.w	#2,d0
+	bmi.s	.tan
+	fsincos.x fp3,fp2:fp1
+	bra.s	.done
+.sin:	fsin.x	fp3,fp1
+	bra.s	.done
+.cos:	fcos.x	fp3,fp1
+	bra.s	.done
+.tan:	ftan.x	fp3,fp1
+.done:	fmove.l	fpsr,d1
+	lea	res,a1
+	fmovem.x fp1/fp2/fp3,(a1)
+	tst.w	d0
+	beq.s	.both
+	clr.l	12(a1)				; (78 in FP2 otherwise)
+	clr.l	16(a1)
+	clr.l	20(a1)
+.both:
+	ifd	DUMP
+	move.l	d1,($F104).l
+	moveq	#5,d2
+.dump:	move.l	(a1)+,($F104).l
+	dbra	d2,.dump
+	else
+	moveq	#1,d5
+	lea	20(a0),a2
+	bsr	cmpx
+	moveq	#2,d5
+	cmp.l	16(a0),d1
+	bne	bad
+	moveq	#3,d5
+	bsr	cmpx
+	moveq	#4,d5
+	lea	4(a0),a2
+	bsr	cmpx
+	endc
+	lea	44(a0),a0
+	cmp.l	#tabe,a0
+	bne	row
+	ifd	DUMP
+	bra	pass
+	endc
+
+;------------------------------------------------------------- operands from memory with bits the registers have not, not normalised
+; (lock step compares; here only FCOS of the smallest number, rounded down: below 1, not 1)
+	lea	mem_x,a0
+	moveq	#30,d5
+.memx:	move.l	#$B0,d3
+.memr:	fmove.l	d3,fpcr
+	fsin.x	(a0),fp1
+	fmove.l	fpsr,d1
+	fcos.x	(a0),fp2
+	fmove.l	fpsr,d1
+	ftan.x	(a0),fp3
+	fmove.l	fpsr,d1
+	fsincos.x (a0),fp4:fp5
+	fmove.l	fpsr,d1
+	sub.w	#$10,d3
+	bpl.s	.memr
+	lea	12(a0),a0
+	cmp.l	#mem_e,a0
+	bne.s	.memx
+	fmove.l	#$20,fpcr
+	fcos.x	mem_x,fp2
+	fmove.l	#0,fpcr
+	fcmp.l	#1,fp2
+	fbge	bad
+	bra	form
+	cnop	0,4
+mem_x:	dc.l	0,0,$3F
+	dc.l	0,0,$400, 0,0,$FFF, $80000000,0,1, $80000000,0,$7FF, 0,1,$FFFFFFFF, 0,$7FFFFFFF,$FFFFFFFF
+	dc.l	$3FFF0000,0,$3F, $40300000,0,$FFF, $BFFF0000,0,$1FFFFF, $40000000,$12345678,$9ABCDEF1, $C0000000,$7FFFFFFF,$FFFFFFFF
+	dc.l	$3FFF0000,$C90FDAA2,$2168C235, $3FC00000,$FFFFFFFF,$FFFFFFFF, $3FBF0000,$FFFFFFFF,$FFFFFFFF, $BFFE0000,$FFFFFFFF,$FFFFFFFF
+	dc.l	$40000000,0,0, $FFFF0000,0,$1, $7FFF0000,$12345678,$1, $7FFE0000,$FFFFFFFF,$FFFFFFFF, $00000000,$80000000,$1
+mem_e:
+form:
+;------------------------------------------------------------------------------------ formats and addressing modes
+	fmove.l	#0,fpcr
+one	macro				; format, operand, register that must have moved (or nothing), by what
+	ifnb	\3
+	move.l	\3,a4
+	endc
+	fmove.\1 \2,fp5
+	ifnb	\3
+	move.l	a4,\3
+	endc
+	ftan.x	fp5,fp1
+	fsin.x	fp5,fp2
+	fcos.x	fp5,fp3
+	fmovem.x fp1/fp2/fp3,(48,a1)
+	ftan.\1	\2,fp1
+	ifnb	\3
+	sub.l	a4,\3
+	cmp.w	#\4,\3
+	bne	bad
+	move.l	a4,\3
+	endc
+	fsin.\1	\2,fp2
+	ifnb	\3
+	move.l	a4,\3
+	endc
+	fcos.\1	\2,fp3
+	fmovem.x fp1/fp2/fp3,(a1)
+	ifnb	\3
+	move.l	a4,\3
+	endc
+	bsr	cmp36
+	fsincos.x fp5,fp3:fp2
+	fmovem.x fp1/fp2/fp3,(48,a1)
+	fsincos.\1 \2,fp3:fp2
+	fmovem.x fp1/fp2/fp3,(a1)
+	bsr	cmp36
+	ifnb	\3
+	move.l	a4,\3
+	endc
+	endm
+modes	macro				; format, size
+	lea	(op_\1).l,a0
+	one	\1,(a0)
+	one	\1,<(a0)+>,a0,\2
+	lea	\2(a0),a0
+	one	\1,-(a0),a0,-\2
+	lea	(op_\1-100).l,a0
+	one	\1,100(a0)
+	moveq	#25,d3
+	one	\1,<(0,a0,d3.w*4)>
+	one	\1,<([ptr_\1,pc])>
+	one	\1,(op_\1).w
+	one	\1,(op_\1).l
+	one	\1,op_\1(pc)
+	endm
+	lea	res,a1
+	moveq	#10,d5
+	modes	l,4
+	one	l,#$12345
+	move.l	#$FFFE1234,d0
+	one	l,d0
+	moveq	#11,d5
+	modes	s,4
+	one	s,#$40490FDB
+	move.l	#$BF9D70A4,d0
+	one	s,d0
+	moveq	#12,d5
+	modes	x,12
+	bra	form2
+op_l:	dc.l	-123456789
+op_s:	dc.l	$C2F6E979
+op_x:	dc.l	$40050000,$F6E9789A,$BCDEF123
+op_w:	dc.w	-321
+op_b:	dc.b	-100,0
+	cnop	0,4
+op_d:	dc.l	$40459999,$9999999A
+ptr_l:	dc.l	op_l
+ptr_s:	dc.l	op_s
+ptr_x:	dc.l	op_x
+ptr_w:	dc.l	op_w
+ptr_b:	dc.l	op_b
+ptr_d:	dc.l	op_d
+form2:	moveq	#14,d5
+	modes	w,2
+	one	w,#1234
+	move.w	#-7,d0
+	one	w,d0
+	moveq	#15,d5
+	modes	d,8
+	one	d,#$3FF8000000000001
+	moveq	#16,d5
+	modes	b,1
+	one	b,#44
+	moveq	#-9,d0
+	one	b,d0
+
+	moveq	#20,d5				; packed: to the library
+	clr.l	cnt
+	fmove.l	#5,fp1
+	lea	(op_p).l,a0
+	fsin.p	(a0),fp1
+	fsincos.p (a0),fp1:fp2
+	fatan.x	fp1,fp1				; and what the core has not
+	fetox.x	fp1,fp1
+	cmp.l	#4,cnt
+	bne	bad
+	fcmp.l	#5,fp1
+	fbne	bad
+	bra.s	exc
+	cnop	0,4
+op_p:	dc.l	$00000001,$23000000,0
+
+;------------------------------------------------------------------------------------ exceptions enabled
+exc:	moveq	#30,d5
+	fmove.l	#1,fp3
+	fmove.l	#0,fpsr
+	clr.l	cnt
+	fmove.l	#5,fp1
+	fmove.l	#6,fp2
+	fsin.x	fp3,fp4
+	fcos.x	fp3,fp5
+	fmove.l	#$200,fpcr
+.at1:	fsin.x	fp3,fp1
+	moveq	#31,d5
+	tst.l	cnt				; not yet
+	bne	bad
+	fnop
+	cmp.l	#1,cnt
+	bne	bad
+	moveq	#32,d5
+	cmp.w	#$C4,cnt+6
+	bne	bad
+	cmp.l	#.at1,cnt+8			; FPIAR
+	bne	bad
+	fmove.l	#0,fpcr
+	fcmp.x	fp1,fp4
+	fbne	bad
+	fmove.l	#$200,fpcr
+	clr.l	cnt
+	fsincos.x fp3,fp2:fp1
+	fnop
+	fmove.l	#0,fpcr
+	moveq	#33,d5
+	cmp.l	#1,cnt				; once
+	bne	bad
+	fcmp.x	fp1,fp4
+	fbne	bad
+	fcmp.x	fp2,fp5
+	fbne	bad
+	fmove.s	#$7F800000,fp3
+	fmove.l	#$2000,fpcr
+	clr.l	cnt
+	fsincos.x fp3,fp2:fp1
+	fnop
+	moveq	#34,d5
+	cmp.l	#1,cnt
+	bne	bad
+	cmp.w	#$D0,cnt+6
+	bne	bad
+	moveq	#35,d5
+	fmove.l	#0,fpcr
+	fcmp.x	fp1,fp4				; as they were
+	fbne	bad
+	fcmp.x	fp2,fp5
+	fbne	bad
+	fmovem.x (snan).l,fp3
+	fmove.l	#$4000,fpcr
+	clr.l	cnt
+	fcos.x	fp3,fp1
+	fnop
+	moveq	#36,d5
+	cmp.l	#1,cnt
+	bne	bad
+	cmp.w	#$D8,cnt+6
+	bne	bad
+	fmove.l	#0,fpcr
+	fcmp.x	fp1,fp4
+	fbne	bad
+	bra.s	behind
+snan:	dc.l	$7FFF0000,$80000001,$23456800
+
+;------------------------------------------------------------------------------------ behind it
+behind:	moveq	#40,d5
+	move.l	#$8000,d0			; (the bench's clock is not for the data cache)
+	movec	d0,cacr
+	lea	res,a1
+	fmove.l	#0,fpsr
+	fmovem.x regs,fp0-fp7
+	move	#$1F,ccr
+	fsincos.x fp3,fp3:fp2			; its operand is a result; the CCR stays
+	move	sr,d0
+	ftan.x	fp5,fp5
+	cmp.b	#$1F,d0
+	bne	bad
+	fmovem.x fp0-fp7,(a1)
+	lea	regs,a2
+	bsr	cmpx				; FP0, FP1
+	bsr	cmpx
+	lea	24(a2),a2
+	lea	24(a1),a1
+	bsr	cmpx				; FP4
+	lea	12(a2),a2
+	lea	12(a1),a1
+	bsr	cmpx				; FP6, FP7
+	bsr	cmpx
+	moveq	#41,d5				; one register for both results: the sine
+	fmovem.x regs,fp0-fp7
+	fsin.x	fp3,fp2
+	fsincos.x fp3,fp1:fp1
+	fcmp.x	fp1,fp2
+	fbne	bad
+
+	; an interrupt, n clocks later
+	moveq	#42,d5
+	clr.l	cnt+12
+	move.w	#$2000,sr
+	fmove.l	#-1234,fp3
+	fsin.x	fp3,fp4
+	fcos.x	fp3,fp5
+	ftan.x	fp3,fp6
+	moveq	#1,d6
+.irq:	clr.l	cnt
+	fmove.l	#5,fp1
+	fmove.l	#6,fp2
+	fnop
+	move.w	d6,($F148).l
+	fsincos.x fp3,fp2:fp1
+	ftan.x	fp3,fp7
+	move.w	#199,d0				; integer instructions, about 600 clocks
+.wait:	muls.l	d0,d1
+	muls.l	d0,d1
+	dbra	d0,.wait
+	fcmp.x	fp1,fp4
+	fbne	bad
+	fcmp.x	fp2,fp5
+	fbne	bad
+	fcmp.x	fp7,fp6
+	fbne	bad
+	cmp.l	#1,cnt
+	bne	bad
+	addq.w	#7,d6
+	cmp.w	#450,d6
+	bcs	.irq
+	moveq	#43,d5
+	cmp.l	#20,cnt+12			; so often the handler had to wait for the result, or the test tests nothing
+	bcc.s	.waits
+	tst.l	($F2AC).l			; (one step in the model)
+	move.l	($F2AC).l,d0
+	nop
+	sub.l	($F2AC).l,d0
+	cmp.l	#-2,d0
+	bne	bad
+.waits:	move.w	#$2700,sr
+
+	moveq	#44,d5				; the trace of it, and of the next
+	clr.l	cnt
+	fmove.l	#5,fp1
+	fnop
+	move.w	#$A700,sr
+	fsin.x	fp3,fp1
+	fmove.x	fp1,fp2
+	move.w	#$2700,sr
+	cmp.l	#3,cnt
+	bne	bad
+	fcmp.x	fp1,fp4
+	fbne	bad
+
+	moveq	#45,d5				; FSAVE waits, and the frame is IDLE
+	fmove.l	#5,fp1
+	fsin.x	fp3,fp1
+	fsave	-(sp)
+	cmp.l	#$41000000,(sp)
+	bne	bad
+	frestore (sp)+
+	fcmp.x	fp1,fp4
+	fbne	bad
+
+	moveq	#46,d5				; nothing comes after a NULL frame
+	clr.l	-(sp)
+	fsincos.x fp3,fp2:fp1
+	frestore (sp)+
+	fmovem.x fp1/fp2,(a1)
+	cmp.l	#$7FFF0000,(a1)
+	bne	bad
+	cmp.l	#$7FFF0000,12(a1)
+	bne	bad
+	fmovem.x (a1),fp1/fp2
+	fmove.l	fpsr,d0
+	bne	bad
+
+	moveq	#47,d5				; a trap right behind it
+	fmove.l	#-1234,fp3
+	fsin.x	fp3,fp4
+	fmove.l	#5,fp1
+	fsin.x	fp3,fp1
+	trap	#0
+	fcmp.x	fp2,fp4				; (the handler's FMOVE FP1,FP2)
+	fbne	bad
+
+pass:	move.w	#$600D,($F102).l
+	bra	*
+unexp:	moveq	#99,d5
+bad:	move.w	#$2700,sr
+	move.l	d7,($F104).l
+	move.l	d1,($F104).l
+	move.l	(res).l,($F104).l
+	move.l	(res+4).l,($F104).l
+	move.l	(res+8).l,($F104).l
+	move.w	d5,($F100).l
+	move.w	#$BAD0,($F102).l
+	bra	*
+cmpx:	cmp.l	(a2)+,(a1)+
+	bne.s	bad
+	cmp.l	(a2)+,(a1)+
+	bne.s	bad
+	cmp.l	(a2)+,(a1)+
+	bne.s	bad
+	rts
+cmp36:	lea	48(a1),a2
+	bsr.s	cmpx
+	bsr.s	cmpx
+	bsr.s	cmpx
+	lea	-36(a1),a1
+	rts
+
+h_f:	cmp.w	#$202C,6(sp)			; unimplemented: the PC on the stack is the next instruction's
+	bne	unexp
+h_fp:	fsave	-(sp)
+	addq.l	#1,cnt
+	moveq	#0,d0				; without the frame
+	move.b	1(sp),d0
+	lea	4(sp,d0.w),sp
+	fmove.l	fpiar,cnt+8
+	fmove.l	#0,fpcr
+	fmovem.x fp0-fp7,-(sp)
+	clr.l	-(sp)
+	frestore (sp)+
+	fmovem.x (sp)+,fp0-fp7
+	move.w	6(sp),d0
+	and.w	#$FFF,d0
+	move.w	d0,cnt+6
+	rte
+h_irq:	move.l	($F2AC).l,d2
+	fsave	-(sp)
+	move.l	($F2AC).l,d3
+	sub.l	d2,d3
+	cmp.l	#60,d3				; (never in the reference model)
+	bcs.s	.no
+	addq.l	#1,cnt+12
+.no:	addq.l	#1,cnt
+	fmovem.x fp0-fp7,-(sp)
+	fmovem.l fpcr/fpsr/fpiar,-(sp)
+	clr.l	-(sp)
+	frestore (sp)+
+	fmove.l	#3,fp1
+	fsin.x	fp1,fp1
+	fmove.x	fp1,fp3
+	fmovem.l (sp)+,fpcr/fpsr/fpiar
+	fmovem.x (sp)+,fp0-fp7
+	frestore (sp)+
+	move.w	#0,($F110).l
+	rte
+h_trace: addq.l	#1,cnt
+	cmp.l	#2,cnt				; behind FSIN: 1; the result is there
+	bne.s	.r
+	fcmp.x	fp1,fp4
+	fbne	bad
+.r:	rte
+h_trap:	fmove.x	fp1,fp2
+	rte
+regs:	dc.l	$3FFF0000,$80000000,0,$C0000000,$C0000000,$00001000,$40010000,$80000000,0,$BFFE0000,$9234567A,$BCDEF000
+	dc.l	$40030000,$A0000000,0,$3FFC0000,$C0000000,0,$40060000,$E0000000,0,$7FFF0000,$C0000001,$23456800
+	cnop	0,4
