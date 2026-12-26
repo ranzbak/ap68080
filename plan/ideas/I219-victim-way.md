@@ -1,4 +1,4 @@
-# I218 The way of the next line
+# I219 The way of the next line
 
 Found in T074. `vic` in `rtl/ap68080_dcache.sv` moves on by one with every fill, whatever the set. Lines n and n + 256 have the same set, and 256 is a multiple of 4: a stream of fills in sequence puts both
 into the same way. So sequential data uses 16 of the 64 KB, and a loop over 17 to 64 KB misses on every line, every time round.

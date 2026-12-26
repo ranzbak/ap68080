@@ -47,7 +47,7 @@ Latency of an interrupt during CPUSHA under 5 us; CPUSHA ends also under a stead
 - 26 Dec: `t_cpushirq` fails on main (403086a): test 105, 1,493 clocks with only 12 dirty lines.
 - 26 Dec: a cut per set, then per line: over 567 clocks at +slowack=15. Per 16 bytes with the next way in `rm`: passes.
 - 26 Dec: the test finds a fault in the first version: a cut decided before anything of a way was written took `kc` and `kd` of the way before, and dirty bits were lost (test 103).
-- 26 Dec: the table under "Why" is too low: `bench_cpusha` had 256 dirty lines, not 960, for the cache puts lines 16 KB apart into the same way (I218). The bench now makes one fill more every 16 KB.
+- 26 Dec: the table under "Why" is too low: `bench_cpusha` had 256 dirty lines, not 960, for the cache puts lines 16 KB apart into the same way (I219). The bench now makes one fill more every 16 KB.
 - 26 Dec: 585 clocks once for CPUSHA BC: the interrupt came in the last 16 bytes, and the instruction cache's 128 clocks followed. Now an interrupt that waits at that point cuts too.
 - 26 Dec: planted faults, round 1: 5 of 27 survive. Added to the test: interrupts at every fifth clock around the end of the data cache's part of CPUSHA BC, and that CINVA is not cut. One is no fault
   (a run that is not cut always passes the last set, so `laps` needs no second term: removed), one, a commit of the cut instruction, is seen by the lock step only.

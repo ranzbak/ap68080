@@ -1,4 +1,4 @@
-# I219 Dirty blocks go out as one write of 16 bytes
+# I220 Dirty blocks go out as one write of 16 bytes
 
 Found in T074. A dirty block goes to memory as four long words, each with its own request, and `ks` waits 6 clocks for each of them from the data RAMs. Reads of a line have been bursts since T024.
 

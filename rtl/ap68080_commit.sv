@@ -31,7 +31,7 @@
 // A late branch (ex_t.lb, slot 1's) is resolved in WB, in `v`'s clock.  If its prediction was wrong (`lmis`) the group in EX has no effect, and
 // the redirect is in the next clock.  With x_any set it is cut off: so an `att` never meets one.
 //
-// CPUSHA and CPUSHP can be ended by an interrupt between two lines (X_AGAIN, from ap68080_units.sv).  They have not been done then: no trace,
+// CPUSHA and CPUSHP can be ended early by an interrupt (X_AGAIN, from ap68080_units.sv).  They have not been done then: no trace,
 // and the PC to stack is their own.  If the request has gone by S_PICK, the instruction is fetched again at once.
 //
 // So nothing is recognised in two places, and an interrupt waits for one thing only: the end of the instruction (its routine's

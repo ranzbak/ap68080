@@ -86,7 +86,7 @@ and it runs again after RTE (ARCHITECTURE.md section 6).
 - CINVA is not cut: when it runs again it would drop what the handler has stored. It takes 512 clocks, and 128 for the instruction cache. CINVP, CPUSHL and CINVL are short.
 
 **Data in sequence uses a quarter of the data cache** (found in T074, not changed): the way for the next line (`vic`) moves on by one with every fill, whatever the set. Lines n and n + 256
-have the same set and, for 256 is a multiple of 4, the same way. A stream longer than 16 KB overwrites itself (`plan/ideas/I218-victim-way.md`).
+have the same set and, for 256 is a multiple of 4, the same way. A stream longer than 16 KB overwrites itself (`plan/ideas/I219-victim-way.md`).
 
 There is no write buffer for a victim: its dirty blocks are on the bus before the fill starts.
 
