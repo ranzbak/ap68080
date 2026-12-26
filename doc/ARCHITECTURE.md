@@ -98,7 +98,7 @@ Forwarding into EX (operands of the ALUs):
 | Address update of the group in EX | operand register, in DC3 | DC3 |
 | The uop's own address update (`a_upd`, `b_upd`) | operand register, in DC3 | fixed |
 | DC3 load data | EX operand of the same group | fixed (the instruction's own memory operand) |
-| Late result of a unit (`u_res`, one pipe only; T028), in the clock in which it is written | EX operand a/b; operand register in DC3 through the write bypass | DC3, from `ln_v`, `ln_d` one clock ahead |
+| Late result of a unit (`u_res`; with two pipes only through the write bypass, a clock later; T028), in the clock in which it is written | EX operand a/b; operand register in DC3 through the write bypass | DC3, from `ln_v`, `ln_d` one clock ahead |
 | Store data one group ahead: its EX result | load operand of EX | DC2: same bytes, same address |
 | Store data two groups ahead: its WB result | operand register, in DC3 | DC2: same bytes, same address |
 | Store data three groups ahead or more (WB, store buffer) | bytes into the way select of DC3 | DC2: every byte of the load is there |
@@ -163,7 +163,8 @@ clock r, EX in T = r + 5, the result is in `u_res` in clock w = T + `n` and is w
 | AMMX, result in D0-D7 | 4 | r + 4 | r + 8 | - |
 | AMMX, result in any register: for the next AMMX uop, for STORE | | r + 2, r + 5 | - | - |
 
-With two pipes each of these is one clock later (the forwarding inputs are taken).
+With two pipes the readers as operand and as address, and the writer of the same register, are one clock later: the forwarding inputs `S_R1` and `F_WB1`
+belong to slot 1 then, and the result comes through the write bypass of the register file. The flags are as in the table.
 
 - *Who waits* is known in RR only, from registers: 16 busy bits for operands and 16 for addresses (late results go to D0-D7 and the
   microcode's T0 to T7 only), two counts for the flags, the AMMX registers written in the last four clocks, and one bit per coming clock in
@@ -176,7 +177,8 @@ With two pipes each of these is one clock later (the forwarding inputs are taken
 
 **Units that hold EX** (`ap68080_units.sv`). Their uop stays in EX (`ex_w`) from its first clock T until the unit's result is there; in
 its last clock the result stands in for both operands and the uop passes the ALU as a MOVE (or as a Bcc whose condition the FPU
-gave). So the units add nothing to the paths of EX but one input of the operand multiplexer. Nothing is behind the uop, because RR
+gave). So the units add nothing to the paths of EX but one input of the operand multiplexer. With two pipes that input is slot 1's: the result goes
+through the operand register of slot 0 (one input more in DC3) and such a uop takes one clock more than the table says. Nothing is behind the uop, because RR
 has waited: no stage needs a clock enable for it except EX itself. From T+1 on the uop is the oldest one and commits, so the units
 write their own state (FPU registers, AMMX registers, SR, latches) directly.
 
@@ -210,6 +212,7 @@ Flushes (all take effect on a clock edge; the redirect address is a register):
 | A predicted branch is not one, or ends inside an instruction (stale entry) | D1 | F1..D1 | the same instruction; the entry is removed |
 | Instruction cache miss | F3 | F1, F2 | after the fill the block is read again, fetch goes on behind it |
 | Mispredicted direction or target | EX (registered: acts in WB) | F1..EX younger than the branch | correct address |
+| Something between the two uops of a pair (section 4) | WB | slot 1 and everything younger | slot 1's instruction |
 | RTE, MOVE to SR, CINV, MOVEC, NOP | WB, as a jump | everything | the address popped, or next instruction |
 | Exception, access error, trace, interrupt, STOP, RESET | WB | everything; the front end then stays empty (`hold`) | nothing: the microcode of `ap68080_commit.sv`'s choice comes from D3's queue; its last uop jumps |
 | Store into a line of code that is in the I-cache or on its way (MEMORY.md section 4) | WB, at the end of the instruction | everything; through `ap68080_commit.sv` as an interrupt | next instruction, when the line is invalid |
@@ -230,6 +233,27 @@ Slot 1 goes with slot 0 only if all of these hold; otherwise it waits one clock 
    slot 0 writes.
 5. Slot 1 writes no address register that slot 0 uses in its address.
 6. No trace bit is set. No interrupt is pending.
+
+### What the back end asks of a pair, and what may come between its two uops (T060b)
+
+`ap68080_agen.sv` stops the simulation with a message when a pair breaks one of these: both uops are the only one of their instruction, without exception, without
+a unit, not CHK, not TRAPcc; at most one has an address; at most one is a branch, and in slot 0 only one predicted not taken; rules 4 and 5. Rule 6 and
+the place of a store are *not* asked: `ap68080_commit.sv` sees to them.
+
+A pair commits as one. Where something has to come between the two, it is **cut**: slot 0 commits, slot 1 has no effect at all, its instruction is fetched
+again and is in slot 0 then, where everything works as with one pipe.
+
+| Cause | How it goes on |
+|---|---|
+| Wrong prediction in slot 0 | redirect to the target, as for a branch alone |
+| Slot 1's access is forbidden, had a bus error, or waited for a store that had one | the state machine, without an exception: to slot 1's PC. The access comes again and faults in slot 0 |
+| T1, T0 or a trace that is due | the state machine: the trace of slot 0's instruction |
+| Store of slot 0 into code | the state machine: slot 1's instruction is fetched when the line is invalid |
+
+An interrupt, a store's bus error and a chipset write into code are taken behind slot 1: the pair commits whole. That is the end of an instruction too, and it
+must be so: the read of slot 1 may have reached a device. For the same reason a cut is known in EX the first time a pair comes there, before its access can go to the
+bus; only the bus error comes later. An exception of slot 0 (access error, jump to an odd address) reports slot 0's PC: a second small table beside the window has it.
+A slow access of either slot replays both.
 
 Measured on the traces (`study/results/sweep.txt`): 80 to 89 % of the clocks issue one instruction even with
 three slots allowed; the second pipe plus fusing gives 5 to 15 %.

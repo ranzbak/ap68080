@@ -8,6 +8,7 @@
 //
 // A uop of a unit (one slot only) stays in EX while `ex_w`: nothing is behind it (ap68080_agen.sv).  In its last clock
 // the unit's result stands in for both operands and the uop is a MOVE, or a Bcc whose condition is the unit's.
+// With one slot the result has slot 1's input of the operand multiplexers; with two it goes through the operand registers, a clock later.
 //
 // A uop with a late result passes EX like one that writes nothing.  Per flag the CCR knows which one owes it: `owe`, and `owt`,
 // the clock (modulo 8) in which that uop was here.  A younger writer of the flag ends that; so does the late value.
@@ -38,7 +39,7 @@ module ap68080_exec
 	input  wire logic [31:0]                   u_res,
 	input  wire logic [4:0]                    u_fl, u_fm,
 	input  wire late_t                         lw,          // a late result: its value is in u_res
-	input  wire logic                          ln_v,        // ... in the next clock
+	input  wire logic                          ln_v,        // ... in the next clock (used with one slot only)
 	input  wire logic [4:0]                    ln_d,
 	output logic      [2:0]                    now,         // the tag of a uop that is in EX
 	output logic      [4:0]                    wst_ra,      // DC2: an AMMX register to store
@@ -52,7 +53,7 @@ module ap68080_exec
 	output logic      [31:0]                   ex_upd_val,
 	output logic      [PIPES-1:0]              ex_mis,      // the prediction was wrong
 	output logic      [PIPES-1:0][31:0]        ex_tgt,      // ... continue here
-	output logic                               ex_taken,    // slot 0
+	output logic                               ex_taken,    // the group's branch
 	output logic                               ex_u,        // the last clock of a unit's uop
 	output logic                               ex_trap, ex_chk, // CHK, TRAPcc takes its exception; CHK it is
 	output logic      [PIPES-1:0]              ex_odd,      // a jump through a register or memory, to an odd address
@@ -62,13 +63,15 @@ module ap68080_exec
 	output logic      [4:0]                    ccr,         // after the group in WB
 	input  wire logic                          ccr_load,
 	input  wire logic [4:0]                    ccr_arch,
-	input  wire logic                          commit,
+	input  wire logic                          cut,         // slot 1 has no effect (behind a wrong prediction it has none either, without this)
+	input  wire logic                          commit,      // ... for ccr_arch
 	output logic      [4:0]                    l_arch       // these bits of ccr_arch take their late value
 `ifndef SYNTHESIS
 	,
 	output logic      [4:0]                    ccr_s0,      // after slot 0 of the group in WB
 	output ap68080_pkg::late_t                 wl,          // the group in WB: its result is still to come
 	output logic      [4:0]                    owe,         // and which flags, from whom
+	output logic      [4:0]                    owe_s0,      // ... after slot 0
 	output logic      [4:0][2:0]               owt
 `endif
 );
@@ -89,7 +92,7 @@ module ap68080_exec
 			if (u_fin) ex_w <= 1'b0;
 			else if (!ex_w) begin
 				ex_v <= v3; ue.v <= u3.v && v3[0];
-				ex_w <= PIPES == 1 && v3[0] && x3[0].n != 3'd0 && !x3[0].late;
+				ex_w <= v3[0] && x3[0].n != 3'd0 && !x3[0].late;
 			end
 		end
 		x1 <= ag_x; x2 <= x1; x3 <= x2;
@@ -158,7 +161,8 @@ module ap68080_exec
 			end
 		end
 	always_ff @(posedge clk) begin
-		own_q <= own; sel_q <= u_fin ? {(2*PIPES){S_R1}} : sel;
+		own_q <= own; sel_q <= u_fin ? {(2*PIPES){PIPES == 1 ? S_R1 : S_OWN}} : sel;
+		if (PIPES > 1 && u_fin) own_q[0] <= {2{u_res}};
 		for (int p = 0; p < PIPES; p++) sxw_q[p] <= x3[p].a_sxw && !u_fin;
 	end
 
@@ -195,7 +199,7 @@ module ap68080_exec
 		ap68080_alu alu (.ac(ex_c[g]), .cond(ex_x[g].cond), .a(a[g]), .b(b[g]), .ea(ex_ea),
 			.flags_in(ccr), .res(r), .flags_out(fl[g]), .cc_true(cc[g]), .trap(tr[g]));
 	end endgenerate
-	assign ex_taken = taken[0];
+	assign ex_taken = PIPES > 1 && ex_v[PIPES-1] && ex_x[PIPES-1].br != BR_NONE ? taken[PIPES-1] && !cut : taken[0];
 	assign ua = a[0];
 	assign ub = b[0];
 	assign ex_trap  = tr[0];
@@ -209,6 +213,8 @@ module ap68080_exec
 `endif
 	logic [4:0]      s_own, a_own, l_spec;
 	logic [4:0][2:0] s_ot, a_ot;
+	logic [PIPES-1:0] fv;                    // the slots whose flags count
+	always_comb for (int p = 0; p < PIPES; p++) fv[p] = ex_v[p] && !ex_w && !(p > 0 && cut);
 	always_comb begin
 		s_own = ccr_load ? owe_a : owe; s_ot = ccr_load ? owt_a : owt;
 		a_own = commit ? owe : owe_a;   a_ot = commit ? owt : owt_a;
@@ -222,7 +228,7 @@ module ap68080_exec
 		now    <= rst ? 3'd0 : now + 3'd1;
 		owe    <= s_own & ~l_spec; owt <= s_ot;
 		owe_a  <= a_own & ~l_arch; owt_a <= a_ot;
-		if (!ccr_load) for (int p = 0; p < PIPES; p++) for (int f = 0; f < 5; f++) if (ex_v[p] && !ex_w) begin
+		if (!ccr_load) for (int p = 0; p < PIPES; p++) for (int f = 0; f < 5; f++) if (fv[p]) begin
 			if (ex_x[p].ccr_we[f]) owe[f] <= 1'b0;
 			if (ex_x[p].l_we[f]) begin owe[f] <= 1'b1; owt[f] <= now; end
 		end
@@ -232,9 +238,10 @@ module ap68080_exec
 			for (int f = 0; f < 5; f++) if (!l_spec[f]) ccr[f] <= ccr_arch[f];
 		end
 		else for (int p = 0; p < PIPES; p++) for (int f = 0; f < 5; f++)
-			if (ex_v[p] && !ex_w && ex_x[p].ccr_we[f]) ccr[f] <= ex_u && u_fm[f] ? u_fl[f] : fl[p][f];
+			if (fv[p] && ex_x[p].ccr_we[f]) ccr[f] <= ex_u && u_fm[f] ? u_fl[f] : fl[p][f];
 	end
 `ifndef SYNTHESIS
+	always_ff @(posedge clk) owe_s0 <= ((s_own & ~l_spec & ~(ex_x[0].ccr_we & {5{fv[0]}})) | (ex_x[0].l_we & {5{fv[0]}})) & {5{!rst}};
 	always_ff @(posedge clk) wl <= '{v: ex_x[0].l_d || ex_x[0].l_we != 5'd0, d_v: ex_x[0].l_d, d: ex_x[0].d_reg, we: ex_x[0].l_we, tag: now, f: 5'd0};
 	always_ff @(posedge clk) ccr_s0 <= ((ex_u ? (u_fl & u_fm) | (fl[0] & ~u_fm) : fl[0]) & ex_x[0].ccr_we) | (((ccr & ~l_spec) | (lw.f & l_spec)) & ~ex_x[0].ccr_we);
 `endif

@@ -58,4 +58,10 @@ Not asked: trace bits, interrupts and stores in the last slot. The back end cuts
 
 (dated lines, only added to)
 
+- 2026-12-26: first usable state. Units, late results and pairs with `PIPES=2`; cuts; branches of slot 1 reach the fetch unit (`cp_bs` was slot 0's only, so the predictor
+  would never have learnt them). `tb_backend` drives stores into code, forbidden accesses, interrupts, traces and odd jumps between and behind the uops of a pair:
+  160 seeds with two pipes, 48 with one (`+flat`, the same programs), PASS. `PIPES=1`: 28 programs with `+wait=0` take the same clocks as before.
+- 2026-12-26: found by that bench: the target of an odd jump alone in its group was taken from slot 1 (the stacked address was 0); ORs of `taken` for a uop that is no branch.
+  DBcc's override has been on the ALU's result since `3425ddb` (T012).
+
 ## Result

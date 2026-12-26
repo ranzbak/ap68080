@@ -54,9 +54,12 @@ once for each long word of their data and code with an error there, in three cac
 long words must give an error. The cputest corpus has no bus errors (its AE groups are address errors): `tb/sets/buserr_insn.txt` runs the instructions whose routines or restart T023 changed.
 **Line fills** (T024). `tb_fill` is the whole core with random programs of loads, stores, CPUSH and CINV on a few lines, most of one set, with chipset writes to the line that is on the bus and
 with bus errors that come once: an access error may name only an operand that holds the bad long word. `bench_miss` and `bench_nocache` are measurements that check their sums: clocks of loops that miss, and without the caches.
-**Units beside the pipeline** (T028). `tb/unit/tb_backend.sv` with one pipe: seed 0 has every kind of late result in front of every kind of reader or
+**Units beside the pipeline** (T028). `tb/unit/tb_backend.sv`: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
 every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 24 loops: a wait too many fails as well as one too few.
+**Pairs** (T060b). `tb_backend PIPES=2 +events=-1`: random pairs, units between them, and something that comes between or behind the two uops: a store into code, a forbidden
+access, an interrupt, a trace of every instruction, a jump to an odd address. The bench plays the front end and offers only slot 1's uop after a cut. It checks the PC, flags and address of
+every frame, that each uop commits once, that no device byte is read twice, and that the fetch unit hears of each branch once. `PIPES=1 +flat` runs the same programs with one pipe.
 **FPU operations beside the pipeline** (T029). `t_fpu_dep` writes its code at run time: 14 producers of an FP register, FPSR, FPCR or FPIAR in front of 17 readers, 0 to 8
 instructions apart, then chains of 24 drawn ones; random operands (a third no ordinary number), random FPCR, traps, trace, and with `+irq=rand +timeout=30000000` a task switch in
 between. In lock step only: the program itself just compares two runs of the same code.
