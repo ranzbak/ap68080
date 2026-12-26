@@ -10,6 +10,8 @@
 // the unit's result stands in for both operands and the uop is a MOVE, or a Bcc whose condition is the unit's.
 // With one slot the result has slot 1's input of the operand multiplexers; with two it goes into the operand registers instead of `u_res`.
 //
+// Slot 1's Bcc on flags of slot 0 (ex_t.lb) is no branch here: `w_wrong`, in WB, looks at the CCR.
+//
 // A uop with a late result passes EX like one that writes nothing.  Per flag the CCR knows which one owes it: `owe`, and `owt`,
 // the clock (modulo 8) in which that uop was here.  A younger writer of the flag ends that; so does the late value.
 `default_nettype none
@@ -61,6 +63,8 @@ module ap68080_exec
 	output logic                               ex_trap, ex_chk, // CHK, TRAPcc takes its exception; CHK it is
 	output logic      [PIPES-1:0]              ex_odd,      // a jump through a register or memory, to an odd address
 	output logic                               ex_last,     // the group ends an instruction
+	output logic                               ex_lb,       // slot 1's branch is resolved in WB:
+	output logic                               w_lb, w_tk, w_wrong,    // ... it is one, taken, and predicted wrongly
 	// WB
 	output logic      [PIPES-1:0][31:0]        wb_res,
 	output logic      [4:0]                    ccr,         // after the group in WB
@@ -103,8 +107,8 @@ module ap68080_exec
 		if (!ex_w) for (int p = 0; p < PIPES; p++) begin
 			ex_c[p] <= p == 0 ? ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz) : ap68080_alu_pkg::alu_slot1(ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz));
 			ex_x[p] <= '{op: x3[p].op, sz: x3[p].sz, cond: x3[p].cond, ccr_we: x3[p].late ? 5'd0 : x3[p].ccr_we, imm: x3[p].imm[7:0], imm_b: x3[p].imm_b[7:0],
-			             d_v: x3[p].d_v && !x3[p].late, d_reg: x3[p].d_reg, br: x3[p].br, pred: x3[p].pred, alt: x3[p].alt, un: x3[p].un, n: x3[p].n,
-			             late: x3[p].late, l_d: x3[p].late && x3[p].d_v, l_we: x3[p].late ? x3[p].ccr_we : 5'd0, last: x3[p].last};
+			             d_v: x3[p].d_v && !x3[p].late, d_reg: x3[p].d_reg, br: x3[p].lb ? BR_NONE : x3[p].br, pred: x3[p].pred, alt: x3[p].alt, un: x3[p].un, n: x3[p].n,
+			             late: x3[p].late, l_d: x3[p].late && x3[p].d_v, l_we: x3[p].late ? x3[p].ccr_we : 5'd0, last: x3[p].last, lb: x3[p].lb};
 		end
 		else if (u_fin) begin
 			if (ex_x[0].br == BR_COND) begin ex_x[0].op <= OP_BCC; ex_x[0].cond <= {3'd0, !u_tk}; end
@@ -210,12 +214,18 @@ module ap68080_exec
 		ap68080_alu alu (.ac(ex_c[g]), .cond(ex_x[g].cond), .a(a[g]), .b(b[g]), .ea(ex_ea),
 			.flags_in(ccr), .res(r), .flags_out(fl[g]), .cc_true(cc[g]), .trap(tr[g]));
 	end endgenerate
-	assign ex_taken = PIPES > 1 && ex_v[PIPES-1] && ex_x[PIPES-1].br != BR_NONE ? taken[PIPES-1] && !cut : taken[0];
+	assign ex_taken = PIPES > 1 && ex_v[PIPES-1] && (ex_x[PIPES-1].br != BR_NONE || ex_lb) ? taken[PIPES-1] && !cut : taken[0];
 	assign ua = a[0];
 	assign ub = b[0];
 	assign ex_trap  = tr[0];
 	assign ex_chk   = ex_c[0].fchk;
 	assign ex_last  = PIPES > 1 && ex_v[PIPES-1] ? ex_x[PIPES-1].last : ex_x[0].last;
+	logic [3:0]      w_cond;
+	logic            w_pred;
+	assign ex_lb   = ex_x[PIPES-1].lb;
+	assign w_tk    = ap68080_alu_pkg::cc(w_cond, ccr[3:0]);
+	assign w_wrong = w_lb && w_tk != w_pred;
+	always_ff @(posedge clk) begin w_lb <= ex_lb; w_cond <= ex_x[PIPES-1].cond; w_pred <= ex_x[PIPES-1].pred; end
 	logic [4:0]      owe_a;                   // the same for the flags that have committed, in ccr_arch
 	logic [4:0][2:0] owt_a;
 `ifdef SYNTHESIS

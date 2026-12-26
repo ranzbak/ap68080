@@ -83,6 +83,8 @@ package ap68080_pkg;
 		logic        retarget;     // predicted taken, to a wrong address
 		logic [31:1] last;         // address of the branch's last word
 		logic [31:1] target;
+		logic        tk_r;         // `taken` of the one that redirects in this clock: a register
+		logic        was;          // the redirect of this clock is that of the branch reported in the clock before (ex_t.lb)
 	} bres_t;
 
 	// Predecoder: what the operation word says about the length (brief index extensions assumed)
@@ -301,6 +303,7 @@ package ap68080_pkg;
 		logic  [2:0] n;
 		logic        late, wst;
 		logic        last;       // of its instruction
+		logic        lb;         // slot 1: a Bcc that reads the flags of slot 0.  It is resolved in WB, from the CCR (FUSE)
 	} ex_t;
 
 	// ... and what of it is left in EX
@@ -321,6 +324,7 @@ package ap68080_pkg;
 		logic        l_d;
 		logic  [4:0] l_we;
 		logic        last;
+		logic        lb;         // (br is BR_NONE then)
 	} ee_t;
 
 	// A result that comes late, in the clock in which it is in the unit's result register

@@ -19,20 +19,7 @@ module ap68080_alu
 	output logic             trap                // CHK, TRAPcc
 );
 	wire logic [4:0] f = flags_in;
-	always_comb begin
-		logic t;
-		case (cond[3:1])
-			3'd0:    t = 1'b1;                       // T, F
-			3'd1:    t = !f[0] && !f[2];             // HI, LS
-			3'd2:    t = !f[0];                      // CC, CS
-			3'd3:    t = !f[2];                      // NE, EQ
-			3'd4:    t = !f[1];                      // VC, VS
-			3'd5:    t = !f[3];                      // PL, MI
-			3'd6:    t = f[3] == f[1];               // GE, LT
-			default: t = !f[2] && f[3] == f[1];      // GT, LE
-		endcase
-		cc_true = t ^ cond[0];
-	end
+	assign cc_true = cc(cond, f[3:0]);
 	function automatic logic pick(input logic b7, w15, l31, by, wd);
 		pick = by ? b7 : wd ? w15 : l31;
 	endfunction

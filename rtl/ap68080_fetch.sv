@@ -197,7 +197,7 @@ always_comb begin
 	logic [31:1] seq;
 	seq     = {f1_pc[31:4] + 28'(f1_v), f1_v ? 3'd0 : f1_pc[3:1]};
 	early   = ex_v ? ex_pc : redir_r ? rpc_r : seq;
-	early_h = ex_v ? ex_pc[4 +: HW] ^ c_ghp_n : (redir_r ? rpc_r[4 +: HW] : seq[4 +: HW]) ^ ghp;
+	early_h = ex_v ? ex_pc[4 +: HW] ^ (res.v && res.tk_r ? c_gh : c_ghp) : (redir_r ? rpc_r[4 +: HW] : seq[4 +: HW]) ^ ghp;
 	addr    = (tkn && !ex_v) ? s_tgt : early;
 	addr_h  = (tkn && !ex_v) ? s_h : early_h;
 	issue   = !sweep && (ex_v || (!dec_v && !bad_r && !miss && (redir_f || (go_r && !x_wait))));
@@ -491,7 +491,7 @@ always_ff @(posedge clk) begin
 	else if (fill_v && fl_ix[1:0] == 2'd3) fl_past <= 1'b1;
 	if (fl_end && fl_own) begin fe_1 <= fe_b; fe_v <= fe_b && fe_1; end
 	if (flush) begin xs <= X_IDLE; fl_own <= 1'b0; force_x <= 1'b0; fe_1 <= 1'b0; fe_v <= 1'b0; end
-	if ((ex_v && !res.v) || sweep) kv <= '0;
+	if ((ex_v && !res.v && !res.was) || sweep) kv <= '0;
 	if (!rst_n) begin
 		xs <= X_IDLE; rp1 <= 1'b0; rp2 <= 1'b0; busy <= 1'b0; fl_inv <= 1'b0; fl_val <= 1'b0; fill_req <= 1'b0;
 		fl_rr <= '0; force_x <= 1'b0; fl_own <= 1'b0; fl_kill <= 1'b0; kv <= '0; fe_1 <= 1'b0; fe_v <= 1'b0;

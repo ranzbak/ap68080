@@ -25,6 +25,7 @@ module ap68080_issue
 	import ap68080_pkg::drec_t, ap68080_pkg::dord_t, ap68080_pkg::iseq_t, ap68080_pkg::lane1_rec;
 #(
 	parameter int PIPES   = ap68080_pkg::PIPES,
+	parameter bit FUSE    = ap68080_pkg::FUSE,
 	parameter bit X080    = ap68080_pkg::X080,
 	parameter bit FINT_HW = ap68080_pkg::FINT_HW,
 	parameter bit FTRANS_HW = ap68080_pkg::FTRANS_HW
@@ -153,8 +154,9 @@ module ap68080_issue
 		assign b = pq[!turn];
 		// one address stage: beside another use of it, ADDQ #,An is an ALU's operation, whose sum the next address can have (uop_t.aq)
 		assign two  = a.ad && b.ad;
+		wire logic flg = a.fwr && b.frd && !(FUSE && b.br && !b.w0);      // (a Bcc may read them, not a DBcc: ex_t.lb)
 		assign pair = &ne && (turn || a.o.fol) && a.s0 && b.s1 && !(two && !(a.aq && !b.ix) && !(b.aq && !a.ix)) && !(a.br && b.br) &&       // rules 2, 3
-		              !hit(a.w0, a.f0, b) && !hit(a.w1, a.f1, b) && !(a.fwr && b.frd);             // rule 4
+		              !hit(a.w0, a.f0, b) && !hit(a.w1, a.f1, b) && !flg;             // rule 4
 		assign pop[0] = h_free && (turn ? pair : have);
 		assign pop[1] = h_free && (turn ? have : pair);
 		always_ff @(posedge clk) begin
@@ -178,7 +180,7 @@ module ap68080_issue
 			else if (!a.s0) nc[a.s1 ? 7 : 8] <= nc[a.s1 ? 7 : 8] + 1;                         // a branch or a store in slot 0; ... an instruction that goes alone
 			else if (!b.s1) nc[9] <= nc[9] + 1;
 			else if (two && !(a.aq && !b.ix) && !(b.aq && !a.ix)) nc[10] <= nc[10] + 1;
-			else if (a.fwr && b.frd) nc[11] <= nc[11] + 1;
+			else if (flg) nc[11] <= nc[11] + 1;
 			else nc[12] <= nc[12] + 1;                                              // registers
 			if (h_v && !h_free) nc[!room ? 13 : 14] <= nc[!room ? 13 : 14] + 1;                  // no room in the window; more uops
 		end
