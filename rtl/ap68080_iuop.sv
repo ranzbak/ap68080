@@ -49,6 +49,7 @@ module ap68080_iuop
 			uw.mfc = MFC_NORM; uw.lock = 1'b0; uw.locke = 1'b0; uw.wi = 1'b0; uw.ser = 1'b0; uw.loop = 1'b0; uw.dyn = 3'd0; uw.dynk = 5'd0;
 			uw.noupd = 1'b0; uw.upd2 = 1'b0; uw.jc = JC_NEVER; uw.jt = 10'd0; uw.cval = 16'd0; uw.last = 1'b1; uw.cond_inst = 3'd1; uw.cond = 4'd0;
 			uw.sxw = 2'd0; if (uw.b == S_OPW) uw.b = S_NONE;
+			if (!(word.a inside {S_EA0, S_EA0R, S_EA1, S_DX, S_DY, S_AX, S_AY, S_ZERO, S_LD, S_IMM, S_QUICK, S_MOVEQ, S_NPC})) uw.a = S_NONE;
 			uw.agb = word.agb == S_NONE ? S_NONE : word.agb == S_AX ? S_AX : S_AY; uw.agw = word.agw == S_NONE ? S_NONE : word.agw == S_AX ? S_AX : S_AY;
 		end
 `ifndef SYNTHESIS

@@ -9,6 +9,7 @@
 ;   11       trace: every instruction of a run of pairs, one exception each, in order
 ;   101-228  an interrupt 1 to 128 clocks after the store that asks for it, in a run of pairs: the stacked PC and the registers agree
 ;   301,302  flags: X of the first one, the others of the second
+;   401-456  ADDQ, SUBQ #,An beside a uop with an address, one that updates the stack pointer (or nothing) behind, then An as an address
 ;   998      an unexpected exception
 
 FAILREG	equ	$F100
@@ -143,10 +144,55 @@ flg	macro				; first, second, CCR
 	flg	<add.l d2,d1>,<moveq #-3,d0>,301,$18
 	flg	<add.l d2,d1>,<move.l d6,d0>,302,$10
 
+	move.w	#400,d7
+adr	macro				; An, ADDQ or SUBQ to it, the one beside it; what comes behind.  A long word of tab holds its address
+	addq.w	#1,d7
+	lea	(tab+16,pc),\1
+	moveq	#0,d0
+	full
+	\2
+	\3
+	\4
+	move.l	(\1),d0
+	cmp.l	\1,d0
+	bne	fail
+	lea	($3400).l,sp
+	endm
+adrs	macro				; An, the register of the other address
+	adr	\1,<addq.l #4,\1>,<move.l (\2),d1>,<move.l d6,-(sp)>
+	adr	\1,<move.l (\2),d1>,<subq.l #8,\1>,<move.l d6,-(sp)>
+	adr	\1,<addq.l #8,\1>,<move.l d6,-(sp)>,<movem.l d0/d1/a0,-(sp)>
+	adr	\1,<subq.l #4,\1>,<move.l d1,(\2)>,<nop>
+	adr	\1,<addq.w #4,\1>,<move.l (\2),d1>,<or.l d6,d1>
+	adr	\1,<move.l (\2),d1>,<addq.l #4,\1>,<addq.l #4,\1>
+	adr	\1,<move.l (\2),d1>,<addq.l #4,\1>,<add.l #4,\1>
+	adr	\1,<move.l (\2),d1>,<addq.l #4,\1>,<bsr sub>
+	endm
+	lea	(tab,pc),a1
+	adrs	a0,a1
+	adrs	a1,a0
+	adrs	a2,a0
+	adrs	a3,a0
+	adrs	a5,a0
+	adrs	a6,a0
+	lea	($3000).l,a0
+	movec	a0,msp
+	lea	(tab,pc),a0
+	move.w	#$3700,sr			; the stack pointer is another register
+	adrs	a1,a0
+	move.w	#$2700,sr
+	lea	(NOMEM).l,a0
+	lea	($02000100).l,a2
+
 	dbf	d5,again
 	move.w	#$600D,(DONEREG).l
 	bra	*
 
+	cnop	0,4
+tab:	rept	12
+	dc.l	*
+	endr
+sub:	rts
 h_acc:	cmp.w	#$7008,(6,sp)
 	bne	unexp
 	cmp.l	(2,sp),a4

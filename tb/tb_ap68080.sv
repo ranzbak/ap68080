@@ -417,6 +417,13 @@ always_ff @(posedge clk) begin
 	end
 end
 
+`ifndef NETLIST
+logic ctrace;                              // +commits: every micro-operation that commits
+initial ctrace = $test$plusargs("commits") != 0;
+always_ff @(posedge clk) if (ctrace) for (int p = 0; p < `PIPES; p++) if (dut.cmt[p].valid)
+	$display("%8d C%0d %08x %04x %s%s%s", cycles, p, dut.cmt[p].pc, dut.cmt[p].opw, dut.cmt[p].reg_we ? $sformatf(" r%0d=%x", dut.cmt[p].rnum, dut.cmt[p].val[31:0]) : "",
+	         dut.cmt[p].upd_we ? $sformatf(" u%0d=%x", dut.cmt[p].upd_reg, dut.cmt[p].upd_val) : "", dut.cmt[p].store ? $sformatf(" st %x", dut.cmt[p].st_addr) : "");
+`endif
 logic trace;
 always_ff @(posedge clk)
 	if (trace && ev)

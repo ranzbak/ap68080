@@ -51,7 +51,7 @@ module ap68080_issue
 	//----------------------------------------------------------------------
 	localparam int QA = 4;
 	drec_t                      first, h;         // the oldest one; ... in I1
-	drec_t [PIPES-1:0]          qi, qr_o, qo, hd; // the queues' inputs and heads; hd: if one is empty, what comes in
+	drec_t [PIPES-1:0]          qi, qr_o, qo, hd; // the queues' inputs and heads; hd: lane 0's if it is empty, what comes in
 	logic  [PIPES-1:0][31:0]    tr_q, tgs;
 	logic  [PIPES-1:0][QA:0]    qw, qr;
 	logic  [PIPES-1:0][QA-1:0]  h_ix, tix;
@@ -72,7 +72,7 @@ module ap68080_issue
 		ap68080_lutram #(.AW(QA), .DW(32)) t (.clk, .we(tv[g]), .wa(tix[g]), .wd(tg[g]), .ra(h_ix[g]), .q(tr_q[g]));
 		assign tgs[g]  = (tv[g] && tix[g] == h_ix[g]) ? tg[g] : tr_q[g];
 		assign ne[g]   = qw[g] != qr[g];
-		assign hd[g]   = ne[g] ? qo[g] : r[g];
+		assign hd[g]   = ne[g] || g != 0 ? qo[g] : r[g];
 		assign half[g] = (QA+1)'(qw[g] - qr[g]) >= (QA+1)'(8);
 		always_ff @(posedge clk) begin
 			tv[g] <= r_v[g]; tix[g] <= qw[g][QA-1:0];
@@ -145,8 +145,8 @@ module ap68080_issue
 		end
 		assign turn   = tn;
 		assign h_lane = hl;
-		assign first  = turn ? hd[1] : hd[0];
-		assign have   = turn ? ne[1] || r_v[1] : ne[0] || r_v[0];
+		assign first  = turn ? hd[1] : hd[0];     // (what comes in for an empty lane 1 goes through its queue: one multiplexer less on every bit)
+		assign have   = turn ? ne[1] : ne[0] || r_v[0];
 		assign oh     = ne[0] ? pq[0].o : ro[0];
 		assign a = pq[turn];                      // the oldest and the next one
 		assign b = pq[!turn];
