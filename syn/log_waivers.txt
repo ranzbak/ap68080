@@ -117,7 +117,9 @@ Synth 8-7129\] Port (d1\[(cont|more|ext\]\[[23]\]\[[0-9]+)\]?|pop\[[0-9]+\]|pre|
 # Lane 0: a bank prefix has four bits in `pop`; the attributes that only the predecoder uses.
 Synth 8-7129\] Port (pop|r_a)\[[0-9]+\] in module ap68080_dlane
 Synth 8-6014\] .* element (a_reg\[(fea|t0)\]|r_p1_reg|r_x_reg\[(ba|ill|k|lin|m2|noi|r2|rt|user|wr|x|y)\]|s_reg\[(aimm|exc|pcb|x0\]\[[23]|x1\]\[[2-4]|x\]\[(ba|m2|r2|user|wr|x|y))\]) was removed.*/ap68080_dlane\.sv
-Synth 8-3333\] propagating constant 0 across .*\(\\decode/g_lane\[1\]\.dd/(r_ppc_reg\[31\]|r_x_reg\[rd\]\[0\]|s_reg\[(fimm|x\]\[rd\]\[0)\]|w_reg\[3\]\[13\]) \)
+# r_x, s.x and w[3] of lane 1 are written with 0 only (ap68080_dlane.sv, LONG=0: q_x = '0, {32'd0, ext, opw}).  Vivado merges the equal registers and names only the
+# last one: r_x[rd][0] or [1], w[3][12], [13] or [15], by the build (T069: compared in the logs of T061, T065, T067, T074 and T069; an assertion in simulation).
+Synth 8-3333\] propagating constant 0 across .*\(\\decode/g_lane\[1\]\.dd/(r_ppc_reg\[31\]|r_x_reg\[rd\]\[[01]\]|s_reg\[(fimm|x\]\[rd\]\[[01])\]|w_reg\[3\]\[(12|13|15)\]) \)
 Synth 8-3333\] propagating constant 1 across .*\(\\decode/g_lane\[1\]\.dd/r_pd_reg\[legal\] \)
 Synth 8-3333\] propagating constant 0 across .*\(\\d1_reg\[1\]\[ext\]\[3\]\[15\] \)
 # The fields of lane 1's records that are always 0 (lane1_rec), and of slot 1's; the microcode address and jumps, which I1 of a slot does not look at.

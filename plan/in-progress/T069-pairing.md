@@ -149,3 +149,23 @@ multiplexer more. `bk[ar.d]` comes from a register of its own.
 
 **What is left:** two addresses a clock (a second port of the data cache) and the registers that slot 0 writes: another machine, not a rule. A PEA of a constant address could be one uop instead of two: about 7 to 12 clocks a pass (E),
 and one pipe would have them too.
+
+### The fits (`syn/gate_t069.sh` at 214c207)
+
+| at 8.815 ns | WNS | LUTs |
+|---|---|---|
+| two pipes, the four rules on | +0.148 (in the FPU: `fstate_busy` to `f_din`) | 28,428 |
+| two pipes, rules off | +0.260 (`u_reg[op]` to `g_aq.ao`) | 28,443 |
+| one pipe | +0.678 | 24,169 |
+
+The rules cost no LUTs. The script ends with FAIL for two reasons, neither from the rules:
+
+- **More than 9 levels** (carry chains counted per CARRY4), `u_reg[op]` to `g_aq.ao`: 4 end points, worst +0.540 with 14 levels. With the rules off there are 7 of them, +0.260, and they are the worst path of that build: a unit's
+  result forwarded to the adder of the ADDQs (T060). Accepted by the main session.
+- **`syn/check_log.sh`**: three constants of lane 1 with names that no waiver had: `r_x[rd][1]`, `s[x][rd][1]`, `w[3][12]` (rules off: `w[3][15]`). No table and no microcode is in this: with `LONG=0` `ap68080_dlane.sv` writes
+  `q_x = '0` into `r_x`, copies `r_x` into `s.x`, and `{32'd0, ext[1:0], opw}` into `w[4:0]`, whatever the instruction. Vivado merges equal registers into one and names only the one that is left. In the logs of T061, T065, T067 and T074
+  `w[3][12]`, `[14]`, `[15]` go into `w[3][13]` and `r_x[rd][1]` into `r_x[rd][0]`; here `[13]`, `[14]`, `[15]` into `[12]`, and `[rd][0]` into `[rd][1]`. The same registers, the same 0, one message each; only the order changed.
+  The waiver has these bits now; `syn/test/bad.txt` has their neighbours (`w[2]` of lane 1, `w[3]` of lane 0), which must still fail. The three logs and T074's are clean.
+  In simulation: an assertion in a copy that lane 1's `r_x`, `s.x.rd`, `r_pre` and `w[10:3]` stay 0: it does not fire in `tb/run_tests.sh` with `MODE="+wait=rand"` (all pass)
+  and in `tb/run_rand.sh 1 200`, two pipes (190,000 instructions of lane 1 in `t_pairst` alone). It fires at once when lane 1's `q_x.rd`, `w[3]` or `s.x.rd` gets bits of the operation word. With lane 0's own source for `w[3]` or `r_x` in
+  lane 1 it still does not fire: `lane1()` lets nothing longer than three words and no 68080 extension in, and the fetch unit gives 0 there.

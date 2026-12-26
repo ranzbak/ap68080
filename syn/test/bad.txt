@@ -22,3 +22,5 @@ CRITICAL WARNING: [Synth 8-6859] multi-driven net on pin Q with 1st driver pin '
 WARNING: [Synth 8-10929] literal value 'h1FF truncated to fit in 4 bits [/x/f.sv:11]
 WARNING: [Synth 8-151] case item 3'b001 is unreachable [/x/f.sv:13]
 WARNING: [Synth 8-693] zero replication count - replication ignored [/x/f.sv:1]
+INFO: [Synth 8-3333] propagating constant 0 across sequential element (\decode/g_lane[1].dd/w_reg[2][12] )
+INFO: [Synth 8-3333] propagating constant 0 across sequential element (\decode/g_lane[0].dd/w_reg[3][12] )
