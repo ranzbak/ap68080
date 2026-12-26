@@ -44,7 +44,7 @@ T074
 (dated lines, only added to)
 
 - 26 Dec: `t_dcway` fails on t074 at the third loop (24 KB, test 1). All its numbers there, step 64: nothing read up to 16 KB; 24 KB 256 of 384 lines a round; from 32 KB on every line, and in copyback mode
-  every line written back as well. Step 128: the same shares of half as many lines. The bench has registers in every 64 KB, so the test uses the long word $34 of each line, which meets none that matters.
+  every dirty line written back as well. Step 128: the same shares of half as many lines. The bench has registers in every 64 KB, so the test uses the long word $34 of each line, which meets none that matters.
 - 26 Dec: a turn of 2 bits for each set: `t_dcway` passes, no line read in any second round, 1,967,887 clocks (2,738,675 before, checks off).
 - 26 Dec: the traces of `study/` are not in the repository; mpega and Ink made anew with the hook (study E2d). No line is invalid after the start, so an invalid way first gives nothing: not built.
 - 26 Dec: the instruction cache has the same weakness (`fl_rr`, one counter for all sets; 8 of 32 KB for code in sequence): I221, not changed here.
@@ -57,4 +57,55 @@ T074
 
 ## Result
 
-(test command, result, commit hash)
+Lines read from the bus in the second round of a loop (written, then read again; `t_dcway`, copyback, both numbers of pipes alike):
+
+| Span, step 64 | 8 KB | 16 | 24 | 32 | 48 | 60 | 64 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Before (t074); half as many written back (their dirty block) | 0 | 0 | 512 | 1,024 | 1,536 | 1,920 | 2,048 |
+| After | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Step 128: half of these numbers before, 0 after. Write-through (read only once a round): half of them before, 0 after.
+
+Data misses per 1000 instructions on the traces (`study/README.md` E2d): copyback, and write-through, where stores take no line:
+
+| | Before | Turn for each set | LRU |
+|---|---:|---:|---:|
+| mpega | 1.82 / 1.08 | 1.49 / 0.85 | 1.36 / 0.84 |
+| Ink C | 2.05 / 1.23 | 1.97 / 1.14 | 1.90 / 1.12 |
+| Ink AMMX | 3.68 / 3.23 | 3.50 / 3.14 | 3.31 / 2.95 |
+| Dhrystone | 0.02 | 0.02 | 0.02 |
+
+Clocks (M, bench memory without waits), before and after, one pipe / two pipes. These programs fit in 16 KB or nearly, so nothing changes:
+
+| | Before | After |
+|---|---:|---:|
+| dhry.c, a pass | 905.5 / 746.6 | the same |
+| whet.c, a loop | 470,484 / 467,063 | the same |
+| xSysInfo, a pass (also with +slowack=15) | 616.3 / 580.6 | the same |
+| SysInfo SPEED, MFLOPS | 959.4, 402.4 / 664.3, 401.4 | the same |
+| AIBB Sort | 11,023,147 / 7,651,727 | 11,025,620 / 7,654,259 (+0.02, +0.03 %) |
+| AIBB Matrix | 294,972 / 255,415 | 294,935 / the same |
+| AIBB FMatrix | 516,301 / 484,883 | 516,302 / 484,864 |
+| AIBB Sieve, IMath, Dhrystone, Savage, FMath, CplxTest, TranTest | | the same |
+| bench_cpusha, 960 lines dirty, +slowack=0 / 7 / 15, without the extra fills | 30,499 / 49,753 / 82,051 (256 lines) | 110,080 / 184,957 / 307,399 (960 lines) |
+| ... an interrupt raised 200 clocks into it: to the handler, with the 200 | 317 / 509 / 731 | 395 / 555 / 731 |
+
+Acceptance, on the VM with the RTL of 2da4f93; p1: PIPES=1, p2: PIPES=2 FUSE=1:
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh`, all programs, all modes, p1 and p2 | ALL PASSED: 684 runs each, and 4 of t_fpmove_clk that wait for T068. With T074's `t_cpushirq`. p1 had `t_dcway` without its last part; the final one passes with p1 in all modes (on the PC) |
+| `tb/run_rand.sh 1 300 +irq=rand`, p1 and p2 | RAND PASS: 1,511,808 and 1,509,287 instructions in step |
+| `tb/run_rand.sh 301 200`, p1 and p2 | RAND PASS: 854,402 and 862,604 |
+| `tb/run_lock.sh t_irq_fuzz`, `t_irq_fpu` +irq=rand +wait=rand +seeds=20, p1 and p2 | LOCK PASS |
+| `tb/run_lock.sh t_cpushcode` +irq=rand +wait=rand +seeds=8 +timeout=20000000, p1 and p2 | LOCK PASS: 2,394,574 and 2,405,122 instructions |
+| `tb/run_lock.sh` t_cbsplit, t_cmodes, t_cache2 (p1 and p2), t_dcway (p2) | LOCK PASS |
+| `tb/run_unit.sh` backend, snoop, fill | PASS |
+| `fill` with 60 seeds, `t_cpushirq`, `t_dcway`, `t_berr_sweep`, `t_cmodes`, `t_cbsplit` in a copy with checks in the data cache: at `pick` `kln` is the line of the miss and `ks` rests; `vic` is one-hot and does not move from the push to the end of the fill | PASS |
+| `tb/lint.sh`, `ref/run_ref.sh t_dcway` | LINT PASS, REF PASS (stops where the model has a smaller cache) |
+| `syn/gate_t075.sh` | not run yet (main session) |
+
+Cost: 512 bits of LUT RAM, no register (a part of the RAM's address is `kln`, as for the dirty bits), no clock. Paths: new are `kln` -> `turns` -> `vic`, `turns` (D) and, in front of `k_go`, a 4:1 choice of the dirty bits by
+`turn` where they were masked by the register `vic`: as deep as the read of the dirty bits beside it. The write enables of the tag and data RAMs still begin at the register `vic`.
+
+Not checked: LUTs and timing (`syn/gate_t075.sh`), the board.
