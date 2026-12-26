@@ -45,6 +45,8 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 +0.498 ns. The first image with two pipes (p2b): 47,181 LUTs, 15,082 slices (95.2 %), 117 block RAM tiles, 66 DSP, every clock met (CPU +0.184 ns). Of that the CPU 28,170 LUTs, 50.5 tiles,
 21 DSP: `fetch` 4,140, `decode` with `issue` 5,476, `agen` 1,814, `exec` 1,950, `commit` 536, `dcache` with `biu` 1,774, registers 652, FPU with `fpif` 6,113, `muldiv` 832,
 `slow` 398, AMMX 2,406, bit fields 748. `syn/budget.json` has the ceilings for two pipes, from this image. `FUSE=1` (T061) adds 104 LUTs to the core alone, 28,783 -> 28,887 (M).
+FDIV and FSQRT in 21 and 24 clocks (T067) add 77 LUTs, 63 flip-flops, one block RAM and 6 DSP blocks to the core with one pipe, 24,116 -> 24,193 (M, both with T065). With two pipes 28,372 LUTs, 52 block RAMs,
+45 DSP, WNS +0.467 ns at 8.815 ns; the FPU with `fpif` 6,457 of its 6,600, so it is the module with the least room.
 
 What the requested items cost on top of this, and why they are not in the sum:
 
@@ -88,7 +90,7 @@ So 128 KB fits by count and leaves 3 to 5.5 tiles, too few for an ILA with wide 
 places in time at 96 to 98 % block RAM is not measured. T072 (`FTRANS_HW=1`, the default) needs 3 more (M); only the last row has them, and the second pipe's
 ports: the decoder's ROM is 7 RAMB36 + 1 RAMB18 and the microcode's 4 RAMB36. The divide's table (T067) is 1 more, in no row.
 
-DSP: 20 today (multiplier, FPU); AMMX multiplies add 8 to 16; the divide and root (T067) 6. 240 available. Not a limit.
+DSP: 45 in the core (M, T067), 6 of them FDIV and FSQRT. 240 available. Not a limit.
 
 ## 4. Timing
 

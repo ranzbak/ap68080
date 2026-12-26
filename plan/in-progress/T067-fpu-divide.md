@@ -87,6 +87,19 @@ The proof is a computation in 50-digit decimals, not interval arithmetic with di
 
 ## Result
 
+**Gate** (main session, 26 December, cdab174): `syn/gate_t067.sh` GATE T067 PASS, log clean, no path of T067 among the ten worst.
+
+| Fit | Result |
+|---|---|
+| fpu_128, the FPU in its shell at 7.815 ns | WNS +0.461 ns |
+| skel_137, the core with one pipe | reaches 7.18 ns; main with T065 but without T067 7.18 |
+| full_128, one pipe in a full device | reaches 7.65 ns, 1.17 ns left at 8.815 (wanted 1.0) |
+| skel2_113, two pipes at 8.815 ns | WNS +0.467 ns, 28,372 LUTs |
+| Cost, one pipe | +77 LUTs (at most 800), +63 FF, +1 block RAM (at most 2), +6 DSP |
+| `syn/check_util.py` on skel2_113 | UTIL OK; the FPU with `fpif` has 6,457 of 6,600 LUTs |
+
+The gate before it, on cc0960d, had failed at -0.747 ns (Progress).
+
 Commits 63a6e36 (unit, table, bench, the way behind the state machine), 2983bfd and the ones after it (tests, gate, documents).
 
 **Clocks** (unit bench, start to end, new (old)): FDIV, FSDIV, FDDIV, FSGLDIV 21 (67); FSQRT, FSSQRT, FDSQRT 24 (66); overflow one more, underflow 8 more, both as before; integer operand 28 and 31 (74, 73); a divisor that is a power
@@ -112,7 +125,7 @@ FMath is now 1.09 times as fast as on the AP68040 (552 clocks at 56.72 MHz). Wha
 | `tb/run_unit.sh fpu53 +n=400000` (VM) | PASS, 0 mismatches |
 | `sw/fpacc/run.sh 400` with `SIM=`, one and two pipes (this PC: the VM has no mpmath) | FPACC RUN PASS both; the core gives the model's results bit for bit; FTAN at most 1.5 units, next to k pi/2 as before |
 | `tb/lint.sh`; `syn/test/check_util_test.py` | LINT PASS; PASS |
-| yosys, the FPU alone (E for the cost) | LUTs 5,885 to 5,876, FF +86, DSP 9 to 16, RAMB36 3 to 4 |
+| yosys, the FPU alone (E for the cost) | LUTs 5,885 to 5,876, FF +86, DSP 9 to 16 (15 after the timing fix), RAMB36 3 to 4 |
 | `tb/build_fpu_pipe.sh`; `tb/run_unit.sh backend` with PIPES=1 and 2 | PASS; PASS, PASS |
 @REST@
 
