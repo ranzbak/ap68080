@@ -79,7 +79,8 @@ On the VM, after the merge of main (T067), p1: PIPES=1, p2: PIPES=2 FUSE=1:
 | `tb/run_lock.sh t_cpushcode` +irq=rand +wait=rand +seeds=20 +timeout=20000000 | LOCK PASS both: 6,004,711 and 5,996,264 instructions |
 | `tb/run_unit.sh backend` and `snoop`, p1 and p2; `fill` | PASS; seeds 1 to 20 |
 | `tb/lint.sh` | LINT PASS |
-| `syn/gate_t074.sh` | not run yet (main session) |
+| `syn/gate_t074.sh` at bdc3d86 | WNS +0.221 (p2, 28,452 LUTs, 52 block RAMs) and +0.246 (p1, 24,172 LUTs); GATE FAIL: three paths of 10 levels from `kln` to `ks`, and a message for `fp_x.k[2]` |
+| ... after the change below | not run yet (main session) |
 
 Planted faults, 26, each in a copy, with one or two pipes. 25 caught by `t_cpushirq`: stale `kc` (201); the first set not visited again, the start not at `rp`, the start's set not moved on, the last
 set cut (101, timeout); RESET's flush from set 0 (809); no invalidation of the instruction cache, two ways (timeout); traced twice (509); the next PC stacked (101); tags or dirty bits of ways and blocks
@@ -88,3 +89,11 @@ or in front of the instruction cache (906); no cut in front of the instruction c
 
 Not changed: CINVA (640 clocks for BC, an interrupt waits up to 1,100 at +slowack=15), and an interrupt behind a store miss with a dirty victim (about 370 clocks at 15).
 Second part: the wrapper has no line write today; the DDR3 behind it could take one: I220. Found on the way: I219.
+
+After the gate (26 Dec): `klast`, `kmark` and the dirty bits that K_SEL reads (`dirty_q`) are registers now, a clock old. What they come from (`kln`'s set, `kop`, `rp`, `rm`, `kfst`, the dirty RAM) changes only
+when `ks` goes to K_LOOK, or in K_SEL's cut, where `kcut` stands in front of `klast`; and every way to K_END and K_SEL has a clock of K_LOOK in it, `kset`'s too. No clock is added. The dirty bits are in it
+because T065's and T067's fits, before this task, had 10 levels from `kln` to `ks` already. `fp_x.k` is always X_EXC: waiver for bit 2.
+
+On the VM, in a copy that compares the three with their unregistered values in every clock of K_END and K_SEL (it stops with `klast` one clock later): `run_tests.sh` p2 all modes and p1 +wait=rand,
+`run_rand.sh 1 100 +irq=rand` p1 and p2, all with the clocks of bdc3d86; `t_cpushirq` +slowack=15 504 clocks at most; `bench_cpusha` the numbers above; `t_cpushcode` in lock step, 20 seeds, p2;
+`fill`, `backend` p1 and p2, `snoop` p2: all pass. Faults planted, all caught by `t_cpushirq` (101): the first set not visited again, a page's end, the last set cut, `klast` a clock late, the first set ends the round.
