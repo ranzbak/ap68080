@@ -1,0 +1,7 @@
+fault: a store behind a wrong prediction goes into the store buffer
+test: prog t_fuse +wait=0 +timeout=1500000
+--- a/rtl/ap68080_commit.sv
++++ b/rtl/ap68080_commit.sv
+@@ -189 +189 @@
+-		st    <= done && ex_st && !odd_a && !(ex_u && ux.nost) && !no_acc;
++		st    <= (done || lmis || (kill && redir)) && ex_st && !odd_a && !(ex_u && ux.nost) && !no_acc;

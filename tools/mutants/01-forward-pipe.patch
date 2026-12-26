@@ -1,0 +1,7 @@
+fault: what slot 0 wrote is forwarded where slot 1 reads a result of slot 1
+test: prog t_s1fwd +wait=0
+--- a/rtl/ap68080_exec.sv
++++ b/rtl/ap68080_exec.sv
+@@ -174 +174 @@
+-						if (ex_v[w] && ex_x[w].d_v && ex_x[w].d_reg == rn[k]) sel[p][k] = w == 0 ? S_R0 : S_R1;
++						if (ex_v[w] && ex_x[w].d_v && ex_x[w].d_reg == rn[k]) sel[p][k] = w == 0 || p == 1 ? S_R0 : S_R1;
