@@ -337,10 +337,12 @@ class Gen:
             return r.randrange(0x40000)
         return NC + r.randrange(0x200)
 
-    def addq(self, A):
-        """ADDQ or SUBQ to An, for a pair"""
+    def addq(self, A, move=False):
+        """ADDQ or SUBQ to An, or MOVEA.L Rn,An, for a pair"""
         self.hot = A
-        return uop(op='ADD', a_src=IMM, imm=self.rnd.choice((-8, -4, -2, -1, 1, 2, 4, 8)) & M32, b_src=REG, b_reg=A, d_v=1, d_reg=A, aq=1,
+        if move:
+            return uop(op='MOV', a_src=REG, a_reg=self.rnd.randrange(16), imm=0, d_v=1, d_reg=A, aq=1, pc=self.pc, opw=self.rnd.getrandbits(16), ilen=1)
+        return uop(op='ADD', a_src=IMM, imm=self.rnd.choice((-8, -4, -2, -1, 1, 2, 4, 8)) & M32, a_reg=A, b_src=REG, b_reg=A, d_v=1, d_reg=A, aq=1,
                    pc=self.pc, opw=self.rnd.getrandbits(16), ilen=1)
 
     def pointer(self, n):
@@ -587,8 +589,8 @@ class Gen:
                         self.group([u])
                     n -= len(us)
                 continue
-            q = self.rnd.random() if self.pipes > 1 else 1  # an ADDQ in slot 1, in slot 0
-            us = [self.addq(self.rnd.randrange(8, 16)) if 0.3 < q < 0.4 else self.pick()]
+            q = self.rnd.random() if self.pipes > 1 else 1  # an ADDQ in slot 1, in slot 0, or a MOVEA there
+            us = [self.addq(self.rnd.randrange(8, 16), q < 0.35) if 0.3 < q < 0.4 else self.pick()]
             if self.pipes > 1 and self.rnd.random() < 0.7:
                 # the second as decoded behind the first, with registers as they are now (it depends on none that change)
                 pc = self.pc
@@ -811,7 +813,7 @@ class Gen:
                     g(x); nop(d); g(y, 1); g([A(4, D1), A(5, D2)], 1)
         # ADDQ to An beside an address, in either slot; then An as base, as index, updated, by the ALU, by the next ADDQ: the next group waits a clock
         reg(A1, L + 0x40); reg(D1, 0); nop(8)
-        Q = lambda r, v: P(op='ADD', a_src=IMM, imm=v & M32, b_src=REG, b_reg=r, d_v=1, d_reg=r, aq=1)
+        Q = lambda r, v: P(op='ADD', a_src=IMM, imm=v & M32, a_reg=r, b_src=REG, b_reg=r, d_v=1, d_reg=r, aq=1)
         I = lambda r, a, **k: P(op='MOV', a_src=MEM, d_v=1, d_reg=r, mem=1, base_v=1, base=a, **k)
         beside = [lambda: I(4, A1, pinc=1, upd_v=1, upd_reg=A1, upd_amt=4), lambda: P(op='BCC', base_v=1, base=A0, upd_v=1, upd_reg=A1), lambda: I(4, A0),
                   lambda: P(op='MOV', a_src=REG, a_reg=A0, mem=2, base_v=1, base=A0), lambda: A(D2, 3)]

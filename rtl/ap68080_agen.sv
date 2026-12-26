@@ -143,7 +143,7 @@ module ap68080_agen
 		           late: in_uop[0].late, res: in_uop[0].late && (iu[0].d_v || iu[0].ccr_we != 5'd0), wst: in_uop[0].wst,
 		           frd: in_uop[0].frd, wa: in_uop[0].wa, wb: in_uop[0].wb, wd: in_uop[0].wd,
 		           fpu: in_uop[0].un == U_FP, fp: in_uop[0].fp};
-		if (PIPES > 1) for (int p = 0; p < PIPES; p++) if (in_v[p] && in_uop[p].aq) begin in_g.a.idx_v = 1'b1; in_g.a.idx = iu[p].op == OP_MOV ? iu[p].a_reg : iu[p].d_reg; end
+		if (PIPES > 1) for (int p = 0; p < PIPES; p++) if (in_v[p] && in_uop[p].aq) begin in_g.a.idx_v = 1'b1; in_g.a.idx = iu[p].a_reg; end
 		for (int p = 1; p < PIPES; p++) in_g.a.frd |= in_uop[p].frd & {2{in_v[p]}} & {1'b1, !(FUSE && iu[0].ccr_we[3:0] == 4'hF)};     // (slot 0's: no wait)
 		for (int p = 0; p < PIPES; p++) begin
 			in_g.x[p] = '{op: iu[p].op, sz: iu[p].sz, cond: iu[p].cond, ccr_we: iu[p].ccr_we,
@@ -542,7 +542,7 @@ module ap68080_agen
 			if ((x.br != BR_NONE || in_uop[0].bs.v) && (y.br != BR_NONE || in_uop[PIPES-1].bs.v)) bad_pair = "two branches";
 			if (x.br != BR_NONE && x.pred) bad_pair = "a taken branch in slot 0";
 			for (int p = 0; p < PIPES; p++) if (in_uop[p].aq) begin
-				if ((iu[p].op == OP_MOV ? iu[p].a_src != OS_REG : iu[p].op != OP_ADD || iu[p].a_src != OS_IMM || iu[p].b_src != OS_REG || iu[p].b_reg != iu[p].d_reg) || iu[p].sz != SZ_L || iu[p].d_reg[4:3] != 2'b01 ||
+				if ((iu[p].op == OP_MOV ? iu[p].a_src != OS_REG : iu[p].op != OP_ADD || iu[p].a_src != OS_IMM || iu[p].b_src != OS_REG || iu[p].b_reg != iu[p].d_reg || iu[p].a_reg != iu[p].d_reg) || iu[p].sz != SZ_L || iu[p].d_reg[4:3] != 2'b01 ||
 				    !iu[p].d_v || iu[p].ccr_we != 5'd0 || adr(iu[p]) || iu[p].br != BR_NONE || iu[p].imm != {{27{iu[p].imm[4]}}, iu[p].imm[4:0]}) bad_pair = "aq in a uop that is no ADDQ to An, no MOVEA";
 				if (iu[1-p].idx_v || in_uop[1-p].aq) bad_pair = "aq beside an index, or another aq";
 			end

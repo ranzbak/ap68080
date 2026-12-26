@@ -63,6 +63,9 @@ all dividends of 14 bits by all divisors of 8, signed and unsigned, then random 
 **Lane 1 of the decoder** (T060). `tb/build_decode.sh`: every operation word that the predecoder lets into lane 1, with six sets of words behind it, gives the same record as in lane 0;
 `tb_ap68080` counts the pairs that commit at $F2F8, and `t_s1fwd` asks for them. `t_pair`: what comes between the two of a pair in a program (access errors of either, trace, interrupts
 at every distance), passes with one pipe too.
+`t_pairst` (T069): the same for a store, a MOVEA.L Rn,An, the end of a MOVE from memory to memory or a PEA, NEG and NOT in slot 0: also the store's code right behind it, another exception behind
+the store, the addresses and loads that follow; and that the pairs are there (the options are in $F2E8). `+pairlog` and `tb/tools/pairs.py`: which rule kept two instructions apart, how
+often, and the most that it costs.
 
 **Pairs** (T060b). `tb_backend PIPES=2 +events=-1`: random pairs, units between them, and something that comes between or behind the two uops: a store into code, a forbidden
 access, an interrupt, a trace of every instruction, a jump to an odd address. The bench plays the front end and offers only slot 1's uop after a cut. It checks the PC, flags and address of

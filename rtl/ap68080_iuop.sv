@@ -268,7 +268,7 @@ module ap68080_iuop
 			end
 			else begin
 				mn.op = OP_ADD;
-				mn.oa = '{v: 1'b1, src: OS_IMM, r: 5'd0, mem: 1'b0};
+				mn.oa = '{v: 1'b1, src: OS_IMM, r: areg(h.opw[2:0], sp_reg), mem: 1'b0};      // (AG looks at operand a's register)
 				mn.ob = '{v: 1'b1, src: OS_REG, r: areg(h.opw[2:0], sp_reg), mem: 1'b0};
 				mn.od = mn.ob;
 				mn.sa = {{13{uw.dsel == DS_NQUICK}}, 4'd0} | {13'd0, uw.dsel == DS_NQUICK ? 4'd0 - {h.opw[11:9] == 3'd0, h.opw[11:9]} : {h.opw[11:9] == 3'd0, h.opw[11:9]}};
