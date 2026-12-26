@@ -41,6 +41,8 @@ tiles.** Above 36,000 LUTs the fit warning of the project applies and Paul is to
 | **Sum** | **26,800** | **31,300** | range 24,000 to 30,000 / 28,000 to 35,000 |
 | Image (rest 18,700) | 45,500 (72 %) | 50,000 (79 %) | today 53,317 |
 
+**The second pipe, measured** (M T060, core alone at 8.815 ns, `ad11333`): 28,792 LUTs with `PIPES=2`, 24,547 with one, so **+4,245** (first gate: +6,008); 50.5 block RAMs. WNS +0.218 / +0.498 ns.
+
 What the requested items cost on top of this, and why they are not in the sum:
 
 | Item | LUTs | Basis |
