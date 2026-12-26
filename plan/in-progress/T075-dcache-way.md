@@ -49,6 +49,10 @@ T074
 - 26 Dec: the traces of `study/` are not in the repository; mpega and Ink made anew with the hook (study E2d). No line is invalid after the start, so an invalid way first gives nothing: not built.
 - 26 Dec: the instruction cache has the same weakness (`fl_rr`, one counter for all sets; 8 of 32 KB for code in sequence): I221, not changed here.
 - 26 Dec: the first VM run of the two-pipe leg had no `sw/` in its copy of the tree: `run_tests.sh` stopped before the first program ("aborting"). Run again.
+- 26 Dec: planted faults, 11, each in a copy with two pipes. Ten caught at once by `t_dcway`: the turn stands still, moves two steps, is one for all sets, one for all with a step more behind set 255 (idea I219's
+  first rule: step 128 finds it), one for four sets, moves only for a clean or only for a dirty victim, `vic` is moved in the fill (test 1); `vic` is taken where the fill starts and not in front of the
+  push, or follows the turn between fills (test 4: dirty blocks lost). One survived: the push decided by the dirty bits of the last fill's way. The test now ends with 8,192 lines written or read by chance,
+  which finds it (test 3).
 
 
 ## Result

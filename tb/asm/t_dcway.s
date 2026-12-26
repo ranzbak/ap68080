@@ -4,6 +4,7 @@
 ; ($F2D0-$F2DC) and printed: $00MSSPPP, M: 1 write-through, 2 copyback, SS: step / 64, PPP: span in lines, then beats read, beats written.
 ; Four regions in turn, so a loop finds an empty cache or one full of other lines, dirty ones in copyback mode.  At the end of each turn
 ; CPUSHA, and memory is compared with a copy written past the cache: a line pushed from or filled into the wrong way shows there.
+; Then twice over all of them, each line written or read by chance: a dirty line is the victim behind a clean one.
 ;   1	the second round reads the bus
 ;   2	... or writes it, in copyback mode
 ;   3	a long word read is wrong
@@ -44,6 +45,7 @@ start:	move.l	#$0000C040,d0
 	movec	d0,dtt0
 	move.l	#$80008000,d0
 	movec	d0,cacr
+	moveq	#0,d5
 	moveq	#0,d4			; goes into every long word written
 	move.l	#$00100000,d6
 	bsr	run
@@ -96,6 +98,9 @@ run:	bsr	clear
 	cmp.w	#256,d2
 	bne	.step
 	bsr	check
+	bsr	mixed
+	bsr	mixed
+	bsr	check
 	rts
 
 ; a0: address, d1: end of the span
@@ -131,6 +136,24 @@ read:	bsr	range
 	bcs.s	.r
 	rts
 .bad:	failt	3
+
+; all 256 KB: a line is written or read, by chance, so that a set holds clean and dirty lines
+mixed:	lea	(MIR+DATA).l,a0
+	lea	(DATA+COPY).l,a1
+	move.w	#4096-1,d1
+.m:	add.l	#$9E3779B1,d5
+	bmi.s	.st
+	move.l	(a0),d0
+	cmp.l	(a1),d0
+	beq.s	.n
+	failt	3
+.st:	addq.l	#1,d4
+	move.l	d4,(a0)
+	move.l	d4,(a1)
+.n:	lea	64(a0),a0
+	lea	64(a1),a1
+	dbra	d1,.m
+	rts
 
 check:	dc.w	$F478			; cpusha dc
 	nop
