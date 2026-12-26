@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// D2, one lane: from the words of an instruction to a record (ap68080_decode.sv).  LONG: it takes instructions in parts
+// D2, one lane: from the words of an instruction to a record (ap68080_decode.sv).  LONG=0, lane 1: only instructions that
+// ap68080_predec's lane1() allows, of at most 3 words and without full extension words; without exceptions, FPU, AMMX, B and E registers
 `default_nettype none
 module ap68080_dlane
 	import ap68040_pkg::*, ap68040_upkg::*;
 	import ap68080_pkg::dslot_t, ap68080_pkg::drec_t, ap68080_pkg::pred_t, ap68080_pkg::brk_t;
-	import ap68080_pkg::x80_t, ap68080_pkg::pdt_t;
+	import ap68080_pkg::x80_t, ap68080_pkg::pdt_t, ap68080_pkg::lane1_rec;
 	import ap68080_pkg::BR_JUMP, ap68080_pkg::BR_CALL, ap68080_pkg::BR_RET;
 #(
 	parameter bit X080 = ap68080_pkg::X080,
@@ -67,6 +68,8 @@ module ap68080_dlane
 	                              input logic [15:0] w4);
 		ea_t e;
 		logic [31:0] bdx, pcs;
+		logic        full;
+		full = LONG && w0[8];
 		// the full-format base displacement (AX/PCX), formed for every mode, so
 		// PC16 and PCX (exclusive) add the PC with one adder
 		case (w0[5:4])
@@ -74,7 +77,7 @@ module ap68080_dlane
 			2'd3:    bdx = {w1, w2};
 			default: bdx = 32'd0;
 		endcase
-		if (!w0[8]) bdx = {{24{w0[7]}}, w0[7:0]};
+		if (!full) bdx = {{24{w0[7]}}, w0[7:0]};
 		pcs = pcb + ((idx == EM_PC16) ? sx16(w0) : bdx);
 		e = '0;
 		e.m    = idx;
@@ -89,7 +92,7 @@ module ap68080_dlane
 				e.xr = w0[14:12];
 				e.xl = w0[11];
 				e.sc = w0[10:9];
-				if (w0[8]) begin
+				if (full) begin
 					logic [15:0] o0, o1;
 					e.bs = w0[7];
 					e.is = w0[6];
@@ -285,6 +288,7 @@ module ap68080_dlane
 		q_pd.legal = q_w.ent != 9'd511 && (!q_w.ea1v || q_w.leg1) &&
 		             (!q_w.ea0v || (op[5:3] != 3'd7 ? q_w.leg0[0] : (!op[2] || op[1:0] == 2'b00) && q_w.leg0[op[2:0]]));
 		if (!X080 && x080_only(op)) q_pd.legal = 1'b0;
+		if (!LONG) q_pd.legal = 1'b1;
 	end
 	assign en = q_w.ent;
 	logic              r_v0, r_p1;                    // r_p1: the next part is the third
@@ -296,16 +300,16 @@ module ap68080_dlane
 	wire logic cont = LONG && d1.cont, more = LONG && d1.more;
 	logic              r_pre;
 	logic [31:1]       r_ppc;
-	assign pfx = X080 && !cont && !pre && d1.opw[15:4] == 12'h710;
+	assign pfx = LONG && X080 && !cont && !pre && d1.opw[15:4] == 12'h710;
 	x80_t              q_x, r_x;
-	generate if (X080) begin : g_x
+	generate if (X080 && LONG) begin : g_x
 		ap68080_x080 x80 (.op(d1.opw), .x(d1.ext[0]), .pre, .bank(pop[3:0]), .q(q_x));
 	end else begin : g_x
 		assign q_x = '0;
 	end endgenerate
 	always_ff @(posedge clk) begin
 		if (take && !cont) begin
-			r_pre <= pre; r_ppc <= ppc; r_x <= q_x;
+			r_pre <= LONG && pre; r_ppc <= ppc; r_x <= q_x;
 		end
 	end
 	always_ff @(posedge clk) begin
@@ -313,7 +317,8 @@ module ap68080_dlane
 		if (take) begin
 			r_p1 <= cont;
 			if (!cont) begin
-				w[4:0] <= {d1.ext, d1.opw};
+				w[4:0] <= LONG ? {d1.ext, d1.opw} : {32'd0, d1.ext[1:0], d1.opw};
+				if (!LONG) w[10:5] <= '0;
 				r_pd   <= q_pd;
 			end
 			else if (!r_p1) w[9:5] <= {d1.ext, d1.opw};
@@ -366,8 +371,8 @@ module ap68080_dlane
 		op = w[0]; w1 = w[1]; w2 = w[2];
 		fd = {w2[15], w2} + 17'd2;                    // FDBcc: its displacement counts from the third word
 		sn = '0;
-		fpg = op[15:6] == 10'b1111_0010_00;
-		am  = op[15:9] == 7'h7F;
+		fpg = LONG && op[15:6] == 10'b1111_0010_00;
+		am  = LONG && op[15:9] == 7'h7F;
 		sn.pc = r_pc; sn.pc2 = r_pc2; sn.ilen = r_len; sn.sz = r_pd.sz; sn.pr = r_pr;
 		sn.npc = r_pc + 31'(r_len);
 		sn.pcb = r_pc + 31'(r_pd.b);
@@ -403,12 +408,12 @@ module ap68080_dlane
 		// branches
 		bcc   = op[15:12] == 4'h6;
 		dbcc  = {op[15:12], op[7:3]} == 9'b0101_11001;
-		fbcc  = op[15:7] == 9'b1111_0010_1;
-		fdbcc = op[15:3] == 13'b1111_0010_0100_1;
+		fbcc  = LONG && op[15:7] == 9'b1111_0010_1;
+		fdbcc = LONG && op[15:3] == 13'b1111_0010_0100_1;
 		jmp   = op[15:6] == 10'b0100_1110_11;
 		jsr   = op[15:6] == 10'b0100_1110_10;
 		dir   = sn.i0 == EM_ABSW || sn.i0 == EM_ABSL || sn.i0 == EM_PC16;
-		sn.ret    = op == 16'h4E74 || op == 16'h4E75 || op == 16'h4E77;
+		sn.ret    = op == 16'h4E75 || (LONG && (op == 16'h4E74 || op == 16'h4E77));
 		sn.direct = r_pd.legal && (bcc || dbcc || fbcc || fdbcc || ((jmp || jsr) && dir));
 		sn.uncond = r_pd.legal && ((bcc && op[11:9] == 3'd0) || ((jmp || jsr) && dir));
 		sn.br_v   = r_pd.legal && (bcc || dbcc || fbcc || fdbcc || jmp || jsr || sn.ret);
@@ -423,10 +428,10 @@ module ap68080_dlane
 		else sn.bd = {{16{w1[15]}}, w1[15:1], w1[0] && !(X080 && dbcc)};
 		sn.dbl    = X080 && ((dbcc && w1[0]) || (fdbcc && w2[0]));
 		sn.d2     = r_pr.target - (sn.abs ? 31'd0 : r_pc2);
-		sn.m16   = op[15:6] == 10'b1111_0110_00 && op[5:4] != 2'd3;
+		sn.m16   = LONG && op[15:6] == 10'b1111_0110_00 && op[5:4] != 2'd3;
 		sn.x = r_x; sn.pre = r_pre; sn.ppc = r_ppc;
 		// CAS.L's operation word with 010101 atop the extension word: the 68080's MOVE16 <ea>,<ea>, of which (Ay)+,(Ax)+ is here
-		m16u     = X080 && op[15:6] == 10'b0000_1110_11 && op[5:0] != 6'h3C && w1[15:10] == 6'b010101;     // ($0EFC: CAS2.L)
+		m16u     = LONG && X080 && op[15:6] == 10'b0000_1110_11 && op[5:0] != 6'h3C && w1[15:10] == 6'b010101;     // ($0EFC: CAS2.L)
 		sn.m16u  = m16u;
 		// exceptions (doc/ISA.md 4.2).  A change of smode refetches what comes after it: it may be looked at here
 		mvr  = op == 16'h4E7A; mvx = movec_ok(w1[11:0]) || (X080 && (w1[11:1] == 11'h40E || w1[11:0] == 12'h808));   // 68080: ACC0, ACC1; PCR, if its unit agrees
@@ -441,6 +446,7 @@ module ap68080_dlane
 		else if (op[15:4] == 12'h4E4) sn.exc = {4'd2, op[3:0]};                                   // TRAP
 		else if (op[15:1] == 15'b0100_1110_0111_101 && !mvx) sn.exc = 8'd4;
 		else if (am && (op[5:0] == 6'h3F ? w1[7:4] != 4'd0 : !am_ok(op, w1, r_pd.i0))) sn.exc = 8'd11;
+		if (!LONG) sn.exc = 8'd0;
 		sn.ex = sn.exc != 8'd0;
 	end
 	// the first micro-instruction: the common forms of FPU and AMMX instructions have routines without jumps
@@ -453,6 +459,7 @@ module ap68080_dlane
 		k_v  = 1'b1;
 		k_rt = UA_JSR_K;
 		if (op[15:6] == 10'b0100_1110_10 && sn.direct) ;
+		else if (!LONG) k_v = 1'b0;
 		else if (op[15:6] == 10'b1111_0010_00) begin
 			k_rt = fpu_k(w[1], sn.i0, UA_ILLEGAL);
 			k_v  = k_rt != UA_ILLEGAL;
@@ -523,7 +530,7 @@ module ap68080_dlane
 			r.imm   = {w1, s.w[2]};
 			if (!X080) r.imm[3:0] = 4'd0;              // whole lines
 		end
-		else if (a.fea != 2'd0) begin
+		else if (LONG && a.fea != 2'd0) begin
 			r.ea0.m = a.fea[0] ? EM_AIP : EM_APD; r.ea0.r = op[2:0];
 			r.ea1.m = a.fea[0] ? EM_AIP : EM_APD; r.ea1.r = op[11:9];
 		end
@@ -532,7 +539,7 @@ module ap68080_dlane
 		if (s.x.m2) r.ext2[15:12] = s.x.r2;
 		if (s.x.ix) r.ext1[15:12] = w1[11:8];
 		// STOREI to a register: d is <vea>, for the values that are no AMMX register
-		if (op[15:9] == 7'h7F && op[5:0] != 6'h3F && w1[8] && w1[7:0] == 8'h04) {r.opw[6], r.ext1[11:8]} = {op[8], op[3:0]};
+		if (LONG && op[15:9] == 7'h7F && op[5:0] != 6'h3F && w1[8] && w1[7:0] == 8'h04) {r.opw[6], r.ext1[11:8]} = {op[8], op[3:0]};
 		if (s.x.ren[0]) begin r.opw[2:0] = {2'b11, s.x.rny[0]}; r.ea0.r = r.opw[2:0]; r.ea0.m = EM_DN; end
 		if (s.x.ren[1]) begin r.opw[11:9] = {2'b11, s.x.rny[1]}; r.ea1.r = r.opw[11:9]; end
 		if (s.x.ren[2]) r.ext1[15:12] = {3'b011, s.x.rny[2]};
@@ -544,6 +551,7 @@ module ap68080_dlane
 		r.br_v  = s.br_v; r.kind = s.kind; r.known = s.pr.known; r.way = s.pr.way;
 		r.pred  = s.br_v && (s.pr.taken || s.uncond || s.ret);
 		r.wrong = s.direct && s.pr.taken && !teq;
+		if (!LONG) r = lane1_rec(r);
 	end
 	assign r_v  = s_v && !die;
 	assign odd  = s.direct && s.bd[0];

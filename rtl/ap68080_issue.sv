@@ -22,7 +22,7 @@
 // end's: it cuts a pair when a trace bit is set or an interrupt waits.
 module ap68080_issue
 	import ap68040_pkg::*, ap68040_upkg::*;
-	import ap68080_pkg::drec_t, ap68080_pkg::dord_t, ap68080_pkg::iseq_t;
+	import ap68080_pkg::drec_t, ap68080_pkg::dord_t, ap68080_pkg::iseq_t, ap68080_pkg::lane1_rec;
 #(
 	parameter int PIPES   = ap68080_pkg::PIPES,
 	parameter bit X080    = ap68080_pkg::X080,
@@ -51,12 +51,12 @@ module ap68080_issue
 	//----------------------------------------------------------------------
 	localparam int QA = 4;
 	drec_t                      first, h;         // the oldest one; ... in I1
-	drec_t [PIPES-1:0]          qi, qo, hd;       // the queues' inputs and heads; hd: if one is empty, what comes in
+	drec_t [PIPES-1:0]          qi, qr_o, qo, hd; // the queues' inputs and heads; hd: if one is empty, what comes in
 	logic  [PIPES-1:0][31:0]    tr_q, tgs;
 	logic  [PIPES-1:0][QA:0]    qw, qr;
 	logic  [PIPES-1:0][QA-1:0]  h_ix, tix;
 	logic  [PIPES-1:0]          tv, ne, we, pop, half;
-	logic                       h_v, h_free, have, nul, turn, h_lane, pair, h_aq, h2_aq;       // h_aq: uop_t.aq
+	logic                       h_v, h_free, have, turn, h_lane, pair, h_aq, h2_aq;       // h_aq: uop_t.aq
 	always_comb begin                             // (the fields that a routine does not look at stay as they are)
 		qi = r;
 		we = r_v;
@@ -67,7 +67,8 @@ module ap68080_issue
 		end
 	end
 	generate for (genvar g = 0; g < PIPES; g++) begin : g_q
-		ap68080_lutram #(.AW(QA), .DW($bits(drec_t))) q (.clk, .we(we[g]), .wa(qw[g][QA-1:0]), .wd(qi[g]), .ra(qr[g][QA-1:0]), .q(qo[g]));
+		ap68080_lutram #(.AW(QA), .DW($bits(drec_t))) q (.clk, .we(we[g]), .wa(qw[g][QA-1:0]), .wd(g == 0 ? qi[g] : lane1_rec(qi[g])), .ra(qr[g][QA-1:0]), .q(qr_o[g]));
+		assign qo[g]   = g == 0 ? qr_o[g] : lane1_rec(qr_o[g]);
 		ap68080_lutram #(.AW(QA), .DW(32)) t (.clk, .we(tv[g]), .wa(tix[g]), .wd(tg[g]), .ra(h_ix[g]), .q(tr_q[g]));
 		assign tgs[g]  = (tv[g] && tix[g] == h_ix[g]) ? tg[g] : tr_q[g];
 		assign ne[g]   = qw[g] != qr[g];
@@ -85,7 +86,7 @@ module ap68080_issue
 		assign first = hd[0];
 		assign have  = ne[0] || r_v[0];
 		assign pop   = h_free && have;
-		assign turn  = 1'b0; assign h_lane = 1'b0; assign h_aq = 1'b0; assign h2_aq = 1'b0; assign nul = 1'b0; assign pair = 1'b0;
+		assign turn  = 1'b0; assign h_lane = 1'b0; assign h_aq = 1'b0; assign h2_aq = 1'b0; assign pair = 1'b0;
 	end else begin : g_two
 		// f0, f1, fx: the registers {An, number} of op[2:0] or EA0, of op[11:9] or EA1, and an index; u: used, w: written
 		typedef struct packed {
@@ -123,7 +124,7 @@ module ap68080_issue
 			p.frd = (t.frd && !(t.cc && d.opw[11:9] == 3'd0)) || (t.eop && (d.eop == OP_ADDX || d.eop == OP_SUBX || d.eop == OP_NEGX));
 			p.fwr = t.fwr;
 			st    = (t.w0 && m0) || (t.w1 && m1);
-			p.s1  = t.ok && !x_v && d.exc == 8'd0 && !d.mi && !d.po && !d.t0 && d.ren == 4'd0 && !d.ba && !o.odd && !o.nul;
+			p.s1  = t.ok && !x_v && d.exc == 8'd0 && !d.mi && !d.po && !d.t0 && d.ren == 4'd0 && !d.ba && !o.odd;
 			p.s0  = p.s1 && !st && !(t.br && (d.pred || !t.cc));
 			p.o   = o;
 			if (x_v) p.o = '0;
@@ -145,7 +146,6 @@ module ap68080_issue
 		assign first  = turn ? hd[1] : hd[0];
 		assign have   = turn ? ne[1] || r_v[1] : ne[0] || r_v[0];
 		assign oh     = ne[0] ? pq[0].o : ro[0];
-		assign nul    = !turn && oh.nul;
 		assign a = pq[turn];                      // the oldest and the next one
 		assign b = pq[!turn];
 		// one address stage: beside another use of it, ADDQ #,An is an ALU's operation, whose sum the next address can have (uop_t.aq)
@@ -168,7 +168,7 @@ module ap68080_issue
 		initial st = $test$plusargs("pairs") != 0;
 		always_ff @(posedge clk) if (st && !rst && !flush) begin
 			nc[0] <= nc[0] + 1;
-			if (!h_free) nc[1] <= nc[1] + 1; else if (!have) nc[2] <= nc[2] + 1; else if (nul) nc[3] <= nc[3] + 1;
+			if (!h_free) nc[1] <= nc[1] + 1; else if (!have) nc[2] <= nc[2] + 1;
 			else if (pair) nc[4] <= nc[4] + 1;
 			else if (!(ne[turn] && ne[!turn])) nc[5] <= nc[5] + 1;                 // the next one was not in the queue
 			else if (!turn && !a.o.fol) nc[6] <= nc[6] + 1;                        // there is none in lane 1
@@ -307,7 +307,7 @@ module ap68080_issue
 	always_ff @(posedge clk) begin
 		upc <= na;
 		if (h_free) begin
-			h_v  <= have && !nul;
+			h_v  <= have;
 			h    <= first;
 		end
 		if (ix_v) begin                            // D0-D7, A0-A7, B0-B7, 16 without a register, E0-E23
