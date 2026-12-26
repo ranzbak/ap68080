@@ -301,13 +301,16 @@ module DSP48E1 #(
 	reg [29:0] ar = 0; reg [17:0] br = 0; reg [47:0] cr = 0, pr = 0; reg signed [42:0] mr = 0;
 	wire [29:0] ai = A_INPUT == "CASCADE" ? ACIN : A;
 	wire [17:0] bi = B_INPUT == "CASCADE" ? BCIN : B;
-	wire signed [24:0] a = 25'(AREG != 0 ? ar : ai);
+	wire [29:0] af = AREG != 0 ? ar : ai;
+	wire signed [24:0] a = af[24:0];
 	wire signed [17:0] b = BREG != 0 ? br : bi;
 	wire signed [42:0] mi = a * b;
 	wire [47:0] m = 48'(MREG != 0 ? mr : mi);
 	wire [47:0] z = OPMODE[6:4] == 3'b001 ? PCIN : OPMODE[6:4] == 3'b101 ? {{17{PCIN[47]}}, PCIN[47:17]} :
 	                OPMODE[6:4] == 3'b011 ? (CREG != 0 ? cr : C) : 48'd0;
-	wire [47:0] s = z + m;
+	// X and Y together (UG479 tables 2-7 and 2-8): the product, or A:B with Y = 0 or C.  ALUMODE 0011 is Z - (X + Y)
+	wire [47:0] xy = OPMODE[3:0] == 4'b0101 ? m : {af, b} + (OPMODE[3:2] == 2'b11 ? (CREG != 0 ? cr : C) : 48'd0);
+	wire [47:0] s = ALUMODE == 4'b0011 ? z - xy : z + xy;
 	always @(posedge CLK) begin
 		if (RSTA) ar <= 0; else if (CEA2) ar <= ai;
 		if (RSTB) br <= 0; else if (CEB2) br <= bi;
@@ -317,8 +320,9 @@ module DSP48E1 #(
 	end
 	assign P = PREG != 0 ? pr : s, PCOUT = P, ACOUT = AREG != 0 ? ar : ai, BCOUT = BREG != 0 ? br : bi;
 	assign {CARRYCASCOUT, MULTSIGNOUT, OVERFLOW, UNDERFLOW, PATTERNBDETECT, PATTERNDETECT, CARRYOUT} = '0;
-	initial #1 if (AREG > 1 || BREG > 1 || ACASCREG != AREG || BCASCREG != BREG || USE_DPORT != "FALSE" || USE_MULT != "MULTIPLY" || USE_SIMD != "ONE48" ||
+	initial #1 if (AREG > 1 || BREG > 1 || ACASCREG != AREG || BCASCREG != BREG || USE_DPORT != "FALSE" || USE_SIMD != "ONE48" ||
 	            USE_PATTERN_DETECT != "NO_PATDET" || {IS_ALUMODE_INVERTED, IS_CARRYIN_INVERTED, IS_CLK_INVERTED, IS_INMODE_INVERTED, IS_OPMODE_INVERTED} != 0 ||
-	            OPMODE[3:0] != 4'b0101 || !(OPMODE[6:4] inside {3'b000, 3'b001, 3'b011, 3'b101}) || ALUMODE != 0 || CARRYIN || CARRYINSEL != 0 || INMODE != 0)
+	            !(USE_MULT == "MULTIPLY" ? OPMODE[3:0] == 4'b0101 : USE_MULT == "NONE" && (OPMODE[3:0] == 4'b0011 || OPMODE[3:0] == 4'b1111)) ||
+	            !(OPMODE[6:4] inside {3'b000, 3'b001, 3'b011, 3'b101}) || (ALUMODE != 0 && ALUMODE != 4'b0011) || CARRYIN || CARRYINSEL != 0 || INMODE != 0)
 		$fatal(1, "DSP48E1: an option that is not modelled (%m)");
 endmodule

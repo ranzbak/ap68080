@@ -16,7 +16,7 @@ t ours.txt; grep -E '^(PASS|FAIL|DIFFERS)' $d/ours.txt | cut -c1-300
 grep -q '^PASS' $d/ours.txt || exit 1
 cp $d/my.sv $d/my_ok.sv
 n=0
-while read -r f; do     # a fault each in the carry, the shift register, the byte write, the multiplier's cascade, the held output
+while read -r f; do     # a fault each in the carry, the shift register, the byte write, the multiplier's cascade, subtraction and third term, the held output
 	t fault.txt -e "$f"
 	cmp -s $d/my.sv $d/my_ok.sv && { echo "FAIL prims_test: nothing planted by $f"; exit 1; }
 	grep -q '^FAIL' $d/fault.txt || { echo "FAIL prims_test: not seen: $f"; exit 1; }
@@ -26,6 +26,8 @@ s/S\[2\] \? c2/S[1] ? c2/
 s/r\[14:0\], D/r[14:0], !D/
 s/if \(web\[4 \+ i\]\)/if (web[i])/
 s/\{\{17\{PCIN\[47\]\}\}/{17'd0/
+s/\? z - xy/? z + xy/
+s/2'b11 \? \(CREG/2'b10 ? (CREG/
 s/if \(ena\) la <= rd/la <= rd/
 END
 echo "PASS prims_test: $n faults seen"
