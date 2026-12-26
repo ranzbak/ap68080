@@ -409,13 +409,13 @@ module ap68080_units
 	logic  [2:0] laps;
 	wire logic   base   = sr[10:8] <= cut_m;
 	assign dc_int = irq && laps != LAPS;
-	wire logic   m_cut  = dc_cut || (m_ic && u.imm_b[5] && dc_int);      // (the data cache is done, but the instruction cache would take 128 clocks)
+	wire logic   m_cut  = dc_cut || (m_ic && u.imm_b[5] && u.imm_b[4] && dc_int);   // (the data cache is done, but the instruction cache would take 128 clocks)
 	assign m_fin    = (ms == M_ST && !st_busy && !m_ic && !m_dc) || (m_dce && (!m_ic || m_cut)) || (ms == M_INV && inv_done);
 	always_ff @(posedge clk) begin
 		if (m_dce) begin
 			if (base) cut_m <= m_cut ? sr[10:8] : 3'd7;
 			if (!m_cut) begin if (base) laps <= 3'd0; end
-			else if (dc_wrap || !dc_cut) laps <= laps + 3'd1;
+			else if (dc_wrap) laps <= laps + 3'd1;
 		end
 		if (rst) begin cut_m <= 3'd7; laps <= 3'd0; end
 	end

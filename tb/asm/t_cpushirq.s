@@ -14,7 +14,7 @@
 ;   600   level 7 at mask 7
 ;   700   a bus error on a push
 ;   800   STOP and RESET behind it
-;   900   CINVA, clean caches: latency only
+;   900   CINVA is not cut, and leaves the handler's stores alone; clean caches
 
 LIMIT	equ	567
 LIMITC	equ	1200			; CINVA is not ended early: 512 clocks, and 128 for the instruction cache
@@ -101,6 +101,14 @@ start:	move.l	#$0200C020,d0
 	move.w	#31,(step).l
 	lea	op_bc(pc),a2
 	bsr	sweep
+	move.l	#act0,(act).l		; ... finer where the data cache ends and the instruction cache would begin
+	move.w	(last).l,d3		; (measured with cold caches: the end is 400 clocks before it)
+	sub.w	#400,(last).l
+	sub.w	#1000,d3
+.ic:	bsr	round
+	addq.w	#5,d3
+	cmp.w	(last).l,d3
+	blo.s	.ic
 	lea	op_pdc(pc),a2
 	bsr	sweep
 	lea	op_pbc(pc),a2
@@ -384,8 +392,13 @@ traces:	moveq	#1,d3
 
 clean:	moveq	#1,d3
 	clr.l	(maxl).l
-.l:	move.l	#act0,(act).l
+.l:	move.l	#act1,(act).l		; (its stores come behind CINVA, and stay)
 	bsr	clr
+	move.l	(ndirt).l,d0
+	move.l	d0,(H1-CB).l
+	move.l	d0,(H2-CB).l
+	move.l	d0,(H3-CB).l
+	move.l	d0,(H4-CB).l
 	move.w	#0,(IPLREG).l
 	move.w	#$2000,sr
 	move.w	d3,(IRQIN).l
@@ -393,9 +406,24 @@ clean:	moveq	#1,d3
 .w:	tst.l	(nirq).l
 	beq.s	.w
 	move.w	#$2700,sr
-	add.w	#11,d3
+	cmp.w	#200,d3			; between these two it is inside CINVA for certain, which is not cut
+	blo.s	.n
+	cmp.w	#500,d3
+	bhi.s	.n
+	cmp.l	#op_cdc,a2
+	blo.s	.n
+	cmp.l	#op_cbc,a2
+	bhi.s	.n
+	tst.l	(nrest).l
+	need	eq,6
+	move.l	(ndirt).l,d0
+	cmp.l	(H1).l,d0
+	need	eq,4
+	cmp.l	(H4).l,d0
+	need	eq,4
+.n:	add.w	#11,d3
 	cmp.w	#700,d3
-	bls.s	.l
+	bls	.l
 	cmp.l	#op_cdc,a2
 	blo.s	lat
 	cmp.l	#op_cbc,a2
