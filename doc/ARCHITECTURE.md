@@ -353,7 +353,7 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 | `ap68080_issue.sv` | `ap68040_useq.sv` (trial: `study/rtl/x_join.sv`) | D3 with the microcode sequencer; the microcode is kept. No update of an address register is delayed into a later uop, and MOVEM loads its registers in order from a copy of the address. Groups: section 4. I1 and I2 of one slot are `ap68080_iuop.sv` |
 | `ap68080_rf.sv` | new (trial: `study/rtl/x_rf.sv`) | section 8 |
 | `ap68080_agen.sv` | new | AG |
-| `ap68080_dcache.sv` | new (trial: `study/rtl/x_dc.sv`) | DC1..DC3, store buffer, cache modes: `MEMORY.md` |
+| `ap68080_dcache.sv` | new (trial: `study/rtl/x_dc.sv`) | DC1..DC3, store buffer, cache modes, the way of the next line: `MEMORY.md` |
 | `ap68080_exec.sv` | new (trial: `study/rtl/x_ex.sv`) | one `ap68080_alu.sv` per pipe |
 | `ap68080_alu.sv`, `ap68080_alu_pkg.sv` | `ap68040_alu.sv` | controls decoded in DC3; Z of a sum beside the adder. The old module is the reference of `tb/unit/tb_alu.sv` |
 | `ap68080_units.sv` | new, around the next three, the multiplier and the FPU | only in pipe 0 |

@@ -1,7 +1,5 @@
 ; how long CPUSHA DC takes with 960 dirty lines, 960 lines with one dirty long word, clean; and an interrupt raised inside it
 ; (t_cpushirq checks what this measures)
-; The data cache takes its ways in turn over all sets, so 60 KB in sequence would use the same 16 KB four times: a miss more every 16 KB
-; (before T074 it was missing here, and only 256 lines were dirty)
  org 0
  dc.l $8000,start
  rept 24
@@ -43,10 +41,8 @@ irq:
  rte
 full:
  lea $10000,a0
- lea $7000,a1
  move.w #960*4-1,d1
 .a:
- bsr.s way
  move.l d1,(a0)+
  move.l d1,(a0)+
  move.l d1,(a0)+
@@ -56,22 +52,12 @@ full:
  rts
 one:
  lea $10000,a0
- lea $7000,a1
  move.w #960-1,d1
 .b:
- bsr.s way
  move.l d1,(a0)
  lea 64(a0),a0
  dbra d1,.b
  nop
- rts
-way:
- move.w a0,d2
- and.w #$3FFF,d2
- bne.s .c
- tst.l (a1)               ; (sets 192 on: they hold only three lines of the 60 KB)
- lea 64(a1),a1
-.c:
  rts
 bad:
  move.w #$BAD0,($F102).l

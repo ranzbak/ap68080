@@ -32,11 +32,24 @@ T074
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+1. `t_dcway` first: spans of 8 to 64 KB, step 64 and 128, write-through and copyback, the cache empty or full of other lines; the bus reads and writes of the second round counted. Red on t074.
+2. The rule: a turn of 2 bits for each set in a LUT RAM with one address, that of `kln`, which holds the line of the miss from the first clock of W_VIC on, as the dirty bits already use it. Where W_VIC ends (`pick`)
+   `vic` takes the way and the turn goes on. `vic` then stays until the next `pick`: over the push (`kop.vic`) and the fill. No clock more; `vic` stays a register in front of the write enables.
+   A fill that is given up has used its turn: harmless. The start value does not matter: four fills in a set take four ways from any start.
+3. Traces: today's rule, 2 bits a set, LRU, for mpega, Ink, Dhrystone. An invalid way first only if they show a gain.
+4. `bench_cpusha` without its extra fills. Planted faults. Acceptance, `syn/gate_t075.sh`, documents.
 
 ## Progress
 
 (dated lines, only added to)
+
+- 26 Dec: `t_dcway` fails on t074 at the third loop (24 KB, test 1). All its numbers there, step 64: nothing read up to 16 KB; 24 KB 256 of 384 lines a round; from 32 KB on every line, and in copyback mode
+  every line written back as well. Step 128: the same shares of half as many lines. The bench has registers in every 64 KB, so the test uses the long word $34 of each line, which meets none that matters.
+- 26 Dec: a turn of 2 bits for each set: `t_dcway` passes, no line read in any second round, 1,967,887 clocks (2,738,675 before, checks off).
+- 26 Dec: the traces of `study/` are not in the repository; mpega and Ink made anew with the hook (study E2d). No line is invalid after the start, so an invalid way first gives nothing: not built.
+- 26 Dec: the instruction cache has the same weakness (`fl_rr`, one counter for all sets; 8 of 32 KB for code in sequence): I221, not changed here.
+- 26 Dec: the first VM run of the two-pipe leg had no `sw/` in its copy of the tree: `run_tests.sh` stopped before the first program ("aborting"). Run again.
+
 
 ## Result
 

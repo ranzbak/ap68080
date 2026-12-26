@@ -197,7 +197,9 @@ module ap68080_dcache
 	//----------------------------------------------------------------------
 	// the RAMs: read in DC1; written by a store leaving the buffer and a fill; the tags by a fill and `ks`
 	//----------------------------------------------------------------------
-	logic [WAYS-1:0]        vic;              // the way the next fill takes, one-hot, in turn
+	logic [WAYS-1:0]        vic;              // the way that the fill takes, one-hot: from the victim's push to the last beat
+	logic [1:0]             turn;             // ... the next one, of the set of kln; every set counts on its own, from anywhere
+	logic                   pick;             // vic takes it
 	logic [WAYS-1:0][1:0][3:0] dwe;           // [way][bank][byte]; bank 0: lanes 0-3, byte 3: the first
 	logic [1:0][3:0]        dbe;
 	logic [1:0][IW+2:0]     dwa, dra;
@@ -250,6 +252,8 @@ module ap68080_dcache
 				.wd(!k_end), .ra(kln[IW+5:6]), .q(dirty[g][h]));
 		end
 	end endgenerate
+
+	ap68080_lutram #(.AW(IW), .DW(2)) turns (.clk, .we(pick), .wa(kln[IW+5:6]), .wd(turn + 2'd1), .ra(kln[IW+5:6]), .q(turn));
 
 	//----------------------------------------------------------------------
 	// DC2
@@ -536,7 +540,9 @@ module ap68080_dcache
 	end
 	// a fill, when the stores have left: at once if the victim has nothing to write
 	logic wf, ra_end;                         // the access that waits: wants a line; needs all of it
-	wire logic k_go = st == W_VIC && !dw_pend && !filling && (!wf || (dirty[0] & {4{vic[0]}} | dirty[1] & {4{vic[1]}} | dirty[2] & {4{vic[2]}} | dirty[3] & {4{vic[3]}}) != '0);
+	wire logic v_go = st == W_VIC && !dw_pend && !filling;          // (kln: the line that is wanted, or in the way)
+	wire logic k_go = v_go && (!wf || dirty[turn] != '0);
+	assign pick = v_go && wf;
 	wire logic replay = kill && !redir;
 	wire logic stop   = flush || is == I_STOP || is == I_RUN;
 	wire logic still  = st == W_STOP && clear && !dw_pend;          // nothing is under way here, and nothing comes
@@ -562,18 +568,19 @@ module ap68080_dcache
 	end
 	assign solo    = part_ok;
 	assign dr_v    = (filling || st == W_BUS) && !dw_pend;     // (nothing else comes before the bus unit has taken a fill)
-	wire logic f_go = wf && ((st == W_VIC && !dw_pend && !filling && !k_go) || (st == W_LINE && rdy));
+	wire logic f_go = wf && ((v_go && !k_go) || (st == W_LINE && rdy));
 	assign dr_fill = filling;
 	assign dr      = ra_q;
 	always_ff @(posedge clk) begin
 		if (rst) begin
 			st <= W_LINE; go <= 1'b0; part_next <= 1'b0; part_ok <= 1'b0; hold_be <= '0;
-			vic <= WAYS'(1); filling <= 1'b0; wf <= 1'b0; got <= '0; aerr <= 1'b0; nofill <= 1'b0;
+			filling <= 1'b0; wf <= 1'b0; got <= '0; aerr <= 1'b0; nofill <= 1'b0;
 		end
 		else begin
+			if (pick) vic <= WAYS'(1) << turn;
 			if (f_go) begin filling <= 1'b1; wf <= 1'b0; got <= '0; end
 			if (fbeat && dr_word[1:0] == 2'd3 && !dr_err && !dr_bad) got[dr_word[3:2]] <= 1'b1;
-			if (filling && dr_done) begin filling <= 1'b0; vic <= {vic[WAYS-2:0], vic[WAYS-1]}; end
+			if (filling && dr_done) filling <= 1'b0;
 			case (st)
 				W_GO:    if (stop && go) begin st <= W_STOP; go <= 1'b0; end
 				W_STOP:  if (!stop) begin st <= W_GO; go <= 1'b1; end
