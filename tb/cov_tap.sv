@@ -206,7 +206,7 @@ module cov_tap;
 			`COV("pair order lane 0 first", `IS.em[1] && !`IS.h_lane)
 			`COV("pair order lane 1 first", `IS.em[1] && `IS.h_lane)
 			`COV("pair addq first", `IS.em[1] && `IS.h_aq)
-			`COV("pair movea first", `IS.em[1] && `IS.h_aq && `IS.uw.ag == ap68040_upkg::AGM_VAL0)
+			`COV("pair movea first", `IS.em[1] && `IS.h_aq && `IS.h_mv)
 			`COV("pair last uop first", `IS.em[1] && `IS.upc != `IS.h.rt)
 			`COV("pair neg first", `IS.em[1] && `IS.h.rt == ap68040_upkg::UA_UNARY)
 			`COV("pair addq second", `IS.em[1] && `IS.h2_aq)

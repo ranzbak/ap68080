@@ -20,7 +20,7 @@ module ap68080_iuop
 )(
 	input  wire logic        clk, rst, flush,
 	input  wire logic        emit,                // h and uw give a uop in this clock
-	input  wire logic        aq,                  // ADDQ, SUBQ #,An, and in slot 0 MOVEA.L Rn,An, as an ALU's operation (uop_t.aq)
+	input  wire logic        aq, mv,              // ADDQ, SUBQ #,An, and in slot 0 MOVEA.L Rn,An (mv), as an ALU's operation (uop_t.aq)
 	input  wire drec_t       rec,
 	input  wire uword_t      word,
 	input  wire iseq_t       sq,                  // slot 0: what the sequencer says
@@ -260,7 +260,7 @@ module ap68080_iuop
 		mn.aq  = aq;
 		if (aq) begin
 			mn.sz = SZ_L; mn.uw.ag = AGM_NONE;
-			if (!S1 && uw.ag == AGM_VAL0) begin
+			if (mv) begin
 				mn.op = OP_MOV;
 				mn.oa = '{v: 1'b1, src: OS_REG, r: h.ea0.m == EM_AN ? areg(h.ea0.r, sp_reg) : {h.ren[0], 1'b0, h.ea0.r}, mem: 1'b0};
 				mn.od = '{v: 1'b1, src: OS_REG, r: areg(h.opw[11:9], sp_reg), mem: 1'b0};
