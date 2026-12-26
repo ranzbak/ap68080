@@ -253,7 +253,7 @@ two addresses of the same memory, double faults, the reset line in the middle of
 
 ## 4. Mutants
 
-A checker counts only after it has caught a planted fault (trap B4). `tools/mutants/` holds RTL patches of one changed line, each with the fault and the one test that must catch it in its head;
+A checker counts only after it has caught a planted fault (trap B4). `tools/mutants/` holds small RTL patches, each with the fault and the one test that must catch it in its head;
 `JOBS=5 tools/mutants/run.sh [patch ...]` (on the VM, 5 to 6 minutes) applies each to a copy, with `PIPES=2 FUSE=1`, runs its test and expects a check that fails; the test must pass without the fault. A patch that no longer fits, a build
 that fails, or a test without a result is an ERROR, not a catch. To make one: `diff -U0` (no context: work beside the line does not break it), from a line that is in the file once.
 
