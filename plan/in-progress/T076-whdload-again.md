@@ -24,5 +24,9 @@ Whether every WHDLoad title fails; whether the option NoMMU changes it (WHDLoad 
 - 26 Dec: `x_whd0` to `x_whd3` (branch t076): t_cpushcode with all 256 combinations of DTT0, ITT0, CACR before and CACR after; T073 had 14 of them and none with the caches off before.
   All 16 runs PASS on the VM (+wait=rand, with and without +irq=rand, one pipe and two): the cache modes alone are not it. Eleven places in a line, not 32.
 - 26 Dec: Paul is asked to try WHDLoad's NoMMU and to send .whdl_register.
+- 26 Dec 22:4x, Paul on image p5a: **with WHDLoad's option NoMMU the demos run.** So what stops them is WHDLoad's use of an MMU this core does not have. HOW that ends in vector 4 behind CPUSHA is not
+  shown: reading WHDLoad's MMU setup would need its unpacked program, which we leave alone.
+- WHDLoad 18.7's manual: without the MMU its default setup turns BOTH caches off for the program it starts; `DCache` turns both on, `Cache` the instruction cache only. Its memory protection is lost.
+  It never uses the MMU of a Vampire (since 18.3), how it recognises one is not known. To try: `Set68080` (AttnFlags bit 10), then a title without NoMMU.
 
 ## Result
