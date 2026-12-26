@@ -119,7 +119,7 @@ module ap68080_issue
 			p.w1 = t.wx || (t.e1 && (d.ea1.m == EM_AIP || d.ea1.m == EM_APD || (t.w1 && d.ea1.m <= EM_AN)));
 			p.ad  = t.ag || m0 || m1;
 			p.ix  = x0 || x1 || (d.ea0.m <= EM_AN && (t.av || (t.v0 && d.sz != SZ_L)));       // (MOVEA.L Rn,An has Rn as base)
-			p.aq  = t.ag && t.ya && t.wy;
+			p.aq  = t.ag && t.ya && t.wy && !(smode && d.opw[2:0] == 3'd7);      // (the back end has it for the registers 8 to 15: not for ISP, MSP)
 			p.br  = t.br;
 			p.frd = (t.frd && !(t.cc && d.opw[11:9] == 3'd0)) || (t.eop && (d.eop == OP_ADDX || d.eop == OP_SUBX || d.eop == OP_NEGX));
 			p.fwr = t.fwr;
