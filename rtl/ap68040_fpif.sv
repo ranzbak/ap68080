@@ -215,6 +215,7 @@ logic        f_soon;           // the state machine is about to finish
 logic        f_pdone;          // the request went into the pipeline (this cycle)
 logic        f_taken;          // ... or the state machine has it
 logic        en0;
+logic        f_nmw;            // ... it will take it soon
 logic  [7:0] f_wn;             // registers that the pipeline writes later than in 3 clocks
 logic        hv, hl;           // the request registers (f_class ... f_dnice) hold a request; it is one that has `left`
 logic        ld;               // they can be loaded
@@ -256,7 +257,7 @@ ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X
 	.fm_sel(f_fmsel), .fm_we(f_fmwe), .fm_wdata(f_din), .fm_rdata(f_fmrd),
 	.use_set(f_use), .fpu_used(f_used), .pbusy(f_pbusy), .soon(f_soon), .pdone(f_pdone),
 	.okv_next(f_okvn), .sel_x(1'b1), .aok_x(f_aok), .bok_x(f_bok),
-	.opmode_n(n_opm), .op_class_n(n_class), .src_fmt_n(n_fmt), .n_ld(ld), .taken(f_taken), .fr_ns(ns), .en0(en0), .wr_n(f_wn), .st_ok(st_ok), .st_ra(st_ra), .st_rd(st_rd),
+	.opmode_n(n_opm), .op_class_n(n_class), .src_fmt_n(n_fmt), .n_ld(ld), .taken(f_taken), .fr_ns(ns), .en0(en0), .nmw(f_nmw), .wr_n(f_wn), .st_ok(st_ok), .st_ra(st_ra), .st_rd(st_rd),
 	.fstate_unimp(s_unimp),
 	.fstate_cmd1(s_cmd1), .fstate_cmd3(s_cmd3),
 	.fstate_stag(s_stag), .fstate_dtag(s_dtag), .fstate_flags(s_flags),
@@ -768,8 +769,8 @@ always_ff @(posedge clk)
 		if (ld) begin hv <= q_ne || fsq || req; hl <= q_ne || fsq; end
 		frun <= (hv && hl && f_taken && !f_pdone) || (frun && !f_done);
 		piped <= hv && hl && f_pdone;
-		jam  <= (hv && hl && !f_pdone) || q_ne || push || (frun && !f_done);
-		jam_rr <= (hv && hl && !f_pdone) || q_ne || push || (frun && !f_done && !f_soon);
+		jam  <= (hv && hl && !f_pdone && !f_nmw) || q_ne || push || (frun && !f_done);
+		jam_rr <= (hv && hl && !f_pdone && !f_nmw) || q_ne || push || (frun && !f_done && !f_soon);
 		bsy  <= f_wn | {8{(hv && hl && !f_pdone) || q_ne || push || (frun && !f_done)}} | ({7'd0, fst && opm != 7'h38 && opm != 7'h3A} << ext[9:7]);
 	end
 // synthesis translate_off

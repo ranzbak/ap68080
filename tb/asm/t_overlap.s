@@ -186,16 +186,35 @@ loops:	begin	10			; DBRA alone
 	fmove.x	fp0,fp5
 	fnop
 	finish	34,9
+	; arithmetic with an integer: two passes, 6 clocks to the next one, also when that adds to the same register; 10 to one that reads the result
+	fmove.l	#0,fp3
+	fmove.l	#0,fp6
+	begin	35
+	rept	4
+	fadd.l	(a0),fp3
+	endr
+	finish	35,24
+	begin	36
+	fadd.l	d1,fp4
+	fadd.x	fp4,fp5
+	finish	36,12
+	begin	37
+	fcmp.w	(a0),fp0
+	fadd.x	fp0,fp6
+	finish	37,8
 	; these hold the CPU; the additions are for a memory port that is slower than the stores
 	begin	18
 	fmove.s	fp0,(a0)
-	finish	18,5
-	begin	19
-	fmove.d	fp0,(a0)
-	rept	8
+	rept	16
 	add.l	d1,d2
 	endr
-	finish	19,13,12
+	finish	18,20,19
+	begin	19
+	fmove.d	fp0,(a0)
+	rept	24
+	add.l	d1,d2
+	endr
+	finish	19,29,28
 	begin	24
 	fcmp.x	fp0,fp3
 	fbgt	.n
@@ -209,13 +228,15 @@ loops:	begin	10			; DBRA alone
 	begin	12			; Dn to FPCR
 	fmove.l	d1,fpcr
 	finish	12,18
-	begin	13			; two registers out and in
-	fmovem.x	fp0/fp1,-(a0)
-	fmovem.x	(a0)+,fp0/fp1
-	rept	32			; (see loop 18)
+	begin	13			; a register out
+	fmovem.x	fp0,(a0)
+	rept	80			; (see loop 18)
 	add.l	d1,d2
 	endr
-	finish	13,78,77
+	finish	13,88,87
+	begin	38			; two in
+	fmovem.x	(a0),fp0/fp1
+	finish	38,19
 	fmove.l	#0,fpcr
 	lea	(BUF).l,a0
 	; a result as an address: 4 clocks more (two pipes: 5, ap68080_agen.sv)

@@ -76,7 +76,7 @@ always_ff @(posedge clk) oq <= o;
 assign {done, pdone, accepted, wb_ok, unimp, unsupp, exc_req, pbusy, used, bsun_en, exc_vec, cur_vec, dout, fm_rdata,
         fpcc, cr_rdata, fs_unimp, fs_busy, fs_wbte15, e1_pend, resume, fs_cmd1, fs_cmd3, fs_stag, fs_dtag, fs_flags,
         fs_grs, fs_fpt, fs_et, fs_wbt, fs_fpiar} = (OREG != 0) ? oq : o;
-struct packed {logic taken, en0, soon; logic [7:0] ns, wr, st_ok; logic [31:0] st;} un;
+struct packed {logic taken, nmw, en0, soon; logic [7:0] ns, wr, st_ok; logic [31:0] st;} un;
 wire unused = &{1'b0, un};
 ap68080_fpu #(.PIPE(PIPE)) u_fpu (
 	.clk(clk), .nreset(nreset), .ce(1'b1),
@@ -87,7 +87,7 @@ ap68080_fpu #(.PIPE(PIPE)) u_fpu (
 	.ia_we(1'b0), .ia_wdata(32'd0),
 	.fm_sel(fmsel), .fm_we(fmwe), .fm_wdata(din), .fm_rdata(o.fm_rdata),
 	.use_set(1'b0), .fpu_used(o.used), .pdone(o.pdone), .okv_next(okvn), .sel_x(1'b1), .aok_x(aok), .bok_x(bok),
-	.opmode_n(n_opm), .op_class_n(n_cls), .src_fmt_n(n_fmt), .n_ld(1'b1), .taken(un.taken), .fr_ns(un.ns), .wr_n(un.wr), .st_ok(un.st_ok), .st_ra({n_fmt, dr, fmsel[1:0]}), .st_rd(un.st), .en0(un.en0), .pbusy(o.pbusy), .soon(un.soon),
+	.opmode_n(n_opm), .op_class_n(n_cls), .src_fmt_n(n_fmt), .n_ld(1'b1), .taken(un.taken), .fr_ns(un.ns), .nmw(un.nmw), .wr_n(un.wr), .st_ok(un.st_ok), .st_ra({n_fmt, dr, fmsel[1:0]}), .st_rd(un.st), .en0(un.en0), .pbusy(o.pbusy), .soon(un.soon),
 	.fstate_unimp(o.fs_unimp), .fstate_busy(o.fs_busy), .fstate_wbte15(o.fs_wbte15),
 	.frestore_e1_pend(o.e1_pend), .frestore_resume(o.resume),
 	.fstate_cmd1(o.fs_cmd1), .fstate_cmd3(o.fs_cmd3),
