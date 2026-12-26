@@ -53,6 +53,8 @@ T074
   first rule: step 128 finds it), one for four sets, moves only for a clean or only for a dirty victim, `vic` is moved in the fill (test 1); `vic` is taken where the fill starts and not in front of the
   push, or follows the turn between fills (test 4: dirty blocks lost). One survived: the push decided by the dirty bits of the last fill's way. The test now ends with 8,192 lines written or read by chance,
   which finds it (test 3).
+- 26 Dec: main has moved: T074's gate showed paths of 10 levels from `kln` through the dirty bits to `ks`. The turn read at `kln` would have come on top of them (`dirty[turn]`). It is now read a clock earlier, at the address
+  of the group in WB, into a register (`turn <= turn_d` at `replay`), so `k_go` has registers beside the dirty bits as before. The same clocks; compared in a copy (Result).
 
 
 ## Result
@@ -105,7 +107,7 @@ Acceptance, on the VM with the RTL of 2da4f93; p1: PIPES=1, p2: PIPES=2 FUSE=1:
 | `tb/lint.sh`, `ref/run_ref.sh t_dcway` | LINT PASS, REF PASS (stops where the model has a smaller cache) |
 | `syn/gate_t075.sh` | not run yet (main session) |
 
-Cost: 512 bits of LUT RAM, no register (a part of the RAM's address is `kln`, as for the dirty bits), no clock. Paths: new are `kln` -> `turns` -> `vic`, `turns` (D) and, in front of `k_go`, a 4:1 choice of the dirty bits by
-`turn` where they were masked by the register `vic`: as deep as the read of the dirty bits beside it. The write enables of the tag and data RAMs still begin at the register `vic`.
+Cost: 512 bits of LUT RAM with two addresses, 2 registers, no clock. Paths: new and short are `mw.a.ln` -> `turns` -> `turn`, `turn` -> `turns` (D), `turn` -> `vic`, `pick` -> `turns` (WE). In front of `k_go` the
+dirty bits are chosen by the register `turn` (a LUT6 a bit of four) where they were masked by the register `vic` (LUT5). The write enables of the tag and data RAMs still begin at the register `vic`.
 
 Not checked: LUTs and timing (`syn/gate_t075.sh`), the board.

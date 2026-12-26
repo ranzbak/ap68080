@@ -86,7 +86,7 @@ and it runs again after RTE (ARCHITECTURE.md section 6).
 - CINVA is not cut: when it runs again it would drop what the handler has stored. It takes 512 clocks, and 128 for the instruction cache. CINVP, CPUSHL and CINVL are short.
 
 **The way of the next line** (T075, `t_dcway`): every set of the data cache takes its four ways in turn, with a turn of its own (`turns`: 2 bits a set, LUT RAM without a reset, for any start is as good
-as another). It is read with the dirty bits, at the set of `kln`, and is taken into `vic` where W_VIC ends (`pick`); `vic` then stays from the victim's push to the last beat of the fill. A fill that ends in a
+as another). It is read as the group in WB is sent back (`replay`), into the register `turn`, and is taken into `vic` where W_VIC ends (`pick`); `vic` then stays from the victim's push to the last beat of the fill. A fill that ends in a
 bus error has used its turn. One turn for all sets, moved by every fill (before T075), put lines n and n + 256 into the same way: data in sequence used 16 of the 64 KB: a second round
 over 24 KB missed on two lines of three, from 32 KB on on every line. Misses on traces: study E2d; LRU would save a few per cent of them more. An invalid way does not go first: the traces have no such case.
 **The instruction cache still has one turn for all its sets** (`fl_rr` in `ap68080_fetch.sv`, 128 sets): code in sequence uses 8 of its 32 KB (`plan/ideas/I221-code-way.md`).

@@ -198,7 +198,7 @@ module ap68080_dcache
 	// the RAMs: read in DC1; written by a store leaving the buffer and a fill; the tags by a fill and `ks`
 	//----------------------------------------------------------------------
 	logic [WAYS-1:0]        vic;              // the way that the fill takes, one-hot: from the victim's push to the last beat
-	logic [1:0]             turn;             // ... the next one, of the set of kln; every set counts on its own, from anywhere
+	logic [1:0]             turn, turn_d;     // ... the next one, of the set of the access that waits; every set counts on its own, from anywhere
 	logic                   pick;             // vic takes it
 	logic [WAYS-1:0][1:0][3:0] dwe;           // [way][bank][byte]; bank 0: lanes 0-3, byte 3: the first
 	logic [1:0][3:0]        dbe;
@@ -253,7 +253,7 @@ module ap68080_dcache
 		end
 	end endgenerate
 
-	ap68080_lutram #(.AW(IW), .DW(2)) turns (.clk, .we(pick), .wa(kln[IW+5:6]), .wd(turn + 2'd1), .ra(kln[IW+5:6]), .q(turn));
+	ap68080_lutram #(.AW(IW), .DW(2)) turns (.clk, .we(pick), .wa(kln[IW+5:6]), .wd(turn + 2'd1), .ra(mw.a.ln[IW+5:6]), .q(turn_d));
 
 	//----------------------------------------------------------------------
 	// DC2
@@ -625,7 +625,7 @@ module ap68080_dcache
 				endcase
 			end
 		end
-		if (replay) begin ra_q <= mw.a; ra_part <= mw.part; ra_rd <= mw.rd; ra_end <= (mw.wr && mw.cb) || !mw.a.cach; end
+		if (replay) begin ra_q <= mw.a; turn <= turn_d; ra_part <= mw.part; ra_rd <= mw.rd; ra_end <= (mw.wr && mw.cb) || !mw.a.cach; end
 		if (f_go) fl_ln <= ra_q.ln;
 		if (v3 && m3.part) begin ha <= m3.a; hway <= way3; hcb <= m3.cb; end
 		for (int l = 0; l < 8; l++)
