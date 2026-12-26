@@ -176,6 +176,16 @@ loops:	begin	10			; DBRA alone
 	fmove.x	fp6,fp7
 	fmove.x	fp7,fp6
 	finish	33,30
+	begin	34			; FNOP with nothing pending: one clock, it does not wait for the additions
+	fadd.x	fp0,fp1
+	fnop
+	fmove.x	fp0,fp2
+	fnop
+	fsub.x	fp0,fp4
+	fnop
+	fmove.x	fp0,fp5
+	fnop
+	finish	34,9
 	; these hold the CPU; the additions are for a memory port that is slower than the stores
 	begin	18
 	fmove.s	fp0,(a0)

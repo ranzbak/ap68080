@@ -737,6 +737,7 @@ R('FBCC',    FCHK(), F('COND', br='COND', last=1))
 R('FSCC',    FCHK(), F('COND', sz='B', b='EA0R', d='EA0', last=1))
 R('FDBCC',   FCHK(), F('DBCC', sz='S', b='DY', d='DY', br='COND', last=1))
 R('FTRAPCC', FCHK(), F('COND', last=1))
+R('FNOP',    F('CHK', last=1))            # FBF.W *+4 that fetch did not take: no condition to wait for
 # FSAVE: the frame by the FPU state (NULL, IDLE, UNIMP, BUSY); -(An)
 # writes below An and moves An once every word is out
 R('FSAVE',
@@ -1080,7 +1081,7 @@ def emit():
         for n, i in JC.items():
             f.write('localparam logic [5:0] JC_%s = 6\'d%d;\n' % (n, i))
         for n in ['EXC_FMT0', 'EXC_FMT2', 'EXC_FMT7', 'EXC_RESET', 'EXC_IRQ', 'EXC_IRQM', 'EXC_RESUME', 'RTE', 'RTE7',
-                  'DEC_EXC', 'BCC', 'BSR', 'DBCC', 'FBCC', 'FDBCC', 'FPU_GEN',
+                  'DEC_EXC', 'BCC', 'BSR', 'DBCC', 'FBCC', 'FNOP', 'FDBCC', 'FPU_GEN',
                   'TRAP', 'ILLEGAL', 'MOVEM_RM', 'MOVEM_MR',
                   'MULL', 'MACL', 'CAS', 'M16U', 'M16S', 'M16L', 'M16UA', 'M16SA', 'M16LA', 'MOVEC_RD', 'MOVEC_WR', 'JSR', 'JSR_K', 'JMP', 'RTS', 'UNARY',
                   'FPU_K_LD1', 'FPU_K_LD2', 'FPU_K_LD4', 'FPU_K_LD8', 'FPU_K_LD12', 'FPU_K_LDQ', 'FPU_K_OUTQ',
