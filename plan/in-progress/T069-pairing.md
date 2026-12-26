@@ -124,6 +124,22 @@ First part done; the acceptance of the whole task (T070's table) is open.
 | `tb/lint.sh`, `tb/build_decode.sh` | PASS |
 | on the state merged with T067 | see below |
 
+Clocks on the state merged with T065 and T067 (4b8d277; each rule alone gives the same number of clocks as in the table above):
+
+| | one pipe | two, rules off | two, all four | two pipes bring |
+|---|---|---|---|---|
+| xSysInfo | 616.3 | 580.6 | 540.4 | 1.140 (1.062) |
+| dhry.c (vbcc) | 905.5 | 746.6 | 704.6 | 1.285 (1.213) |
+| SysInfo SPEED | 959.4 | 664.3 | 619.3 | 1.549 (1.444) |
+| Whetstone | 470,484.5 | 467,063.5 | 463,367.5 | 1.015 (1.007) |
+| AIBB Dhrystone | 585.4 | 510.4 | 461.4 | 1.269 (1.147) |
+| AIBB Sieve | 378,134.5 | 337,475 | 329,284 | 1.148 (1.120) |
+| AIBB Matrix | 294,971.5 | 255,415 | 253,015 | 1.166 (1.155) |
+| AIBB IMath | 214 | 191 | 190 | 1.126 (1.120) |
+| AIBB FMatrix | 516,301 | 484,883 | 483,282 | 1.068 (1.065) |
+| AIBB CplxTest | 12,662.7 | 12,557.4 | 11,519.1 | 1.099 (1.008) |
+| MFLOPS, Savage, FMath, TranTest | 402.4, 1,631.6, 1,014, 11,324 | 401.4, 1,622.6, 1,013, 11,238 | the same | 1.00 to 1.01 |
+
 **Paths made longer** (by hand, not measured): record at the queue's entry to `pat_t` (one more term for `s0`, and the compare with UNARY); `issue/uw_raw` (`last`) to slot 1's valid bit in I1, one input more; slot 0's
 operand selectors in I1: one more choice, from a register (`h_mv`), not from the microcode word. The pair decision itself has the same number of inputs (`ma` replaces `aq`), and AG's index register has no
 multiplexer more. `bk[ar.d]` comes from a register of its own.
