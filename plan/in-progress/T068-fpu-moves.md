@@ -51,6 +51,15 @@ Then the FPU corpus, `t_fpu` in lock step, random programs, one pipe and two; `s
 
 - 26 December 2026, before the change (982f7bf), clocks with one pipe / two: MFLOPS loop 402.4 / 401.4; Whetstone 470,484 / 463,367; FMath 1,014 / 1,013; FMatrix 516,302 / 483,263;
   CplxTest 12,663 / 11,519; Savage 1,632 / 1,623; TranTest 11,324 / 11,238; xSysInfo 616.3 / 540.4.
+- 26 December, FNOP done. The first `t_fnop` did not catch its planted fault (a stale "taken" of the branch cache trusted); rewritten with the same branch history, it does, in all 4 modes.
+- Stores: the first version read the register one clock early (`t_fpmove`, `t_fpu_dep`); made FMath slower, 1,014 to 1,063, because stores of infinities were tried the short way and replayed: `fp_odd`
+  and `frq` choose the old way now. Two pieces that no planted fault could show to be needed are out again: the restore of `f_way` after a kill (a simulation check has its place) and a counter behind FMOVEM's MVW.
+- Planted faults, stores: register read a clock early, rounding with sticky always 1, no INEX2, condition codes written, a rejected CHK tried again the short way: each caught by `t_fpstore`, `t_fpmove` or `t_fpu_dep`.
+- `t_overlap` 13, 18 and 19 (stores) failed with a slow memory port, which the stores now outrun: more additions in the loops, FMOVEM split in out (13) and in (38).
+- Integer operand: `fpu53` found a real fault in the first version (the forwarding flag stayed set when the state machine took the operation). In the core a waiting second pass counted as `jam` and every next
+  operation was replayed, 56 clocks for four instead of 24 (`t_overlap` 35 to 37): `nmw`. Planted: the second pass a clock early, the first pass rounded to single: both caught by `fpu53`.
+- `t_fpmove_clk`: seven rows pass, 1090 (FADD.X #imm) needs 13.4 clocks, limit 11. It is `sl` in `rtl/ap68080_fetch.sv`: with step 5 going to 9 when there is no EA1 it is 10.4 and the program passes with one pipe.
+  Taken out again: T077 has that file. The three lines are in the Result.
 
 ## Result
 
