@@ -366,7 +366,7 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 | Module | Source | Change |
 |---|---|---|
 | `ap68080_pkg.sv` | new, with the uop struct of `ap68040_pkg.sv` | fields for the E and B registers, 64-bit size, fused forms |
-| `ap68080_fetch.sv` | new (trial: `study/rtl/x_ifq.sv`, `x_btc.sv`) | F1..F4, I-cache 32 KB, predecode at line fill, BTC, gshare, return stack 16, register-call prediction (the AP68040's `predict-fpu` findings) |
+| `ap68080_fetch.sv` | new (trial: `study/rtl/x_ifq.sv`, `x_btc.sv`) | F1..F4, I-cache 32 KB (the ways of a set in turn: `MEMORY.md` section 2), predecode at line fill, BTC, gshare, return stack 16, register-call prediction (the AP68040's `predict-fpu` findings) |
 | `ap68080_predec.sv` | `ap68040_predec.sv` | run at line fill, 4 bits per word: length (3) and "branch" (1); with two pipes also "lane 1 of D2 can do it", in the codes that are left |
 | `ap68080_decode.sv` | `ap68040_decode.sv`, `tools/isa.py`, `tools/ucode.py` | D2; the decoder itself, once for each lane, is `ap68080_dlane.sv`. The attribute ROM has a register behind it (the AP68040's worst path starts in this RAM: E9); a table of its own (`rtl/gen/ap68080_pd_rom.svh`); no MMU instructions. Reference of `tb/tb_decode.sv` and `tb/unit/tb_useq.sv` |
 | `ap68080_issue.sv` | `ap68040_useq.sv` (trial: `study/rtl/x_join.sv`) | D3 with the microcode sequencer; the microcode is kept. No update of an address register is delayed into a later uop, and MOVEM loads its registers in order from a copy of the address. Groups: section 4. I1 and I2 of one slot are `ap68080_iuop.sv` |

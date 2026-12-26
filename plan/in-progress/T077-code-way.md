@@ -34,7 +34,14 @@ Read the turn a clock earlier into a register, as T075 did. If that costs a cloc
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+1. `t_icway` first: straight code of 4 to 30 KB, each line at 64 or 128 bytes from the last, made at run time in memory that was never fetched; every line adds its own number and each word counts, so a line from the wrong way shows.
+   The bench counts code beats in the watch window (new: `$F2CC`); round 1 must read the lines, round 2 nothing. Red on main above 8 KB.
+2. `tb_fetch` gets a check of its own: the way whose tag goes is the way that is written and whose tag comes, for the whole fill, and it is the next one of its set.
+3. The rule: 2 bits for each set in a LUT RAM (`turns`), no reset. Read at `f3_pc`, the register that names the held block, where the fill starts (X_START): `fl_way` takes the turn there as it took `fl_rr`. No clock more, one LUT RAM
+   between two registers. Written while `fl_inv` holds (`fl_way + 1` at `fl_a`, all registers), together with the victim's tag. Nothing reads it before: the next fill starts when this one is over.
+4. `f3_vv` read the tag of the way `fl_rr` straight behind the block RAM. Now the four valid bits go into registers there (no choice of way behind the block RAM: shorter), and the turn picks one where the fill starts, into `fl_vv`.
+5. Blocks that may not be cached (`kv`) take the way of a fill too. With one turn for all sets four such blocks one after the other always had four ways; blocks of two sets can now meet in one. `bench_nocache` before and after.
+6. Planted faults, acceptance, `syn/gate_t077.sh`, documents.
 
 ## Progress
 

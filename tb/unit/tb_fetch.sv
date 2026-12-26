@@ -136,6 +136,22 @@ task automatic d2(input dslot_t s, output logic redirected);
 	q.push_back(cur);
 endtask
 
+// The way of a fill: the tag that goes, the rows that are written and the tag that comes are of one way, the next one of its set; behind a fill
+// that was not kept the one after that fill's
+logic [1:0] w_turn [IC_KB * 4] = '{default: '0}; logic [1:0] w_f = 0; logic w_kept = 1; int n_fill = 0;
+always @(posedge clk) if (!rst_n) w_kept = 1;
+else begin : ways
+	automatic int k = int'(fill_addr[31:6] % (IC_KB * 4));
+	if (|tag_we && !dut.sweep && !dut.inv_c2) begin
+		if (!tag_wv) begin
+			w_f = w_kept ? w_turn[k] : w_f + 2'd1; w_turn[k] = w_f + 2'd1; n_fill++;
+		end
+		if (tag_we != 4'd1 << w_f) fail($sformatf("a tag (%b) of ways %b, the fill's way is %0d", tag_wv, tag_we, w_f));
+	end
+	if (|dut.ic_ww && dut.ic_ww != 4'd1 << w_f) fail($sformatf("ways %b written, the fill's way is %0d", dut.ic_ww, w_f));
+	if (fill_v && fill_last) w_kept = fill_keep;
+end
+
 always @(posedge clk) if (rst_n) begin : main
 	automatic logic mis = 0, red = 0;
 	now++; n_clk++; idle++;
@@ -338,6 +354,8 @@ initial begin
 		$display("%0d %s", n2[i], n2s[i]);
 		if (seeds >= 25 && n2[i] == 0 && !$test$plusargs("noerr")) fail({"never happened: ", n2s[i]});
 	end
+	if (n_fill < 100 * seeds) fail($sformatf("only %0d fills", n_fill));
+	$display("%0d fills", n_fill);
 	$display("%0d bus errors; %0d of %0d branches with another entry than D1 said", t_fe, n_entbad, n_ent);
 	if (n_ent >= 1000 && n_entbad * 100 > n_ent * ENTBAD) fail("too many branches with another entry in the branch cache than D1 said");
 	$display("%0d instructions, %0d clocks, %0d of %0d branches mispredicted, %0d of %0d returns, %0d predictions refused in D1",
