@@ -6,6 +6,7 @@ mem_port_model
 ap68080_backend PIPES=1
 ap68080_backend PIPES=2
 ap68080 PIPES=1
+ap68080 PIPES=2
 full PIPES=1
 ap68080_fpu
 fpu53_sh

@@ -66,7 +66,22 @@ From T017:
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+Three branches: t060b the back half (its own task file, T060b), t062f the fetch unit, t060 (here) decode, issue and the top.  What the back half asks
+of a pair is in T060b.
+
+1. **Decode: two lanes** (`ap68080_dlane.sv`, the present decoder's body; `ap68080_decode.sv` around them).  The two block ROMs are read
+   by both (second port).  Lane 1 runs one clock behind lane 0: its table address is a register then, so the fetch unit needs no new output and no path of D1
+   gets longer.  Lane 1 has whole instructions of at most 4 words.  A redirect of lane 1 kills lane 0's record of the same clock, which is younger.
+2. **Queue: one for each lane**, no multiplexer in front of them.  A bit in lane 0's record says that the next instruction is in lane 1; `turn` says whose head is
+   the oldest.  A pair is (lane 0, lane 1) or (lane 1, lane 0), so any two neighbours can go together.
+3. **Rules.** `tools/ucode.py` makes a table from the microcode (`gen/ap68080_pair.svh`): which first uops are the only one of their instruction and need the ALU
+   for one clock at most, and which registers and flags they use.  Registers and the rest are worked out as a record enters the queue; at the heads only
+   compares are left.  Rule 6 is the back end's.
+4. **I1, I2 for each slot** (`ap68080_iuop.sv`, the second half of the present `ap68080_issue.sv`), slot 1 without what no pair needs.  A second port of
+   the microcode ROM.
+5. First conservative: only a pair whose two records wait in the queue, no branch and no store in slot 0.  Then wider, each step measured with Dhrystone.
+6. Tests: PIPES=1 clock for clock (programs, Dhrystone, Whetstone); PIPES=2 in lock step with the reference model and against PIPES=1 on random programs,
+   with rule 4 off as the planted fault; exception, interrupt and trace between the slots.
 
 ## Progress
 
