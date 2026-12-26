@@ -85,6 +85,25 @@ A branch predicted **not** taken is no loss: it may be in slot 0 since T060. At 
 
   Each brings 1 % somewhere, none makes a test slower. Not measured: AIBB Sort (11 million clocks a round), mpega and Ink (only traces of them exist).
 - 2026-12-26: MOVEA.L in slot 1 beside an address was in the first version: dhry.c 0.6 % slower (the group behind waits for the bank). Now only in slot 0, and xSysInfo gains more, too.
+- 2026-12-26: `tb/asm/t_pairst.s`, two stores as flag setters in `t_fuse.s`, `pair_op` in `tools/dualrand/gen.py`, MOVEA.L Rn,An in `backend_model.py`. Faults planted in copies; "caught" is without
+  the messages of `ap68080_agen.sv`'s own checks unless it says so:
+
+| Planted | t_pairst | t_pair, t_fuse | dualrand, 12 seeds |
+|---|---|---|---|
+| a store of slot 0 into code does not cut | 101 | - , message | |
+| slot 0's access error: slot 1's PC; slot 1 commits; a cut goes on behind slot 1 | 1; 1; 2 | 1; 1; 2 | |
+| slot 1 leaves with the first uop of the first instruction | message | message | 12 (message) |
+| MOVEA's value into the source's bank; its bank not marked | 301; 41 | - | 9; 9 (tb_backend: 42 errors for the first) |
+| MOVEA.L An,Am takes Dn | 17 | - | 12 |
+| MOVEA to A7 as supervisor; beside an index | message | - | |
+| NEGX with the X of the group in front | message | - | |
+| rule 4 without f0; f1 | message | message | |
+| T1 does not cut | **not caught** | - | |
+| a late branch is not cut with `x_any` set | **not caught** | - | |
+
+  The last two: no pair is made under trace (the queue is empty behind each exception), so a program cannot see that cut; `tb_backend +events=-1`, which plays the front end, has 10 errors with it.
+  The cut of the late branch: `tb/run_rand.sh +irq=rand PIPES=2` fails with 8 of 14 seeds (message).
+- 2026-12-26: main with T065 merged; `rtl/gen` made again with `tools/ucode.py`.
 
 ## Result
 
