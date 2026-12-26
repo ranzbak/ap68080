@@ -113,6 +113,7 @@ again:	move.l	d0,-(sp)
 	all	5,<trap #0>
 	all	6,<illegal>
 	all	7,<tst.l (a0)>
+	lea	($02000100).l,a4
 	bra	second
 
 	cnop	0,4
@@ -129,7 +130,7 @@ unexp:	move.w	#998,d7
 fail:	move.w	d7,(FAILREG).l
 	bra	*
 
-second:	all	8,<addq.l #1,d2>
+second:	all	8,<move.l d7,(a4)>			; write protected
 	; a pair behind the pair: both bits count
 	move.w	#144,d7
 	moveq	#0,d1
