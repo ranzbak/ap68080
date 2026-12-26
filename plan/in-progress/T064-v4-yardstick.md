@@ -34,7 +34,11 @@ n/a
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+1. AIBB's own data (hunk 2 of the program): the seconds of its A600, A1200, A3000 and A4000 for every test and code type. A published index is then seconds, and with the clock and the
+   number of rounds clocks a round.
+2. V4 results of the whole of AIBB: search; IMath against Apollo's figure as the check of the clock.
+3. `tb/tools/aibb.py`: Sort and EmuTest, the 68000 code of the integer tests (what a 68060 result ran), "CP Math" (what the V4 result ran), InstTest, FTrace.
+4. `tb/run_yardstick.sh`: one command for every row, so T068 and T070 only run it again. The table and what it says into `study/README.md` E15.
 
 ## Progress
 

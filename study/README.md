@@ -198,6 +198,55 @@ that.
 ## E15. This core against a Vampire V4
 
 - Question: how many clocks does a real 68080 need for a round of a known test, and what is missing here?
+
+**The yardstick** (T064, 26 December 2026). Clocks a round. This core: e4c59db, `PIPES=2 FUSE=1`, before T068. Fill it again with `tb/run_yardstick.sh`, or `tb/run_yardstick.sh FMath.CP CplxTest.CP` for some rows
+(its head says how to make the images; a name alone is 68020 code with "40 Math", `.CP` is "CP Math", `.000` 68000 code). Prefer the ratio of clocks; "speed" is this core at 113.44 MHz against a V4 at 99.26 MHz.
+
+| Test | this core, simulated | this core, board (p5a) | V4 | this core / V4 | speed | V4 from | 68060/50 | this core on the 68060's code | / 68060 |
+|---|---:|---:|---:|---:|---:|---|---:|---:|---:|
+| SysInfo SPEED | 619 | 620 | 547 | 1.13 | 1.01x | A | missing | | |
+| SysInfo MFLOPS | 401 | 403 | 52.5 | **7.65** | 0.15x | A | missing | | |
+| xSysInfo Dhrystone | 540 | 536 | missing | | | | 608 (D) | 540 | 0.89 |
+| AIBB IMath | 190 | 190 | 190 | 1.00 | 1.14x | B | 760 | 548 (board 559) | 0.72 |
+| AIBB Dhrystone | 461 | not run | 527 | 0.88 | 1.31x | B | 558 | 469 | 0.84 |
+| AIBB EmuTest | 3,848 | not run | 3,550 | 1.08 | 1.05x | B | 4,141 | 4,262 | 1.03 |
+| AIBB InstTest | 4,509 | not run | 3,653 | 1.23 | 0.93x | B | 5,316 | 4,509 | 0.85 |
+| AIBB Sort | 7,654,211 | not run | 9,719,269 | 0.79 | 1.45x | B | 11,430,833 | 7,589,629 | 0.66 |
+| AIBB Matrix | 253,015 | not run | 272,980 | 0.93 | 1.23x | B | 559,725 | 414,912 | 0.74 |
+| AIBB Sieve | 329,284 | not run | 253,849 | 1.30 | 0.88x | B | 511,372 | 425,688 | 0.83 |
+| AIBB FMath | 1,013 | 1,013 | 314 | **3.23** | 0.35x | B | 566 | 1,013 | 1.79 |
+| AIBB FMatrix | 514,898 (40 Math: 483,262) | 502,194 (40 Math) | 251,913 | **2.04** | 0.56x | B | 616,167 | 514,898 | 0.84 |
+| AIBB CplxTest | 9,459 (40 Math: 11,540) | not run | 6,594 | 1.43 | 0.80x | B | 8,148 | 9,459 | 1.16 |
+| AIBB FTrace | 38,704 (40 Math) | not run | 16,912 | 2.29, other code | 0.50x | B | 26,579 | other code | 1.46 |
+| AIBB Savage | 1,623 (40 Math) | 1,611 (40 Math) | 741 | 2.19, other code | 0.52x | B | 1,090 | other code | 1.49 |
+| AIBB TranTest | 11,238 (40 Math) | not run | 21,944 | 0.51, other code | 2.23x | B | 11,115 | other code | 1.01 |
+
+- Every V4 and 68060 number is **published and converted**: a result in seconds, as an index or as a rate, times the clock, over the rounds. The core's are measured, in simulation (no wait states, no interrupts, no AmigaOS) or on the board.
+- **A**: SysInfo 4.4 on a V4 at 99.26 MHz (screenshots Paul took from a review site, 25 December 2026; core version not shown): 181,468 "Dhrystones" (passes a second), 94.49 MFLOPS.
+- **B**: a V4 Standalone at 85 MHz (its own title bar says so) runs all of AIBB 6.8, 68020 code, CP Math: youtube.com/watch?v=x6w5_oOQH3c, uploaded 21 April 2026, core version not shown. Indexes against the A600: IMath 420.27,
+  Dhrystone 101.02, EmuTest 104.02, InstTest 108.37, Sort 103.88, Matrix 147.40, Sieve 111.06, FMath 979.24, FMatrix 216.98, CplxTest 172.25, FTrace 1,644.99, Savage 2,005.98, TranTest 439.19. The A600's seconds are in AIBB's
+  data and in `tb/tools/aibb.py` (`MARK`); the times come out as the ones AIBB shows beside them. Check of the clock: IMath is 190 clocks here, 186 from Apollo's chart (85 MHz), 194 from A's V4.
+- AIBB 6.5 (this core) and 6.8 (V4): its author states that 6.8 runs AIBB's original test code and adds detection of the 68060 (forum.amiga.org, topic 75211), and the indexes of the comparison machines on the
+  screen are those of 6.5's data. The code itself was not compared.
+- "Other code": with CP Math the program uses FATAN, FETOX, FLOGN, FASIN. The core has only FSIN, FCOS, FSINCOS and FTAN; the others trap to a library that is not on the bench, so these rows are AIBB's 40 Math, which computes
+  them with its own routines. How the V4 does them is not known.
+- **68060/50**: Blizzard 1260 with CyberPatcher, amiga.resource.cx/perf (index against an A1200; the other 68060/50 cards there: IMath the same, FMatrix 22 to 31, Savage 205 to 381, by memory and patches). It ran
+  **68000 code**: IMath takes it 760 clocks, more than its 68020 code can need (derived: 12 MULS.L of 2 clocks, 5 DIVS.L of 38, about 75 others: under 300). The database does not say so; that the other integer tests ran the same
+  code is an assumption. Its math is CP Math: without the patches Savage is 21 times slower, which only trapped instructions explain. **D**: xSysInfo's own reference, 82,300 passes a second.
+- Not covered: Flops (V4 17.22 MFlops), BeachBall, MemTest and the graphics tests.
+
+**What the table says** (for T070)
+
+1. **MFLOPS, 7.6 times the V4's clocks**: 25 FNOP a pass, each waits for the FPU. T068 (in progress, I215).
+2. **FMath, 3.2**: nearly all of its operations have an infinity or a NaN as operand, 10 to 12 clocks each in the state machine, one at a time (profile: 45 % FMOVE FPm,FPn, 43 of them a round). No task plans it; the end of I210
+   has the idea (E: 60 to 100 LUTs). T068 does not reach it, and the 68060 is ahead too (1.8).
+3. **FMatrix, 2.0** (and CplxTest, 1.4): 43 % of FMatrix is 38,400 FMOVE.D FPn,<ea> of 5.7 clocks: T068 (I214). Another 24 % is LEA (An,Dn.L*8),An, 5 clocks each: it waits for the index just computed; I208, not planned.
+   In CplxTest stores of doubles are 10 % (T068); 17 % is a copy of 2,272 bytes with MOVE.B (An)+,(An)+, for which there is no task and no idea.
+4. **FTrace 2.3 and Savage 2.2**, not the same code: FMOVEM, FP stores and FMOVE.L FPn,Dn (10 clocks) are 28 % of FTrace; T068 has the stores and FMOVEM. FBcc takes 12 clocks behind its compare: no task.
+- Integer: Sieve (1.30), InstTest (1.23), SPEED (1.13) and EmuTest (1.08) are behind; T066 (EXG) is SPEED's, I208 a candidate for Sieve, not measured. IMath, Dhrystone, Matrix and Sort are level or ahead.
+
+**Before the second pipe** (25 December 2026)
+
 - V4: screenshots Paul took from a review site (25 December 2026; no V4 is at hand), a newer core, 99.26 MHz (SysInfo 4.4 shows it; AIBB's 132.8 MHz is a wrong guess of
   AIBB). SysInfo's "Dhrystones" are passes a second. AIBB's index is relative; the A4000-40's own time is in the AIBB file
   (IMath 2.274 s, index 41.28), so index 480.66 is 0.1953 s for 100,000 rounds.
@@ -221,7 +270,6 @@ that.
 - Check against Apollo's own charts (P, apollo-computer.com/performance.php, seen 25 December 2026; they state 85 MHz): SysInfo 165 MIPS =
   538 clocks a pass, 81 MFLOPS = 52.5, AIBB 6.7 IMath index 430 = 186 clocks a round. The same clocks as from the screenshots (547, 52.5,
   194) within 4 %: the yardstick is sound, and the newer core is faster by its clock, not by more instructions per clock.
-- No published V4 result of another AIBB test was found. amiga.resource.cx/perf has real 68060/50 cards on every AIBB test.
 
 - What is missing (M on the model `pipe.py`, traces of the AP68040; it was 10 % too fast on IMath and right on SPEED for one pipe):
 
@@ -245,7 +293,6 @@ that.
 - **On the board** (Paul, 26 December 2026, image p5a, AIBB 6.5, code 68020, "40 Math"; index and time): IMath 560.57 (0.17 s; `tb/tools/aibb.py` said 190 clocks = 560, the V4 has 480.66), FMath 404.69 (0.18 s),
   FMatrix 145.26 (0.22 s), Savage 1,230.75 (0.57 s). With 68000 code and SC Math: IMath 190.53 (0.49 s). AIBB's A4000-40 has 41.28, 214.39, 19.13 and 246.41. These are the values before T068.
   SysInfo 4.4: 183,045 Dhrystones, 191.06 MIPS, 14.08 MFLOPS, chip RAM 3.62 times an A600 (`tb/tools/sysinfo.py` said 183,175 and 14.1; V4: 181,468, 189.42, 94.49, 172.94).
-- Not covered: AIBB's Sort and EmuTest; the V4's version of AIBB is 6.8, the code here is from 6.5.
 
 ## What did not work
 
