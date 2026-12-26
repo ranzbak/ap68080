@@ -195,3 +195,16 @@ Not in the model: replays other than cache misses, microcode jumps, MOVEM.
 mpega gains more than Dhrystone because of the caches (64-byte lines), not the pipeline. The model is within
 -7 to +11 % of the real core on Dhrystone, Whetstone and mpega, and 17 to 26 % too optimistic on Ink
 (`study/README.md`, E1), so read these as +-10 %.
+
+## Units synthesised for area
+
+`syn/area_trial.sh`, the core alone (two pipes, `FUSE=1`, 8.815 ns, `opt_design` ExploreArea), 26 December 2026. All three logs clean.
+
+| Synthesised for area | LUTs | Slices | Slack, ns | FPU | AMMX | Bit fields | Divide |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| nothing (images up to p5a) | 27,997 | 8,603 | +0.428 | 5,767 | 2,459 | 850 | 283 |
+| AMMX, bit fields, divide | 27,324 | 8,488 | +0.192 | 5,647 | 2,318 | 667 | 156 |
+| the same and the FPU | 27,045 | 8,471 | +0.012 | 4,630 | 2,318 | 670 | 155 |
+
+The images take the second row (`area_blocks.xdc` of the Minimig). The worst paths of the last two are in the fetch unit and the D-cache, not in these
+units, so part of the lost slack is placement; one fit each does not tell how much. The FPU: again after T068, which changes it.
