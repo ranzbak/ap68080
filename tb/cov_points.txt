@@ -1,5 +1,5 @@
 # Coverage points (doc/VERIFICATION.md section 5), checked by tb/cov_check.py.  row <pattern> <name>.<size>: this row of
-# tools/isa.py was executed.  T015: the rows with ucode = 0.
+# tools/isa.py was executed.  The other kinds: tb/cov_tap.sv.  T015: the rows with ucode = 0.
 row 0000000000...... OR.z
 row 0000001000...... AND.z
 row 0000010000...... SUB.z
@@ -213,3 +213,349 @@ row 1111011000001... MOVE16.U
 row 1111011000010... MOVE16.U
 row 1111011000011... MOVE16.U
 row 1111011000100... MOVE16.U
+# T035: all other rows
+row 0000111000...... MOVES.z
+row 0000111001...... MOVES.z
+row 0000111010...... MOVES.z
+row 0000000001111100 ORSR.W
+row 0000001001111100 ANDSR.W
+row 0000101001111100 EORSR.W
+row 0100000011...... MVSR2.W
+row 0100011011...... MV2SR.W
+row 010011100100.... TRAP.U
+row 0100111001100... MVR2USP.L
+row 0100111001101... MVUSP2R.L
+row 0100111001110000 RESET.U
+row 0100111001110010 STOP.U
+row 0100111001110011 RTE.U
+row 0100111001110110 TRAPV.U
+row 0100111001111010 MOVEC2.L
+row 0100111001111011 MOVE2C.L
+row 0100...100...... CHK.L
+row 0100...110...... CHK.W
+row 0101....11111010 TRAPcc.U
+row 0101....11111011 TRAPcc.U
+row 0101....11111100 TRAPcc.U
+row 1111001000...... FPP.U
+row 1111001001...... FScc.B
+row 1111001001001... FDBcc.W
+row 1111001001111010 FTRAPcc.U
+row 1111001001111011 FTRAPcc.U
+row 1111001001111100 FTRAPcc.U
+row 1111001010...... FBcc.U
+row 1111001011...... FBcc.U
+row 1111001100...... FSAVE.U
+row 1111001101...... FRESTORE.U
+row 1111010000001... CINVL.U
+row 1111010000010... CINVP.U
+row 1111010000011... CINVA.U
+row 1111010000101... CPUSHL.U
+row 1111010000110... CPUSHP.U
+row 1111010000111... CPUSHA.U
+row 1111010001001... CINVL.U
+row 1111010001010... CINVP.U
+row 1111010001011... CINVA.U
+row 1111010001101... CPUSHL.U
+row 1111010001110... CPUSHP.U
+row 1111010001111... CPUSHA.U
+row 1111010010001... CINVL.U
+row 1111010010010... CINVP.U
+row 1111010010011... CINVA.U
+row 1111010010101... CPUSHL.U
+row 1111010010110... CPUSHP.U
+row 1111010010111... CPUSHA.U
+row 1111010011001... CINVL.U
+row 1111010011010... CINVP.U
+row 1111010011011... CINVA.U
+row 1111010011101... CPUSHL.U
+row 1111010011110... CPUSHP.U
+row 1111010011111... CPUSHA.U
+row 1111010100000... PFLUSHN.U
+row 1111010100001... PFLUSH.U
+row 1111010100010... PFLUSHAN.U
+row 1111010100011... PFLUSHA.U
+row 1111010101001... PTESTW.U
+row 1111010101101... PTESTR.U
+row 0000011011...... ADD.L
+row 0100111000...... CMP.L
+row 0100101111000... EXTUB.L
+row 0100110111000... EXTUW.L
+row 0011......111101 MOVIW.L
+# (MOVE.L Bm,Bn, 0001...001001..., is illegal)
+row 0001......001... MOVE.L
+row 0001...001...... MOVE.L
+row 0100...101...... LEA.L
+row 0100...111001... LEA.L
+row 0101...000001... ADD.L
+row 0101...100001... SUB.L
+row 1100...110000... CMP.L
+row 010011001100.... PERM.L
+row 0100110000001... MACL.L
+# (MOVEX.B of a register, 000011100000...., is illegal with every extension word)
+row 0000111000111010 MOVEX.B
+row 0000111000111011 MOVEX.B
+row 000011100100.... MOVEX.W
+row 0000111001111010 MOVEX.W
+row 0000111001111011 MOVEX.W
+row 0000111001111100 MOVEX.W
+row 000011101000.... MOVEX.L
+row 0000111010111010 MOVEX.L
+row 0000111010111011 MOVEX.L
+row 0000111010111100 MOVEX.L
+row 1111011000110... TOUCH.U
+row 1111111......... AMMX.U
+row 1111111...111111 AMMX.U
+# T035: operations of the FPU and of AMMX instructions (hexadecimal)
+fp 00
+fp 01
+fp 03
+fp 04
+fp 18
+fp 1a
+fp 20
+fp 22
+fp 23
+fp 24
+fp 27
+fp 28
+fp 38
+fp 3a
+fp 40
+fp 41
+fp 44
+fp 45
+fp 58
+fp 5a
+fp 5c
+fp 5e
+fp 60
+fp 62
+fp 63
+fp 64
+fp 66
+fp 67
+fp 68
+fp 6c
+am 01
+am 02
+am 03
+am 04
+am 05
+am 06
+am 07
+am 08
+am 09
+am 0a
+am 0b
+am 0c
+am 10
+am 11
+am 12
+am 13
+am 14
+am 15
+am 16
+am 17
+am 18
+am 19
+am 1a
+am 1b
+am 1c
+am 1d
+am 1e
+am 20
+am 21
+am 22
+am 23
+am 24
+am 25
+am 26
+am 28
+am 29
+am 2a
+am 2c
+am 2d
+am 2e
+am 2f
+am 30
+am 31
+am 32
+am 33
+am 34
+am 35
+am 36
+am 37
+am 38
+am 39
+# T035: exception vectors (24, spurious, and 57 to 63, of the MMU and the coprocessor of a 68020, cannot come here)
+vec 2
+vec 3
+vec 4
+vec 5
+vec 6
+vec 7
+vec 8
+vec 9
+vec 10
+vec 11
+vec 14
+vec 25
+vec 26
+vec 27
+vec 28
+vec 29
+vec 30
+vec 31
+vec 32
+vec 33
+vec 34
+vec 35
+vec 36
+vec 37
+vec 38
+vec 39
+vec 40
+vec 41
+vec 42
+vec 43
+vec 44
+vec 45
+vec 46
+vec 47
+vec 48
+vec 49
+vec 50
+vec 51
+vec 52
+vec 53
+vec 54
+vec 55
+# T035: operands, waits, kills, ways through the front end and D3
+fwd ex a wb0
+fwd ex b wb0
+fwd ex a late
+fwd ex b late
+fwd ex a upd
+fwd ex b upd
+fwd ex a own
+fwd ex b own
+fwd ex a rf
+fwd ex b rf
+fwd ex a rfupd
+fwd ex b rfupd
+fwd ex sxw wb0
+fwd load a ex
+fwd load b ex
+fwd load a wb
+fwd load b wb
+fwd load push
+fwd load sb
+fwd load sb hold
+fwd load hold
+fwd load fill
+fwd ag base upd
+fwd ag base wb0
+fwd ag base late
+fwd ag base front
+fwd ag base dc1
+fwd ag idx upd
+fwd ag idx wb0
+fwd ag idx late
+fwd ag idx front
+fwd ag idx dc1
+stall rr cc
+stall rr x
+stall rr bus upd
+stall rr bus late
+stall rr far
+stall rr late a
+stall rr late b
+stall rr late d
+stall rr late base
+stall rr late idx
+stall rr ammx a
+stall rr ammx b
+stall rr ammx store
+stall rr base
+stall rr idx
+stall rr fpu jam
+stall rr fpu long
+stall rr fpu fpcr
+stall rr fpu src
+stall rr fpu dst
+stall rr unit
+stall rr alone
+stall rr front exc
+stall window full
+stall issue queue
+stall replay full
+stall replay cross rd
+stall replay cross wr
+stall replay cross wr dev
+stall replay read
+stall replay overlap
+stall replay miss rd
+stall replay miss wr
+stall replay evict
+stall replay fill
+stall replay fpu
+stall victim
+stall commit late
+stall commit code
+stall commit store
+flush mispredict taken
+flush mispredict not taken
+flush mispredict dbcc taken
+flush mispredict dbcc not taken
+flush mispredict address
+flush mispredict memory or register
+flush irq
+flush irq nmi
+flush trace t1
+flush trace t0
+flush trace behind exception
+flush code
+flush store error
+flush push error
+flush unit exception
+flush stop
+flush reset
+flush rte
+flush trap
+flush chk
+flush odd target
+flush front exception
+flush fetch error
+flush load error
+flush protected
+flush protected cross
+flush load behind store error
+fetch predicted cond
+fetch predicted jump
+fetch predicted call
+fetch predicted return
+fetch decode jump
+fetch decode call
+fetch decode return
+fetch wrong entry
+fetch miss
+fetch miss device
+fetch return stack repaired
+fetch invalidate line
+fetch invalidate all
+fetch bypass
+issue indirect ea0
+issue indirect ea1
+issue movem base
+issue movem index
+issue movem copy
+issue wide update
+issue register number q
+issue register number a
+issue register number b
+fwd ammx a t3
+fwd ammx a t4
+fwd ammx b t3
+fwd ammx b t4
+fwd ammx store t3
+fwd ammx store t4

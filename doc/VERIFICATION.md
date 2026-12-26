@@ -116,13 +116,9 @@ The pipeline is new, so directed tests are not enough.
 - **Lock-step compare** (`tb/run_lock.sh`): at every commit the bench steps the model and compares PC, the
   registers written, flags and stores. The first difference stops the run with both values. Interrupts and bus
   errors are injected into the model at the commit where the RTL took them. Subsection 3b.
-- **Random programs** `tools/rand/gen.py` (from `tools/dualrand/gen.py`): instruction mixes weighted by the
-  traces in `study/` (40 to 50 % memory operands, 15 to 22 % branches), all addressing modes, self-modifying
-  stores, interrupts at random commits, cache modes through DTT, misaligned accesses over line ends, fusable pairs
-  and pairs that look fusable but are not (different register, trace bit set, a label between them).
-  10,000 seeds per gate on the VM, 200 locally.
-- **Differentials**: `PIPES=1` against `PIPES=2`; fusing on against off; caches on against off; every pair must
-  give identical commit streams.
+- **Random programs** `tools/rand/gen.py`, run by `tb/run_rand.sh`: subsection 3c. 10,000 seeds per gate on the VM, 200 locally.
+- **Differentials**: `PIPES=1` against `PIPES=2`; fusing on against off; caches on against off. Each side is compared with the
+  model, so two sides that both pass have the same commit stream. Subsection 3c.
 
 ### 3a. The model
 
@@ -170,7 +166,7 @@ address error frame has the vector offset without VBR (corpus, generated with VB
 (`fpp.cpp`): GRS 1 or 7 and WBTE15 of an E1 frame, WBTE15 of a BUSY frame = UNFL, E1 = 1 for a packed operand and no DTAG, a denormal
 single or double under exponent $3F80 or $3C00 in a data type frame, not normalised in an UNIMP frame. Two things are ours: the low bits
 of WBTEMP (ARCHITECTURE.md section 9), and an IDLE frame, not UNIMP, when an unimplemented instruction names an impossible operand
-(FINT.X A1).
+(FSIN.X A1); FPSR stays as it was too (`t_fbsun` 9).
 
 ### 3b. Lock step
 
@@ -207,6 +203,32 @@ program has only short MOVEMs and no CAS2: a long one adds its own length, for a
 A program that fails its own checks "but in step" is a defect of neither side in the instructions, or one of both: look at
 what it reads from the bench first (counters, time).
 
+### 3c. Random programs
+
+```
+tb/run_rand.sh [first seed] [count]              # 1 200: a few minutes on 2 cores; last line RAND PASS or RAND FAIL
+COV=1 tb/run_rand.sh 1 200 && tb/cov_check.py    # section 5
+GEN="--caches 0" tb/run_rand.sh ...              # both caches off, and with 1 on, in the same programs
+DEFS="+define+PIPES=2" tb/run_rand.sh ...        # any option of the core
+CORE=<directory> tb/run_rand.sh ...              # another checkout's rtl/: a planted fault
+tools/rand/gen.py <seed> 1 <directory> --asm --drop 3,7-12     # the program to read, without some of its groups
+```
+
+The seed gives the program, `X080` and `FINT_HW` (`X=11` fixes them) and the mode of the memory port: wait states, no bursts, slow
+acknowledges, foreign writes, interrupts, the Amiga's vector reads. A program is a list of groups: runs of any instruction of
+`tools/isa.py`, of the FPU, of AMMX and of the 68080's integer forms; branches behind long operations, loops, calls, jumps through
+memory; stores into the code ahead and behind; pointers and indexes that are only just loaded; operands where no memory is or
+that DTT1 protects; SR, CACR, DTT and VBR; RTE, STOP, RESET, FSAVE. It checks nothing itself: at every commit the model is compared,
+and at the end, with the caches written back, all of memory. Nothing in it has to be legal, for the handlers
+(`tools/rand/frame.s`) go on behind any instruction that traps.
+
+When a seed fails: the model, the core or the generator is wrong, and the manuals say which. `--drop` makes the
+program small; what it shows becomes a directed program of its own (`t_fbsun`, `t_wpframe`), for the generator changes and seeds do not
+keep their meaning.
+
+What it does not do: a bus error of a cache line that is written back (memory has to vanish: `t_berr` does it), a store and a load at
+two addresses of the same memory, double faults, the reset line in the middle of a program.
+
 ## 4. Mutants
 
 A checker counts only after it has caught a planted fault (trap B4). `tools/mutants/` holds one-line RTL patches;
@@ -221,10 +243,14 @@ Gate: 100 % of the mutants caught. A surviving mutant is a missing test, written
 
 ## 5. Coverage
 
-Verilator `--coverage` on the random runs: every decoder row of `tools/isa.py` committed at least once in each
-slot it may use, every forwarding source used for each operand, every stall and flush cause taken, every fused
-pair kind, every exception vector. The list is `tb/cov_points.txt`; a point never hit fails the milestone gate.
-Now it has the decoder rows of T015; `tb/cov_check.py <programs>` lists those that no program executes.
+`tb/cov_tap.sv`, part of every lock step build, writes with `+cov=<file>` each point that a program reaches: the rows of
+`tools/isa.py` it executed, operations of the FPU and of AMMX, exception vectors, where operands came from (`fwd`), why something
+waited or was issued again (`stall`), why everything younger was thrown away (`flush`), special ways through D3 and the front
+end. The list is `tb/cov_points.txt`; `tb/cov_check.py` prints the points that no file of `build/rand/cov/` has and fails, `-n` those that few
+have. A point never hit fails the milestone gate. `tb/cov_check.py <programs>` does it for the rows and directed programs, with
+the model's trace.
+
+With a second pipe or fusing (T060) the list needs their points: the slot of each row, the fused pair kinds, the sources of slot 1.
 
 ## 6. Gate-level and synthesis checks
 

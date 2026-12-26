@@ -333,6 +333,8 @@ module ap68080_commit
 						x_rt  <= UA_EXC_FMT2;
 						f_vec <= 8'd9; f_fmt <= 4'd2; f_adr <= tr ? tr_pc : x_ipc;
 					end
+					// (its error came in the clock behind S_NEXT: the stores that are left may fail too, before the frame begins)
+					else if (we_v && st_busy) begin sx <= S_NEXT; x_add <= '0; x_un <= 1'b0; end
 					else if (we_v) begin
 						rtn   <= R_EXC; sr_we <= 1'b1; tb <= '0; vx <= 1'b1; f_st <= 1'b1;
 						x_rt  <= UA_EXC_FMT7;

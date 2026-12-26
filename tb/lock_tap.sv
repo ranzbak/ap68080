@@ -26,6 +26,7 @@ module lock_tap;
 	import "DPI-C" function void lock_bus(input int a, input int d, input bit rd, input bit err);
 	import "DPI-C" function void lock_frame(input int fa, input int ssw, input int wb1s, input int d0, input int d1, input int d2, input int d3);
 	import "DPI-C" function void lock_end();
+	import "DPI-C" function void lock_mem(input int a, input int d);
 	import "DPI-C" function bit lock_commit(input int pc, input int opw, input int sr, input bit last_v, input bit last,
 		input bit reg_we, input int rnum, input longint val, input bit upd_we, input int upd_reg, input int upd_val,
 		input bit store, input int st_addr, input int st_size, input longint st_data,
@@ -135,6 +136,8 @@ module lock_tap;
 	final begin
 		if (n > 0) $display("interrupts: %0d; clocks to the first uop %0d mean, %0d most, to the last %0d, %0d; at most %0d instructions in between",
 			n, sum / n, mx, sume / n, mxe, mxi);
+		if ($test$plusargs("memcmp") != 0 && tb_ap68080.result == 1)        // (tools/rand/gen.py)
+			for (int i = 0; i < 1 << 18; i++) lock_mem(4 * i, tb_ap68080.mem.mem[i]);
 		lock_end();
 	end
 endmodule
