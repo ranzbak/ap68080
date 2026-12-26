@@ -10,3 +10,15 @@ Asked by Paul, 26 December 2026. Today code from chip RAM is cached, data never 
 - CIA, custom and autoconfig space stay out. Programs that wait on a chip RAM word for DMA (disk, audio) must see it: test it.
 - It would do the job of the SDRAM's second-level cache for chip RAM, which could then lose its storage (I205).
 - Needs a switch, default off, and the memory test of the whole machine (`memtest.sh`) with a tooth: the snoop of the data side tied off must fail.
+
+**Measured 26 December, whole machine in simulation** (superproject `sim/kick/l2.sh`, `chipspd.s`; no display DMA), clocks for each read of the CPU:
+
+| | Turbo chip off | Turbo on, today | Turbo on, `SDRAM_L2=0` |
+|---|---:|---:|---:|
+| long words in sequence, 64 KB | 97 | 24 | 24 |
+| the same 2 KB again and again | 97 | 19 | 24 |
+| bytes of a 1 KB table, scattered | 97 | 30 | 48 |
+| bytes of an 8 KB table | 97 | 30 | 48 |
+| copy chip to chip, a long word | 194 | 44 | 49 |
+
+Even a hit in the second-level cache costs about 19 clocks: the way there and back, not the SDRAM, is the cost.
