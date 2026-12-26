@@ -29,6 +29,7 @@ MODES=("+wait=0" "+wait=rand" "+wait=rand +noburst +slowack=6" "+wait=1 +snoop=4
 out=$(for p in "${progs[@]}"; do for m in "${MODES[@]}"; do
 		[ "$p" = audit_irq_slowlo ] && m="$m +slowlo=40"
 		[ "$p" = t_overlap ] && m=${m/ +snoop=40}          # (it counts clocks: a write into its loop costs a fill and a fetch)
+		[ "$p" = t_cpushirq ] && m=${m/+wait=rand +noburst +slowack=6/+slowack=15}   # (its limit is for lines that come in one burst)
 		echo "$p|$m ${plus[*]}"
 	done; done | awk '!seen[$0]++' | xargs -d '\n' -P "${JOBS:-2}" -I{} bash -c '
 		p=${1%%|*}; m=${1#*|}

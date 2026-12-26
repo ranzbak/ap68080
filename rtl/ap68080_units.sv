@@ -72,6 +72,9 @@ module ap68080_units
 	output logic             dc_do,                 // the data cache does dc_op at cm_addr (a pulse); from the next clock on dc_rdy says when
 	output dcop_t            dc_op,                 // that is done
 	input  wire logic        dc_rdy,
+	input  wire logic        irq,                   // an interrupt above the mask waits
+	output logic             dc_int,                // ... and may end what the data cache does
+	input  wire logic        dc_cut, dc_wrap,       // with dc_rdy: it has; ... after the last set, or line of the page
 	output logic [3:0][31:0] tt                     // ITT0, ITT1, DTT0, DTT1
 );
 	ux_t         u;
@@ -396,8 +399,25 @@ module ap68080_units
 	assign inv_addr = ua[31:6];
 	assign cm_addr  = ua[31:4];
 	assign dc_op    = '{all: u.imm_b[4] && u.imm_b[3], page: u.imm_b[4], push: u.imm_b[5], vic: 1'b0, keep: 1'b0};
-	assign m_fin    = (ms == M_ST && !st_busy && !m_ic && !m_dc) || (ms == M_DC && dc_rdy && !dc_do && !st_busy && !m_ic) ||
-	                   (ms == M_INV && inv_done);
+	wire logic   m_dce  = ms == M_DC && dc_rdy && !dc_do && !st_busy;
+	// An interrupt ends CPUSHA and CPUSHP early (X_AGAIN; the instruction cache is left alone then), and after RTE they start again, where the data
+	// cache has stopped.  So that they end under any stream of interrupts, whatever its handlers store: after LAPS times past the last
+	// set none ends them (each time at least one block of every line is written, of four).  cut_m is the lowest mask of those that have not been finished: a handler's own CPUSH does not count as their end
+	localparam logic [2:0] LAPS = 3'd5;
+	logic  [2:0] cut_m;
+	logic  [2:0] laps;
+	wire logic   base   = sr[10:8] <= cut_m;
+	assign dc_int = irq && laps != LAPS;
+	wire logic   m_cut  = dc_cut || (m_ic && u.imm_b[5] && dc_int);      // (the data cache is done, but the instruction cache would take 128 clocks)
+	assign m_fin    = (ms == M_ST && !st_busy && !m_ic && !m_dc) || (m_dce && (!m_ic || m_cut)) || (ms == M_INV && inv_done);
+	always_ff @(posedge clk) begin
+		if (m_dce) begin
+			if (base) cut_m <= m_cut ? sr[10:8] : 3'd7;
+			if (!m_cut) begin if (base) laps <= 3'd0; end
+			else if (dc_wrap || !dc_cut) laps <= laps + 3'd1;
+		end
+		if (rst) begin cut_m <= 3'd7; laps <= 3'd0; end
+	end
 	// PCR ($808, doc/ISA.md C11): the 68080's identity, second pipe enabled (ESS, only stored).  Closed it is no register:
 	// what reads or writes it is refused here, for the key is data
 	localparam logic [31:0] PCR_KEY = 32'h0440_0101;
@@ -447,7 +467,7 @@ module ap68080_units
 		case (ms)
 			M_IDLE:  if (u1 && ct_v && (u.op == OP_MISC || (u.op == OP_SPW && u.imm_b[7:1] != 7'h0E))) ms <= M_ST;     // (an accumulator: by `c`)
 			M_ST:    if (!st_busy) ms <= m_dc ? M_DC : m_ic ? M_REQ : M_IDLE;
-			M_DC:    if (dc_rdy && !dc_do && !st_busy) ms <= m_ic ? M_REQ : M_IDLE;
+			M_DC:    if (m_dce) ms <= m_ic && !m_cut ? M_REQ : M_IDLE;
 			M_REQ:   if (inv_rdy) ms <= M_INV;
 			default: if (inv_done) ms <= M_IDLE;
 		endcase
@@ -503,6 +523,7 @@ module ap68080_units
 		end
 		else if (pcr_no)                          begin ux.vec <= sr[13] ? 8'd4 : 8'd8; ux.next <= 1'b0; end
 		else if (u.un == U_CT && u.op == OP_RTE)  begin ux.v <= fmt1; ux.k <= X_RTE; end
+		else if (m_dce && m_cut)                  ux.k <= X_AGAIN;
 		else if (m_fin)                           begin ux.v <= u.op == OP_MISC && (u.cond == 4'd1 || u.cond == 4'd2); ux.k <= u.cond[0] ? X_RESET : X_STOP; end
 		else if (u.un == U_CM)                    begin ux.v <= cm_trap; ux.vec <= 8'd6; end
 		else if (!div0)                           ux.v <= 1'b0;

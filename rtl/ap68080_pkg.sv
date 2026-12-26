@@ -239,8 +239,8 @@ package ap68080_pkg;
 	localparam logic [7:0] EXC_MISS = 8'hFF;     // uop_t.u.exc: not an exception, but nothing this core can do yet
 
 	// What a unit asks of write back, valid with its result: an exception (vec ...), or what STOP, RESET and the RTE of a
-	// throwaway frame need after they have committed
-	typedef enum logic [1:0] {X_EXC, X_STOP, X_RESET, X_RTE} xkind_t;
+	// throwaway frame need after they have committed.  X_AGAIN: a CPUSH that an interrupt has ended early has not been done
+	typedef enum logic [2:0] {X_EXC, X_STOP, X_RESET, X_RTE, X_AGAIN} xkind_t;
 	typedef struct packed {
 		logic        v;
 		xkind_t      k;
