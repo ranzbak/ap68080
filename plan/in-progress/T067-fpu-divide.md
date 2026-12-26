@@ -76,4 +76,36 @@ The proof is a computation in 50-digit decimals, not interval arithmetic with di
 
 ## Result
 
-(test command, result, commit hash)
+Commits 63a6e36 (unit, table, bench, the way behind the state machine), 2983bfd and the ones after it (tests, gate, documents).
+
+**Clocks** (unit bench, start to end, new (old)): FDIV, FSDIV, FDDIV, FSGLDIV 21 (67); FSQRT, FSSQRT, FDSQRT 24 (66); overflow one more, underflow 8 more, both as before; integer operand 28 and 31 (74, 73); a divisor that is a power
+of two 12 (12); infinities, NaNs, zeros 7 (7). In the core the next FPU instruction comes 5 clocks sooner on top. FTAN 184 (234), FSIN and FCOS 152 (157), FSINCOS 179 (184).
+
+| Clocks a round | one pipe, before | now | two pipes, before | now |
+|---|---:|---:|---:|---:|
+| **AIBB FMath** (at most 1,100: reached; target 750: **missed**) | 1,314 | 1,014 | 1,313 | 1,013 |
+| AIBB FMatrix | 531,230 | 516,301 | 500,474 | 484,883 |
+| AIBB CplxTest | 13,290 | 12,663 | 13,185 | 12,557 |
+| AIBB Savage | 2,057 | 1,632 | 2,048 | 1,623 |
+| AIBB TranTest | 13,731 | 11,324 | 13,645 | 11,238 |
+| Whetstone, clocks a loop | 522,166 | 470,484 | 518,746 | 467,064 |
+| Whetstone, MWIPS at 113.44 MHz | 21.72 | 24.11 | 21.87 | 24.29 |
+| Dhrystone, clocks | 944.5 | 944.5 | 785.6 | 785.6 |
+
+FMath is now 1.09 times as fast as on the AP68040 (552 clocks at 56.72 MHz). What is left of it is the state machine's time for infinities and NaNs (ideas I210).
+
+| Check | Result |
+|---|---|
+| `tools/fdiv.py check`; `tools/fdiv.py model 60000` | FDIV PASS (bounds above); MODEL PASS |
+| `tb/run_fdiv_old.sh +n=3000000 +seed=7` (VM) | PASS: 0 mismatches; 2,614,196 inexact, 222,543 trapped, 158,093 underflows, 155,170 overflows |
+| `tb/run_unit.sh fpu53 +n=400000` (VM) | PASS, 0 mismatches |
+| `sw/fpacc/run.sh 400` with `SIM=`, one and two pipes (this PC: the VM has no mpmath) | FPACC RUN PASS both; the core gives the model's results bit for bit; FTAN at most 1.5 units, next to k pi/2 as before |
+| `tb/lint.sh`; `syn/test/check_util_test.py` | LINT PASS; PASS |
+| yosys, the FPU alone (E for the cost) | LUTs 5,885 to 5,876, FF +86, DSP 9 to 16, RAMB36 3 to 4 |
+| `tb/build_fpu_pipe.sh`; `tb/run_unit.sh backend` with PIPES=1 and 2 | PASS; PASS, PASS |
+@REST@
+
+**Planted faults** (each in a copy). `tb/run_fdiv_old.sh`'s bench, 300,000 operations, stops with FAIL for: no correction of the last bit (`p2_bo` 0); no sticky bit from the remainder; one table entry with another leading digit;
+the estimate's constant 0; the digit without its last bit. `rej` without `jam` in `ap68080_units.sv` (an operation leaves EX while the state machine is busy): `t_fpu_dep`, `t_fpu_opnd` and `t_overlap` FAIL. A first plant there, `fp_jam` in
+place of `jam`, passed everything: by the time the uop is in EX the two differ in no case found; it may be no fault at all. It showed that `t_fpu_opnd` did not cover a denormal result and an early reader; it does now, and only
+with that part does it find the fault.
