@@ -51,3 +51,40 @@ Latency of an interrupt during CPUSHA under 5 us; CPUSHA ends also under a stead
 - 26 Dec: 585 clocks once for CPUSHA BC: the interrupt came in the last 16 bytes, and the instruction cache's 128 clocks followed. Now an interrupt that waits at that point cuts too.
 - 26 Dec: planted faults, round 1: 5 of 27 survive. Added to the test: interrupts at every fifth clock around the end of the data cache's part of CPUSHA BC, and that CINVA is not cut. One is no fault
   (a run that is not cut always passes the last set, so `laps` needs no second term: removed), one, a commit of the cut instruction, is seen by the lock step only.
+- 26 Dec: `tb/run_lock.sh t_cpushcode +irq=rand` reaches the script's limit of 8,000,000 clocks (in step; 8,346,787 with seed 1, main 7,239,585: 17,129 interrupts, many of them restart a CPUSHA).
+  With +timeout=20000000 it passes. `t_s1irq +irq=rand` fails on main too (test 9): it is not made for it.
+
+## Result
+
+Clocks from the interrupt (raised 200 clocks into CPUSHA DC, 960 dirty lines) to the handler's first instruction, `bench_cpusha +cb`, PIPES=2, 113.44 MHz:
+
+| | +slowack=0 | 7 | 15 |
+|---|---:|---:|---:|
+| before (403086a) | 109,951 (969 us) | 184,854 (1,630 us) | 307,336 (2,709 us) |
+| after | 195 (1.7 us) | 355 (3.1 us) | 531 (4.7 us) |
+| CPUSHA DC without an interrupt, before and after | 110,080 | 184,957 | 307,399 |
+| ... one dirty long word a line, before and after | 29,433 | 46,682 | 76,932 |
+
+These include the store that asks for the interrupt. `t_cpushirq` measures from the clock of the request itself: 504 clocks (4.4 us) at most at +slowack=15 (limit 567).
+
+On the VM, after the merge of main (T067), p1: PIPES=1, p2: PIPES=2 FUSE=1:
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh`, all programs, all modes, p1 and p2 | ALL PASSED: 680 runs each, and 4 of t_fpmove_clk that wait for T068 |
+| the same programs on main's RTL, +wait=rand | same clocks, but `bench_cpusha` (it has an interrupt); `t_cpushirq` fails there |
+| `tb/run_rand.sh 1 300 +irq=rand`, p1 and p2 | RAND PASS both: 1,494,711 and 1,509,650 instructions in step; a CPUSH was cut in 108 and 107 of the 300 programs |
+| `tb/run_rand.sh 1 120` against main's RTL, the 60 programs without interrupts | same clocks with one pipe and with two |
+| `tb/run_lock.sh t_irq_fuzz`, `t_irq_fpu` +irq=rand +wait=rand +seeds=20, p1 and p2 | LOCK PASS |
+| `tb/run_lock.sh t_cpushcode` +irq=rand +wait=rand +seeds=20 +timeout=20000000 | LOCK PASS both: 6,004,711 and 5,996,264 instructions |
+| `tb/run_unit.sh backend` and `snoop`, p1 and p2; `fill` | PASS; seeds 1 to 20 |
+| `tb/lint.sh` | LINT PASS |
+| `syn/gate_t074.sh` | not run yet (main session) |
+
+Planted faults, 26, each in a copy, with one or two pipes. 25 caught by `t_cpushirq`: stale `kc` (201); the first set not visited again, the start not at `rp`, the start's set not moved on, the last
+set cut (101, timeout); RESET's flush from set 0 (809); no invalidation of the instruction cache, two ways (timeout); traced twice (509); the next PC stacked (101); tags or dirty bits of ways and blocks
+that are left (101, 101, 101, 101, 708); no `laps`, a handler's CPUSH ends `laps`, no minimum (timeout); a masked request (402); a page's end and carry (101); no `cm_cut` (101); CINVA cut in the data cache
+or in front of the instruction cache (906); no cut in front of the instruction cache (105 at +slowack=15). One, the cut instruction seen as a commit, only by the lock step (`t_cpushcode +irq=rand`).
+
+Not changed: CINVA (640 clocks for BC, an interrupt waits up to 1,100 at +slowack=15), and an interrupt behind a store miss with a dirty victim (about 370 clocks at 15).
+Second part: the wrapper has no line write today; the DDR3 behind it could take one: I220. Found on the way: I219.
