@@ -489,6 +489,7 @@ module tb_useq;
 		e.k = k; e.a = a; e.b = b; e.c = c; e.d = d;
 		q[s].push_back(e);
 	endtask
+	logic [1:0][4:0] dq;                             // the last divide's quotient
 	logic [1:0][2:0] crl;                            // the control registers of this FMOVEM
 	task automatic run(input int s, input uop_t x, input logic ser, input logic [2:0] br);
 		logic [31:0] ea, up, a, b, m, res, at;
@@ -496,6 +497,9 @@ module tb_useq;
 		// differs: the core's CRR of a register that is not in the list writes nothing (the AP68040 cancels the write in EX)
 		if (x.op == OP_FPU && x.cond == FC_CHK) crl[s] = x.target[28:26] == 3'd0 ? 3'b001 : x.target[28:26];
 		dv = x.d_v && !(x.op == OP_FPU && x.cond == FC_CRR && !crl[s][2 - x.imm[1:0]]);
+		// differs: DIVx.L with Dr = Dq: the core's sequencer drops the remainder (the AP68040's writes it over the quotient)
+		if (x.op == OP_DIV) dq[s] = x.d_reg;
+		if (s == 0 && x.op == OP_MDRES && x.cond[1] && x.d_reg == dq[0]) dv = 1'b0;
 		if (idx[s] == only)
 			$display("%s op %0d sz %0d cond %h ccr %b | a %0d r%0d sxw %b upd %b | b %0d r%0d upd %b | imm %h %h | ag %b base %b r%0d idx %b r%0d l %b *%0d disp %h dmv %b %h | pinc %b upd %b r%0d %h upd2 %b r%0d %h | mem %0d sz %0d fc %0d lock %b%b wi %b prog %b dyn %0d.%0d | d %b r%0d | br %0d %h ser %b t0 %b exc %h last %b",
 				s == 0 ? "ref" : "new", x.op, x.sz, x.cond, x.ccr_we, x.a_src, x.a_reg, x.a_sxw, x.a_upd, x.b_src, x.b_reg, x.b_upd, x.imm, x.imm_b, x.ag,

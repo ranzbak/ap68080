@@ -15,7 +15,7 @@ module tb_backend
 	parameter int PIPES = 1,
 	parameter int DC_KB = 64
 );
-	localparam int NG = 65536;
+	localparam int NG = 1 << 17;
 	localparam int AW = 20;
 	logic clk = 1'b0, rst = 1'b1;
 	always #5 clk = !clk;
