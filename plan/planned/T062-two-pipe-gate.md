@@ -62,3 +62,6 @@ Before that, in the fetch unit (the worst path of T010's two-pipe fit; none of t
 - `tb/tools/xsysinfo.py` runs xSysInfo's own code: 616 -> 581 clocks a pass, 1.061x, so the board does what the RTL does. `c/dhry.c` (vbcc) gives 1.20x: it pairs better.
   `+pairs` on the whole program, 29,464 clocks: 4,503 pairs; not paired: 4,630 a branch or store in slot 0, 2,531 both need the address stage, 1,571 registers,
   1,334 nothing in lane 1, 991 an instruction that goes alone, 941 next one not in the queue. First lever for T069: a store in slot 0.
+- 2026-12-26, evening, board: image **p5a** (superproject 61b593d1, core b9eaefc, PIPES=2 FUSE=1, with T065, T067, T069, T074, T075) boots. Paul: xSysInfo **2.57**, 1.152x the one-pipe image (2.23): the gate's 1.08 is met;
+  `tb/tools/xsysinfo.py` said 540.4 clocks a pass, 2.55. Image: WNS +0.090 ns, 47,028 LUTs, 90.2 % of the slices; the core alone 28,543 LUTs. So the clock, the size and the speed of the gate pass.
+  Left before `PIPES=2` becomes the default: the end of p5a's netlist run and half an hour on the board without a fault.
