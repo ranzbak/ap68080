@@ -169,3 +169,12 @@ The rules cost no LUTs. The script ends with FAIL for two reasons, neither from 
   In simulation: an assertion in a copy that lane 1's `r_x`, `s.x.rd`, `r_pre` and `w[10:3]` stay 0: it does not fire in `tb/run_tests.sh` with `MODE="+wait=rand"` (all pass)
   and in `tb/run_rand.sh 1 200`, two pipes (190,000 instructions of lane 1 in `t_pairst` alone). It fires at once when lane 1's `q_x.rd`, `w[3]` or `s.x.rd` gets bits of the operation word. With lane 0's own source for `w[3]` or `r_x` in
   lane 1 it still does not fire: `lane1()` lets nothing longer than three words and no 68080 extension in, and the fetch unit gives 0 there.
+
+### With T074 merged (local, 26 Dec)
+
+| Command | Result |
+|---|---|
+| `tb/run_tests.sh`, two pipes, four modes; one pipe, `MODE="+wait=rand"` | ALL PASSED; ALL PASSED (`t_fpmove_clk` waits for T068) |
+| `tb/run_rand.sh 1 100 PIPES=2` | RAND PASS, 438,187 instructions |
+| `tb/tools/xsysinfo.py`: one pipe, two with the rules off, two | 616.3, 580.6, 540.4 clocks: 1.140 |
+| every `t_*` in lock step, two pipes, `+wait=rand`, stopped after 128 of 148 (the main session runs the whole set) | 123 in step; not: `t_ammxirq`, `t_ammxi`, `t_m16u`, `t_pins`, at the commits of the run above, and `t_cpushirq` (new with T074) at commit 3,602, pc 742. Not compared with main's core |
