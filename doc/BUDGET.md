@@ -86,9 +86,9 @@ In the image (M, T025) the CPU has 45 tiles and the rest 68.5: 113.5 of 135, 21.
 
 So 128 KB fits by count and leaves 3 to 5.5 tiles, too few for an ILA with wide probes (T041) or a chipset extension; whether it
 places in time at 96 to 98 % block RAM is not measured. T072 (`FTRANS_HW=1`, the default) needs 3 more (M); only the last row has them, and the second pipe's
-ports: the decoder's ROM is 7 RAMB36 + 1 RAMB18 and the microcode's 4 RAMB36.
+ports: the decoder's ROM is 7 RAMB36 + 1 RAMB18 and the microcode's 4 RAMB36. The divide's table (T067) is 1 more, in no row.
 
-DSP: 20 today (multiplier, FPU); AMMX multiplies add 8 to 16. 240 available. Not a limit.
+DSP: 20 today (multiplier, FPU); AMMX multiplies add 8 to 16; the divide and root (T067) 7. 240 available. Not a limit.
 
 ## 4. Timing
 

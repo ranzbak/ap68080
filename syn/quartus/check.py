@@ -16,7 +16,7 @@ WRAPPERS = ("ap68080_lutram", "ap68080_bram", "ap68080_tdp")
 # the memories outside the wrappers: module, array, words, bits, M10K or MLAB
 ARRAYS = [("ap68080_decode", "pd_rom", 8192), ("ap68080_decode", "attr_rom", 512), ("ap68080_issue", "urom", 1024),
           ("ap68080_fpu_rf", "bank_a", 8), ("ap68080_fpu_rf", "bank_b", 8),
-          ("ap68080_ftrans", "prog", 1024), ("ap68080_ftrans", "crom", 1024)]   # FTRANS_HW
+          ("ap68080_ftrans", "prog", 1024), ("ap68080_ftrans", "crom", 1024), ("ap68080_fdiv", "rom", 1024)]   # FTRANS_HW
 
 
 def table(text, title):

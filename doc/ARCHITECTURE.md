@@ -419,7 +419,7 @@ range that 68040.library's FPSP works with. The 68080 has 11 exponent bits.
   FMOVE, to nearest in FMOVEM. This input rounding does not set INEX2.
 - FSAVE frames of a trapped instruction hold the memory operand unrounded (all 64 mantissa bits), so the FPSP sees
   what the program gave it.
-- FDIV and FSQRT are correctly rounded to 53 bits (the 68080: about 40). It costs clocks, not logic.
+- FDIV and FSQRT are correctly rounded to 53 bits (the 68080: about 40).
 
 - A NaN with ones below the 53 bits keeps one of them (bit 11 set), so it stays a NaN. The 68040's default NaN is
   all ones in 53 bits.
@@ -438,8 +438,14 @@ the FPSP's own pi/2; packed output is right in 15 digits in 95 %. Not yet run on
 products), P3 adds or counts leading zeros, P4 normalises, P5 rounds, P6 writes and forwards. FADD, FSUB, FCMP, FMUL,
 FMOVE: one per clock, a dependent one 5 clocks later, after FMUL 5 or 6 (68080: 6 and 5), for operands that are zero or have an exponent
 within +-60 of the bias, and with no exception enabled. Everything else goes through the same stages under a state
-machine: 12 clocks, one at a time; arithmetic with an integer operand 19 (ideas I211). FDIV and FSQRT: one bit per clock, 67 and 66 clocks from start to start, not
-pipelined (68080: 10 and 22, pipelined); ideas I210. The 80-bit unit's critical path, two divide steps in one clock, is gone with that.
+machine: 12 clocks, one at a time; arithmetic with an integer operand 19 (ideas I211). FDIV and FSQRT: 21 and 24 clocks from start to start, not
+pipelined (68080: 10 and 22, pipelined); a divide by a power of two 12.
+
+**FDIV, FSQRT** (T067, `ap68080_fdiv.sv`; 67 and 66 clocks before). Three digits of 18 bits, three clocks each, a root four: E multiplies the 25 upper bits of the remainder by the table's value of 1/a or
+1/(2 sqrt x) (1024 x 36, one block RAM, value and slope), M multiplies the digit by the divisor or by twice the root so far, S takes the product out of the remainder. The remainder is exact, so an estimate
+need not be: the next digit, which overlaps, takes in what it left. `tools/fdiv.py` makes the table and proves from its 1,024 intervals that the last digit is off by less than one unit of place 54. So the
+sign of the last remainder says whether the quotient is one unit less (P2's subtraction takes it off, `p2_bo`) and whether it is 0 is the sticky bit; P5 rounds as for any other result. Every precision, mode, denormal result and
+exception goes that way, so nothing is rounded twice. The table and the first remainder come while the state machine classifies. 7 DSP blocks.
 
 `FPU_DIV` = 2 (half clock, two-clock constraint on the cells of `u_fpu`) was the fallback had T026 missed the full clock;
 it is not needed (`BUDGET.md` section 4).
@@ -468,7 +474,7 @@ before the end, and an operation that is thrown away leaves nothing. FSINCOS run
 |---|---:|---:|---:|
 | FSIN, FCOS | 157 | 197 | 2,489 |
 | FSINCOS | 184 | 224 | |
-| FTAN | 234 | 274 | |
+| FTAN | @FTAN@ | |
 
 Right to 0.54 units of a double (FTAN 1.7), measured with 4,000 random arguments in each range up to 2^1023; next to a multiple of pi/2 up to 6e4 units (a 68040, T027: 6e14). Below 2^-63 the sine is x and the cosine 1 (in RZ and RM the number before 1).
 As 68040.library leaves it: INEX2 for every finite operand but 0; an infinity gives the default NaN and OPERR; the register is written with INEX2 or UNFL enabled and kept with OPERR or SNAN; the exception
@@ -487,9 +493,10 @@ FPU works on alone. FP registers are not in the commit port, so nothing else has
 | No exception enabled or pending, no operation released (`fp_slow`) | RR | else it blocks, with `n` = N_WAIT as after T018 |
 | FPCR, or a frame, was written in the last 5 clocks (`fc`) | RR | it waits |
 | An FP register it reads was written by one of the last 4 uops (`fv`, `fd`) | RR | it waits, a dependent operation is 5 clocks behind |
-| An operation for the state machine is on its way (`fl`: FDIV, FSQRT, FSGLMUL, FSGLDIV, integer operand), or the FPU has not taken one into its pipeline (`fp_jam`) | RR | no FPU uop leaves RR |
+| An operation for the state machine is on its way (`fl`: FDIV, FSQRT, FSGLMUL, FSGLDIV, integer operand), or the FPU has not taken one into its pipeline (`fp_jam`) | RR | no FPU uop leaves RR until 5 clocks before the state machine is done (`soon`): so long is the way to EX |
+| The FPU gave one to its state machine that was not marked so (infinity, NaN, a large exponent), and the next one came too early (`fp_odd`, until the pipeline takes one) | RR | an operation that writes a register is treated as one for the state machine: waiting costs less than a replay each |
 | Its operand is denormal or unnormal (memory operand, or `ns` of the register), so it traps | EX | **replay**: killed in WB, issued again, and then it blocks (`frej`, `frq`) |
-| `fp_jam` came while it was on its way | EX | replay |
+| The state machine is not done (`jam`: it came while the uop was on its way, or the result overflowed and takes longer) | EX | replay |
 
 The operand itself is known late in EX, behind the forwarding multiplexer, so its test (`rej_d`) is not in `again`, the signal that keeps the group from everything it would do (T046). It
 goes to what must know in this clock: `kill`, `att`, `redir`, `v` and `upd_v` of the commit stage, `frej`, and the valid bit of the units' FPU uop. The rest takes the uop as if it left EX; without
@@ -504,17 +511,17 @@ while an exception is enabled. So exceptions, frames and trace are those of T018
 
 State that passes from uop to uop of one instruction without a register number (`opw_q`, `ext_q`, `eaa`, `get_q`, `sx_v` ...) belongs to these blocking instructions only.
 
-| Clocks (`t_overlap`, without DBRA) | T018 | T029 |
+| Clocks (`t_overlap`, without DBRA) | T018 | T029 (divide: T067) |
 |---|---:|---:|
 | FADD.X, FMOVE.X, FMUL.X, FMOVE.D (An),FPn | 9 to 10 | 1; for a dependent one 5 |
-| FDIV.X | 72 | 1; for the next FPU instruction 72 (26 if the quotient ends early) |
+| FDIV.X; FSQRT.X | 72; 71 | 1; for the next FPU instruction 21; 24 |
 | FMOVE.S FPn,(An); FMOVE.D | 28; 36 | 17; 21 |
 | FCMP and FBcc | 23 | 14 |
 | FMOVE.L FPSR,Dn; Dn,FPCR | 42; 39 | 18; 16 |
 | FMOVEM.X of two registers, out and in | 100 | 53 |
 
 Whetstone: 836,991 clocks a loop before, 557,408 now. Of these 33 % are clocks in which a store holds the CPU: about half of them its own 17 or 21, the rest the wait for its operand, often a
-quotient; control registers 7 %, FMOVEM 7 %. Next steps: ideas I214 (stores), I210 (divide).
+quotient; control registers 7 %, FMOVEM 7 %. Next step: ideas I214 (stores). With T067's divide 470,484 clocks a loop, 522,166 just before.
 With two pipes the FPU stays in slot 0: `fv`, `fl` and `fc` count clocks, not uops.
 
 ## 10. AMMX unit

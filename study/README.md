@@ -226,7 +226,10 @@ that.
 | the same, branch in the clock of its compare (I206) | 490 | |
 
 - Conclusion: the two integer goals are within reach of two pipes with a faster divide and a one-step EXG. On IMath the divide alone is
-  worth more than the second pipe. FMath is slower than today because FDIV takes 67 clocks. The MFLOPS loop is FNOP (I215).
+  worth more than the second pipe. The MFLOPS loop is FNOP (I215).
+- FMath was slower than on the AP68040 **not** because FDIV took 67 clocks, as this section first said. It divides by its loop counter, which starts at 0, so nearly all of its 84 FPU operations a round
+  have an infinity or a NaN as operand; each goes through the state machine, one at a time (M, T067). T067's divide alone left it at 1,314; the shorter way behind the state machine made it 1,014,
+  1.09 times as fast as the AP68040 (more: ideas I210). With T067 FMatrix takes 516,301, CplxTest 12,663, Savage 1,632, TranTest 11,324 (one pipe).
 - Does the V4 have two pipes or three? The PRM (December 2026) says three from core 11350 on, the core's developer says the third
   comes in a future core. The measured 1.55 fits either.
 - The first screenshot (SysInfo 4.3, 147,281 and 81.67 MFLOPS, no clock shown) fits a V4 at 85 MHz: 81 MFLOPS is what Apollo states for 85.

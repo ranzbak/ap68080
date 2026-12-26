@@ -5,6 +5,9 @@ import os, re, subprocess, sys, tempfile
 
 here = os.path.dirname(os.path.abspath(__file__))
 good = open(here + "/util_good.rpt").read().splitlines()
+# the report is older than T067: a row for the divide's table, made up until a report of a fit with it is here
+FT = next(i for i, l in enumerate(good) if " ap68080_ftrans " in l)
+good.insert(FT + 1, "|           fdiv                     |                       ap68080_fdiv |          0 |          0 |       0 |    0 |     0 |      1 |      0 |          7 |")
 HEAD = next(i for i, l in enumerate(good) if l.startswith("| ap68080 "))
 
 
@@ -51,6 +54,7 @@ fails = {
     "one way's I-cache RAM gone": edit(r"g_ic\[3\]\.u_ic", GONE),
     "tag RAM gone": edit(r"g_way\[1\]\.tag", GONE),
     "BTC way halved": edit(r"g_btc\[0\]\.u_btc", lambda l: setcol(setcol(l, 8, 0), 9, 1)),
+    "divide's table in LUTs": edit(r"fdiv", lambda l: setcol(l, 8, 0)),
     "decoder ROM in LUTs": edit(r"decode", lambda l: setcol(setcol(l, 8, 0), 9, 0)),
     "core over its LUTs": edit(r"ap68080", lambda l: setcol(l, 3, 37001)),
     "core over its block RAM": edit(r"ap68080", lambda l: setcol(l, 8, 63)),
