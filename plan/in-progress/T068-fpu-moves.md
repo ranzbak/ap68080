@@ -65,7 +65,7 @@ Then the FPU corpus, `t_fpu` in lock step, random programs, one pipe and two; `s
 
 ## Result
 
-Branch `t068`: FNOP cc62adc, de639c4; stores 167f0e7; integer operand 21933d8; gate 'T068: gate script' and the ones after it. The stores and the integer operand share `fpif`, `fpu` and `agen`: to leave
+Branch `t068`: FNOP cc62adc, de639c4; stores 167f0e7 and bcda12a; integer operand 21933d8; gate 'T068: gate script' and the ones after it. The stores and the integer operand share `fpif`, `fpu` and `agen`: to leave
 one out, revert its commit, the integer operand first.
 
 | Acceptance | Result |
@@ -73,7 +73,7 @@ one out, revert its commit, the integer operand first.
 | `tb/run_tests.sh`, PIPES=1 and PIPES=2 (VM) | ALL PASSED both, but `t_fpmove_clk` still WAITS: **not reached**, one row of eight (1090, FADD.X #imm, 13.4 clocks, limit 11) |
 | MFLOPS loop, at most 100 clocks a pass | 82.5 / 81.5 (402.4 / 401.4 before): reached |
 | Whetstone, at least 15 % fewer clocks | 381,760 / 374,146 (470,484 / 463,367 before), -18.9 % / -19.3 %: reached |
-| FPU corpus, 300:24, X080=0, FINT_HW=0, FBASIC FILLG FINT FPACK and FBASIC2 (VM) | CORPUSRESULT |
+| FPU corpus, 300:24, X080=0, FINT_HW=0, FBASIC FILLG FINT FPACK and FBASIC2 (VM) | 905 / 905 and 48 / 48 PASS with each, 0 mismatches between corpus and model: reached (bcda12a; four slices failed before that fix) |
 | Fit, `syn/gate_t068.sh` | not run yet |
 
 | Clocks, one pipe / two | before | now |
@@ -98,6 +98,7 @@ FNOP alone gives the whole MFLOPS figure, the stores alone Whetstone and nearly 
 | `tb/run_unit.sh fpu53 +seeds=20 +n=100000`; `backend` | PASS, 0 mismatches; PASS |
 | `tb/run_unit.sh useq` | first 204 mismatches: FMOVEM's uops get their register in iuop, which the bench took for damage; it knows them now, for these fields only: PASS with X080=1 and 0 |
 | `tb/run_fdiv_old.sh +n=200000 +seed=3`; `sw/fpacc/run.sh 200` on the core with two pipes; `tb/lint.sh` | PASS, 0 mismatches; FPACC RUN PASS; LINT PASS |
+| After the fix bcda12a, on this PC: the programs of `tb/sets/fpu.txt` and `t_berr_sweep` in 4 modes; lock step of five, 2 seeds; `tb/run_rand.sh 401 100`; `useq`, lint | ALL PASSED (`t_fpmove_clk` WAITS); LOCK PASS; RAND PASS; PASS |
 
 **Row 1090**, for whoever has `rtl/ap68080_fetch.sv` after T077: in state 5 of `sl`, `sl <= s_pd[0].l1 == 2'd0 ? 4'd9 : 4'd6; sl_brr <= s_pd[0].br;`, and without the `sl_brr` in state 8. Tried: 10.4 clocks, the
 program passes with one pipe in three memory modes. Nothing else ran with it. Then `t_fpmove_clk` comes off `tb/sets/int_wait.txt`.
@@ -107,5 +108,7 @@ with fpif 6,600 LUTs and it had 6,457: it will probably be over, by some tens. T
 
 **Paths longer:** `pipe_issue` (one term, `nm[4]`); the D inputs of `jam` and `jam_rr`; P1's control bits; the reject in EX (`st_ok`, `imm[0]`); RR's FPU hold (`fp_bsy`, `fv` of 6). New: `rf_st` through the rounding of
 a single to the constant in DC3.
+
+The whole set, the 400 seeds and the figures ran on 21933d8, before bcda12a, which changes one decode term for illegal addresses.
 
 **Not checked:** any fit; the board; a netlist run; Ink (no trace of it in `study/`); a program that has a store take a bus error in lock step (`t_berr_sweep` has one on every long word, with its own checks only).
