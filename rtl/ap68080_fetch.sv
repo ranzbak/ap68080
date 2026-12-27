@@ -743,7 +743,7 @@ end
 
 // ---------------------------------------------------------------- D1: instructions of more than 5 words, or of unknown length
 // One predecoder does the operation word again; then the words that decide are read one after the other.
-// sl: 1..8 the steps, 9 the length is known, 10 issue, 11 the next part
+// sl: 1..8 the steps (6..8: for the second address of a MOVE), 9 the length is known, 10 issue, 11 the next part
 logic [3:0]  sl_ix, sl_tot;                       // sl_tot: words so far, then words that remain
 logic [15:0] sl_w;
 logic [2:0]  sl_ea0;
@@ -764,7 +764,8 @@ always_ff @(posedge clk) begin
 		4'd3: begin sl <= 4'd4; sl_ix <= {1'b0, rp} + {1'b0, s_pd[0].b}; end              // EA0's extension
 		4'd4: begin sl <= 4'd5; sl_ea0 <= pd_ea0(s_pd[0], sl_w); end
 		4'd5: begin
-			sl     <= 4'd6;
+			sl     <= s_pd[0].l1 == 2'd0 ? 4'd9 : 4'd6;                               // (no EA1: that was all)
+			sl_brr <= s_pd[0].br;
 			sl_tot <= {1'b0, s_pd[0].b} + {1'b0, sl_ea0} + ((s_pd[0].x0 && sl_ea0 != 3'd0) ? {1'b0, pd_full(sl_w)} : 4'd0);
 		end
 		4'd6: begin sl <= 4'd7; sl_ix <= {1'b0, rp} + sl_tot; end                         // EA1's extension
@@ -772,7 +773,6 @@ always_ff @(posedge clk) begin
 		4'd8: begin
 			sl     <= 4'd9;
 			sl_tot <= sl_tot + {2'b0, s_pd[0].l1} + (s_pd[0].x1 ? {1'b0, pd_full(sl_w)} : 4'd0);
-			sl_brr <= s_pd[0].br;
 		end
 		4'd9, 4'd11: if (sl_patch) begin
 			sl <= 4'd10; sl_more <= sl_tot > 4'd5; sl_tot <= sl_tot - {1'b0, sl_n};

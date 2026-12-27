@@ -2,7 +2,7 @@
 ; load): loops of the common moves into and out of the FPU, code and data in the caches, the clock from bench register $F2AC.
 ; Its line is dropped with CINVL before it is read; where that has no effect both readings are the same and every row passed.
 ; So a row of 512 instructions in less than 512 clocks fails too, with its number + 100: the clock stands still.
-; Waits for CINVL (T020) and for an FPU that overlaps: tb/sets/int_wait.txt.  What it needs today: doc/ARCHITECTURE.md section 9.
+; What it needs: doc/ARCHITECTURE.md section 9.
 ; assembled with vasmm68k_mot -Fbin -m68040
 
 FAILREG	equ	$F100
