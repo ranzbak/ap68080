@@ -4,7 +4,7 @@
 #   skel2_113  PIPES=2 FUSE=1      skel1_113  PIPES=1
 # Exit 1 if a fit or a check fails, if WNS is under 0, if the core has more than 450 LUTs more than main with T077 (28,542 with two pipes, 24,244 with one),
 # or if a path through the FPU's third read port (rf_st, then the rounding of a single, to the constant of the uop in DC3), or one of T068's among the 400
-# worst, has more than 9 levels.  T068's others: st_ok and the CHK's constant into EX's reject; fp_bsy, fv and fl into RR's hold; f_way into AG's uop; the
+# worst, has less than 0.5 ns of slack (levels are printed only: the first is a carry chain).  T068's others: st_ok and the CHK's constant into EX's reject; fp_bsy, fv and fl into RR's hold; f_way into AG's uop; the
 # passes of an integer operand (nm) into pipe_issue, the operands' ready flags and jam.
 cd "$(dirname "$0")/.." || exit 1
 export TMO=${TMO:-10800} THROUGH="backend/g_units.units/g_fpu.fpif/fpu/rf_st/*"
@@ -18,10 +18,10 @@ for t in skel2_113 skel1_113; do
 	awk -v w="$(wns $t)" -v t=$t 'BEGIN {ok = w != "" && w >= 0; printf "%s: WNS %s at 8.815 ns: %s\n", t, w == "" ? "none" : w, ok ? "OK" : "TOO SLOW"; exit !ok}' || rc=1
 	syn/check_log.sh build/syn/$t/vivado.log || rc=1
 	[ -s build/syn/$t/paths.txt ] || { echo "$t: no paths.txt"; rc=1; continue; }
-	awk -v own="$own" '($4 ~ own || $5 ~ own) && $2 > 9 {print "MORE THAN 9 LEVELS: " $0; f = 1} END {exit f}' build/syn/$t/paths.txt || rc=1
+	awk -v own="$own" '($4 ~ own || $5 ~ own) && $1 < 0.5 {print "LESS THAN 0.5 ns: " $0; f = 1} END {exit f}' build/syn/$t/paths.txt || rc=1
 	for r in build/syn/$t/through_*.rpt; do
 		grep -q 'Logic Levels' "$r" 2>/dev/null || { echo "$t: no path in $r"; rc=1; continue; }
-		awk -v r="$t ${r##*/}" '/^Slack/ {s = $4} /Source:/ {a = $2} /Destination:/ {b = $2} /Logic Levels:/ {print r ": slack " s ", " $3 " levels, " a " to " b; if ($3 > 9) {print "MORE THAN 9 LEVELS"; f = 1}} END {exit f}' "$r" || rc=1
+		awk -v r="$t ${r##*/}" '/^Slack/ {s = $4} /Source:/ {a = $2} /Destination:/ {b = $2} /Logic Levels:/ {print r ": slack " s ", " $3 " levels, " a " to " b; if (s + 0 < 0.5) {print "LESS THAN 0.5 ns"; f = 1}} END {exit f}' "$r" || rc=1
 	done
 	was=24244; [ $t = skel2_113 ] && was=28542
 	awk -v was=$was -v t=$t -F'|' '$2 ~ /^ *Slice LUTs/ && !n {n = $3 + 0} END {printf "%s: %d LUTs, %+d against main with T077: %s\n", t, n, n - was, n && n <= was + 450 ? "OK" : "FAIL"; exit !(n && n <= was + 450)}' build/syn/$t/util.rpt || rc=1

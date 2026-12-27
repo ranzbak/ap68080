@@ -454,6 +454,7 @@ always_comb
 		{3'd2, 2'd1}: st_rd = st_v[52:21];
 		default:      st_rd = {st_v[20:0], 11'd0};
 	endcase
+logic  [7:0] okv, okv_n;           // register r may be read by an instruction issued now
 assign st_ok = okv & {8{!fstate_unimp && !fstate_e1 && !fstate_busy}};
 
 //------------------------------------------------------------------------------------------------ issue
@@ -463,7 +464,6 @@ wire         rq = req || req_pend;
 logic  [3:0] qs_q;
 always_ff @(posedge clk) if (n_ld) qs_q <= q_static(opmode_n, op_class_n, src_fmt_n);
 wire   [3:0] qs = sel_x ? qs_q : q_static(opmode, op_class, src_fmt);
-logic  [7:0] okv, okv_n;           // register r may be read by an instruction issued now
 wire         q_aok = qs[1] ? din_nice : sel_x ? aok_x : okv[src_r];
 wire         q_bok = qs[0] || (sel_x ? bok_x : okv[dst_r]);
 // An integer operand goes through the pipeline by itself first, which normalises it (nm: this pass is in P1 ... P5).  The operation follows it

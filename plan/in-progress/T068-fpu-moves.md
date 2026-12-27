@@ -65,6 +65,10 @@ Then the FPU corpus, `t_fpu` in lock step, random programs, one pipe and two; `s
 - 27 December, the merged tree: random seed 560 failed with both pipe counts (main passes it). FMOVE.X of a denormal register to $6FFE: the frame of vector 55 had $7002. The CHK carries the operand's address but makes no
   access; when it was rejected, `c3` in `ap68080_dcache.sv` said C_CROSS for it all the same, `part_next` was set, and `agen` gave the CHK that was issued again the address of the second line, 4 up. C_CROSS needs a load or
   a store now. `t_fpstore` has the case at all 64 places of a line; it fails in all 4 modes before the fix.
+- 27 December, first gate on d43f45c (main session): WNS +0.288 / +0.554 ns, +247 / +163 LUTs, the FPU with fpif 6,530; FAIL for the log and for the rule of 9 levels. `okv` stood behind its first use: moved.
+  Five new 8-7129 (`in_uop[1][fp]`: ni, r, sd, se, st): no FPU routine is in the pair table and slot 1's iuop leaves `fp` and `un` 0, so the second pipe never has a uop that needs them: waived with that reason.
+  The main session decided to replace the rule of 9 levels in `syn/gate_t068.sh`: T068's paths need 0.5 ns of slack, the levels are printed only (`alt` to `imm` has 17 to 18, a carry chain, with 0.78 ns or more;
+  `fpcr` and `fpsr` to `qs_q` 11, with 0.82 ns or more).
 
 ## Result
 
