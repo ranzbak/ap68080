@@ -115,6 +115,9 @@ T068's change of `fetch.sv`, read again after T077, with `t_fpmove_clk`.
   | no second write | 2 | B E X |
   | DC3 does not see the second result | 2 | B E X |
   | EXG An,Am in the ROM with its operands in the wrong order | 2 | X O |
+- Part C, planted in copies: always from step 5 to 9: `fetch` (both pipe counts), `t_ea`, `t_ea_line` fail; `sl_brr` never set: `fetch PIPES=2` fails (returns mispredicted), the programs pass: it only costs clocks.
+- A fault that nothing found: `ue.r`, `ue.d` and `ex_swp` loaded while a unit holds EX. Not a gap: RR sends nothing behind such a uop, so DC3 is empty then; the condition is from before this task.
+- `t_berr_sweep` first failed for `p_exg`, a wrong mask in the new table line, not the core.
 
 ### Part B: what takes more steps here than on the 68080
 
@@ -130,7 +133,7 @@ and of efficiency (core of June 2026); "1" where only "normally 1" covers it. Ho
 | FMOVE.L FPn,Dn | 3 | 26 | 2 | CplxTest 36 a round, 9 %; TranTest 34, 8 %; Savage 4, 7 %; Whetstone 700, 4 % | **idea, I227** (T068's short way for .S and .D stores, with the rounding to an integer) |
 | FMOVEM, n registers | 3 n + 2 | 26 in, 16 out for 4 | n | CplxTest 25 in and 22 out of 2 registers a round: about 4 %; TranTest the same; Whetstone 1 % | not worth it alone: I227 has it as its last part |
 | FPU operand .D from memory, .X | 2, 3 | 2, 3 | 1 | FMatrix 4.6 % of its clocks; Whetstone 9,400 a pass: 2.5 %; CplxTest 100: 1 % | not worth it now: the data cache gives 64 bits (`msz` Q), but the FPU takes 32 a clock, at the word lines of `dn`: into the paths of P1 |
-| FPU operand .X, .D immediate | 3, 2 | 10 for more than 5 words (was 13) | 1 | CplxTest 214 a round: 5 % by part C's 3 clocks | part C; more needs a wider window in D1, not worth it |
+| FPU operand .X, .D immediate | 3, 2 | 10 for more than 5 words (was 13) | 1 | CplxTest 214 a round; part C gave it 1.2 % and SysInfo's MFLOPS 11 % | part C; more needs a wider window in D1, not worth it |
 | MOVE memory to memory | 2 | 2; the second one may take a partner (T069) | 1? not listed | CplxTest 1,640 a round of 10,000 clocks: 16 %; Dhrystone 60 of 461: 13 %; Matrix 3 % | not now: two addresses and two looks at the tags in one clock, on the path to the data cache's address, the critical one. First find out what a V4 needs for it (I218's way) |
 | PEA | 2 | 2; the second one may take a partner | 1 | none in these programs | not worth it: 0 % |
 | JSR with a calculated address | 2 | 3.5 with its RTS | 4 + 1 | TranTest 23, InstTest 78 a round | nothing to do: faster than the 68080 |
@@ -155,4 +158,35 @@ Order by gain for the clocks of the whole programs: I227 (FPCR and FMOVE.L out: 
 
 ## Result
 
-(test command, result, commit hash)
+27 December 2026, simulation only; the RTL is that of 514eeef (EXG) and 533e08f (front end). The gate has not run.
+
+| | one pipe: before, now | two pipes: before, now |
+|---|---|---|
+| SysInfo SPEED, clocks a pass (at most 940 with one pipe) | 959.4, **880.4** | 619.3, **539.2** (a V4: 547) |
+| SysInfo MFLOPS | 82.5, 73.5 | 81.5, 72.5 |
+| Whetstone | 381,760, 381,295 | 374,146, 374,146 |
+| FMath / FMatrix | 990.0, 990.0 / 428,060, 427,916 | 989.0, 989.0 / 395,688, 395,568 |
+| CplxTest / Savage / TranTest | 11,203, 11,038 / 1,418.6, 1,415.9 / 9,702, 9,693 | 10,081, 9,957 / 1,409.6, 1,406.9 / 9,615, 9,615 |
+| xSysInfo's Dhrystone | 616.3, 616.3 | 540.4, 540.4 |
+
+SPEED is the EXG, the rest the front end. FADD.X #imm: 13.4 to 10.4 clocks; `t_fpmove_clk` passes and is off `tb/sets/int_wait.txt`.
+
+| Command (VM) | Result |
+|---|---|
+| `tb/run_tests.sh`, all programs in all modes, PIPES=1 and PIPES=2 | ALL PASSED, ALL PASSED; nothing waits any more |
+| `tb/run_rand.sh 1 200`, both | RAND PASS (840,105 instructions), RAND PASS (848,413) |
+| `tb/run_unit.sh backend` 100 seeds; `+events=-1` 100 and 60 seeds; `+flat +events=-1` 40; `+events=16` 20; with PIPES=1 and 2 | PASS |
+| `tb/run_unit.sh useq` (X080=1, 0), `fetch` (PIPES=1, 2), `snoop`, `slow` | PASS |
+| `tb/run_dualrand.sh 1 40`, `tb/build_decode.sh`, `tb/lint.sh` | ALL SAME, DECODE PASS, LINT PASS |
+| lock step: `t_exg` (with its interrupts and bus errors), both | LOCK PASS 543,073 and 542,559 instructions |
+| lock step, 3 seeds of `+irq=rand`, both: `t_overlap`, `t_ea`, `t_movem`, `t_mix`, `t_fpmove_clk`, `t_irq_fuzz` | LOCK PASS |
+| the same: `t_pair`, `t_loops`, `t_exceptions` | LOCK FAIL "the program failed, but in step"; the same on main: they count interrupts of their own, `+irq=rand` is not for them. Without it: LOCK PASS (two pipes) |
+| `tb/vm_corpus.sh`, 68040 options, `EXG*`, `LEA*`, `MOVEA*`, SAMPLE=300:24, both | CORPUS PASS, 28 slices, 31,517 rounds each |
+
+**Paths longer** (names for the gate, `syn/gate_t066.sh`): in EX, operand b of slot 0 to `ex_upd_val` (one 2:1 multiplexer) and from there to commit's register and through DC3's forwarding to `own_q`: far shorter than the ALU's own way,
+but b[0] has 32 more loads, and it is on `own_q` to `wb`/`kill`. RR: `l_hold` one term, the hold one compare more (`sw[4]` with a comparator that was there with two pipes and is new with one), the write of `spec` and `pr` behind a multiplexer
+for slot 1's register. Decode: a bit beside `rt` from the operation and its condition. The window is a bit wider. Issue has nothing new. Front end: `sl` one term in step 5.
+
+**Size**: not estimated by a tool (yosys cannot read the packages); counted by hand about 60 LUTs with two pipes and 80 with one.
+
+**Not checked**: the gate, a netlist run, the board; EXG with the MMU on, beyond what the random programs do; EXTUW's clocks (part B).
