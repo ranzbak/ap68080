@@ -2,8 +2,10 @@
 ; exception enabled, and with BSUN enabled, which no store raises, but then every store waits in EX.  Memory, FPSR and FPIAR must be
 ; the same.  Two registers with every pair of a table's values, ordinary and not, so that a store that needs the unit follows one that does not and
 ; the other way round; every rounding mode; addresses at every place of a line, so that a long word that crosses it is issued again.
-; First FMOVEM to addresses that it may not write: an F-line exception each time, and nothing is written.
-;   1 memory  2 FPSR  3 FPIAR  4 no F-line exception for an address  99 an exception
+; First FMOVEM to addresses that it may not write: an F-line exception each time, and nothing is written.  Then FMOVE.X of a denormal number to
+; every place of a line: unsupported data type (vector 55) with the operand's address in the frame; the check that is rejected has an address that
+; crosses the line like an access, and is none.
+;   1 memory  2 FPSR  3 FPIAR  4 no F-line exception for an address  5 not one vector 55 for a store  6 its address  99 an exception
 FAILREG	equ	$F100
 DONEREG	equ	$F102
 bufa	equ	$6000
@@ -27,7 +29,11 @@ bad_ea	macro
 	dc.l	unexp
 	endr
 	dc.l	fline
-	rept	244
+	rept	43
+	dc.l	unexp
+	endr
+	dc.l	unsup
+	rept	200
 	dc.l	unexp
 	endr
 	org	$400
@@ -43,6 +49,18 @@ start:	move.l	#$80008000,d0
 	bad_ea	$F23C			; #
 	cmp.l	#bufa,a0
 	bne	bad
+	fmovem.x (denorm).l,fp0
+	fmove.w	#1,fp3
+	moveq	#63,d6
+.u:	moveq	#0,d5
+	fadd.x	fp3,fp3			; ordinary: the next store is tried the short way
+	fmove.x	fp0,(a0)
+	fnop
+	moveq	#5,d7
+	subq.l	#1,d5
+	bne	bad
+	addq.l	#1,a0
+	dbra	d6,.u
 	moveq	#0,d6			; the test's number
 	moveq	#0,d5			; how many are done
 next:	move.l	d6,d0			; two operands
@@ -97,6 +115,17 @@ next:	move.l	d6,d0			; two operands
 fline:	moveq	#1,d5			; to a5
 	move.l	a5,2(sp)
 	rte
+unsup:	addq.l	#1,d5
+	moveq	#6,d7
+	cmp.l	8(sp),a0
+	bne	bad
+	fsave	-(sp)
+	move.b	1(sp),d0		; (drop the frame, leave the FPU idle)
+	and.w	#$FF,d0
+	lea	4(sp,d0.w),sp
+	move.l	#$41000000,-(sp)
+	frestore (sp)+
+	rte
 unexp:	moveq	#99,d7
 bad:	move.w	d7,(FAILREG).l
 	move.w	#$BAD0,(DONEREG).l
@@ -132,6 +161,7 @@ run:	fmove.l	d4,fpcr
 	rts
 
 	cnop	0,4
+denorm:	dc.l	0,1,0
 tab:	dc.l	$3FFF0000,$80000000,0		; 1
 	dc.l	$C0000000,$C90FDAA2,$2168C000	; -pi: 53 bits, single is inexact
 	dc.l	$40100000,$FFFFFF80,$00000000	; half way to the next power of two

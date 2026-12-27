@@ -62,6 +62,9 @@ Then the FPU corpus, `t_fpu` in lock step, random programs, one pipe and two; `s
   Taken out again: T077 has that file. The three lines are in the Result.
 - 27 December, the corpus found a fault that no directed test and no random program had: FMOVEM of registers to an address that it may not write (Dn, An, PC-relative, immediate) must take the F-line
   exception, but its CHK had left EX (four slices of FMOVEM.X; the simulation check in `fpif` stopped them). `fm_l` in `ap68080_iuop.sv` excluded only (An)+. `t_fpstore` has the six addresses now; it failed before the fix.
+- 27 December, the merged tree: random seed 560 failed with both pipe counts (main passes it). FMOVE.X of a denormal register to $6FFE: the frame of vector 55 had $7002. The CHK carries the operand's address but makes no
+  access; when it was rejected, `c3` in `ap68080_dcache.sv` said C_CROSS for it all the same, `part_next` was set, and `agen` gave the CHK that was issued again the address of the second line, 4 up. C_CROSS needs a load or
+  a store now. `t_fpstore` has the case at all 64 places of a line; it fails in all 4 modes before the fix.
 
 ## Result
 
