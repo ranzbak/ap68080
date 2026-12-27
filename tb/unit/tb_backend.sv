@@ -361,10 +361,10 @@ module tb_backend
 			over = 1'b1;
 			repeat (600) @(posedge clk);         // the store buffer runs empty
 			#1 force dut.dc_op = '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0, keep: 1'b0};      // CPUSHA
-			force dut.dc_do = 1'b1;
+			force dut.dc_do = 1'b1; force dut.dc_int = 1'b0;      // (an interrupt that waits would end it early)
 			@(posedge clk); #1 force dut.dc_do = 1'b0;
 			while (!dut.dc_rdy || dut.dw_busy) begin @(posedge clk); #1; end
-			release dut.dc_do; release dut.dc_op;
+			release dut.dc_do; release dut.dc_op; release dut.dc_int;
 			for (int i = 0; i < (1 << (AW - 2)); i++) if (mp.mem[i] != emem[i] && errors < 10) begin
 				$display("FAIL backend: seed %0d memory at %05x is %08x, not %08x", cur, i * 4, mp.mem[i], emem[i]);
 				errors = errors + 1;
