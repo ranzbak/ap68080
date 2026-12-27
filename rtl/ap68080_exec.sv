@@ -5,6 +5,7 @@
 // older result is then in the register file, on its write ports, or in EX.  So EX has one forwarding source per slot,
 // the result of the clock before, beside the operand register and the load data.
 // An address-register update of the group in EX is known since AG and goes into the operand register in DC3.
+// EXG (`swp`) is a MOVE of a whose b goes the way of such an update from here on: to register a_reg.
 //
 // A uop of a unit (one slot only) stays in EX while `ex_w`: nothing is behind it (ap68080_agen.sv).  In its last clock
 // the unit's result stands in for both operands and the uop is a MOVE, or a Bcc whose condition is the unit's.
@@ -88,6 +89,7 @@ module ap68080_exec
 	ex_t  [PIPES-1:0] x1, x2, x3;
 	ee_t  [PIPES-1:0] ex_x;
 	ap68080_alu_pkg::actl_t [PIPES-1:0] ex_c;    // what the ALU has to do, decoded in DC3
+	logic             ex_swp;
 	logic [PIPES-1:0] em2, em3, ex_em;           // jump to the effective address, and it is not the predicted one
 	wire logic d1_ne = d1.ea != x1[0].alt;       // (`alt` is slot 0's, for the group's branch in either slot)
 	typedef struct packed { logic v; logic [4:0] r; logic [31:0] d; } upd_t;
@@ -101,7 +103,7 @@ module ap68080_exec
 			ex_first <= v3[0]; ex_u <= u_fin;
 			if (u_fin) ex_w <= 1'b0;
 			else if (!ex_w) begin
-				ex_v <= v3; ue.v <= u3.v && v3[0];
+				ex_v <= v3; ue.v <= (u3.v || x3[0].swp) && v3[0];
 				ex_w <= v3[0] && x3[0].n != 3'd0 && !x3[0].late;
 			end
 		end
@@ -130,13 +132,13 @@ module ap68080_exec
 		em3 <= em2;
 		u2 <= '{v: d1.upd_v, r: d1.upd_reg, d: d1.upd_val};
 		u3 <= u2;
-		if (!ex_w) begin ex_em <= em3; ue.r <= u3.r; ue.d <= u3.d; end
+		if (!ex_w) begin ex_em <= em3; ue.r <= x3[0].swp ? x3[0].a_reg : u3.r; ue.d <= u3.d; ex_swp <= x3[0].swp; end
 	end
 	assign ux = ex_x[0];
 	assign wst_ra = {x2[0].alt[7], x2[0].alt[31:28]};
 	assign fst_ra = {x2[0].alt[28:23], x2[0].imm[3:2]};
 	always_comb for (int p = 0; p < PIPES; p++) begin ex_d_v[p] = ex_x[p].d_v; ex_d_reg[p] = ex_x[p].d_reg; end
-	assign {ex_upd_v, ex_upd_reg, ex_upd_val} = ue;
+	assign ex_upd_v = ue.v; assign ex_upd_reg = ue.r;
 
 	//----------------------------------------------------------------------
 	// DC3: operand registers and the selects of EX
@@ -218,6 +220,7 @@ module ap68080_exec
 			.flags_in(ccr), .res(r), .flags_out(fl[g]), .cc_true(cc[g]), .trap(tr[g]));
 	end endgenerate
 	assign ex_taken = PIPES > 1 && ex_v[PIPES-1] && (ex_x[PIPES-1].br != BR_NONE || ex_lb) ? taken[PIPES-1] && !cut : taken[0];
+	assign ex_upd_val = ex_swp ? b[0] : ue.d;
 	assign ua = a[0];
 	assign ub = b[0];
 	assign ex_trap  = tr[0];

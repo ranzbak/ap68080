@@ -627,6 +627,7 @@ module ap68080_iuop
 		end
 		u.slot = S1;
 		u.aq   = m.aq;
+		u.swp  = !S1 && m.op == OP_MOV && m.cnd == 4'd12;
 		u.bs = '{v: m.br_v && m.uw.br != BR_NONE, kind: m.kind, pred: m.pred, known: m.known, way: m.way, wrong: m.wrong,
 		         last: m.npc[31:1] - 31'd1, target: m.tg[31:1], jc: m.jc};
 `ifndef SYNTHESIS

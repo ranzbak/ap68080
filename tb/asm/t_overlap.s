@@ -289,6 +289,36 @@ loops:	begin	10			; DBRA alone
 	move.l	(a0,d0.l),d2
 	endr
 	finish	31,85,84
+	; EXG (T066): one clock, alone in its group; both results are operands of the next one
+	begin	40
+	rept	4
+	exg	d0,d2
+	endr
+	finish	40,5
+	begin	41
+	rept	2
+	exg	d0,d2
+	add.l	d0,d3
+	exg	d0,d2
+	add.l	d2,d3
+	endr
+	finish	41,9,8
+	; ... as an address: the second register like a result, the first a clock later
+	move.l	a0,d0
+	lea	(a0),a1
+	lea	4(a0),a5
+	begin	42
+	rept	4
+	exg	d0,a1
+	move.l	(a1),d3
+	endr
+	finish	42,25,24
+	begin	43
+	rept	4
+	exg	a1,a5
+	move.l	(a1),d3
+	endr
+	finish	43,29,28
 	rts
 
 media:	amx	1,8,0,8			; e0, e1 from themselves: known values

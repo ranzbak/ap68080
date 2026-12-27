@@ -277,16 +277,10 @@ R('DIVL',
 # CHK
 R('CHK', U(op='CHK', a='EA0', b='DX', ccr='NZVC', last=1))
 
-# exchange
-R('EXG_DD', U(op='MOV', sz='L', a='DX', d='T0'),
-            U(op='MOV', sz='L', a='DY', d='DX'),
-            U(op='MOV', sz='L', a='T0', d='DY', last=1))
-R('EXG_AA', U(op='MOV', sz='L', a='AX', d='T0'),
-            U(op='MOV', sz='L', a='AY', d='AX'),
-            U(op='MOV', sz='L', a='T0', d='AY', last=1))
-R('EXG_DA', U(op='MOV', sz='L', a='DX', d='T0'),
-            U(op='MOV', sz='L', a='AY', d='DX'),
-            U(op='MOV', sz='L', a='T0', d='AY', last=1))
+# exchange.  MOV with cond 12: b goes to a's register as well (uop_t.swp of ap68080_pkg.sv)
+R('EXG_DD', U(op='MOV', sz='L', a='DX', b='DY', d='DY', cond=12, last=1))
+R('EXG_AA', U(op='MOV', sz='L', a='AX', b='AY', d='AY', cond=12, last=1))
+R('EXG_DA', U(op='MOV', sz='L', a='DX', b='AY', d='AY', cond=12, last=1))
 
 # condition / flow
 R('BCC',    U(op='BCC', cond='CC', br='COND', last=1))

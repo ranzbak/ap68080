@@ -74,6 +74,9 @@ often, and the most that it costs.
 **Pairs** (T060b). `tb_backend PIPES=2 +events=-1`: random pairs, units between them, and something that comes between or behind the two uops: a store into code, a forbidden
 access, an interrupt, a trace of every instruction, a jump to an odd address. The bench plays the front end and offers only slot 1's uop after a cut. It checks the PC, flags and address of
 every frame, that each uop commits once, that no device byte is read twice, and that the fetch unit hears of each branch once. `PIPES=1 +flat` runs the same programs with one pipe.
+**EXG** (T066). `t_exg` (`tb/tools/gen_t_exg.py`): a line of 900 instructions, more than half of them EXG, all 192 operation words, each beside instructions that use its registers at once. A table has a sum over
+registers and flags for each address in the line; every handler compares it with what it finds. Traced, interrupted at all distances, a bus error on every load; in user mode, with ISP and with MSP. `tb_backend` has the distances
+one by one with their clocks (seed 0) and EXG among its random uops, `t_overlap` 40 to 43 the clocks.
 **FPU stores without a unit** (T068). `t_fpstore` makes every store twice, with no exception enabled (the short way) and with BSUN enabled (the old one): memory, FPSR and FPIAR must agree, for
 13 by 13 operands, FMOVE.S, .D, .X and FMOVEM, the four rounding modes and every offset in a cache line.  First: FMOVEM to an address it may not write takes the F-line exception. `t_berr_sweep` has a bus error on each long word of them. `t_fnop`: FNOP with and without
 something pending, also when the branch cache has a "taken" for its address. `t_fpmove_clk`: limits on the clocks of each (still waits for the front end, `tb/sets/int_wait.txt`).

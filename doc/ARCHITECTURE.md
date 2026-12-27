@@ -101,6 +101,7 @@ Forwarding into EX (operands of the ALUs):
 | EX result of slot 1, previous clock | same | DC3 |
 | WB result and WB address update | operand register, in DC3 | the register file's write bypass |
 | Address update of the group in EX | operand register, in DC3 | DC3 |
+| Second result of an EXG in EX (its operand b, `uop_t.swp`) | operand register, in DC3 | DC3: the same way, `ue` has a's register then |
 | The uop's own address update (`a_upd`, `b_upd`) | operand register, in DC3 | fixed |
 | DC3 load data | EX operand of the same group | fixed (the instruction's own memory operand) |
 | Late result of a unit (`u_res`; T028), in the clock in which it is written | EX operand a/b (with two pipes: a clock before, from `n_res`, into the operand register in DC3); operand register in DC3 through the write bypass | DC3, from `ln_v`, `ln_d` one clock ahead |
@@ -123,6 +124,10 @@ Forwarding into AG (base and index registers):
 | Sum of an ADDQ to An, value of a MOVEA.L Rn,An (`aq`, two pipes), two groups ahead or more | RR base/index | from its bank of the front file; the group right behind waits one clock |
 | EX result | AG base/index | **not built at first.** The group waits in RR until the producer is in WB. |
 | Address register update of AG (postincrement, predecrement) of the previous group | AG base | built: the update is computed in AG itself and forwarded AG to AG |
+| Second result of an EXG | AG base/index | none: the reader leaves RR a clock later than for a result (r + 6), when the register file's write bypass has it |
+
+**EXG** (T066) is one uop, alone in its group: MOVE.L of a (Rx) to b's register (Ry). The value of b, which the ALU has no use for, leaves EX on the way of an address-register update: DC3's forwarding, commit, port 0 of
+the register file, with a's register instead of the update's. In RR the registers still to be written by EX have two entries a stage; the second one, slot 1's, is Rx's for an EXG.
 
 Forwarding inside the AMMX unit, from the results in T+3 and T+4 of a uop:
 
@@ -147,7 +152,7 @@ enables, no way back. D3's groups enter a window of 16 (`ap68080_agen.sv`) and s
 | FP register written less than 5 clocks ago, FPU not ready for an operation | RR | FPU uops wait (section 9) |
 | FPU operation whose operand makes it trap | EX | replay; the second time it stays in EX |
 | Register, flag or AMMX register that a unit still owes (late result, below) | RR | the reader waits, and a uop that writes the same register; from registered busy bits and counts |
-| Result bus: an address update or a late result would come in the same clock as an earlier late result | RR | the uop waits a clock |
+| Result bus: an address update (or the second result of an EXG) or a late result would come in the same clock as an earlier late result | RR | the uop waits a clock |
 | Uop that stays in EX (divide, bit fields, compares, FPU, control registers, a unit's uop that stores) | RR | waits until no late result is under way; then RR waits: for the clocks the uop says (`n`), or until the unit's last clock (`N_WAIT`) |
 | Microcode sequence running, window without room | D3 | the queue of 16 records behind D2 fills; at 8 it holds D1 |
 

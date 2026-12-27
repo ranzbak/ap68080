@@ -283,6 +283,7 @@ package ap68080_pkg;
 		logic        slot;       // the slot it was issued in
 		logic        aq;         // ADDQ, SUBQ #,An beside a uop that has the address stage: ADD.L #imm,An in the ALU, without flags, and the
 		                         // next group's address may use the sum as if it were an update (imm: -8 to 8; b_reg = d_reg)
+		logic        swp;        // EXG: a goes to d_reg = b_reg as in any MOV.L, and b to a_reg, by the address updates' port.  It comes alone, without address
 `ifndef SYNTHESIS
 		logic [15:0] opw;        // the operation word, for the commit port
 `endif
@@ -309,7 +310,7 @@ package ap68080_pkg;
 		logic [31:0] alt;        // where a wrong prediction of a Bcc continues; else the predicted target; FPU, AMMX: {ext1, opw}
 		unit_t       un;
 		logic  [2:0] n;
-		logic        late, wst;
+		logic        late, wst, swp;
 		logic        last;       // of its instruction
 		logic        lb;         // slot 1: a Bcc that reads the flags of slot 0.  It is resolved in WB, from the CCR (FUSE)
 	} ex_t;
