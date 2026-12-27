@@ -464,6 +464,8 @@ module ap68080_dlane
 			k_rt = fpu_k(w[1], sn.i0, UA_ILLEGAL);
 			k_v  = k_rt != UA_ILLEGAL;
 		end
+		// (predicted taken by a stale entry of the branch cache: FBcc's routine turns it back)
+		else if (op == 16'hF280 && w[1] == 16'd0 && !r_pr.taken) k_rt = UA_FNOP;
 		else if (op[15:9] == 7'h7F && op[5:0] != 6'h3F) k_rt = am_k(op, w[1], r_pd.i0);
 		// MOVE16 always goes long word by long word
 		else if (sn.m16u || (sn.m16 && op[5])) k_rt = X080 ? UA_M16U : UA_M16UA;

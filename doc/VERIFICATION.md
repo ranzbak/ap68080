@@ -61,7 +61,7 @@ level: more than 567 clocks (5 us) to the handler is an error. So it runs with `
 `t_cpushcode` and the random programs with `+irq=rand` are (point `flush again`). `bench_cpusha +cb` measures.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv`: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
-every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 33 loops: a wait too many fails as well as one too few.
+every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 38 loops: a wait too many fails as well as one too few.
 **Divide** (T065). `tools/divrom.py check`: the table's error over every divisor, and from it the proof that one correction is enough. `tb/run_unit.sh div`: the unit against the simulator's division,
 all dividends of 14 bits by all divisors of 8, signed and unsigned, then random ones with corner values at full width. The limits on the clocks of every form are loops 25 to 31 of `t_overlap`.
 **Lane 1 of the decoder** (T060). `tb/build_decode.sh`: every operation word that the predecoder lets into lane 1, with six sets of words behind it, gives the same record as in lane 0;
@@ -74,6 +74,12 @@ often, and the most that it costs.
 **Pairs** (T060b). `tb_backend PIPES=2 +events=-1`: random pairs, units between them, and something that comes between or behind the two uops: a store into code, a forbidden
 access, an interrupt, a trace of every instruction, a jump to an odd address. The bench plays the front end and offers only slot 1's uop after a cut. It checks the PC, flags and address of
 every frame, that each uop commits once, that no device byte is read twice, and that the fetch unit hears of each branch once. `PIPES=1 +flat` runs the same programs with one pipe.
+**FPU stores without a unit** (T068). `t_fpstore` makes every store twice, with no exception enabled (the short way) and with BSUN enabled (the old one): memory, FPSR and FPIAR must agree, for
+13 by 13 operands, FMOVE.S, .D, .X and FMOVEM, the four rounding modes and every offset in a cache line.  First: FMOVEM to an address it may not write takes the F-line exception. `t_berr_sweep` has a bus error on each long word of them. `t_fnop`: FNOP with and without
+something pending, also when the branch cache has a "taken" for its address. `t_fpmove_clk`: limits on the clocks of each (still waits for the front end, `tb/sets/int_wait.txt`).
+It also stores a denormal number with FMOVE.X at every place of a line and checks the address in the frame of vector 55. Random seed 560 found that one: the check of a store has an address and no access,
+and when it was rejected `ap68080_dcache.sv` took a long word at the end of a line for an access in two halves, so that the replayed check got the address plus 4.
+
 **FPU operations beside the pipeline** (T029). `t_fpu_dep` writes its code at run time: 14 producers of an FP register, FPSR, FPCR or FPIAR in front of 17 readers, 0 to 8
 instructions apart, then chains of 24 drawn ones; random operands (a third no ordinary number), random FPCR, traps, trace, and with `+irq=rand +timeout=30000000` a task switch in
 between. In lock step only: the program itself just compares two runs of the same code.

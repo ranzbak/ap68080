@@ -77,6 +77,11 @@ module ap68080_fpu
 	input  wire   [2:0] src_fmt_n,
 	input  wire         n_ld,        // ... they change with this edge
 	output wire         taken,       // the request is no longer needed after this clock (pdone, or the state machine has it)
+	output wire         nmw,         // the request is in its first pass, or about to be (integer operand): the pipeline takes it within 5 clocks
+	output wire   [7:0] wr_n,        // registers written by what is in P1 to P4 next clock
+	output wire   [7:0] st_ok,       // registers whose store raises nothing but INEX2, and rounds as a move does
+	input  wire   [7:0] st_ra,       // a register to store: format, register, long word
+	output logic [31:0] st_rd,
 	output logic  [7:0] fr_ns,       // register r may hold a denormal or unnormal: an operation that reads it may trap
 	output logic        en0,         // no exception is enabled
 	output wire         pbusy,
@@ -155,15 +160,17 @@ function automatic logic [4:0] ctl_of(input logic [6:0] op);
 	          op == 7'h18 || op == 7'h58 || op == 7'h5C};
 endfunction
 
-// {the pipeline takes it when its operands are ordinary, source from memory, no destination operand}
-function automatic logic [2:0] q_static(input logic [6:0] op, input logic [2:0] cls, input logic [2:0] fmt);
+// (opclass 001: the status of a store, a move that writes no register and no condition codes)
+// {arithmetic with an integer, which the pipeline takes in two passes; the pipeline takes it when its operands are ordinary, source from memory, no destination operand}
+function automatic logic [3:0] q_static(input logic [6:0] op, input logic [2:0] cls, input logic [2:0] fmt);
 	logic [2:0] k;
-	logic       m, i, one;
+	logic       m, i, h, one;
 	k   = kind_of(op);
 	one = (k == K_MV) || (k == K_TST);
 	i   = (fmt == 3'd0) || (fmt == 3'd4) || (fmt == 3'd6);
 	m   = (cls == 3'b010) && (fmt == 3'd1 || fmt == 3'd5 || fmt == 3'd2 || (i && k == K_MV));
-	q_static = {op_in_hw(op) && op != 7'h27 && k != K_DIV && k != K_SQ && (cls == 3'b000 || m), m, one};
+	h   = op_in_hw(op) && op != 7'h27 && k != K_DIV && k != K_SQ;
+	q_static = {h && cls == 3'b010 && i && k != K_MV, h && (cls[2:1] == 2'b00 || m), m || (cls == 3'b010 && i), one};
 endfunction
 
 // rounding precision: 0 extended, 1 single, 2 double (the FPCR's 3 rounds as double); FSGLMUL and FSGLDIV single, FINT extended
@@ -332,6 +339,7 @@ logic        p1_u, p2_u, p3_u, p4_u, p5_u, p6_u;        // one of a program
 localparam int DW = FTRANS_HW ? 5 : 3;                  // registers: FP0 to FP7, from 8 on a program's
 logic [DW-1:0] p1_d, p2_d, p3_d, p4_d, p5_d, p6_d;
 logic        p1_nw, p2_nw, p3_nw, p4_nw, p5_nw, p6_nw;  // no register write (FCMP, FTST)
+logic        p1_so, p2_so, p3_so, p4_so, p5_so, p6_so;  // the status of a store: no condition codes either, but INEX2
 logic        p1_sgl, p2_sgl, p3_sgl, p4_sgl, p5_sgl;
 logic  [1:0] p1_k;
 logic        p1_fi, p2_fi, p3_fi, p1_rz, p2_rz, p3_rz;  // FINT or FINTRZ of a number with a fraction; FINTRZ
@@ -432,29 +440,52 @@ wire  [68:0] rf_a = a6 ? p6_val : ap ? pend_wd : (tr_on || fr_valid[src_r]) ? ba
 wire  [68:0] rf_b = b6 ? p6_val : bp ? pend_wd : (tr_on || fr_valid[dst_r]) ? bank_b : DEFNAN;
 assign fm_rdata = ximg(rf_a[68], rf_a[67:53], rf_a[52:0]);
 
+// a register that is stored beside the pipeline: read once it is in the register file (`wr_n`).  Its exponent is in single's range (st_ok), or it is extended
+logic  [68:0] st_q;
+wire   [68:0] st_v  = fr_valid[st_ra[4:2]] ? st_q : DEFNAN;
+wire          st_up = round_up(rnd_mode, st_v[68], st_v[29], st_v[28], |st_v[27:0]);
+ap68080_lutram #(.AW(3), .DW(69)) rf_st (.clk(clk), .we(ce && pend_we && 5'(pend_wa) < 5'd8), .wa(pend_wa[2:0]), .wd(pend_wd), .ra(st_ra[4:2]), .q(st_q));
+always_comb
+	case ({st_ra[7:5], st_ra[1:0]})
+		{3'd1, 2'd0}: st_rd = {st_v[68], {st_v[67], st_v[59:53], st_v[51:29]} + {30'd0, st_up}};
+		{3'd5, 2'd0}: st_rd = {st_v[68], st_v[67], st_v[62:53], st_v[51:32]};
+		{3'd5, 2'd1}: st_rd = st_v[31:0];
+		{3'd2, 2'd0}: st_rd = {st_v[68:53], 16'd0};
+		{3'd2, 2'd1}: st_rd = st_v[52:21];
+		default:      st_rd = {st_v[20:0], 11'd0};
+	endcase
+logic  [7:0] okv, okv_n;           // register r may be read by an instruction issued now
+assign st_ok = okv & {8{!fstate_unimp && !fstate_e1 && !fstate_busy}};
+
 //------------------------------------------------------------------------------------------------ issue
 
 logic        req_pend;
 wire         rq = req || req_pend;
-logic  [2:0] qs_q;
+logic  [3:0] qs_q;
 always_ff @(posedge clk) if (n_ld) qs_q <= q_static(opmode_n, op_class_n, src_fmt_n);
-wire   [2:0] qs = sel_x ? qs_q : q_static(opmode, op_class, src_fmt);
-logic  [7:0] okv, okv_n;           // register r may be read by an instruction issued now
+wire   [3:0] qs = sel_x ? qs_q : q_static(opmode, op_class, src_fmt);
 wire         q_aok = qs[1] ? din_nice : sel_x ? aok_x : okv[src_r];
 wire         q_bok = qs[0] || (sel_x ? bok_x : okv[dst_r]);
-wire         pipe_issue = (PIPE != 0) && ce && rq && idle_r && !frestore_unimp &&
-                          !fstate_unimp && !fstate_e1 && !fstate_busy && en0 && qs[2] && q_aok && q_bok;
+// An integer operand goes through the pipeline by itself first, which normalises it (nm: this pass is in P1 ... P5).  The operation follows it
+// as any that needs the result before, but reads nothing from the register file (nm[4]).  Only this one needs the other operand
+wire         can   = (PIPE != 0) && ce && rq && idle_r && !frestore_unimp && !fstate_unimp && !fstate_e1 && !fstate_busy && en0;
+wire         can_q = can && q_aok && q_bok;
+logic  [4:0] nm;
+wire         pipe_issue = can_q && (qs[2] || nm[4]);
 assign pdone    = pipe_issue;
 assign okv_next = okv_n;
+// (with the other operand still in the pipeline: the result of that is no denormal, whatever comes)
+assign       nmw = can && qs[3] && (q_bok || pbusy);
 wire         go_res = frestore_unimp && frestore_resume;
-wire         fsm_acc = rq && idle_r && !pbusy && !pipe_issue && !cls_v && !go_res;
+wire         fsm_acc = rq && idle_r && !pbusy && !(can_q && (qs[2] || qs[3])) && !cls_v && !go_res;
 assign taken    = pipe_issue || fsm_acc;
 
 // registers with a write in P1-P4, in P5, in P6 next clock (FCMP and FTST write none)
 logic  [7:0] pb5;                  // ... in P5 now
-wire         p1_w_n = pipe_issue && !(kind_of(opmode) == K_CMP || kind_of(opmode) == K_TST);
+wire         p1_w_n = pipe_issue && op_class != 3'b001 && !(kind_of(opmode) == K_CMP || kind_of(opmode) == K_TST);
 wire   [7:0] pb14_n = ({7'd0, p1_w_n} << dst_r) | ({7'd0, p1_v && !p1_nw} << p1_d[2:0]) |
                       ({7'd0, p2_v && !p2_nw} << p2_d[2:0]) | ({7'd0, p3_v && !p3_nw} << p3_d[2:0]);
+assign       wr_n   = pb14_n;
 wire   [7:0] pb5_n  = {7'd0, p4_v && !p4_nw} << p4_d[2:0];
 wire   [7:0] pb6_n  = {7'd0, p5_v && !p5_nw} << p5_d[2:0];
 
@@ -473,7 +504,7 @@ always_ff @(posedge clk)
 	if (!nreset) begin
 		p1_v <= 1'b0; p2_v <= 1'b0; p3_v <= 1'b0; p4_v <= 1'b0; p5_v <= 1'b0; p6_v <= 1'b0;
 		pb5 <= 8'd0; okv <= 8'd0; fr_nice <= 8'd0; fr_ns <= 8'd0; fr_valid <= 8'd0;
-		req_pend <= 1'b0;
+		req_pend <= 1'b0; nm <= 5'd0;
 		p1_u <= 1'b0; p2_u <= 1'b0; p3_u <= 1'b0; p4_u <= 1'b0; p5_u <= 1'b0; p6_u <= 1'b0;
 	end
 	else if (ce) begin
@@ -482,6 +513,7 @@ always_ff @(posedge clk)
 		pb5 <= pb5_n;
 		okv  <= okv_n;
 		req_pend <= rq && !pipe_issue && !fsm_acc;
+		nm <= {nm[3:0], can && qs[3] && nm == 5'd0} & {5{idle_r}};
 		if (cls_v) begin fr_nice[pend_wa[2:0]] <= pend_nice; fr_ns[pend_wa[2:0]] <= !pend_wd[52] && |pend_wd[51:0] && pend_wd[67:53] != 15'h7FFF; end
 		if (rf_we) begin fr_nice[rf_wa] <= p6_w && p6_nice; fr_ns[rf_wa] <= !p6_w; fr_valid[rf_wa] <= 1'b1; end
 		if (fp_reset) begin fr_nice <= 8'd0; fr_ns <= 8'd0; fr_valid <= 8'd0; end
@@ -535,18 +567,21 @@ always_ff @(posedge clk) if (ce) begin
 	if (tr_start && p1_ae[14]) p1_ae[13:10] <= 4'd0;     // from 2^1025 on (no double is) the constants have no row: another x of that mantissa
 	if (idle_r) begin
 		p1_d <= DW'(dst_r);
-		{p1_k, p1_nw, p1_neg, p1_abs} <= ctl_of(opmode);
-		p1_sgl <= prec_of(opmode, fpcr[7:6]) == 2'd1;
-		p1_ni  <= op_class == 3'b010 && q_int;
+		{p1_k, p1_nw, p1_neg, p1_abs} <= (qs[3] && !nm[4]) ? 5'd0 : ctl_of(opmode);
+		p1_so  <= op_class == 3'b001;
+		if (op_class == 3'b001) p1_nw <= 1'b1;
+		p1_sgl <= prec_of(opmode, fpcr[7:6]) == 2'd1 && !(qs[3] && !nm[4]);
+		p1_ni  <= op_class == 3'b010 && q_int && !nm[4];
 		p1_fi  <= is_fint(opmode) && !(op_class == 3'b010 && q_int);
 		p1_rz  <= opmode[1];
-		p1_af  <= pb5[src_r] && op_class != 3'b010;
+		p1_af  <= op_class == 3'b010 ? nm[4] : pb5[src_r];
 		p1_bf  <= pb5[dst_r];
 	end
 	else if (fst == S_CLS) begin
 		// the state machine's operation; first a source integer is normalised by a move of its own
 		{p1_k, p1_nw, p1_neg, p1_abs} <= (r_int && !r_nrm) ? 5'd0 : ctl_of(r_op);
 		p1_ni  <= r_int && !r_nrm;
+		p1_af  <= 1'b0;                      // (nm[4] when the state machine took it)
 		p1_fi  <= is_fint(r_op) && !(r_int && !r_nrm);
 		p1_rz  <= r_op[1];
 		p1_sgl <= !(r_int && !r_nrm) && prec_of(r_op, fpcr[7:6]) == 2'd1;
@@ -605,6 +640,7 @@ always_ff @(posedge clk) if (ce) begin
 	mul_y   <= s1_bm;
 	p2_d    <= p1_d;
 	p2_nw   <= p1_nw && !inj;
+	p2_so   <= p1_so && !inj; p3_so <= p2_so; p4_so <= p3_so; p5_so <= p4_so; p6_so <= p5_so;
 	p2_sgl  <= inj ? x_sgl : p1_sgl;
 	p2_mul  <= !inj && p1_k == 2'd2;
 	p2_es   <= !inj && s1_es;
@@ -751,7 +787,7 @@ always_ff @(posedge clk) if (ce) begin
 	p6_s    <= p5_s;
 	p6_z    <= p5_z;
 	p6_nice <= p6_nice_n;
-	p6_inx  <= p5_ix || (!p5_z && !p5_nw && (r_g || r_rs));
+	p6_inx  <= p5_ix || (!p5_z && (!p5_nw || p5_so) && (r_g || r_rs));
 	p6_up   <= r_up;
 	p6_c    <= r_up && r_mi[53];
 	p6_gt   <= !p5_z && $signed(p5_e) > $signed(x_emax);
@@ -865,7 +901,7 @@ always_ff @(posedge clk) begin : fsm
 		p1_x <= 1'b0;
 
 		if (p6_v) begin
-			fpsr[27:24] <= {p6_s, p6_z, 2'b00};
+			if (!p6_so) fpsr[27:24] <= {p6_s, p6_z, 2'b00};
 			fpsr[15:8]  <= p6_inx ? 8'h02 : 8'h00;
 			if (p6_inx) fpsr[3] <= 1'b1;
 		end

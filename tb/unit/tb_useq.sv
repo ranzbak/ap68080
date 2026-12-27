@@ -661,6 +661,8 @@ module tb_useq;
 				bad++; $display("instruction %0d: a serialising uop goes to %h, not to %h + 2 * %0d", idx[1], x.target, x.pc, x.ilen);
 			end
 			nuop++;
+			// (FMOVEM's stores without a unit get their FP register and long word here: ap68080_iuop.sv, ml; t_fpmove and t_fpstore look at them)
+			if (u.wst && x.op == OP_FPU) begin x.target[28:23] = u.u.target[28:23]; x.imm[3:0] = u.u.imm[3:0]; end
 			// ... and what leaves is this uop, unless the core cannot run it yet
 			if (u.u.exc == ap68080_pkg::EXC_MISS) begin
 				no_unit[x.op] = 1'b1;

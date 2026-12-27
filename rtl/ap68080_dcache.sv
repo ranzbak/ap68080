@@ -344,7 +344,8 @@ module ap68080_dcache
 		l1 <= m2.rd && pf[0]; l2 <= m2.rd && pf[1];
 		for (int p = 0; p < 4; p++)
 			ls[p] <= m2.ea[2:0] + (m2.size == SZ_B ? 3'd0 : m2.size == SZ_W ? 3'd1 : 3'd3) - 3'(p);
-		c3 <= m2.xline && !(m2.hold && part_ok) ? C_CROSS :
+		// (an address without an access crosses nothing: the check of an FPU store that is rejected is issued again)
+		c3 <= m2.xline && (m2.rd || m2.wr) && !(m2.hold && part_ok) ? C_CROSS :
 		      !m2.rd || need == '0 || np       ? C_NONE  :
 		      !d1_cach                         ? C_READ  :
 		      conf                             ? C_CONF  : C_NONE;
