@@ -190,3 +190,7 @@ for slot 1's register. Decode: a bit beside `rt` from the operation and its cond
 **Size**: not estimated by a tool (yosys cannot read the packages); counted by hand about 60 LUTs with two pipes and 80 with one.
 
 **Not checked**: the gate, a netlist run, the board; EXG with the MMU on, beyond what the random programs do; EXTUW's clocks (part B).
+
+**Gate, 27 December 2026** (main session, `syn/gate_t066.sh` on 9429b3f): two pipes WNS +0.262 ns, 28,782 LUTs (-7); one pipe +0.532 ns, 24,520 (+113). `ex_swp`'s paths have 2.6 ns and more. The script said FAIL
+for six log messages: `swp` in slot 1 (EXG comes alone, `slot1()` sets it to 0) and slot 1's `un`, a constant for the same reason; both are waived now with that reason, and `syn/check_log.sh` calls both logs clean.
+Merged. No netlist run and no board yet: that is for the next image.
