@@ -121,3 +121,5 @@ The whole set, lock step, seeds, units and figures ran on d43f45c. 5b8594e after
 
 **Closed 27 December 2026** (main session). Merged into main as the core of image p6a (47,291 LUTs, WNS +0.013 ns for the image, +0.112 ns for the CPU's paths). Row 1090 of `t_fpmove_clk` (FADD.X #imm, 13.4 clocks,
 limit 11) is not reached and goes to T066 with the patch above; the test stays in `tb/sets/int_wait.txt` until then.
+
+**Correction, 27 December 2026:** the MFLOPS figure of 82.5 / 81.5 clocks holds for ordinary numbers only. SysInfo itself runs its loop on NaN (its registers are never set): 276.9 clocks, 20.5 MFLOPS; the board (p7a) shows 20.41. See I229.

@@ -28,7 +28,8 @@ start:	move.l	#$80008000,d0
 	move.l	a0,usp
 '''
 def program():
-    s = HEAD + '\tfmove.w\t#1,fp0\n' + ''.join('\tfmove.w\t#2,fp%d\n' % i for i in range(1, 7)) + '\tandi.w\t#$DFFF,sr\n\tlea\t$480c,a4\n'
+    s = HEAD + '\tclr.l\t-(sp)\n\tfrestore\t(sp)+\n'      # SysInfo sets no FPU register: they are NaN, as after a reset
+    s += '\tandi.w\t#$DFFF,sr\n\tlea\t$480c,a4\n'
     for sub, ns in (('$30a4', (4, 20, 40)), ('$414c', (4, 100, 200))):      # each: warm-up, two counts
         for n in ns: s += '\tmoveq\t#0,d7\n\tmove.l\t#%d,(a4)\n\tjsr\t%s\n\ttrap\t#0\n' % (n, sub)
     return s + '''	trap	#1

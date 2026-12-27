@@ -163,15 +163,15 @@ Integer results are close to a V4's; floating point is clearly behind.
 
 ### SysInfo 4.4
 
-| | AP68080, board | Vampire V4, 99.26 MHz |
-|---|---:|---:|
-| Dhrystones | 183,045 | 181,468 |
-| MIPS | 191.06 | 189.42 |
-| MFLOPS | 14.08 | 94.49 |
-| Chip RAM speed, against an A600 | 3.62 | 172.94 |
+| | AP68080, board, 26 December | AP68080, board, 27 December | Vampire V4, 99.26 MHz |
+|---|---:|---:|---:|
+| Dhrystones | 183,045 | not noted | 181,468 |
+| MIPS | 191.06 | 218.74 | 189.42 |
+| MFLOPS | 14.08 | 20.41 | 94.49 |
+| Chip RAM speed, against an A600 | 3.62 | not noted | 172.94 |
 
-SysInfo's MFLOPS loop consists largely of FNOP. Newer versions of this core need 82 clocks for a pass instead of 401 in simulation,
-which would give roughly 69 MFLOPS. That has **not yet been measured on the board**.
+SysInfo's MFLOPS test never loads the FPU registers, so it calculates with NaN, the value they have after a reset. This core handles
+NaN and infinity one at a time, in 10 to 12 clocks. With ordinary numbers in the registers, the same loop would give about 77 MFLOPS in simulation.
 
 ### AIBB 6.5
 
