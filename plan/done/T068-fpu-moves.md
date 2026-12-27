@@ -118,3 +118,6 @@ a single to the constant in DC3.
 The whole set, lock step, seeds, units and figures ran on d43f45c. 5b8594e after it moves one declaration (Verilator's code of the core is the same but for the order of declarations). `fdiv_old` and `fpacc` ran on 21933d8 only.
 
 **Not checked:** the board; a netlist run; Ink (no trace of it in `study/`); a program that has a store take a bus error in lock step (`t_berr_sweep` has one on every long word, with its own checks only).
+
+**Closed 27 December 2026** (main session). Merged into main as the core of image p6a (47,291 LUTs, WNS +0.013 ns for the image, +0.112 ns for the CPU's paths). Row 1090 of `t_fpmove_clk` (FADD.X #imm, 13.4 clocks,
+limit 11) is not reached and goes to T066 with the patch above; the test stays in `tb/sets/int_wait.txt` until then.
