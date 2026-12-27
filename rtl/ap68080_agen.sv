@@ -114,7 +114,7 @@ module ap68080_agen
 		slot1 = x;
 		slot1.ccr_we = {x.ccr_we[4], {4{x.ccr_we[0]}}};
 		slot1.br = v ? x.br : BR_NONE;
-		{slot1.a_sxw, slot1.a_upd, slot1.imm_b, slot1.alt, slot1.n, slot1.late, slot1.wst} = '0;
+		{slot1.a_sxw, slot1.a_upd, slot1.imm_b, slot1.alt, slot1.n, slot1.late, slot1.wst, slot1.swp} = '0;
 		slot1.un = ap68080_pkg::U_NONE; slot1.last = 1'b1;
 		slot1.lb = FUSE && v && x.lb;
 	endfunction
@@ -152,7 +152,7 @@ module ap68080_agen
 			              b_src: iu[p].b_src, b_reg: iu[p].b_reg, b_upd: iu[p].b_upd,
 			              imm: iu[p].imm, imm_b: iu[p].imm_b, d_v: iu[p].d_v, d_reg: iu[p].d_reg,
 			              br: iu[p].br, pred: iu[p].pred, alt: iu[p].target, un: in_uop[p].un, n: in_uop[p].n,
-			              late: in_uop[p].late, wst: in_uop[p].wst, last: iu[p].last,
+			              late: in_uop[p].late, wst: in_uop[p].wst, swp: in_uop[p].swp, last: iu[p].last,
 			              lb: FUSE && p == 1 && in_uop[p].frd[0] && iu[0].ccr_we[3:0] != 4'd0};
 		end
 		in_g.pc   = iy.pc;
@@ -243,7 +243,7 @@ module ap68080_agen
 	wire logic [3:0]  l_ix  = {rr.x[0].d_reg[4], rr.x[0].d_reg[2:0]};
 	always_comb begin
 		l_hold = (rr.a.frd[0] && cn != 3'd0) || (rr.a.frd[1] && cx != 3'd0) ||
-		         (rr.a.upd_v && wr[0]) || (rr.a.res && ((rr.x[0].n == N_SH && wr[1]) || (rr.x[0].n == N_ROX && wr[2]))) ||
+		         ((rr.a.upd_v || rr.x[0].swp) && wr[0]) || (rr.a.res && ((rr.x[0].n == N_SH && wr[1]) || (rr.x[0].n == N_ROX && wr[2]))) ||
 		         (rr.x[0].n != 3'd0 && !rr.a.late && !f_left && far);               // a unit that stays in EX has the result bus alone
 		for (int p = 0; p < PIPES; p++)
 			if (rr.v[p] &&
@@ -332,8 +332,12 @@ module ap68080_agen
 	// RR: registers still to be written by EX, and where base and index come from
 	//----------------------------------------------------------------------
 	localparam logic [1:0] F_OWN = 2'd0, F_UPD = 2'd1, F_WB0 = 2'd2, F_WB1 = 2'd3;
-	logic [4:0][PIPES-1:0]      pv;          // AG, DC1, DC2, DC3, EX: writes a register from EX ...
-	logic [4:0][PIPES-1:0][4:0] pr;          // ... this one
+	logic [4:0][1:0]      pv;                // AG, DC1, DC2, DC3, EX: slot 0, 1 writes a register from EX ...
+	logic [4:0][1:0][4:0] pr;                // ... this one.  EXG, which comes alone: [1] is its second one,
+	logic [4:0]       sw;                    // ... and that is not in wb_res: AG has it a clock later, through the write bypass
+	logic [1:0]       wv;                    // the same for the group in RR (late results too)
+	logic [1:0][4:0]  wd;
+	logic [1:0]       waq;                   // rr_aq, below
 	logic [31:0]      spec;
 	logic [1:0][31:0] front, rrd;
 	logic [1:0][1:0]  rrs;
@@ -343,6 +347,9 @@ module ap68080_agen
 	logic [1:0]       aq_b, aq_h;            // ... the newest value of base, index is in its bank; will be in the next clock
 	logic [1:0][31:0] aq_q;
 	assign ra  = rrn;
+	assign wv  = {rr.x[0].swp || (PIPES > 1 && rr.v[PIPES-1] && rr.x[PIPES-1].d_v), rr.v[0] && rr.x[0].d_v};
+	assign waq = 2'(rr_aq);
+	assign wd  = {PIPES == 1 || rr.x[0].swp ? rr.x[0].a_reg : rr.x[PIPES-1].d_reg, rr.x[0].d_reg};
 	genvar g;
 	generate for (g = 0; g < 2; g++) begin : g_front
 		ap68080_lutram #(.AW(5), .DW(32)) ff (.clk, .we(d1_v && d1.upd_v), .wa(d1.upd_reg), .wd(d1.upd_val),
@@ -352,7 +359,7 @@ module ap68080_agen
 		rr_hold = rr.bad || l_hold || f_hold || (lbh && rr.x[0].un != ap68080_pkg::U_NONE);
 		for (int k = 0; k < 2; k++) begin
 			if (rrv[k] && aq_h[k]) rr_hold = 1'b1;
-			for (int s = 0; s < 4; s++) for (int p = 0; p < PIPES; p++)
+			for (int s = 0; s < 4; s++) for (int p = 0; p < 2; p++)
 				if (rrv[k] && pv[s][p] && pr[s][p] == rrn[k]) rr_hold = 1'b1;
 			rrs[k] = F_OWN;
 			if (rrv[k]) begin
@@ -361,6 +368,7 @@ module ap68080_agen
 				end
 				else for (int p = 0; p < PIPES; p++)
 					if (pv[4][p] && pr[4][p] == rrn[k]) rrs[k] = p == 0 ? F_WB0 : F_WB1;
+				if (sw[4] && pv[4][1] && pr[4][1] == rrn[k]) rr_hold = 1'b1;
 				if (PIPES == 1 && ln_v && ln_d == rrn[k]) rrs[k] = F_WB1;
 			end
 			rrd[k] = !rrv[k] ? 32'd0 : !spec[rrn[k]] ? rd[k] : aq_b[k] ? aq_q[k] :
@@ -418,19 +426,20 @@ module ap68080_agen
 			ag_upd_v <= rr_go && rr.a.upd_v;
 			d1_v     <= ag_v[0];
 			// (behind a unit's uop nothing moves up: its entry waits here, not in EX)
-			pv       <= {pv[3:0], {PIPES{1'b0}}};
-			if (u_fin)    pv <= {pv[0] & {PIPES{!u_dk}}, {(4*PIPES){1'b0}}};
-			else if (blk) pv <= {pv[3:1], {PIPES{1'b0}}, pv[0]};
+			pv       <= {pv[3:0], 2'b00};
+			if (u_fin)    pv <= {pv[0] & {2{!u_dk}}, 8'd0};
+			else if (blk) pv <= {pv[3:1], 2'b00, pv[0]};
 			if (u_no)     pv[4] <= '0;
-			for (int p = 0; p < PIPES; p++) if (rr_go) pv[0][p] <= rr.v[p] && rr.x[p].d_v && !rr.x[p].late && !rr_aq[p];
 			if (rr_go) begin
+				pv[0] <= wv & ~waq & {1'b1, !rr.x[0].late};
 				if (rr.a.upd_v) spec[rr.a.upd_reg] <= 1'b1;
-				for (int p = 0; p < PIPES; p++) if (rr.v[p] && rr.x[p].d_v) spec[rr.x[p].d_reg] <= rr_aq[p];
+				for (int p = 0; p < 2; p++) if (wv[p]) spec[wd[p]] <= waq[p];
 			end
 		end
 		pr <= {pr[3:0], pr[0]};
 		if (u_fin) pr[4] <= pr[0];
-		for (int p = 0; p < PIPES; p++) if (rr_go) pr[0][p] <= rr.x[p].d_reg;
+		if (rr_go) pr[0] <= wd;
+		sw <= {sw[3:0], rr_go && rr.x[0].swp};
 		ag_x <= rr.x;
 		if (PIPES == 1) ag_x[0].lb <= 1'b0;
 		if (f_left) ag_x[0].n <= 3'd0;
@@ -553,7 +562,7 @@ module ap68080_agen
 			x = iu[0]; y = iu[PIPES-1];
 			bad_pair = "";
 			for (int p = 0; p < PIPES; p++)
-				if (!iu[p].last || iu[p].exc != 8'd0 || in_uop[p].un != ap68080_pkg::U_NONE || in_uop[p].n != 3'd0 || in_uop[p].late || in_uop[p].wst ||
+				if (!iu[p].last || iu[p].exc != 8'd0 || in_uop[p].un != ap68080_pkg::U_NONE || in_uop[p].n != 3'd0 || in_uop[p].late || in_uop[p].wst || in_uop[p].swp ||
 				    iu[p].op == OP_CHK || iu[p].op == OP_TRAPCC) bad_pair = "a uop that has to come alone";
 			if (!(y.op inside {OP_MOV, OP_ADD, OP_SUB, OP_CMP, OP_AND, OP_OR, OP_EOR, OP_NOT, OP_NEG, OP_CLR, OP_EXT, OP_EXTB, OP_SWAP, OP_BCC, OP_DBCC}) || y.a_sxw || y.a_upd || y.imm_b != '0 ||
 			    y.b_src == OS_IMM || y.br == BR_B || !(y.ccr_we inside {5'd0, 5'h0F, 5'h1F})) bad_pair = "a uop that slot 1 cannot do";

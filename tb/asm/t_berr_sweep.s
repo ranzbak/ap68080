@@ -351,6 +351,7 @@ table:	prg	p_mml,%00000000111111110000000000000000,0
 	prg	p_mvs,%00000000100000001000000000000000,$2000
 	prg	p_mul,%00000000110100010000000010000000,0
 	prg	p_ao,%00000000100000001000000000000000,0
+	prg	p_exg,%00000000110000001000000000000000,0
 t_x080:	prg	p_mv2,%00000000110000000000000011000000,0
 	dc.l	0
 
@@ -548,6 +549,21 @@ p_jt:	addq.l	#1,d1
 	move.l	(a0)+,a0
 	move.w	(a1)+,a1
 	e	p_ao
+	p	p_exg				; EXG on both sides of loads and stores, for their data and addresses
+	lea	32(a0),a1
+	exg	a0,a1
+	move.l	(a0),d0
+	exg	d0,d1
+	move.l	d0,(a1)
+	exg	d2,a1
+	exg	d2,a1
+	move.l	4(a1),d3
+	exg	d3,d1
+	move.l	d1,(a0)
+	exg	d1,a0
+	exg	a0,a1
+	e	p_exg
+
 	p	p_mv2				; MOVE2 (68080)
 	dc.w	$0E92,$A40B		; move2.l (a2),a2:a3
 	dc.w	$0E98,$1402		; move2.l (a0)+,d1:d2

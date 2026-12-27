@@ -561,6 +561,7 @@ module tb_useq;
 		if (x.upd_v)  rg[s][x.upd_reg] = up;
 		if (x.upd2_v) rg[s][x.upd2_reg] = rg[s][x.upd2_reg] + {{24{x.upd2_amt[7]}}, x.upd2_amt};
 		if (dv)       rg[s][x.d_reg] = res;
+		if (x.op == OP_MOV && x.cond == 4'd12 && x.a_src == OS_REG && x.b_src == OS_REG) rg[s][x.a_reg] = b;     // EXG (uop_t.swp)
 		if (ser) put(s, E_SER, 0, 0, 0, 0);
 		if (br != BR_NONE)
 			put(s, E_BR, {29'd0, br}, br == BR_EA ? ea : br == BR_A ? a : br == BR_B ? b : x.target, 0, 0);

@@ -1,2 +1,1 @@
 # Programs that are red until a later task: name, the task, why.  tb/run_tests.sh reads this.
-t_fpmove_clk T068 speed, not compatibility: row 1090 only, FADD.X #imm 13.4 clocks of 11: the front end's steps for more than 5 words (sl in rtl/ap68080_fetch.sv); 10.4 without the three for EA1 where there is none, a change that waits until T077 has left that file. The other seven rows are within their limits

@@ -28,7 +28,7 @@ T0 = 18
 REG, IMM, MEM, ZERO = range(4)
 BR_NONE, BR_COND, BR_IMM, BR_EA, BR_A, BR_B = range(6)
 FIELDS = ('pc ilen op sz cond ccr_we a_src a_reg a_sxw b_src b_reg imm imm_b ag base_v base idx_v idx idx_l scale disp pinc '
-          'upd_v upd_reg upd_amt mem msz d_v d_reg br target pred b_upd a_upd opw un n late frd wa wb wd wst').split()
+          'upd_v upd_reg upd_amt mem msz d_v d_reg br target pred b_upd a_upd opw un n late frd wa wb wd wst swp').split()
 EXPECT = 'x_we x_reg x_val x_uwe x_ureg x_uval x_ccr x_st x_sa x_ss x_sd x_taken x_ea'.split() + ['aq']      # (the last is a field)
 NC = 0x80000                         # from here on noncachable
 TOP = 0xF0000                        # programs stay below; above: instruction fills
@@ -232,6 +232,8 @@ class Cpu:
         odd = u['br'] in (BR_EA, BR_A, BR_B) and tgt & 1        # the address register stays
         if u['upd_v'] and not odd:
             self.r[u['upd_reg']] = upd
+        if u['swp']:                                        # EXG: the second result comes as an address update
+            self.r[u['a_reg']] = b
         if u['x_we']:
             self.r[u['d_reg']] = res
         st = u['mem'] >> 1
@@ -239,7 +241,7 @@ class Cpu:
             assert ea + n <= TOP
             for i in range(n):
                 self.mem[ea + i] = res >> (8 * (n - 1 - i)) & 0xFF
-        u.update(x_reg=u['d_reg'], x_val=res, x_uwe=u['upd_v'] and not odd, x_ureg=u['upd_reg'], x_uval=upd, x_ccr=self.ccr,
+        u.update(x_reg=u['d_reg'], x_val=res, x_uwe=u['swp'] or u['upd_v'] and not odd, x_ureg=u['a_reg'] if u['swp'] else u['upd_reg'], x_uval=b if u['swp'] else upd, x_ccr=self.ccr,
                  x_st=st, x_sa=ea if st else 0, x_ss=u['msz'] if st else 0, x_sd=res & ((1 << 8 * n) - 1) if st else 0, x_taken=taken, x_ea=ea)
         return taken, tgt
 
@@ -301,7 +303,7 @@ def adr_regs(u):
 
 
 def writes(u):
-    return ({u['d_reg']} if u['d_v'] else set()) | ({u['upd_reg']} if u['upd_v'] else set())
+    return ({u['d_reg']} if u['d_v'] else set()) | ({u['upd_reg']} if u['upd_v'] else set()) | ({u['a_reg']} if u['swp'] else set())
 
 
 def reads_flags(u):
@@ -313,7 +315,7 @@ SLOT1 = [OP[x] for x in 'MOV ADD SUB CMP AND OR EOR NOT NEG CLR EXT EXTB SWAP BC
 
 def pairs(a, b):
     """doc/ARCHITECTURE.md section 4, rules 2 to 5, one branch, and what slot 1 can do"""
-    return b['op'] in SLOT1 and not b['a_sxw'] and not b['a_upd'] and b['b_src'] != IMM and b['br'] != BR_B and not (a['br'] and (a['pred'] or b['br'])) and not (a['ag'] and b['ag']) and not (writes(a) & (reads(b) | writes(b))) and \
+    return not a['swp'] and not b['swp'] and b['op'] in SLOT1 and not b['a_sxw'] and not b['a_upd'] and b['b_src'] != IMM and b['br'] != BR_B and not (a['br'] and (a['pred'] or b['br'])) and not (a['ag'] and b['ag']) and not (writes(a) & (reads(b) | writes(b))) and \
         not (a['ccr_we'] and reads_flags(b)) and not (a['aq'] and (b['aq'] or b['idx_v'])) and not (b['aq'] and a['idx_v'])
 
 
@@ -434,6 +436,9 @@ class Gen:
         x = r.random()
         arith = r.choice(('MOV', 'ADD', 'SUB', 'CMP', 'AND', 'OR', 'EOR', 'ADD', 'SUB', 'MOV'))
         k = dict(pc=self.pc, opw=r.getrandbits(16), ilen=r.randrange(1, 6))
+        if x < 0.05:                                        # EXG, also of one register
+            s, d = r.choice(((src, D), (D, src), (A, r.randrange(8, 16)), (D, D)))
+            return uop(op='MOV', cond=12, a_src=REG, a_reg=s, b_src=REG, b_reg=d, d_v=1, d_reg=d, swp=1, **k)
         if x < 0.24:                                        # register, immediate
             s = r.choice((REG, REG, IMM))
             return uop(op=arith, sz=sz, ccr_we=CCR[arith], a_src=s, a_reg=src, imm=r.getrandbits(32) >> r.choice((0, 24)),
@@ -763,6 +768,33 @@ class Gen:
         reg(D1, L + 0x50); st(D1, L + 0x40); reg(A0, L + 0x40); nop(8)
         g([P(op='MOV', a_src=MEM, mem=1, base_v=1, base=A0, pinc=1, upd_v=1, upd_reg=A0, upd_amt=4, d_v=1, d_reg=A0)])
         ld(D0, 0, base_v=1, base=A0, dt=5); nop(8); add(A0, D0)
+        # EXG: either result as data in the next clock (both operands, a store, an update, another EXG), as an address: the first like a
+        # result (dt 5), the second a clock later (it is in no bank of the front file and not in the result of EX)
+        X = lambda s, d, dt=1: g([P(op='MOV', cond=12, a_src=REG, a_reg=s, b_src=REG, b_reg=d, d_v=1, d_reg=d, swp=1)], dt)
+        for d in range(8):
+            for x, y in ((A0, D1), (D1, A0), (A0, A1), (A0, A0)):
+                for r in (x, y):
+                    for u in range(7):
+                        for q in (D0, D1, A0, A1): reg(q, L + 4 * q)
+                        nop(8); X(x, y); nop(d)
+                        late = max(1, (6 if r == x else 5) - d)
+                        if x == y: late = 0                                  # (both ways: whichever, only the value counts)
+                        if u == 0: add(r, D0, dt=1); add(x, y, dt=1)
+                        if u == 1: add(D0, r, dt=1)
+                        if u == 2: st(r, L + 0x48, dt=1); ld(D2, L + 0x48, dt=1)
+                        if u == 3: ld(D0, 4, base_v=1, base=r, dt=late)
+                        if u == 4: ld(D0, 4, idx_v=1, idx=r, idx_l=1, dt=late)
+                        if u == 5: ld(D0, 0, base_v=1, base=r, pinc=1, upd_v=1, upd_reg=r, upd_amt=4, dt=late); add(r, D0, dt=1)
+                        if u == 6: X(r, D0); X(D0, x); X(y, x); add(x, y, dt=1)
+        # ... behind an update, a pair, a late result of either register; an update of either behind it
+        for d in range(4):
+            for r in (A0, D1):
+                reg(A0, L); reg(D1, L + 0x40); nop(8)
+                ld(D0, 0, base_v=1, base=r, pinc=1, upd_v=1, upd_reg=r, upd_amt=4); nop(d); X(A0, D1); ld(D0, 0, base_v=1, base=r); add(A0, D1)
+                X(D1, A0); nop(d); g([P(op='BCC', base_v=1, base=r, upd_v=1, upd_reg=r, disp=4)]); ld(D0, 0, base_v=1, base=r); add(D1, A0)
+                reg(5, L); reg(6, 0); nop(8)
+                g([unit('LSL', pc=self.pc, ccr_we=31, a_src=IMM, imm=0, b_src=REG, b_reg=r, d_v=1, d_reg=r)]); nop(d); X(A0, D1); ld(D0, 0, base_v=1, base=D1); ld(D0, 0, base_v=1, base=A0)
+                X(A0, 5); nop(d); X(5, A0); ld(D0, 0, base_v=1, base=5); ld(D0, 0, base_v=1, base=A0)
         # LEA behind an unfinished result for the same register, then its use
         reg(A0, 5); g([P(op='BCC', upd_v=1, upd_reg=A0, disp=L + 0x60)]); add(A0, D0, dt=1); nop(6); ld(D0, 0, base_v=1, base=A0)
         # flags to a branch in the next clock; a store behind a wrong prediction never reaches memory

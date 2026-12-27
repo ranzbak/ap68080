@@ -40,7 +40,7 @@ module tb_backend
 	task automatic load_program(input int seed);
 		int f, r;
 		string name, s;
-		logic [31:0] v [57];
+		logic [31:0] v [58];
 		name = $sformatf("%s.%0d.txt", path, seed);
 		r = $system($sformatf("python3 tb/unit/backend_model.py %0d %0d %s%s%s", seed, flat ? 2 : PIPES, name, flat ? " flat" : "", events[4] ? " odd" : ""));
 		if (r != 0) begin $display("FAIL backend: the model failed on seed %0d", seed); $finish; end
@@ -59,7 +59,7 @@ module tb_backend
 				for (int p = 0; p < int'(hd[ng].n); p++) begin
 					uop_t u;
 					u = '0;
-					for (int i = 0; i < 57; i++) void'($fscanf(f, "%h", v[i]));
+					for (int i = 0; i < 58; i++) void'($fscanf(f, "%h", v[i]));
 					u.u.first = 1'b1; u.u.last = 1'b1;
 					{u.u.pc, u.u.ilen, u.u.op, u.u.sz, u.u.cond, u.u.ccr_we} = {v[0], v[1][3:0], v[2][6:0], v[3][1:0], v[4][3:0], v[5][4:0]};
 					{u.u.a_src, u.u.a_reg, u.u.a_sxw, u.u.b_src, u.u.b_reg} = {v[6][1:0], v[7][4:0], v[8][0], v[9][1:0], v[10][4:0]};
@@ -69,10 +69,10 @@ module tb_backend
 					{u.u.mem, u.u.msz, u.u.d_v, u.u.d_reg, u.u.br} = {v[25][1:0], v[26][1:0], v[27][0], v[28][4:0], v[29][2:0]};
 					{u.u.target, u.u.pred, u.u.b_upd, u.u.a_upd, u.opw} = {v[30], v[31][0], v[32][0], v[33][0], v[34][15:0]};
 					{u.un, u.n, u.late, u.frd, u.wa, u.wb, u.wd, u.wst} = {v[35][2:0], v[36][2:0], v[37][0], v[38][1:0], v[39][5:0], v[40][5:0], v[41][5:0], v[42][0]};
-					u.slot = p[0]; u.aq = v[56][0];
+					u.slot = p[0]; u.swp = v[43][0]; u.aq = v[57][0];
 					u.bs = '{v: u.u.br != 3'd0, kind: BR_COND, pred: u.u.pred, known: 1'b0, way: '0, wrong: 1'b0, last: u.u.pc[31:1] + 31'(u.u.ilen) - 31'd1, target: u.u.target[31:1], jc: JC_PC};
 					gu[ng][p] = u;
-					ge[ng][p] = {v[43][0], v[44][4:0], v[45], v[46][0], v[47][4:0], v[48], v[49][4:0], v[50][0], v[51], v[52][1:0], v[53], v[54][0], v[55]};
+					ge[ng][p] = {v[44][0], v[45][4:0], v[46], v[47][0], v[48][4:0], v[49], v[50][4:0], v[51][0], v[52], v[53][1:0], v[54], v[55][0], v[56]};
 				end
 				ng++;
 				if (ng == NG) begin $display("FAIL backend: program too long"); $finish; end
@@ -361,10 +361,10 @@ module tb_backend
 			over = 1'b1;
 			repeat (600) @(posedge clk);         // the store buffer runs empty
 			#1 force dut.dc_op = '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0, keep: 1'b0};      // CPUSHA
-			force dut.dc_do = 1'b1;
+			force dut.dc_do = 1'b1; force dut.dc_int = 1'b0;      // (an interrupt that waits would end it early)
 			@(posedge clk); #1 force dut.dc_do = 1'b0;
 			while (!dut.dc_rdy || dut.dw_busy) begin @(posedge clk); #1; end
-			release dut.dc_do; release dut.dc_op;
+			release dut.dc_do; release dut.dc_op; release dut.dc_int;
 			for (int i = 0; i < (1 << (AW - 2)); i++) if (mp.mem[i] != emem[i] && errors < 10) begin
 				$display("FAIL backend: seed %0d memory at %05x is %08x, not %08x", cur, i * 4, mp.mem[i], emem[i]);
 				errors = errors + 1;
