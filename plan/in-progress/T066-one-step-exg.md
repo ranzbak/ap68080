@@ -116,6 +116,43 @@ T068's change of `fetch.sv`, read again after T077, with `t_fpmove_clk`.
   | DC3 does not see the second result | 2 | B E X |
   | EXG An,Am in the ROM with its operands in the wrong order | 2 | X O |
 
+### Part B: what takes more steps here than on the 68080
+
+Clocks here: a loop of each form on this branch, code and data in the caches, 8 copies a round, without the loop's own 0.4 clocks; one and two pipes agree to 0.2 unless two numbers stand there. 68080: Apollo's tables of times
+and of efficiency (core of June 2026); "1" where only "normally 1" covers it. How often: instructions a round in AIBB 6.5's tests, SysInfo's SPEED and Whetstone (`+pairlog`), with the clocks of that round with two pipes.
+**Gain** is an upper bound: every such instruction at the 68080's clocks and nothing else in the way.
+
+| Instruction | uops | clocks here | 68080 | where it counts, gain at most | Decision |
+|---|---:|---:|---:|---|---|
+| EXG | 1 (was 3) | 1 (was 3) | 1 | SysInfo 40 of 849 instructions: 619 to 539 clocks, InstTest 25, EmuTest 14 a round | done, part A |
+| MOVEM, n registers | n | n + 1 | 1 + n/2 | InstTest 84 of 12 registers: 521 clocks of about 4,500, **11 %**; EmuTest 98 of 5: 296 of 3,850, **8 %**; Dhrystone 0.9 % | **idea, I226**: two registers a clock need two writes of the register file; with two pipes slot 1's port is free |
+| FMOVE to and from FPCR, FPSR | 2 to 3 | 17, 19 | 1 | Whetstone 2,100 a pass: 36,000 of 374,000 clocks, **10 %** (a C compiler sets the rounding mode around each conversion to an integer) | **idea, I227** |
+| FMOVE.L FPn,Dn | 3 | 26 | 2 | CplxTest 36 a round, 9 %; TranTest 34, 8 %; Savage 4, 7 %; Whetstone 700, 4 % | **idea, I227** (T068's short way for .S and .D stores, with the rounding to an integer) |
+| FMOVEM, n registers | 3 n + 2 | 26 in, 16 out for 4 | n | CplxTest 25 in and 22 out of 2 registers a round: about 4 %; TranTest the same; Whetstone 1 % | not worth it alone: I227 has it as its last part |
+| FPU operand .D from memory, .X | 2, 3 | 2, 3 | 1 | FMatrix 4.6 % of its clocks; Whetstone 9,400 a pass: 2.5 %; CplxTest 100: 1 % | not worth it now: the data cache gives 64 bits (`msz` Q), but the FPU takes 32 a clock, at the word lines of `dn`: into the paths of P1 |
+| FPU operand .X, .D immediate | 3, 2 | 10 for more than 5 words (was 13) | 1 | CplxTest 214 a round: 5 % by part C's 3 clocks | part C; more needs a wider window in D1, not worth it |
+| MOVE memory to memory | 2 | 2; the second one may take a partner (T069) | 1? not listed | CplxTest 1,640 a round of 10,000 clocks: 16 %; Dhrystone 60 of 461: 13 %; Matrix 3 % | not now: two addresses and two looks at the tags in one clock, on the path to the data cache's address, the critical one. First find out what a V4 needs for it (I218's way) |
+| PEA | 2 | 2; the second one may take a partner | 1 | none in these programs | not worth it: 0 % |
+| JSR with a calculated address | 2 | 3.5 with its RTS | 4 + 1 | TranTest 23, InstTest 78 a round | nothing to do: faster than the 68080 |
+| LINK; UNLK | 2 or 3 behind a jump of the microcode; 1 | 4 to 5 for both | not listed | InstTest 8 a round: 0.4 % if LINK took 1 | not worth it: 0.4 % |
+| BFEXTU, BFFFO, BFTST Dn | 3 | 8 | 3 (BFFFO) | none in these programs | **idea, I228** with the next line: the largest gap of all, but no program at hand gains |
+| BFEXTU (An); BFINS, BFSET (An) | 7 to 10 | 16; 21 to 22 | 1; not listed | none | I228 |
+| MULU.L, MULS.L to 32 bits | 1 | 4 to the reader, 1 to the next one | 2 or 3 | IMath 16 of 190 clocks | not worth it: the 4 clocks are the DSP blocks' registers at 113 MHz |
+| MULU.L, MULS.L to 64 bits | 3 | 6 | 3 | none | not worth it: 0 % |
+| DIVx.W, DIVx.L | 1; 2 or 3 | 15; 17 | 18, 19 | | nothing to do since T065 |
+| PACK, UNPK Dn; memory | 2; 3 | 3; 4 | 1? | none | not worth it: 0 %; the unit's result goes through a temporary register because the ALU merges the byte |
+| ADDX, SUBX, CMPM, ABCD, SBCD memory | 2 | 2; BCD 8 | 1? | none | not worth it: 0 %; two operands from memory, one read a clock. BCD waits for a late result as data of a store |
+| EXTUW | 2 | 2 (not measured) | 1 | none: 68080 code only | not worth it: 0 %; one uop if the constant of the microcode had 16 bits |
+| RTD, RTR | 2, 3 | 20 to 28 | not listed | none | not worth it: the return stack does not have them; no compiler for AmigaOS uses them |
+| MOVEP | 3 to 10 | 10 to 11 for .L | 1? | none | not worth it: 0 % |
+| CAS; CAS2, CHK2, CMP2 | 2; 5 and more | 9; 8 for CHK2 | not listed | none | not worth it: 0 % |
+| MOVE16 | 2 | 14, with its bus transfers | 4 | none | not worth it here: the line write goes to the bus, whose 4 beats alone are 4 clocks; see I220 |
+| Memory-indirect address | 1 more | 5 more | 4 more | none | not worth it: 1 clock |
+| MOVE CCR,Dn | 1 | 3 | 1? | none | not worth it: 0 % |
+| FDIV, FSQRT | 1 | 22, 24, one at a time | 10, 22, one a clock | | T067, I210 |
+
+Order by gain for the clocks of the whole programs: I227 (FPCR and FMOVE.L out: up to 14 % of Whetstone, 9 % of CplxTest, 8 % of TranTest), I226 (MOVEM: up to 11 % of InstTest, 8 % of EmuTest), I228. None is built; Paul decides.
+
 ## Result
 
 (test command, result, commit hash)
