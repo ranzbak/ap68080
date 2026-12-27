@@ -179,7 +179,7 @@ loops:	begin	10			; DBRA alone
 	begin	44			; one a clock
 	fmove.x	fp5,fp2
 	fcmp.x	fp0,fp5
-	fadd.x	fp0,fp5
+	fadd.x	fp5,fp3
 	fmul.x	fp0,fp6
 	fsub.x	fp0,fp7
 	finish	44,6
@@ -189,7 +189,7 @@ loops:	begin	10			; DBRA alone
 	begin	45			; the same with NaNs
 	fmove.x	fp5,fp2
 	fcmp.x	fp0,fp5
-	fadd.x	fp0,fp5
+	fadd.x	fp5,fp3
 	fmul.x	fp0,fp6
 	fsub.x	fp0,fp7
 	finish	45,6
