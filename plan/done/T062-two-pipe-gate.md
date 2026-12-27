@@ -53,7 +53,20 @@ Before that, in the fetch unit (the worst path of T010's two-pipe fit; none of t
 
 ## Result
 
-(test command, result, commit hash)
+**Passed: `PIPES=2` is the default (74d1bd4, 27 December 2026).**
+
+| Point of the gate | Limit | Measured |
+|---|---|---|
+| Clock, image p6a (core 5b8594e) | WNS >= 0 | +0.013 ns, the CPU's clock +0.112 |
+| CPU | 37,000 LUTs | 28,219 with the wrapper |
+| Slices | 99 % | 92.9 % (47,291 LUTs in the image) |
+| xSysInfo on the board | 1.08x one pipe | 1.152x (2.57 against 2.23, image p5a) |
+| Half an hour on the board without a fault | | 30 minutes of the Mesh demo in a loop, hires, image p6a (Paul) |
+
+With the new default, on the VM: `tb/run_tests.sh` ALL PASSED (708 runs); `tb/run_rand.sh 1 300` RAND PASS (1,280,852 instructions); `tb/run_dualrand.sh 1 60` ALL SAME, 9.2 % fewer clocks than one pipe.
+On the PC: `tb/lint.sh` LINT PASS, all ten unit benches PASS. `tb_snoop` has its own default of one pipe.
+
+Not checked: more than 30 minutes under load; why image p2b did not boot (`doc/TRAPS.md` B13).
 
 ## Progress
 
