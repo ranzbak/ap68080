@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Task T068 on the VM: the core alone with two pipes and with one, both at 8.815 ns.  Needs 8 cores and 28 GB, about an hour.
 #   skel2_113  PIPES=2 FUSE=1      skel1_113  PIPES=1
-# Exit 1 if a fit or a check fails, if WNS is under 0, if the core has more than 450 LUTs more than with T075 (28,543 with two pipes, 24,228 with one),
+# Exit 1 if a fit or a check fails, if WNS is under 0, if the core has more than 450 LUTs more than main with T077 (28,542 with two pipes, 24,244 with one),
 # or if a path through the FPU's third read port (rf_st, then the rounding of a single, to the constant of the uop in DC3), or one of T068's among the 400
 # worst, has more than 9 levels.  T068's others: st_ok and the CHK's constant into EX's reject; fp_bsy, fv and fl into RR's hold; f_way into AG's uop; the
 # passes of an integer operand (nm) into pipe_issue, the operands' ready flags and jam.
@@ -23,8 +23,8 @@ for t in skel2_113 skel1_113; do
 		grep -q 'Logic Levels' "$r" 2>/dev/null || { echo "$t: no path in $r"; rc=1; continue; }
 		awk -v r="$t ${r##*/}" '/^Slack/ {s = $4} /Source:/ {a = $2} /Destination:/ {b = $2} /Logic Levels:/ {print r ": slack " s ", " $3 " levels, " a " to " b; if ($3 > 9) {print "MORE THAN 9 LEVELS"; f = 1}} END {exit f}' "$r" || rc=1
 	done
-	was=24228; [ $t = skel2_113 ] && was=28543
-	awk -v was=$was -v t=$t -F'|' '$2 ~ /^ *Slice LUTs/ && !n {n = $3 + 0} END {printf "%s: %d LUTs, %+d against T075: %s\n", t, n, n - was, n && n <= was + 450 ? "OK" : "FAIL"; exit !(n && n <= was + 450)}' build/syn/$t/util.rpt || rc=1
+	was=24244; [ $t = skel2_113 ] && was=28542
+	awk -v was=$was -v t=$t -F'|' '$2 ~ /^ *Slice LUTs/ && !n {n = $3 + 0} END {printf "%s: %d LUTs, %+d against main with T077: %s\n", t, n, n - was, n && n <= was + 450 ? "OK" : "FAIL"; exit !(n && n <= was + 450)}' build/syn/$t/util.rpt || rc=1
 	awk -v t=$t -F'|' '$2 ~ /^ *g_fpu.fpif *$/ {printf "%s: the FPU with fpif has %d LUTs (T067: 6,457; budget.json: 6,600)\n", t, $4}' build/syn/$t/hier.rpt
 	echo "-- $t, paths of T068 under the worst: slack, levels, routing / delay, from, to"
 	awk -v own="$own" '$4 ~ own || $5 ~ own' build/syn/$t/paths.txt | head -10
