@@ -10,6 +10,7 @@
 #   JOBS=<n> (6)   THREADS=<n> (4)  VIVADO=<program>             SYNTH=0     no Vivado: take the netlist that is there
 #   OBJ=<dir>      Verilator's directory outside of this tree, so that a VM keeps it from run to run
 #   PIPES=2        the core with two pipes (1); with a NAME of its own both netlists stay
+#   NET=<file>     no synthesis: this netlist, the core out of an image (superproject tools/vivado/core_netlist.tcl).  SRC must be that image's rtl/
 #   SEEDS=<n>      random programs (200, none if programs are named), from seed SEED1 (1) on;  DIRECTED=0: only these
 # On the VM: tools/cloud/hzsim.sh run <this directory> . -- env VASM=/root/tools/vasmm68k_mot bash syn/netlist_regress.sh
 # Last line: NETLIST PASS or NETLIST FAIL.
@@ -21,6 +22,10 @@ d=$R/build/netlist/$name; mkdir -p "$d"
 files=$("$SRC/tools/rtl_files.sh" | tr ' ' '\n' | sed "s|^|$SRC/|" | tr '\n' ' ')
 rc=0
 sum=$PIPES$(cat syn/netlist.tcl $files "$SRC"/rtl/gen/*.svh "$SRC"/rtl/fpu/*.svh | md5sum)
+if [ -n "$NET" ]; then
+	rm -f "$d/src.md5" "$d/vivado.log"; SYNTH=0
+	sed '/^`ifndef GLBL/,$d' "$NET" > "$d/net.v" && grep -q '^module n_ap68080\b' "$d/net.v" || { echo "NETLIST FAIL: no module n_ap68080 in $NET"; exit 1; }
+fi
 if [ "${SYNTH:-1}" = 1 ] && [ "$sum" != "$(cat "$d/src.md5" 2>/dev/null)" ]; then
 	rm -f "$d/src.md5" "$d/net.v"
 	[ -d /root/lib/tinfo5 ] && tinfo=/root/lib/tinfo5
