@@ -7,13 +7,13 @@
 #   hzsim.sh run $PWD . -- env VASM=/root/tools/vasmm68k_mot JOBS=14 MIN=400 SAMPLE=full bash tb/vm_corpus.sh
 #
 # JOBS   simulations at a time (6).  MIN  minutes until it stops by itself (60); hzsim.sh brings the results back only then.
-# SAMPLE 300:24, or full: every round.  X080, FINT_HW, PIPES  the core's options (0, 0, 1).
+# SAMPLE 300:24, or full: every round.  X080, FINT_HW, PIPES  the core's options (0, 0, 2).
 # SETS   corpus directories (/root/tools/data040 and obj/fpu/*).  ONLY  more options of run_cputest.py ("--group AE").
 # Results: build/corpus/<sample>-<options>-<hash of the core, bench and model>/<set>.<piece>.txt, one line for each slice; a slice
 # with a line is not run again, and other sources start from the beginning.  Logs of failed slices: logs/ in there, 200 KB of each.
 # Last line: CORPUS PASS, CORPUS FAIL, or CORPUS INCOMPLETE <slices left>.  RUN=0: only the summary of what is there.
 cd "$(dirname "$0")/.." || exit 1
-SAMPLE=${SAMPLE:-300:24} X080=${X080:-0} FINT_HW=${FINT_HW:-0} PIPES=${PIPES:-1} N=${N:-1000}
+SAMPLE=${SAMPLE:-300:24} X080=${X080:-0} FINT_HW=${FINT_HW:-0} PIPES=${PIPES:-2} N=${N:-1000}
 export DEFS="+define+X080=$X080 +define+FINT_HW=$FINT_HW +define+PIPES=$PIPES"
 shopt -s nullglob
 read -ra only <<< "$ONLY"

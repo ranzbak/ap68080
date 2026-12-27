@@ -9,14 +9,14 @@
 #   NAME=<n>       results in build/netlist/<n>/ (main)          SRC=<dir>   the checkout or copy whose rtl/ is meant (this one)
 #   JOBS=<n> (6)   THREADS=<n> (4)  VIVADO=<program>             SYNTH=0     no Vivado: take the netlist that is there
 #   OBJ=<dir>      Verilator's directory outside of this tree, so that a VM keeps it from run to run
-#   PIPES=2        the core with two pipes (1); with a NAME of its own both netlists stay
+#   PIPES=1        the core with one pipe (2); with a NAME of its own both netlists stay
 #   NET=<file>     no synthesis: this netlist, the core out of an image (superproject tools/vivado/core_netlist.tcl).  SRC must be that image's rtl/
 #   SEEDS=<n>      random programs (200, none if programs are named), from seed SEED1 (1) on;  DIRECTED=0: only these
 # On the VM: tools/cloud/hzsim.sh run <this directory> . -- env VASM=/root/tools/vasmm68k_mot bash syn/netlist_regress.sh
 # Last line: NETLIST PASS or NETLIST FAIL.
 R=$(cd "$(dirname "$0")/.." && pwd); cd "$R" || exit 1
 SRC=$(cd "${SRC:-.}" && pwd) name=${NAME:-main}
-export JOBS=${JOBS:-6} PIPES=${PIPES:-1}
+export JOBS=${JOBS:-6} PIPES=${PIPES:-2}
 [ -z "$OBJ" ] || { mkdir -p "$OBJ"; [ -e obj ] || ln -s "$OBJ" obj; }
 d=$R/build/netlist/$name; mkdir -p "$d"
 files=$("$SRC/tools/rtl_files.sh" | tr ' ' '\n' | sed "s|^|$SRC/|" | tr '\n' ' ')

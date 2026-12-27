@@ -16,7 +16,7 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 
 | Parameter | Values | Default | Meaning |
 |---|---|---|---|
-| `PIPES` | 1, 2 | 1 until task T062 passes | instructions issued per clock |
+| `PIPES` | 1, 2 | 2 (T062) | instructions issued per clock |
 | `FUSE` | 0, 1 | 1 | a compare and its branch in one group (section 5), with `PIPES=2` |
 | `PAIR_ST` | 0, 1 | 1 | a store in slot 0 of a pair (section 4, T069), with `PIPES=2` |
 | `PAIR_MA` | 0, 1 | 1 | ... MOVEA.L Rn,An in slot 0 beside an address |

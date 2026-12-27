@@ -88,7 +88,7 @@ instructions apart, then chains of 24 drawn ones; random operands (a third no or
 between. In lock step only: the program itself just compares two runs of the same code.
 `t_fpu_opnd` (T046): one operand (zero, denormal, unnormal, ordinary, each group of bits that the test in EX takes together) from memory or Dn, forwarded or not, and right behind it an integer
 instruction, a branch, a store, a late result or another FPU operation; it checks itself that the trap comes once and that everything around is done once.
-`UNITS=1 tb/run_dualrand.sh 1 200`: random programs with a third of unit instructions, in lock step. With `DEFS="+define+PIPES=2"`, and `UNITS=0` too, they are
+`UNITS=1 tb/run_dualrand.sh 1 200`: random programs with a third of unit instructions, in lock step. With two pipes (the default), and `UNITS=0` too, they are
 the best test of slot 1's forwarding: nearly every one has all its sources, of the programs of `tools/rand` one in 30.
 **FDIV and FSQRT** (T067). `tools/fdiv.py` makes their table and proves the bound; `tools/fdiv.py model <n>` runs the unit's integers against exact arithmetic. `tb/run_fdiv_old.sh [+n=<operations>] [+seed=<n>]`
 compares the FPU with the one before T067 (from git), one operation at a time: every precision and mode, exceptions enabled or not, operands from registers, memory and BUSY frames, quotients and roots

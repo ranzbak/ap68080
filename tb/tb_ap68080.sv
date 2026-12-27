@@ -95,7 +95,7 @@
 
 // the core's options: DEFS="+define+X080=0 ..." for the build script
 `ifndef PIPES
-`define PIPES 1
+`define PIPES 2
 `endif
 `ifndef FUSE
 `define FUSE 1

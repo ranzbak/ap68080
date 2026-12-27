@@ -48,7 +48,7 @@ localparam logic [31:0] F_CHECK_FPIAR = 32'h0000_0020;
 // clock, reset, core, memory port
 //--------------------------------------------------------------------------
 `ifndef PIPES
-`define PIPES 1
+`define PIPES 2
 `endif
 `ifndef FUSE
 `define FUSE 1

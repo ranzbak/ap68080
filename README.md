@@ -101,7 +101,7 @@ a write to a read in the small memories (MLAB), so those need care.
 **Correctness and stability**
 
 - One two-pipe version passed every test and simulation, met timing, and did not boot. Later versions do boot. **The cause was never found.**
-- A long stability run under heavy use has not been completed.
+- The longest stability run so far is 30 minutes of a looping RTG demo, without a fault. Nothing longer has been tried.
 - The 68040 test corpus was run as a large sample, not in full.
 - The manual leaves some 68080 details open. The choices made here are in [doc/ISA.md](doc/ISA.md), section 8.
 - The FPU has 53-bit mantissas. Programs that depend on 80-bit results see small differences, for example in the last digits of packed decimal output.
@@ -147,7 +147,7 @@ The full list, with encodings and reasons, is in [doc/ISA.md](doc/ISA.md).
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `PIPES` | 1 | 1 or 2 instructions per clock. The benchmarks below use 2 |
+| `PIPES` | 2 | 1 or 2 instructions per clock. The benchmarks below use 2 |
 | `X080` | 1 | 0: behave as a 68040 where a 68040 and a 68080 disagree |
 | `DC_KB` | 64 | Data cache size: 16, 32, 64 or 128 |
 | `FINT_HW`, `FTRANS_HW` | 1 | FINT/FINTRZ and the sine group in hardware; 0: trap, as a 68040 |
@@ -238,7 +238,7 @@ and the rules for memory and caches in [doc/MEMORY.md](doc/MEMORY.md). `rtl/soc/
 Suggested order of work:
 
 1. **Get the file list** from `tools/rtl_files.sh`. Include directories: `rtl` and `rtl/fpu`.
-2. **Start with `PIPES=1`.** It is smaller and has more timing margin. Go to 2 when the system is stable.
+2. **Set `PIPES=1` at first** (the default is 2). It is smaller and has more timing margin. Go to 2 when the system is stable.
 3. **Use one clock** for the core and the memory controller if you can. The core has a single clock and its port has no clock crossing.
 4. **Connect the memory port:**
    - `mem_req` stays high until the last `mem_ack`, then goes low for at least one clock.
@@ -312,7 +312,7 @@ tb/run_tests.sh                          # all test programs, in four memory mod
 tb/run_tests.sh t_cache 't_ammx*'        # only some of them
 ```
 
-`tb/run_tests.sh` tests one pipe by default; for two, put `DEFS="+define+PIPES=2 +define+FUSE=1"` in front of it. `JOBS=<n>` sets how many simulations
+`tb/run_tests.sh` tests two pipes by default; for one, put `DEFS="+define+PIPES=1"` in front of it. `JOBS=<n>` sets how many simulations
 run at once (default 2), `VJ=<n>` how many compile jobs.
 
 Optional:

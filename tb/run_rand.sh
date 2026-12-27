@@ -1,9 +1,9 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 # Random programs (tools/rand/gen.py) on the core in lock step with the reference model; at the end memory is compared too.
-# Usage: tb/run_rand.sh [first seed] [count] [+plusarg ...] [NAME=value ...], NAME an option of the core (PIPES=2)
+# Usage: tb/run_rand.sh [first seed] [count] [+plusarg ...] [NAME=value ...], NAME an option of the core (PIPES=1)
 # Every seed has its own program, options of the core (X080, FINT_HW) and mode of the memory port, see opts below; a plusarg
-# goes to every run, in front of the seed's.  JOBS=<n> (2) at a time.  DEFS="+define+PIPES=2 ...": for every build.
+# goes to every run, in front of the seed's.  JOBS=<n> (2) at a time.  DEFS="+define+PIPES=1 ...": for every build.
 # X=<X080><FINT_HW>: all seeds with these options ("11").  CORE=<directory>: another checkout's rtl/.  GEN="--drop 3,7-9": to gen.py.
 # SIM11=<simulator>, SIM00, SIM10, SIM01: no build; if one is given, every one that is needed must be there (or X=).
 # COV=1: what every run covered, in build/rand/cov/ (tb/cov_check.py); t_berr too, for a push that fails needs the bench's help.  KEEP=1: the .hex files of passed seeds stay.

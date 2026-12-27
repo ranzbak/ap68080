@@ -5,7 +5,7 @@
 # checksum must agree.
 # Usage: run_dualrand.sh [first seed] [count]   JOBS=<n> (2), DEFS for both
 # builds, SIM2= and SIM1=<simulator>: no build
-# UNITS=1: programs with the units beside the ALU instead, in lock step with the reference model (one pipe; DEFS="+define+PIPES=2": two);
+# UNITS=1: programs with the units beside the ALU instead, in lock step with the reference model (two pipes; DEFS="+define+PIPES=1": one);
 # UNITS=0: the programs without units, in lock step
 set -e
 cd "$(dirname "$0")"

@@ -165,7 +165,7 @@ is 1.13 on Dhrystone, M). Columns: Dhrystone / mpega / Ink C / Whetstone.
 | Configuration | Speed | |
 |---|---|---|
 | One pipe at 113.44 MHz, no fusing | 1.90 / 2.68 / 2.41 / 2.03 | first target (row C1; Ink and Whetstone from E12: three-clock cache, FPU on the full clock) |
-| Two pipes at 113.44 MHz, fusing | 2.21 / 2.89 / 2.72 / 2.07 | if T062 passes (row C3, same remark) |
+| Two pipes at 113.44 MHz, fusing | 2.21 / 2.89 / 2.72 / 2.07 | **ships** (T062 passed, row C3, same remark) |
 | Two pipes at 94.53 MHz, fusing | 1.84 / 2.4 / 2.27 / 1.72 | E: scaled by the clock |
 | One pipe at 94.53 MHz, no fusing | 1.58 / 2.2 / 2.01 / 1.69 | E: scaled by the clock |
 
