@@ -42,11 +42,22 @@ FMOVE, FADD, FSUB, FCMP only; FMUL keeps the old way.
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+1. **No class bits in the registers.** An operation reaches the pipeline only with ordinary operands (exponent $3FC3 to $403B, or zero) or, from now on, with an infinity or a quiet NaN (exponent $7FFF). So in P1 "the two upper
+   exponent bits are both set" says that an operand is special, and mantissa bit 51 that it is a NaN: one LUT each, also for a forwarded operand. A signalling NaN does not get in. A zero with an odd exponent
+   (FMOVEM can make one) must not get in from a register either.
+2. **Who gets in:** `okv` (registers: `pend_nice`, `p4_fok`, `p6_nice_n`; after a reset all registers, they are the default NaN) and `nice_mem` (memory operands). `fp_odd`, `jam` and the replay stay as they are; they see fewer cases.
+3. **The way through:** P1 chooses the operand that is the result (both special: the destination, unless only the source is a NaN) and sends it down the adder's far path as a move: other operand 0, no rounding place, not the
+   multiplier. Sign: the NaN's own; else as the operation says. FCMP of infinities compares as now, with "both infinite" as equal; a NaN goes through as the result, for the condition codes. P6 makes I and NAN out of the result's bits.
+4. **OPERR** (infinity minus infinity, zero times infinity) cannot be told from the flags at issue. It goes through too: with no exception enabled (else nothing is in the pipeline) it cannot trap, only the status and the result
+   count: default NaN, OPERR and AIOP, the same as the state machine gives. Exponent bit 15 carries it (no value in the pipeline has it).
+5. **Stores:** `st_ok` is `okv`, so a store of NaN or infinity takes the short way of T068 as well; `rf_st` must not round a NaN to single.
+
+Tests: `tb_fpu53` gets a part of the stream where half of the operands are special and FPSR is compared after nearly every operation; `t_fpnan` runs every operation on every pair of a table's values in the core twice, without an
+exception enabled and with BSUN enabled (then the state machine does it as before), and compares registers and FPSR; `t_overlap` gets the clocks. Planted faults for each.
 
 ## Progress
 
-(dated lines, only added to)
+- 28 December 2026, before the change (22d4327, two pipes): MFLOPS loop 277.1 clocks; `xf.hex` (I229's loops, 200 passes of 8): infinity 21,558 with a divide, 16,079 without, ordinary 8,099.
 
 ## Result
 

@@ -322,8 +322,9 @@ static bool predict(Cmd& c, V regs[8], u32 fpcr, u32 fpsr) {         // false: n
 }
 
 //------------------------------------------------------------------ random commands
+static bool odd_;                 // half of the operands are infinities, NaNs and zeros
 static V rval() {
-	V v; int k = R(100);
+	V v; int k = odd_ && R(2) ? (R(5) ? 92 + R(5) : 72) : R(100);
 	v.s = R(2); v.m = rnd() | 1ull << 63;
 	if (k < 72) v.e = 16383 + (R(2) ? R(7) - 3 : R(121) - 60);
 	else if (k < 78) { v.e = 0; v.m = 0; if (!R(8)) v.e = R(0x7FFF); }
@@ -381,11 +382,12 @@ static void dump(const Cmd& c, const V regs[8], u32 fpcr, u32 fpsr) {
 static std::vector<Cmd> gen(int n, V regs[8], u32& fpcr, u32& fpsr) {
 	std::vector<Cmd> v;
 	int left = 1 + R(25), flavour = R(4), last = 0;    // flavour 0: pipeline operations only, on ordinary values where possible
+	odd_ = !R(3);
 	auto sync = [&] { Cmd c; c.type = 3; memcpy(c.regs, regs, sizeof c.regs); c.fpsr = fpsr; v.push_back(c); };
 	auto load = [&](int r) { Cmd c; c.type = 2; c.dr = r; V x = rval(); c.din = img(x); regs[r] = to53(x, 0); v.push_back(c); };
 	for (int i = 0; i < 8; i++) load(i);
 	while ((int)v.size() < n) {
-		if (--left < 0) { sync(); left = 1 + R(25); flavour = R(4); continue; }
+		if (--left < 0) { sync(); odd_ = !R(3); left = 1 + R(odd_ ? 5 : 25); flavour = odd_ ? R(2) : R(4); continue; }
 		int k = R(100);
 		Cmd c; c.gap = R(4) ? 0 : R(6);
 		if (k < 3) {
@@ -545,15 +547,16 @@ static u64 span(int cls, int op, int fmt, V a, V b, int n, bool dep) {
 }
 static void timing() {
 	V a, b; a.e = 16383; a.m = 0xC90FDAA22168C000ull; b.e = 16384; b.m = 0xADF85458A2BB4800ull;
-	V h = a; h.e = 17000;
+	V h = a, f, q; h.e = 17000; f.e = q.e = 0x7FFF; q.m = ~L11;
 	struct { const char* n; int cls, op, fmt; } l[] = {{"FMOVE.X FPm,FPn", 0, 0x00, 0}, {"FMOVE.D <ea>,FPn", 2, 0, 5}, {"FMOVE.L <ea>,FPn", 2, 0, 0},
 		{"FADD.X FPm,FPn", 0, 0x22, 0}, {"FSUB.X FPm,FPn", 0, 0x28, 0}, {"FMUL.X FPm,FPn", 0, 0x23, 0}, {"FCMP.X FPm,FPn", 0, 0x38, 0},
 		{"FTST.X FPm", 0, 0x3A, 0}, {"FADD.S <ea>,FPn", 2, 0x22, 1}, {"FADD.D <ea>,FPn", 2, 0x22, 5}, {"FADD.L <ea>,FPn", 2, 0x22, 0}, {"FSGLMUL.X FPm,FPn", 0, 0x27, 0}, {"FDIV.X FPm,FPn", 0, 0x20, 0}, {"FSQRT.X FPm,FPn", 0, 0x04, 0},
 		{"FMOVE.X FPm,<ea>", 3, 0, 2}, {"FMOVE.D FPm,<ea>", 3, 0, 5}, {"FMOVE.S FPm,<ea>", 3, 0, 1}, {"FMOVE.L FPm,<ea>", 3, 0, 0}};
-	printf("clocks per instruction: independent / each needs the one before / an operand of exponent 2^617\n");
+	printf("clocks per instruction: independent / each needs the one before / an operand of exponent 2^617 / infinite / a NaN, and dependent\n");
 	for (auto& x : l)
-		printf("  %-18s %5.1f %5.1f %5.1f\n", x.n, span(x.cls, x.op, x.fmt, a, b, 100, false) / 100.0, span(x.cls, x.op, x.fmt, a, b, 100, true) / 100.0,
-		       span(x.cls, x.op, x.fmt, h, b, 100, false) / 100.0);
+		printf("  %-18s %5.1f %5.1f %5.1f %5.1f %5.1f %5.1f\n", x.n, span(x.cls, x.op, x.fmt, a, b, 100, false) / 100.0, span(x.cls, x.op, x.fmt, a, b, 100, true) / 100.0,
+		       span(x.cls, x.op, x.fmt, h, b, 100, false) / 100.0, span(x.cls, x.op, x.fmt, f, b, 100, false) / 100.0,
+		       span(x.cls, x.op, x.fmt, q, b, 100, false) / 100.0, span(x.cls, x.op, x.fmt, q, b, 100, true) / 100.0);
 	settle(); tick(); tick();
 }
 
