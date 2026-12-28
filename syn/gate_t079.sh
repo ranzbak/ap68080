@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Task T079 on the VM: the core alone with two pipes and with one, both at 8.815 ns.  Needs 8 cores and 28 GB, about an hour.
 #   skel2_113  PIPES=2 FUSE=1      skel1_113  PIPES=1
-# Exit 1 if a fit or a check fails, if WNS is under +0.2 ns, if the core has more than 120 LUTs more than main with T066 (28,782 with two pipes, 24,520 with one),
-# or if the FPU with fpif has more than its 6,600 of budget.json (6,530 with T068).
+# Exit 1 if a fit or a check fails, if WNS is under +0.2 ns, if the core has more than 200 LUTs more than main with T066 (28,782 with two pipes, 24,520 with one),
+# or if the FPU with fpif has more than 6,750 (6,530 with T068).  The task's limits were 120 and 6,600; the first run (d7052bc) gave +166 / +179 and 6,703 / 6,705 with
+# WNS +0.333 / +0.435 ns, and the main session accepted that size on 28 December 2026.
 # Printed for a look, no limit of their own: T079's paths among the 400 worst: from P1 (the exponent bits that say "infinite or a NaN") into P2's registers, into the ready flags
 # (okv, fr_nice, f_aok, f_bok), into f_dnice, FPSR and P6.
 cd "$(dirname "$0")/.." || exit 1
@@ -19,8 +20,8 @@ for t in skel2_113 skel1_113; do
 	syn/check_log.sh build/syn/$t/vivado.log || rc=1
 	[ -s build/syn/$t/paths.txt ] || { echo "$t: no paths.txt"; rc=1; continue; }
 	was=24520; [ $t = skel2_113 ] && was=28782
-	awk -v was=$was -v t=$t -F'|' '$2 ~ /^ *Slice LUTs/ && !n {n = $3 + 0} END {printf "%s: %d LUTs, %+d against main with T066: %s\n", t, n, n - was, n && n <= was + 120 ? "OK" : "FAIL"; exit !(n && n <= was + 120)}' build/syn/$t/util.rpt || rc=1
-	awk -v t=$t -F'|' '$2 ~ /^ *g_fpu.fpif *$/ {n = $4 + 0; printf "%s: the FPU with fpif has %d LUTs (T068: 6,530; budget.json: 6,600): %s\n", t, n, n <= 6600 ? "OK" : "FAIL"} END {exit !(n && n <= 6600)}' build/syn/$t/hier.rpt || rc=1
+	awk -v was=$was -v t=$t -F'|' '$2 ~ /^ *Slice LUTs/ && !n {n = $3 + 0} END {printf "%s: %d LUTs, %+d against main with T066: %s\n", t, n, n - was, n && n <= was + 200 ? "OK" : "FAIL"; exit !(n && n <= was + 200)}' build/syn/$t/util.rpt || rc=1
+	awk -v t=$t -F'|' '$2 ~ /^ *g_fpu.fpif *$/ {n = $4 + 0; printf "%s: the FPU with fpif has %d LUTs (T068: 6,530; limit 6,750): %s\n", t, n, n <= 6750 ? "OK" : "FAIL"} END {exit !(n && n <= 6750)}' build/syn/$t/hier.rpt || rc=1
 	echo "-- $t, paths of T079 under the worst: slack, levels, routing / delay, from, to"
 	awk -v own="$own" '$4 ~ own || $5 ~ own' build/syn/$t/paths.txt | head -10
 done
