@@ -311,8 +311,9 @@ logic [95:0] get_q;            // the long words GET returns
 
 // an operation that has left EX, in its one clock here
 wire        fst = ex_v && left && sub == FC_CHK && fuse;
-// ... and a store that has, and needs nothing else (imm): the pipeline gets its status only (opclass 001)
-wire        fss = ex_v && left && sub == FC_CHK && eal && imm[0];
+// ... and a store that has, and whose other uops need nothing here (imm): the pipeline gets its status only (opclass 001)
+wire        fss = ex_v && left && sub == FC_CHK && !fuse && imm[0];
+wire        fsi = !fmt[0] && fmt != 3'd2;       // ... of an integer: the pipeline makes that (opclass 011)
 // ... and a write of FPCR or FPSR: the FPU does it in the order of the operations (class 100)
 wire        fcr = ex_v && left && sub == FC_CRW && immb[3];
 wire        fsq = fst || fss || fcr;
@@ -610,17 +611,13 @@ always_comb begin
 					if (!done_q && !(go && f_done && !f_excreq && !f_unimp && !f_unsupp)) hold = 1'b1;
 					if (ea_dn) begin
 						case (fmt)
-							3'd4:    res_g = {bv[31:16], f_dout[95:80]};
-							3'd6:    res_g = {bv[31:8], f_dout[95:88]};
+							3'd4:    res_g = {bv[31:16], f_dout[79:64]};
+							3'd6:    res_g = {bv[31:8], f_dout[71:64]};
 							default: res_g = f_dout[95:64];
 						endcase
 						dkill = sx_kill;
 					end
-					else case (fmt)
-						3'd4:    res_g = {16'd0, f_dout[95:80]};
-						3'd6:    res_g = {24'd0, f_dout[95:88]};
-						default: res_g = f_dout[95:64];
-					endcase
+					else res_g = f_dout[95:64];
 				end
 				else if (go && f_unimp) begin
 					xvec = VEC_FLINE; xfmt = 4'd2; xnext = 1'b1;
@@ -707,16 +704,9 @@ always_comb begin
 	res = 32'd0;
 	case (sub)
 		FC_DISP: if (ocl == 3'b011) begin
-			if (ea_dn) case (fmt)
-				3'd4:    res = {bv[31:16], f_dout[95:80]};
-				3'd6:    res = {bv[31:8], f_dout[95:88]};
-				default: res = f_dout[95:64];
-			endcase
-			else case (fmt)
-				3'd4:    res = {16'd0, f_dout[95:80]};
-				3'd6:    res = {24'd0, f_dout[95:88]};
-				default: res = f_dout[95:64];
-			endcase
+			res = f_dout[95:64];
+			if (ea_dn && fmt == 3'd4) res[31:16] = bv[31:16];
+			if (ea_dn && fmt == 3'd6) res[31:8]  = bv[31:8];
 		end
 		FC_GET:  res = imm[2] ? get_q[63:32] : get_q[31:0];
 		FC_CRR:  res = f_crrd;
@@ -765,7 +755,7 @@ ap68080_lutram #(.AW(2), .DW($bits(req_t))) queue (.clk, .we(push), .wa(qw[1:0])
 always_comb begin
 	rn.cls = ocl; rn.fmt = fmt; rn.opm = opm; rn.dst = ext[9:7];
 	rn.src = ((sub == FC_DISP || fss) && ocl == 3'b011) ? ext[9:7] : ext[12:10];
-	if (fss) begin rn.cls = 3'b001; rn.opm = fmt == 3'd1 ? 7'h40 : 7'h44; end       // (rounds as FSMOVE or FDMOVE)
+	if (fss && !fsi) begin rn.cls = 3'b001; rn.opm = fmt == 3'd1 ? 7'h40 : 7'h44; end       // (rounds as FSMOVE or FDMOVE)
 	rn.din = din_of(fcr ? 3'd0 : fmt, av, bv, latch);
 	rn.nice = nice_mem(rn.din, fmt);
 end
@@ -782,7 +772,7 @@ always_ff @(posedge clk)
 		piped <= hv && hl && f_pdone && !f_class[2];
 		stsy <= fsq || hv || q_ne || (frun && !f_done) || f_pbusy;
 		jam  <= (hv && hl && !f_pdone && !f_nmw) || q_ne || push || (frun && !f_done);
-		jam_rr <= (hv && hl && !f_pdone && !f_nmw) || q_ne || push || (frun && !f_done && !f_soon);
+		jam_rr <= (hv && hl && ((!f_pdone && !f_nmw) || f_class == 3'b011)) || q_ne || push || (frun && !f_done && !f_soon);
 		bsy  <= f_wn | {8{(hv && hl && !f_pdone) || q_ne || push || (frun && !f_done)}} | ({7'd0, fst && opm != 7'h38 && opm != 7'h3A} << ext[9:7]);
 	end
 // synthesis translate_off

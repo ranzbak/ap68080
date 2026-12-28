@@ -365,7 +365,8 @@ module ap68080_iuop
 		logic        ci, pd, pi;
 		nu = '0;
 		nu.pc = m.pc; nu.ilen = m.ilen; nu.exc = m.exc; nu.last = m.uw.last && (!m.mv || (m.mvl && !m.mv1));
-		nu.op = m.op; nu.sz = m.sz; nu.msz = m.msz; nu.cond = m.cnd; nu.ccr_we = m.ccr;
+		nu.op = m.op; nu.sz = m.un == U_FP && m.cnd == FC_DISP && m.ext1[15:12] == 4'b0111 && !m.ext1[10] ? (m.ext1[11] ? SZ_B : SZ_W) : m.sz; nu.msz = m.msz;      // (an integer of the FPU's into Dn: its upper bits stay)
+		 nu.cond = m.cnd; nu.ccr_we = m.ccr;
 		nu.a_src = m.oa.v ? m.oa.src : OS_ZERO; nu.a_reg = m.oa.r; nu.a_sxw = m.sxw;
 		nu.b_src = m.ob.v ? m.ob.src : OS_ZERO; nu.b_reg = m.ob.r;
 		nu.imm   = (m.ia == I_SM) ? sx17(m.sa) : m.ival;
@@ -593,11 +594,14 @@ module ap68080_iuop
 		fr.d_v = fr.ov && m.sz == SZ_W && o[5] && o != 7'h3A && !fr.ni;       // (ni needs it 5 clocks later)
 		fr.w   = fr.ov && m.sz == SZ_W && o != 7'h38 && o != 7'h3A;
 		// a store of a single, double or extended (its routine: the CHK has the address, sz B)
-		fr.st  = m.un == U_FP && gen && m.ext1[15:13] == 3'b011 && mem && !dn && f inside {3'd1, 3'd2, 3'd5} && m.cnd == FC_CHK && m.sz == SZ_B;
-		fr.sd  = m.un == U_FP && gen && m.ext1[15:13] == 3'b011 && !dn && f inside {3'd1, 3'd2, 3'd5} && m.cnd inside {FC_DISP, FC_GET, FC_END};
+		// ... or of an integer, also to Dn (whose CHK has none)
+		fr.st  = m.un == U_FP && gen && m.ext1[15:13] == 3'b011 && mem && (dn ? i : f != 3'd3 && f != 3'd7) && m.cnd == FC_CHK && m.sz == (dn ? SZ_L : SZ_B);
+		fr.si  = fr.st && i;
+		if (fr.si) fr.s_v = 1'b1;
+		fr.sd  = m.un == U_FP && gen && m.ext1[15:13] == 3'b011 && (dn ? i : f != 3'd3 && f != 3'd7) && m.cnd inside {FC_DISP, FC_GET, FC_END};
 		fr.se  = m.cnd == FC_END;
 		fr.rc  = fr.cr || (fr.st && f == 3'd1);
-		fr.r   = fr.st || fm_d;
+		fr.r   = (fr.st && !i) || fm_d;
 		fr.s   = fm_d ? mr : fr.st ? m.ext1[9:7] : f;
 		fr.d   = m.ext1[9:7];
 		// divide, root, FSGLMUL, FSIN and its like (q_static in ap68080_fpu.sv)

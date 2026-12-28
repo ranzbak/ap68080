@@ -247,7 +247,28 @@ loops:	begin	10			; DBRA alone
 	begin	47			; FPCR to memory, and from there
 	fmove.l	fpcr,(a0)
 	fmove.l	(a0),fpcr
-	finish	47,8
+	rept	80			; (see loop 18)
+	add.l	d1,d2
+	endr
+	finish	47,83,82
+	begin	48			; an integer out (T080): its operation, and the CPU waits for the number
+	fmove.l	fp0,d2
+	finish	48,12
+	begin	49
+	fmove.w	fp0,(a0)
+	rept	80			; (see loop 18)
+	add.l	d1,d2
+	endr
+	finish	49,92,91
+	begin	50			; ... of a result: 5 clocks more
+	fadd.x	fp0,fp1
+	fmove.l	fp1,d2
+	finish	50,17
+	begin	51			; (long)x in C
+	fmove.l	d1,fpcr
+	fmove.l	fp0,d2
+	fmove.l	d3,fpcr
+	finish	51,14
 	moveq	#3,d1
 	begin	13			; a register out
 	fmovem.x	fp0,(a0)

@@ -497,7 +497,7 @@ frames as in `ap68040_fpif.sv`).
 **FINT, FINTRZ** (`FINT_HW`) are moves in the same pipeline, one a clock, a dependent operation 5 clocks later: only the place at which they round is another one. The
 mantissa is not shifted. P2 counts the bits below the binary point from the exponent, P3 makes a mask of them and decides (guard, sticky, mode), P5's incrementer adds
 one below the last place, the carry running through the masked bits, and clears those. A value below 1 enters P4 with the exponent of 0.5 and all bits masked: it is 0,
-or 1 by the carry. The same mask is the 29 low bits of a single result. FMOVERZ and FMOVEURZ are integer stores with the mode RZ in front of P5 (`p5_rm`).
+or 1 by the carry. The same mask is the 29 low bits of a single result. FMOVERZ and FMOVEURZ are integer stores that round in P3 with the mode RZ (`p1_rz`).
 An enabled INEX2 of FINT leaves FPTEMP of the frame 0.
 
 **FSIN, FCOS, FSINCOS, FTAN** (`FTRANS_HW`, T072) are programs of 103 to 163 operations in the same pipeline. `ap68080_ftrans.sv` is a counter, a ROM with the programs (1024 x 36) and
@@ -559,7 +559,16 @@ third copy of FP0 to FP7 (`rf_st`), rounds a single, and writes the long word in
 - *The register* has to be in the register file, not only ready: a store leaves RR 12 clocks or more behind what writes it. `fv` knows the first 6 of them, from then on the FPU says it
   (`fp_bsy`: written by what is in P1 to P4, or by one that waits). FMOVEM's writes are there 3 clocks after the last MVW, and its END takes longer.
 - *A bus error or an interrupt* finds the store as it finds any other: the CHK's status is sent again when the instruction is, and is the same.
-- FMOVEM of a static list to memory takes the same uops: iuop walks the list (`ml`). Integer and packed formats, Dn, dynamic lists and stores with an exception enabled block as before.
+- FMOVEM of a static list to memory takes the same uops: iuop walks the list (`ml`). Packed formats, singles and doubles in Dn, dynamic lists and stores with an exception enabled block as before.
+
+**Stores of an integer** (T080). FMOVE.B, .W and .L of a register, to memory or Dn, go through the pipeline as the class they are (011), without a destination operand:
+- P1 takes 16435 minus the exponent as the shift count, P2's alignment shifter so puts the place of 1 at bit 3 of `p3_sv`. P3 rounds and, for a negative number, negates with one adder (`p4_i`, 33 bits: the inverted number needs a
+  one when it is *not* rounded up). P4 sees whether that fits the format, takes the largest number if not, and writes the low bits of `dout`'s first long word. P6 writes FPSR in the order of the program: INEX2, or OPERR
+  and AIOP; no condition codes. An exponent that is far too large says so by the borrow of the shift count (`p2_big`).
+- The CHK takes the way of T068's (`way_n`) and leaves EX as an operation that reads the register: 5 clocks behind what writes it, by forwarding. The uops behind it wait in RR until `dout` has the number (`fl`, then `fp_jam`,
+  a clock longer for class 011) and are a store of a constant then; into Dn a MOVE of the format's size, so the upper bits stay.
+- Only a register that may hold a denormal is rejected in EX (`ns`). Infinity, NaN and the other unusual operands go to the state machine, which holds `jam` until it is done; for the first it uses the same pipeline (`X_INT`).
+- 12 clocks from one to the next with the loop's DBRA, 5 more behind the operation that makes the number.
 
 **FPCR and FPSR beside the pipeline** (T080). FMOVE.L of FPCR or FPSR alone is one uop, a CRW or a CRR without a CHK (bit 3 of its constant), for every address mode but An; FPIAR and FMOVEM of several
 keep the routine `FPU_CR`. With no exception enabled or pending it does not block:

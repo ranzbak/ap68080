@@ -406,8 +406,8 @@ static std::vector<Cmd> gen(int n, V regs[8], u32& fpcr, u32& fpsr) {
 			if (c.et.e == 0x7FFF && c.et15) c.et.e--;
 			if (c.fpt.e == 0x7FFF && c.fpt15) c.fpt.e--;
 		}
-		else if (k < 22 && flavour) {
-			c.cls = 3; c.fmt = R(20) ? fmts[R(8)] : 3; c.sr = R(8); c.dr = R(8); c.op = c.fmt == 3 ? R(128) : 0;
+		else if (k < 22) {
+			c.cls = 3; c.fmt = !flavour ? R(4) * 2 : R(20) ? fmts[R(8)] : 3; if (!flavour && c.fmt == 2) c.fmt = 0; c.sr = R(8); c.dr = R(8); c.op = c.fmt == 3 ? R(128) : 0;
 		}
 		else {
 			c.op = (!flavour || R(10) < 8) ? pipe_ops[R(27)] : seq_ops[R(11)];
@@ -464,8 +464,18 @@ static void check_frame(const Cmd& c, int i) {
 static void settle() { while (t->pbusy || !t->idle) tick(); }
 static void run_new(const std::vector<Cmd>& v) {
 	std::deque<Wr> q;
+	std::deque<int> sq;                                    // stores of integers in the pipeline: `done` and the data come with P5
+	bool done = false;                                     // `done` for the command that waits
+	auto stored = [&](int i) {
+		const Cmd& c = v[i];
+		W3 d = get3(t->dout), x = c.x.dout;
+		if (!(c.fmt & 1) && c.fmt != 2) { int k = c.fmt == 6 ? 24 : c.fmt == 4 ? 16 : 0; d.w[1] = d.w[0] = 0; d.w[2] = d.w[2] << k >> k; x.w[2] >>= k; }
+		if (!(d == x)) say(c, i, "stored", str(d), str(x));
+	};
 	auto clock = [&] {                                     // one clock, and the register write it shows
 		tick();
+		done = t->done;
+		if (done && !sq.empty()) { stored(sq.front()); sq.pop_front(); done = false; }
 		if (t->w_we) {
 			V g; g.s = t->w_wd[2] >> 4 & 1; g.e = (t->w_wd[2] & 15) << 11 | t->w_wd[1] >> 21; g.m = ((u64)t->w_wd[1] << 32 | t->w_wd[0]) << 11;
 			n_writes++; (t->w_x ? n_fsm : n_pipe)++;
@@ -492,6 +502,7 @@ static void run_new(const std::vector<Cmd>& v) {
 		}
 		if (c.type == 3) {
 			clock(); clock();
+			if (!sq.empty()) { say(v[sq.front()], sq.front(), "stored", "nothing", "something"); sq.clear(); }
 			if (!q.empty()) { say(v[q.front().cmd], q.front().cmd, "result", "no write", str(q.front().v)); q.clear(); }
 			t->n_crsel = 1;
 			for (int r = 0; r < 8; r++) {
@@ -510,6 +521,7 @@ static void run_new(const std::vector<Cmd>& v) {
 			u32 w[15] = {0, 0, 0, 0, 0, 0, (u32)(frame_cmd1(c.cls << 13 | c.fmt << 10 | c.dr << 7 | c.op) << 16), 0, 0,
 			             f.w[2], f.w[1], f.w[0], e.w[2], e.w[1], e.w[0]};
 			for (int k = 0; k < 15; k++) { t->n_rwe = 1; t->n_rwf = k; t->n_crwd = w[k]; clock(); }
+			t->n_cls = 3;                                        // (what the request registers have is an older command's: a store)
 			t->n_runimp = 1; t->n_rbusy = 1; t->n_cusave = 0xFE; t->n_ret15 = c.et15; t->n_rfpt15 = c.fpt15;
 		}
 		else t->n_req = 1;
@@ -518,14 +530,15 @@ static void run_new(const std::vector<Cmd>& v) {
 		int k = 0; bool end = false;
 		do {
 			clock();
-			end = t->pdone || t->done || t->unimp || t->unsupp || t->exc_req;
+			end = t->pdone || done || t->unimp || t->unsupp || t->exc_req;
 			if (++k > 400) { say(c, i, "outcome", "nothing", "one"); return; }
 		} while (!end);
 		int kd = t->unimp ? 1 : t->unsupp ? 2 : t->exc_req ? 3 : 0;
 		if (kd != c.x.kind || (kd == 3 && t->exc_vec != c.x.vec))
 			say(c, i, "outcome (0 done 1 unimplemented 2 data type 3 exception, vector)", std::to_string(kd) + ", " + std::to_string(kd == 3 ? t->exc_vec : 0),
 			    std::to_string(c.x.kind) + ", " + std::to_string(c.x.vec));
-		if (c.cls == 3 && (kd == 0 || kd == 3)) { W3 d = get3(t->dout); if (!(d == c.x.dout)) say(c, i, "stored", str(d), str(c.x.dout)); }
+		if (c.cls == 3 && t->pdone) sq.push_back(i);
+		else if (c.cls == 3 && (kd == 0 || kd == 3)) stored(i);
 		if (kd) {
 			if (kd == 3) { t->n_pcap = 1; clock(); clock(); clock(); }
 			if (errors < maxerr) check_frame(c, i);

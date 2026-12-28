@@ -306,7 +306,7 @@ module ap68080_agen
 	logic [2:0]      fnd;
 	wire logic       f_lng = rr.a.fp.lng || (fp_odd && rr.a.fp.w);
 	assign f_left = (rr.a.fp.ov && !fp_slow && !(first && frq && !rr.a.fp.st)) || (rr.a.fp.sd && f_way);
-	assign way_n  = rr.a.fp.st && !fp_slow && !(first && frq) && !fp_odd;
+	assign way_n  = rr.a.fp.st && !fp_slow && !(first && frq) && !(fp_odd && !rr.a.fp.si);
 	always_comb begin
 		f_hold = (rr.a.fpu && (fp_jam || fl != 7'd0)) || (rr.a.fp.ov && fc != 3'd0 && (fcs || rr.a.fp.rc)) || (rr.a.fp.sr && (fs != 3'd0 || fp_stsy));
 		for (int s = 0; s < 4; s++)
@@ -320,7 +320,7 @@ module ap68080_agen
 		fv <= {fv[4:0], (rr_go && rr.a.fp.w && f_left) || (fl[6] && fn)};
 		fd <= {fd[4:0], fl[6] ? fnd : rr.a.fp.d};
 		if (rr_go && rr.a.fp.st) f_way <= way_n;
-		fl <= {fl[5], fl[4:0] & {5{!kill}}, rr_go && f_lng && f_left} | {4'd0, rr_go && rr.a.fp.ni && !f_lng && f_left, 2'd0};
+		fl <= {fl[5], fl[4:0] & {5{!kill}}, rr_go && ((f_lng && f_left) || (rr.a.fp.si && way_n))} | {4'd0, rr_go && rr.a.fp.ni && !f_lng && f_left, 2'd0};
 		if (rr_go && rr.a.fpu) begin fn <= rr.a.fp.ni && rr.a.fp.w && !f_lng && f_left; fnd <= rr.a.fp.d; end
 		if (rr_go && (rr.a.fp.sys || rr.a.fp.cw)) begin fc <= rr.a.fp.cw ? 3'd6 : 3'd5; fcs <= !f_left; end
 		else if (!blk && fc != 3'd0) fc <= fc - 3'd1;

@@ -339,7 +339,7 @@ module ap68080_units
 		// EX: a memory operand that is denormal or unnormal; a register that may be
 		always_comb begin
 			logic [2:0]  f;
-			logic        fz, bz, cz, den, l, cw;
+			logic        fz, bz, cz, den, l, cw, si;
 			f   = x.alt[28:26];
 			fz  = a[19:0] == 20'd0;                       // the groups of bits beside each other, not one behind the other
 			bz  = b[30:0] == 31'd0;
@@ -351,8 +351,9 @@ module ap68080_units
 				default: den = 1'b0;
 			endcase
 			l     = x.un == U_FP && x.cond == FC_CHK && x.sz == SZ_W && x.n == 3'd0;
-			xs    = x.un == U_FP && x.cond == FC_CHK && x.sz == SZ_B && x.imm[0];
-			rej_x = (xs && !st_ok[x.alt[25:23]]) || l && ((x.alt[31:29] == 3'b000 && ns[f]) || (x.alt[21] && ns[x.alt[25:23]]));       // (opmode bit 5: two operands)
+			xs    = x.un == U_FP && x.cond == FC_CHK && x.sz != SZ_W && x.imm[0];
+			si    = !f[0] && f != 3'd2;                   // (an integer: the state machine takes all but these)
+			rej_x = (xs && (si ? ns[x.alt[25:23]] : !st_ok[x.alt[25:23]])) || l && ((x.alt[31:29] == 3'b000 && ns[f]) || (x.alt[21] && ns[x.alt[25:23]]));       // (opmode bit 5: two operands)
 			cw    = x.un == U_FP && x.cond == FC_CRW && x.n == 3'd0 && x.imm_b[3];
 			rej_d = (l && x.alt[31:29] != 3'b000 && den) || (cw && !x.imm_b[0] && a[15:8] != 8'd0);      // (an exception is switched on)
 			rej   = rej_x || ((l || xs || cw) && jam);
@@ -361,7 +362,7 @@ module ap68080_units
 		logic [2:0] sn, st;                         // the uop's n; clocks since T+1
 		logic       way;                            // the last CHK of a store: it needs no unit
 		always_ff @(posedge clk) begin
-			if (go && x.un == U_FP && x.cond == FC_CHK) way <= x.sz == SZ_B && x.imm[0];
+			if (go && x.un == U_FP && x.cond == FC_CHK) way <= x.sz != SZ_W && x.imm[0];
 			if (go && x.un == U_FP && x.cond inside {FC_DISP, FC_GET, FC_END} && x.alt[31:29] == 3'b011 && (x.n == 3'd0) != way) begin $display("FAIL: units: a store of an FP register goes another way than its CHK"); $finish; end
 			if (go) sn <= x.n;
 			st <= go ? 3'd0 : st + 3'(st != 3'd7);
