@@ -41,6 +41,35 @@ More than 1,500 LUTs or no timing: keep step 1 alone and measure again; if that 
 
 ## Plan
 
+### Encoding (PRM `prm/integer/bank.md`, `prm/fpu-unit.md`; the words of the released library, read as data)
+Prefix `0111 ccc1 00CC AABB`, then the FPU instruction as it is without the prefix. The FPU registers 8 to 31 are E0 to E23.
+- FPm to FPn: AA extends the source (command bits 12-10), BB the second operand (bits 9-7). `<ea>` to FPn: BB. FPn to `<ea>`: AA. FTST FPm: AA.
+- Destination = BBbbb xor CCccc. CCccc = 0 is the two-operand form.
+- Behind the prefix: only the operations that the pipeline or the state machine does itself (`op_in_hw`), formats B W L S D X. Everything else is an illegal instruction
+  at the prefix, as for the integer unit: FMOVEM, control registers, FMOVECR, packed, FSIN and the like, an E register as an integer operand, CCccc with FCMP, FTST or a store.
+
+### `FPU_BANK` (integer, default 0; needs X080 and FINT_HW)
+0: as now. 1: step 1, two operands (`$710x` only; the library's V2 copy needs no more). 2: step 1 and step 2. So the gate can measure each step in one tree.
+
+### Register numbers
+- D2 works them out (`ap68080_x080.sv`) and sends them with the instruction (`fbank_t`: prefix, upper bits of both fields, the destination, 10 bits). No adder or xor behind the queue.
+- RR: `fv`/`fd` compare five bits with source and second operand; what is written is a third number (`freg_t.t`). `fp_bsy` stays eight flags by the low three bits: FP1 and FP9 wait for each other's
+  store in the 6 clocks behind `fd`. That keeps the multiplexer in RR as it is.
+- FPU: file 32 deep for the user's registers, 64 with T072 (its working registers in the upper half, by who reads and writes, not by a compare); the store port's copy 32 deep (the same LUTs).
+- Ready flags: `okv` (a vector worked out for all registers, then selected) becomes one look-up per question: the in-flight destinations are compared with the register asked for, and only the flag of a
+  register at rest (`fr_nice`) is selected from 32. The late signals go into the last LUT and not through a 32 to 1 multiplexer.
+- A store's "ordinary" flag is read in DC3 into a flip-flop; EX has no 32 to 1 multiplexer then.
+- `fr_valid`, `fr_ns` (may trap): FP0-FP7 only, see the next point.
+
+### What the FPU's state frames cannot say
+CMDREG has three bits for a register, so a library that finishes an operation would write FP(n mod 8). So a banked instruction must not need one:
+- a denormal single or double from memory is normalised by the state machine (T072 does that for a sine's operand);
+- a result below the range is 0 with UNFL and INEX2, so FP8-FP31 never hold a number that traps;
+- left: an extended denormal or unnormal operand from memory or FP0-FP7 (vector 55), and enabled exceptions: as without the prefix, the frame has the low three bits.
+
+### Order
+1. Reference model (`ref/`) and the directed test, red. 2. Step 1, commit. 3. Step 2, commit. 4. Random generator, mutants, documents. 5. Gate script, whole acceptance on the VM.
+
 ## Progress
 
 ## Result
