@@ -85,7 +85,56 @@ frame. `t_fpint`: a table made by `tb/tools/gen_fpint.py` with its own arithmeti
 - 28 December 2026: random seed 294 (two pipes) failed: FMOVE.W to an address that takes an access error had set INEX2 and FPIAR before the handler ran. The status of an integer's store now waits for the END of its
   instruction (`i_st`, `st_end`), and so does FPIAR. No clock more. `t_berr_two` 306 to 308 test it; the RTL as it was and FPIAR alone too early are both found. The stores of T068 (.S, .D, .X) have the same fault in main;
   not touched here.
+- 28 December 2026: `tb_useq` failed (not run before): it compares with the AP68040's uops, and those of FPCR, FPSR and the integer stores to Dn or memory differ now. The bench says so (5c529fd); no RTL changed.
 
 ## Result
 
-(test command, result, commit hash)
+28 December 2026, branch `t080`: part 1 e9ab3b3, part 2 86fa717, main with T079 merged 6889759, the status with the END 87a5bcc. Everything below is on the RTL of 87a5bcc unless it says otherwise, on the PC.
+
+| Acceptance | Result |
+|---|---|
+| Whetstone, two pipes: at least 10 % fewer clocks than 374,146 | **325,091, 13.1 % fewer**. Reached (part 1 alone: 335,561, 10.3 %) |
+| `tb/run_unit.sh fpu53 +seeds=20 +n=100000` | PASS, 0 mismatches, 2,000,020 commands |
+| `tb/run_rand.sh 1 300`, two pipes | RAND PASS, 300 in step, 1,283,497 instructions (before 87a5bcc: seed 294 failed) |
+| `tb/run_rand.sh 1 300`, one pipe | RAND PASS, 300 in step, 1,280,867 instructions |
+| `tb/run_tests.sh`, two pipes | **ALL PASSED**, 720 of 720 runs |
+| `tb/run_tests.sh`, one pipe | **ALL PASSED**, 720 of 720 runs |
+| Dhrystone, xSysInfo, Savage, FMatrix: not one clock slower | none is, table below |
+| FPU corpus 300:24, 0 mismatches | **not run** (VM) |
+| `syn/gate_t080.sh`: timing and size | **not run** (VM) |
+
+| Clocks, two pipes / one | before | now |
+|---|---:|---:|
+| Whetstone, a loop | 374,146 / 381,295 | **325,091 / 332,240** |
+| AIBB Savage | 1,406.9 / 1,415.9 | 1,342.9 / 1,351.9 |
+| AIBB CplxTest (before: main with T079) | 9,953.5 / 11,034 | 9,630.1 / 10,711 |
+| AIBB TranTest | 9,615 / 9,693 | 9,137 / 9,215 |
+| AIBB FMath; SysInfo's MFLOPS loop (T079's gain) | 514.0 / 515.0; 73.2 / 74.2 | the same |
+| AIBB FMatrix | 395,568 / 427,916 | the same |
+| Dhrystone 2.1, a pass; xSysInfo, a pass; SysInfo's SPEED | 704.6 / 905.5; 540.4 / 616.3; 538.5 / 879.5 | the same |
+
+| `t_overlap`, two pipes, clocks a round with the DBRA | before | now |
+|---|---:|---:|
+| FPSR to Dn; behind FADD | 20; 28 | 2; 17 |
+| Dn to FPCR; two writes, an FADD behind each; written and read | 18; 50; 35 | 2; 5; 9 |
+| FMOVE.L FP0,D2; behind FADD | 27; 33 | 12; 17 |
+| the same with FPCR written in front and behind, as C has it | 59 | 14 |
+
+| Other checks | Result |
+|---|---|
+| Lock step, two pipes: `t_fpint`, `t_fpcr`, `t_fpstore`, `t_fpnan`, `t_berr_two`; `t_fpu_dep +irq=rand` | LOCK PASS, all |
+| `tb/run_unit.sh useq`, X080=1 and 0 | PASS, 597,184 instructions each, with 5c529fd. Before that commit it failed: the uops of FPCR, FPSR and FMOVE.B and .W differ from the AP68040's on purpose, and the bench did not know it. For these it now compares accesses, address registers and length, not the operations or their data |
+| `tb/run_unit.sh backend` | PASS, seeds 0 to 19 |
+| `tb/build_decode.sh`; `tb/lint.sh` | DECODE PASS; LINT PASS |
+| Planted faults | part 1: 16, 15 found; part 2: 18, 17 found; NaN: 5, one of them harmless and its logic removed; END: 2 found. The two that no test found change clocks only |
+
+**Size:** the gate decides. yosys counted 6,701 LUTs for the FPU alone before the task, 6,659 for main with T079 and 6,974 at 6889759; it is noisy, so 100 to 300 more. The FPU was over its ceiling of 6,600 after T079 already (6,703 / 6,705).
+
+**Paths longer:** EX operand a to `rej_d` (bits 15 to 8 of a value for FPCR, beside `den`) and `rej_x` (by format `ns` or `st_ok`); in the FPU `pdone` and `taken` (`cr_iss`), the write selection of FPCR and FPSR, and the new one from
+fpif's `hold` by way of `st_end` to FPSR; `st_rd` (FPCR, FPSR and `dout` beside the registers); `rn.din` in fpif; P1 `aswap`, P2 `p2_sm` and `p2_sh` (the shift count); P3 `p3_sv` to the rounding, the 33-bit adder and `p4_i`; P4 `p4_i` to the
+limits and `dout`; `fl` in agen.
+
+**Not checked:** the board, a netlist run, timing and size, the corpus.
+
+**Found, not repaired:** FMOVE.S, .D and .X FPn,<ea> (T068, in main) have the fault of seed 294: if the store takes an access error, FPSR and FPIAR already show it. `t_berr_two`'s new test with FMOVE.S instead of FMOVE.W stops at 307.
+The instruction is executed again, so only a handler that reads FPSR or FPIAR can see it.
