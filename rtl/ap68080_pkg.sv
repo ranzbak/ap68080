@@ -236,12 +236,15 @@ package ap68080_pkg;
 	// An FPU uop.  ov: it may leave EX at once, for all that can be known at issue.  The registers that it reads (s, d) and writes (d).
 	// lng: the FPU's state machine does it, nothing goes beside it.  sys: a uop that writes FPCR or takes a state frame
 	// st: the CHK of a store that needs no unit when the register is ordinary; sd: what follows it takes the same way (END: se).
+	// si: the st of an integer: the FPU's pipeline makes it, and what follows waits in RR for the value
 	// ni: arithmetic with an integer, two passes in the FPU's pipeline
 	// r: s has to be in the register file, not only ready.
+	// cw, cr: a write or read of FPCR or FPSR (sr) that is all of its instruction; rc: it reads FPCR (or FPSR) beside the pipeline, a store of a single for its rounding
 	typedef struct packed {
 		logic        ov, lng, ni, sys;
 		logic        s_v, d_v, w;
-		logic        st, sd, se, r;
+		logic        st, si, sd, se, r;
+		logic        cw, cr, sr, rc;
 		logic  [2:0] s, d;
 	} freg_t;
 	localparam logic [7:0] EXC_MISS = 8'hFF;     // uop_t.u.exc: not an exception, but nothing this core can do yet

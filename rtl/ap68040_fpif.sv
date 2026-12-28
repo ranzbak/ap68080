@@ -25,7 +25,9 @@
 //         exception after the stores, acknowledges FSAVE, applies         //
 //         FRESTORE                                                        //
 //   CRR   CRW   control register slot read / write (imm / immb: 0 FPCR,  //
-//         1 FPSR, 2 FPIAR; a slot not in the list does nothing)           //
+//         1 FPSR, 2 FPIAR; a slot not in the list does nothing).  Bit 3:  //
+//         it is the only uop of its instruction, and takes a pending     //
+//         exception as CHK does                                          //
 //   LIST  FMOVEM: latches the register list (static, or Dn = A);          //
 //         result: the signed byte adjustment of (An)+ / -(An)             //
 //   MVR   MVW   FMOVEM: raw register read / write of the next slot; with a//
@@ -102,6 +104,7 @@ module ap68040_fpif
 	output logic        jam_rr,         // the same for a uop in RR: it will find jam gone in EX, 5 clocks later (or be issued again)
 	output logic        piped,          // an operation that has left EX went into the pipeline, the clock before
 	output logic        slow,           // an exception is enabled or pending, or an operation released: every CHK waits in EX
+	output logic        stsy,           // FPSR does not have everything yet (for a uop in RR, that reads it three clocks later)
 	output logic  [7:0] ns,             // registers that may hold an operand that traps
 	// a store of a register that is ordinary (st_ok) needs no uop here but its CHK, which sends its status through the pipeline.
 	// The value is read beside it, st_ra: format, register, long word; bsy: these registers do not have theirs yet
@@ -205,12 +208,12 @@ logic        f_aok, f_bok;    // ... of the next source and destination
 logic  [6:0] f_opm;
 logic  [2:0] n_class, n_fmt;   // ... f_class, f_fmt and f_opm as they will be next cycle
 logic  [6:0] n_opm;
-// (f_din also carries FMOVEM's register data: an operation's instruction
+// (f_din also carries FMOVEM's register data and what is written to a control register: an operation's instruction
 // waits until the FPU has taken its operand, so FMOVEM's writes come later)
 logic [95:0] f_din;
 logic        f_dnice;          // f_din is an ordinary operand (the FPU pipeline)
 logic  [1:0] f_crsel;
-logic [31:0] f_crwd, f_iapc;
+logic [31:0] f_iapc;
 logic        f_done, f_accepted, f_unimp, f_unsupp, f_excreq, f_used, f_wbok;
 logic        f_pbusy;          // pipelined operations in flight
 logic        f_soon;           // the state machine is about to finish
@@ -244,6 +247,7 @@ logic  [3:0] f_rwf;
 logic [31:0] f_rwd;
 logic  [7:0] r_cusavepc;
 logic        r_et15, r_fpt15, r_busy;
+wire         fse;              // the END of an integer's store that did not fail (below)
 
 ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X080)) fpu (
 	.clk(clk), .nreset(nreset), .ce(1'b1),
@@ -253,11 +257,11 @@ ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X
 	.unimp(f_unimp), .unsupp(f_unsupp),
 	.exc_req(f_excreq), .exc_vec(f_excvec), .dout(f_dout),
 	.fpcc(f_cc),
-	.cr_sel(f_crsel), .cr_we(f_crwe), .cr_wdata(f_crwd), .cr_rdata(f_crrd),
+	.cr_sel(f_crsel), .cr_we(f_crwe), .cr_wdata(f_din[95:64]), .cr_rdata(f_crrd),
 	.bsun_req(f_bsun), .bsun_enable(f_bsun_en),
 	.ia_we(f_iawe), .ia_wdata(f_iapc),
 	.fm_sel(f_fmsel), .fm_we(f_fmwe), .fm_wdata(f_din), .fm_rdata(f_fmrd),
-	.use_set(f_use), .fpu_used(f_used), .pbusy(f_pbusy), .soon(f_soon), .pdone(f_pdone),
+	.st_end(fse), .use_set(f_use), .fpu_used(f_used), .pbusy(f_pbusy), .soon(f_soon), .pdone(f_pdone),
 	.okv_next(f_okvn), .sel_x(1'b1), .aok_x(f_aok), .bok_x(f_bok),
 	.opmode_n(n_opm), .op_class_n(n_class), .src_fmt_n(n_fmt), .n_ld(ld), .taken(f_taken), .fr_ns(ns), .en0(en0), .nmw(f_nmw), .wr_n(f_wn), .st_ok(st_ok), .st_ra(st_ra), .st_rd(st_rd),
 	.fstate_unimp(s_unimp),
@@ -310,16 +314,21 @@ logic [95:0] get_q;            // the long words GET returns
 
 // an operation that has left EX, in its one clock here
 wire        fst = ex_v && left && sub == FC_CHK && fuse;
-// ... and a store that has, and needs nothing else (imm): the pipeline gets its status only (opclass 001)
-wire        fss = ex_v && left && sub == FC_CHK && eal && imm[0];
-wire        fsq = fst || fss;
+// ... and a store that has, and whose other uops need nothing here (imm): the pipeline gets its status only (opclass 001)
+wire        fss = ex_v && left && sub == FC_CHK && !fuse && imm[0];
+// (an integer's status and FPIAR come with its END: the store may fail, and then there was no instruction)
+assign      fse = ex_v && adv && !sx_v && sub == FC_END && bw[15:6] == 10'b1111_0010_00 && aw[15:13] == 3'b011 && !aw[10] && aw[12:11] != 2'b01;
+// ... and a write of FPCR or FPSR: the FPU does it in the order of the operations (class 100)
+wire        fcr = ex_v && left && sub == FC_CRW && immb[3];
+wire        fsq = fst || fss || fcr;
 // the words decoded: CHK's own, else the latched ones
 wire [15:0] opw = (sub == FC_CHK) ? bw : opw_q;
-wire [15:0] ext = (sub == FC_CHK) ? aw : ext_q;
+wire [15:0] ext = (sub == FC_CHK || sub == FC_CRW) ? aw : ext_q;
 wire  [2:0] eam = opw[5:3];
 wire  [2:0] ear = opw[2:0];
 wire  [2:0] ocl = ext[15:13];
 wire  [2:0] fmt = ext[12:10];
+wire        fsi = !fmt[0] && fmt != 3'd2;       // the store of an integer: the pipeline makes that (opclass 011)
 wire  [6:0] opm = ext[6:0];
 wire        is_gen   = (opw[15:6] == 10'b1111_0010_00);
 wire        is_cc    = (opw[15:6] == 10'b1111_0010_01);   // FScc FDBcc FTRAPcc
@@ -607,17 +616,13 @@ always_comb begin
 					if (!done_q && !(go && f_done && !f_excreq && !f_unimp && !f_unsupp)) hold = 1'b1;
 					if (ea_dn) begin
 						case (fmt)
-							3'd4:    res_g = {bv[31:16], f_dout[95:80]};
-							3'd6:    res_g = {bv[31:8], f_dout[95:88]};
+							3'd4:    res_g = {bv[31:16], f_dout[79:64]};
+							3'd6:    res_g = {bv[31:8], f_dout[71:64]};
 							default: res_g = f_dout[95:64];
 						endcase
 						dkill = sx_kill;
 					end
-					else case (fmt)
-						3'd4:    res_g = {16'd0, f_dout[95:80]};
-						3'd6:    res_g = {24'd0, f_dout[95:88]};
-						default: res_g = f_dout[95:64];
-					endcase
+					else res_g = f_dout[95:64];
 				end
 				else if (go && f_unimp) begin
 					xvec = VEC_FLINE; xfmt = 4'd2; xnext = 1'b1;
@@ -642,8 +647,14 @@ always_comb begin
 			end
 			FC_CRR: begin
 				res_g = f_crrd;
-				dkill = !cr_slots[imm[1:0]];
-				if (!crr_wait) hold = 1'b1;
+				dkill = !imm[3] && !cr_slots[imm[1:0]];
+				if (imm[3] && bg) hold = 1'b1;
+				else if (imm[3] && pend) begin xvec = pend_vec; dkill = 1'b1; st_kill = 1'b1; end
+				else if (!crr_wait) hold = 1'b1;
+			end
+			FC_CRW: if (immb[3] && !left) begin
+				if (bg) hold = 1'b1;
+				else if (pend) xvec = pend_vec;
 			end
 			FC_LIST: res_g = (ea_pd) ? -{25'd0, l_bytes} : {25'd0, l_bytes};
 			FC_MVR: begin
@@ -698,16 +709,9 @@ always_comb begin
 	res = 32'd0;
 	case (sub)
 		FC_DISP: if (ocl == 3'b011) begin
-			if (ea_dn) case (fmt)
-				3'd4:    res = {bv[31:16], f_dout[95:80]};
-				3'd6:    res = {bv[31:8], f_dout[95:88]};
-				default: res = f_dout[95:64];
-			endcase
-			else case (fmt)
-				3'd4:    res = {16'd0, f_dout[95:80]};
-				3'd6:    res = {24'd0, f_dout[95:88]};
-				default: res = f_dout[95:64];
-			endcase
+			res = f_dout[95:64];
+			if (ea_dn && fmt == 3'd4) res[31:16] = bv[31:16];
+			if (ea_dn && fmt == 3'd6) res[31:8]  = bv[31:8];
 		end
 		FC_GET:  res = imm[2] ? get_q[63:32] : get_q[31:0];
 		FC_CRR:  res = f_crrd;
@@ -734,7 +738,7 @@ always_ff @(posedge clk)
 //--------------------------------------------------------------------------
 // sequential
 //--------------------------------------------------------------------------
-wire act = ex_v && (safe || nosafe) && (left || !fbusy || go) && !fst;
+wire act = ex_v && (safe || nosafe) && (left || !fbusy || go) && !fst && !fcr;
 wire req = act && !go && (sub == FC_DISP || (sub == FC_CHK && fuse && !(bg && !f_end) && !chk_pend && !chk_x));
 
 //--------------------------------------------------------------------------
@@ -756,23 +760,24 @@ ap68080_lutram #(.AW(2), .DW($bits(req_t))) queue (.clk, .we(push), .wa(qw[1:0])
 always_comb begin
 	rn.cls = ocl; rn.fmt = fmt; rn.opm = opm; rn.dst = ext[9:7];
 	rn.src = ((sub == FC_DISP || fss) && ocl == 3'b011) ? ext[9:7] : ext[12:10];
-	if (fss) begin rn.cls = 3'b001; rn.opm = fmt == 3'd1 ? 7'h40 : 7'h44; end       // (rounds as FSMOVE or FDMOVE)
-	rn.din = din_of(fmt, av, bv, latch);
+	if (fss && !fsi) begin rn.cls = 3'b001; rn.opm = fmt == 3'd1 ? 7'h40 : 7'h44; end       // (rounds as FSMOVE or FDMOVE)
+	rn.din = din_of(fcr ? 3'd0 : fmt, av, bv, latch);
 	rn.nice = nice_mem(rn.din, fmt);
 end
 assign ld    = !hv || f_taken;
 assign fbusy = (hv && hl) || q_ne || frun;
-assign slow  = !en0 || pend || bg;
+assign slow  = !en0 || pend || bg || !f_used;       // (unused: a read of a control register, too, must be seen by the next FSAVE)
 always_ff @(posedge clk)
-	if (!nreset) begin qw <= '0; qr <= '0; hv <= 1'b0; hl <= 1'b0; frun <= 1'b0; jam <= 1'b0; jam_rr <= 1'b0; piped <= 1'b0; bsy <= '0; end
+	if (!nreset) begin qw <= '0; qr <= '0; hv <= 1'b0; hl <= 1'b0; frun <= 1'b0; jam <= 1'b0; jam_rr <= 1'b0; stsy <= 1'b0; piped <= 1'b0; bsy <= '0; end
 	else begin
 		if (push) qw <= qw + 3'd1;
 		if (q_ne && ld) qr <= qr + 3'd1;
 		if (ld) begin hv <= q_ne || fsq || req; hl <= q_ne || fsq; end
 		frun <= (hv && hl && f_taken && !f_pdone) || (frun && !f_done);
-		piped <= hv && hl && f_pdone;
+		piped <= hv && hl && f_pdone && !f_class[2];
+		stsy <= fsq || hv || q_ne || (frun && !f_done) || f_pbusy;
 		jam  <= (hv && hl && !f_pdone && !f_nmw) || q_ne || push || (frun && !f_done);
-		jam_rr <= (hv && hl && !f_pdone && !f_nmw) || q_ne || push || (frun && !f_done && !f_soon);
+		jam_rr <= (hv && hl && ((!f_pdone && !f_nmw) || f_class == 3'b011)) || q_ne || push || (frun && !f_done && !f_soon);
 		bsy  <= f_wn | {8{(hv && hl && !f_pdone) || q_ne || push || (frun && !f_done)}} | ({7'd0, fst && opm != 7'h38 && opm != 7'h3A} << ext[9:7]);
 	end
 // synthesis translate_off
@@ -842,7 +847,7 @@ always_ff @(posedge clk) begin
 		f_fsave_ack <= 1'b0; f_rest_idle <= 1'b0; f_rest_unimp <= 1'b0; f_pendcap <= 1'b0;
 		f_class <= '0; f_fmt <= '0; f_srcr <= '0; f_dstr <= '0; f_fmsel <= '0; f_opm <= '0;
 		f_aok <= 1'b0; f_bok <= 1'b0;
-		f_din <= '0; f_dnice <= 1'b0; f_crsel <= '0; f_crwd <= '0; f_iapc <= '0;
+		f_din <= '0; f_dnice <= 1'b0; f_crsel <= '0; f_iapc <= '0;
 		f_rwe <= 1'b0; f_rwf <= '0; f_rwd <= '0; r_cusavepc <= '0;
 		r_et15 <= 1'b0; r_fpt15 <= 1'b0; r_busy <= 1'b0;
 	end
@@ -886,11 +891,11 @@ always_ff @(posedge clk) begin
 		end
 		f_aok  <= ld ? f_okvn[n_srcr] : f_okvn[f_srcr];
 		f_bok  <= ld ? f_okvn[n_dstr] : f_okvn[f_dstr];
-		if (fsq) begin                   // nobody reads FPIAR before all that have left are done
+		if (fst || (fss && !fsi) || fse) begin       // nobody reads FPIAR before all that have left are done
 			f_iawe <= 1'b1;
 			f_iapc <= pc;
-			mv_on  <= 1'b0;
 		end
+		if (fst || fss) mv_on <= 1'b0;
 
 		if (ea_we) eaa <= ea;
 		if (act) case (sub)
@@ -989,16 +994,25 @@ always_ff @(posedge clk) begin
 			FC_CRR: begin
 				// the FPU reads the selected register combinationally:
 				// select, then take it the next cycle
-				if (adv) crr_wait <= 1'b0;
+				if (adv) begin
+					crr_wait <= 1'b0;
+					if (imm[3]) begin
+						if (pend) pend <= 1'b0;
+						else f_use <= 1'b1;
+					end
+				end
 				else begin
 					f_crsel  <= crsel_of(imm[1:0]);
 					crr_wait <= 1'b1;
 				end
 			end
 			FC_CRW: if (adv) begin
-				f_crsel <= crsel_of(immb[1:0]);
-				f_crwe  <= cr_slots[immb[1:0]];
-				f_crwd  <= av;
+				if (immb[3] && pend) pend <= 1'b0;
+				else begin
+					f_crsel <= crsel_of(immb[1:0]);
+					f_crwe  <= immb[3] || cr_slots[immb[1:0]];
+					f_din   <= {av, bv, latch};
+				end
 			end
 			FC_LIST: if (adv) begin
 				mv_begin(l_now);

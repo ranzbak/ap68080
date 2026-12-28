@@ -83,6 +83,15 @@ something pending, also when the branch cache has a "taken" for its address. `t_
 It also stores a denormal number with FMOVE.X at every place of a line and checks the address in the frame of vector 55. Random seed 560 found that one: the check of a store has an address and no access,
 and when it was rejected `ap68080_dcache.sv` took a long word at the end of a line for an access in two halves, so that the replayed check got the address plus 4.
 
+**FPCR and FPSR beside the pipeline** (T080). `t_fpcr`: 20 operations in a row, each behind a write of FPCR with another mode and precision, once with no exception enabled and once with BSUN enabled (which makes every
+instruction wait for the one before): registers, memory and FPSR must agree; FPSR read 0 to 15 instructions behind an operation; three additions with known results. An exception switched on and off between two operations,
+taken by every kind of instruction that can come next; NULL frames; every address mode. 15 planted faults, each found. `fpu53` has the write as a request between any two commands.
+
+**Stores of an integer in the pipeline** (T080). `t_fpint` has a table of 356 rows from `tb/tools/gen_fpint.py`, which works with exact fractions: every format and mode, the limits, one beside them, halves, ties, infinity, NaN
+(FMOVERZ and FMOVEURZ: `t_fmoverz`). Each goes to Dn (upper bits), to memory at every place of a long word and across a line, behind the operation that makes it, and between two writes of FPCR as a compiler has it; once with no exception enabled and once
+with BSUN enabled, which is the old way. FPSR is compared each time. A denormal takes vector 55. `t_berr_two` (306 to 308) stores to a protected region: the handler finds FPSR
+and FPIAR as they were (random seed 294 found that; two planted faults, both found). `fpu53` mixes them with other commands and gives each its END.
+
 **FPU operations beside the pipeline** (T029). `t_fpu_dep` writes its code at run time: 14 producers of an FP register, FPSR, FPCR or FPIAR in front of 17 readers, 0 to 8
 instructions apart, then chains of 24 drawn ones; random operands (a third no ordinary number), random FPCR, traps, trace, and with `+irq=rand +timeout=30000000` a task switch in
 between. In lock step only: the program itself just compares two runs of the same code.

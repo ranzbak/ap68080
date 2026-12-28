@@ -82,6 +82,7 @@ struct Out { int kind = 0, vec = 0; W3 dout; V reg; u32 fpsr = 0; Frame f; };   
 struct Cmd {
 	int type = 0;                 // 0 operation, 1 FPCR, 2 register load, 3 sync, 4 FRESTORE that resumes
 	int cls = 0, op = 0, fmt = 0, sr = 0, dr = 0, gap = 0;
+	bool rq = false;              // FPCR: as a request between the operations (class 100), which nothing waits for
 	W3 din; u32 cr = 0;
 	V et, fpt; bool et15 = 0, fpt15 = 0;
 	Out x; const char* ref = "";
@@ -390,9 +391,9 @@ static std::vector<Cmd> gen(int n, V regs[8], u32& fpcr, u32& fpsr) {
 		if (--left < 0) { sync(); odd_ = !R(3); left = 1 + R(odd_ ? 5 : 25); flavour = odd_ ? R(2) : R(4); continue; }
 		int k = R(100);
 		Cmd c; c.gap = R(4) ? 0 : R(6);
-		if (k < 3) {
+		if (k < 3 || (k > 94 && !flavour)) {
 			c.type = 1; c.cr = (R(5) ? 0 : (u32)R(256) << 8) | (R(3) ? 0 : (u32)R(4) << 6) | (u32)R(4) << 4;
-			fpcr = c.cr; v.push_back(c); continue;
+			c.rq = R(4); fpcr = c.cr; v.push_back(c); continue;
 		}
 		if (k < 12) { load(R(8)); continue; }
 		if (k == 12) {             // a BUSY frame that the FPSP asks to execute
@@ -407,8 +408,8 @@ static std::vector<Cmd> gen(int n, V regs[8], u32& fpcr, u32& fpsr) {
 			if (c.et.e == 0x7FFF && c.et15) c.et.e--;
 			if (c.fpt.e == 0x7FFF && c.fpt15) c.fpt.e--;
 		}
-		else if (k < 22 && flavour) {
-			c.cls = 3; c.fmt = R(20) ? fmts[R(8)] : 3; c.sr = R(8); c.dr = R(8); c.op = c.fmt == 3 ? R(128) : 0;
+		else if (k < 22) {
+			c.cls = 3; c.fmt = !flavour ? R(4) * 2 : R(20) ? fmts[R(8)] : 3; if (!flavour && c.fmt == 2) c.fmt = 0; c.sr = R(8); c.dr = R(8); c.op = c.fmt == 3 ? R(128) : 0;
 		}
 		else {
 			c.op = (!flavour || R(10) < 8) ? pipe_ops[R(27)] : seq_ops[R(11)];
@@ -433,7 +434,7 @@ static std::vector<Cmd> gen(int n, V regs[8], u32& fpcr, u32& fpsr) {
 //------------------------------------------------------------------ the new FPU
 static u64 clocks, n_pipe, n_fsm, n_writes; static int errors, maxerr = 5;
 struct Wr { V v; int r, cmd; };
-static void idle_in() { t->n_req = t->n_fmwe = t->n_crwe = t->n_pcap = t->n_fsack = t->n_rwe = t->n_runimp = 0; }
+static void idle_in() { t->n_req = t->n_send = t->n_fmwe = t->n_crwe = t->n_pcap = t->n_fsack = t->n_rwe = t->n_runimp = 0; }
 static void tick() { t->eval(); t->clk = 1; t->eval(); t->clk = 0; t->eval(); clocks++; idle_in(); }
 static void say(const Cmd& c, int i, const char* what, const std::string& got, const std::string& want) {
 	errors++;
@@ -465,8 +466,16 @@ static void check_frame(const Cmd& c, int i) {
 static void settle() { while (t->pbusy || !t->idle) tick(); }
 static void run_new(const std::vector<Cmd>& v) {
 	std::deque<Wr> q;
+	bool done = false;                                     // `done` for the command that waits
+	auto stored = [&](int i) {
+		const Cmd& c = v[i];
+		W3 d = get3(t->dout), x = c.x.dout;
+		if (!(c.fmt & 1) && c.fmt != 2) { int k = c.fmt == 6 ? 24 : c.fmt == 4 ? 16 : 0; d.w[1] = d.w[0] = 0; d.w[2] = d.w[2] << k >> k; x.w[2] >>= k; }
+		if (!(d == x)) say(c, i, "stored", str(d), str(x));
+	};
 	auto clock = [&] {                                     // one clock, and the register write it shows
 		tick();
+		done = t->done;
 		if (t->w_we) {
 			V g; g.s = t->w_wd[2] >> 4 & 1; g.e = (t->w_wd[2] & 15) << 11 | t->w_wd[1] >> 21; g.m = ((u64)t->w_wd[1] << 32 | t->w_wd[0]) << 11;
 			n_writes++; (t->w_x ? n_fsm : n_pipe)++;
@@ -479,6 +488,12 @@ static void run_new(const std::vector<Cmd>& v) {
 	for (int i = 0; i < (int)v.size() && errors < maxerr; i++) {
 		const Cmd& c = v[i];
 		for (int g = 0; g < c.gap; g++) clock();
+		if (c.type == 1 && c.rq) {
+			t->n_cls = t->n_fmt = 4; t->n_crwd = c.cr; t->n_req = 1;
+			int k = 0;
+			do { clock(); if (++k > 400) { say(c, i, "FPCR", "not taken", "taken"); return; } } while (!t->pdone);
+			continue;
+		}
 		if (c.type != 0) { if (i && v[i - 1].type != 2) clock(); while (t->pbusy || !t->idle) clock(); }   // (pbusy shows a clock after pdone)
 		if (c.type == 1) { t->n_crwe = 1; t->n_crsel = 2; t->n_crwd = c.cr; clock(); continue; }
 		if (c.type == 2) {
@@ -505,6 +520,7 @@ static void run_new(const std::vector<Cmd>& v) {
 			u32 w[15] = {0, 0, 0, 0, 0, 0, (u32)(frame_cmd1(c.cls << 13 | c.fmt << 10 | c.dr << 7 | c.op) << 16), 0, 0,
 			             f.w[2], f.w[1], f.w[0], e.w[2], e.w[1], e.w[0]};
 			for (int k = 0; k < 15; k++) { t->n_rwe = 1; t->n_rwf = k; t->n_crwd = w[k]; clock(); }
+			t->n_cls = 3;                                        // (what the request registers have is an older command's: a store)
 			t->n_runimp = 1; t->n_rbusy = 1; t->n_cusave = 0xFE; t->n_ret15 = c.et15; t->n_rfpt15 = c.fpt15;
 		}
 		else t->n_req = 1;
@@ -513,14 +529,17 @@ static void run_new(const std::vector<Cmd>& v) {
 		int k = 0; bool end = false;
 		do {
 			clock();
-			end = t->pdone || t->done || t->unimp || t->unsupp || t->exc_req;
+			end = t->pdone || done || t->unimp || t->unsupp || t->exc_req;
 			if (++k > 400) { say(c, i, "outcome", "nothing", "one"); return; }
 		} while (!end);
 		int kd = t->unimp ? 1 : t->unsupp ? 2 : t->exc_req ? 3 : 0;
 		if (kd != c.x.kind || (kd == 3 && t->exc_vec != c.x.vec))
 			say(c, i, "outcome (0 done 1 unimplemented 2 data type 3 exception, vector)", std::to_string(kd) + ", " + std::to_string(kd == 3 ? t->exc_vec : 0),
 			    std::to_string(c.x.kind) + ", " + std::to_string(c.x.vec));
-		if (c.cls == 3 && (kd == 0 || kd == 3)) { W3 d = get3(t->dout); if (!(d == c.x.dout)) say(c, i, "stored", str(d), str(c.x.dout)); }
+		if (c.cls == 3 && t->pdone)                            // an integer in the pipeline: `done` comes with the data
+			for (k = 0; !done; clock()) if (++k > 9) { say(c, i, "stored", "nothing", "something"); return; }
+		if (c.cls == 3 && (kd == 0 || kd == 3)) stored(i);
+		if (c.cls == 3 && kd == 0 && !(c.fmt & 1) && c.fmt != 2) t->n_send = 1;
 		if (kd) {
 			if (kd == 3) { t->n_pcap = 1; clock(); clock(); clock(); }
 			if (errors < maxerr) check_frame(c, i);

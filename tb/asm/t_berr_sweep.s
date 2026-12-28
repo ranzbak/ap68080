@@ -348,6 +348,8 @@ table:	prg	p_mml,%00000000111111110000000000000000,0
 	prg	p_fpr,%00000000111111110000000000000000,0
 	prg	p_fpd,%00000000111000110000000011100000,0
 	prg	p_fpw,%00000000000000001111111111100000,0
+	prg	p_fcr,%00000000100000010000000011000000,0
+	prg	p_fpi,%00000000000000001100000100000000,0
 	prg	p_mvs,%00000000100000001000000000000000,$2000
 	prg	p_mul,%00000000110100010000000010000000,0
 	prg	p_ao,%00000000100000001000000000000000,0
@@ -530,6 +532,27 @@ p_jt:	addq.l	#1,d1
 	fmove.d	fp2,24(a1)
 	fmove.l	fpsr,-(a1)
 	e	p_fpw
+	p	p_fcr				; FPCR and FPSR (T080), written once and beside the pipeline
+	moveq	#$30,d0
+	move.l	d0,(a2)
+	fmove.l	(a2)+,fpcr
+	fadd.x	fp0,fp2
+	fmove.l	fpcr,-(a1)
+	fdiv.x	fp1,fp0
+	fmove.l	fpsr,(a2)+
+	fmove.l	(a0)+,fpsr
+	fmove.l	#0,fpcr
+	fadd.x	fp0,fp1
+	e	p_fcr
+	p	p_fpi				; FMOVE to an integer (T080): the pipeline has made it when the store fails
+	fadd.x	fp0,fp1
+	fmove.l	fp1,(a1)+
+	fmove.w	fp2,(a1)+
+	fmove.b	fp3,(a1)+
+	fmove.l	fp0,d1
+	fmove.w	fp2,-(a2)
+	fmove.l	fpsr,d2
+	e	p_fpi
 	p	p_mvs				; MOVES
 	moveq	#1,d0
 	movec	d0,sfc

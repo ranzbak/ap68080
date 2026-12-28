@@ -9,6 +9,8 @@
 ;   301-304  FMOVEM.X (A2),FP0/FP1 whose second register lies where no memory is, a list and a list in D3, and FMOVEM.X FP0/FP1,-(A2)
 ;            into a protected region: the fault address (the first byte of a register, with -(An) of the lowest one), FP1 as it was
 ;   305  a MOVEM that has got its first word from the store in front of it, whose error stops it: only for lock step (seed 4855)
+;   306-308  FMOVE.L, .W and .B FP2 to a protected region (T080): the instruction has not begun, so FPSR has none of its bits and FPIAR not its address
+;            (found by tools/rand/gen.py, seed 294: the FPU has made the number long before the store fails)
 ;   998      an unexpected exception
 
 FAILREG	equ	$F100
@@ -120,6 +122,27 @@ start:	move.l	#$80008000,d0
 	movem.w	(a0),d0/d3-d4/a3-a4
 	bra	fail
 .r5:	nop
+	fmove.s	#1.5,fp2
+	lea	($02000100).l,a0
+ist	macro
+	addq.w	#1,d7
+	lea	(.s\@,pc),a5
+	fmove.l	#0,fpsr
+	fmove.l	#$1234,fpiar
+	fmove.\1	fp2,(a0)
+	bra	fail
+.s\@:	fmove.l	fpsr,d0
+	fmove.l	fpiar,d3
+	tst.l	d0
+	bne	fail
+	cmp.l	#$1234,d3
+	bne	fail
+	cmp.l	a0,d1
+	bne	fail
+	endm
+	ist	l
+	ist	w
+	ist	b
 
 	move.w	#$600D,(DONEREG).l
 	bra	*
