@@ -733,7 +733,7 @@ R('FPU_KMVS', *([F('MVR', mem='ST', **_pr),
   F('END', ag='FUPD', last=1))
 ALIGN = {'FPU_KMV': 32, 'FPU_K_CR': 4}                  # (D1 forms the address without an adder)
 # FBcc, FScc, FDBcc, FTRAPcc
-R('FBCC',    FCHK(), F('COND', br='COND', last=1))
+R('FBCC',    F('COND', a='OPW', b='CONST', const=8, br='COND', last=1))      # alone, as FPU_K_CR's: T081
 R('FSCC',    FCHK(), F('COND', sz='B', b='EA0R', d='EA0', last=1))
 R('FDBCC',   FCHK(), F('DBCC', sz='S', b='DY', d='DY', br='COND', last=1))
 R('FTRAPCC', FCHK(), F('COND', last=1))

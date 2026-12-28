@@ -62,7 +62,7 @@ module ap68080_commit
 	input  wire logic      [PIPES-1:0]         ex_mis,
 	input  wire logic      [PIPES-1:0][31:0]   ex_tgt,
 	input  wire logic                          ex_w,        // not the last clock of the group in EX
-	input  wire logic                          ex_rejd,     // the units want the group again; late in the clock, and it has no store, no exception, no branch
+	input  wire logic                          ex_rejd,     // the units want the group again; late in the clock, and it has no store and no exception
 	input  wire logic                          ex_taken,
 	input  wire logic                          ex_slow,     // the memory access cannot complete now
 	input  wire logic                          ex_flt,      // ... and never will: an access error; its address and SSW are there in WB
@@ -423,8 +423,8 @@ module ap68080_commit
 
 `ifndef SYNTHESIS
 	logic [31:0] s_ea; logic [1:0] s_sz; logic s_slot;
-	always_ff @(posedge clk) if (ex_rejd && !kill && !rst && (ex_st || ex_code || ex_u || ex_trap || |(ex_v & ex_mis) || two || t_we)) begin
-		$display("FAIL: commit: a uop with a store, an exception or a branch is rejected late"); $finish;
+	always_ff @(posedge clk) if (ex_rejd && !kill && !rst && (ex_st || ex_code || ex_u || ex_trap || two || t_we)) begin
+		$display("FAIL: commit: a uop with a store or an exception is rejected late"); $finish;
 	end
 	always_ff @(posedge clk) if (!rst && ((lbw && kill) || (lmis && ex_v[0] && (ex_u || ex_w)))) begin
 		$display("FAIL: commit: a late branch in WB with a kill, or a unit behind it"); $finish;

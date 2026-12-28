@@ -240,13 +240,18 @@ package ap68080_pkg;
 	// ni: arithmetic with an integer, two passes in the FPU's pipeline
 	// r: s has to be in the register file, not only ready.
 	// cw, cr: a write or read of FPCR or FPSR (sr) that is all of its instruction; rc: it reads FPCR (or FPSR) beside the pipeline, a store of a single for its rounding
+	// cp: FCMP or FTST; bc: FBcc, which reads the condition codes in EX as a Bcc does
 	typedef struct packed {
 		logic        ov, lng, ni, sys;
 		logic        s_v, d_v, w;
 		logic        st, si, sd, se, r;
 		logic        cw, cr, sr, rc;
+		logic        cp, bc;
 		logic  [2:0] s, d;
 	} freg_t;
+	// Where that FBcc finds them, bits 1-0 of its constant: in FPSR; in P2, or left there by the compare that is the last operation; or that compare
+	// had an answer of its own before (ap68080_fpu.sv)
+	localparam logic [1:0] CC_SR = 2'd0, CC_P2 = 2'd1, CC_E = 2'd2;
 	localparam logic [7:0] EXC_MISS = 8'hFF;     // uop_t.u.exc: not an exception, but nothing this core can do yet
 
 	// What a unit asks of write back, valid with its result: an exception (vec ...), or what STOP, RESET and the RTE of a

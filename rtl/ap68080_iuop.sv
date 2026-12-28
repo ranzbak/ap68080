@@ -586,13 +586,15 @@ module ap68080_iuop
 		fr.cw  = m.un == U_FP && m.cnd == FC_CRW && m.uw.cval[3];
 		fr.cr  = m.un == U_FP && m.cnd == FC_CRR && m.uw.cval[3];
 		fr.sr  = (fr.cw || fr.cr) && m.uw.cval[0];
-		fr.ov  = fr.cw || fr.cr || m.un == U_FP && m.cnd == FC_CHK && (m.sz == SZ_W ? gen && ari && (op_in_hw(o) || (FINT_HW && (o == 7'h01 || o == 7'h03)) || tr) :
+		fr.bc  = m.un == U_FP && m.cnd == FC_COND && m.uw.cval[3];
+		fr.ov  = fr.cw || fr.cr || fr.bc || m.un == U_FP && m.cnd == FC_CHK && (m.sz == SZ_W ? gen && ari && (op_in_hw(o) || (FINT_HW && (o == 7'h01 || o == 7'h03)) || tr) :
 		         gen ? (m.ext1[15:13] == 3'b011 && mem) || (fm_l && m.sz == SZ_B) : m.opw[8] == 1'b0);
 		fr.sys = m.un == U_FP && ((m.cnd == FC_CRW && !m.uw.cval[3]) || (m.cnd == FC_END && !gen));
 		fr.ni  = m.sz == SZ_W && m.ext1[15:13] != 3'b000 && i && o[5] && !(o inside {7'h20, 7'h24, 7'h60, 7'h64, 7'h27} || tr);
 		fr.s_v = fr.ov && m.sz == SZ_W && m.ext1[15:13] == 3'b000;
 		fr.d_v = fr.ov && m.sz == SZ_W && o[5] && o != 7'h3A && !fr.ni;       // (ni needs it 5 clocks later)
-		fr.w   = fr.ov && m.sz == SZ_W && o != 7'h38 && o != 7'h3A;
+		fr.cp  = fr.ov && m.sz == SZ_W && (o == 7'h38 || o == 7'h3A);
+		fr.w   = fr.ov && m.sz == SZ_W && !fr.cp;
 		// a store of a single, double or extended (its routine: the CHK has the address, sz B)
 		// ... or of an integer, also to Dn (whose CHK has none)
 		fr.st  = m.un == U_FP && gen && m.ext1[15:13] == 3'b011 && mem && (dn ? i : f != 3'd3 && f != 3'd7) && m.cnd == FC_CHK && m.sz == (dn ? SZ_L : SZ_B);
@@ -624,7 +626,7 @@ module ap68080_iuop
 		if (S1 || (!m.mv && !m.ptr)) begin
 			// (a shift takes X from the unit itself)
 			u.frd[1] = m.op inside {OP_ADDX, OP_SUBX, OP_NEGX, OP_ABCD, OP_SBCD, OP_NBCD, OP_CCRLOG, OP_SRLOG, OP_SPR};
-			u.frd[0] = u.frd[1] || (nu.br == BR_COND && (S1 ? nu.cond[3:1] != 3'd0 : nu.cond != 4'd1)) || m.op inside {OP_SCC, OP_TRAPCC, OP_CHK, OP_CHK2A, OP_CHK2B, OP_CAS2C, OP_DIV};
+			u.frd[0] = u.frd[1] || (nu.br == BR_COND && m.op != OP_FPU && (S1 ? nu.cond[3:1] != 3'd0 : nu.cond != 4'd1)) || m.op inside {OP_SCC, OP_TRAPCC, OP_CHK, OP_CHK2A, OP_CHK2B, OP_CAS2C, OP_DIV};
 		end
 		u.rt = S1 || m.mv || m.ptr ? RT_NONE : m.op == OP_MOV && m.cnd == 4'd14 ? RT_HEAD : m.op == OP_MOV && m.cnd == 4'd13 ? RT_TAIL :
 		       m.op == OP_CAS2W && !m.cnd[0] ? RT_CAS2 : m.uw.dyn == 3'd1 ? RT_FMV :

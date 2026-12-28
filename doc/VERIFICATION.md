@@ -61,7 +61,7 @@ level: more than 567 clocks (5 us) to the handler is an error. So it runs with `
 `t_cpushcode` and the random programs with `+irq=rand` are (point `flush again`). `bench_cpusha +cb` measures.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv`: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
-every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 42 loops: a wait too many fails as well as one too few.
+every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 57 loops: a wait too many fails as well as one too few.
 **Divide** (T065). `tools/divrom.py check`: the table's error over every divisor, and from it the proof that one correction is enough. `tb/run_unit.sh div`: the unit against the simulator's division,
 all dividends of 14 bits by all divisors of 8, signed and unsigned, then random ones with corner values at full width. The limits on the clocks of every form are loops 25 to 31 of `t_overlap`.
 **Lane 1 of the decoder** (T060). `tb/build_decode.sh`: every operation word that the predecoder lets into lane 1, with six sets of words behind it, gives the same record as in lane 0;
@@ -90,7 +90,12 @@ taken by every kind of instruction that can come next; NULL frames; every addres
 **Stores of an integer in the pipeline** (T080). `t_fpint` has a table of 356 rows from `tb/tools/gen_fpint.py`, which works with exact fractions: every format and mode, the limits, one beside them, halves, ties, infinity, NaN
 (FMOVERZ and FMOVEURZ: `t_fmoverz`). Each goes to Dn (upper bits), to memory at every place of a long word and across a line, behind the operation that makes it, and between two writes of FPCR as a compiler has it; once with no exception enabled and once
 with BSUN enabled, which is the old way. FPSR is compared each time. A denormal takes vector 55. `t_berr_two` (306 to 308) stores to a protected region: the handler finds FPSR
-and FPIAR as they were (random seed 294 found that; two planted faults, both found). `fpu53` mixes them with other commands and gives each its END.
+and FPIAR as they were (random seed 294 found that; two planted faults, both found); 309 to 314 (T081) do the same for FMOVE.S, .D and .X, and check the status of the next stores. `fpu53` mixes them with other commands and gives each its END.
+
+**FBcc as a branch** (T081). `t_fbcc`: behind each of 31 kinds of instructions in front, an FBcc and behind the same ones an FScc, which still waits for FPSR; both must decide alike and leave the same FPSR. All 32 conditions behind FCMP
+and FTST from every kind of operand, with 34 pairs of operands (less, equal, greater, zeros, infinities, NaNs, too large for the pipeline), a denormal; eight conditions behind everything else that sets the condition codes, behind a compare that is
+thrown away and with 0 to 12 clocks in front of the compare; BSUN enabled; trace; interrupt handlers that use the FPU. `t_overlap` 24 and 54 to 58 check the clocks. 15 planted faults, each found by one of the two. The random
+generator has a compare with its FBcc in 22 of 100 FPU places.
 
 **FPU operations beside the pipeline** (T029). `t_fpu_dep` writes its code at run time: 14 producers of an FP register, FPSR, FPCR or FPIAR in front of 17 readers, 0 to 8
 instructions apart, then chains of 24 drawn ones; random operands (a third no ordinary number), random FPCR, traps, trace, and with `+irq=rand +timeout=30000000` a task switch in

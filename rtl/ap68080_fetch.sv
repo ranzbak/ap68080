@@ -49,6 +49,7 @@ module ap68080_fetch import ap68080_pkg::*; #(
 	output logic [15:3]      d1_nop,              // what d1[0].opw[15:3] will be, if not stall: the address of D2's table
 	// redirects, all registers; ex_v is the older one
 	input  wire logic        ex_v,                // from EX or WB; res is the branch that causes it, if one does
+	input  wire logic        exc,                 // an exception or the like is under way and ends with an ex_v: a line that is wanted now would only keep the bus from it
 	input  wire logic [31:1] ex_pc,
 	input  wire bres_t       res,
 	input  wire logic        dec_v,               // D2 found a branch that fetch did not know
@@ -273,15 +274,15 @@ always_comb begin                                 // (bad_r wins: the entry must
 	for (int i = 0; i < BTC_WAYS; i++)
 		btc_we[i] = sweep ? sweep_all : bad_r ? bad_way == 2'(i) : (u_we && u_way == 2'(i));
 end
-// read, wait, write.  shortcut: a branch resolved in the two clocks behind another one does not train the table;
-// needs a queue if the predictor is worse than the model of study E2b
+// read, write.  shortcut: a branch resolved in the clock behind another one does not train the table, unless it was predicted wrong: then the
+// other one does not (a loop's branch right behind another branch would stay wrong for ever); needs a queue if the predictor is worse than the model of study E2b
 logic [1:0]    h_st;
 logic [HW-1:0] h_a;
 logic [2:0]    h_pos;
 logic          h_tk;
 always_ff @(posedge clk) begin
 	h_st <= {h_st[0], 1'b0};
-	if (h_st == 2'b00 && res.v && res.kind == BR_COND && (res.known || res.taken)) begin
+	if ((!h_st[0] || ex_v) && res.v && res.kind == BR_COND && (res.known || res.taken)) begin
 		h_st  <= 2'b01;
 		h_a   <= res.last[4 +: HW] ^ c_ghp;
 		h_pos <= res.last[3:1];
@@ -456,7 +457,7 @@ ap68080_lutram #(.AW(IW), .DW(2)) turns (.clk, .we(fl_inv), .wa(fl_a[6 +: IW]), 
 assign way_n    = fl_keep ? turn : fl_way + 2'd1;
 assign x_wait   = xs != X_IDLE;
 assign miss_addr = f3_pc[31:16];
-assign x_hold   = (miss_dev || fe_1) && !sure;
+assign x_hold   = ((miss_dev || fe_1) && !sure) || exc;
 assign inv_same = (inv_pend || inv_c1 || inv_c2) && inv_a == fl_a[31:6];
 always_comb begin
 	tag_wa = sweep ? sw[IW-1:0] : inv_c2 ? inv_a[6 +: IW] : fl_a[6 +: IW];

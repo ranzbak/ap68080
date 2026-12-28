@@ -79,13 +79,13 @@ always_ff @(posedge clk) oq <= o;
 assign {done, pdone, accepted, wb_ok, unimp, unsupp, exc_req, pbusy, used, bsun_en, exc_vec, cur_vec, dout, fm_rdata,
         fpcc, cr_rdata, fs_unimp, fs_busy, fs_wbte15, e1_pend, resume, fs_cmd1, fs_cmd3, fs_stag, fs_dtag, fs_flags,
         fs_grs, fs_fpt, fs_et, fs_wbt, fs_fpiar} = (OREG != 0) ? oq : o;
-struct packed {logic taken, nmw, en0, soon; logic [7:0] ns, wr, st_ok; logic [31:0] st;} un;
+struct packed {logic taken, nmw, en0, soon, eok, p1; logic [2:0] ce, cp; logic [7:0] ns, wr, st_ok; logic [31:0] st;} un;
 wire unused = &{1'b0, un};
 ap68080_fpu #(.PIPE(PIPE)) u_fpu (
 	.clk(clk), .nreset(nreset), .ce(1'b1),
 	.req(req), .op_class(cls), .opmode(opm), .src_fmt(fmt), .src_r(sr), .dst_r(dr), .din(din), .din_nice(nice),
 	.done(o.done), .accepted(o.accepted), .wb_ok(o.wb_ok), .unimp(o.unimp), .unsupp(o.unsupp), .exc_req(o.exc_req),
-	.exc_vec(o.exc_vec), .dout(o.dout), .fpcc(o.fpcc),
+	.exc_vec(o.exc_vec), .dout(o.dout), .fpcc(o.fpcc), .cp_v(crwe), .cp_t(crsel[0]), .cc_e(un.ce), .cc_eok(un.eok), .cc_p(un.cp), .p1_busy(un.p1),
 	.cr_sel(crsel), .cr_we(crwe), .cr_wdata(crwd), .cr_rdata(o.cr_rdata), .bsun_req(1'b0), .bsun_enable(o.bsun_en),
 	.ia_we(1'b0), .ia_wdata(32'd0),
 	.fm_sel(fmsel), .fm_we(fmwe), .fm_wdata(din), .fm_rdata(o.fm_rdata),

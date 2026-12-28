@@ -51,6 +51,12 @@ module ap68080_fpu
 	output logic  [7:0] exc_vec,
 	output logic [95:0] dout,        // store result, left aligned; an integer: in the low bits of the first long word
 	output wire   [3:0] fpcc,        // {N,Z,I,NAN}
+	input  wire         cp_v,        // the registers of st_ra one and two clocks ago are FPm and FPn of a compare,
+	input  wire         cp_t,        // ... an FTST
+	output logic  [2:0] cc_e,        // {N,Z,NAN}: its answer, in the next clock and until the next compare
+	output logic        cc_eok,      // ... if both are ordinary
+	output wire   [2:0] cc_p,        // {N,Z,NAN} of the compare in P2, or of the last one there
+	output wire         p1_busy,
 
 	input  wire   [1:0] cr_sel,      // 0 FPIAR, 1 FPSR, 2 FPCR
 	input  wire         cr_we,
@@ -70,7 +76,7 @@ module ap68080_fpu
 
 	input  wire         use_set,     // an instruction that is no operation used the FPU
 	output logic        fpu_used,
-	input  wire         st_end,      // the last store's instruction ends: with no exception enabled the status of an integer waits for that (the store may fail)
+	input  wire         st_end,      // a store's instruction ends: with no exception enabled the status of an integer, and of a store beside the pipeline, waits for that (the store may fail)
 	output wire         pdone,       // the request went into the pipeline (this clock); `done` follows only for the store of an integer
 	output wire   [7:0] okv_next,    // register-ready flags, next clock
 	input  wire         sel_x,       // those of src_r and dst_r come from aok_x, bok_x
@@ -349,7 +355,9 @@ logic  [2:0] p1_if, p2_if, p3_if, p4_if;                // ... unsigned, a word 
 logic        p2_in, p3_in, p4_in;                       // ... it is a NaN (and far too large): its upper bits are the result
 logic        p2_big, p3_hi, p4_hi, p5_iov, p6_iov;      // ... it is far too large; has bits above the 32; does not fit
 logic [32:0] p4_i;
-logic  [3:0] i_st;                                      // the status that waits: there is one, SNAN, OPERR, INEX2
+logic  [3:0] i_st;                                      // a store's status that waits for its END: there is one, SNAN, OPERR, INEX2
+logic  [1:0] st_n;                                      // ENDs that were here before their status (class 001: the store does not wait for it)
+wire         st_w = p6_v && p6_so && st_n == 2'd0 && !st_end;       // P6 has a status that must wait
 logic        p1_sgl, p2_sgl, p3_sgl, p4_sgl, p5_sgl;
 logic  [1:0] p1_k;
 logic        p1_fi, p2_fi, p3_fi, p1_rz, p2_rz, p3_rz;  // FINT or FINTRZ of a number with a fraction; FINTRZ
@@ -377,6 +385,13 @@ logic        p4_none, p4_fok, p4_hok;
 logic  [9:0] p4_el;
 logic        p5_g, p5_r, p6_inx, p6_up, p6_c, p6_gt, p6_eq, p6_lt, p6_nice;
 logic  [9:0] p5_st;
+
+// what P6 will write for FCMP and FTST is known in P2
+logic  [2:0] cc_q;
+wire         cp_2 = p2_v && p2_nw && !p2_so && !p2_io;
+assign       cc_p = cp_2 ? {p2_s, p2_z, &p2_e[14:13] && p2_bm[51]} : cc_q;
+assign       p1_busy = p1_v;
+always_ff @(posedge clk) if (ce) cc_q <= cc_p;
 
 assign pbusy = p1_v | p2_v | p3_v | p4_v | p5_v | p6_v;
 
@@ -474,6 +489,25 @@ always_comb
 		default:      st_rd = {st_v[20:0], 11'd0};
 	endcase
 logic  [7:0] okv, okv_n;           // register r may be read by an instruction issued now
+// FCMP and FTST for the FBcc right behind them.  Ordinary exponents are within +-60 of the bias or all ones, a zero is 0: these bits give the order
+typedef struct packed { logic ok, s, i; logic [6:0] e; logic [51:0] m; } cmp_t;
+cmp_t        c_a, c_b;             // the source, the destination
+logic        c_az;                 // the source is zero
+wire         c_na = c_a.i && c_a.m[51];
+wire         c_nb = c_b.i && c_b.m[51] && !cp_t;
+wire         c_gt = {c_a.i, c_a.e, c_a.m} > {c_b.i, c_b.e, c_b.m};
+wire         c_eq = {c_a.i, c_a.e, c_a.m} == {c_b.i, c_b.e, c_b.m};
+always_ff @(posedge clk) if (ce) begin
+	c_a <= '{ok: okv[st_ra[4:2]], s: st_v[68], i: st_v[66] && st_v[67], e: {st_v[67], st_v[58:53]}, m: st_v[51:0]};
+	c_az <= !st_v[52] && !st_v[66];
+	c_b <= c_a;
+	if (cp_v) begin
+		cc_e[2] <= cp_t ? c_a.s : c_a.s != c_b.s ? c_b.s : c_gt ^ c_b.s;
+		cc_e[1] <= !c_na && !c_nb && (cp_t ? c_az : c_eq && (c_az || c_a.s == c_b.s));
+		cc_e[0] <= c_na || c_nb;
+		cc_eok  <= c_a.ok && (c_b.ok || cp_t);
+	end
+end
 assign st_ok = okv & {8{!fstate_unimp && !fstate_e1 && !fstate_busy}};
 
 //------------------------------------------------------------------------------------------------ issue
@@ -931,7 +965,7 @@ always_ff @(posedge clk) begin : fsm
 		fstate_cmd1 <= 16'd0; fstate_cmd3 <= 16'd0; fstate_stag <= 3'd0; fstate_dtag <= 3'd0;
 		fstate_flags <= 3'd0; fstate_fpt <= 96'd0; fstate_et <= 96'd0; fstate_grs <= 3'd0;
 		fstate_wbt <= 96'd0; fstate_fpiar_c <= 32'd0;
-		p1_x <= 1'b0; pcap_q <= 1'b0; r_res <= 1'b0; i_st <= 4'd0;
+		p1_x <= 1'b0; pcap_q <= 1'b0; r_res <= 1'b0; i_st <= 4'd0; st_n <= 2'd0;
 		r_tr <= 1'b0; r_c <= 1'b0; r_prog <= 1'b0; tr_on <= 1'b0; rm_q <= 2'd0; dv_run <= 1'b0;
 	end
 	else if (ce) begin
@@ -940,13 +974,16 @@ always_ff @(posedge clk) begin : fsm
 		done <= 1'b0; unimp <= 1'b0; unsupp <= 1'b0; exc_req <= 1'b0;
 		p1_x <= 1'b0;
 
-		if (p6_v && !p6_io) begin
+		if (p6_v && !p6_io && !st_w) begin
 			if (!p6_so) fpsr[27:24] <= {p6_s, p6_z, &p6_e[14:13] && !p6_m[51], &p6_e[14:13] && p6_m[51]};
 			fpsr[15:8]  <= {2'b00, p6_e[15], 3'b000, p6_inx, 1'b0};
 			if (p6_inx) fpsr[3] <= 1'b1;
 			if (p6_e[15]) fpsr[7] <= 1'b1;
 		end
+		if (taken) i_st[3] <= 1'b0;                  // (still there: its store failed)
 		if (p5_v && p5_io) i_st <= {2'b10, p5_iov, p5_ix};
+		if (st_w)          i_st <= {3'b100, p6_inx};
+		st_n <= st_n + 2'(st_end && en0 && !i_st[3]) - 2'(p6_v && p6_so && !st_w);
 		if (st_end && i_st[3]) begin
 			i_st[3]    <= 1'b0;
 			fpsr[15:8] <= {1'b0, i_st[2:1], 3'b000, i_st[0], 1'b0};
@@ -1054,7 +1091,6 @@ always_ff @(posedge clk) begin : fsm
 				else if (pipe_issue) fpu_used <= 1'b1;
 				else if (fsm_acc) begin
 					fstate_unimp <= 1'b0; fstate_e1 <= 1'b0; fstate_busy <= 1'b0;
-					i_st[3] <= 1'b0;
 					if (!(op_class == 3'b010 && src_fmt == 3'd7) && !(op_class == 3'b011 && q_int && en0)) fpsr[15:8] <= 8'd0;     // (not FMOVECR)
 					nst = S_CLS;
 				end
@@ -1469,12 +1505,15 @@ always_ff @(posedge clk)
 	else if (ce && pend_we && 5'(pend_wa) < 5'd8) begin
 		fr_s[pend_wa[2:0]] <= pend_wd[68]; fr_e[pend_wa[2:0]] <= pend_wd[67:53]; fr_m[pend_wa[2:0]] <= {pend_wd[52:0], 11'd0};
 	end
+logic [3:0][2:0] cc_s;
 always_ff @(posedge clk) if (nreset && ce) begin
 	if (sel_x && rq && (qs != q_static(opmode, op_class, src_fmt) || aok_x != okv[src_r] || bok_x != okv[dst_r])) begin
 		$display("FAIL: ap68080_fpu: the outside selection disagrees (%b, %b%b)", qs, aok_x, bok_x); $finish;
 	end
 	if (p6_z && |p6_m && (p6_t || (p6_x && r_k != K_CMP))) begin $display("FAIL: ap68080_fpu: a zero with a mantissa"); $finish; end
-	if (st_end && en0 && !i_st[3]) begin $display("FAIL: ap68080_fpu: an integer's store ends without a status"); $finish; end
+	if (st_end && en0 && !i_st[3] && (st_n == 2'd3 || !(rq || p1_so || p2_so || p3_so || p4_so || p5_so || p6_so))) begin $display("FAIL: ap68080_fpu: a store ends without a status"); $finish; end
+	cc_s <= {cc_s[2:0], cc_p};
+	if (p6_v && p6_nw && !p6_so && !p6_io && cc_s[3] != {p6_s, p6_z, &p6_e[14:13] && p6_m[51]}) begin $display("FAIL: ap68080_fpu: P6 has not the condition codes of P2"); $finish; end
 	if (p6_w && (fm_we || wb_we)) begin $display("FAIL: ap68080_fpu: two register writes"); $finish; end
 	if (p6_u && (u_cv || p6_v || rf_we)) begin $display("FAIL: ap68080_fpu: two register writes of a program"); $finish; end
 	if (pbusy && !idle_r) begin $display("FAIL: ap68080_fpu: the state machine runs beside the pipeline"); $finish; end

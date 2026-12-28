@@ -133,7 +133,7 @@ Synth 8-3333\] propagating constant 1 across .*\(issue/\\g_h2\.iu /\\m_reg\[uw\]
 # The back end's: slot 1 has no unit; with two pipes a unit's result comes through n_res and own_q, so u_res and the late register's number are not looked at.
 Synth 8-7129\] Port in_uop\[1\]\[(fp\]\[(d|d_v|lng|ov|s|s_v|sys|w)|rt|w[abd]\]\[[rv])\].* in module ap68080_agen
 # T068: the same for the new fields.  No routine of an FPU instruction is in ap68080_pair.svh, so none has `s1`, and slot 1's ap68080_iuop.sv (S1=1) leaves `fp` and `un` 0.
-Synth 8-7129\] Port in_uop\[1\]\[fp\]\[(cr|cw|ni|r|rc|sd|se|si|sr|st)\] in module ap68080_agen
+Synth 8-7129\] Port in_uop\[1\]\[fp\]\[(bc|cp|cr|cw|ni|r|rc|sd|se|si|sr|st)\] in module ap68080_agen
 Synth 8-7129\] Port (ln_d\[[0-4]\]|ln_v|u_res\[[0-9]+\]) in module ap68080_(agen|exec)
 Synth 8-7129\] Port ag_x\[1\]\[(n|un|wst|swp)\].* in module ap68080_exec
 Synth 8-6014\] .* element (ex_x_reg\[1\]\[(imm|imm_b|late|l_d|n|op|sz|un)\]|x[123]_reg\[1\]\[(n|un|wst|swp)\]) was removed.*/ap68080_exec\.sv
