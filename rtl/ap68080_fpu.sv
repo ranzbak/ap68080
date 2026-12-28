@@ -491,12 +491,12 @@ wire         can   = (PIPE != 0) && ce && rq && idle_r && !frestore_unimp && !fs
 wire         can_q = can && q_aok && q_bok;
 logic  [4:0] nm;
 wire         pipe_issue = can_q && (qs[2] || nm[4]);
+wire         cr_iss  = rq && idle_r && op_class == 3'b100;
 assign pdone    = pipe_issue || cr_iss;
 assign okv_next = okv_n;
 // (with the other operand still in the pipeline: the result of that is no denormal, whatever comes)
 assign       nmw = can && qs[3] && (q_bok || pbusy);
 wire         go_res = frestore_unimp && frestore_resume;
-wire         cr_iss  = rq && idle_r && op_class == 3'b100;
 wire         fsm_acc = rq && idle_r && op_class != 3'b100 && !pbusy && !(can_q && (qs[2] || qs[3])) && !cls_v && !go_res;
 assign taken    = pdone || fsm_acc;
 
