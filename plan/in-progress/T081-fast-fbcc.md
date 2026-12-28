@@ -126,8 +126,9 @@ answer is a register in 7, and the branch leaves RR in 2. This way only if both 
 | `tb/run_rand.sh 1 300`, two pipes; one pipe | RAND PASS, 300 in step, 1,236,423 instructions; RAND PASS, 300 in step, 1,233,658 |
 | `tb/run_bench.sh`: nothing slower | nothing is, table below |
 | Generator: at least 5 in 100 instructions of an FPU seed | 6.4 in the 29 of the first 100 seeds with 15 % FPU instructions or more; 3.2 over all 100 |
-| Size: at most 150 LUTs; WNS +0.2 ns | `syn/gate_t081.sh`, **not run yet** (limit there 190, part 0 included). yosys, FPU alone: 6,375 before, 6,460 now, part 0 included; the rest of the core (agen, exec, fpif) is not in that number, estimated 50 |
-| FPU corpus 300:24 | main session |
+| Size: at most 150 LUTs; WNS +0.2 ns | `syn/gate_t081.sh` on the VM: **GATE T081 PASS**. Two pipes 29,207 LUTs (+162, part 0 included, limit 190), WNS **+0.276 ns**; one pipe 24,883 (+55), +0.446 ns. FPU with `fpif` 6,897 / 6,905. The compare's answer to the branch decision, the path feared most, has 2.3 ns to spare |
+| FPU corpus 300:24 | **CORPUS PASS**, 953 of 953 slices, 0 mismatches (VM, c4762b0) |
+| Kickstart 3.1 in simulation (`sim/kick`), both memory layouts, and four memory loops | KICK PASS, 6 of 6 (VM, c4762b0) |
 
 | Clocks, two pipes / one | before | now |
 |---|---:|---:|
@@ -155,6 +156,6 @@ The AIBB figures and the counts below are of 2582fbc, not measured again. How of
 **Paths longer** (none measured): the condition codes (`cc_e`, `p2_s`, `p2_z`, `p2_e` and `p2_bm`, or FPSR) by the choice of their place and the predicate to `fbc_tk`, `taken[0]`, `ex_mis` and the kill; the same to `rej` and `rej_d`; `x2`, `x3` and `cp2` by `fst_ra` to `rf_st` and
 the rounding of a stored single; `rf_st` to `c_a`; two compares of 60 bits to `cc_e` (new, one carry chain each); `fp_bsy`, `fv`, `bsr`, `bct` and `fp_ccb` to `f_hold`; `ex_v` to the write enable of the direction table; `n` of the uop in EX to `rej_x`; the commit stage's `hold` to the start of a line fill.
 
-**Not checked:** timing and size, the FPU corpus, the board, a netlist run.
+**Not checked:** the board, a netlist run (both with the image).
 
 **Left as it is:** a store on the old way (unusual operand, an exception enabled) writes FPSR and FPIAR before its memory access, as before part 0.
