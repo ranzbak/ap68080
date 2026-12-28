@@ -122,11 +122,12 @@ answer is a register in 7, and the branch leaves RR in 2. This way only if both 
 | FADD, FCMP and FBGT at most 12 a pass | **12.0** with SUBQ and BNE. The program's 200 passes: 2,586 clocks (12.9), with the predictor's training and the stores |
 | `study/t081/fcmp_fbcc.s`, 200 passes | 2,277 / 1,838 / 2,586 clocks, one pipe 2,270 / 2,262 / 2,584 (before: 13,303 / 7,324 / 4,789, the third with FP3 set; as the program was: 13,370 / 7,462 / 5,785) |
 | `tb/run_unit.sh fpu53 +seeds=20 +n=100000` | PASS, 0 mismatches, 2,000,020 commands (RTL of b4cc05f; the FPU is the same) |
-| `tb/run_tests.sh`, two pipes; one pipe | **ALL PASSED**, 725 runs; **ALL PASSED**, 725 runs |
+| `tb/run_tests.sh`, two pipes; one pipe | **ALL PASSED**, 724 runs; **ALL PASSED**, 724 runs |
 | `tb/run_rand.sh 1 300`, two pipes; one pipe | RAND PASS, 300 in step, 1,236,423 instructions; RAND PASS, 300 in step, 1,233,658 |
 | `tb/run_bench.sh`: nothing slower | nothing is, table below |
 | Generator: at least 5 in 100 instructions of an FPU seed | 6.4 in the 29 of the first 100 seeds with 15 % FPU instructions or more; 3.2 over all 100 |
 | Size: at most 150 LUTs; WNS +0.2 ns | `syn/gate_t081.sh` on the VM: **GATE T081 PASS**. Two pipes 29,207 LUTs (+162, part 0 included, limit 190), WNS **+0.276 ns**; one pipe 24,883 (+55), +0.446 ns. FPU with `fpif` 6,897 / 6,905. The compare's answer to the branch decision, the path feared most, has 2.3 ns to spare |
+| The core as converted for Quartus, `syn/quartus/same.sh` | SAME PASS, 724 runs (VM, c4762b0) |
 | FPU corpus 300:24 | **CORPUS PASS**, 953 of 953 slices, 0 mismatches (VM, c4762b0) |
 | Kickstart 3.1 in simulation (`sim/kick`), both memory layouts, and four memory loops | KICK PASS, 6 of 6 (VM, c4762b0) |
 
