@@ -12,3 +12,5 @@ So there are two encodings: BANK (the library as released) and the new one (afte
 FMOVEM and FSAVE have no place for the extra registers. LUTs and timing: not worked out. The FPU's register RAM is 32 deep already, part of it used by T072.
 
 **2026-12-27 (Paul): parked,** together with the 3D unit: both look experimental on Apollo's side. Look again when a released `maggie.library` uses the new FPU encoding.
+
+**2026-12-28 (Paul): no longer parked.** The BANK form, which library 5.0 uses on cores below 12857, is T082. The new encoding (`$FCxx`) stays here, for a core number of 12901 or more.
