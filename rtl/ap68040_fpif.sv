@@ -247,7 +247,7 @@ logic  [3:0] f_rwf;
 logic [31:0] f_rwd;
 logic  [7:0] r_cusavepc;
 logic        r_et15, r_fpt15, r_busy;
-wire         fse;              // the END of an integer's store that did not fail (below)
+wire         fse;              // the END of a store that did not fail (below)
 
 ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X080)) fpu (
 	.clk(clk), .nreset(nreset), .ce(1'b1),
@@ -316,8 +316,8 @@ logic [95:0] get_q;            // the long words GET returns
 wire        fst = ex_v && left && sub == FC_CHK && fuse;
 // ... and a store that has, and whose other uops need nothing here (imm): the pipeline gets its status only (opclass 001)
 wire        fss = ex_v && left && sub == FC_CHK && !fuse && imm[0];
-// (an integer's status and FPIAR come with its END: the store may fail, and then there was no instruction)
-assign      fse = ex_v && adv && !sx_v && sub == FC_END && bw[15:6] == 10'b1111_0010_00 && aw[15:13] == 3'b011 && !aw[10] && aw[12:11] != 2'b01;
+// (the status, which the pipeline has or will have, and FPIAR come with the END: the store may fail, and then there was no instruction)
+assign      fse = ex_v && adv && !sx_v && sub == FC_END && bw[15:6] == 10'b1111_0010_00 && aw[15:13] == 3'b011 && (left || (!aw[10] && aw[12:11] != 2'b01));
 // ... and a write of FPCR or FPSR: the FPU does it in the order of the operations (class 100)
 wire        fcr = ex_v && left && sub == FC_CRW && immb[3];
 wire        fsq = fst || fss || fcr;
@@ -891,7 +891,7 @@ always_ff @(posedge clk) begin
 		end
 		f_aok  <= ld ? f_okvn[n_srcr] : f_okvn[f_srcr];
 		f_bok  <= ld ? f_okvn[n_dstr] : f_okvn[f_dstr];
-		if (fst || (fss && !fsi) || fse) begin       // nobody reads FPIAR before all that have left are done
+		if (fst || fse) begin       // nobody reads FPIAR before all that have left are done
 			f_iawe <= 1'b1;
 			f_iapc <= pc;
 		end

@@ -62,11 +62,40 @@ First move the comparator one stage back (a pair costs one clock more). If the d
 
 ## Plan
 
-(the implementer writes the plan here before starting)
+### 0. The status of T068's stores (own commit)
+
+FMOVE.S, .D and .X send their status through the pipeline with the CHK, because an operation in front may still be on its way to FPSR; the END is 2 to 4 clocks behind. The status stays in the pipeline and does not
+get later, so nothing waits longer, but P6 writes FPSR only if the END has been there (a count `st_n`: up to two stores are on their way) and leaves the status in `i_st` for the END if not, as an integer's does. A
+store that failed has no END: what it leaves in `i_st` goes with the next request that the FPU takes. FPIAR comes with the END. Tests: `t_berr_two` 309 to 314, .S, .D and .X with FPSR's exception byte set before, and a store behind each.
+
+### 1. The clocks
+
+Clock 0 = the compare leaves RR. EX 5, request registers 7, P1 8, P2 9. So a comparison in P1 is a register in clock 9, a branch that uses it in EX leaves RR in 4, and the pair takes **5**, not 3. That is the way for a compare whose
+operands are just made (`late`): it costs nothing but the choice, for P2 has the answer already (`p2_s`, `p2_z`). For 3 the operands have to be read earlier (`early`): T068's third copy of the registers has a read port in
+DC2 which no compare uses. FPn is read there in clock 3, FPm in clock 4 (no uop directly behind a compare reads that port), one carry chain compares in 5 and 6 (greater; greater or equal: with the carry in turned), the
+answer is a register in 7, and the branch leaves RR in 2. This way only if both registers are in the register file (what a store asks for: `fp_bsy`, `fv`).
+
+### 2. The branch
+
+- FBcc is one uop (COND, `const` bit 3: alone, as FPCR's). RR knows what the last uop was that sets FPCC (`bs`) and holds the branch for it: `early` 1 clock, `late` 3, `late` of an integer operand 8, anything else until
+  FPSR has it (`fs`, then a flag of the FPU, `ccb`: nothing left that writes FPCC later than in 5 clocks). A kill makes it "anything else": so an answer of a compare that was thrown away is never looked at.
+- In EX the predicate is worked out from the early answer, P2 (or a copy of it), or FPSR, and goes into the branch decision of slot 0; prediction, redirect and branch cache as for Bcc.
+- Issued again: `jam` (the compare or operation did not go into the pipeline), with the FPSR way then; a signalling predicate with NAN: the old way (`rej_d`, `frq`), which sets BSUN or traps.
+- The old way, for `fp_slow` too: the uop blocks in EX, waits for all, does what the CHK did (a pending exception) and what the COND did.
+- FScc, FDBcc, FTRAPcc, FNOP: unchanged.
+
+### 3. Tests
+
+`t_fbcc` as listed, results from a table worked out in the program with FScc (which does not change) and FPSR; loops in `t_overlap`; random generator; `useq` knows the new uop. Simulation checks in the RTL: the late answer is there when it is used.
 
 ## Progress
 
 (dated lines, only added to)
+
+- 2026-12-28 Part 0 done. Before: `t_berr_two` 309 fails for .S, .D and .X (each alone, main's RTL). After: `t_berr_two`, `t_fpstore`, `t_fpint`, `t_fpcr`, `t_fpu`, `t_fpu_dep`, `t_fpexc`, `t_fpiar_cc`, `t_fpmove`, `t_overlap`, `t_berr_sweep`
+  ALL PASSED (four modes; one pipe: `t_berr_two`, `t_fpstore`, `t_fpint`, `t_overlap`), `run_lock.sh t_berr_two` LOCK PASS. Clocks as before: Whetstone 325,092, Dhrystone 704.6, Savage 1342.9, FMatrix 395,568, FMath 514.0.
+  Planted: `st_n` not looked at (found by `t_berr_two` 309 and `t_fpstore`), the status of a failed store not thrown away (309), FPIAR written with the CHK (306). Left as it is: a store on the old way (unusual operand, an
+  exception enabled) writes FPSR and FPIAR before its memory access.
 
 ## Result
 

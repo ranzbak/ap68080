@@ -562,6 +562,7 @@ third copy of FP0 to FP7 (`rf_st`), rounds a single, and writes the long word in
   (`st_ok`) and one that comes while an operation waits (`jam`); the replay (`frq`) and stores beside unusual operands (`fp_odd`) take the old way, where only the CHK leaves early.
 - *The status* (FPSR exception byte, INEX2, FPIAR) goes through the FPU's pipeline in the order of the program, as FSMOVE or FDMOVE with the operation class 001: it writes no register and no
   condition codes. The rounding in DC2 and the one in the pipeline are two circuits; `t_fpstore` compares them.
+  It is written with the store's END, as an integer's is (below): `st_n` counts the ENDs that were there before their status, which P6 writes at once then; a status that comes first waits in `i_st`.
 - *The register* has to be in the register file, not only ready: a store leaves RR 12 clocks or more behind what writes it. `fv` knows the first 6 of them, from then on the FPU says it
   (`fp_bsy`: written by what is in P1 to P4, or by one that waits). FMOVEM's writes are there 3 clocks after the last MVW, and its END takes longer.
 - *A bus error or an interrupt* finds the store as it finds any other: the CHK's status is sent again when the instruction is, and is the same.
@@ -573,7 +574,7 @@ third copy of FP0 to FP7 (`rf_st`), rounds a single, and writes the long word in
 - The CHK takes the way of T068's (`way_n`) and leaves EX as an operation that reads the register: 5 clocks behind what writes it, by forwarding. The uops behind it wait in RR until `dout` has the number (`fl`, then `fp_jam`,
   a clock longer for class 011) and are a store of a constant then; into Dn a MOVE of the format's size, so the upper bits stay.
 - *The status* (INEX2, or OPERR and AIOP) waits in the FPU (`i_st`) until the instruction's END is in EX (`st_end`), which writes FPIAR too: if the store takes an access error, the instruction has not begun, and the handler
-  must find both as they were. (The stores of T068 write theirs with the CHK: there a handler can see INEX2 and FPIAR of a store that failed and is executed again.) With an exception enabled the state machine writes FPSR as before.
+  must find both as they were. A status whose store has failed goes with the next request that the state machine or the pipeline takes. With an exception enabled, or an unusual operand, FPSR is written before the store.
 - Only a register that may hold a denormal is rejected in EX (`ns`). Infinity is a number that is far too large. Of a quiet NaN the upper bits are the result: P1 gives the shift count that puts them there
   (`p2_in`), nothing rounds, negates or limits it. A signalling NaN and the other unusual operands go to the state machine, which holds `jam` until it is done; for a number it uses the same pipeline (`X_INT`).
 - 12 clocks from one to the next with the loop's DBRA, 5 more behind the operation that makes the number.

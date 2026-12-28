@@ -70,7 +70,7 @@ module ap68080_fpu
 
 	input  wire         use_set,     // an instruction that is no operation used the FPU
 	output logic        fpu_used,
-	input  wire         st_end,      // the last store's instruction ends: with no exception enabled the status of an integer waits for that (the store may fail)
+	input  wire         st_end,      // a store's instruction ends: with no exception enabled the status of an integer, and of a store beside the pipeline, waits for that (the store may fail)
 	output wire         pdone,       // the request went into the pipeline (this clock); `done` follows only for the store of an integer
 	output wire   [7:0] okv_next,    // register-ready flags, next clock
 	input  wire         sel_x,       // those of src_r and dst_r come from aok_x, bok_x
@@ -349,7 +349,9 @@ logic  [2:0] p1_if, p2_if, p3_if, p4_if;                // ... unsigned, a word 
 logic        p2_in, p3_in, p4_in;                       // ... it is a NaN (and far too large): its upper bits are the result
 logic        p2_big, p3_hi, p4_hi, p5_iov, p6_iov;      // ... it is far too large; has bits above the 32; does not fit
 logic [32:0] p4_i;
-logic  [3:0] i_st;                                      // the status that waits: there is one, SNAN, OPERR, INEX2
+logic  [3:0] i_st;                                      // a store's status that waits for its END: there is one, SNAN, OPERR, INEX2
+logic  [1:0] st_n;                                      // ENDs that were here before their status (class 001: the store does not wait for it)
+wire         st_w = p6_v && p6_so && st_n == 2'd0 && !st_end;       // P6 has a status that must wait
 logic        p1_sgl, p2_sgl, p3_sgl, p4_sgl, p5_sgl;
 logic  [1:0] p1_k;
 logic        p1_fi, p2_fi, p3_fi, p1_rz, p2_rz, p3_rz;  // FINT or FINTRZ of a number with a fraction; FINTRZ
@@ -931,7 +933,7 @@ always_ff @(posedge clk) begin : fsm
 		fstate_cmd1 <= 16'd0; fstate_cmd3 <= 16'd0; fstate_stag <= 3'd0; fstate_dtag <= 3'd0;
 		fstate_flags <= 3'd0; fstate_fpt <= 96'd0; fstate_et <= 96'd0; fstate_grs <= 3'd0;
 		fstate_wbt <= 96'd0; fstate_fpiar_c <= 32'd0;
-		p1_x <= 1'b0; pcap_q <= 1'b0; r_res <= 1'b0; i_st <= 4'd0;
+		p1_x <= 1'b0; pcap_q <= 1'b0; r_res <= 1'b0; i_st <= 4'd0; st_n <= 2'd0;
 		r_tr <= 1'b0; r_c <= 1'b0; r_prog <= 1'b0; tr_on <= 1'b0; rm_q <= 2'd0; dv_run <= 1'b0;
 	end
 	else if (ce) begin
@@ -940,13 +942,16 @@ always_ff @(posedge clk) begin : fsm
 		done <= 1'b0; unimp <= 1'b0; unsupp <= 1'b0; exc_req <= 1'b0;
 		p1_x <= 1'b0;
 
-		if (p6_v && !p6_io) begin
+		if (p6_v && !p6_io && !st_w) begin
 			if (!p6_so) fpsr[27:24] <= {p6_s, p6_z, &p6_e[14:13] && !p6_m[51], &p6_e[14:13] && p6_m[51]};
 			fpsr[15:8]  <= {2'b00, p6_e[15], 3'b000, p6_inx, 1'b0};
 			if (p6_inx) fpsr[3] <= 1'b1;
 			if (p6_e[15]) fpsr[7] <= 1'b1;
 		end
+		if (taken) i_st[3] <= 1'b0;                  // (still there: its store failed)
 		if (p5_v && p5_io) i_st <= {2'b10, p5_iov, p5_ix};
+		if (st_w)          i_st <= {3'b100, p6_inx};
+		st_n <= st_n + 2'(st_end && en0 && !i_st[3]) - 2'(p6_v && p6_so && !st_w);
 		if (st_end && i_st[3]) begin
 			i_st[3]    <= 1'b0;
 			fpsr[15:8] <= {1'b0, i_st[2:1], 3'b000, i_st[0], 1'b0};
@@ -1054,7 +1059,6 @@ always_ff @(posedge clk) begin : fsm
 				else if (pipe_issue) fpu_used <= 1'b1;
 				else if (fsm_acc) begin
 					fstate_unimp <= 1'b0; fstate_e1 <= 1'b0; fstate_busy <= 1'b0;
-					i_st[3] <= 1'b0;
 					if (!(op_class == 3'b010 && src_fmt == 3'd7) && !(op_class == 3'b011 && q_int && en0)) fpsr[15:8] <= 8'd0;     // (not FMOVECR)
 					nst = S_CLS;
 				end
@@ -1474,7 +1478,7 @@ always_ff @(posedge clk) if (nreset && ce) begin
 		$display("FAIL: ap68080_fpu: the outside selection disagrees (%b, %b%b)", qs, aok_x, bok_x); $finish;
 	end
 	if (p6_z && |p6_m && (p6_t || (p6_x && r_k != K_CMP))) begin $display("FAIL: ap68080_fpu: a zero with a mantissa"); $finish; end
-	if (st_end && en0 && !i_st[3]) begin $display("FAIL: ap68080_fpu: an integer's store ends without a status"); $finish; end
+	if (st_end && en0 && !i_st[3] && (st_n == 2'd3 || !(rq || p1_so || p2_so || p3_so || p4_so || p5_so || p6_so))) begin $display("FAIL: ap68080_fpu: a store ends without a status"); $finish; end
 	if (p6_w && (fm_we || wb_we)) begin $display("FAIL: ap68080_fpu: two register writes"); $finish; end
 	if (p6_u && (u_cv || p6_v || rf_we)) begin $display("FAIL: ap68080_fpu: two register writes of a program"); $finish; end
 	if (pbusy && !idle_r) begin $display("FAIL: ap68080_fpu: the state machine runs beside the pipeline"); $finish; end

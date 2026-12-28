@@ -90,7 +90,7 @@ taken by every kind of instruction that can come next; NULL frames; every addres
 **Stores of an integer in the pipeline** (T080). `t_fpint` has a table of 356 rows from `tb/tools/gen_fpint.py`, which works with exact fractions: every format and mode, the limits, one beside them, halves, ties, infinity, NaN
 (FMOVERZ and FMOVEURZ: `t_fmoverz`). Each goes to Dn (upper bits), to memory at every place of a long word and across a line, behind the operation that makes it, and between two writes of FPCR as a compiler has it; once with no exception enabled and once
 with BSUN enabled, which is the old way. FPSR is compared each time. A denormal takes vector 55. `t_berr_two` (306 to 308) stores to a protected region: the handler finds FPSR
-and FPIAR as they were (random seed 294 found that; two planted faults, both found). `fpu53` mixes them with other commands and gives each its END.
+and FPIAR as they were (random seed 294 found that; two planted faults, both found); 309 to 314 (T081) do the same for FMOVE.S, .D and .X, and check the status of the next stores. `fpu53` mixes them with other commands and gives each its END.
 
 **FPU operations beside the pipeline** (T029). `t_fpu_dep` writes its code at run time: 14 producers of an FP register, FPSR, FPCR or FPIAR in front of 17 readers, 0 to 8
 instructions apart, then chains of 24 drawn ones; random operands (a third no ordinary number), random FPCR, traps, trace, and with `+irq=rand +timeout=30000000` a task switch in

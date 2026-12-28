@@ -11,6 +11,7 @@
 ;   305  a MOVEM that has got its first word from the store in front of it, whose error stops it: only for lock step (seed 4855)
 ;   306-308  FMOVE.L, .W and .B FP2 to a protected region (T080): the instruction has not begun, so FPSR has none of its bits and FPIAR not its address
 ;            (found by tools/rand/gen.py, seed 294: the FPU has made the number long before the store fails)
+;   309-314  the same for FMOVE.S (inexact), .D and .X (T081), with FPSR's exception byte 0 and all ones; behind each, two stores that are done: FPSR has their status, not that of the one that failed
 ;   998      an unexpected exception
 
 FAILREG	equ	$F100
@@ -124,25 +125,52 @@ start:	move.l	#$80008000,d0
 .r5:	nop
 	fmove.s	#1.5,fp2
 	lea	($02000100).l,a0
-ist	macro
+ist	macro				; format, FPn, FPSR
 	addq.w	#1,d7
 	lea	(.s\@,pc),a5
-	fmove.l	#0,fpsr
+	fmove.l	#\3,fpsr
 	fmove.l	#$1234,fpiar
-	fmove.\1	fp2,(a0)
+	fmove.\1	\2,(a0)
 	bra	fail
 .s\@:	fmove.l	fpsr,d0
 	fmove.l	fpiar,d3
-	tst.l	d0
+	cmp.l	#\3,d0
 	bne	fail
 	cmp.l	#$1234,d3
 	bne	fail
 	cmp.l	a0,d1
 	bne	fail
 	endm
-	ist	l
-	ist	w
-	ist	b
+	ist	l,fp2,0
+	ist	w,fp2,0
+	ist	b,fp2,0
+	fmove.x	#1,fp3
+	fdiv.x	#3,fp3
+done	macro				; two stores, the second exact: FPSR has INEX2 of the first in AINEX only; then the inexact one alone
+	fmove.l	#0,fpsr
+	fmove.s	fp3,($3000).w
+	fmove.s	fp2,($3004).w
+	fmove.l	fpsr,d0
+	cmp.l	#$8,d0
+	bne	fail
+	fmove.l	#0,fpsr
+	fmove.d	fp2,($3000).w
+	fmove.l	fpsr,d0
+	tst.l	d0
+	bne	fail
+	fmove.s	fp3,($3004).w
+	fmove.l	fpsr,d0
+	cmp.l	#$208,d0
+	bne	fail
+	endm
+	rept	2
+	ist	s,fp3,$FF00*(REPTN&1)
+	done
+	ist	d,fp3,$FF00*(REPTN&1)
+	done
+	ist	x,fp3,$FF00*(REPTN&1)
+	done
+	endr
 
 	move.w	#$600D,(DONEREG).l
 	bra	*
