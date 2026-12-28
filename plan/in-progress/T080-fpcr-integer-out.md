@@ -77,9 +77,11 @@ frame. `t_fpint`: a table made by `tb/tools/gen_fpint.py` with its own arithmeti
   two writes with an FADD behind each 50 to 5, written and read 35 to 9, to memory and from there 53 to 8. `t_fpcr`: 16 planted faults, 15 found; the 16th (a write is not issued again when `jam` is on)
   costs a queue entry more and gives no wrong result. Found on the way: an immediate operand went into FPCR as its address when the write blocks; FTAN's first result would have been rounded in the mode of the program, not
   the user's (`p1_uf`).
-- 28 December 2026: part 2, FMOVE.B, .W, .L FPn,<ea>. Whetstone 325,091 with two pipes, 13.1 % fewer than before the task. `t_overlap`: 12 clocks with the DBRA (28 before), 17 behind the FADD that makes the number, 14 with
-  FPCR written in front and behind, as C has it. 18 planted faults: 16 found by `t_fpint`, 2 more by `fpu53` (condition codes, the mode of a later operation), and one is a matter of clocks (`s_v`). Found on the way: after an FRESTORE that
+- 28 December 2026: part 2, FMOVE.B, .W, .L FPn,<ea>. Whetstone 325,091 with two pipes, 13.1 % fewer than before the task. `t_overlap`: 12 clocks with the DBRA (27 before), 17 behind the FADD that makes the number (33), 14 (59) with
+  FPCR written in front and behind, as C has it. 18 planted faults: 14 found by `t_fpint`, one by `t_fmoverz`, 2 by `fpu53` (condition codes, the mode of a later operation), and one is a matter of clocks (`s_v`). Found on the way: after an FRESTORE that
   resumes, the state machine took the operation for a store, if the last command was one (`p1_io`, `go_res`); `fpu53` has that now.
+- 28 December 2026: main merged, with T079. A register now is ready with infinity or a quiet NaN, so these reach the integer's way: infinity is too large like any other number, a NaN gets a shift count and mode of its own.
+  4 more planted faults there, each found.
 
 ## Result
 

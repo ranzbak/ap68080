@@ -475,9 +475,15 @@ the FPSP's own pi/2; packed output is right in 15 digits in 95 %. Not yet run on
 **Speed.** One pipeline: D reads the registers, P1 forwards, compares and swaps, P2 aligns or subtracts (nine 24 x 17
 products), P3 adds or counts leading zeros, P4 normalises, P5 rounds, P6 writes and forwards. FADD, FSUB, FCMP, FMUL,
 FMOVE: one per clock, a dependent one 5 clocks later, after FMUL 5 or 6 (68080: 6 and 5), for operands that are zero or have an exponent
-within +-60 of the bias, and with no exception enabled. Everything else goes through the same stages under a state
+within +-60 of the bias, infinities and quiet NaNs, and with no exception enabled. Everything else goes through the same stages under a state
 machine: 12 clocks, one at a time; arithmetic with an integer operand 6 (two passes, T068). FDIV and FSQRT: 21 and 24 clocks from start to start, not
 pipelined (68080: 10 and 22, pipelined); a divide by a power of two 12.
+
+**Infinities and quiet NaNs** (T079). No ordinary operand has both upper exponent bits set, so P1 sees from those two bits that an operand is special and from mantissa bit 51 that it is a NaN; the
+registers have no class bits. P1 chooses the operand that is the result (two NaNs: the destination's; two infinities: the destination's) and sends it down the adder's far path as a move, without a rounding place. P6
+makes the condition codes I and NAN out of the result's own bits. Infinity minus infinity and zero times infinity (OPERR) go the same way, for nobody can tell them at issue: with no exception
+enabled they cannot trap, exponent bit 15 marks them, and P6 writes the default NaN and the status. After a reset the registers are default NaNs and ready. With the state machine: signalling NaNs, everything while an exception is
+enabled, FDIV, FSQRT and FSGLMUL (7 clocks with such an operand), and a zero that FMOVEM loaded with an exponent.
 
 **FDIV, FSQRT** (T067, `ap68080_fdiv.sv`; 67 and 66 clocks before). Three digits of 18 bits, three clocks each, a root four: E multiplies the 25 upper bits of the remainder by the table's value of 1/a or
 1/(2 sqrt x) (1024 x 36, one block RAM, value and slope), M multiplies the digit by the divisor or by twice the root so far, S takes the product out of the remainder. The remainder is exact, so an estimate
@@ -532,7 +538,7 @@ FPU works on alone. FP registers are not in the commit port, so nothing else has
 | A frame, or FPCR in EX (an exception enabled, FMOVEM), was written in the last 5 clocks (`fc`, `fcs`) | RR | it waits |
 | An FP register it reads was written by one of the last 4 uops (`fv`, `fd`) | RR | it waits, a dependent operation is 5 clocks behind |
 | An operation for the state machine is on its way (`fl`: FDIV, FSQRT, FSGLMUL, FSGLDIV), or the FPU has not taken one into its pipeline (`fp_jam`) | RR | no FPU uop leaves RR until 5 clocks before the state machine is done (`soon`): so long is the way to EX |
-| The FPU gave one to its state machine that was not marked so (infinity, NaN, a large exponent), and the next one came too early (`fp_odd`, until the pipeline takes one) | RR | an operation that writes a register is treated as one for the state machine: waiting costs less than a replay each |
+| The FPU gave one to its state machine that was not marked so (a signalling NaN, a large exponent), and the next one came too early (`fp_odd`, until the pipeline takes one) | RR | an operation that writes a register is treated as one for the state machine: waiting costs less than a replay each |
 | Its operand is denormal or unnormal (memory operand, or `ns` of the register), so it traps | EX | **replay**: killed in WB, issued again, and then it blocks (`frej`, `frq`) |
 | The state machine is not done (`jam`: it came while the uop was on its way, or the result overflowed and takes longer) | EX | replay |
 
@@ -549,7 +555,7 @@ needed only then. So 6 clocks from one to the next, also when all add to the sam
 from bit 2) and enters the register in `fv` behind them (`fn`); the request that waits for its second pass does not count as `jam` (`nmw`). When the other operand is not ordinary, or an exception is
 enabled, the state machine does it as before. FDIV and FSGLMUL with an integer still go there.
 
-**Stores beside the pipeline** (T068). FMOVE.S, .D and .X of a register to memory need no unit when the register is ordinary (`okv`: zero, or an exponent in single's range), no exception is
+**Stores beside the pipeline** (T068). FMOVE.S, .D and .X of a register to memory need no unit when the register is ordinary (`okv`: zero, an exponent in single's range, infinity, a quiet NaN), no exception is
 enabled and no frame is waiting: nothing can come of them but INEX2. Then the CHK leaves EX at once, and what follows is a store of a constant, as with an AMMX register (`wst`): DC2 reads a
 third copy of FP0 to FP7 (`rf_st`), rounds a single, and writes the long word into the constant of the uop, one a clock.
 - *The way* is chosen in RR for the CHK (`way_n`), goes with it as bit 0 of its constant, and the uops behind it take the same (`f_way`). EX rejects a CHK whose register is not ordinary
@@ -567,7 +573,8 @@ third copy of FP0 to FP7 (`rf_st`), rounds a single, and writes the long word in
   and AIOP; no condition codes. An exponent that is far too large says so by the borrow of the shift count (`p2_big`).
 - The CHK takes the way of T068's (`way_n`) and leaves EX as an operation that reads the register: 5 clocks behind what writes it, by forwarding. The uops behind it wait in RR until `dout` has the number (`fl`, then `fp_jam`,
   a clock longer for class 011) and are a store of a constant then; into Dn a MOVE of the format's size, so the upper bits stay.
-- Only a register that may hold a denormal is rejected in EX (`ns`). Infinity, NaN and the other unusual operands go to the state machine, which holds `jam` until it is done; for the first it uses the same pipeline (`X_INT`).
+- Only a register that may hold a denormal is rejected in EX (`ns`). Infinity is a number that is far too large. Of a quiet NaN the upper bits are the result: P1 gives the shift count that puts them there
+  (`p2_in`), nothing rounds, negates or limits it. A signalling NaN and the other unusual operands go to the state machine, which holds `jam` until it is done; for a number it uses the same pipeline (`X_INT`).
 - 12 clocks from one to the next with the loop's DBRA, 5 more behind the operation that makes the number.
 
 **FPCR and FPSR beside the pipeline** (T080). FMOVE.L of FPCR or FPSR alone is one uop, a CRW or a CRR without a CHK (bit 3 of its constant), for every address mode but An; FPIAR and FMOVEM of several
@@ -599,11 +606,12 @@ State that passes from uop to uop of one instruction without a register number (
 | FCMP and FBcc | 23 | 14 | |
 | FMOVE.L FPSR,Dn; Dn,FPCR | 42; 39 | 18; 16 | T080: 1; 1 |
 | FADD.X and FMOVE.L FPSR,Dn; Dn,FPCR and FPCR,Dn | | 26; 33 | T080: 15; 7 |
+| FMOVE.L FPn,Dn; FMOVE.W FPn,(An) | | 26 | T080: 11 |
 | FMOVEM.X of two registers, out and in | 100 | 53 | 45 |
 
 Whetstone: 836,991 clocks a loop before, 557,408 now. Of these 33 % are clocks in which a store holds the CPU: about half of them its own 17 or 21, the rest the wait for its operand, often a
 quotient; control registers 7 %, FMOVEM 7 %. With T067's divide 470,484 clocks a loop, 522,166 just before; with T068's stores 381,760.
-With two pipes 374,146, and 335,561 with T080's FPCR and FPSR.
+With two pipes 374,146; 335,561 with T080's FPCR and FPSR, 325,091 with its integer stores.
 With two pipes the FPU stays in slot 0: `fv`, `fl` and `fc` count clocks, not uops.
 
 ## 10. AMMX unit

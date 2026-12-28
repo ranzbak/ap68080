@@ -52,9 +52,12 @@ assign w_wa = n.u_fpu.pend_wa;
 assign w_wd = n.u_fpu.pend_wd;
 wire o_pbusy;
 assign o_idle = (o.fst == 5'd0) && !o_pbusy;
+function automatic logic o_nice(input logic [95:0] d, input logic [2:0] f);      // (what its pipeline takes: no infinity, no NaN)
+	o_nice = n.nice_mem(d, f) && !(f == 3'd1 && &d[94:87] || f == 3'd5 && &d[94:84] || f == 3'd2 && &d[94:80]) || (f == 3'd2 && d[63:0] == 64'd0 && !(&d[94:80]));
+endfunction
 ap040_fpu #(.PIPE(1)) o (
 	.clk(clk_o), .nreset(nreset), .ce(1'b1), .req(o_req), .op_class(o_cls), .opmode(o_opm), .src_fmt(o_fmt),
-	.src_r(o_sr), .dst_r(o_dr), .din(o_din), .din_nice(n.nice_mem(o_din, o_fmt)), .done(o_done), .accepted(), .wb_ok(),
+	.src_r(o_sr), .dst_r(o_dr), .din(o_din), .din_nice(o_nice(o_din, o_fmt)), .done(o_done), .accepted(), .wb_ok(),
 	.unimp(o_unimp), .unsupp(o_unsupp), .exc_req(o_exc), .exc_vec(o_vec), .dout(o_dout), .fpcc(),
 	.cr_sel(o_crsel), .cr_we(o_crwe), .cr_wdata(o_crwd), .cr_rdata(o_crrd), .bsun_req(1'b0), .bsun_enable(),
 	.ia_we(1'b0), .ia_wdata(32'd0), .fm_sel(o_dr), .fm_we(o_fmwe), .fm_wdata(o_din), .fm_rdata(o_fmrd),

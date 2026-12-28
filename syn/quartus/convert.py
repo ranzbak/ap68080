@@ -73,8 +73,16 @@ def choices(s):
     return s
 
 
+def enum(m):
+    """typedef enum logic [1:0] {A, B} brk_t;  ->  constants and a plain vector: Quartus knows no packed array of an enum"""
+    names = [n.strip() for n in m[2].split(",")]
+    return "localparam logic %s %s; typedef logic %s brk_t;" % (m[1], ", ".join("%s = %d" % (n, i) for i, n in enumerate(names)), m[1])
+
+
 def convert(s):
     s = choices(patterns(s))
+    s = re.sub(r"\blast\b", "last_", s)           # x.last is a method of arrays to it, also where x is a structure
+    s = re.sub(r"\btypedef enum logic (\[[^\]]*\]) *\{([^{}=]*)\} brk_t;", enum, s)
     s = re.sub(r"([\w.]+) inside \{([^{}]*)\}", inside, s)
     s = re.sub(r"(\bmodule \w+\s+)((?:import [^;]*;\s*)+)", imports, s)
     # a net or a port of a type of our own:  input wire T a  ->  input var T a;  wire T a = x  ->  T a; assign a = x

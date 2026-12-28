@@ -175,4 +175,8 @@ tab:	dc.l	$3FFF0000,$80000000,0		; 1
 	dc.l	$43100000,$FFFFFFFF,$FFFFF800	; no single
 	dc.l	$7FFF0000,0,0			; infinite
 	dc.l	$FFFF0000,$C0000000,$12345800	; NAN
+	dc.l	$FFFF0000,$80000000,0		; infinite
+	dc.l	$7FFF0000,$FFFFFFFF,$FFFFF800	; NAN: not rounded to single
+	dc.l	$FFFF0000,$A0000080,$00000800	; a signalling one
+	dc.l	$B0120000,0,0			; a zero with an exponent
 NTAB	equ	(*-tab)/12

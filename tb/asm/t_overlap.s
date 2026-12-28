@@ -171,11 +171,28 @@ loops:	begin	10			; DBRA alone
 	fsqrt.x	fp3,fp1
 	fsub.x	fp1,fp4
 	finish	32,33
-	begin	33			; infinities and NaNs, each needs the one before
+	begin	33			; infinities, each needs the one before
 	fadd.x	fp5,fp6
 	fmove.x	fp6,fp7
 	fmove.x	fp7,fp6
-	finish	33,30
+	finish	33,15
+	begin	44			; one a clock
+	fmove.x	fp5,fp2
+	fcmp.x	fp0,fp5
+	fadd.x	fp5,fp3
+	fmul.x	fp0,fp6
+	fsub.x	fp0,fp7
+	finish	44,6
+	fmove.s	#$7FC00000,fp5
+	fmove.x	fp5,fp6
+	fmove.x	fp5,fp7
+	begin	45			; the same with NaNs
+	fmove.x	fp5,fp2
+	fcmp.x	fp0,fp5
+	fadd.x	fp5,fp3
+	fmul.x	fp0,fp6
+	fsub.x	fp0,fp7
+	finish	45,6
 	begin	34			; FNOP with nothing pending: one clock, it does not wait for the additions
 	fadd.x	fp0,fp1
 	fnop
@@ -225,21 +242,21 @@ loops:	begin	10			; DBRA alone
 	begin	11			; FPSR to Dn
 	fmove.l	fpsr,d2
 	finish	11,2
-	begin	44			; ... behind an operation
+	begin	52			; ... behind an operation
 	fadd.x	fp0,fp1
 	fmove.l	fpsr,d2
-	finish	44,17
+	finish	52,17
 	moveq	#$10,d1
 	moveq	#0,d3
 	begin	12			; Dn to FPCR
 	fmove.l	d1,fpcr
 	finish	12,2
-	begin	45			; ... and operations: they wait for nothing
+	begin	53			; ... and operations: they wait for nothing
 	fmove.l	d1,fpcr
 	fadd.x	fp0,fp1
 	fmove.l	d3,fpcr
 	fadd.x	fp0,fp2
-	finish	45,5
+	finish	53,5
 	begin	46			; FPCR written and read
 	fmove.l	d3,fpcr
 	fmove.l	fpcr,d2
