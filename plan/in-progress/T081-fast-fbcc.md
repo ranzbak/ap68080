@@ -109,11 +109,11 @@ answer is a register in 7, and the branch leaves RR in 2. This way only if both 
   another answer in front of everything, operands of 2^257, a denormal in FP0.
 - 2026-12-28 The first run of the whole set, one pipe: `t_cpushirq +slowack=15` failed, 105, 570 clocks to the handler (limit 567). With other steps between the interrupts (6 variants, 4,800 rounds) up to 589 with one pipe, 505 with two and on main. Not the FPU: the
   direction table has learnt something else, and the front end asks for a line that is not in the cache just before the interrupt. That fill waited for the bus behind the frame and the vector and then went in front of the handler's: 4 bursts,
-  85 clocks. It could always happen; main's predictions do not lead there in this test. The fetch unit begins no fill any more while an exception is under way (`exc`, the commit stage's `hold`): 497 and 502 clocks in the two variants measured again.
+  85 clocks. It could always happen; main's predictions do not lead there in this test. The fetch unit begins no fill any more while an exception is under way (`exc`, the commit stage's `hold`): 505 at most in the six variants, as on main.
 
 ## Result
 
-28 December 2026, branch `t081`: part 0 a428321, T081 2582fbc, two repairs b4cc05f, one more test 7cd8908. The RTL is that of b4cc05f.
+28 December 2026, branch `t081`: part 0 a428321, T081 2582fbc, two repairs b4cc05f, one more test 7cd8908, no fill during an exception f9b277a, whose RTL everything below has unless it says otherwise.
 
 | Acceptance | Result |
 |---|---|
@@ -121,9 +121,9 @@ answer is a register in 7, and the branch leaves RR in 2. This way only if both 
 | FTST, FBEQ and 2 ADDQ at most 5 | **4.0** with two pipes, 5.0 with one, the loop's SUBQ and BNE included |
 | FADD, FCMP and FBGT at most 12 a pass | **12.0** with SUBQ and BNE. The program's 200 passes: 2,586 clocks (12.9), with the predictor's training and the stores |
 | `study/t081/fcmp_fbcc.s`, 200 passes | 2,277 / 1,838 / 2,586 clocks, one pipe 2,270 / 2,262 / 2,584 (before: 13,303 / 7,324 / 4,789, the third with FP3 set; as the program was: 13,370 / 7,462 / 5,785) |
-| `tb/run_unit.sh fpu53 +seeds=20 +n=100000` | @U1 |
-| `tb/run_tests.sh`, two pipes; one pipe | @T2; @T1 |
-| `tb/run_rand.sh 1 300`, two pipes; one pipe | @R2; @R1 |
+| `tb/run_unit.sh fpu53 +seeds=20 +n=100000` | PASS, 0 mismatches, 2,000,020 commands (RTL of b4cc05f; the FPU is the same) |
+| `tb/run_tests.sh`, two pipes; one pipe | **ALL PASSED**, 725 runs; **ALL PASSED**, 725 runs |
+| `tb/run_rand.sh 1 300`, two pipes; one pipe | RAND PASS, 300 in step, 1,236,423 instructions; RAND PASS, 300 in step, 1,233,658 |
 | `tb/run_bench.sh`: nothing slower | nothing is, table below |
 | Generator: at least 5 in 100 instructions of an FPU seed | 6.4 in the 29 of the first 100 seeds with 15 % FPU instructions or more; 3.2 over all 100 |
 | Size: at most 150 LUTs; WNS +0.2 ns | `syn/gate_t081.sh`, **not run yet** (limit there 190, part 0 included). yosys, FPU alone: 6,375 before, 6,460 now, part 0 included; the rest of the core (agen, exec, fpif) is not in that number, estimated 50 |
@@ -145,11 +145,15 @@ How often an FBcc runs: Whetstone 634 a loop (349 behind something that is no co
 
 | Other checks | Result |
 |---|---|
-@OTHER
+| Lock step: `t_fbcc +irq=rand +wait=rand`, 6 seeds; `t_fbcc`, `t_fpu_dep` | LOCK PASS (b4cc05f) |
+| `tb/run_unit.sh useq`, X080=1 and 0; `backend` | PASS, 597,184 instructions each; PASS, seeds 0 to 19 (b4cc05f) |
+| `tb/run_unit.sh fetch`, PIPES=2 and 1, 25 seeds; `snoop`, both | PASS |
+| `tb/run_dualrand.sh 1 60` | ALL SAME, 9.2 % fewer clocks with two pipes (b4cc05f) |
+| `tb/build_decode.sh`; `tb/lint.sh` | DECODE PASS; LINT PASS |
 | Planted faults | 15 in T081, 3 in part 0, each found |
 
 **Paths longer** (none measured): the condition codes (`cc_e`, `p2_s`, `p2_z`, `p2_e` and `p2_bm`, or FPSR) by the choice of their place and the predicate to `fbc_tk`, `taken[0]`, `ex_mis` and the kill; the same to `rej` and `rej_d`; `x2`, `x3` and `cp2` by `fst_ra` to `rf_st` and
-the rounding of a stored single; `rf_st` to `c_a`; two compares of 60 bits to `cc_e` (new, one carry chain each); `fp_bsy`, `fv`, `bsr`, `bct` and `fp_ccb` to `f_hold`; `ex_v` to the write enable of the direction table; `n` of the uop in EX to `rej_x`.
+the rounding of a stored single; `rf_st` to `c_a`; two compares of 60 bits to `cc_e` (new, one carry chain each); `fp_bsy`, `fv`, `bsr`, `bct` and `fp_ccb` to `f_hold`; `ex_v` to the write enable of the direction table; `n` of the uop in EX to `rej_x`; the commit stage's `hold` to the start of a line fill.
 
 **Not checked:** timing and size, the FPU corpus, the board, a netlist run.
 
