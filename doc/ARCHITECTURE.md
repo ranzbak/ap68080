@@ -569,10 +569,11 @@ third copy of FP0 to FP7 (`rf_st`), rounds a single, and writes the long word in
 
 **Stores of an integer** (T080). FMOVE.B, .W and .L of a register, to memory or Dn, go through the pipeline as the class they are (011), without a destination operand:
 - P1 takes 16435 minus the exponent as the shift count, P2's alignment shifter so puts the place of 1 at bit 3 of `p3_sv`. P3 rounds and, for a negative number, negates with one adder (`p4_i`, 33 bits: the inverted number needs a
-  one when it is *not* rounded up). P4 sees whether that fits the format, takes the largest number if not, and writes the low bits of `dout`'s first long word. P6 writes FPSR in the order of the program: INEX2, or OPERR
-  and AIOP; no condition codes. An exponent that is far too large says so by the borrow of the shift count (`p2_big`).
+  one when it is *not* rounded up). P4 sees whether that fits the format, takes the largest number if not, and writes the low bits of `dout`'s first long word. No condition codes. An exponent that is far too large says so by the borrow of the shift count (`p2_big`).
 - The CHK takes the way of T068's (`way_n`) and leaves EX as an operation that reads the register: 5 clocks behind what writes it, by forwarding. The uops behind it wait in RR until `dout` has the number (`fl`, then `fp_jam`,
   a clock longer for class 011) and are a store of a constant then; into Dn a MOVE of the format's size, so the upper bits stay.
+- *The status* (INEX2, or OPERR and AIOP) waits in the FPU (`i_st`) until the instruction's END is in EX (`st_end`), which writes FPIAR too: if the store takes an access error, the instruction has not begun, and the handler
+  must find both as they were. (The stores of T068 write theirs with the CHK: there a handler can see INEX2 and FPIAR of a store that failed and is executed again.) With an exception enabled the state machine writes FPSR as before.
 - Only a register that may hold a denormal is rejected in EX (`ns`). Infinity is a number that is far too large. Of a quiet NaN the upper bits are the result: P1 gives the shift count that puts them there
   (`p2_in`), nothing rounds, negates or limits it. A signalling NaN and the other unusual operands go to the state machine, which holds `jam` until it is done; for a number it uses the same pipeline (`X_INT`).
 - 12 clocks from one to the next with the loop's DBRA, 5 more behind the operation that makes the number.

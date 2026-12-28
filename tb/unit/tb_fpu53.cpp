@@ -434,7 +434,7 @@ static std::vector<Cmd> gen(int n, V regs[8], u32& fpcr, u32& fpsr) {
 //------------------------------------------------------------------ the new FPU
 static u64 clocks, n_pipe, n_fsm, n_writes; static int errors, maxerr = 5;
 struct Wr { V v; int r, cmd; };
-static void idle_in() { t->n_req = t->n_fmwe = t->n_crwe = t->n_pcap = t->n_fsack = t->n_rwe = t->n_runimp = 0; }
+static void idle_in() { t->n_req = t->n_send = t->n_fmwe = t->n_crwe = t->n_pcap = t->n_fsack = t->n_rwe = t->n_runimp = 0; }
 static void tick() { t->eval(); t->clk = 1; t->eval(); t->clk = 0; t->eval(); clocks++; idle_in(); }
 static void say(const Cmd& c, int i, const char* what, const std::string& got, const std::string& want) {
 	errors++;
@@ -466,7 +466,6 @@ static void check_frame(const Cmd& c, int i) {
 static void settle() { while (t->pbusy || !t->idle) tick(); }
 static void run_new(const std::vector<Cmd>& v) {
 	std::deque<Wr> q;
-	std::deque<int> sq;                                    // stores of integers in the pipeline: `done` and the data come with P5
 	bool done = false;                                     // `done` for the command that waits
 	auto stored = [&](int i) {
 		const Cmd& c = v[i];
@@ -477,7 +476,6 @@ static void run_new(const std::vector<Cmd>& v) {
 	auto clock = [&] {                                     // one clock, and the register write it shows
 		tick();
 		done = t->done;
-		if (done && !sq.empty()) { stored(sq.front()); sq.pop_front(); done = false; }
 		if (t->w_we) {
 			V g; g.s = t->w_wd[2] >> 4 & 1; g.e = (t->w_wd[2] & 15) << 11 | t->w_wd[1] >> 21; g.m = ((u64)t->w_wd[1] << 32 | t->w_wd[0]) << 11;
 			n_writes++; (t->w_x ? n_fsm : n_pipe)++;
@@ -504,7 +502,6 @@ static void run_new(const std::vector<Cmd>& v) {
 		}
 		if (c.type == 3) {
 			clock(); clock();
-			if (!sq.empty()) { say(v[sq.front()], sq.front(), "stored", "nothing", "something"); sq.clear(); }
 			if (!q.empty()) { say(v[q.front().cmd], q.front().cmd, "result", "no write", str(q.front().v)); q.clear(); }
 			t->n_crsel = 1;
 			for (int r = 0; r < 8; r++) {
@@ -539,8 +536,10 @@ static void run_new(const std::vector<Cmd>& v) {
 		if (kd != c.x.kind || (kd == 3 && t->exc_vec != c.x.vec))
 			say(c, i, "outcome (0 done 1 unimplemented 2 data type 3 exception, vector)", std::to_string(kd) + ", " + std::to_string(kd == 3 ? t->exc_vec : 0),
 			    std::to_string(c.x.kind) + ", " + std::to_string(c.x.vec));
-		if (c.cls == 3 && t->pdone) sq.push_back(i);
-		else if (c.cls == 3 && (kd == 0 || kd == 3)) stored(i);
+		if (c.cls == 3 && t->pdone)                            // an integer in the pipeline: `done` comes with the data
+			for (k = 0; !done; clock()) if (++k > 9) { say(c, i, "stored", "nothing", "something"); return; }
+		if (c.cls == 3 && (kd == 0 || kd == 3)) stored(i);
+		if (c.cls == 3 && kd == 0 && !(c.fmt & 1) && c.fmt != 2) t->n_send = 1;
 		if (kd) {
 			if (kd == 3) { t->n_pcap = 1; clock(); clock(); clock(); }
 			if (errors < maxerr) check_frame(c, i);

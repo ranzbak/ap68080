@@ -82,6 +82,9 @@ frame. `t_fpint`: a table made by `tb/tools/gen_fpint.py` with its own arithmeti
   resumes, the state machine took the operation for a store, if the last command was one (`p1_io`, `go_res`); `fpu53` has that now.
 - 28 December 2026: main merged, with T079. A register now is ready with infinity or a quiet NaN, so these reach the integer's way: infinity is too large like any other number, a NaN gets a shift count and mode of its own.
   4 more planted faults there, each found.
+- 28 December 2026: random seed 294 (two pipes) failed: FMOVE.W to an address that takes an access error had set INEX2 and FPIAR before the handler ran. The status of an integer's store now waits for the END of its
+  instruction (`i_st`, `st_end`), and so does FPIAR. No clock more. `t_berr_two` 306 to 308 test it; the RTL as it was and FPIAR alone too early are both found. The stores of T068 (.S, .D, .X) have the same fault in main;
+  not touched here.
 
 ## Result
 

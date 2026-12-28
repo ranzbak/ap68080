@@ -260,7 +260,7 @@ ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X
 	.bsun_req(f_bsun), .bsun_enable(f_bsun_en),
 	.ia_we(f_iawe), .ia_wdata(f_iapc),
 	.fm_sel(f_fmsel), .fm_we(f_fmwe), .fm_wdata(f_din), .fm_rdata(f_fmrd),
-	.use_set(f_use), .fpu_used(f_used), .pbusy(f_pbusy), .soon(f_soon), .pdone(f_pdone),
+	.st_end(fse), .use_set(f_use), .fpu_used(f_used), .pbusy(f_pbusy), .soon(f_soon), .pdone(f_pdone),
 	.okv_next(f_okvn), .sel_x(1'b1), .aok_x(f_aok), .bok_x(f_bok),
 	.opmode_n(n_opm), .op_class_n(n_class), .src_fmt_n(n_fmt), .n_ld(ld), .taken(f_taken), .fr_ns(ns), .en0(en0), .nmw(f_nmw), .wr_n(f_wn), .st_ok(st_ok), .st_ra(st_ra), .st_rd(st_rd),
 	.fstate_unimp(s_unimp),
@@ -316,6 +316,8 @@ wire        fst = ex_v && left && sub == FC_CHK && fuse;
 // ... and a store that has, and whose other uops need nothing here (imm): the pipeline gets its status only (opclass 001)
 wire        fss = ex_v && left && sub == FC_CHK && !fuse && imm[0];
 wire        fsi = !fmt[0] && fmt != 3'd2;       // ... of an integer: the pipeline makes that (opclass 011)
+// (its status and FPIAR come with its END: the store may fail, and then there was no instruction)
+wire        fse = ex_v && adv && !sx_v && sub == FC_END && bw[15:6] == 10'b1111_0010_00 && aw[15:13] == 3'b011 && !aw[10] && aw[12:11] != 2'b01;
 // ... and a write of FPCR or FPSR: the FPU does it in the order of the operations (class 100)
 wire        fcr = ex_v && left && sub == FC_CRW && immb[3];
 wire        fsq = fst || fss || fcr;
@@ -888,11 +890,11 @@ always_ff @(posedge clk) begin
 		end
 		f_aok  <= ld ? f_okvn[n_srcr] : f_okvn[f_srcr];
 		f_bok  <= ld ? f_okvn[n_dstr] : f_okvn[f_dstr];
-		if (fst || fss) begin            // nobody reads FPIAR before all that have left are done
+		if (fst || (fss && !fsi) || fse) begin       // nobody reads FPIAR before all that have left are done
 			f_iawe <= 1'b1;
 			f_iapc <= pc;
-			mv_on  <= 1'b0;
 		end
+		if (fst || fss) mv_on <= 1'b0;
 
 		if (ea_we) eaa <= ea;
 		if (act) case (sub)

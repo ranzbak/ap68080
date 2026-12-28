@@ -4,7 +4,7 @@
 module fpu53 #(parameter PIPE = 1) (
 	input  logic         clk, clk_o, nreset,
 	// the new unit: everything "n_" is what its input registers take at the next edge
-	input  logic         n_req,
+	input  logic         n_req, n_send,
 	input  logic   [2:0] n_cls, n_fmt, n_sr, n_dr,
 	input  logic   [6:0] n_opm,
 	input  logic  [95:0] n_din,

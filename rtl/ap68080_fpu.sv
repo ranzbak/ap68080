@@ -70,6 +70,7 @@ module ap68080_fpu
 
 	input  wire         use_set,     // an instruction that is no operation used the FPU
 	output logic        fpu_used,
+	input  wire         st_end,      // the last store's instruction ends: with no exception enabled the status of an integer waits for that (the store may fail)
 	output wire         pdone,       // the request went into the pipeline (this clock); `done` follows only for the store of an integer
 	output wire   [7:0] okv_next,    // register-ready flags, next clock
 	input  wire         sel_x,       // those of src_r and dst_r come from aok_x, bok_x
@@ -348,6 +349,7 @@ logic  [2:0] p1_if, p2_if, p3_if, p4_if;                // ... unsigned, a word 
 logic        p2_in, p3_in, p4_in;                       // ... it is a NaN (and far too large): its upper bits are the result
 logic        p2_big, p3_hi, p4_hi, p5_iov, p6_iov;      // ... it is far too large; has bits above the 32; does not fit
 logic [32:0] p4_i;
+logic  [3:0] i_st;                                      // the status that waits: there is one, SNAN, OPERR, INEX2
 logic        p1_sgl, p2_sgl, p3_sgl, p4_sgl, p5_sgl;
 logic  [1:0] p1_k;
 logic        p1_fi, p2_fi, p3_fi, p1_rz, p2_rz, p3_rz;  // FINT or FINTRZ of a number with a fraction; FINTRZ
@@ -929,7 +931,7 @@ always_ff @(posedge clk) begin : fsm
 		fstate_cmd1 <= 16'd0; fstate_cmd3 <= 16'd0; fstate_stag <= 3'd0; fstate_dtag <= 3'd0;
 		fstate_flags <= 3'd0; fstate_fpt <= 96'd0; fstate_et <= 96'd0; fstate_grs <= 3'd0;
 		fstate_wbt <= 96'd0; fstate_fpiar_c <= 32'd0;
-		p1_x <= 1'b0; pcap_q <= 1'b0; r_res <= 1'b0;
+		p1_x <= 1'b0; pcap_q <= 1'b0; r_res <= 1'b0; i_st <= 4'd0;
 		r_tr <= 1'b0; r_c <= 1'b0; r_prog <= 1'b0; tr_on <= 1'b0; rm_q <= 2'd0; dv_run <= 1'b0;
 	end
 	else if (ce) begin
@@ -938,11 +940,18 @@ always_ff @(posedge clk) begin : fsm
 		done <= 1'b0; unimp <= 1'b0; unsupp <= 1'b0; exc_req <= 1'b0;
 		p1_x <= 1'b0;
 
-		if (p6_v) begin
-			if (!p6_so && !p6_io) fpsr[27:24] <= {p6_s, p6_z, &p6_e[14:13] && !p6_m[51], &p6_e[14:13] && p6_m[51]};
-			fpsr[15:8]  <= {2'b00, p6_e[15] || p6_iov, 3'b000, p6_inx, 1'b0};
+		if (p6_v && !p6_io) begin
+			if (!p6_so) fpsr[27:24] <= {p6_s, p6_z, &p6_e[14:13] && !p6_m[51], &p6_e[14:13] && p6_m[51]};
+			fpsr[15:8]  <= {2'b00, p6_e[15], 3'b000, p6_inx, 1'b0};
 			if (p6_inx) fpsr[3] <= 1'b1;
-			if (p6_e[15] || p6_iov) fpsr[7] <= 1'b1;
+			if (p6_e[15]) fpsr[7] <= 1'b1;
+		end
+		if (p5_v && p5_io) i_st <= {2'b10, p5_iov, p5_ix};
+		if (st_end && i_st[3]) begin
+			i_st[3]    <= 1'b0;
+			fpsr[15:8] <= {1'b0, i_st[2:1], 3'b000, i_st[0], 1'b0};
+			if (|i_st[2:1]) fpsr[7] <= 1'b1;
+			if (i_st[0])    fpsr[3] <= 1'b1;
 		end
 		if (cr_we && cr_sel == 2'd0) fpiar <= cr_wdata;
 		if (cr_iss ? src_fmt[1] : cr_we && cr_sel == 2'd1) fpsr <= cr_wdata & 32'h0FFF_FFF8;
@@ -1045,7 +1054,8 @@ always_ff @(posedge clk) begin : fsm
 				else if (pipe_issue) fpu_used <= 1'b1;
 				else if (fsm_acc) begin
 					fstate_unimp <= 1'b0; fstate_e1 <= 1'b0; fstate_busy <= 1'b0;
-					if (!(op_class == 3'b010 && src_fmt == 3'd7)) fpsr[15:8] <= 8'd0;     // (not FMOVECR)
+					i_st[3] <= 1'b0;
+					if (!(op_class == 3'b010 && src_fmt == 3'd7) && !(op_class == 3'b011 && q_int && en0)) fpsr[15:8] <= 8'd0;     // (not FMOVECR)
 					nst = S_CLS;
 				end
 
@@ -1127,7 +1137,7 @@ always_ff @(posedge clk) begin : fsm
 				nan   = a_n || (r_dy && b_n);
 				if (r_st) begin
 					if (r_fmt == 3'd3 || r_fmt == 3'd7)  begin cap_t <= 1'b1; cap_e1 <= 1'b1; nst = S_CAP; end
-					else if (a_u)                        begin cap_t <= 1'b1; nst = S_CAP; end
+					else if (a_u)                        begin fpsr[15:8] <= 8'd0; cap_t <= 1'b1; nst = S_CAP; end
 					else if (r_x) begin
 						dout <= sh_src;                  // (no status, so no trap)
 						done <= 1'b1; nst = S_IDLE;
@@ -1147,7 +1157,8 @@ always_ff @(posedge clk) begin : fsm
 					end
 					else if (a_n) begin                  // the quieted NaN's top bits
 						dout[95:64] <= {p1_am[52], 1'b1, p1_am[50:21]} >> (r_fmt == 3'd6 ? 24 : r_fmt == 3'd4 ? 16 : 0);
-						fpsr[a_sn ? 14 : 13] <= 1'b1; fpsr[7] <= 1'b1;
+						if (en0) i_st <= {1'b1, a_sn, !a_sn, 1'b0};
+						else begin fpsr[a_sn ? 14 : 13] <= 1'b1; fpsr[7] <= 1'b1; end
 						done <= en0;
 						nst = en0 ? S_IDLE : S_STDONE;
 					end
@@ -1266,8 +1277,9 @@ always_ff @(posedge clk) begin : fsm
 					X_RSB: nst = S_RSA;
 					X_RSA: begin r_nrm <= 1'b1; nst = S_RSH; end
 					X_INT: begin
-						if (p6_iov) begin fpsr[13] <= 1'b1; fpsr[7] <= 1'b1; end
-						if (p6_inx) begin fpsr[9] <= 1'b1; fpsr[3] <= 1'b1; end
+						if (en0) i_st <= {2'b10, p6_iov, p6_inx};
+						else if (p6_iov) begin fpsr[13] <= 1'b1; fpsr[7] <= 1'b1; end
+						else if (p6_inx) begin fpsr[9] <= 1'b1; fpsr[3] <= 1'b1; end
 						done <= en0;
 						nst = en0 ? S_IDLE : S_STDONE;
 					end
@@ -1462,6 +1474,7 @@ always_ff @(posedge clk) if (nreset && ce) begin
 		$display("FAIL: ap68080_fpu: the outside selection disagrees (%b, %b%b)", qs, aok_x, bok_x); $finish;
 	end
 	if (p6_z && |p6_m && (p6_t || (p6_x && r_k != K_CMP))) begin $display("FAIL: ap68080_fpu: a zero with a mantissa"); $finish; end
+	if (st_end && en0 && !i_st[3]) begin $display("FAIL: ap68080_fpu: an integer's store ends without a status"); $finish; end
 	if (p6_w && (fm_we || wb_we)) begin $display("FAIL: ap68080_fpu: two register writes"); $finish; end
 	if (p6_u && (u_cv || p6_v || rf_we)) begin $display("FAIL: ap68080_fpu: two register writes of a program"); $finish; end
 	if (pbusy && !idle_r) begin $display("FAIL: ap68080_fpu: the state machine runs beside the pipeline"); $finish; end

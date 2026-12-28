@@ -6,7 +6,7 @@
 `default_nettype none
 module fpu53_sh #(parameter PIPE = 1, parameter OREG = 1) (
 	input  wire         clk, nreset,
-	input  wire         n_req,
+	input  wire         n_req, n_send,     // (the END of an integer's store)
 	input  wire   [2:0] n_cls, n_fmt, n_sr, n_dr,
 	input  wire   [6:0] n_opm,
 	input  wire  [95:0] n_din,             // also FMOVEM's data
@@ -43,7 +43,7 @@ function automatic logic nice_mem(input logic [95:0] d, input logic [2:0] f);   
 	endcase
 endfunction
 /* verilator lint_on UNUSEDSIGNAL */
-logic        req, fmwe, crwe, pcap, fsack, rwe, runimp, rbusy, ret15, rfpt15, rst, nice, aok, bok;
+logic        req, st_end, fmwe, crwe, pcap, fsack, rwe, runimp, rbusy, ret15, rfpt15, rst, nice, aok, bok;
 logic  [2:0] cls, fmt, sr, dr, fmsel;
 logic  [6:0] opm;
 logic [95:0] din;
@@ -53,6 +53,7 @@ logic  [3:0] rwf;
 logic  [7:0] cusave;
 wire   [7:0] okvn;
 always_ff @(posedge clk) begin
+	st_end <= n_send & nreset;
 	{req, cls, fmt, sr, dr, opm, din} <= {n_req & nreset, n_cls, n_fmt, n_sr, n_dr, n_opm, n_din};
 	{fmwe, fmsel, crwe, crsel, crwd} <= {n_fmwe & nreset, n_fmsel, n_crwe & nreset, n_crsel, n_crwd};
 	{pcap, fsack, rwe, runimp, rst} <= {n_pcap, n_fsack, n_rwe, n_runimp, n_rst} & {5{nreset}};
@@ -88,7 +89,7 @@ ap68080_fpu #(.PIPE(PIPE)) u_fpu (
 	.cr_sel(crsel), .cr_we(crwe), .cr_wdata(crwd), .cr_rdata(o.cr_rdata), .bsun_req(1'b0), .bsun_enable(o.bsun_en),
 	.ia_we(1'b0), .ia_wdata(32'd0),
 	.fm_sel(fmsel), .fm_we(fmwe), .fm_wdata(din), .fm_rdata(o.fm_rdata),
-	.use_set(1'b0), .fpu_used(o.used), .pdone(o.pdone), .okv_next(okvn), .sel_x(1'b1), .aok_x(aok), .bok_x(bok),
+	.st_end(st_end), .use_set(1'b0), .fpu_used(o.used), .pdone(o.pdone), .okv_next(okvn), .sel_x(1'b1), .aok_x(aok), .bok_x(bok),
 	.opmode_n(n_opm), .op_class_n(n_cls), .src_fmt_n(n_fmt), .n_ld(1'b1), .taken(un.taken), .fr_ns(un.ns), .nmw(un.nmw), .wr_n(un.wr), .st_ok(un.st_ok), .st_ra({n_fmt, dr, fmsel[1:0]}), .st_rd(un.st), .en0(un.en0), .pbusy(o.pbusy), .soon(un.soon),
 	.fstate_unimp(o.fs_unimp), .fstate_busy(o.fs_busy), .fstate_wbte15(o.fs_wbte15),
 	.frestore_e1_pend(o.e1_pend), .frestore_resume(o.resume),
