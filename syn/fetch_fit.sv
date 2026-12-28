@@ -42,7 +42,7 @@ always_ff @(posedge clk) begin
 	fill_req <= fill_req_w; inv_rdy <= inv_rdy_w; inv_done <= inv_done_w; inv_hit <= inv_hit_w; fill_addr <= fill_addr_w;
 end
 ap68080_fetch #(.PIPES(PIPES)) u (.clk, .rst_n(rst_n_r), .d1_v(d1_v_w), .d1(d1_w), .stall(stall_r), .d1_nop(d1_nop_w),
-	.ex_v(ex_v_r), .ex_pc(ex_pc_r), .res(res_r), .dec_v(dec_v_r), .dec_kind(dec_kind_r), .dec_last(dec_last_r),
+	.ex_v(ex_v_r), .exc(1'b0), .ex_pc(ex_pc_r), .res(res_r), .dec_v(dec_v_r), .dec_kind(dec_kind_r), .dec_last(dec_last_r),
 	.dec_target(dec_target_r), .ras_top(ras_top_w), .miss_addr(miss_addr_w), .miss_dev(miss_dev_r), .empty(empty_r), .fill_req(fill_req_w), .fill_addr(fill_addr_w), .fill_v(fill_v_r),
 	.fill_data(fill_data_r), .fill_last(fill_last_r), .fill_keep(fill_keep_r), .inv_v(inv_v_r), .inv_all(inv_all_r),
 	.inv_addr(inv_addr_r), .inv_rdy(inv_rdy_w), .inv_done(inv_done_w), .inv_hit(inv_hit_w),

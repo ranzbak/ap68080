@@ -21,7 +21,7 @@ logic [31:1] ex_pc = 0, dec_last = 0, dec_target = 0, ras_top; bres_t res = '0; 
 logic [31:16] miss_addr; logic [31:4] fill_addr; logic [31:0] fill_data = 0;
 logic [3:0] tag_we; logic tag_wv, fl_on, fl_kill, sn_gone, refetch; logic [31:6] tag_ln; logic [11:6] sn_ln;
 logic sv, sall, xv = 0; logic [31:6] sln, xln = 0; logic stb = 0; logic [31:6] addr = 0;
-ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB)) fetch (.fill_bad(1'b0), .fe_v(), .fe_pc(), .fe_fa(), .*);
+ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB)) fetch (.exc(1'b0), .fill_bad(1'b0), .fe_v(), .fe_pc(), .fe_fa(), .*);
 ap68080_snoop #(.IC_KB(IC_KB)) dut (.clk, .rst(!rst_n), .stb, .addr, .tag_we, .tag_wv, .tag_ln, .fl_on, .fl_kill, .fl_ln(fill_addr[31:6]), .sn_ln, .sn_gone, .redir(ex_v), .refetch,
 	.v(sv), .all(sall), .ln(sln), .own, .rdy(inv_rdy && !xv), .done(inv_done));
 assign inv_v = sv || xv; assign inv_all = sall && !xv; assign inv_addr = xv ? xln : sln;

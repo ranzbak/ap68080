@@ -164,7 +164,7 @@ module ap68080
 	logic [31:6] st_ln;
 	logic [31:0] fill_data;
 	ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB), .BTC_N(BTC_N), .BTC_WAYS(BTC_WAYS), .BHT_N(BHT_N), .RAS_N(RAS_N), .X080(X080)) fetch (
-		.clk, .rst_n(!rst_f), .d1_v, .d1, .stall, .d1_nop, .ex_v(jump), .ex_pc(target[31:1]), .res,
+		.clk, .rst_n(!rst_f), .d1_v, .d1, .stall, .d1_nop, .ex_v(jump), .exc(hold), .ex_pc(target[31:1]), .res,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .miss_addr, .miss_dev, .empty, .fill_req, .fill_addr, .fill_v, .fill_data, .fill_last, .fill_keep, .fill_bad, .fe_v, .fe_pc, .fe_fa,
 		.inv_v(xh_v || sn_v || iv_v), .inv_all(xh_v ? xh_all : sn_v ? sn_all : iv_all), .inv_addr(xh_v ? xh_ln : sn_v ? sn_addr : iv_addr),
 		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit, .st_ln, .st_hit, .st_new, .tag_we, .tag_wv, .tag_ln, .fl_on, .fl_kill, .sn_ln, .sn_gone);

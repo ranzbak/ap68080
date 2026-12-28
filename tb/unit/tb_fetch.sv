@@ -31,6 +31,7 @@ int seed;
 logic [31:16] miss_addr; logic miss_dev = 0, empty = 0; int n_dev = 0;
 logic [31:4] fill_addr; logic [31:0] fill_data = 0; logic [31:6] inv_addr = 0;
 logic fill_bad = 0, fe_v; logic [31:1] fe_pc, fe_fa;
+wire exc;                             // the exception of a fetch error, until its ex_v
 ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB), .BTC_N(BTC_N)) dut (.*);
 
 // memory: 64 MB apart, two times 256 KB
@@ -47,6 +48,7 @@ int t_dev = 0, seeds, seed0, steps, now, idle, fails = 0;
 int n_i, n_clk, n_ret, n_retmis, n_mis, n_br, n_long, n_smc, n_dec, n_bad, t_i = 0, t_clk = 0, t_ret = 0, t_retmis = 0, t_bad = 0, t_br = 0, t_mis = 0;
 int p_stall, lat_ex, lat_mem, p_gap, p_inv, p_err;
 int t_fe = 0, fe_w; logic [31:1] fe_p, fe_a; logic lbad [16]; logic was_red, was_bad;     // was_bad: slot 1's prediction was refused, slot 0 waits
+assign exc = fe_w >= 0;
 logic [31:0] alone;                                // behind an instruction that went out alone, nothing since
 // the second slot's cases: how often
 typedef enum { C_PAIR, C_CROSS, C_BEHIND, C_TAKEN, C_TAKEN_CROSS, C_TAKEN0, C_BAD, C_BAD_STALL, C_BAD_DEC, C_DEC, C_RET, C_FIRST, C_PART, C_UNK, C_FE, C_FE_CROSS, C_N } c_t;
