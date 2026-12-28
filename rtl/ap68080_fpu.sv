@@ -417,7 +417,7 @@ wire   [2:0] rf_wa  = p6_w ? p6_d[2:0] : wb_r ? r_dst : fm_sel;
 
 // FMOVERZ and FMOVEURZ, stores that cut whatever the FPCR says
 function automatic logic is_rz(input logic [6:0] op);
-	is_rz = X080 && {op[6:2], op[0]} == 6'd1;
+	is_rz = X080 && (op | 7'h02) == 7'h03;
 endfunction
 
 // FMOVEM into a register: to nearest; a NaN is cut, its lost bits kept as a one in the last place (so it stays a NaN)
@@ -862,14 +862,14 @@ always_ff @(posedge clk)
 // single and double: rounded, its range and its exponent field, while the operand is classified
 wire         sd_isS = (r_fmt == 3'd1);
 wire         sd_up  = sd_isS && round_up(rnd_mode, p1_as, p1_am[29], p1_am[28], |p1_am[27:0]);
-wire  [24:0] sd_mi  = {1'b0, p1_am[52:29]} + 25'd1;
-logic [52:0] sd_m;
+wire  [23:0] sd_mi  = {1'b0, p1_am[51:29]} + 24'd1;
+logic [51:0] sd_m;
 logic [10:0] sd_E;
 logic        sd_c, sd_x, sd_gt, sd_eq, sd_den, sd_ov;
 always_ff @(posedge clk) if (ce) begin
 	if (fst == S_CLS) begin
-		sd_m   <= sd_isS ? {sd_up ? sd_mi[23:0] : p1_am[52:29], 29'd0} : p1_am;
-		sd_c   <= sd_up && sd_mi[24];
+		sd_m   <= sd_isS ? {sd_up ? sd_mi[22:0] : p1_am[51:29], 29'd0} : p1_am[51:0];
+		sd_c   <= sd_up && sd_mi[23] && p1_am[52];
 		sd_x   <= sd_isS && |p1_am[28:0];
 		sd_gt  <= p1_ae > (sd_isS ? 17'd16510 : 17'd17406);
 		sd_eq  <= p1_ae == (sd_isS ? 17'd16510 : 17'd17406);
@@ -880,7 +880,7 @@ always_ff @(posedge clk) if (ce) begin
 		sd_E  <= p1_ae[10:0] + (sd_isS ? 11'd128 : 11'd1024) + {10'd0, sd_c};
 	end
 	if (fst == S_X && p6_x) begin        // a denormal
-		sd_m <= p6_m;
+		sd_m <= p6_m[51:0];
 		sd_E <= {10'd0, p6_m[52]};       // (rounded up to the smallest normal number: its exponent)
 		sd_x <= p6_inx;
 	end
