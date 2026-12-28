@@ -4,7 +4,7 @@
 ; one: all 32 conditions behind FCMP and FTST, whose registers are in the register file, just made, in memory or an integer, and behind FADD; eight of them
 ;    behind the others (macros c_*): what else sets the condition codes, two compares, a compare that a wrong prediction throws away, a TRAP, an access error,
 ;    a denormal operand, a store, FRESTORE; and with 0 to 12 clocks between an operand's making and the compare
-; Each runs with 32 pairs of operands, so its branch is taken and not, predicted right and wrong.  With +irq=rand interrupts come in between; their handler, as
+; Each runs with 34 pairs of operands, so its branch is taken and not, predicted right and wrong.  With +irq=rand interrupts come in between; their handler, as
 ; those of TRAP and trace, uses the FPU itself.
 ; bsun: with BSUN enabled every condition behind an unordered compare: a trap in front of the branch or none.  trc: under the T1 trace
 ;   n  number of the instructions in front, below: another decision   100 + n  another FPSR   201 a trap or none  202 its PC  203 the branch then
@@ -160,6 +160,12 @@ c_29	macro
 	fmove.l	#0,fpcr
 	ftst.x	fp1
 	endm
+c_30	macro				; the state machine compares a large one, and is done before the FBcc is in EX
+	fcmp.d	(a0),fp1
+	add.l	d4,d2
+	add.l	d2,d2
+	add.l	d2,d2
+	endm
 ; ... with \1 clocks in between; k_a the source, k_b the destination, k_t of FTST
 k_a	macro
 	fmove.x	fp0,fp3
@@ -186,6 +192,7 @@ k_t	macro
 pair	macro				; condition, macro, number
 	ror.l	#1,d7
 	move.w	#\3,d6
+	ftst.x	fp2			; an older compare with another answer, and it was an ordinary one (fp_odd)
 	fmove.l	#0,fpsr
 	\2
 	dc.w	$F280|(\1)
@@ -300,6 +307,7 @@ bsun1	macro				; condition, 1: enabled in front
 	bne.l	bad
 	endm
 bsun:	fmove.s	#$7FC00000,fp5
+	fmovem.x (den).l,fp0		; (EX looks at a register for a store, too: this one may trap)
 	fmove.l	#1,fp1
 	moveq	#1,d3
 .l:	
@@ -330,6 +338,7 @@ dz	macro
 	cmp.l	#.b\@,(xpc).l
 	bne.l	bad
 	endm
+	move.w	#$2700,sr		; (an interrupt's handler would take it)
 	dz	0
 	dz	50
 	rts
@@ -410,7 +419,8 @@ h_\1:	move.w	#\1,(IRQANS).l
 	h_irq	4
 	h_irq	5
 	h_irq	6
-	h_irq	7
+h_7:	move.w	#7,(IRQANS).l		; (without the FPU, for nothing masks it: see dz)
+	rte
 
 	cnop	0,16
 den:	dc.l	$00000000,$12345678,$9ABCD800
@@ -464,6 +474,9 @@ x_s	macro				; 2^-59
 	endm
 x_g	macro				; large: no ordinary number
 	dc.l	$41000000,$80000000,0
+	endm
+x_mg	macro
+	dc.l	$C1000000,$80000000,0
 	endm
 tab:	x_1
 	x_2
@@ -531,6 +544,8 @@ tab:	x_1
 	x_1
 	x_1
 	x_g
+	x_1
+	x_mg
 tabe:	x_1				; (c_19 reads behind the last pair)
 	x_1
 	x_1
@@ -566,6 +581,7 @@ one:	all	c_1,1
 	some	c_27,27
 	some	c_28,28
 	some	c_29,29
+	some	c_30,90
 n	set	0
 	rept	13
 	pair	$12,k_a,30+n

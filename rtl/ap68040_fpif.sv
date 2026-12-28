@@ -244,6 +244,7 @@ logic [95:0] f_dout, f_fmrd;
 logic  [3:0] f_cc;
 logic  [2:0] f_cce, f_ccp;     // {N,Z,NAN} of the last compare, before its operation; in P2 or left there
 logic        f_cceok, f_p1v;
+logic        cc_sm;            // ... the state machine has or had that one: nothing in P2
 logic [31:0] f_crrd;
 logic        f_bsun_en;
 logic        s_unimp, s_busy, s_wbte15, s_e1pend, s_resume;
@@ -788,6 +789,7 @@ always_ff @(posedge clk)
 		if (ld) begin hv <= q_ne || fsq || req; hl <= q_ne || fsq; end
 		frun <= (hv && hl && f_taken && !f_pdone) || (frun && !f_done);
 		piped <= hv && hl && f_pdone && !f_class[2];
+		if (hv && hl && f_taken) cc_sm <= !f_pdone;
 		stsy <= fsq || hv || q_ne || (frun && !f_done) || f_pbusy;
 		ccb  <= fsq || hv || q_ne || (frun && !f_done && !f_soon);
 		jam  <= (hv && hl && !f_pdone && !f_nmw) || q_ne || push || (frun && !f_done);
@@ -807,7 +809,7 @@ end
 wire  [2:0] bcc = bc_w == ap68080_pkg::CC_E ? f_cce : bc_w == ap68080_pkg::CC_P2 ? f_ccp : {f_cc[3:2], f_cc[0]};
 assign bc_t  = fp_cond(bc_p, {bcc[2:1], 1'b0, bcc[0]});
 assign bc_un = bc_p[4] && bcc[0];
-assign bc_no = bc_w == ap68080_pkg::CC_E ? !f_cceok : jam || (bc_w == ap68080_pkg::CC_P2 && (hv || f_p1v));
+assign bc_no = bc_w == ap68080_pkg::CC_E ? !f_cceok : jam || (bc_w == ap68080_pkg::CC_P2 && (hv || f_p1v || cc_sm));
 
 // the source and destination registers as they will be next cycle (CHK
 // with DISP, DISP, the MVR read): the FPU's register-ready flags are

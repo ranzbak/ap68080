@@ -354,7 +354,7 @@ module ap68080_units
 				default: den = 1'b0;
 			endcase
 			l     = x.un == U_FP && x.cond == FC_CHK && x.sz == SZ_W && x.n == 3'd0;
-			xs    = x.un == U_FP && x.cond == FC_CHK && x.sz != SZ_W && x.imm[0];
+			xs    = x.un == U_FP && x.cond == FC_CHK && x.sz != SZ_W && x.n == 3'd0 && x.imm[0];      // (n: the last clock of a uop that waited has another `cond`)
 			si    = !f[0] && f != 3'd2;                   // (an integer: the state machine takes all but these)
 			rej_x = (xs && (si ? ns[x.alt[25:23]] : !st_ok[x.alt[25:23]])) || l && ((x.alt[31:29] == 3'b000 && ns[f]) || (x.alt[21] && ns[x.alt[25:23]]));       // (opmode bit 5: two operands)
 			cw    = x.un == U_FP && x.cond == FC_CRW && x.n == 3'd0 && x.imm_b[3];

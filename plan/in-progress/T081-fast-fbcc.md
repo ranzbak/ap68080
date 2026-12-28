@@ -101,8 +101,12 @@ answer is a register in 7, and the branch leaves RR in 2. This way only if both 
 - Limitation of the fetch unit found by `t_overlap` 24: the direction table did not learn from a branch resolved within two clocks behind another one. A loop's DBRA right behind an FBcc stayed wrong for ever (19 clocks a round, not 4). Now only the
   clock directly behind is lost, and there a wrong prediction wins. xSysInfo's Dhrystone with two pipes: 540.4 to 507.0 clocks.
 - The study program never set FP3 (a NaN after reset), so its third loop measured FBGT with BSUN: it sets it now. `t_overlap` has the three loops with their limits (24, 54 to 58).
-- Planted faults, 13, each in a copy: a counter one clock short (`t_overlap`; without the check for it also `t_fbcc`), the way kept over a kill, an older operation's codes, BSUN not signalled, operands swapped for negative numbers, zeros of
+- Planted faults, 13 (15 with the two below), each in a copy: a counter one clock short (`t_overlap`; without the check for it also `t_fbcc`), the way kept over a kill, an older operation's codes, BSUN not signalled, operands swapped for negative numbers, zeros of
   different sign, an unusual operand's answer used, FPSR read too early, a register read too early, a compare that waits not seen, the port of the second of two compares, a pending exception not taken. The last two passed at first; the test has a case for each now.
+- 2026-12-28 `run_rand.sh 1 120` found two faults of T081 that the directed tests did not have (seeds 95 and 113). (1) An FCMP that the state machine does (a number that is large, but no NaN) and an FBcc a few clocks behind it: the branch waited
+  until the state machine was done and then took what the last compare *in P2* had left. `cc_sm` in fpif says so now, the branch is issued again and reads FPSR. (2) An FBcc that waited in EX (exception enabled, FPU not used yet) and is taken has
+  `cond` 0 in its last clock, as a store's CHK; with an odd condition and an FP0 that may trap EX rejected it for ever. The test for a store asks for `n` = 0 now. `t_fbcc` has both (each found when planted): an older compare with
+  another answer in front of everything, operands of 2^257, a denormal in FP0.
 
 ## Result
 
