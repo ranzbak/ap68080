@@ -314,6 +314,19 @@ def fpu():
     return row(r)
 
 
+def fpdec():
+    """an FPU instruction; or FCMP or FTST and its FBcc, over an instruction or none"""
+    if chance(.78): return fpu()
+    opm = pick([0x38, 0x38, 0x3A])
+    if chance(.6): c = I(0xF200, rnd(8) << 10 | rnd(8) << 7 | opm)
+    else:
+        f = pick([0, 1, 2, 4, 5, 5, 6])
+        e, w = fea(FSIZE[f], False)
+        c = I(0xF200 | e, 0x4000 | f << 10 | rnd(8) << 7 | opm, *w)
+    l = L()
+    return [c] + [row() for _ in range(pick([0, 0, 0, 0, 1, 2]))] + [I(0xF280 | rnd(32), rel(l))] + [fpu() if chance(.3) else row() for _ in range(rnd(3))] + [l]
+
+
 AM = sorted(set(gen_ammx.OPS.values()))
 
 
@@ -680,7 +693,7 @@ def program():
     S.keep, S.bracket = set(), 0
     # what this program is made of: a mixture, or mostly one kind
     w = [R.random() ** 2 * v for v in (3, 1.2, 1.2, 1.2, .7)]
-    MIX['one'] = ([row, int80, fpu, ammx, pointer], [w[0] + .3] + w[1:])
+    MIX['one'] = ([row, int80, fpdec, ammx, pointer], [w[0] + .3] + w[1:])
     MIX['groups'] = [R.random() ** 2 * v for v in (4, 2.5, 2, 1, 1.5, 3, 1.5, 1, 1.5, .8, .5, 1.2, .3, 4, .4)]
     S.dirty = chance(.75)
     MIX['dtt'] = DTT if S.dirty else [v for v in DTT if v & 0x60 != 0x20]

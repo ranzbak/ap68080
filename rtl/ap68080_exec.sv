@@ -11,6 +11,9 @@
 // the unit's result stands in for both operands and the uop is a MOVE, or a Bcc whose condition is the unit's.
 // With one slot the result has slot 1's input of the operand multiplexers; with two it goes into the operand registers instead of `u_res`.
 //
+// An FBcc that does not wait (n = 0) is a Bcc whose condition the FPU has, in the same clock.  For that a compare reads its FP registers in DC2 and
+// DC3, FPn first, by the port of the stores; no uop that uses it can come right behind a compare.
+//
 // Slot 1's Bcc on flags of slot 0 (ex_t.lb) is no branch here: `w_wrong`, in WB, looks at the CCR.
 //
 // A uop with a late result passes EX like one that writes nothing.  Per flag the CCR knows which one owes it: `owe`, and `owt`,
@@ -18,7 +21,7 @@
 `default_nettype none
 module ap68080_exec
 	import ap68040_pkg::*;
-	import ap68080_pkg::ex_t, ap68080_pkg::ee_t, ap68080_pkg::ag_t, ap68080_pkg::late_t;
+	import ap68080_pkg::ex_t, ap68080_pkg::ee_t, ap68080_pkg::ag_t, ap68080_pkg::late_t, ap68080_pkg::U_FP;
 #(
 	parameter int PIPES = ap68080_pkg::PIPES
 )(
@@ -52,6 +55,9 @@ module ap68080_exec
 	input  wire logic [63:0]                   wst_rd,
 	output logic      [7:0]                    fst_ra,      // ... an FP register: format, register, long word
 	input  wire logic [31:0]                   fst_rd,
+	output logic                               ex_fcp,      // EX has an FCMP or FTST
+	output logic                               ex_fbc,      // ... an FBcc that does not wait
+	input  wire logic                          fbc_tk,      // ... and its condition
 	// EX
 	output logic      [PIPES-1:0]              ex_v,
 	output logic      [PIPES-1:0]              ex_d_v,
@@ -136,7 +142,18 @@ module ap68080_exec
 	end
 	assign ux = ex_x[0];
 	assign wst_ra = {x2[0].alt[7], x2[0].alt[31:28]};
-	assign fst_ra = {x2[0].alt[28:23], x2[0].imm[3:2]};
+	logic cp2, cp3;                              // DC2, DC3: a compare
+	always_ff @(posedge clk) begin
+		cp2 <= v1[0] && x1[0].un == U_FP && x1[0].cond == FC_CHK && x1[0].sz == SZ_W && x1[0].alt[21:19] == 3'b111;
+		cp3 <= cp2; ex_fcp <= cp3;
+		if (!ex_w) ex_fbc <= x3[0].un == U_FP && x3[0].br == BR_COND && x3[0].n == 3'd0;
+	end
+	assign fst_ra = {x2[0].alt[28:26], cp3 && !cp2 ? x3[0].alt[28:26] : x2[0].alt[25:23], x2[0].imm[3:2]};
+`ifndef SYNTHESIS
+	always_ff @(posedge clk) if (!rst && !kill && cp3 && v2[0] && x2[0].wst && x2[0].op == OP_FPU && x2[0].imm[3:2] != 2'd3) begin
+		$display("FAIL: exec: a store of an FP register right behind a compare"); $finish;
+	end
+`endif
 	always_comb for (int p = 0; p < PIPES; p++) begin ex_d_v[p] = ex_x[p].d_v; ex_d_reg[p] = ex_x[p].d_reg; end
 	assign ex_upd_v = ue.v; assign ex_upd_reg = ue.r;
 
@@ -207,7 +224,7 @@ module ap68080_exec
 				S_R0:    b[g] = wb_res[0];
 				default: b[g] = PIPES == 1 ? u_res : wb_res[PIPES-1];
 			endcase
-			taken[g] = ex_x[g].br != BR_COND || (ex_c[g].dec ? !cc[g] && (b[g][15:0] != 16'd0 || (!ex_c[g].wd && b[g][31:16] != 16'd0)) : cc[g]);
+			taken[g] = ex_x[g].br != BR_COND || (ex_c[g].dec ? !cc[g] && (b[g][15:0] != 16'd0 || (!ex_c[g].wd && b[g][31:16] != 16'd0)) : g == 0 && ex_fbc ? fbc_tk : cc[g]);
 			ex_mis[g] = ex_x[g].br != BR_NONE && (taken[g] != ex_x[g].pred || ex_em[g] ||
 				(ex_x[g].br == BR_A && a[g] != ex_x[0].alt) || (g == 0 && ex_x[g].br == BR_B && b[g] != ex_x[0].alt));
 			ex_odd[g] = (ex_x[g].br == BR_A && a[g][0]) || (g == 0 && ex_x[g].br == BR_B && b[g][0]) || (ex_x[g].br == BR_EA && ex_x[0].alt[0]);

@@ -232,11 +232,41 @@ loops:	begin	10			; DBRA alone
 	add.l	d1,d2
 	endr
 	finish	19,29,28
-	begin	24
+	begin	24			; a compare of what is in the register file: its branch comes right behind it (T081)
 	fcmp.x	fp0,fp3
 	fbgt	.n
 	addq.l	#1,d2
-.n:	finish	24,17
+.n:	finish	24,4
+	fmove.l	#3,fp3
+	fmove.l	#4,fp4
+	begin	54
+	rept	4
+	fcmp.x	fp3,fp4
+	fblt	bad
+	endr
+	finish	54,9
+	begin	55
+	rept	2
+	ftst.x	fp3
+	fbeq	bad
+	addq.l	#1,d3
+	addq.l	#1,d2
+	endr
+	finish	55,9,7
+	fmove.l	#0,fp6
+	begin	56			; ... of a sum: 5 clocks for that, 4 for the answer
+	fadd.x	fp3,fp6
+	fcmp.x	fp3,fp6
+	fblt	bad
+	finish	56,11
+	begin	57			; ... with an integer: two passes, 9 clocks
+	fcmp.l	d1,fp3
+	fbne	bad
+	finish	57,11
+	begin	58			; FPSR has the codes 14 clocks behind any other operation
+	fadd.x	fp3,fp4
+	fblt	bad
+	finish	58,11
 	; the FPU's instructions that only move data; the stack pointer is a0
 	lea	(BUF+$100).l,a0
 	begin	11			; FPSR to Dn

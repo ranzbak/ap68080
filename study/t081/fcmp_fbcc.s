@@ -6,6 +6,7 @@ start:	move.l	#$80008000,d0
 	movec	d0,cacr
 	fmove.l	#3,fp1
 	fmove.l	#4,fp2
+	fmove.l	#0,fp3
 	moveq	#0,d3
 	move.l	#200,d0
 	move.w	#1,($F108).l

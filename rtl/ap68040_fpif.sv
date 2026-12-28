@@ -32,7 +32,8 @@
 //         result: the signed byte adjustment of (An)+ / -(An)             //
 //   MVR   MVW   FMOVEM: raw register read / write of the next slot; with a//
 //         static list (CHK latches it: mv_l) of the next register in it   //
-//   COND  FBcc / FScc / FTRAPcc;  DBCC  FDBcc (B = Dn)                     //
+//   COND  FBcc / FScc / FTRAPcc;  DBCC  FDBcc (B = Dn).  FBcc: bit 3 of    //
+//         immb, as CRR's; the predicate is imm                            //
 //   SV0   SVW   FSAVE: frame size (signed for -(An)) / frame word imm/4   //
 //   RS0   RSW   FRESTORE: header check, frame size / frame word immb/4    //
 //                                                                          //
@@ -105,6 +106,14 @@ module ap68040_fpif
 	output logic        piped,          // an operation that has left EX went into the pipeline, the clock before
 	output logic        slow,           // an exception is enabled or pending, or an operation released: every CHK waits in EX
 	output logic        stsy,           // FPSR does not have everything yet (for a uop in RR, that reads it three clocks later)
+	output logic        ccb,            // ... nor will have the condition codes in 5 clocks (or: jam then)
+	// an FBcc that leaves EX in its first clock: its predicate, and where the condition codes are (ap68080_pkg.sv CC_*)
+	input  logic        cp_v, cp_t,     // EX has an FCMP or FTST, FTST: its registers came by st_ra in the two clocks before
+	input  logic  [1:0] bc_w,
+	input  logic  [5:0] bc_p,
+	output logic        bc_t,           // it is taken
+	output logic        bc_un,          // ... signals
+	output logic        bc_no,          // they are not there: issue it again
 	output logic  [7:0] ns,             // registers that may hold an operand that traps
 	// a store of a register that is ordinary (st_ok) needs no uop here but its CHK, which sends its status through the pipeline.
 	// The value is read beside it, st_ra: format, register, long word; bsy: these registers do not have theirs yet
@@ -233,6 +242,8 @@ logic        fresh;            // a fused CHK's request went out last cycle
 logic  [7:0] f_excvec, f_curvec;
 logic [95:0] f_dout, f_fmrd;
 logic  [3:0] f_cc;
+logic  [2:0] f_cce, f_ccp;     // {N,Z,NAN} of the last compare, before its operation; in P2 or left there
+logic        f_cceok, f_p1v;
 logic [31:0] f_crrd;
 logic        f_bsun_en;
 logic        s_unimp, s_busy, s_wbte15, s_e1pend, s_resume;
@@ -256,7 +267,7 @@ ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X
 	.din(f_din), .din_nice(f_dnice), .done(f_done), .accepted(f_accepted),
 	.unimp(f_unimp), .unsupp(f_unsupp),
 	.exc_req(f_excreq), .exc_vec(f_excvec), .dout(f_dout),
-	.fpcc(f_cc),
+	.fpcc(f_cc), .cp_v(cp_v), .cp_t(cp_t), .cc_e(f_cce), .cc_eok(f_cceok), .cc_p(f_ccp), .p1_busy(f_p1v),
 	.cr_sel(f_crsel), .cr_we(f_crwe), .cr_wdata(f_din[95:64]), .cr_rdata(f_crrd),
 	.bsun_req(f_bsun), .bsun_enable(f_bsun_en),
 	.ia_we(f_iawe), .ia_wdata(f_iapc),
@@ -332,7 +343,7 @@ wire        fsi = !fmt[0] && fmt != 3'd2;       // the store of an integer: the 
 wire  [6:0] opm = ext[6:0];
 wire        is_gen   = (opw[15:6] == 10'b1111_0010_00);
 wire        is_cc    = (opw[15:6] == 10'b1111_0010_01);   // FScc FDBcc FTRAPcc
-wire        is_bcc   = (opw[15:7] == 9'b1111_0010_1);
+wire        is_bcc   = sub == FC_COND && immb[3];
 wire        is_fsave = (opw[15:6] == 10'b1111_0011_00);
 wire        is_frest = (opw[15:6] == 10'b1111_0011_01);
 wire        is_ftrap = is_cc && (eam == 3'd7) && (ear >= 3'd2) && (ear <= 3'd4);
@@ -663,9 +674,11 @@ always_comb begin
 			FC_COND, FC_DBCC: begin
 				logic [5:0] pred;
 				logic c;
-				pred = is_bcc ? opw[5:0] : ext[5:0];
+				pred = is_bcc ? imm[5:0] : ext[5:0];
 				c = fp_cond(pred, f_cc);
-				if (pred[4] && f_cc[0] && f_bsun_en) begin
+				if (is_bcc && bg) hold = 1'b1;
+				else if (is_bcc && pend) xvec = pend_vec;
+				else if (pred[4] && f_cc[0] && f_bsun_en) begin
 					xvec = VEC_BSUN; dkill = 1'b1; st_kill = 1'b1;     // (taken in front of the instruction: nothing is written)
 				end
 				else if (sub == FC_DBCC) begin
@@ -718,7 +731,7 @@ always_comb begin
 		FC_LIST: res = ext_q[11] ? lst_dyn(opw_q, av[7:0]) : lst_q;
 		FC_MVR:  res = mv_rev ? f_fmrd[31:0] : f_fmrd[95:64];
 		FC_DBCC: res = dbcc_res;
-		FC_COND: res = {bv[31:8], {8{fp_cond(is_bcc ? opw[5:0] : ext[5:0], f_cc)}}};   // FScc
+		FC_COND: res = {bv[31:8], {8{fp_cond(ext[5:0], f_cc)}}};   // FScc
 		FC_SV0:  res = ea_pd ? -{25'd0, kbytes(sv_now)} : {25'd0, kbytes(sv_now)};
 		FC_SVW:  res = (fr_kind == 2'd3) ? busy_word(imm[6:2]) :
 		               (fr_kind == 2'd2) ? unimp_word(imm[6:2]) :
@@ -768,7 +781,7 @@ assign ld    = !hv || f_taken;
 assign fbusy = (hv && hl) || q_ne || frun;
 assign slow  = !en0 || pend || bg || !f_used;       // (unused: a read of a control register, too, must be seen by the next FSAVE)
 always_ff @(posedge clk)
-	if (!nreset) begin qw <= '0; qr <= '0; hv <= 1'b0; hl <= 1'b0; frun <= 1'b0; jam <= 1'b0; jam_rr <= 1'b0; stsy <= 1'b0; piped <= 1'b0; bsy <= '0; end
+	if (!nreset) begin qw <= '0; qr <= '0; hv <= 1'b0; hl <= 1'b0; frun <= 1'b0; jam <= 1'b0; jam_rr <= 1'b0; stsy <= 1'b0; ccb <= 1'b0; piped <= 1'b0; bsy <= '0; end
 	else begin
 		if (push) qw <= qw + 3'd1;
 		if (q_ne && ld) qr <= qr + 3'd1;
@@ -776,6 +789,7 @@ always_ff @(posedge clk)
 		frun <= (hv && hl && f_taken && !f_pdone) || (frun && !f_done);
 		piped <= hv && hl && f_pdone && !f_class[2];
 		stsy <= fsq || hv || q_ne || (frun && !f_done) || f_pbusy;
+		ccb  <= fsq || hv || q_ne || (frun && !f_done && !f_soon);
 		jam  <= (hv && hl && !f_pdone && !f_nmw) || q_ne || push || (frun && !f_done);
 		jam_rr <= (hv && hl && ((!f_pdone && !f_nmw) || f_class == 3'b011)) || q_ne || push || (frun && !f_done && !f_soon);
 		bsy  <= f_wn | {8{(hv && hl && !f_pdone) || q_ne || push || (frun && !f_done)}} | ({7'd0, fst && opm != 7'h38 && opm != 7'h3A} << ext[9:7]);
@@ -788,6 +802,12 @@ always_ff @(posedge clk) if (nreset) begin
 	if (fsq && slow) begin $display("FAIL: fpif: an operation has left EX in the slow state"); $finish; end
 end
 // synthesis translate_on
+
+// FBcc in EX.  Behind a compare that did not go straight through the pipeline P2 has nothing for it; an unusual operand has no early answer
+wire  [2:0] bcc = bc_w == ap68080_pkg::CC_E ? f_cce : bc_w == ap68080_pkg::CC_P2 ? f_ccp : {f_cc[3:2], f_cc[0]};
+assign bc_t  = fp_cond(bc_p, {bcc[2:1], 1'b0, bcc[0]});
+assign bc_un = bc_p[4] && bcc[0];
+assign bc_no = bc_w == ap68080_pkg::CC_E ? !f_cceok : jam || (bc_w == ap68080_pkg::CC_P2 && (hv || f_p1v));
 
 // the source and destination registers as they will be next cycle (CHK
 // with DISP, DISP, the MVR read): the FPU's register-ready flags are
@@ -1033,9 +1053,10 @@ always_ff @(posedge clk) begin
 			end
 			FC_COND, FC_DBCC: if (adv) begin
 				logic [5:0] pred;
-				pred = is_bcc ? opw[5:0] : ext[5:0];
+				pred = is_bcc ? imm[5:0] : ext[5:0];
 				// a signaling predicate on unordered sets BSUN
-				if (pred[4] && f_cc[0]) f_bsun <= 1'b1;
+				if (is_bcc && pend) pend <= 1'b0;
+				else if (pred[4] && f_cc[0]) f_bsun <= 1'b1;
 			end
 			FC_END: if (adv) begin
 				sx_v <= 1'b0; sx_kill <= 1'b0;

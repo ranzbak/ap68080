@@ -96,6 +96,13 @@ answer is a register in 7, and the branch leaves RR in 2. This way only if both 
   ALL PASSED (four modes; one pipe: `t_berr_two`, `t_fpstore`, `t_fpint`, `t_overlap`), `run_lock.sh t_berr_two` LOCK PASS. Clocks as before: Whetstone 325,092, Dhrystone 704.6, Savage 1342.9, FMatrix 395,568, FMath 514.0.
   Planted: `st_n` not looked at (found by `t_berr_two` 309 and `t_fpstore`), the status of a failed store not thrown away (309), FPIAR written with the CHK (306). Left as it is: a store on the old way (unusual operand, an
   exception enabled) writes FPSR and FPIAR before its memory access.
+- 2026-12-28 T081 built; `doc/ARCHITECTURE.md` section 9, "FBcc as a branch". Other than planned: `early` is one comparison in one clock ({exponent, mantissa} greater, and equal), its answer a register in the clock behind the
+  compare's EX, so the branch may be directly behind the compare and a pair takes 2 clocks, not 3. The registers are read in DC2 and DC3 by `rf_st`. The gate decides whether the carry chain fits; if not, one clock more.
+- Limitation of the fetch unit found by `t_overlap` 24: the direction table did not learn from a branch resolved within two clocks behind another one. A loop's DBRA right behind an FBcc stayed wrong for ever (19 clocks a round, not 4). Now only the
+  clock directly behind is lost, and there a wrong prediction wins. xSysInfo's Dhrystone with two pipes: 540.4 to 507.0 clocks.
+- The study program never set FP3 (a NaN after reset), so its third loop measured FBGT with BSUN: it sets it now. `t_overlap` has the three loops with their limits (24, 54 to 58).
+- Planted faults, 13, each in a copy: a counter one clock short (`t_overlap`; without the check for it also `t_fbcc`), the way kept over a kill, an older operation's codes, BSUN not signalled, operands swapped for negative numbers, zeros of
+  different sign, an unusual operand's answer used, FPSR read too early, a register read too early, a compare that waits not seen, the port of the second of two compares, a pending exception not taken. The last two passed at first; the test has a case for each now.
 
 ## Result
 

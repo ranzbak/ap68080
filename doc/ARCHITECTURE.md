@@ -544,7 +544,7 @@ FPU works on alone. FP registers are not in the commit port, so nothing else has
 
 The operand itself is known late in EX, behind the forwarding multiplexer, so its test (`rej_d`) is not in `again`, the signal that keeps the group from everything it would do (T046). It
 goes to what must know in this clock: `kill`, `att`, `redir`, `v` and `upd_v` of the commit stage, `frej`, and the valid bit of the units' FPU uop. The rest takes the uop as if it left EX; without
-that valid bit nothing comes of it. Such a uop has no store, no branch and no trap of its own: whoever gives it one must look here.
+that valid bit nothing comes of it. Such a uop has no store and no trap of its own: whoever gives it one must look here. A branch it may have (FBcc, T081): `redir` and `v` know of `rej_d`.
 
 A replay costs 10 clocks and is the only way back; once an operation has left EX it is never taken back and never traps (simulation stops if it does).
 What a kill leaves in `fl` and `fc` ages out: it can cost clocks, not order. Operations wait for the FPU's request registers in a queue of four; two is the most there can be.
@@ -591,10 +591,22 @@ keep the routine `FPU_CR`. With no exception enabled or pending it does not bloc
 - While an exception is enabled or pending they block, and then take the pending exception as a CHK does, before they have done anything.
 - A read that does not visit the FPU does not mark it as used, which FSAVE's NULL frame shows. So as long as it is not (`fpu_used`), `fp_slow` is on.
 
+**FBcc as a branch** (T081). FBcc is one uop, a COND with bit 3 of its constant set, that waits in RR and leaves EX as a Bcc does: predicted, resolved in EX in slot 0, its condition from the FPU (`fbc_tk`) in place of the
+CCR's. Three places have the condition codes; `bsr` in RR knows which one, from the last uop that sets them, and sends it with the branch (constant, bits 1-0, `CC_*`):
+- *An answer of its own* (`cc_e`): behind FCMP or FTST of registers that are in the register file (what a store asks for, `fp_bsy` and `fv`). The compare reads them in DC2 (FPn) and DC3 (FPm) by the stores' copy of the
+  registers, `rf_st`: no store of a register can come right behind a compare, for a CHK is in front of it. One comparison of {exponent, mantissa} as an integer, while the compare is in EX; the branch may be in the next clock. So a pair takes 2
+  clocks, and 3 with the wait for a pair's other half. FPSR is written in P6 as before.
+- *P2* (`cc_p`, `p2_s` and `p2_z`, then a copy): behind any other FCMP or FTST. The branch is 5 clocks behind it, 10 with an integer operand (`bct`).
+- *FPSR*: behind everything else, and after every kill, so an answer of a compare that was thrown away is never looked at. The branch waits until the condition codes will be there when it is in EX (`fs`, then `fp_ccb`).
+
+The branch is issued again if its answer is not there (`bc_no`: an operand that is not ordinary has none, or the compare did not get straight through the pipeline); then it looks at FPSR. A signalling predicate with a NaN is issued again
+too (`rej_d`) and blocks in EX as before T081, where it sets BSUN and AIOP or traps; so does every FBcc while an exception is enabled or pending, and it takes the pending one. FScc, FDBcc and FTRAPcc are unchanged.
+Two simulation checks: what P2 said is what P6 writes, and no store reads the registers right behind a compare.
+
 FNOP is one uop, the CHK of an FBcc that is never taken (T068): it waits for the pipeline as every condition does. If the branch cache says "taken" for it, it goes the way of FBF.
 
 *Everything else blocks in EX as after T018*, and waits there first until the queue and the state machine are empty (`fbusy`) and, if it reads what the pipeline writes, that too (`f_pbusy`):
-stores that do not take the way above, FBcc, FScc, FDBcc and FTRAPcc, FMOVEM (also of control registers), FPIAR, FSAVE, FRESTORE, packed operands, FMOVECR, operations for the FPSP, and all operations
+stores that do not take the way above, FScc, FDBcc and FTRAPcc, FMOVEM (also of control registers), FPIAR, FSAVE, FRESTORE, packed operands, FMOVECR, operations for the FPSP, and all operations
 while an exception is enabled. So exceptions, frames and trace are those of T018. The CHK in front of a store or a condition does not wait. There GET, LIST, MVR and END have a fixed length of 3 clocks, CRR 4.
 
 State that passes from uop to uop of one instruction without a register number (`opw_q`, `ext_q`, `eaa`, `get_q`, `sx_v` ...) belongs to these blocking instructions only.
@@ -605,7 +617,8 @@ State that passes from uop to uop of one instruction without a register number (
 | FADD.L (An),FPn; a dependent one | | 19 | 6; 10 |
 | FDIV.X; FSQRT.X | 72; 71 | 1; for the next FPU instruction 21; 24 | |
 | FMOVE.S FPn,(An); FMOVE.D | 28; 36 | 17; 21 | 3; 4 |
-| FCMP and FBcc | 23 | 14 | |
+| FCMP or FTST, and FBcc | 23 | 14 | T081: 2; 5 behind what makes the operand, 10 with an integer |
+| FADD.X, FCMP.X of its result, FBcc; FADD.X and FBcc | | | T081: 11; 11, with DBRA |
 | FMOVE.L FPSR,Dn; Dn,FPCR | 42; 39 | 18; 16 | T080: 1; 1 |
 | FADD.X and FMOVE.L FPSR,Dn; Dn,FPCR and FPCR,Dn | | 26; 33 | T080: 15; 7 |
 | FMOVE.L FPn,Dn; FMOVE.W FPn,(An) | | 26 | T080: 11 |

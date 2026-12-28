@@ -20,7 +20,7 @@
 module ap68080_agen
 	import ap68040_pkg::*;
 	import ap68080_pkg::ex_t, ap68080_pkg::ag_t, ap68080_pkg::rt_t, ap68080_pkg::wreg_t, ap68080_pkg::freg_t, ap68080_pkg::U_FP, ap68080_pkg::N_WAIT;
-	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX;
+	import ap68080_pkg::N_SH, ap68080_pkg::N_ROX, ap68080_pkg::CC_SR, ap68080_pkg::CC_P2, ap68080_pkg::CC_E;
 	import ap68080_pkg::RT_HEAD, ap68080_pkg::RT_TAIL, ap68080_pkg::RT_CAS2, ap68080_pkg::RT_FMV, ap68080_pkg::RT_FLONG, ap68080_pkg::RT_FBUSY;
 #(
 	parameter int PIPES = ap68080_pkg::PIPES,
@@ -57,6 +57,7 @@ module ap68080_agen
 	input  wire logic      [1:0]               fp_frame,
 	input  wire logic                          fp_jam, fp_odd, fp_slow,
 	input  wire logic                          fp_stsy,     // FPSR does not have everything yet
+	input  wire logic                          fp_ccb,      // ... nor will have the condition codes in 5 clocks
 	input  wire logic      [7:0]               fp_bsy,      // these FP registers are not in the register file yet
 	input  wire logic                          frej,        // with kill: the group is an FPU operation that has to wait in EX
 	input  wire logic                          ln_v,        // the late result that is written in the next clock
@@ -297,24 +298,33 @@ module ap68080_agen
 	// that is not ordinary: that one was rejected (frq), or the last operations had such numbers.  f_way needs no copy for a kill: a store that
 	// waits lets no CHK pass before its last long word is in EX, and what turns the way of the next one (frq, fp_odd, fp_slow) comes with a kill.
 	//----------------------------------------------------------------------
+	// FBcc (fp.bc) leaves EX as a Bcc does.  bsr: where it finds the condition codes, which depends on the last FPU uop.  Behind a compare whose registers are in the
+	// register file (as for a store) it waits for nothing: DC2 reads them, and the answer is in EX with FBcc.  Behind another one it leaves RR in r+4, for P2 (an integer
+	// operand: r+9, bct begins behind fl); behind anything else, and after a kill, as soon as FPSR will have them: fs, then fp_ccb.
+	//----------------------------------------------------------------------
 	logic            frq, f_left, f_hold, f_way, way_n;
 	logic [5:0]      fv;                         // [s]: issued s+1 clocks ago, writes an FP register
 	logic [5:0][2:0] fd;
 	logic [6:0]      fl;
 	logic [2:0]      fc, fs;
 	logic            fn, fcs;
+	logic [1:0]      bsr, bct;
+	logic            s_in, d_in;                 // fp.s, fp.d are in the register file (when DC2 reads them)
 	logic [2:0]      fnd;
 	wire logic       f_lng = rr.a.fp.lng || (fp_odd && rr.a.fp.w);
 	assign f_left = (rr.a.fp.ov && !fp_slow && !(first && frq && !rr.a.fp.st)) || (rr.a.fp.sd && f_way);
 	assign way_n  = rr.a.fp.st && !fp_slow && !(first && frq) && !(fp_odd && !rr.a.fp.si);
 	always_comb begin
-		f_hold = (rr.a.fpu && (fp_jam || fl != 7'd0)) || (rr.a.fp.ov && fc != 3'd0 && (fcs || rr.a.fp.rc)) || (rr.a.fp.sr && (fs != 3'd0 || fp_stsy));
+		f_hold = (rr.a.fpu && (fp_jam || fl != 7'd0)) || (rr.a.fp.ov && fc != 3'd0 && (fcs || rr.a.fp.rc)) || (rr.a.fp.sr && (fs != 3'd0 || fp_stsy)) ||
+		         (rr.a.fp.bc && ((bsr == CC_P2 && bct != 2'd0) || (bsr == CC_SR && (fs != 3'd0 || fp_ccb))));
 		for (int s = 0; s < 4; s++)
 			if (fv[s] && ((rr.a.fp.s_v && fd[s] == rr.a.fp.s) || (rr.a.fp.d_v && fd[s] == rr.a.fp.d))) f_hold = 1'b1;
-		if (rr.a.fp.r && (way_n || !rr.a.fp.st)) begin
-			if (fp_bsy[rr.a.fp.s]) f_hold = 1'b1;
-			for (int s = 0; s < 6; s++) if (fv[s] && fd[s] == rr.a.fp.s) f_hold = 1'b1;
+		s_in = !fp_bsy[rr.a.fp.s]; d_in = !fp_bsy[rr.a.fp.d];
+		for (int s = 0; s < 6; s++) begin
+			if (fv[s] && fd[s] == rr.a.fp.s) s_in = 1'b0;
+			if (fv[s] && fd[s] == rr.a.fp.d) d_in = 1'b0;
 		end
+		if (rr.a.fp.r && (way_n || !rr.a.fp.st) && !s_in) f_hold = 1'b1;
 	end
 	always_ff @(posedge clk) begin
 		fv <= {fv[4:0], (rr_go && rr.a.fp.w && f_left) || (fl[6] && fn)};
@@ -324,8 +334,14 @@ module ap68080_agen
 		if (rr_go && rr.a.fpu) begin fn <= rr.a.fp.ni && rr.a.fp.w && !f_lng && f_left; fnd <= rr.a.fp.d; end
 		if (rr_go && (rr.a.fp.sys || rr.a.fp.cw)) begin fc <= rr.a.fp.cw ? 3'd6 : 3'd5; fcs <= !f_left; end
 		else if (!blk && fc != 3'd0) fc <= fc - 3'd1;
-		if (rr_go && rr.a.fpu && !rr.a.fp.cr) fs <= 3'd6;
+		if (rr_go && rr.a.fpu && !rr.a.fp.cr && !rr.a.fp.bc) fs <= 3'd6;
 		else if (fs != 3'd0) fs <= fs - 3'd1;
+		if (rr_go && rr.a.fpu && !rr.a.fp.bc) begin
+			bsr <= !rr.a.fp.cp || !f_left || fp_odd ? CC_SR : rr.a.fp.s_v && s_in && (d_in || !rr.a.fp.d_v) ? CC_E : CC_P2;
+			bct <= 2'd3;
+		end
+		else if (fl == 7'd0 && bct != 2'd0) bct <= bct - 2'd1;
+		if (rst || kill) bsr <= CC_SR;
 		if (kill && !redir) frq <= frq || frej;
 		else if (kill || commit) frq <= 1'b0;
 		if (rst || kill) fv <= '0;
@@ -448,6 +464,7 @@ module ap68080_agen
 		if (PIPES == 1) ag_x[0].lb <= 1'b0;
 		if (f_left) ag_x[0].n <= 3'd0;
 		if (rr.a.fp.st) ag_x[0].imm[0] <= way_n;
+		if (rr.a.fp.bc) ag_x[0].imm_b[1:0] <= bsr;
 		if (f_left && ((rr.a.fp.sd && !rr.a.fp.se) || rr.a.fp.cr)) begin ag_x[0].un <= ap68080_pkg::U_NONE; ag_x[0].wst <= 1'b1; end
 		for (int p = 0; p < PIPES; p++)
 			if (rr.x[p].br == BR_COND && rr.x[p].pred) ag_x[0].alt <= rr.pc + {27'd0, rr.ilen, 1'b0};

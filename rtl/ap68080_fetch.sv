@@ -273,15 +273,15 @@ always_comb begin                                 // (bad_r wins: the entry must
 	for (int i = 0; i < BTC_WAYS; i++)
 		btc_we[i] = sweep ? sweep_all : bad_r ? bad_way == 2'(i) : (u_we && u_way == 2'(i));
 end
-// read, wait, write.  shortcut: a branch resolved in the two clocks behind another one does not train the table;
-// needs a queue if the predictor is worse than the model of study E2b
+// read, write.  shortcut: a branch resolved in the clock behind another one does not train the table, unless it was predicted wrong: then the
+// other one does not (a loop's branch right behind another branch would stay wrong for ever); needs a queue if the predictor is worse than the model of study E2b
 logic [1:0]    h_st;
 logic [HW-1:0] h_a;
 logic [2:0]    h_pos;
 logic          h_tk;
 always_ff @(posedge clk) begin
 	h_st <= {h_st[0], 1'b0};
-	if (h_st == 2'b00 && res.v && res.kind == BR_COND && (res.known || res.taken)) begin
+	if ((!h_st[0] || ex_v) && res.v && res.kind == BR_COND && (res.known || res.taken)) begin
 		h_st  <= 2'b01;
 		h_a   <= res.last[4 +: HW] ^ c_ghp;
 		h_pos <= res.last[3:1];
