@@ -78,7 +78,7 @@ exception enabled and with BSUN enabled (then the state machine does it as befor
 | `tb/run_tests.sh`, two pipes (VM) | ALL PASSED |
 | `tb/run_tests.sh`, one pipe | **not run as a whole**: only its 31 FPU programs, in the four memory modes, 124 of 124 pass |
 | `tb/run_rand.sh 1 300`, two pipes (VM) | 300 in step, 0 failed |
-| `tb/run_rand.sh 1 300`, one pipe | **only seeds 1 to 60** (on the PC, `D=build/rand1p`): RAND PASS, 60 in step, 0 failed, 278,617 instructions |
+| `tb/run_rand.sh 1 300`, one pipe | **only seeds 1 to 60** (on the PC): RAND PASS, 60 in step, 0 failed, 278,617 instructions |
 | FPU corpus 300:24, X080=0, FINT_HW=0, two pipes (VM) | CORPUS PASS, 953 of 953 slices, 0 mismatches. Not run with one pipe |
 | Whetstone, Savage, FMatrix, Dhrystone, xSysInfo: not one clock slower | the same to the clock, table below |
 | At most 120 LUTs more for the core | **missed**: +166 with two pipes (28,948), +179 with one (24,699); the FPU with fpif 6,703 / 6,705, over the 6,600 of `budget.json` |
