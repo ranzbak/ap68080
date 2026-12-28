@@ -1449,8 +1449,8 @@ module ap68080_fpu_rf #(parameter int AW = 3) (
 	input  wire  [68:0] wd,
 	output wire  [68:0] rda, rdb
 );
-(* ram_style = "distributed" *) logic [68:0] bank_a [1 << AW];
-(* ram_style = "distributed" *) logic [68:0] bank_b [1 << AW];
+(* ram_style = "distributed", ramstyle = "MLAB, no_rw_check" *) logic [68:0] bank_a [1 << AW];
+(* ram_style = "distributed", ramstyle = "MLAB, no_rw_check" *) logic [68:0] bank_b [1 << AW];
 assign rda = bank_a[ra];
 assign rdb = bank_b[rb];
 always_ff @(posedge clk) if (we) begin bank_a[wa] <= wd; bank_b[wa] <= wd; end

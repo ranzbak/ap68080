@@ -15,7 +15,7 @@ import sys
 WRAPPERS = ("ap68080_lutram", "ap68080_bram", "ap68080_tdp")
 # the memories outside the wrappers: module, array, words, bits, M10K or MLAB
 ARRAYS = [("ap68080_decode", "pd_rom", 8192), ("ap68080_decode", "attr_rom", 512), ("ap68080_issue", "urom", 1024),
-          ("ap68080_fpu_rf", "bank_a", 8), ("ap68080_fpu_rf", "bank_b", 8),
+          ("ap68080_fpu_rf", "bank_a", 32), ("ap68080_fpu_rf", "bank_b", 32),
           ("ap68080_ftrans", "prog", 1024), ("ap68080_ftrans", "crom", 1024),    # FTRANS_HW
           ("ap68080_div", "rom", 512), ("ap68080_fdiv", "rom", 1024)]
 
@@ -65,9 +65,10 @@ def main(d):
         if e in WRAPPERS:
             want.append((top + "|" + path + "|", path, 2 ** int(p["AW"]), int(p["DW"])))
     for e, name, words in ARRAYS:
-        want += [(p + "|altsyncram:" + name + "_", p[len(top) + 1:] + "|" + name, words, None) for p, v in ent.items() if v[0] == e] \
-              + [(p + "|altdpram:" + name + "_", p[len(top) + 1:] + "|" + name, words, None) for p, v in ent.items()
-                 if v[0] == e and any(r[0].startswith((p + "|altdpram:" + name + "_")[1:]) for r in ram)]
+        for p in [p for p, v in ent.items() if v[0] == e]:
+            path = p[len(top) + 1:]
+            kind = "altdpram:" if any(r[0].startswith(path + "|altdpram:" + name + "_") for r in ram) else "altsyncram:"
+            want.append((p + "|" + kind + name + "_", path + "|" + name, words, None))
     print("\n%-62s %12s  %-34s %s" % ("memory", "words x bits", "became", "read while written"))
     bypass = re.findall(r'Inferred RAM node "([^"]+)" from synchronous design logic. +Pass-through logic has been added', out)
     used = set()
@@ -83,7 +84,7 @@ def main(d):
                                           " ROM" if "ROM" in rows[0][2] else " true dual port" if "True" in rows[0][2] else "")
             if any(b.startswith(pre[len(top) + 1:].replace("altsyncram:", "")) for b in bypass):
                 rw = {"old word by a bypass"}
-            elif rows[0][1] != "MLAB" and "ROM" not in rows[0][2] and rw != {"OLD_DATA"}:
+            elif width and rows[0][1] != "MLAB" and "ROM" not in rows[0][2] and rw != {"OLD_DATA"}:   # (M10Ks of ARRAYS are ROMs)
                 note = "FAIL: not the old word"
             ff = ent.get(pre[:-1], ("", 0, 0, 0, 0))[2]
             if width and ff > 2 * (width + 32):

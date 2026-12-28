@@ -72,9 +72,9 @@ This is the only board on which the core has run. Seen working there, with one o
 - SysInfo 4.4, AIBB 6.5, xSysInfo
 - RTG and AMMX demos, and WHDLoad demos (with the `NoMMU` setting, see below)
 
-**Intel FPGAs:** an earlier version with one pipe went through a Quartus Prime Lite 20.1 fit for a Cyclone V (5CEFA5F23C8, the slowest grade):
-18,642 ALMs, 183 M10K, 19 DSP blocks, 81 to 84 MHz. It has never run on Intel hardware. Quartus also gives no timing path from
-a write to a read in the small memories (MLAB), so those need care.
+**Intel FPGAs:** the core with two pipes goes through a Quartus Prime Lite 20.1 fit for a Cyclone V (5CEFA5F23C8, the slowest grade) with
+21,916 ALMs, 197 M10K, 41 DSP blocks and 72 MHz (28 December 2026). An earlier version with one pipe had 18,642 ALMs and 81 to 84 MHz.
+It has never run on Intel hardware. Quartus also gives no timing path from a write to a read in the small memories (MLAB), so those need care.
 
 ## Running conditions
 
