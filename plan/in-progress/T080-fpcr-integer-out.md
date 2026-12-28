@@ -100,8 +100,10 @@ frame. `t_fpint`: a table made by `tb/tools/gen_fpint.py` with its own arithmeti
 | `tb/run_tests.sh`, two pipes | **ALL PASSED**, 720 of 720 runs |
 | `tb/run_tests.sh`, one pipe | **ALL PASSED**, 720 of 720 runs |
 | Dhrystone, xSysInfo, Savage, FMatrix: not one clock slower | none is, table below |
-| FPU corpus 300:24, 0 mismatches | **not run** (VM) |
-| `syn/gate_t080.sh`: timing and size | **not run** (VM) |
+| FPU corpus 300:24, 0 mismatches | **CORPUS PASS**, 953 of 953 slices, 0 mismatches (VM, 556db24) |
+| `syn/gate_t080.sh`: timing and size | **GATE T080 PASS** (VM, 3d221e5): two pipes WNS +0.342 ns, 29,045 LUTs (+97); one pipe +0.465 ns, 24,828 (+129); the FPU with fpif 6,737 / 6,740 |
+| `tb/run_dualrand.sh 1 60` | ALL SAME, 9.2 % fewer clocks with two pipes (VM) |
+| Kickstart 3.1 in `sim/kick`, both memory layouts | KICK PASS to the first disk access (VM) |
 
 | Clocks, two pipes / one | before | now |
 |---|---:|---:|
@@ -134,7 +136,9 @@ frame. `t_fpint`: a table made by `tb/tools/gen_fpint.py` with its own arithmeti
 fpif's `hold` by way of `st_end` to FPSR; `st_rd` (FPCR, FPSR and `dout` beside the registers); `rn.din` in fpif; P1 `aswap`, P2 `p2_sm` and `p2_sh` (the shift count); P3 `p3_sv` to the rounding, the 33-bit adder and `p4_i`; P4 `p4_i` to the
 limits and `dout`; `fl` in agen.
 
-**Not checked:** the board, a netlist run, timing and size, the corpus.
+The gate failed at first (556db24) on its log check: `fse` was used before its declaration, so Vivado made a wire of it. 3d221e5 moves three declarations; LUTs, flip-flops and WNS came out the same, so the logic did not change.
+
+**Not checked:** the board, a netlist run.
 
 **Found, not repaired:** FMOVE.S, .D and .X FPn,<ea> (T068, in main) have the fault of seed 294: if the store takes an access error, FPSR and FPIAR already show it. `t_berr_two`'s new test with FMOVE.S instead of FMOVE.W stops at 307.
 The instruction is executed again, so only a handler that reads FPSR or FPIAR can see it.
