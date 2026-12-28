@@ -496,7 +496,7 @@ module tb_useq;
 		logic        plain, andt, dv;
 		// differs: the core's CRR of a register that is not in the list writes nothing (the AP68040 cancels the write in EX)
 		if (x.op == OP_FPU && x.cond == FC_CHK) crl[s] = x.target[28:26] == 3'd0 ? 3'b001 : x.target[28:26];
-		dv = x.d_v && !(x.op == OP_FPU && x.cond == FC_CRR && !crl[s][2 - x.imm[1:0]]);
+		dv = x.d_v && !(x.op == OP_FPU && x.cond == FC_CRR && !x.imm[3] && !crl[s][2 - x.imm[1:0]]);     // (bit 3: alone, no CHK)
 		// differs: DIVx.L with Dr = Dq: the core's sequencer drops the remainder (the AP68040's writes it over the quotient)
 		if (x.op == OP_DIV) dq[s] = x.d_reg;
 		if (s == 0 && x.op == OP_MDRES && x.cond[1] && x.d_reg == dq[0]) dv = 1'b0;
@@ -612,6 +612,20 @@ module tb_useq;
 		endcase
 		if (!X080) differs = 1'b0;
 	endfunction
+	// differs: FMOVE of FPCR or FPSR alone is one uop, and DISP of FMOVE.B and .W FPn,<ea> has the size of its result (T080).  Without the
+	// operations and the numbers they make the rest is the same: accesses, address registers, length.  (FPCR to #: a trap, its store never runs;
+	// # to FPCR is in the record, no load; a pointer behind the PC is program space as with every other instruction, the AP68040 has it as data here)
+	function automatic logic fp_out(input iw_t w);
+		fp_out = w[0][15:6] == 10'b1111_0010_00 && ((w[1][15:14] == 2'b10 && w[1][12:10] inside {3'd4, 3'd2}) || (w[1][15:12] == 4'b0111 && !w[1][10]));
+	endfunction
+	task automatic strip(ref ev_t l [$], input logic im);
+		for (int i = l.size() - 1; i >= 0; i--) begin
+			if (l[i].k == E_OP || (im && l[i].k == E_LD)) l.delete(i);
+			else if (l[i].k == E_ST) begin l[i].b[16:15] = 0; l[i].c = 0; if (im) l[i].a = 0; end
+			else if (l[i].k == E_LD) begin l[i].b[16:15] = 0; l[i].b[26] = 0; end        // (dynk: the AP68040's slot)
+			else if (l[i].k == E_REG && l[i].a < 8) l[i].b = 0;
+		end
+	endtask
 	task automatic check();
 		while (nend[0] > 0 && nend[1] > 0) begin
 			ev_t a, b;
@@ -620,6 +634,9 @@ module tb_useq;
 			ne = 1'b0;
 			do begin a = q[0].pop_front(); la.push_back(a); end while (a.k != E_END && a.k != E_EXC);
 			do begin b = q[1].pop_front(); lb.push_back(b); end while (b.k != E_END && b.k != E_EXC);
+			if (total > 23 && fp_out(iw[(total - 24) % 1024])) begin
+				strip(la, iw[(total - 24) % 1024][0][5:0] == 6'h3C); strip(lb, iw[(total - 24) % 1024][0][5:0] == 6'h3C);
+			end
 			if (la.size() != lb.size()) ne = 1'b1;
 			else for (int i = 0; i < la.size(); i++) if (la[i] !== lb[i]) ne = 1'b1;
 			if (total > 23 && differs(iw[(total - 24) % 1024])) ne = 1'b0;

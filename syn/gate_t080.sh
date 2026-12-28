@@ -5,7 +5,7 @@
 # Exit 1 if a fit or a check fails, if WNS is under +0.2 ns, or if the core has more than 250 LUTs more than main with T079 (28,948 with two pipes, 24,699 with one).
 # Printed for a look, no limit of their own: the worst path into EX's flag for a uop that is issued again (frej: among them a write that enables an exception), and T080's others among the 400 worst: what holds
 # an FPU uop in RR (fc, fcs, fs, fl), the request's answers (stsy, jam, jam_rr, bsy), an integer's way through the pipeline (p1_io to p6_iov, p4_i), the rounding mode that
-# goes with an operation (p1_uf, p2_rm to p5_rm), FPCR, FPSR and dout.
+# goes with an operation (p1_uf, p2_rm to p5_rm), FPCR, FPSR, dout and i_st.
 cd "$(dirname "$0")/.." || exit 1
 export TMO=${TMO:-10800} THROUGH="backend/frej*"
 THREADS=4 syn/ooc.sh skel2_113 ap68080 8.815 PIPES=2 FUSE=1 &
@@ -13,7 +13,7 @@ THREADS=4 syn/ooc.sh skel1_113 ap68080 8.815 PIPES=1 &
 wait
 rc=0
 wns() { sed -n 's/.*WNS \(-\{0,1\}[0-9.]*\).*/\1/p' "build/syn/$1/result.txt" 2>/dev/null; }
-own="backend/frej_reg|agen/(fc|fcs|fs|fl)_reg|fpif/(stsy|jam|jam_rr|bsy)_reg|fpu/(p[1-6]_(io|iov|if|i|hi|big|rm|uf)|fpcr|fpsr|dout)_reg"
+own="backend/frej_reg|agen/(fc|fcs|fs|fl)_reg|fpif/(stsy|jam|jam_rr|bsy)_reg|fpu/(p[1-6]_(io|iov|if|i|hi|big|rm|uf)|fpcr|fpsr|dout|i_st)_reg"
 for t in skel2_113 skel1_113; do
 	awk -v w="$(wns $t)" -v t=$t 'BEGIN {ok = w != "" && w >= 0.2; printf "%s: WNS %s at 8.815 ns: %s\n", t, w == "" ? "none" : w, ok ? "OK" : "TOO SLOW"; exit !ok}' || rc=1
 	syn/check_log.sh build/syn/$t/vivado.log || rc=1
