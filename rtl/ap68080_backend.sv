@@ -163,7 +163,7 @@ module ap68080_backend
 	assign again   = ex_slow || rej;              // the group in EX is killed and issued again
 	assign ex_rejd = u_rejd && ex_v[0] && !ex_slow;   // ... for this one, too.  Late in the clock: it goes only where the group commits, not into `again`
 	always_ff @(posedge clk) frej <= ex_v[0] && !ex_slow && (rej_x || u_rejd);
-	// an FPU operation came too early, behind one that the pipeline did not take (infinity, NaN, a large number): the next ones wait, until it takes one
+	// an FPU operation came too early, behind one that the pipeline did not take (a signalling NaN, a large number): the next ones wait, until it takes one
 	always_ff @(posedge clk) fp_odd <= !rst && (fp_odd ? !fp_piped : ex_v[0] && !ex_slow && u_rej && !rej_x);
 	assign dbg_pc  = halted ? x_ipc : cp_pc;
 	assign dc_addr = d1.ea;

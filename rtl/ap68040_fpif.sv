@@ -143,15 +143,17 @@ endfunction
 
 // a memory operand the FPU pipeline takes (ap040_fpu q_n): an integer, or
 // a zero or normalized single/double/extended with an unbiased exponent
-// within +-60 (formed here, as the operand is registered, so the FPU's
-// dispatch starts from a register)
+// within +-60, an infinity or a quiet NaN (formed here, as the operand is
+// registered, so the FPU's dispatch starts from a register)
 function automatic logic nice_mem(input logic [95:0] d, input logic [2:0] f);
 	case (f)
 		3'd0, 3'd4, 3'd6: nice_mem = 1'b1;
-		3'd1: nice_mem = (d[94:64] == 31'd0) || (d[94:87] >= 8'd67 && d[94:87] <= 8'd187);
-		3'd5: nice_mem = (d[94:32] == 63'd0) || (d[94:84] >= 11'd963 && d[94:84] <= 11'd1083);
-		3'd2: nice_mem = (d[63:0] == 64'd0) ? (d[94:80] != 15'h7FFF)
-		                 : (d[63] && d[94:80] >= 15'd16323 && d[94:80] <= 15'd16443);
+		3'd1: nice_mem = (&d[94:87]) ? d[86] || d[85:64] == 22'd0
+		                 : (d[94:64] == 31'd0) || (d[94:87] >= 8'd67 && d[94:87] <= 8'd187);
+		3'd5: nice_mem = (&d[94:84]) ? d[83] || d[82:32] == 51'd0
+		                 : (d[94:32] == 63'd0) || (d[94:84] >= 11'd963 && d[94:84] <= 11'd1083);
+		3'd2: nice_mem = (&d[94:80]) ? d[62] || d[61:0] == 62'd0
+		                 : d[63] ? (d[94:80] >= 15'd16323 && d[94:80] <= 15'd16443) : (d[62:0] == 63'd0 && !(&d[94:93]));
 		default: nice_mem = 1'b0;
 	endcase
 endfunction
