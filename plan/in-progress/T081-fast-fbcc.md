@@ -141,7 +141,7 @@ answer is a register in 7, and the branch leaves RR in 2. This way only if both 
 | xSysInfo's Dhrystone, a pass (the direction table's training) | 540.4 / 616.3 | **507.0** / 616.3 |
 | SysInfo's SPEED | 538.5 / 879.5 | 539.2 / 880.4, **0.1 % slower** (not in `run_bench.sh`; probably the training too, not looked into) |
 
-How often an FBcc runs: Whetstone 634 a loop (349 behind something that is no compare: FPSR; 285 from P2), Savage 16 a round, CplxTest 57, TranTest 123, FMatrix none. None of them was issued again.
+The AIBB figures and the counts below are of 2582fbc, not measured again. How often an FBcc runs: Whetstone 634 a loop (349 behind something that is no compare: FPSR; 285 from P2), Savage 16 a round, CplxTest 57, TranTest 123, FMatrix none. None of them was issued again.
 
 | Other checks | Result |
 |---|---|
