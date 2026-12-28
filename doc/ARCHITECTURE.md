@@ -529,7 +529,7 @@ FPU works on alone. FP registers are not in the commit port, so nothing else has
 |---|---|---|
 | The instruction's words are in order, the hardware has the operation | D3 (`fp.ov` of the uop, `freg_t`) | else the uop blocks |
 | No exception enabled or pending, no operation released (`fp_slow`) | RR | else it blocks, with `n` = N_WAIT as after T018 |
-| FPCR, or a frame, was written in the last 5 clocks (`fc`) | RR | it waits |
+| A frame, or FPCR in EX (an exception enabled, FMOVEM), was written in the last 5 clocks (`fc`, `fcs`) | RR | it waits |
 | An FP register it reads was written by one of the last 4 uops (`fv`, `fd`) | RR | it waits, a dependent operation is 5 clocks behind |
 | An operation for the state machine is on its way (`fl`: FDIV, FSQRT, FSGLMUL, FSGLDIV), or the FPU has not taken one into its pipeline (`fp_jam`) | RR | no FPU uop leaves RR until 5 clocks before the state machine is done (`soon`): so long is the way to EX |
 | The FPU gave one to its state machine that was not marked so (infinity, NaN, a large exponent), and the next one came too early (`fp_odd`, until the pipeline takes one) | RR | an operation that writes a register is treated as one for the state machine: waiting costs less than a replay each |
@@ -561,10 +561,22 @@ third copy of FP0 to FP7 (`rf_st`), rounds a single, and writes the long word in
 - *A bus error or an interrupt* finds the store as it finds any other: the CHK's status is sent again when the instruction is, and is the same.
 - FMOVEM of a static list to memory takes the same uops: iuop walks the list (`ml`). Integer and packed formats, Dn, dynamic lists and stores with an exception enabled block as before.
 
+**FPCR and FPSR beside the pipeline** (T080). FMOVE.L of FPCR or FPSR alone is one uop, a CRW or a CRR without a CHK (bit 3 of its constant), for every address mode but An; FPIAR and FMOVEM of several
+keep the routine `FPU_CR`. With no exception enabled or pending it does not block:
+- *A write* goes through the request registers and the queue as an operation does, with the operation class 100, and is done in D: behind what the operation in front of it takes from FPCR there, before the one
+  behind it. The precision and the rounding of a memory operand are taken in D, so is the mode, which then goes with the operation to P5 (`p2_rm` to `p4_rm`; FINT rounds in P3, a difference of zero takes its sign
+  in P4). So operations around it wait for nothing.
+- A value that enables an exception is seen in EX (`rej_d`): the uop is issued again and does it there, and what follows waits for `fp_slow` (`fcs`).
+- *A read* is a store of a constant like that of an FP register: DC2 reads FPCR or FPSR (`st_rd`, long word 3, which no format has). It leaves RR 7 clocks or more behind a write (`fc`, then `fp_jam`), and so does a
+  store of a single, which DC2 rounds.
+- *FPSR*, read or written, waits in RR until nothing is under way that writes it: 6 clocks from the last FPU uop (`fs`), then the FPU says it (`fp_stsy`).
+- While an exception is enabled or pending they block, and then take the pending exception as a CHK does, before they have done anything.
+- A read that does not visit the FPU does not mark it as used, which FSAVE's NULL frame shows. So as long as it is not (`fpu_used`), `fp_slow` is on.
+
 FNOP is one uop, the CHK of an FBcc that is never taken (T068): it waits for the pipeline as every condition does. If the branch cache says "taken" for it, it goes the way of FBF.
 
 *Everything else blocks in EX as after T018*, and waits there first until the queue and the state machine are empty (`fbusy`) and, if it reads what the pipeline writes, that too (`f_pbusy`):
-stores that do not take the way above, FBcc, FScc, FDBcc and FTRAPcc, control registers, FMOVEM, FSAVE, FRESTORE, packed operands, FMOVECR, operations for the FPSP, and all operations
+stores that do not take the way above, FBcc, FScc, FDBcc and FTRAPcc, FMOVEM (also of control registers), FPIAR, FSAVE, FRESTORE, packed operands, FMOVECR, operations for the FPSP, and all operations
 while an exception is enabled. So exceptions, frames and trace are those of T018. The CHK in front of a store or a condition does not wait. There GET, LIST, MVR and END have a fixed length of 3 clocks, CRR 4.
 
 State that passes from uop to uop of one instruction without a register number (`opw_q`, `ext_q`, `eaa`, `get_q`, `sx_v` ...) belongs to these blocking instructions only.
@@ -576,11 +588,13 @@ State that passes from uop to uop of one instruction without a register number (
 | FDIV.X; FSQRT.X | 72; 71 | 1; for the next FPU instruction 21; 24 | |
 | FMOVE.S FPn,(An); FMOVE.D | 28; 36 | 17; 21 | 3; 4 |
 | FCMP and FBcc | 23 | 14 | |
-| FMOVE.L FPSR,Dn; Dn,FPCR | 42; 39 | 18; 16 | |
+| FMOVE.L FPSR,Dn; Dn,FPCR | 42; 39 | 18; 16 | T080: 1; 1 |
+| FADD.X and FMOVE.L FPSR,Dn; Dn,FPCR and FPCR,Dn | | 26; 33 | T080: 15; 7 |
 | FMOVEM.X of two registers, out and in | 100 | 53 | 45 |
 
 Whetstone: 836,991 clocks a loop before, 557,408 now. Of these 33 % are clocks in which a store holds the CPU: about half of them its own 17 or 21, the rest the wait for its operand, often a
 quotient; control registers 7 %, FMOVEM 7 %. With T067's divide 470,484 clocks a loop, 522,166 just before; with T068's stores 381,760.
+With two pipes 374,146, and 335,561 with T080's FPCR and FPSR.
 With two pipes the FPU stays in slot 0: `fv`, `fl` and `fc` count clocks, not uops.
 
 ## 10. AMMX unit

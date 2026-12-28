@@ -155,7 +155,7 @@ module ap68080_backend
 	logic  [7:0]                 fp_slots;
 	logic  [1:0]                 fp_frame;
 	logic [31:0]                 ua, ub, u_res, n_res;
-	logic                        fp_jam, fp_piped, fp_odd, fp_slow, rej, rej_x, u_rej, u_rejd, again, ex_rejd, frej;
+	logic                        fp_jam, fp_piped, fp_odd, fp_slow, fp_stsy, rej, rej_x, u_rej, u_rejd, again, ex_rejd, frej;
 	logic  [4:0]                 u_fl, u_fm;
 	always_ff @(posedge clk) rst_ack <= flushed && rst_req && !dw_busy;
 	assign redir   = kill && kredir;
@@ -181,7 +181,7 @@ module ap68080_backend
 		.ra({ra_ex, ra_ag}), .xd((32*PIPES)'({n_res, ex_upd_val})), .fv({rfv_ex, 2'b00}), .fs({rfs_ex, 6'd0}), .rd({rd_ex, rd_ag}));
 	ap68080_rf #(.NW(1), .NR(3), .DW(64)) wide (.clk, .we(w_we), .wa(w_wa), .wd(w_wd), .ra(w_ra), .xd('0), .fv('0), .fs('0), .rd(w_rd));
 	ap68080_agen #(.PIPES(PIPES), .FUSE(FUSE_ON)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .empty, .ra(ra_ag), .rd(rd_ag),
-		.commit, .kill, .redir(kredir), .wb_res, .go, .clear, .part_next, .solo, .mnt(dc_mnt), .mnt_a, .u_fin(u_wfin), .u_dk, .u_wake, .u_no, .fp_jam, .fp_odd, .fp_slow, .fp_bsy, .frej, .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .smode, .sfc2, .dfc2, .ln_v, .ln_d, .u_res, .cp_bs, .cp_bs1, .cp_pc0, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
+		.commit, .kill, .redir(kredir), .wb_res, .go, .clear, .part_next, .solo, .mnt(dc_mnt), .mnt_a, .u_fin(u_wfin), .u_dk, .u_wake, .u_no, .fp_jam, .fp_odd, .fp_slow, .fp_stsy, .fp_bsy, .frej, .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .smode, .sfc2, .dfc2, .ln_v, .ln_d, .u_res, .cp_bs, .cp_bs1, .cp_pc0, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
 `ifndef SYNTHESIS
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
@@ -215,7 +215,7 @@ module ap68080_backend
 	generate if (1) begin : g_units
 		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON), .FINT_ON(FINT_ON), .FTRANS_ON(FTRANS_ON), .PCR_M(PCR_M)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
 			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .we_v, .fin(u_fin), .fin_wait(u_wfin), .wake(u_wake), .no(u_no),
-			.u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .fst_ra, .fst_rd, .fp_bsy, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_piped, .fp_slow, .rej(u_rej), .rej_x, .rej_d(u_rejd), .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
+			.u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .fst_ra, .fst_rd, .fp_bsy, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_piped, .fp_slow, .fp_stsy, .rej(u_rej), .rej_x, .rej_d(u_rejd), .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .cm_addr, .dc_do, .dc_op, .dc_rdy, .irq(x_irq), .dc_int, .dc_cut, .dc_wrap, .tt);
 	end endgenerate
 	ap68080_biu biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_pend, .dw_v(dw_go), .dw, .dw_data, .w_end, .w_bad, .w_addr, .w_data, .dw_rdy(dw_free), .dw_busy, .dr_v, .dr_fill, .dr,

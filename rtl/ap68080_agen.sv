@@ -56,6 +56,7 @@ module ap68080_agen
 	input  wire logic      [7:0]               fp_slots,    // FMOVEM: the slots with a register; the kind of FPU state frame
 	input  wire logic      [1:0]               fp_frame,
 	input  wire logic                          fp_jam, fp_odd, fp_slow,
+	input  wire logic                          fp_stsy,     // FPSR does not have everything yet
 	input  wire logic      [7:0]               fp_bsy,      // these FP registers are not in the register file yet
 	input  wire logic                          frej,        // with kill: the group is an FPU operation that has to wait in EX
 	input  wire logic                          ln_v,        // the late result that is written in the next clock
@@ -287,7 +288,8 @@ module ap68080_agen
 	// writes can be read by one that leaves RR 5 clocks later.  Nothing of the FPU follows one for its state machine (fp.lng) before
 	// that is nearly done (fp_jam), or one that will go there because the last ones did
 	// (fp_odd): fl has it until fp_jam does.  Arithmetic with an integer (fp.ni) starts 5 clocks later than others: nothing leaves RR for so long (fl), and
-	// what it writes is new to fv then (fn).  fc: what the last uop has written is not in fp_slow yet.
+	// what it writes is new to fv then (fn).  fc: what the last uop has written is not in fp_slow yet; or only (!fcs), a value for FPCR that has left EX
+	// is not there yet, and an operation behind it finds it in time, but not what reads FPCR beside the pipeline (fp.rc).  FPSR waits for all in front of it: fs, then fp_stsy.
 	// frq: the replayed group must wait in EX
 	//----------------------------------------------------------------------
 	// A store of an FP register: DC2 reads it (r+3), so what writes it left RR 12 clocks earlier (FMOVEM's: 3, its END takes longer); fv knows 6 of them, then fp_bsy does.
@@ -299,14 +301,14 @@ module ap68080_agen
 	logic [5:0]      fv;                         // [s]: issued s+1 clocks ago, writes an FP register
 	logic [5:0][2:0] fd;
 	logic [6:0]      fl;
-	logic [2:0]      fc;
-	logic            fn;
+	logic [2:0]      fc, fs;
+	logic            fn, fcs;
 	logic [2:0]      fnd;
 	wire logic       f_lng = rr.a.fp.lng || (fp_odd && rr.a.fp.w);
 	assign f_left = (rr.a.fp.ov && !fp_slow && !(first && frq && !rr.a.fp.st)) || (rr.a.fp.sd && f_way);
 	assign way_n  = rr.a.fp.st && !fp_slow && !(first && frq) && !fp_odd;
 	always_comb begin
-		f_hold = (rr.a.fpu && (fp_jam || fl != 7'd0)) || (rr.a.fp.ov && fc != 3'd0);
+		f_hold = (rr.a.fpu && (fp_jam || fl != 7'd0)) || (rr.a.fp.ov && fc != 3'd0 && (fcs || rr.a.fp.rc)) || (rr.a.fp.sr && (fs != 3'd0 || fp_stsy));
 		for (int s = 0; s < 4; s++)
 			if (fv[s] && ((rr.a.fp.s_v && fd[s] == rr.a.fp.s) || (rr.a.fp.d_v && fd[s] == rr.a.fp.d))) f_hold = 1'b1;
 		if (rr.a.fp.r && (way_n || !rr.a.fp.st)) begin
@@ -320,12 +322,14 @@ module ap68080_agen
 		if (rr_go && rr.a.fp.st) f_way <= way_n;
 		fl <= {fl[5], fl[4:0] & {5{!kill}}, rr_go && f_lng && f_left} | {4'd0, rr_go && rr.a.fp.ni && !f_lng && f_left, 2'd0};
 		if (rr_go && rr.a.fpu) begin fn <= rr.a.fp.ni && rr.a.fp.w && !f_lng && f_left; fnd <= rr.a.fp.d; end
-		if (rr_go && rr.a.fp.sys) fc <= 3'd5;
+		if (rr_go && (rr.a.fp.sys || rr.a.fp.cw)) begin fc <= rr.a.fp.cw ? 3'd6 : 3'd5; fcs <= !f_left; end
 		else if (!blk && fc != 3'd0) fc <= fc - 3'd1;
+		if (rr_go && rr.a.fpu && !rr.a.fp.cr) fs <= 3'd6;
+		else if (fs != 3'd0) fs <= fs - 3'd1;
 		if (kill && !redir) frq <= frq || frej;
 		else if (kill || commit) frq <= 1'b0;
 		if (rst || kill) fv <= '0;
-		if (rst) begin fl <= '0; fc <= 3'd0; frq <= 1'b0; end
+		if (rst) begin fl <= '0; fc <= 3'd0; fs <= 3'd0; frq <= 1'b0; end
 	end
 
 	//----------------------------------------------------------------------
@@ -444,7 +448,7 @@ module ap68080_agen
 		if (PIPES == 1) ag_x[0].lb <= 1'b0;
 		if (f_left) ag_x[0].n <= 3'd0;
 		if (rr.a.fp.st) ag_x[0].imm[0] <= way_n;
-		if (f_left && rr.a.fp.sd && !rr.a.fp.se) begin ag_x[0].un <= ap68080_pkg::U_NONE; ag_x[0].wst <= 1'b1; end
+		if (f_left && ((rr.a.fp.sd && !rr.a.fp.se) || rr.a.fp.cr)) begin ag_x[0].un <= ap68080_pkg::U_NONE; ag_x[0].wst <= 1'b1; end
 		for (int p = 0; p < PIPES; p++)
 			if (rr.x[p].br == BR_COND && rr.x[p].pred) ag_x[0].alt <= rr.pc + {27'd0, rr.ilen, 1'b0};
 		ag_o <= rrd; ag_s <= rrs;

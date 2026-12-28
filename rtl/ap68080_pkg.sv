@@ -238,10 +238,12 @@ package ap68080_pkg;
 	// st: the CHK of a store that needs no unit when the register is ordinary; sd: what follows it takes the same way (END: se).
 	// ni: arithmetic with an integer, two passes in the FPU's pipeline
 	// r: s has to be in the register file, not only ready.
+	// cw, cr: a write or read of FPCR or FPSR (sr) that is all of its instruction; rc: it reads FPCR (or FPSR) beside the pipeline, a store of a single for its rounding
 	typedef struct packed {
 		logic        ov, lng, ni, sys;
 		logic        s_v, d_v, w;
 		logic        st, sd, se, r;
+		logic        cw, cr, sr, rc;
 		logic  [2:0] s, d;
 	} freg_t;
 	localparam logic [7:0] EXC_MISS = 8'hFF;     // uop_t.u.exc: not an exception, but nothing this core can do yet

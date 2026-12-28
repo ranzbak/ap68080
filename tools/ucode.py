@@ -680,6 +680,12 @@ R('FPU_CRS',
       U(ag='ADDC', agb='T11', agw='T11', const=4, dyn=4, dynk=k))],
   F('END', ag='FUPD', last=1))
 R('FPU_CRSR', *[F('CRR', a='CONST', const=k, d='EA0') for k in range(3)], F('END', last=1))
+# FPCR or FPSR alone, not An (T080): one uop, with the check that CHK makes
+# for a pending exception; const bits 1-0 the slot, 3-2 = 3 "alone".
+# D1 enters at + 2 (a read) + 1 (FPSR)
+R('FPU_K_CR',
+  *[F('CRW', a='EA0', b='CONST', const=c, msz='L', mfc='EAP', last=1) for c in (12, 13)],
+  *[F('CRR', a='CONST', const=c, d='EA0', msz='L', last=1) for c in (12, 13)])
 # FMOVEM data registers: eight slots, the registers in processing order;
 # T0 = the signed byte adjustment, T11 walks the transfers
 R('FPU_MVM',
@@ -725,7 +731,7 @@ R('FPU_KMVS', *([F('MVR', mem='ST', **_pr),
                  F('GET', a='CONST', const=4, mem='ST', **_pr),
                  F('GET', a='CONST', const=8, mem='ST', **_pr)] * 8),
   F('END', ag='FUPD', last=1))
-ALIGN = {'FPU_KMV': 32}                  # (D1 forms the address without an adder)
+ALIGN = {'FPU_KMV': 32, 'FPU_K_CR': 4}                  # (D1 forms the address without an adder)
 # FBcc, FScc, FDBcc, FTRAPcc
 R('FBCC',    FCHK(), F('COND', br='COND', last=1))
 R('FSCC',    FCHK(), F('COND', sz='B', b='EA0R', d='EA0', last=1))
@@ -1080,7 +1086,7 @@ def emit():
                   'MULL', 'MACL', 'CAS', 'M16U', 'M16S', 'M16L', 'M16UA', 'M16SA', 'M16LA', 'MOVEC_RD', 'MOVEC_WR', 'JSR', 'JSR_K', 'JMP', 'RTS', 'UNARY',
                   'FPU_K_LD1', 'FPU_K_LD2', 'FPU_K_LD4', 'FPU_K_LD8', 'FPU_K_LD12', 'FPU_K_LDQ', 'FPU_K_OUTQ',
                   'FPU_K_IMM8', 'FPU_K_IMM12', 'FPU_K_OUTD', 'FPU_K_OUT1', 'FPU_K_OUT2',
-                  'FPU_K_OUT4', 'FPU_K_OUT8', 'FPU_K_OUT12', 'FPU_KMV',
+                  'FPU_K_OUT4', 'FPU_K_OUT8', 'FPU_K_OUT12', 'FPU_KMV', 'FPU_K_CR',
                   'SR_LOG', 'MOVE_FROM_SR', 'AM_GEN', 'AM_PM', 'AM_R', 'AM_M', 'AM_Q', 'AM_BR', 'AM_BM', 'AM_BQ', 'AM_SR', 'AM_ST', 'AM_SM',
                   'AM_2R', 'AM_2M', 'AM_2Q', 'AM_TR', 'AM_PR', 'AM_PS', 'AM_MT', 'AM_LI', 'AM_LQ', 'AM_SI',
                   'PRE_X', 'PRE_Y', 'PRE_XY', 'POST_X', 'POST_Y', 'POST_XY', 'DBCC_E', 'MX_L', 'MX_LA', 'MX_S', 'MX_SA', 'MH_L', 'MH_LA',

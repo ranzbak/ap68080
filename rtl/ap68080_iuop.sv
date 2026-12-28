@@ -292,8 +292,9 @@ module ap68080_iuop
 				mn.un = U_FP;
 				case (mn.cnd)                  // these have nothing to wait for: the CHK or DISP in front of them has
 					FC_GET, FC_LIST, FC_MVR, FC_END: mn.n = 3'd3;
-					FC_CRR:  mn.n = 3'd4;
-					FC_EAL, FC_CRW, FC_MVW: mn.n = 3'd0;
+					FC_CRR:  mn.n = uw.cval[3] ? N_WAIT : 3'd4;               // (bit 3: no CHK is in front)
+					FC_CRW:  mn.n = uw.cval[3] ? N_WAIT : 3'd0;
+					FC_EAL, FC_MVW: mn.n = 3'd0;
 					default: mn.n = N_WAIT;
 				endcase
 			end
@@ -581,9 +582,12 @@ module ap68080_iuop
 		tr  = FTRANS_HW && trans_op(o);
 		ari = m.ext1[15:13] == 3'b000 || (m.ext1[15:13] == 3'b010 && f != 3'd3 && f != 3'd7 && !(dn && !i && f != 3'd1 && !(X080 && f == 3'd5)) && m.opw[5:3] != 3'd1);
 		mem = m.opw[5:4] != 2'd0 ? m.opw[5:3] != 3'd7 || m.opw[2:1] == 2'd0 : dn && (i || f == 3'd1 || (X080 && f == 3'd5));      // data alterable
-		fr.ov  = m.un == U_FP && m.cnd == FC_CHK && (m.sz == SZ_W ? gen && ari && (op_in_hw(o) || (FINT_HW && (o == 7'h01 || o == 7'h03)) || tr) :
+		fr.cw  = m.un == U_FP && m.cnd == FC_CRW && m.uw.cval[3];
+		fr.cr  = m.un == U_FP && m.cnd == FC_CRR && m.uw.cval[3];
+		fr.sr  = (fr.cw || fr.cr) && m.uw.cval[0];
+		fr.ov  = fr.cw || fr.cr || m.un == U_FP && m.cnd == FC_CHK && (m.sz == SZ_W ? gen && ari && (op_in_hw(o) || (FINT_HW && (o == 7'h01 || o == 7'h03)) || tr) :
 		         gen ? (m.ext1[15:13] == 3'b011 && mem) || (fm_l && m.sz == SZ_B) : m.opw[8] == 1'b0);
-		fr.sys = m.un == U_FP && (m.cnd == FC_CRW || (m.cnd == FC_END && !gen));
+		fr.sys = m.un == U_FP && ((m.cnd == FC_CRW && !m.uw.cval[3]) || (m.cnd == FC_END && !gen));
 		fr.ni  = m.sz == SZ_W && m.ext1[15:13] != 3'b000 && i && o[5] && !(o inside {7'h20, 7'h24, 7'h60, 7'h64, 7'h27} || tr);
 		fr.s_v = fr.ov && m.sz == SZ_W && m.ext1[15:13] == 3'b000;
 		fr.d_v = fr.ov && m.sz == SZ_W && o[5] && o != 7'h3A && !fr.ni;       // (ni needs it 5 clocks later)
@@ -592,6 +596,7 @@ module ap68080_iuop
 		fr.st  = m.un == U_FP && gen && m.ext1[15:13] == 3'b011 && mem && !dn && f inside {3'd1, 3'd2, 3'd5} && m.cnd == FC_CHK && m.sz == SZ_B;
 		fr.sd  = m.un == U_FP && gen && m.ext1[15:13] == 3'b011 && !dn && f inside {3'd1, 3'd2, 3'd5} && m.cnd inside {FC_DISP, FC_GET, FC_END};
 		fr.se  = m.cnd == FC_END;
+		fr.rc  = fr.cr || (fr.st && f == 3'd1);
 		fr.r   = fr.st || fm_d;
 		fr.s   = fm_d ? mr : fr.st ? m.ext1[9:7] : f;
 		fr.d   = m.ext1[9:7];

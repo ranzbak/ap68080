@@ -51,7 +51,7 @@ module ap68080_fpu
 
 	input  wire   [1:0] cr_sel,      // 0 FPIAR, 1 FPSR, 2 FPCR
 	input  wire         cr_we,
-	input  wire  [31:0] cr_wdata,
+	input  wire  [31:0] cr_wdata,    // also with a request of class 100, a write of FPCR (src_fmt 4) or FPSR (2) between two operations
 	output wire  [31:0] cr_rdata,
 	input  wire         bsun_req,
 	output wire         bsun_enable,
@@ -80,7 +80,7 @@ module ap68080_fpu
 	output wire         nmw,         // the request is in its first pass, or about to be (integer operand): the pipeline takes it within 5 clocks
 	output wire   [7:0] wr_n,        // registers written by what is in P1 to P4 next clock
 	output wire   [7:0] st_ok,       // registers whose store raises nothing but INEX2, and rounds as a move does
-	input  wire   [7:0] st_ra,       // a register to store: format, register, long word
+	input  wire   [7:0] st_ra,       // a register to store: format, register, long word; or FPCR, FPSR: 4 or 2, any, 3
 	output logic [31:0] st_rd,
 	output logic  [7:0] fr_ns,       // register r may hold a denormal or unnormal: an operation that reads it may trap
 	output logic        en0,         // no exception is enabled
@@ -346,7 +346,8 @@ logic        p1_fi, p2_fi, p3_fi, p1_rz, p2_rz, p3_rz;  // FINT or FINTRZ of a n
 logic        p3_lo, p4_ix, p5_ix;                       // it is below 1; its fraction is not zero
 logic  [5:0] p3_fn;                                     // the bits below the last place: also 29 for single
 logic [52:0] p4_mask, p5_mask;
-logic  [1:0] p5_rm;
+logic  [1:0] p2_rm, p3_rm, p4_rm, p5_rm;                // the rounding mode of an operation's own place: FPCR may be written behind it
+logic        p1_uf;                                     // a last operation of a program: it has the user's mode, of FTAN's two the first one before the program is over
 logic        p1_neg, p1_abs, p1_ni, p1_af, p1_bf;
 logic        p1_as, p1_bs;
 logic [16:0] p1_ae, p1_be;
@@ -446,7 +447,9 @@ wire   [68:0] st_v  = fr_valid[st_ra[4:2]] ? st_q : DEFNAN;
 wire          st_up = round_up(rnd_mode, st_v[68], st_v[29], st_v[28], |st_v[27:0]);
 ap68080_lutram #(.AW(3), .DW(69)) rf_st (.clk(clk), .we(ce && pend_we && 5'(pend_wa) < 5'd8), .wa(pend_wa[2:0]), .wd(pend_wd), .ra(st_ra[4:2]), .q(st_q));
 always_comb
-	case ({st_ra[7:5], st_ra[1:0]})
+	casez ({st_ra[7:5], st_ra[1:0]})
+		{3'b1??, 2'd3}: st_rd = fpcr;                         // (no store has a fourth long word)
+		{3'b0??, 2'd3}: st_rd = fpsr;
 		{3'd1, 2'd0}: st_rd = {st_v[68], {st_v[67], st_v[59:53], st_v[51:29]} + {30'd0, st_up}};
 		{3'd5, 2'd0}: st_rd = {st_v[68], st_v[67], st_v[62:53], st_v[51:32]};
 		{3'd5, 2'd1}: st_rd = st_v[31:0];
@@ -472,13 +475,14 @@ wire         can   = (PIPE != 0) && ce && rq && idle_r && !frestore_unimp && !fs
 wire         can_q = can && q_aok && q_bok;
 logic  [4:0] nm;
 wire         pipe_issue = can_q && (qs[2] || nm[4]);
-assign pdone    = pipe_issue;
+assign pdone    = pipe_issue || cr_iss;
 assign okv_next = okv_n;
 // (with the other operand still in the pipeline: the result of that is no denormal, whatever comes)
 assign       nmw = can && qs[3] && (q_bok || pbusy);
 wire         go_res = frestore_unimp && frestore_resume;
-wire         fsm_acc = rq && idle_r && !pbusy && !(can_q && (qs[2] || qs[3])) && !cls_v && !go_res;
-assign taken    = pipe_issue || fsm_acc;
+wire         cr_iss  = rq && idle_r && op_class == 3'b100;
+wire         fsm_acc = rq && idle_r && op_class != 3'b100 && !pbusy && !(can_q && (qs[2] || qs[3])) && !cls_v && !go_res;
+assign taken    = pdone || fsm_acc;
 
 // registers with a write in P1-P4, in P5, in P6 next clock (FCMP and FTST write none)
 logic  [7:0] pb5;                  // ... in P5 now
@@ -512,7 +516,7 @@ always_ff @(posedge clk)
 		p1_v <= pipe_issue; p2_v <= p1_v; p3_v <= p2_v; p4_v <= p3_v; p5_v <= p4_v; p6_v <= p5_v;
 		pb5 <= pb5_n;
 		okv  <= okv_n;
-		req_pend <= rq && !pipe_issue && !fsm_acc;
+		req_pend <= rq && !taken;
 		nm <= {nm[3:0], can && qs[3] && nm == 5'd0} & {5{idle_r}};
 		if (cls_v) begin fr_nice[pend_wa[2:0]] <= pend_nice; fr_ns[pend_wa[2:0]] <= !pend_wd[52] && |pend_wd[51:0] && pend_wd[67:53] != 15'h7FFF; end
 		if (rf_we) begin fr_nice[rf_wa] <= p6_w && p6_nice; fr_ns[rf_wa] <= !p6_w; fr_valid[rf_wa] <= 1'b1; end
@@ -713,7 +717,7 @@ logic [53:0] f_msk;
 always_comb for (int i = 0; i < 54; i++) f_msk[i] = p3_fn > 6'(i);
 wire         f_g   = p3_fn != 6'd0 && f_m[p3_fn - 6'd1];
 wire         f_rs  = |(p3_bm & f_msk[53:1]);
-wire         f_up  = p3_fi && round_up(p3_rz ? 2'b01 : rnd_mode, p3_s, f_m[p3_fn], f_g, f_rs);
+wire         f_up  = p3_fi && round_up(p3_rz ? 2'b01 : p3_rm, p3_s, f_m[p3_fn], f_g, f_rs);
 
 wire  [6:0]  n_lz = clz64({p3_nm, 9'd0});
 wire  [54:0] n_sh = p4_nm << p4_lz;
@@ -740,7 +744,7 @@ always_ff @(posedge clk) if (ce) begin
 	// P4
 	p5_mask <= p4_mask; p5_ix <= p4_ix;
 	p5_d <= p4_d; p5_nw <= p4_nw; p5_sgl <= p4_sgl;
-	p5_s <= (p4_near && p4_none && p4_sx) ? (rnd_mode == 2'b10) : p4_s;
+	p5_s <= (p4_near && p4_none && p4_sx) ? (p4_rm == 2'b10) : p4_s;
 	p5_z <= p4_z || (p4_near && p4_none);
 	p5_st <= 10'd0;
 	if (p4_mul) begin
@@ -778,7 +782,7 @@ wire  [17:0] x_emin = (x_sg || x_pr == 2'd0) ? 18'd0     : (x_pr == 2'd1) ? 18'd
 wire         p5_grs = p5_g || p5_r || |p5_st;
 wire         r_g  = p5_sgl ? p5_m[28] : p5_g;
 wire         r_rs = p5_sgl ? (|p5_m[27:0] || p5_grs) : (p5_r || |p5_st);
-always_ff @(posedge clk) if (ce) p5_rm <= r_rz ? 2'b01 : rnd_mode;
+always_ff @(posedge clk) if (ce) begin p1_uf <= tr_on && u_fin; p2_rm <= p1_uf ? fpcr[5:4] : rnd_mode; p3_rm <= p2_rm; p4_rm <= p3_rm; p5_rm <= r_rz ? 2'b01 : p4_rm; end
 wire         r_up = round_up(p5_rm, p5_s, p5_sgl ? p5_m[29] : p5_m[0], r_g, r_rs);
 wire  [53:0] r_mi = {1'b0, p5_m | p5_mask} + 54'd1;                   // (the carry runs through the bits that go)
 always_ff @(posedge clk) if (ce) begin
@@ -905,14 +909,10 @@ always_ff @(posedge clk) begin : fsm
 			fpsr[15:8]  <= p6_inx ? 8'h02 : 8'h00;
 			if (p6_inx) fpsr[3] <= 1'b1;
 		end
-		if (cr_we) begin
-			case (cr_sel)
-				2'd0:    fpiar <= cr_wdata;
-				2'd1:    fpsr  <= cr_wdata & 32'h0FFF_FFF8;
-				default: begin fpcr <= cr_wdata & 32'h0000_FFFF; en0 <= cr_wdata[15:8] == 8'd0; rm_q <= cr_wdata[5:4]; end
-			endcase
-			fpu_used <= 1'b1;
-		end
+		if (cr_we && cr_sel == 2'd0) fpiar <= cr_wdata;
+		if (cr_iss ? src_fmt[1] : cr_we && cr_sel == 2'd1) fpsr <= cr_wdata & 32'h0FFF_FFF8;
+		if (cr_iss ? src_fmt[2] : cr_we && cr_sel[1]) begin fpcr <= cr_wdata & 32'h0000_FFFF; en0 <= cr_wdata[15:8] == 8'd0; rm_q <= cr_wdata[5:4]; end
+		if (cr_we || cr_iss) fpu_used <= 1'b1;
 		if (ia_we) fpiar <= ia_wdata;
 		if (bsun_req) begin fpsr[15] <= 1'b1; fpsr[7] <= 1'b1; fpu_used <= 1'b1; end
 		if (fm_we || use_set) fpu_used <= 1'b1;

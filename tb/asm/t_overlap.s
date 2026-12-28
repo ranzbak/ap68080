@@ -224,10 +224,31 @@ loops:	begin	10			; DBRA alone
 	lea	(BUF+$100).l,a0
 	begin	11			; FPSR to Dn
 	fmove.l	fpsr,d2
-	finish	11,20
+	finish	11,2
+	begin	44			; ... behind an operation
+	fadd.x	fp0,fp1
+	fmove.l	fpsr,d2
+	finish	44,17
+	moveq	#$10,d1
+	moveq	#0,d3
 	begin	12			; Dn to FPCR
 	fmove.l	d1,fpcr
-	finish	12,18
+	finish	12,2
+	begin	45			; ... and operations: they wait for nothing
+	fmove.l	d1,fpcr
+	fadd.x	fp0,fp1
+	fmove.l	d3,fpcr
+	fadd.x	fp0,fp2
+	finish	45,5
+	begin	46			; FPCR written and read
+	fmove.l	d3,fpcr
+	fmove.l	fpcr,d2
+	finish	46,9
+	begin	47			; FPCR to memory, and from there
+	fmove.l	fpcr,(a0)
+	fmove.l	(a0),fpcr
+	finish	47,8
+	moveq	#3,d1
 	begin	13			; a register out
 	fmovem.x	fp0,(a0)
 	rept	80			; (see loop 18)

@@ -82,6 +82,7 @@ struct Out { int kind = 0, vec = 0; W3 dout; V reg; u32 fpsr = 0; Frame f; };   
 struct Cmd {
 	int type = 0;                 // 0 operation, 1 FPCR, 2 register load, 3 sync, 4 FRESTORE that resumes
 	int cls = 0, op = 0, fmt = 0, sr = 0, dr = 0, gap = 0;
+	bool rq = false;              // FPCR: as a request between the operations (class 100), which nothing waits for
 	W3 din; u32 cr = 0;
 	V et, fpt; bool et15 = 0, fpt15 = 0;
 	Out x; const char* ref = "";
@@ -388,9 +389,9 @@ static std::vector<Cmd> gen(int n, V regs[8], u32& fpcr, u32& fpsr) {
 		if (--left < 0) { sync(); left = 1 + R(25); flavour = R(4); continue; }
 		int k = R(100);
 		Cmd c; c.gap = R(4) ? 0 : R(6);
-		if (k < 3) {
+		if (k < 3 || (k > 94 && !flavour)) {
 			c.type = 1; c.cr = (R(5) ? 0 : (u32)R(256) << 8) | (R(3) ? 0 : (u32)R(4) << 6) | (u32)R(4) << 4;
-			fpcr = c.cr; v.push_back(c); continue;
+			c.rq = R(4); fpcr = c.cr; v.push_back(c); continue;
 		}
 		if (k < 12) { load(R(8)); continue; }
 		if (k == 12) {             // a BUSY frame that the FPSP asks to execute
@@ -477,6 +478,12 @@ static void run_new(const std::vector<Cmd>& v) {
 	for (int i = 0; i < (int)v.size() && errors < maxerr; i++) {
 		const Cmd& c = v[i];
 		for (int g = 0; g < c.gap; g++) clock();
+		if (c.type == 1 && c.rq) {
+			t->n_cls = t->n_fmt = 4; t->n_crwd = c.cr; t->n_req = 1;
+			int k = 0;
+			do { clock(); if (++k > 400) { say(c, i, "FPCR", "not taken", "taken"); return; } } while (!t->pdone);
+			continue;
+		}
 		if (c.type != 0) { if (i && v[i - 1].type != 2) clock(); while (t->pbusy || !t->idle) clock(); }   // (pbusy shows a clock after pdone)
 		if (c.type == 1) { t->n_crwe = 1; t->n_crsel = 2; t->n_crwd = c.cr; clock(); continue; }
 		if (c.type == 2) {

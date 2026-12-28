@@ -167,6 +167,9 @@ module ap68080_dlane
 	function automatic logic fp_ld(input logic [15:0] x);
 		fp_ld = (x[15:13] == 3'b010) && (x[12:10] != 3'd7) && (opmode_class(x[6:0]) == 2'd0);
 	endfunction
+	function automatic logic fp_cr1(input logic [15:0] x);        // FPCR or FPSR alone
+		fp_cr1 = x[15:14] == 2'b10 && (x[12] ^ x[11]) && !x[10];
+	endfunction
 	function automatic logic [9:0] fpu_k(input logic [15:0] x, input logic [3:0] m,
 	                                    input logic [9:0] dflt);
 		fpu_k = dflt;
@@ -191,6 +194,8 @@ module ap68080_dlane
 				default: ;
 			endcase
 		end
+		else if (fp_cr1(x) && m != EM_AN && !(x[13] && (m == EM_IMM || m == EM_PC16 || m == EM_PCX)))
+			fpu_k = UA_FPU_K_CR | {8'd0, x[13], x[11]};
 		else if (x[15:14] == 2'b11 && !x[11] && x[7:0] != 8'd0) begin
 			// FMOVEM, a static list: by its direction and register count
 			logic [3:0] n;
@@ -335,7 +340,7 @@ module ap68080_dlane
 	// R
 	//----------------------------------------------------------------------
 	typedef struct packed {
-		logic               fimm, fldm, aimm;         // an FPU or AMMX instruction with an immediate operand
+		logic               fimm, fldm, aimm;         // an FPU or AMMX instruction with an immediate operand; ... that is in the record
 		logic        [31:1] pc, pc2, npc, pcb;        // pc2: pc + 2; pcb: the address of EA0's extension
 		logic         [3:0] ilen, i0, i1;
 		logic  [1:0]        sz;
@@ -402,7 +407,7 @@ module ap68080_dlane
 				default: sn.x1[k] = w[6+k];
 			endcase
 		sn.fimm = fpg && sn.i0 == EM_IMM;
-		sn.fldm = fp_ld(w1);
+		sn.fldm = fp_ld(w1) || fp_cr1(w1);
 		sn.aimm = am  && sn.i0 == EM_IMM;
 		sn.imm  = am ? {w2, w[3]} : (r_pd.b == 3'd3) ? {w1, w2} : (r_pd.b == 3'd2) ? sx16(w1) : 32'd0;
 		// branches
