@@ -166,6 +166,10 @@ c_30	macro				; the state machine compares a large one, and is done before the F
 	add.l	d2,d2
 	add.l	d2,d2
 	endm
+c_31	macro				; overflow and underflow take the state machine longer than it says
+	fmove.x	fp1,fp3
+	fsdiv.x	fp0,fp3
+	endm
 ; ... with \1 clocks in between; k_a the source, k_b the destination, k_t of FTST
 k_a	macro
 	fmove.x	fp0,fp3
@@ -582,6 +586,7 @@ one:	all	c_1,1
 	some	c_28,28
 	some	c_29,29
 	some	c_30,90
+	some	c_31,91
 n	set	0
 	rept	13
 	pair	$12,k_a,30+n
