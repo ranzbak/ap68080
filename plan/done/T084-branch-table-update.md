@@ -109,6 +109,16 @@ stuck at 1 were wrong every second time: 677 wrong branches instead of 577 in 59
 | `t_brpair` fails before the change | yes, tests 2 and 5 |
 | Squares and wheel at +0 close to +16 | yes: 0.4 % better, 0.03 % |
 | Nothing of the list slower | yes; AIBB EmuTest, not on the list, +1.24 and +0.80 % |
-| LUTs, timing | open: `syn/gate_t084.sh` (the main session). yosys, this piece alone: +11 LUTs, +14 flip-flops |
+| LUTs, timing at 8.815 ns | two pipes 29,321 LUTs (+94), WNS +0.146: **under the gate's 0.2**, so compared as below; one pipe 24,925 (+42), +0.361 |
 
-**Not checked:** timing and size in Vivado; the corpus; Kickstart; the converted core for Quartus; `slowack` 28 (the board's memory); mpega in simulation (a third-party program, only its trace); the board.
+**Timing against main.** `gate_t084.sh` failed on one path inside the FPU, which T084 does not touch. So main and t084 were fitted with the same three placement settings, the rule set before the
+figures: the middle WNS at most 0.1 ns below main's, none of T084's own paths under 0.3 ns. It holds, and WNS of one fit says little: placement alone moves it by 0.4 ns.
+
+| WNS (ns), two pipes / LUTs | default | ExtraNetDelay_high | AltSpreadLogic_high | middle |
+|---|---:|---:|---:|---:|
+| main (504ffc3) | +0.426 / 29,227 | +0.193 / 29,231 | +0.050 / 29,252 | +0.193 |
+| t084 | +0.146 / 29,321 | +0.042 / 29,333 | +0.516 / 29,342 | +0.146 |
+
+None of T084's own paths is among the 400 worst of a fit (the 400th has +0.97 ns or more).
+
+**Not checked:** the corpus; Kickstart; the converted core for Quartus; `slowack` 28 (the board's memory); mpega in simulation (a third-party program, only its trace); the board.
