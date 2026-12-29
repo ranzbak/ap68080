@@ -106,6 +106,22 @@ Tests: `tb/unit/tb_extw.sv` (random programs, a unit that draws, interrupts, ref
 **Clocks against main**: 181 programs of `tb/asm`, 4 modes of the memory port, main, `EXT_WRITER=0` and `=1`: the output and the PC after 300,000 clocks are the same in all 724 (in 112 to 124 of each 181 the program has ended by
 then). Dhrystone and Whetstone, whole, are the same with 0 and 1 (`+slowack=0`; `+slowack=28 +wrack=7`).
 
+**Correctness** (VM; the RTL of c850b78 where nothing else is said; f02a905 only moves a declaration):
+
+| Command | Result |
+|---|---|
+| `tb/run_unit.sh extw`, seeds 401 to 600, with two pipes and with one | pass, but for seed 507 (time limit, see Progress) |
+| the same, seeds 601 to 800, and 507; f02a905 and the last bench | pass |
+| `DEFS="+define+EXT_WRITER=1" tb/run_tests.sh`, all programs to their end | 732 runs, 732 PASS |
+| `DEFS="+define+EXT_WRITER=1" X=11 tb/run_rand.sh 1 100`; `1001 60 +irq=rand` (lock step) | RAND PASS, RAND PASS |
+| the same `2001 40 PIPES=1`; f02a905 | RAND PASS |
+| `run_rand.sh 3001 40` with `EXT_WRITER=0` and `=1`; f02a905 | RAND PASS, the clocks of each seed the same |
+| `tb/run_unit.sh backend` (`PIPES=1` too), `fill`, `snoop` with 0; f02a905 | pass |
+| `tb/lint.sh`; f02a905 | LINT PASS |
+
+Not run: the cputest corpus with `EXT_WRITER=1` (it is not on the VM), `run_dualrand.sh`, the yardstick programs, `run_rand.sh` without X080 or FINT_HW, the netlist (`syn/netlist_regress.sh`). In the random programs in lock step the
+unit is not in use; only `tb_extw` and `t_extw` use it.
+
 **Synthesis** (`syn/gate_t083.sh` on c850b78, by the main session; it failed for `k_x` only, f02a905 has not been through it):
 
 | | LUTs | flip-flops | block RAM | WNS at 8.815 ns |
