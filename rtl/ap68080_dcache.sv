@@ -473,7 +473,7 @@ module ap68080_dcache
 	logic       kcm, kfst, kmay, kpart;       // kcm: `ks` works for the units; kfst: the first set; kpart: cut, with ways of this set left
 	logic       klast, kmark;                 // K_END: that was all; ... enough to be cut
 	logic [WAYS-1:0][3:0] dirty_q;            // these three are a clock old: in K_END and K_SEL what they come from has stood since K_LOOK
-	logic       kx;                           // `ks` works for xrun
+	logic       kx, k_x;                      // `ks` works for xrun; ... begins to
 	wire logic  kint  = (kcm && kop.push && kop.page && cm_int) || (kx && irq);
 	always_comb begin
 		kinc = kln[IW+5:6] + 1'b1;
@@ -576,7 +576,7 @@ module ap68080_dcache
 	wire logic k_look = is == I_IDLE && if_v && st == W_GO && rdy && !replay && !cm;     // ... only the dirty bits
 	wire logic k_if   = is == I_STOP && still;
 	wire logic k_fl   = ((flush && !flushed) || xrun) && !frun && still && rdy && is != I_STOP;
-	wire logic k_x    = k_fl && !(flush && !flushed);
+	assign k_x        = k_fl && !(flush && !flushed);
 	wire logic if_now = is == I_CHK && !dw_pend && (!if_dc || dirty == '0);
 	assign if_ok = if_now || is == I_OK;
 	always_ff @(posedge clk) begin
