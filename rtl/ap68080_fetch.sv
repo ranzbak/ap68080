@@ -275,30 +275,30 @@ always_comb begin                                 // (bad_r wins: the entry must
 	for (int i = 0; i < BTC_WAYS; i++)
 		btc_we[i] = sweep ? sweep_all : bad_r ? bad_way == 2'(i) : (u_we && u_way == 2'(i));
 end
-// read, write.  shortcut: a branch resolved in the clock behind another one does not train the table, unless it was predicted wrong: then the
-// other one does not (a loop's branch right behind another branch would stay wrong for ever); needs a queue if the predictor is worse than the model of study E2b
+// read, write.  A branch resolved in the clock behind another one waits for it (h_n), whether it was predicted right or not: a late branch
+// (bres_t.was) reports a clock before its redirect.  shortcut: one place, the newest gets it, so the third of four or more in a row does not
+// train the table; one that was predicted wrong is always the last of them
+typedef struct packed { logic [HW-1:0] a; logic [2:0] pos; logic tk; } bup_t;
 logic [1:0]    h_st;
-logic [HW-1:0] h_a;
-logic [2:0]    h_pos;
-logic          h_tk;
+bup_t          h_q, h_n, h_new;
+logic          h_nv, h_in;
+assign h_in  = res.v && res.kind == BR_COND && (res.known || res.taken);
+assign h_new = '{a: res.last[4 +: HW] ^ c_ghp, pos: res.last[3:1], tk: res.taken};
 always_ff @(posedge clk) begin
-	h_st <= {h_st[0], 1'b0};
-	if ((!h_st[0] || ex_v) && res.v && res.kind == BR_COND && (res.known || res.taken)) begin
-		h_st  <= 2'b01;
-		h_a   <= res.last[4 +: HW] ^ c_ghp;
-		h_pos <= res.last[3:1];
-		h_tk  <= res.taken;
-	end
-	if (!rst_n) h_st <= 2'b00;
+	h_st <= {h_st[0], !h_st[0] && (h_nv || h_in)};
+	if (!h_st[0]) h_q <= h_nv ? h_n : h_new;
+	if (h_in) h_n <= h_new;
+	h_nv <= (h_nv && h_st[0]) || (h_in && (h_nv || h_st[0]));
+	if (!rst_n) begin h_st <= 2'b00; h_nv <= 1'b0; end
 end
 always_comb begin
 	logic [1:0] c;
-	c = bht_qa[{h_pos, 1'b0} +: 2];
-	c = h_tk ? (c == 2'd3 ? c : c + 2'd1) : (c == 2'd0 ? c : c - 2'd1);
+	c = bht_qa[{h_q.pos, 1'b0} +: 2];
+	c = h_q.tk ? (c == 2'd3 ? c : c + 2'd1) : (c == 2'd0 ? c : c - 2'd1);
 	bht_d = bht_qa;
-	bht_d[{h_pos, 1'b0} +: 2] = c;
+	bht_d[{h_q.pos, 1'b0} +: 2] = c;
 	bht_we = h_st[1];
-	bht_a  = h_a;
+	bht_a  = h_q.a;
 	if (sweep) begin bht_we = sweep_all; bht_a = sw[HW-1:0]; bht_d = 16'h5555; end    // weakly not taken
 end
 

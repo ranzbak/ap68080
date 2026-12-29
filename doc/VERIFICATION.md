@@ -65,7 +65,8 @@ posted behind the port, against a model; `+nofence` is the fault of a wrapper th
 keeps the lines, its latency, the way back to copyback) has nothing to test without `DEFS="+define+EXT_WRITER=1"` and passes. `bench_extw` measures.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv`: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
-every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 57 loops: a wait too many fails as well as one too few.
+every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 57 loops: a wait too many fails as well as one too few. `t_brpair` (T084) checks
+the clocks of a branch that is resolved a clock behind another one and has been taught the wrong direction.
 **Divide** (T065). `tools/divrom.py check`: the table's error over every divisor, and from it the proof that one correction is enough. `tb/run_unit.sh div`: the unit against the simulator's division,
 all dividends of 14 bits by all divisors of 8, signed and unsigned, then random ones with corner values at full width. The limits on the clocks of every form are loops 25 to 31 of `t_overlap`.
 **Lane 1 of the decoder** (T060). `tb/build_decode.sh`: every operation word that the predecoder lets into lane 1, with six sets of words behind it, gives the same record as in lane 0;
