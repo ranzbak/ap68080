@@ -1,5 +1,8 @@
 # I231 The same code costs up to 18 % more, or 48 %, a few bytes further on
 
+**2026-12-29: cause found, it was not the guess below.** The table's update was lost when two branches were resolved in clocks one behind the other: T084 (done). Gravity's squares now differ by
+0.5 % between three places, the wheel by 0.2 %. Open only: whether other programs still show it.
+
 Seen in two demos (simulated by their sessions, slowack 10):
 - Intrinsic Gravity, the same program moved by 0, 8, 16, 32, 48 bytes, M clocks a picture: squares 1.30, 1.30, 1.53, 1.31, 1.54; colour wheel 4.51, 4.40, 4.75, 4.41, 4.51;
   stripes 6.85, 6.84, 6.88, 6.87, 6.75.

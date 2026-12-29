@@ -12,6 +12,7 @@ t_sbuf
 t_stld
 t_ldspec
 t_overlap
+t_brpair
 t_early
 t_s1evict
 t_move16
