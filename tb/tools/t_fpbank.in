@@ -1,5 +1,5 @@
 ; FPU registers 8 to 31 through BANK (FPU_BANK, T082; doc/ISA.md 8.24).  THREE = 0: two operands, 1: a destination apart from both sources.
-; A core without them ($F2E8 bits 13:12): every form is vector 4 at the prefix, and that is all.
+; A core without them ($F2E8 bits 14:13): every form is vector 4 at the prefix, and that is all.
 ; 1. The blocks of gen_fpbank.py: 32 registers loaded, the instructions run, all 32 and what was stored compared.
 ; 2. What the generator cannot say: exceptions, frames, interrupts and a trace at the prefix, the functions of T072, FMOVEM, illegal forms.
 ; Failure: 1 in a block (its number is printed; D4 = where), then the numbers below.
@@ -29,7 +29,7 @@ regs	equ	$2E000
 	endr
 	org	$400
 start:	move.l	($F2E8).l,d0
-	moveq	#12,d1
+	moveq	#13,d1
 	lsr.l	d1,d0
 	and.w	#3,d0
 	move.w	d0,opt

@@ -29,6 +29,8 @@ module ap68080
 	parameter int BHT_N    = ap68080_pkg::BHT_N,
 	parameter int RAS_N    = ap68080_pkg::RAS_N,
 	parameter int SB_N     = ap68080_pkg::SB_N,
+	parameter bit EXT_WRITER = ap68080_pkg::EXT_WRITER,
+	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
 	parameter bit XC7      = ap68080_pkg::XC7
 )(
 	input  wire logic         clk, rst_n,
@@ -51,6 +53,9 @@ module ap68080
 	// chipset writes
 	input  wire logic         snoop_stb,
 	input  wire logic [31:0]  snoop_addr,
+	// EXT_WRITER: the unit has written into the 64 bytes at ext_addr (modulo 4 MB, so an address in the memory chip does if boards lie there in steps of 4 MB) and memory has them: one clock, every second one at most, the last not after ext_busy falls; it has work
+	input  wire logic         ext_stb, ext_busy,
+	input  wire logic [21:6]  ext_addr,
 	input  wire logic  [2:0]  ipl_n,
 	output logic [31:0]       cacr_out, vbr_out,
 	output logic              nresetout, cache_maint,
@@ -94,7 +99,7 @@ module ap68080
 	logic [31:0] dc_addr;
 	logic [31:4] fill_addr;
 	logic [31:16] miss_addr;
-	logic        dc_cach, dc_cb, dc_wp, dc_su, dc_mnt, dm0, dm1, im0, im1, fill_cach, fill_dc, miss_dev, iss_empty, be_empty, empty;
+	logic        dc_cach, dc_cb, dc_wp, dc_su, dc_mnt, dc_wt, dm0, dm1, im0, im1, fill_cach, fill_dc, miss_dev, iss_empty, be_empty, empty;
 	logic [31:0] cacr;
 	/* verilator lint_off UNUSEDSIGNAL */         // (each looks at its own fields)
 	cach_t       dr, cr, mr;
@@ -109,6 +114,7 @@ module ap68080
 	always_ff @(posedge clk) begin
 		dc_cach  <= (dr.data && !(dm0 ? tt[2][6] : dm1 && tt[3][6])) || dc_mnt;
 		dc_cb    <= (dm0 ? tt[2][5] : dm1 && tt[3][5]) && !(z3ram_rtg && z3ram_ena0 && dc_addr[31:27] == z3ram_base0);
+		if (dc_wt) dc_cb <= 1'b0;                          // (EXT_WRITER: the flip-flop's reset, no LUT in front of it)
 		dc_wp    <= dm0 ? tt[2][2] : dm1 && tt[3][2];
 		fill_cach <= cr.code && cacr[15] && !(im0 ? tt[0][6] : im1 && tt[1][6]);      // (fill_req comes a clock later at the earliest)
 		fill_dc  <= cr.data;
@@ -193,8 +199,8 @@ module ap68080
 	final if (cost_want != 0 && cost_min != cost_want) $display("FAIL: a wrong prediction costs %0d clocks, expected %0d", cost_min, cost_want);
 	always_ff @(posedge clk) if (!rst && |u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end
 `endif
-	ap68080_backend #(.PIPES(PIPES), .FUSE_ON(FUSE), .DC_KB(DC_KB), .SB_N(SB_N), .FPU_ON(FPU), .X080_ON(X080), .FINT_ON(FINT_HW), .FTRANS_ON(FTRANS_HW), .FPU_BANK(FPU_BANK), .PCR_M(PCR_MODE)) backend (.clk, .rst,
-		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_de(cacr[31]),
+	ap68080_backend #(.PIPES(PIPES), .FUSE_ON(FUSE), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_IDLE(EXT_IDLE), .FPU_ON(FPU), .X080_ON(X080), .FINT_ON(FINT_HW), .FTRANS_ON(FTRANS_HW), .FPU_BANK(FPU_BANK), .PCR_M(PCR_MODE)) backend (.clk, .rst,
+		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_wt, .ext_stb, .ext_busy, .ext_ln(ext_addr), .dc_de(cacr[31]),
 		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
 		.rst_req, .rst_ack, .st_ln, .st_hit, .st_new, .xi_v, .xi_ln, .xi_busy(xh_v || own_xh), .refetch,
 		.fill_req, .fill_cach, .fill_dc, .fill_addr, .fill_v, .fill_last, .fill_keep, .fill_bad, .fill_data, .fe_v, .fe_pc, .fe_fa,

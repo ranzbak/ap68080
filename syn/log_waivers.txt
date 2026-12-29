@@ -167,3 +167,7 @@ Synth 8-6014\] .* element (ex_x|x[123])_reg\[1\]\[fb\]\[[psbd]\] was removed.*/a
 Synth 8-3333\] propagating constant 1 across .*\(\\fr_valid_reg\[([89]|[12][0-9]|3[01])\] \)
 # Another one of lane 1's r_ppc bits as the last name of the equal registers (above: 31).
 Synth 8-3333\] propagating constant 0 across .*\(\\decode/g_lane\[1\]\.dd/r_ppc_reg\[27\] \)
+# T083 without EXT_WRITER: its ports, and what is 0 then.  (syn/gate_t083.sh looks for the ports again with EXT_WRITER=1.)
+Synth 8-7129\] Port ext_(stb|busy|addr\[[0-9]+\]|ln\[[0-9]+\]) in module ap68080(_backend|_dcache)?( |$)
+Synth 8-7129\] Port (irq|dw_busy) in module ap68080_dcache
+Synth 8-(3333|6014)\] .*(kx|c_ag)_reg

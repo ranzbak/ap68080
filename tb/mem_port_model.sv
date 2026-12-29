@@ -4,6 +4,7 @@
 // Modes, by plusarg or by writing the variables of the same purpose:
 //   +wait=<n>|rand   wait clocks before every beat: n (default 0), or 0 to 3 at random
 //   +slowack=<n>     n clocks more before the first beat of every request
+//   +wrack=<n>       ... of every write, in place of slowack.  The board's DDR3: about +slowack=28 +wrack=7
 //   +noburst         a line request is answered with one long word and mem_burst low; the core asks for the rest itself
 //   +berr=<hex>      every access to this long word ends in mem_berr (as every access outside the memory always does)
 //   +snoop=<n>       a snoop_stb about every n clocks, at a random long word of the first 64 KB (the memory keeps its value)
@@ -46,7 +47,7 @@ module mem_port_model #(
 
 logic [31:0] mem [0:(1 << (AW - 2)) - 1];
 
-int          wait_n = 0, slowack = 0, snoop_per = 0;
+int          wait_n = 0, slowack = 0, wrack = -1, snoop_per = 0;
 bit          wait_rand = 0, noburst = 0, berr_on = 0;
 logic [31:0] berr_a = '0;
 int          bad = 0;                // handshake violations
@@ -60,6 +61,7 @@ initial begin
 	noburst = $test$plusargs("noburst") != 0;
 	berr_on = $value$plusargs("berr=%h", berr_a) != 0;
 	void'($value$plusargs("slowack=%d", slowack));
+	void'($value$plusargs("wrack=%d", wrack));
 	void'($value$plusargs("snoop=%d", snoop_per));
 	if (!$value$plusargs("seed=%d", seed)) seed = 1;
 	void'($urandom(seed));
@@ -110,7 +112,7 @@ always_ff @(posedge clk) begin
 		beat <= 2'd0;
 	end
 	else if (xfer_v) begin
-		w = run ? waits : slowack + pick_wait();
+		w = run ? waits : (mem_write && wrack >= 0 ? wrack : slowack) + pick_wait();
 		run <= 1'b1;
 		if (w != 0)     waits <= w - 1;
 		else if (hold)  waits <= 0;

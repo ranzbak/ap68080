@@ -13,7 +13,9 @@ module ap68080 #(
 	parameter bit FINT_HW = 0,
 	parameter bit FTRANS_HW = 0,
 	parameter int PCR_MODE = 0,
-	parameter int FPU_DIV = 1
+	parameter int FPU_DIV = 1,
+	parameter bit EXT_WRITER = 0,
+	parameter int EXT_IDLE = 0
 )(
 	input  logic         clk, rst_n, rst_req,
 	output logic         rst_ack,
@@ -33,6 +35,10 @@ module ap68080 #(
 
 	input  logic         snoop_stb,
 	input  logic  [31:0] snoop_addr,
+	/* verilator lint_off UNUSEDSIGNAL */
+	input  logic         ext_stb, ext_busy,
+	input  logic  [21:6] ext_addr,
+	/* verilator lint_on UNUSEDSIGNAL */
 	input  logic   [2:0] ipl_n,
 
 	output logic  [31:0] cacr_out, vbr_out,
@@ -46,6 +52,7 @@ assign rst_ack = rst_req;                         // (its keyboard reset drops d
 /* verilator lint_off UNUSEDSIGNAL */
 wire logic [31:0] dc_addr = '0;
 logic dc_cb;
+wire logic dc_wt = 1'b0;
 /* verilator lint_on UNUSEDSIGNAL */
 ap68040_minimig #(.AMMX(X080), .DUAL(PIPES == 2), .POSTWR(0), .POSTBLT(0), .STOREBUF(0)) u (
 	.nreset(rst_n), .xinv_out(), .*
