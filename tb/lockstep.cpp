@@ -361,6 +361,7 @@ int main(int argc, char **argv) {
 		else if (!strncmp(argv[i], "+fp_bits=", 9)) c.fp_bits = atoi(argv[i] + 9);
 		else if (!strcmp(argv[i], "+x080=0")) c.x080 = false;
 		else if (!strcmp(argv[i], "+ftrans")) c.ftrans_hw = true;
+		else if (sscanf(argv[i], "+fpu_bank=%d", &c.fpu_bank) == 1) ;
 		else if (!strncmp(argv[i], "+pcr_mode=", 10)) c.pcr_mode = atoi(argv[i] + 10);
 	}
 	static Source src(c);
@@ -417,8 +418,8 @@ int main(int argc, char **argv) {
 //------------------------------------------------------------------------------------------ the core: tb/lock_tap.sv
 static Lock *lock;
 extern "C" {
-void lock_init(const char *image, const char *corrupt, int corrupt_at, int sr_mask, svBit x080, svBit fint_hw, svBit ftrans_hw, int pcr_mode, svBit amiga) {
-	Config c{.fp_bits = 53, .fint_hw = bool(fint_hw), .ftrans_hw = bool(ftrans_hw), .x080 = bool(x080), .pcr_mode = pcr_mode};
+void lock_init(const char *image, const char *corrupt, int corrupt_at, int sr_mask, svBit x080, svBit fint_hw, svBit ftrans_hw, int fpu_bank, int pcr_mode, svBit amiga) {
+	Config c{.fp_bits = 53, .fint_hw = bool(fint_hw), .ftrans_hw = bool(ftrans_hw), .x080 = bool(x080), .fpu_bank = fpu_bank, .pcr_mode = pcr_mode};
 	lock = new Lock(c, u16(sr_mask));
 	lock->corrupt = corrupt;
 	lock->corrupt_at = corrupt_at;

@@ -25,6 +25,7 @@ module ap68080_agen
 #(
 	parameter int PIPES = ap68080_pkg::PIPES,
 	parameter bit FUSE  = ap68080_pkg::FUSE,
+	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
 	parameter int QD    = 16
 )(
 	input  wire logic                          clk, rst,
@@ -116,7 +117,7 @@ module ap68080_agen
 		slot1 = x;
 		slot1.ccr_we = {x.ccr_we[4], {4{x.ccr_we[0]}}};
 		slot1.br = v ? x.br : BR_NONE;
-		{slot1.a_sxw, slot1.a_upd, slot1.imm_b, slot1.alt, slot1.n, slot1.late, slot1.wst, slot1.swp} = '0;
+		{slot1.a_sxw, slot1.a_upd, slot1.imm_b, slot1.alt, slot1.fb, slot1.n, slot1.late, slot1.wst, slot1.swp} = '0;
 		slot1.un = ap68080_pkg::U_NONE; slot1.last = 1'b1;
 		slot1.lb = FUSE && v && x.lb;
 	endfunction
@@ -153,7 +154,7 @@ module ap68080_agen
 			              a_src: iu[p].a_src, a_reg: iu[p].a_reg, a_sxw: iu[p].a_sxw, a_upd: iu[p].a_upd,
 			              b_src: iu[p].b_src, b_reg: iu[p].b_reg, b_upd: iu[p].b_upd,
 			              imm: iu[p].imm, imm_b: iu[p].imm_b, d_v: iu[p].d_v, d_reg: iu[p].d_reg,
-			              br: iu[p].br, pred: iu[p].pred, alt: iu[p].target, un: in_uop[p].un, n: in_uop[p].n,
+			              br: iu[p].br, pred: iu[p].pred, alt: iu[p].target, fb: in_uop[p].fb, un: in_uop[p].un, n: in_uop[p].n,
 			              late: in_uop[p].late, wst: in_uop[p].wst, swp: in_uop[p].swp, last: iu[p].last,
 			              lb: FUSE && p == 1 && in_uop[p].frd[0] && iu[0].ccr_we[3:0] != 4'd0};
 		end
@@ -178,7 +179,13 @@ module ap68080_agen
 	assign rr_take = !rr_v || rr_go;
 	ap68080_lutram #(.AW(QA), .DW($bits(grp_t))) win (.clk, .we(in_fire), .wa(wp[QA-1:0]), .wd(in_g),
 		.ra(rp[QA-1:0]), .q(win_q));
-	wire grp_t rr_n = rp != wp ? win_q : in_g;
+	grp_t rr_n;
+	always_comb begin
+		rr_n = rp != wp ? win_q : in_g;
+		rr_n.x[0].fb = ap68080_pkg::fb_on(rr_n.x[0].fb, FPU_BANK);
+		if (FPU_BANK == 0) begin rr_n.a.fp.s[4:3] = 2'd0; rr_n.a.fp.d[4:3] = 2'd0; end
+		rr_n.a.fp.t = rr_n.a.fp.d;
+	end
 	assign wp_n = wp + (QA+1)'(in_fire);
 	assign cp_n = (kill && redir) ? wp : cp + (QA+1)'(commit);
 	always_ff @(posedge clk) begin
@@ -304,13 +311,13 @@ module ap68080_agen
 	//----------------------------------------------------------------------
 	logic            frq, f_left, f_hold, f_way, way_n;
 	logic [5:0]      fv;                         // [s]: issued s+1 clocks ago, writes an FP register
-	logic [5:0][2:0] fd;
+	logic [5:0][4:0] fd;
 	logic [6:0]      fl;
 	logic [2:0]      fc, fs;
 	logic            fn, fcs;
 	logic [1:0]      bsr, bct;
 	logic            s_in, d_in;                 // fp.s, fp.d are in the register file (when DC2 reads them)
-	logic [2:0]      fnd;
+	logic [4:0]      fnd;
 	wire logic       f_lng = rr.a.fp.lng || (fp_odd && rr.a.fp.w);
 	assign f_left = (rr.a.fp.ov && !fp_slow && !(first && frq && !rr.a.fp.st)) || (rr.a.fp.sd && f_way);
 	assign way_n  = rr.a.fp.st && !fp_slow && !(first && frq) && !(fp_odd && !rr.a.fp.si);
@@ -319,7 +326,8 @@ module ap68080_agen
 		         (rr.a.fp.bc && ((bsr == CC_P2 && bct != 2'd0) || (bsr == CC_SR && (fs != 3'd0 || fp_ccb))));
 		for (int s = 0; s < 4; s++)
 			if (fv[s] && ((rr.a.fp.s_v && fd[s] == rr.a.fp.s) || (rr.a.fp.d_v && fd[s] == rr.a.fp.d))) f_hold = 1'b1;
-		s_in = !fp_bsy[rr.a.fp.s]; d_in = !fp_bsy[rr.a.fp.d];
+		// shortcut: fp_bsy knows the low three bits of a number, so FP9 waits for a write of FP1 (as it leaves RR 7 to 12 clocks before a store or a compare); 32 flags if that is seen to cost time
+		s_in = !fp_bsy[rr.a.fp.s[2:0]]; d_in = !fp_bsy[rr.a.fp.d[2:0]];
 		for (int s = 0; s < 6; s++) begin
 			if (fv[s] && fd[s] == rr.a.fp.s) s_in = 1'b0;
 			if (fv[s] && fd[s] == rr.a.fp.d) d_in = 1'b0;
@@ -328,10 +336,10 @@ module ap68080_agen
 	end
 	always_ff @(posedge clk) begin
 		fv <= {fv[4:0], (rr_go && rr.a.fp.w && f_left) || (fl[6] && fn)};
-		fd <= {fd[4:0], fl[6] ? fnd : rr.a.fp.d};
+		fd <= {fd[4:0], fl[6] ? fnd : rr.a.fp.t};
 		if (rr_go && rr.a.fp.st) f_way <= way_n;
 		fl <= {fl[5], fl[4:0] & {5{!kill}}, rr_go && ((f_lng && f_left) || (rr.a.fp.si && way_n))} | {4'd0, rr_go && rr.a.fp.ni && !f_lng && f_left, 2'd0};
-		if (rr_go && rr.a.fpu) begin fn <= rr.a.fp.ni && rr.a.fp.w && !f_lng && f_left; fnd <= rr.a.fp.d; end
+		if (rr_go && rr.a.fpu) begin fn <= rr.a.fp.ni && rr.a.fp.w && !f_lng && f_left; fnd <= rr.a.fp.t; end
 		if (rr_go && (rr.a.fp.sys || rr.a.fp.cw)) begin fc <= rr.a.fp.cw ? 3'd6 : 3'd5; fcs <= !f_left; end
 		else if (!blk && fc != 3'd0) fc <= fc - 3'd1;
 		if (rr_go && rr.a.fpu && !rr.a.fp.cr && !rr.a.fp.bc) fs <= 3'd6;

@@ -15,6 +15,7 @@ module ap68080_iuop
 	parameter bit X080    = ap68080_pkg::X080,
 	parameter bit FINT_HW = ap68080_pkg::FINT_HW,
 	parameter bit FTRANS_HW = ap68080_pkg::FTRANS_HW,
+	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
 	parameter bit S1      = 1'b0,
 	parameter bit VB      = 1'b0       // MOVEA.L Rn,An has Rn as base: beside uop_t.aq the index is not free
 )(
@@ -150,6 +151,7 @@ module ap68080_iuop
 		logic        [31:0] ival;                 // ia's
 		logic        [31:0] imm;
 		logic        [15:0] opw, ext1;
+		ap68080_pkg::fbank_t fb;
 		logic               sxw;
 		ea_t                me;
 		logic               me1, use_me, ptr, ind, ren;   // ren: me's register is a temporary
@@ -214,7 +216,7 @@ module ap68080_iuop
 		endcase
 		mn.sa  = small_(uw.a, h, uw.cval);
 		mn.sb  = S1 ? 17'd0 : small_(uw.b, h, uw.cval);
-		mn.imm = h.imm; mn.opw = h.opw; mn.ext1 = h.ext1;
+		mn.imm = h.imm; mn.opw = h.opw; mn.ext1 = h.ext1; mn.fb = S1 ? '0 : ap68080_pkg::fb_on(h.fb, FPU_BANK);
 		if (uw.cond_inst == 3'd7) begin        // AMMX STORE and LOAD between a temporary and register wx or wy (cval bit 0); bit 7: ap68080_ammx.sv
 			mn.opw  = {8'hFE, {2{wn[4]}}, 6'd0};
 			mn.ext1 = {{2{wn[3:0]}}, !uw.cval[1], 7'h01};
@@ -604,15 +606,16 @@ module ap68080_iuop
 		fr.se  = m.cnd == FC_END;
 		fr.rc  = fr.cr || (fr.st && f == 3'd1);
 		fr.r   = (fr.st && !i) || fm_d;
-		fr.s   = fm_d ? mr : fr.st ? m.ext1[9:7] : f;
-		fr.d   = m.ext1[9:7];
+		fr.d   = {m.fb.b, m.ext1[9:7]};
+		fr.s   = fm_d ? {2'd0, mr} : fr.st ? fr.d : {m.fb.s, f};
+		fr.t   = fr.d;
 		// divide, root, FSGLMUL, FSIN and its like (q_static in ap68080_fpu.sv)
 		fr.lng = m.sz == SZ_W && (o inside {7'h20, 7'h24, 7'h60, 7'h64, 7'h04, 7'h41, 7'h45, 7'h27} || tr);
 	end
 	always_comb begin
 		u = '0;
 		u.u = nu;
-		if (!S1 && !m.mv && !m.ptr) u.fp = fr;
+		if (!S1 && !m.mv && !m.ptr) begin u.fp = fr; u.fb = m.fb; end
 		// MOVEM's uops and pointers have no unit; a store holds RR until the unit is done: RR must not compare a load with a
 		// store that is still in EX (behind the FPU's stores of a fixed length comes its END, 4 clocks or more)
 		if (!S1 && !m.mv && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE && m.un != U_FP) ? N_WAIT : m.n; end

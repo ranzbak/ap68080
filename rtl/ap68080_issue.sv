@@ -32,7 +32,8 @@ module ap68080_issue
 	parameter bit PAIR_UN = ap68080_pkg::PAIR_UN,
 	parameter bit X080    = ap68080_pkg::X080,
 	parameter bit FINT_HW = ap68080_pkg::FINT_HW,
-	parameter bit FTRANS_HW = ap68080_pkg::FTRANS_HW
+	parameter bit FTRANS_HW = ap68080_pkg::FTRANS_HW,
+	parameter int FPU_BANK = ap68080_pkg::FPU_BANK
 )(
 	input  wire logic       clk, rst, flush,
 	input  wire logic  [PIPES-1:0] r_v,
@@ -247,7 +248,7 @@ module ap68080_issue
 			if (rst || flush) h2_v <= 1'b0;
 		end
 		assign em[1] = emit && uw.last && h2_v;   // (with the last uop of h; one with a partner has no other reason to stay)
-		ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .S1(1'b1), .VB(1'b1)) iu (.clk, .rst, .flush, .emit(em[1]), .aq(h2_aq), .mv(1'b0), .rec(h2), .word(w2), .sq('0),
+		ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK), .S1(1'b1), .VB(1'b1)) iu (.clk, .rst, .flush, .emit(em[1]), .aq(h2_aq), .mv(1'b0), .rec(h2), .word(w2), .sq('0),
 			.use0(uses(h2.ea0.m, w2, S_EA0, 1'b1)), .use1(uses(h2.ea1.m, w2, S_EA1, 1'b0)), .h_tg(h_lane ? tgs[0] : tgs[1]), .sp_reg, .m_v(), .u_v(u_v[1]), .u(u[1]));
 	end endgenerate
 
@@ -407,7 +408,7 @@ module ap68080_issue
 	logic  m_v;
 	assign sq = '{s_use1: s_use1, ptr: ptr, ptr1: ptr1, ind0: ind0, ind1: ind1, ixr: ixr, mv_act: mv_act, mv_one: mv_one, mv_an: mv_an, mv_ld: mv_ld,
 	              mv_t11: mv_t11, mv_n: mv_n, mv_off: mv_off, mv_add: mv_add, mv_mask: mv_mask};
-	ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .VB(PIPES > 1)) iu (.clk, .rst, .flush, .emit, .aq(h_aq), .mv(h_mv), .rec(h), .word(uw), .sq, .use0, .use1,
+	ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK), .VB(PIPES > 1)) iu (.clk, .rst, .flush, .emit, .aq(h_aq), .mv(h_mv), .rec(h), .word(uw), .sq, .use0, .use1,
 		.h_tg(tgs[PIPES > 1 && h_lane ? PIPES-1 : 0]), .sp_reg, .m_v, .u_v(u_v[0]), .u(u[0]));
 	assign empty = !h_v && !(|ne) && !m_v;
 endmodule

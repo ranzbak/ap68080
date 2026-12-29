@@ -29,6 +29,7 @@ struct Config {
 	bool fint_hw = true;    // FINT and FINTRZ in hardware (doc/ISA.md section 5)
 	bool ftrans_hw = false; // FSIN, FCOS, FSINCOS and FTAN in the core (T072)
 	bool x080 = false;      // the 68080 additions (doc/ISA.md sections 3 and 6)
+	int  fpu_bank = 0;      // FP8 to FP31 behind a BANK prefix (T082): 1 two operands, 2 also three
 	int  pcr_mode = 1;      // MOVEC PCR: 0 never, 1 once PCR_KEY was written to it, 2 always (decision D4, task T043)
 };
 
@@ -82,7 +83,7 @@ public:
 	u32   pc = 0;
 	u16   sr = 0x2700;
 	u32   vbr = 0, cacr = 0, sfc = 0, dfc = 0, tt[4] = {};     // tt: ITT0 ITT1 DTT0 DTT1
-	FpReg fp[8];
+	FpReg fp[32] = {};                                    // FP8 to FP31: E0 to E23 of the prefix, not those of the integer unit (doc/ISA.md 8.24)
 	u32   fpcr = 0, fpsr = 0, fpiar = 0;
 	bool  fp_cut = false;                                 // (for a bench) an extended operand from memory lost bits
 	FpReg fp_to_reg(FpReg v, bool nearest) const;         // an extended operand to the register's precision
@@ -127,6 +128,7 @@ private:
 	bool   nmi = false;
 	int    mask_before = 7; // the interrupt mask at the boundary before
 	bool   pcr_open = false, pcr_ess = true;
+	struct { bool p = false, z = false; int s = 0, b = 0, x = 0, tag = 0; } fb;  // an FPU instruction behind BANK: what the numbers of its fields get, and the destination by xor; z: a result below the range is 0; tag: the source's, for a frame
 	int    ba = 0, bb = 0, eb = 0;          // BANK: its AA and BB, and the one for a Dn in the next effective address
 	bool   no_ind = false;                  // the $0E00 forms: no memory indirect mode
 	std::vector<u32> berrs;
@@ -213,11 +215,12 @@ private:
 	void   fp_reset();
 	void   fp_general(), fp_command(), fp_cond_insn(), fsave(), frestore(), fp_pending();
 	void   fp_store(u16 cmd), fp_ctrl(u16 cmd), fp_movem(u16 cmd);
-	void   fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw);
+	void   fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw, int dn);
 	void   fp_trans(u16 cmd, const FpReg &src, const FpReg &raw, int stag);
 	bool   fp_cond(int predicate);
 	static FpOp fp_unpack(const FpReg &v), fp_sum(FpOp a, FpOp b), fp_product(const FpOp &a, const FpOp &b), fp_quotient(const FpOp &a, const FpOp &b);
 	FpReg  fp_round(FpOp &, int bits, int emin, int emax, u32 &exc);
+	bool   fp_bank_ok(u16 cmd) const;
 	FpReg  fp_round_to(FpOp &, int prec, u32 &exc);
 	FpReg  fp_nan() const { return {0x7FFF, ~u64(0) << (64 - cfg.fp_bits)}; }     // the default NaN
 	static FpReg fp_convert(int fmt, const u32 *w, int &tag);

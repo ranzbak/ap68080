@@ -5,6 +5,7 @@
   tools/rand/gen.py <first seed> <count> <directory>            <directory>/r<seed>.hex for each
   tools/rand/gen.py <seed> 1 <directory> --drop 3,7-12          without these groups: to make a failing program small
   tools/rand/gen.py <seed> 1 <directory> --asm [--drop ...]     r<seed>.s too, for tb/asm/ and to read; --list: its groups
+  --bank 1, --bank 2                also FPU registers 8 to 31 through BANK (FPU_BANK), two or three operands
   --caches 0, --caches 1            the same programs with both caches off, on, all the time (else CACR is changed too)
 
 A program needs no checks of its own and may do anything but leave its memory: every exception goes on behind the
@@ -282,6 +283,18 @@ def fea(size, dest, an_ok=False):
 
 
 def fpu():
+    i = fpu0()
+    if not MIX['bank'] or i[0] >> 6 != 0x3C8 or i[1] >> 13 > 3 or chance(.4): return i
+    cls, p = i[1] >> 13, 0x7100
+    a, b, c = rnd(4), rnd(4), rnd(32) if MIX['bank'] == 2 and chance(.5) else 0
+    if chance(.96):                                              # mostly one that is legal
+        if cls == 2: a = 0
+        if cls == 3: b = c = 0
+        if i[1] & 0x38 == 0x38: c = 0
+    return [p | (c & 7) << 9 | (c >> 3) << 4 | a << 2 | b] + i
+
+
+def fpu0():
     k = R.random()
     d, s = rnd(8), rnd(8)
     opm = pick(FAST) if chance(.6) else pick(HARD) if chance(.9) else rnd(128)
@@ -404,7 +417,7 @@ def pointer():
     return I(0xC148 | x << 9 | y)                                                                # EXG
 
 
-MIX = {}                                 # the weights of this program: set by program()
+MIX = {'bank': 0}                              # the weights of this program: set by program()
 
 
 def one():
@@ -672,7 +685,7 @@ def subs():
     return out
 
 
-def preamble():
+def preamble(first=False):
     t = [I(0x4E40), I(0x4FF8, 0x3000)]                            # TRAP #0; the stacks
     for reg, v in ((0x804, 0), (0x803, 0x4000), (0x800, 0x5000)):
         if v: t += [I(0x49F8, v), I(0x4E7B, 0xC000 | reg) if reg != 0x800 or chance(.5) else I(0x4E64)]
@@ -680,6 +693,8 @@ def preamble():
     if chance(.5): t += [i for _ in range(rnd(1, 3)) for i in g_ctl()]
     near = pick(AREAS) + rnd(-256, 256)
     for n in range(4): t += [I(0x41F9 | n << 9, *hl(near + disp() if chance(.6) else pick(AREAS) + (disp() if chance(.5) else 0)))]
+    if MIX['bank'] and (first or chance(.6)):                    # (nothing resets FP8 to FP31, and at first no trap is enabled)
+        for n in range(8, 32): t += [I(0x7100 | n >> 3, 0xF239, 0x4800 | (n & 7) << 7, *hl(FPX + 12 * rnd(24 if first or chance(.9) else 32)))]
     if chance(.4): t += [I(0xF239, 0xD0FF, *hl(FPX + 12 * rnd(20)))]             # FP0-FP7: ordinary numbers again, mostly
     if chance(.4): t += [I(0xF23C, 0x9000, 0, rnd(16) << 4 | (R.getrandbits(8) << 8 if chance(.3) else 0))]       # FPCR: rounding, traps
     t += [I(0x7E00 | rnd(63))]
@@ -699,8 +714,8 @@ def program():
     MIX['dtt'] = DTT if S.dirty else [v for v in DTT if v & 0x60 != 0x20]
     tail = subs()
     g = [[I(0x203C, *hl(cacr())), I(0x4E7B, 2)]]
-    for _ in range(MIX['blocks']):
-        g.append(preamble())
+    for n in range(MIX['blocks']):
+        g.append(preamble(n == 0))
         for _ in range(rnd(4, 14)): g.append(R.choices(GROUPS, MIX['groups'])[0]())
     end = [I(0x4E40), IRQ(0), I(0x4E71), I(0x46FC, 0x2700), I(0x7E3F), I(0x51CF, 0xFFFE), I(0xF478), I(0x4E71), I(0x33FC, 0x600D, 0x0300, 0xF102), I(0x60FE)]
     return g + [end] + tail
@@ -756,10 +771,10 @@ def frame():
     return FRAME
 
 
-def image(seed, drop=(), caches=None, blocks=16):
+def image(seed, drop=(), caches=None, blocks=16, bank=0):
     """(groups, code, {address: words})"""
     R.seed(seed)
-    MIX['blocks'], MIX['caches'] = blocks, caches
+    MIX['blocks'], MIX['caches'], MIX['bank'] = blocks, caches, bank
     groups = program()
     t = tables()
     code = layout(groups, drop)
@@ -772,7 +787,11 @@ def image(seed, drop=(), caches=None, blocks=16):
 
 
 def main(argv):
-    drop, caches = set(), None
+    drop, caches, bank = set(), None, 0
+    if '--bank' in argv:
+        i = argv.index('--bank')
+        bank = int(argv[i + 1])
+        del argv[i:i + 2]
     if '--caches' in argv:
         i = argv.index('--caches')
         caches = int(argv[i + 1])
@@ -786,7 +805,7 @@ def main(argv):
     flags = [a for a in argv if a[:2] == '--']
     first, count, out = [a for a in argv if a[:2] != '--']
     for seed in range(int(first), int(first) + int(count)):
-        groups, code, t = image(seed, drop, caches)
+        groups, code, t = image(seed, drop, caches, bank=bank)
         if '--list' in flags: print('groups 0 to %d, subroutines from %d' % (len(groups) - 1, len(groups) - len(SUBS)))
         m = frame() + [0] * (max(a // 2 + len(w) for a, w in t.items()) - len(frame()))
         for a, w in t.items(): m[a // 2:a // 2 + len(w)] = w

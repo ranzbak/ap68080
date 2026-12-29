@@ -59,7 +59,8 @@ module ap68040_fpif
 	parameter bit         FPU_PIPE     = 1,
 	parameter bit         FINT_HW      = 0,   // FINT and FINTRZ in hardware
 	parameter bit         FTRANS_HW    = 0,   // FSIN, FCOS, FSINCOS and FTAN in hardware
-	parameter bit         X080         = 0    // 68080: a double in a data register, FMOVERZ, FMOVEURZ, FDBcc.L
+	parameter bit         X080         = 0,   // 68080: a double in a data register, FMOVERZ, FMOVEURZ, FDBcc.L
+	parameter int         FPU_BANK     = 0    // FP8 to FP31 behind a BANK prefix (ap68080_pkg.sv)
 )(
 	input  logic        clk,
 	input  logic        nreset,
@@ -77,6 +78,7 @@ module ap68040_fpif
 	input  logic [31:0] bv,
 	input  logic [15:0] aw,             // CHK's words: extension, operation
 	input  logic [15:0] bw,             // (registers, no mux)
+	input  ap68080_pkg::fbank_t fb,     // ... and what their BANK prefix adds
 	input  logic [15:0] dw_a,           // the same words of the uop entering
 	input  logic [15:0] dw_b,           // EX (DC2's), and EX not holding
 	input  logic        dw_ld,          // (DC2 moving on or EX emptying: the
@@ -117,9 +119,10 @@ module ap68040_fpif
 	output logic  [7:0] ns,             // registers that may hold an operand that traps
 	// a store of a register that is ordinary (st_ok) needs no uop here but its CHK, which sends its status through the pipeline.
 	// The value is read beside it, st_ra: format, register, long word; bsy: these registers do not have theirs yet
-	output logic  [7:0] st_ok,
-	output logic  [7:0] bsy,            // (for a uop in RR, that reads three clocks later)
-	input  logic  [7:0] st_ra,
+	input  logic  [4:0] st_rn,          // it is this one, a clock before its CHK comes
+	output logic        st_ok,
+	output logic  [7:0] bsy,            // by the low three bits of its number (for a uop in RR, that reads three clocks later)
+	input  logic  [9:0] st_ra,
 	output logic [31:0] st_rd,
 
 	// dynamic cancels at AG
@@ -211,9 +214,11 @@ endfunction
 //--------------------------------------------------------------------------
 logic        f_crwe, f_iawe, f_bsun, f_fmwe, f_rst, f_use;
 logic        f_fsave_ack, f_rest_idle, f_rest_unimp, f_pendcap;
-logic  [2:0] f_class, f_fmt, f_srcr, f_dstr, f_fmsel;
-logic  [7:0] f_okvn;          // the FPU's register-ready flags, next cycle
-logic        f_aok, f_bok;    // ... of the next source and destination
+logic  [2:0] f_class, f_fmt, f_fmsel;
+logic  [4:0] f_srcr, f_dstr, f_resr, n_srcr, n_dstr, n_resr;     // (n_: as they will be next cycle)
+logic        f_bk, n_bk;
+logic        n_aok, n_bok;    // the source and destination can be read next cycle,
+logic        f_aok, f_bok;    // ... registered
 logic  [6:0] f_opm;
 logic  [2:0] n_class, n_fmt;   // ... f_class, f_fmt and f_opm as they will be next cycle
 logic  [6:0] n_opm;
@@ -261,10 +266,10 @@ logic  [7:0] r_cusavepc;
 logic        r_et15, r_fpt15, r_busy;
 wire         fse;              // the END of a store that did not fail (below)
 
-ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X080)) fpu (
+ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X080), .BANK(FPU_BANK != 0)) fpu (
 	.clk(clk), .nreset(nreset), .ce(1'b1),
 	.req(hv), .op_class(f_class), .opmode(f_opm), .wb_ok(f_wbok),
-	.src_fmt(f_fmt), .src_r(f_srcr), .dst_r(f_dstr),
+	.src_fmt(f_fmt), .src_r(f_srcr), .dst_r(f_dstr), .res_r(f_resr), .bk(f_bk),
 	.din(f_din), .din_nice(f_dnice), .done(f_done), .accepted(f_accepted),
 	.unimp(f_unimp), .unsupp(f_unsupp),
 	.exc_req(f_excreq), .exc_vec(f_excvec), .dout(f_dout),
@@ -274,8 +279,8 @@ ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X
 	.ia_we(f_iawe), .ia_wdata(f_iapc),
 	.fm_sel(f_fmsel), .fm_we(f_fmwe), .fm_wdata(f_din), .fm_rdata(f_fmrd),
 	.st_end(fse), .use_set(f_use), .fpu_used(f_used), .pbusy(f_pbusy), .soon(f_soon), .pdone(f_pdone),
-	.okv_next(f_okvn), .sel_x(1'b1), .aok_x(f_aok), .bok_x(f_bok),
-	.opmode_n(n_opm), .op_class_n(n_class), .src_fmt_n(n_fmt), .n_ld(ld), .taken(f_taken), .fr_ns(ns), .en0(en0), .nmw(f_nmw), .wr_n(f_wn), .st_ok(st_ok), .st_ra(st_ra), .st_rd(st_rd),
+	.src_n(n_srcr), .dst_n(n_dstr), .aok_n(n_aok), .bok_n(n_bok), .sel_x(1'b1), .aok_x(f_aok), .bok_x(f_bok),
+	.opmode_n(n_opm), .op_class_n(n_class), .src_fmt_n(n_fmt), .n_ld(ld), .taken(f_taken), .fr_ns(ns), .en0(en0), .nmw(f_nmw), .wr_n(f_wn), .st_rn(st_rn), .st_ok(st_ok), .st_ra(st_ra), .st_rd(st_rd),
 	.fstate_unimp(s_unimp),
 	.fstate_cmd1(s_cmd1), .fstate_cmd3(s_cmd3),
 	.fstate_stag(s_stag), .fstate_dtag(s_dtag), .fstate_flags(s_flags),
@@ -761,19 +766,29 @@ wire req = act && !go && (sub == FC_DISP || (sub == FC_CHK && fuse && !(bg && !f
 // next clock on, and an operation that comes to EX then is issued again, so there are never more than two in the queue
 //--------------------------------------------------------------------------
 typedef struct packed {
-	logic  [2:0] cls, fmt, src, dst;
+	logic  [2:0] cls, fmt;
+	logic  [4:0] src, dst, res;
+	logic        bk;
 	logic  [6:0] opm;
 	logic        nice;
 	logic [95:0] din;
 } req_t;
-req_t       rn, qo;
+req_t       rn, qo, qo_m;
 logic [2:0] qw, qr;
 wire        q_ne = qw != qr;
 wire        push = fsq && (q_ne || !ld);
-ap68080_lutram #(.AW(2), .DW($bits(req_t))) queue (.clk, .we(push), .wa(qw[1:0]), .wd(rn), .ra(qr[1:0]), .q(qo));
+ap68080_lutram #(.AW(2), .DW($bits(req_t))) queue (.clk, .we(push), .wa(qw[1:0]), .wd(rn), .ra(qr[1:0]), .q(qo_m));
 always_comb begin
-	rn.cls = ocl; rn.fmt = fmt; rn.opm = opm; rn.dst = ext[9:7];
-	rn.src = ((sub == FC_DISP || fss) && ocl == 3'b011) ? ext[9:7] : ext[12:10];
+	qo = qo_m;
+	if (FPU_BANK == 0) begin qo.bk = 1'b0; qo.src[4:3] = 2'd0; qo.dst[4:3] = 2'd0; end
+	qo.res = qo.dst;
+end
+always_comb begin
+	rn.cls = ocl; rn.fmt = fmt; rn.opm = opm;
+	rn.bk = fb.p;
+	rn.dst = {fb.b, ext[9:7]};
+	rn.res = rn.dst;
+	rn.src = ((sub == FC_DISP || fss) && ocl == 3'b011) ? rn.dst : {fb.s, ext[12:10]};
 	if (fss && !fsi) begin rn.cls = 3'b001; rn.opm = fmt == 3'd1 ? 7'h40 : 7'h44; end       // (rounds as FSMOVE or FDMOVE)
 	rn.din = din_of(fcr ? 3'd0 : fmt, av, bv, latch);
 	rn.nice = nice_mem(rn.din, fmt);
@@ -794,7 +809,7 @@ always_ff @(posedge clk)
 		ccb  <= fsq || hv || q_ne || (frun && !f_done && !f_soon);
 		jam  <= (hv && hl && !f_pdone && !f_nmw) || q_ne || push || (frun && !f_done);
 		jam_rr <= (hv && hl && ((!f_pdone && !f_nmw) || f_class == 3'b011)) || q_ne || push || (frun && !f_done && !f_soon);
-		bsy  <= f_wn | {8{(hv && hl && !f_pdone) || q_ne || push || (frun && !f_done)}} | ({7'd0, fst && opm != 7'h38 && opm != 7'h3A} << ext[9:7]);
+		bsy  <= f_wn | {8{(hv && hl && !f_pdone) || q_ne || push || (frun && !f_done)}} | ({7'd0, fst && opm != 7'h38 && opm != 7'h3A} << rn.res[2:0]);
 	end
 // synthesis translate_off
 always_ff @(posedge clk) if (nreset) begin
@@ -817,15 +832,16 @@ assign bc_no = bc_w == ap68080_pkg::CC_E ? !f_cceok : jam || (bc_w == ap68080_pk
 // -- pdone, and with it the core's stall path -- starts from those
 // (and the operation's class, opmode and format: the FPU registers whether
 // the request can go into its pipeline from them, a cycle ahead)
-logic [2:0] n_srcr, n_dstr;    // (n_class, n_fmt, n_opm: declared before the FPU, which reads them)
 always_comb begin
-	n_srcr  = mv_on ? cur_reg : f_srcr;
+	n_srcr  = mv_on ? {2'd0, cur_reg} : f_srcr;
+	n_resr  = f_resr;
+	n_bk    = f_bk;
 	n_dstr  = f_dstr;
 	n_class = f_class;
 	n_opm   = f_opm;
 	n_fmt   = f_fmt;
-	if (q_ne)            {n_class, n_fmt, n_srcr, n_dstr, n_opm} = {qo.cls, qo.fmt, qo.src, qo.dst, qo.opm};
-	else if (fsq || req) {n_class, n_fmt, n_srcr, n_dstr, n_opm} = {rn.cls, rn.fmt, rn.src, rn.dst, rn.opm};
+	if (q_ne)            {n_class, n_fmt, n_srcr, n_dstr, n_resr, n_bk, n_opm} = {qo.cls, qo.fmt, qo.src, qo.dst, qo.res, qo.bk, qo.opm};
+	else if (fsq || req) {n_class, n_fmt, n_srcr, n_dstr, n_resr, n_bk, n_opm} = {rn.cls, rn.fmt, rn.src, rn.dst, rn.res, rn.bk, rn.opm};
 end
 
 // FMOVEM: the list l, its registers in slot order, and the first of them
@@ -867,7 +883,7 @@ always_ff @(posedge clk) begin
 		fr_kind <= '0;
 		f_crwe <= 1'b0; f_iawe <= 1'b0; f_bsun <= 1'b0; f_fmwe <= 1'b0; f_rst <= 1'b0; f_use <= 1'b0;
 		f_fsave_ack <= 1'b0; f_rest_idle <= 1'b0; f_rest_unimp <= 1'b0; f_pendcap <= 1'b0;
-		f_class <= '0; f_fmt <= '0; f_srcr <= '0; f_dstr <= '0; f_fmsel <= '0; f_opm <= '0;
+		f_class <= '0; f_fmt <= '0; f_srcr <= '0; f_dstr <= '0; f_resr <= '0; f_bk <= 1'b0; f_fmsel <= '0; f_opm <= '0;
 		f_aok <= 1'b0; f_bok <= 1'b0;
 		f_din <= '0; f_dnice <= 1'b0; f_crsel <= '0; f_iapc <= '0;
 		f_rwe <= 1'b0; f_rwf <= '0; f_rwd <= '0; r_cusavepc <= '0;
@@ -903,6 +919,8 @@ always_ff @(posedge clk) begin
 		if (ld) begin
 			f_srcr  <= n_srcr;
 			f_dstr  <= n_dstr;
+			f_resr  <= n_resr;
+			f_bk    <= n_bk;
 			f_class <= n_class;
 			f_opm   <= n_opm;
 			f_fmt   <= n_fmt;
@@ -911,8 +929,8 @@ always_ff @(posedge clk) begin
 				f_dnice <= q_ne ? qo.nice : rn.nice;
 			end
 		end
-		f_aok  <= ld ? f_okvn[n_srcr] : f_okvn[f_srcr];
-		f_bok  <= ld ? f_okvn[n_dstr] : f_okvn[f_dstr];
+		f_aok  <= n_aok;
+		f_bok  <= n_bok;
 		if (fst || fse) begin       // nobody reads FPIAR before all that have left are done
 			f_iawe <= 1'b1;
 			f_iapc <= pc;

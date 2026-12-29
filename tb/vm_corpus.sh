@@ -7,18 +7,18 @@
 #   hzsim.sh run $PWD . -- env VASM=/root/tools/vasmm68k_mot JOBS=14 MIN=400 SAMPLE=full bash tb/vm_corpus.sh
 #
 # JOBS   simulations at a time (6).  MIN  minutes until it stops by itself (60); hzsim.sh brings the results back only then.
-# SAMPLE 300:24, or full: every round.  X080, FINT_HW, PIPES  the core's options (0, 0, 2).
+# SAMPLE 300:24, or full: every round.  X080, FINT_HW, PIPES, FPU_BANK  the core's options (0, 0, 2, 0).
 # SETS   corpus directories (/root/tools/data040 and obj/fpu/*).  ONLY  more options of run_cputest.py ("--group AE").
 # Results: build/corpus/<sample>-<options>-<hash of the core, bench and model>/<set>.<piece>.txt, one line for each slice; a slice
 # with a line is not run again, and other sources start from the beginning.  Logs of failed slices: logs/ in there, 200 KB of each.
 # Last line: CORPUS PASS, CORPUS FAIL, or CORPUS INCOMPLETE <slices left>.  RUN=0: only the summary of what is there.
 cd "$(dirname "$0")/.." || exit 1
 SAMPLE=${SAMPLE:-300:24} X080=${X080:-0} FINT_HW=${FINT_HW:-0} PIPES=${PIPES:-2} N=${N:-1000}
-export DEFS="+define+X080=$X080 +define+FINT_HW=$FINT_HW +define+PIPES=$PIPES"
+export DEFS="+define+X080=$X080 +define+FINT_HW=$FINT_HW +define+PIPES=$PIPES +define+FPU_BANK=${FPU_BANK:-0}"
 shopt -s nullglob
 read -ra only <<< "$ONLY"
 sets=(${SETS:-/root/tools/data040 obj/fpu/*})
-tag=${SAMPLE/:/_}-x$X080-f$FINT_HW-p$PIPES-$(cat $(tools/rtl_files.sh) rtl/gen/* rtl/*.svh tb/tb_cputest.sv tb/mem_port_model.sv tb/asm/cputest_mon.s \
+tag=${SAMPLE/:/_}-x$X080-f$FINT_HW-p$PIPES${FPU_BANK:+-b$FPU_BANK}-$(cat $(tools/rtl_files.sh) rtl/gen/* rtl/*.svh tb/tb_cputest.sv tb/mem_port_model.sv tb/asm/cputest_mon.s \
 	ref/*.cpp ref/*.h tools/cputest/*.py | sha1sum | cut -c1-10)
 export R=$PWD/build/corpus/$tag W=/var/tmp/corpus-$(basename "$PWD")-$tag ONLY N
 export S="--sample $SAMPLE"; [ "$SAMPLE" = full ] && S=

@@ -32,7 +32,7 @@ struct World {
 	u32 r[16];
 	Ref::Wide w;
 	u16 sr;
-	FpReg fp[8];
+	FpReg fp[32];
 	u32 fpsr, fpcr;
 	u8 m[1 << 16];
 };
@@ -124,7 +124,7 @@ void compare(const Ref &c, const Step &s, int vec, u32 pc) {
 	for (int i = 0; i < 8; i++) { eq("d", i, c.r[i], want.r[i]); eq("d(hi)", i, c.w.hi[i], want.w.hi[i]); eq("b", i, c.w.b[i], want.w.b[i]); }
 	for (int i = 0; i < 24; i++) eq("e", i, c.w.e[i], want.w.e[i]);
 	for (int i = 0; i < 2; i++) eq("acc", i, c.w.acc[i], want.w.acc[i]);
-	for (int i = 0; i < 8; i++) { eq("fp(se)", i, c.fp[i].se, want.fp[i].se); eq("fp", i, c.fp[i].m, want.fp[i].m); }
+	for (int i = 0; i < 32; i++) { eq("fp(se)", i, c.fp[i].se, want.fp[i].se); eq("fp", i, c.fp[i].m, want.fp[i].m); }
 	if (vec < 0) eq("fpsr ", 0, c.fpsr, out.fpsr);
 	failed += bad;
 }
@@ -651,6 +651,46 @@ void fpu() {
 	test("FINT of an integer, the same"); in.fpcr = 0x40; f(0, {0x403E, 0xFFFFFFFFC0000001}); out.fp[1] = in.fp[0]; ok({0xF200, 0x0081});
 }
 
+//------------------------------------------------------------------------------------------------- FP8 to FP31 (bank-prefix.md; doc/ISA.md 8.24)
+void fpu_bank() {
+	if (dump) return;                                            // (its rows have no FP registers: tb/tools/gen_fpbank.py has the core's test)
+	auto num = [](int v) { FpReg x{u16(v < 0 ? 0xC03E : 0x403E), u64(v < 0 ? -v : v)}; while (v && !(x.m >> 63)) { x.m <<= 1; x.se--; } return v ? x : FpReg{0, 0}; };
+	auto f = [&](int n, int v) { in.fp[n] = out.fp[n] = num(v); };
+	auto xf = [&](int n, int v) { out.fp[n] = num(v); };
+	const u32 NEG = 1 << 27, ZERO = 1 << 26;
+	cfg.fpu_bank = 1;
+	test("FMOVE fp0,fp9"); f(0, 5); xf(9, 5); ok({0x7101, 0xF200, 0x0080});
+	test("FMOVE fp31,fp1"); f(31, 5); xf(1, 5); ok({0x710C, 0xF200, 0x1C80});
+	test("FADD fp8,fp17"); f(8, 5); f(17, 7); xf(17, 12); ok({0x7106, 0xF200, 0x00A2});
+	test("FSUB fp25,fp3"); f(25, 5); f(3, 7); xf(3, 2); ok({0x710C, 0xF200, 0x05A8});
+	test("FDIV fp10,fp18"); f(10, 5); f(18, -35); xf(18, -7); out.fpsr = NEG; ok({0x7106, 0xF200, 0x0920});
+	test("FMUL.L d3,fp23"); d(3, 6); f(23, 7); xf(23, 42); ok({0x7102, 0xF203, 0x43A3});
+	test("FCMP fp9,fp30"); f(9, 7); f(30, 7); out.fpsr = ZERO; ok({0x7107, 0xF200, 0x0738});
+	test("FTST fp31"); f(31, -2); out.fpsr = NEG; ok({0x710C, 0xF200, 0x1C3A});
+	test("FMOVERZ.L fp12,d1"); f(12, 9); xd(1, 9); ok({0x7104, 0xF201, 0x6201});
+	test("FMOVE.L fp12,d1, BB the same"); f(12, 9); xd(1, 9); ok({0x7105, 0xF201, 0x6200});
+	test("FMOVE.L (a1)+,fp16"); a(1, BUF); m(BUF, 77, 4); xa(1, BUF + 4); xf(16, 77); ok({0x7102, 0xF219, 0x4000});
+	test("a denormal single is normalised"); a(1, BUF); m(BUF, 1, 4); out.fp[16] = {0x3FFF - 149, 1ull << 63}; ok({0x7102, 0xF211, 0x4400});
+	test("a result under the range is 0"); in.fp[8] = out.fp[8] = {0x8001, 1ull << 63}; in.fp[9] = {0x3000, 1ull << 63}; out.fp[9] = {0x8000, 0}; out.fpsr = NEG | ZERO | 0xA28; ok({0x7105, 0xF200, 0x00A3});
+	static const int t[][3] = {{0x7101, 0xF200, 0x008E}, {0x7101, 0xF200, 0x0030}, {0x7101, 0xF200, 0x5C00}, {0x7101, 0xF211, 0xD0FF}, {0x7101, 0xF211, 0xF0FF}, {0x7101, 0xF200, 0x9000},
+		{0x7101, 0xF200, 0xB000}, {0x7101, 0xF211, 0x4C80}, {0x7104, 0xF211, 0x6C00}, {0x7104, 0xF211, 0x7C00}, {0x7101, 0xF200, 0x4880}, {0x7104, 0xF200, 0x6800}, {0x7101, 0xF281, 2},
+		{0x7101, 0xF240, 1}, {0x7101, 0xF280, 0}, {0x7101, 0xF311, 0}, {0x7101, 0xF351, 0}, {0x7105, 0xF200, 0x4080}, {0x7106, 0xF211, 0x6080}, {0x7101, 0xF23A, 0x6000}};
+	for (auto &x : t) { test("FPU instruction that has no bank"); a(1, BUF); trap(4, {x[0], x[1], x[2]}); }
+	test("three operands, only two"); trap(4, {0x7D01, 0xF200, 0x0423});
+	cfg.fpu_bank = 2;
+	// fpu/fmul-3op.md: the third number is the second's by xor
+	test("FMUL fp1,fp8,fp14"); f(1, 3); f(8, 5); xf(14, 15); ok({0x7D01, 0xF200, 0x0423});
+	test("FSUB fp5,fp2,fp0"); f(5, 3); f(2, 10); xf(0, 7); ok({0x7500, 0xF200, 0x1528});
+	test("FADD fp4,fp4,fp31"); f(4, 3); xf(31, 6); ok({0x7730, 0xF200, 0x1222});
+	test("FDIV.L d4,fp8,fp11"); d(4, 2); f(8, 10); xf(11, 5); ok({0x7701, 0xF204, 0x4020});
+	test("third the first: FSUB fp9,fp8,fp9"); f(9, 3); f(8, 10); xf(9, 7); ok({0x7305, 0xF200, 0x0428});
+	test("third operand of FCMP"); trap(4, {0x7301, 0xF200, 0x00B8});
+	test("third operand of a store"); trap(4, {0x7304, 0xF201, 0x6000});
+	test("third operand of MOVE"); trap(4, {0x7304, 0x2001});
+	cfg.fpu_bank = 0;
+	test("FPU banks off"); trap(4, {0x7101, 0xF200, 0x0080});
+}
+
 //------------------------------------------------------------------------------------------------- the switch off: a 68040
 void off() {
 	part = "off";
@@ -684,6 +724,7 @@ int main(int argc, char **) {
 	integer();
 	bank();
 	fpu();
+	fpu_bank();
 	off();
 	if (dump) return 0;
 	printf("%s: %d tests, %d failed\n", failed ? "FAIL" : "PASS", tests, failed);

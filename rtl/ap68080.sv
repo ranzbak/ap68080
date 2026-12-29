@@ -17,6 +17,7 @@ module ap68080
 	parameter bit PAIR_UN  = ap68080_pkg::PAIR_UN,
 	parameter bit X080     = ap68080_pkg::X080,
 	parameter bit FINT_HW  = ap68080_pkg::FINT_HW,
+	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
 	parameter bit FTRANS_HW = ap68080_pkg::FTRANS_HW,
 	parameter int PCR_MODE = ap68080_pkg::PCR_MODE,
 	parameter int DC_KB    = ap68080_pkg::DC_KB,
@@ -168,9 +169,9 @@ module ap68080
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .miss_addr, .miss_dev, .empty, .fill_req, .fill_addr, .fill_v, .fill_data, .fill_last, .fill_keep, .fill_bad, .fe_v, .fe_pc, .fe_fa,
 		.inv_v(xh_v || sn_v || iv_v), .inv_all(xh_v ? xh_all : sn_v ? sn_all : iv_all), .inv_addr(xh_v ? xh_ln : sn_v ? sn_addr : iv_addr),
 		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit, .st_ln, .st_hit, .st_new, .tag_we, .tag_wv, .tag_ln, .fl_on, .fl_kill, .sn_ln, .sn_gone);
-	ap68080_decode #(.PIPES(PIPES), .X080(X080)) decode (.clk, .rst(rst_d), .flush(redir || hold), .d1_v, .d1, .stall, .d1_nop, .smode,
+	ap68080_decode #(.PIPES(PIPES), .X080(X080), .FPU_BANK(FPU_BANK)) decode (.clk, .rst(rst_d), .flush(redir || hold), .d1_v, .d1, .stall, .d1_nop, .smode,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .r_v, .r, .ro, .tg);
-	ap68080_issue #(.PIPES(PIPES), .FUSE(FUSE), .PAIR_ST(PAIR_ST), .PAIR_MA(PAIR_MA), .PAIR_LU(PAIR_LU), .PAIR_UN(PAIR_UN), .X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW)) issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .ro, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .ix_v, .ix, .room(u_room), .empty(iss_empty), .u_v, .u);
+	ap68080_issue #(.PIPES(PIPES), .FUSE(FUSE), .PAIR_ST(PAIR_ST), .PAIR_MA(PAIR_MA), .PAIR_LU(PAIR_LU), .PAIR_UN(PAIR_UN), .X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK)) issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .ro, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .ix_v, .ix, .room(u_room), .empty(iss_empty), .u_v, .u);
 `ifndef SYNTHESIS
 	ap68080_pkg::commit_t [1:0] cmt;               // for the benches
 	logic trace;                                   // +cmt: every uop that commits
@@ -192,7 +193,7 @@ module ap68080
 	final if (cost_want != 0 && cost_min != cost_want) $display("FAIL: a wrong prediction costs %0d clocks, expected %0d", cost_min, cost_want);
 	always_ff @(posedge clk) if (!rst && |u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end
 `endif
-	ap68080_backend #(.PIPES(PIPES), .FUSE_ON(FUSE), .DC_KB(DC_KB), .SB_N(SB_N), .FPU_ON(FPU), .X080_ON(X080), .FINT_ON(FINT_HW), .FTRANS_ON(FTRANS_HW), .PCR_M(PCR_MODE)) backend (.clk, .rst,
+	ap68080_backend #(.PIPES(PIPES), .FUSE_ON(FUSE), .DC_KB(DC_KB), .SB_N(SB_N), .FPU_ON(FPU), .X080_ON(X080), .FINT_ON(FINT_HW), .FTRANS_ON(FTRANS_HW), .FPU_BANK(FPU_BANK), .PCR_M(PCR_MODE)) backend (.clk, .rst,
 		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_de(cacr[31]),
 		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
 		.rst_req, .rst_ack, .st_ln, .st_hit, .st_new, .xi_v, .xi_ln, .xi_busy(xh_v || own_xh), .refetch,

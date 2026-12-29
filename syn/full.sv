@@ -3,7 +3,7 @@
 // placement and routing as the rest of an image does.  A register at every port of the core, so that its ports are timed.
 // NB of the blocks have block RAMs: the rest of the design has 68 tiles.
 `default_nettype none
-module full #(parameter int PIPES = 1, parameter int NF = 12, parameter int NB = 12, parameter bit FTRANS_HW = 1'b1) (
+module full #(parameter int PIPES = 1, parameter int NF = 12, parameter int NB = 12, parameter bit FTRANS_HW = 1'b1, parameter int FPU_BANK = ap68080_pkg::FPU_BANK) (
 	input  wire logic         clk, clk2, rst_n, rst_req,
 	output logic              rst_ack,
 	output logic              mem_req, mem_write, mem_instr, mem_line, mem_cach,
@@ -56,7 +56,7 @@ module full #(parameter int PIPES = 1, parameter int NF = 12, parameter int NB =
 		{rst_ack, mem_req, mem_write, mem_instr, mem_line, mem_cach, mem_size, mem_addr, mem_wdata, mem_fc, cacr_out, vbr_out, nresetout,
 		 cache_maint, debug_halted, debug_pc, debug_fe} <= o;
 	end
-	ap68080 #(.PIPES(PIPES), .FTRANS_HW(FTRANS_HW)) dut (.clk, .rst_n(i.rst_n), .rst_req(i.rst_req), .rst_ack(o.rst_ack), .mem_req(o.req), .mem_write(o.write), .mem_instr(o.instr), .mem_line(o.line),
+	ap68080 #(.PIPES(PIPES), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK)) dut (.clk, .rst_n(i.rst_n), .rst_req(i.rst_req), .rst_ack(o.rst_ack), .mem_req(o.req), .mem_write(o.write), .mem_instr(o.instr), .mem_line(o.line),
 		.mem_cach(o.cach), .mem_size(o.size), .mem_addr(o.addr), .mem_wdata(o.wdata), .mem_fc(o.fc),
 		.mem_ack(i.ack), .mem_burst(i.burst), .mem_berr(i.berr), .mem_rdata(i.rdata),
 		.z2ram_ena(i.z2), .z3ram_ena0(i.z0), .z3ram_ena2(i.z3), .z3ram_rtg(i.rtg), .ichip_ena(i.ic), .z3ram_base0(i.b0),

@@ -58,6 +58,7 @@ FpReg Ref::fp_round(FpOp &x, int bits, int emin, int emax, u32 &exc) {
 	bool st = x.st;
 	if (e < emin) {                          // tiny before rounding
 		exc |= UNFL;
+		if (fb.z) { exc |= INEX2; return make(x.s, 0, 0); }     // (doc/ISA.md 8.24)
 		int d = emin - e;
 		st |= d > 127 ? m != 0 : (m & (((u128)1 << d) - 1)) != 0;
 		m = d > 127 ? 0 : m >> d;
@@ -139,6 +140,8 @@ FpReg Ref::fp_convert(int fmt, const u32 *w, int &tag) {
 	return v;
 }
 
+namespace { constexpr u32 E1 = 1 << 26, E3 = 1 << 25, TB = 1 << 20; }
+
 // The frame FSAVE gives (UM figure 9-11, 9-12, table 9-16); the words of the BUSY frame, UNIMP is its end from $34
 void Ref::fp_frame(int type, u16 cmd, const FpReg &src, int stag, const FpReg &dst, int dtag, u32 e, u16 plow) {
 	ff = {};
@@ -156,14 +159,13 @@ void Ref::fp_frame(int type, u16 cmd, const FpReg &src, int stag, const FpReg &d
 	ff.w[22] = u32(src.se) << 16;
 	ff.w[23] = src.m >> 32;
 	ff.w[24] = u32(src.m);
-	if (stag == SDENORM && type == 0x60) ff.w[22] -= 1 << 16;                  // $3F80, $3C00 (WinUAE fp_unimp_datatype)
+	if (stag == SDENORM && type == 0x60 && !(fb.p && e == E3)) ff.w[22] -= 1 << 16;                  // $3F80, $3C00 (WinUAE fp_unimp_datatype)
 	if ((ff.packed = stag == PACKED)) {                                       // the first word is in FPTEMP (t_fpu 658), no DTAG (WinUAE)
 		ff.w[21] = u32(src.se) << 16 | plow;
 		ff.w[20] = ff.w[23];
 		ff.w[17] = ff.w[19] = ff.w[22] = 0;
 	}
 }
-namespace { constexpr u32 E1 = 1 << 26, E3 = 1 << 25, TB = 1 << 20; }
 
 //--------------------------------------------------------------------------------------------------- arithmetic
 // opm: the seven bits of the command word.  Hardware instructions only.
@@ -220,9 +222,18 @@ Ref::FpOp Ref::fp_quotient(const FpOp &a, const FpOp &b) {
 	return {a.s != b.s, e, q << 64 | q2, (r1 << 64) % mb != 0};
 }
 
-// src, dst: after the check for unsupported data types.  raw: the source as the frame shows it.
-void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw) {
-	int opm = cmd & 0x7F, dn = cmd >> 7 & 7;
+// Behind BANK: what the core's FPU does itself, on operands that a program could give it (doc/ISA.md 8.24)
+bool Ref::fp_bank_ok(u16 x) const {
+	int cls = x >> 13, fmt = x >> 10 & 7, m = op >> 3 & 7, ry = op & 7;
+	if (cls != 0 && cls != 2 && cls != 3) return false;
+	if (cls != 3 && (!fp_hardware(x & 0x7F) || fp_tr(x & 0x7F))) return false;
+	if (cls == 0) return m != 1 && (m < 7 || ry < 5);
+	return (fmt & 3) != 3 && m != 1 && !(!m && fmt == 2) && (m < 7 || ry < (cls == 3 ? 2 : 5));
+}
+
+// src, dst: after the check for unsupported data types.  raw: the source as the frame shows it.  dn: the register written
+void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw, int dn) {
+	int opm = cmd & 0x7F;
 	int prec = opm < 0x40 ? int(fpcr >> 6 & 3) : opm & 4 ? DBL : SNG, k = kind_of(opm);
 	if (opm == 0x41 || opm == 0x45) k = 0x04;
 	if (prec == 3) prec = DBL;
@@ -253,7 +264,7 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 		if (is_inf(src) || is_zero(src)) break;
 		x = fp_unpack(src);
 		int f = 16383 + 63 - x.e;                             // bits of the 64 below the binary point
-		if (f <= 0) break;
+		if (f <= 0) { res = make(ss, x.e, u64(x.m >> 64)); break; }     // (behind BANK an unnormal comes here)
 		int rm = k == 3 ? 1 : fpcr >> 4 & 3;
 		u128 ip = f >= 64 ? 0 : (x.m >> 64) >> f, rest = f > 64 ? 1 : (x.m >> 64) - (ip << f), half = f > 64 ? 2 : (u128)1 << (f - 1);
 		bool up = rm == 0 ? rest > half || (rest == half && (ip & 1)) : rm == 1 ? false : rest && (rm == 2) == ss;
@@ -360,7 +371,7 @@ void Ref::fp_arith(u16 cmd, const FpReg &src, const FpReg &dst, const FpReg &raw
 	FpReg mid = make(x.s, x.e, u64(x.m >> 64));               // unrounded
 	FpReg fpt = two ? dst : FpReg{0, 0};
 	if (!e3 && rounded) fpt = mid;
-	fp_frame(e3 ? 0x60 : 0x30, c, raw, tag_of(raw), fpt, two ? tag_of(dst) : 0, e3 ? E3 : E1);
+	fp_frame(e3 ? 0x60 : 0x30, c, raw, fb.p ? fb.tag : tag_of(raw), fpt, two ? tag_of(dst) : 0, e3 ? E3 : E1);
 	if (e3) {
 		int bits = k == 0x24 || k == 0x27 || prec == SNG ? 24 : prec == DBL ? 53 : cfg.fp_bits;
 		u64 low = bits == 64 ? 0 : ONES >> bits, m = mid.m;
@@ -494,8 +505,8 @@ void Ref::fp_general() {
 	if (type == 5) { frestore(); return; }
 	if (type > 5 || (type == 0 && (op & 0x3F) > 0x3C)) fline();
 	// a bus error in the middle: as if the instruction had not begun
-	FpReg fp0[8];
-	std::copy_n(fp, 8, fp0);
+	FpReg fp0[32];
+	std::copy_n(fp, 32, fp0);
 	u32 c0 = fpcr, s0 = fpsr, i0 = fpiar;
 	FpFrame f0 = ff;
 	bool u0 = fp_used;
@@ -504,7 +515,7 @@ void Ref::fp_general() {
 		if (type) fp_cond_insn();
 		else fp_command();
 	} catch (const Fault &) {
-		std::copy_n(fp0, 8, fp);
+		std::copy_n(fp0, 32, fp);
 		fpcr = c0; fpsr = s0; fpiar = i0; ff = f0; fp_used = u0; fp_pend = p0;
 		throw;
 	}
@@ -542,10 +553,12 @@ void Ref::fp_command() {
 	if (bad && (!soft || (fmt == 3 && !m))) { fpiar = ipc; fline(); }                 // (cputest corpus, FILLG and FPACK)
 	fp_pending();
 	fp_used = true;
-	FpReg src, dst = fp[dn];
+	FpReg src, dst = fp[fb.b + dn];
+	const int to = (fb.b + dn) ^ fb.x;                        // the register written
+	x = (x & ~0x380) | (to & 7) << 7;                         // (what a frame says)
 	int stag = 0;
 	u32 addr = 0, w[3] = {};
-	if (cls == 0) { src = fp[fmt]; stag = tag_of(src); }
+	if (cls == 0) { src = fp[fb.s + fmt]; stag = tag_of(src); }
 	else if (!constant && !bad) {
 		if (dq) { w[0] = this->w.hi[ry]; w[1] = r[ry]; }
 		else if (m == 0) w[0] = r[ry];
@@ -568,14 +581,15 @@ void Ref::fp_command() {
 	}
 	bool two = dyadic_op(kind_of(opm));
 	const bool tr = fp_tr(opm);
-	if ((stag >= DENORM && !tr) || (two && tag_of(dst) == DENORM)) fp_datatype(x, src, stag, dst, tag_of(dst), stag == PACKED ? E1 : 0, addr, u16(w[0]));
+	if ((stag >= DENORM && !tr && !fb.p) || (two && tag_of(dst) == DENORM)) fp_datatype(x, src, stag, dst, tag_of(dst), stag == PACKED ? E1 : 0, addr, u16(w[0]));
 	fpsr &= ~0xFF00u;
 	ff = {};
 	bool ext = cls == 2 && fmt == 2;
 	fp_cut |= ext && !(fp_to_reg(src, false) == src);
 	const FpReg s = ext ? fp_to_reg(src, false) : src;
+	fb.tag = stag;
 	if (tr) fp_trans(x, s, src, stag);
-	else fp_arith(x, s, dst, src);
+	else fp_arith(x, s, dst, src, to);
 }
 
 // FMOVE FPn,<ea>
@@ -587,7 +601,7 @@ void Ref::fp_store(u16 x) {
 	if (!reg && (m == 1 || (m == 0 && n > 4 && !dq) || (m == 7 && ry > 1))) fline();
 	fp_pending();
 	fp_used = true;
-	FpReg v = fp[x >> 7 & 7];
+	FpReg v = fp[fb.b + (x >> 7 & 7)];
 	int tag = tag_of(v);
 	Ea e = reg ? Ea{Ea::Reg, ry, 0, 0} : ea(n, 0x1FD);
 	u32 addr = e.k == Ea::Mem ? e.a : 0;
@@ -846,6 +860,6 @@ void Ref::frestore() {
 	FpReg s = operand(22, f.w[15] >> 28 & 1), d = operand(19, f.w[17] >> 28 & 1);
 	fpsr &= ~0xFF00u;
 	ff = {};
-	fp_arith(cmd, s, d, s);
+	fp_arith(cmd, s, d, s, cmd >> 7 & 7);
 }
 }  // namespace ap68080

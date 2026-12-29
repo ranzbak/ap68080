@@ -74,7 +74,7 @@
 //   $F2E8 long  (read) options: bit 1 reset empties the instruction cache, //
 //               bit 2 two pipes, bit 3 AMMX, bit 4 FINT, bits 6:5 PCR_MODE //
 //               bit 7 FSIN, FCOS, FSINCOS and FTAN; bits 11:8 PAIR_UN, LU, //
-//               MA, ST                                                     //
+//               MA, ST; bits 13:12 FPU_BANK                                //
 //   $F2F4 long  poke data;  $F2F0 long  poke: memory at the written        //
 //               address = the data, behind the core's back (DMA)           //
 //   $F2F8 long  counts the pairs that commit (instructions in slot 1)      //
@@ -121,6 +121,9 @@
 `ifndef FTRANS_HW
 `define FTRANS_HW 1
 `endif
+`ifndef FPU_BANK
+`define FPU_BANK 0
+`endif
 `ifndef PCR_MODE
 `define PCR_MODE 1
 `endif
@@ -156,7 +159,7 @@ wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
 `define CORE ap68080
 `define CMT dut.cmt
 `endif
-`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV)) dut (
+`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(rst_req), .rst_ack(rst_ack),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
@@ -485,7 +488,7 @@ initial begin
 	mem.mem[16'hF160 >> 2] = {cap[15:0], 16'h0000};
 	mem.mem[16'hF170 >> 2] = {15'd0, irq_rand, 16'd0};
 	mem.mem[16'hF174 >> 2] = '0;
-	mem.mem[16'hF2E8 >> 2] = {20'd0, 1'(`PAIR_UN), 1'(`PAIR_LU), 1'(`PAIR_MA), 1'(`PAIR_ST), 1'(`FTRANS_HW), 2'(`PCR_MODE), 1'(`FINT_HW), 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
+	mem.mem[16'hF2E8 >> 2] = {18'd0, 2'(`FPU_BANK), 1'(`PAIR_UN), 1'(`PAIR_LU), 1'(`PAIR_MA), 1'(`PAIR_ST), 1'(`FTRANS_HW), 2'(`PCR_MODE), 1'(`FINT_HW), 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
 	repeat (16) @(posedge clk);
 	rst_n = 1'b1;
 	while (result == 0 && cycles < timeout) begin

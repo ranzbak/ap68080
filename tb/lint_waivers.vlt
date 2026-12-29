@@ -12,6 +12,7 @@ lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*BTC_*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'BHT_N'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'X080'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'RAS_N'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'FPU_BANK'*"
 lint_off -rule UNUSEDPARAM -file "*/ap68080_pkg.sv"
 // a function reads the bits it needs of an instruction word or a struct
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_pkg.sv"
@@ -32,6 +33,14 @@ lint_off -rule ASCRANGE -file "*/ap68080_biu.sv"
 lint_off -rule ASCRANGE -file "*/ap68080_backend.sv"
 // Several memories in one file.
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'DW'*"
+// The upper bits of an FP register's number, without FPU_BANK
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fpu.sv" -match "*'src_r'[*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fpu.sv" -match "*'dst_r'[*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fpu.sv" -match "*'res_r'[*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fpu.sv" -match "*'src_n'[*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fpu.sv" -match "*'dst_n'[*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fpu.sv" -match "*'st_rn'[*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fpu.sv" -match "*'st_ra'[*"
 // Structs handed on whole: every unit uses its part of them; uop_t also has the fields of T015 to T017 and T060.
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'im'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'in_uop'*"

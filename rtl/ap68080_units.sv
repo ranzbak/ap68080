@@ -21,6 +21,7 @@ module ap68080_units
 	parameter bit X080_ON = ap68080_pkg::X080,
 	parameter bit FINT_ON = ap68080_pkg::FINT_HW,
 	parameter bit FTRANS_ON = ap68080_pkg::FTRANS_HW,
+	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
 	parameter int PCR_M   = ap68080_pkg::PCR_MODE
 )(
 	input  wire logic        clk, rst,
@@ -46,8 +47,9 @@ module ap68080_units
 	output logic             u_late,                // one comes in a later clock than this: exceptions wait
 	input  wire logic  [4:0] wst_ra,                // an AMMX register to store
 	output logic      [63:0] wst_rd,
-	input  wire logic  [7:0] fst_ra,                // an FP register to store: format, register, long word
+	input  wire logic  [9:0] fst_ra,                // an FP register to store: format, register, long word
 	output logic      [31:0] fst_rd,
+	input  wire logic  [4:0] fst_rn,                // the CHK of a store of this register is in EX next clock
 	input  wire logic        ex_fcp, ex_fbc,        // EX has an FCMP or FTST; an FBcc that does not wait, which
 	output logic             fbc_tk,                // is taken
 	output logic       [7:0] fp_bsy,                // as in ap68040_fpif.sv
@@ -90,7 +92,7 @@ module ap68080_units
 	always_ff @(posedge clk) begin
 		u1 <= go && !rst;
 		if (go) begin
-			u.un <= x.un; u.op <= x.op; u.sz <= x.sz; u.cond <= x.cond; u.imm <= x.imm; u.imm_b <= x.imm_b; u.w <= x.alt;
+			u.un <= x.un; u.op <= x.op; u.sz <= x.sz; u.cond <= x.cond; u.imm <= x.imm; u.imm_b <= x.imm_b; u.w <= x.alt; u.fb <= x.fb;
 			u_rd <= rd;
 			ua <= a; ub <= b; uld <= ld; uea <= ea;
 		end
@@ -324,12 +326,13 @@ module ap68080_units
 		logic  [3:0] xfmt;
 		logic        n0;                            // the uop has left EX: no fin
 		logic        jam;                           // as fp_jam, for EX
-		logic  [7:0] ns, st_ok;
+		logic  [7:0] ns;
+		logic        st_ok;
 		logic        xs;                            // the CHK of a store that needs no unit
 		logic        bc_no, bc_un;                  // FBcc: the condition codes are not where it looks for them; it signals
-		ap68040_fpif #(.FINT_HW(FINT_ON), .FTRANS_HW(FTRANS_ON), .X080(X080_ON)) fpif (.clk, .nreset(!rst), .ex_v(fp_v), .sub(u.cond), .fuse(u.sz == SZ_W), .ea_we(u.ea_we), .lcnt(u.sz == SZ_L), .eal(u.sz == SZ_B),
-			.imm(u.imm), .immb(u.imm_b), .av(ua), .bv(ub), .aw(u.w[31:16]), .bw(u.w[15:0]),
-			.dw_a(x.alt[31:16]), .dw_b(x.alt[15:0]), .dw_ld(go), .left(n0), .jam, .jam_rr(fp_jam), .piped(fp_piped), .slow(fp_slow), .stsy(fp_stsy), .ccb(fp_ccb), .cp_v(ex_fcp), .cp_t(x.alt[17]), .bc_w(x.imm_b[1:0]), .bc_p(x.imm[5:0]), .bc_t(fbc_tk), .bc_un, .bc_no, .ns, .st_ok, .bsy(fp_bsy), .st_ra(fst_ra), .st_rd(fst_rd), .latch(u_rd ? uld : latch), .ea(uea), .pc,
+		ap68040_fpif #(.FINT_HW(FINT_ON), .FTRANS_HW(FTRANS_ON), .X080(X080_ON), .FPU_BANK(FPU_BANK)) fpif (.clk, .nreset(!rst), .ex_v(fp_v), .sub(u.cond), .fuse(u.sz == SZ_W), .ea_we(u.ea_we), .lcnt(u.sz == SZ_L), .eal(u.sz == SZ_B),
+			.imm(u.imm), .immb(u.imm_b), .av(ua), .bv(ub), .aw(u.w[31:16]), .bw(u.w[15:0]), .fb(ap68080_pkg::fb_on(u.fb, FPU_BANK)),
+			.dw_a(x.alt[31:16]), .dw_b(x.alt[15:0]), .dw_ld(go), .left(n0), .jam, .jam_rr(fp_jam), .piped(fp_piped), .slow(fp_slow), .stsy(fp_stsy), .ccb(fp_ccb), .cp_v(ex_fcp), .cp_t(x.alt[17]), .bc_w(x.imm_b[1:0]), .bc_p(x.imm[5:0]), .bc_t(fbc_tk), .bc_un, .bc_no, .ns, .st_rn(fst_rn), .st_ok, .bsy(fp_bsy), .st_ra(fst_ra), .st_rd(fst_rd), .latch(u_rd ? uld : latch), .ea(uea), .pc,
 			.safe(1'b1), .adv(!hold), .kill(1'b0), .hold, .res, .dkill, .taken, .xvec, .xfmt, .xnext, .xaddr, .xcommit, .st_kill,
 			.mv_slots(fp_slots), .cr_slots(), .sv_words(), .rs_words(), .fr_kind(fp_frame));
 		always_ff @(posedge clk) begin
@@ -356,7 +359,7 @@ module ap68080_units
 			l     = x.un == U_FP && x.cond == FC_CHK && x.sz == SZ_W && x.n == 3'd0;
 			xs    = x.un == U_FP && x.cond == FC_CHK && x.sz != SZ_W && x.n == 3'd0 && x.imm[0];      // (n: the last clock of a uop that waited has another `cond`)
 			si    = !f[0] && f != 3'd2;                   // (an integer: the state machine takes all but these)
-			rej_x = (xs && (si ? ns[x.alt[25:23]] : !st_ok[x.alt[25:23]])) || l && ((x.alt[31:29] == 3'b000 && ns[f]) || (x.alt[21] && ns[x.alt[25:23]]));       // (opmode bit 5: two operands)
+			rej_x = (xs && (si ? ns[x.alt[25:23]] : !st_ok)) || l && ((x.alt[31:29] == 3'b000 && ns[f]) || (x.alt[21] && ns[x.alt[25:23]]));       // (opmode bit 5: two operands)
 			cw    = x.un == U_FP && x.cond == FC_CRW && x.n == 3'd0 && x.imm_b[3];
 			rej_d = (l && x.alt[31:29] != 3'b000 && den) || (cw && !x.imm_b[0] && a[15:8] != 8'd0) ||      // (an exception is switched on)
 			        (ex_fbc && bc_un && !bc_no);                             // (BSUN)

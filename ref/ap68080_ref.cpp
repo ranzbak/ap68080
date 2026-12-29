@@ -189,6 +189,7 @@ const Step &Ref::step() {
 		std::copy_n(r, 16, r0);
 		Wide w0 = w;
 		ba = bb = eb = 0;
+		fb = {};
 		no_ind = false;
 		flow = false;
 		try {
@@ -1389,10 +1390,12 @@ void Ref::opf() {
 
 // bank.md; the instructions it may precede: integer-unit.md.  AA: the source, BB: the destination or the only register.
 void Ref::bank_prefix() {
-	if (op & 0x0EF0) illegal();                      // longer instructions, sizes: no document says what they do
+	const int third = (op >> 1 & 0x18) | (op >> 9 & 7);     // CCccc: the destination of three operands, by xor (bank-prefix.md)
+	if ((op & 0xC0) || (third && cfg.fpu_bank < 2)) illegal();       // longer instructions: no document says what they do
 	ba = op >> 2 & 3;
 	eb = bb = op & 3;
 	op = fetch();
+	if (third && op >> 12 != 0xF) illegal();
 	int kind = op >> 9 & 7, size = op >> 6 & 3, mode = op >> 3 & 7, k = op >> 8 & 15;
 	bool ok = false;
 	switch (op >> 12) {
@@ -1411,6 +1414,15 @@ void Ref::bank_prefix() {
 	case 0x7: ok = !(op & 0x100); break;
 	case 0xB: ok = (op & 0x100) && size != 3 && mode != 1; break;           // EOR
 	case 0xE: ok = size != 3 || ((op & 0x800) && !(op & 0x100)); break;     // BFTST, BFCHG, BFCLR, BFSET
+	case 0xF:
+		if ((ok = cfg.fpu_bank && (op & 0xFC0) == 0x200)) {
+			u16 x = ifetch(pc);
+			const int cls = x >> 13;
+			fb = {true, cls != 3, 8 * ba, 8 * (cls == 3 ? ba : bb), third};
+			ok = fp_bank_ok(x) && !(third && (cls == 3 || (x & 0x38) == 0x38)) && !(ba && cls == 2) && !(bb && cls == 3 && bb != ba);
+			ba = bb = eb = 0;                                                  // (an address and a data register are the usual ones)
+		}
+		break;
 	}
 	if (!ok) illegal();
 	exec();
