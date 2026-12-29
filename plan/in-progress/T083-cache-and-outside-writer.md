@@ -32,6 +32,41 @@ The simplest form that is right, even if it is slower while the unit is in use; 
 
 ## Plan
 
+**Checked in the superproject (maggie, read only)**
+- The card's memory **is** in the data cache. With RTG on DDR3 it is board 1 at $40000000 (`z3ram_base0`), `region()` says cached, and `z3ram_rtg` only makes its stores write-through. So it has no dirty lines,
+  but a line the CPU has read there is old once the unit has drawn into it. (The card's driver pushes such lines for its own blitter only.) Pictures and textures that the CPU made in fast RAM are dirty lines.
+- `ddr3_sched.v`: a read taken after a write to the same line sees it, whatever the ports. So the time to tell the cache of a write is the clock of its accept or later.
+- `ddr3_fastram.v` with `L2=0` holds the last line read and one or two posted writes; `rtg_wr` drops the first, `wr_idle` tells of the second.
+
+**What was considered**, clocks measured with `tb/asm/bench_extw.s` on main's RTL, +slowack=28 +wrack=7 (that is near the board: a line of 64 bytes 139 clocks, a store 13):
+
+| Design | A job | A picture of 20,000 jobs | Right? |
+|---|---|---|---|
+| A. Push all dirty lines at each job, copyback in between | 777 clocks more than now (512 of them look at the 256 sets) for a job with six registers saved | 137 ms | no: a store beside the unit's pixels while it draws makes the 16 bytes dirty, and they go back over the pixels |
+| B. The same with a list of the dirty lines, or a range of addresses | 150 to 250 (E; two to three blocks of stack) | 26 to 44 ms | no, as A; and the core does not know the range (a continued job, a texture with its levels) |
+| C. The unit asks the cache for each line it reads and writes | none, but a look-up for each of 25 M lines a second, in a cache that has no port for it | - | yes, but the unit waits for the CPU's bus while the CPU waits for the unit: they can lock each other |
+| D. **Write-through while the unit is in use, one push at its first use, its writes drop lines** | 39 | 7 ms | yes |
+| E. D, but only for 64 KB pages that the unit has touched | less than 39 | | the first touch comes too late for the dirty lines; needs C's push for it |
+| F. D without the drop, CINVA when the unit is idle | 512, and the refill of 64 KB: 142,000 | - | no: Apollo's library never asks if the unit is idle |
+
+**Chosen: D.** What write-through costs while the unit is in use is under Result; a fill of memory gets 30 % faster, since a store that misses brings no line in.
+
+1. *When.* The core sees the program's stores to `$DFF2xx` itself. If memory is not known to be up to date (`xok`), such a store is issued again (the replay that misses use), all stores are write-through from
+   then on, all dirty lines are pushed and stay in the cache clean, and then the store goes. So no register of the unit is written before memory is right, and no signal has to come from outside.
+   If the wrapper asked for the push instead, the CPU's next register write could already be held on the port, and the push would wait for it for ever.
+2. *Fence.* A job's register write takes its turn in the store buffer and on the port: every older store of the program is on the port before it, no younger one is. So the unit never waits for the CPU to have no
+   store under way, also with a queue of jobs in front of it. The wrapper has one thing to add: it takes the write that starts a job only when `ddr3_fastram` has no posted write left (`wr_idle`). No new one can
+   come meanwhile, for the port is held by this very write: two DDR3 writes at most.
+3. *Drop.* The unit's writes (`ext_stb`, `ext_addr`) are compared with a copy of the tags, 8 bits and the valid bit of each (half a block RAM), and with the line being filled. Two lines with the same 8 bits: one is
+   dropped for nothing, 1 in 64 at random. No line is dirty then, so that costs a fill, never data. Write-through stores also go to memory with their bytes only.
+4. *End.* 2**17 clocks (1.2 ms) after the last register write and the last `ext_busy` stores are copyback again. That time costs about as much as the push it may save: at 2.5 times the clocks (Dhrystone, the worst
+   case) 1.2 ms lose 0.7 ms, a push of 900 dirty lines takes 1.5 ms.
+5. *Interrupts.* The push ends for one like CPUSHA (T074) and goes on where it stopped; the store is not done yet, its instruction starts again.
+
+Tests: `tb/unit/tb_extw.sv` (random programs, a unit that draws, interrupts, reference memory), `tb/asm/t_extw.s` (directed: the push, its latency, the end), `tb/asm/bench_extw.s`; mutants by hand.
+
 ## Progress
+
+- 29 Dec: base numbers on main, table above.
 
 ## Result
