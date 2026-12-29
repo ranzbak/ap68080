@@ -1,5 +1,5 @@
 fault: a program of T072 writes its registers over FP8 to FP31
-test: DEFS="$DEFS +define+FPU_BANK=1" tb/run_lock.sh t_fpbank
+test: DEFS="$DEFS +define+FPU_BANK=2" tb/run_lock.sh t_fpbank
 --- a/rtl/ap68080_fpu.sv
 +++ b/rtl/ap68080_fpu.sv
 @@ -473 +473 @@

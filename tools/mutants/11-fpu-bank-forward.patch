@@ -1,5 +1,5 @@
 fault: the FPU's bypass from P5 looks at the low three bits of a register's number: FP9 gets the result of FP1
-test: DEFS="$DEFS +define+FPU_BANK=1" tb/run_lock.sh t_fpbank
+test: DEFS="$DEFS +define+FPU_BANK=2" tb/run_lock.sh t_fpbank
 --- a/rtl/ap68080_fpu.sv
 +++ b/rtl/ap68080_fpu.sv
 @@ -651 +651 @@
