@@ -78,3 +78,45 @@ CMDREG has three bits for a register, so a library that finishes an operation wo
   the tag of a denormal single in the frame of an enabled exception, FINT of an unnormal behind the prefix. The core was not changed for any of them. Then 300 seeds with one pipe and with two: RAND PASS.
 
 ## Result
+2026-12-29. Both steps work in simulation. The gate (Vivado) has not run, and part of the acceptance set has not either: see "Not run". The machine for simulations was shared and slow, and was
+stopped at its deadline before the whole set was through.
+
+`FPU_BANK` 0, 1, 2 as planned. "Local" is the PC, the rest ran on the VM.
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `tb/lint.sh` | LINT PASS |
+| Reference model | `make -f ref/Makefile test` | 1578 passed, 0 failed |
+| Lock step, 2 | `DEFS=+define+FPU_BANK=2 tb/run_lock.sh t_fpbank` (`t_fpbank3`) | PASS, 145,910 and 132,812 instructions |
+| New programs, 2, four memory modes | `DEFS=+define+FPU_BANK=2 tb/run_tests.sh t_fpbank t_fpbank3` | ALL PASSED |
+| Step 1's commit with 1 | the two programs in lock step; `t_f*` `t_x080*` with `+wait=rand`; 100 random seeds with `--bank 1` | passed, but for `t_x080_bank` (below) |
+| 0, `+wait=rand` | `tb/run_tests.sh 't_f*' 't_x080*'` | ALL PASSED |
+| 2, `+wait=0` (local) | `tb/run_tests.sh 't_x080*' 't_fp*' 't_f[idn]*'` | passed, but for `t_x080_bank` (below) |
+| Random, 2 | `X=11 GEN="--bank 2" tb/run_rand.sh 1 300 FPU_BANK=2`, and with `PIPES=1` | RAND PASS both |
+| FPU alone | `tb/run_unit.sh fpu53 +seeds=4 +n=100000` | 400,004 commands, 0 mismatches |
+| Planted faults | `tools/mutants/run.sh tools/mutants/1[123]*.patch` | 3 of 3 caught |
+
+`t_x080_bank` expected a trap for BANK before `$F200`, which is legal with `FPU_BANK` on. The row now uses `$F280`; the program passes with 0 and with 2.
+
+**0 against main, clocks** (every directed program, `+wait=0`): 120 programs pass with the same clock count in both. 26 give no result in either: 15 of `tb/dropped.txt`, 11 cut by the limit of
+2 million clocks. No difference seen.
+
+**Loops**, the same number for main, 0 and 2 (two pipes): Dhrystone 704.6, Whetstone 319,862, FMath 514.0, FMatrix 395,568, Savage 1155.7, CplxTest 9001.9, TranTest 7695.0.
+The prefix costs a decode slot: independent banked FADDs take 2.4 clocks each, 1.35 without the prefix; dependent ones take the same (16,016 and 16,012 clocks for 4000).
+
+**Size**, yosys, the FPU alone: main 7,281 LUTs and 144 of RAM; 0: 6,949 and 144; 1: 7,431 and 232. So about +570 against 0 and +240 against main. An estimate: decode, issue, address stage and the wider
+queue are not in it, and 2 was not measured on its own (in the FPU it is the same logic as 1). Timing is not measured at all.
+
+### Paths that became longer
+- Decode: the prefix's xor for the destination, in front of the register behind D2 (`ap68080_x080` to `r_x`).
+- Address stage: the compares of FPU register numbers have 5 bits, not 3 (`f_hold` to `rr_go`).
+- FPU, D stage: bypass compares 5 bits; register file 64 deep, not 32; the ready flags, 5-bit compares and a 32 to 1 selection of the flags at rest (`rdy()` to `f_aok`, `f_bok`).
+- Store port: 32 deep, not 8 (`fst_ra` to `rf_st`).
+- Fetch: other bits of the prefix are looked at. Queues to the FPU are wider.
+- Shorter: `rej_x`, whose store flag now comes from a flip-flop. Adder, multiplier, rounding: nothing changed.
+
+### Random programs with 0 (local)
+`X=11 tb/run_rand.sh 1 60`: RAND PASS, 216,161 instructions. `tb/run_rand.sh 1 30 PIPES=1`: RAND PASS, 114,032.
+
+### Still running when this was written
+The whole `tb/run_tests.sh` with 0 and with 2, 300 random programs with 0 (one pipe and two), mutants 01 to 10; then the cputest corpus.
