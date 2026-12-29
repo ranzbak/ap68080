@@ -21,3 +21,43 @@ A guess, not tested: the update is lost or goes to another row than the one read
 - A small program (tb/asm) that shows it, and fails before the change.
 - Squares and wheel at +0 close to +16. Dhrystone, Whetstone, mpega, Ink and the FPU loops not slower; a table of all of them.
 - Directed set, 200 random programs in lock step. At most 100 LUTs; fetch holds the core's tightest paths (+0.3 to +0.4 ns): no path longer. syn/gate_t084.sh.
+
+## Plan
+
+1. A trace of the table in a copy of the fetch unit (every block read, every branch resolved, every write, every redirect), on the given programs: does the row, the history, the counter differ between reading and writing?
+2. A small program for what comes out, red before the change. 3. The change. 4. Yardsticks, directed set, random programs, gate script.
+
+## Cause
+
+**The updates are lost.** Row and history are always the same: in 400,000 clocks of each of the four pictures not one of the branches' updates had another row than its block was read with, on both ways into the block.
+But the direction table takes two clocks for an update (read, write), and a branch that is resolved in the clock between was thrown away, unless it was predicted wrong. "Predicted wrong" was read from `ex_v`, the
+redirect. Since T061 a compare and its branch are a pair whose branch reports in WB, one clock *before* its redirect (`bres_t.was`). So of two such pairs in a row the second never trained the table, in either direction,
+right or wrong. 5882040 had T081's repair of the same place, which has the same hole: it is right only for a branch in slot 0.
+
+Squares at +0, second picture, one round (clock: event; row 0a8, history 0a1 throughout):
+
+| Clock | Event |
+|---|---|
+| 9,795,551 | F2 holds the block at 10090, entered at 10094: row 0a8 read, d4d1: counter 3 for 1009e (last word 7), 0 for 10098 |
+| 9,795,569 | 10098 resolved, not taken, right; its update begins |
+| 9,795,570 | 1009e resolved, not taken, **wrong**; `ex_v` = 0, an update is under way: **thrown away** |
+| 9,795,571 | `ex_v`, `was` = 1; row 0a8 written for 10098, d4d1 as before |
+| 9,795,582 | the row is read again: counter 3 |
+
+| In that window (400,000 clocks) | right, lost | wrong, lost | trained |
+|---|---:|---:|---:|
+| 1009e, entered at 10090 (row 1e8 mostly, counter 0) | 3,701 | 11 | 0 |
+| 1009e, entered at 10094 (row 0a8, counter 3) | 98 | **3,729** | 1 |
+| the same branch at +16 (100ae), both ways (counter 0 or 1) | 8,817 | 54 | 0 |
+
+At +16 it is not trained either; its counters happen to be right. What turns a counter once is another branch with the same row and place, or the branch itself in a round in which an operand comes late and the two are
+apart. In the wheel it is 10098, right behind 10092; 1009e is trained there. So a bad place was one where a stuck counter was on the wrong side, and a larger table did not help.
+
+## The change
+
+`ap68080_fetch.sv`: a branch that is resolved while an update is read waits in a register (`h_n`, 13 bits and a valid bit) and has the next two clocks. The newest gets the place, so of four or more in a row the third is
+lost; one that was predicted wrong is always the last (nothing is resolved in the clock behind it). `ex_v` is no longer looked at. yosys on this piece alone: 11 LUTs and 14 flip-flops more.
+Paths: `res` to `h_q` has one multiplexer more (in the exclusive-or's LUT for the row). Nothing on the read address of the table, the queue or the window is touched.
+
+`tb/asm/t_brpair.s`: a branch behind none, one, two others, taught one direction while the branches are apart (data cache off), then turned, 256 rounds; both directions. On main: test 2 fails (63.5 clocks a round, limit 50),
+and without tests 2 and 3 test 5 (61.5), all four modes of the memory port; now 41 to 46.

@@ -315,6 +315,7 @@ branch"; not DBcc). Rule 4 allows it. Everything said about pairs in section 4 h
   comes in the next clock; the CCR comes back from the committed one, as after every kill.
 - **`res` comes in WB, a clock before the redirect** (`bres_t.was`). The way from the CCR ends in registers of the fetch unit: the address of the direction table looks at
   `bres_t.tk_r`, a register, because no late branch is reported in the clock of a redirect.
+  So a redirect in the clock of `res` does not say whether that branch was predicted wrong: for a late one it comes a clock later (T084: the direction table did not learn from those).
 - **A uop for a unit** does not leave RR directly behind such a pair: a unit cannot take its start back. It waits one clock.
 - **Cut**: with `x_any` set (an interrupt and the like) the pair is cut in front of the branch.
 
@@ -414,6 +415,11 @@ E2b, mispredicted conditional branches per 1000 instructions (Dhrystone / mpega 
 gshare with the outcomes of 12 branches as in E2b 7.9 / 14.4 / 3.9. The return stack and the history exist twice: ahead with
 fetch, and behind with the resolved branches; a redirect from EX copies pointer, top and history. A redirect from D2 or D1
 repairs nothing: what wrong-path blocks did to them stays until the next redirect from EX.
+
+**Training** (T084). An update takes the table's second port for two clocks, read and write; a branch resolved in the clock between waits (`h_n`, one place, the newest gets it: only the third of four or more
+in a row does not train the table). Every branch counts, not only those predicted wrong: compare and branch pairs in a row are resolved in every clock, and one that never trains stays wrong for ever once another
+branch with the same counter has turned it. Wrong conditional branches per 1000 instructions with the second of two dropped / kept if it was wrong / always kept (`study/model/brupd.py`): mpega 21.6 / 14.7 / 14.2,
+Dhrystone 6.3 / 3.2 / 3.2, Ink C 4.1 / 2.4 / 2.4.
 
 ## 8. Register files
 
