@@ -10,6 +10,7 @@ package ap68080_pkg;
 	parameter bit PAIR_UN  = 1'b1;   // ... NEG, NEGX, NOT
 	parameter bit X080     = 1'b1;   // 68080 instructions
 	parameter bit FINT_HW  = 1'b1;   // FINT and FINTRZ in hardware
+	parameter int FPU_BANK = 0;      // 68080 before core 12969: FP8 to FP31 (E0 to E23) behind a BANK prefix.  1: two operands, 2: and three.  Without X080 or FINT_HW: as 0
 	parameter bit FTRANS_HW = 1'b1;  // FSIN, FCOS, FSINCOS, FTAN in the core (ap68080_ftrans.sv); 0: vector 11, as a 68040
 	parameter int PCR_MODE = 1;      // MOVEC PCR: 0 never, 1 after the key PCR_KEY was written to it, 2 always (doc/ISA.md C11)
 	parameter int DC_KB    = 64;     // data cache
@@ -144,6 +145,20 @@ package ap68080_pkg;
 		jclass_t     jc;
 	} bside_t;
 
+	// An FPU instruction and its BANK prefix (FPU_BANK).  Without one s and b are 0; d is used with FPU_BANK=2 only
+	typedef struct packed {
+		logic        p;            // it has one
+		logic  [1:0] s, b;         // the upper bits of the registers named by bits 12-10 and 9-7 of the command word
+		logic  [4:0] d;            // the register written: that of bits 9-7, or with three operands another one
+	} fbank_t;
+	function automatic fbank_t fb_on(input fbank_t f, input int bank);       // what the option leaves of it: behind a queue, whose zeros synthesis does not see
+		fb_on = bank == 0 ? '0 : bank == 1 ? {f[$bits(fbank_t)-1:5], 5'd0} : f;
+	endfunction
+	// a BANK prefix, 0111 ccc1 00CC AABB; three: also one whose CCccc is not 0
+	function automatic logic is_bank(input logic [15:0] w, input logic three);
+		is_bank = w[15:12] == 4'h7 && w[8:6] == 3'b100 && (three || (w[11:9] == 3'd0 && w[5:4] == 2'd0));
+	endfunction
+
 	// 68080: what ap68080_x080.sv says about an instruction
 	typedef struct packed {
 		logic        ill, lin;     // vector 4, 11
@@ -159,6 +174,7 @@ package ap68080_pkg;
 		logic        ba, ix;       // the operand's base, and nothing else, is x; LOADI: ext1[15:12] = ext1[11:8]
 		logic        m2;           // ext2[15:12] = r2
 		logic  [3:0] r2;
+		fbank_t      fb;
 	} x80_t;
 
 	// D2's operation word table (tools/ucode.py)
@@ -195,6 +211,7 @@ package ap68080_pkg;
 		logic  [3:0] ren;
 		logic        ba;
 		logic  [4:0] wx, wy;
+		fbank_t      fb;
 `ifndef SYNTHESIS
 		logic [15:0] opc;          // for the commit port: opw, or the prefix in front of it
 `endif
@@ -205,7 +222,7 @@ package ap68080_pkg;
 		lane1_rec.ilen[3:2] = 2'd0; lane1_rec.ext2 = 16'd0; lane1_rec.exc = 8'd0; lane1_rec.mi = 1'b0; lane1_rec.t0 = 1'b0;
 		lane1_rec.ea0.bs = 1'b0; lane1_rec.ea0.is = 1'b0; lane1_rec.ea0.mi = 2'd0; lane1_rec.ea0.od = 32'd0;
 		lane1_rec.ea1.bs = 1'b0; lane1_rec.ea1.is = 1'b0; lane1_rec.ea1.mi = 2'd0; lane1_rec.ea1.od = 32'd0;
-		lane1_rec.rt2 = 10'd0; lane1_rec.po = 1'b0; lane1_rec.wr = 2'd0; lane1_rec.ren = 4'd0; lane1_rec.ba = 1'b0; lane1_rec.wx = 5'd0; lane1_rec.wy = 5'd0;
+		lane1_rec.rt2 = 10'd0; lane1_rec.po = 1'b0; lane1_rec.wr = 2'd0; lane1_rec.ren = 4'd0; lane1_rec.ba = 1'b0; lane1_rec.wx = 5'd0; lane1_rec.wy = 5'd0; lane1_rec.fb = '0;
 	endfunction
 	// ... and with two decoders, beside it: a direct branch to an odd address; the next instruction comes from decoder 1
 	typedef struct packed {
@@ -235,7 +252,7 @@ package ap68080_pkg;
 		logic        v;
 		logic  [4:0] r;
 	} wreg_t;
-	// An FPU uop.  ov: it may leave EX at once, for all that can be known at issue.  The registers that it reads (s, d) and writes (d).
+	// An FPU uop.  ov: it may leave EX at once, for all that can be known at issue.  The registers that it reads (s, d) and writes (t; d without a third operand).
 	// lng: the FPU's state machine does it, nothing goes beside it.  sys: a uop that writes FPCR or takes a state frame
 	// st: the CHK of a store that needs no unit when the register is ordinary; sd: what follows it takes the same way (END: se).
 	// si: the st of an integer: the FPU's pipeline makes it, and what follows waits in RR for the value
@@ -249,7 +266,7 @@ package ap68080_pkg;
 		logic        st, si, sd, se, r;
 		logic        cw, cr, sr, rc;
 		logic        cp, bc;
-		logic  [2:0] s, d;
+		logic  [4:0] s, d, t;
 	} freg_t;
 	// Where that FBcc finds them, bits 1-0 of its constant: in FPSR; in P2, or left there by the compare that is the last operation; or that compare
 	// had an answer of its own before (ap68080_fpu.sv)
@@ -287,6 +304,7 @@ package ap68080_pkg;
 		wreg_t       wa, wb, wd; // AMMX: registers read and written
 		logic        wst;        // stores half of the wide register wb, or a long word of an FP register (OP_FPU): no unit, DC2 reads it
 		freg_t       fp;
+		fbank_t      fb;
 		bside_t      bs;
 		logic        rb_hi;      // operand B also reads the wide file
 		logic  [2:0] fuse_kind;  // 0: not a fused pair
@@ -318,6 +336,7 @@ package ap68080_pkg;
 		logic  [2:0] br;
 		logic        pred;
 		logic [31:0] alt;        // where a wrong prediction of a Bcc continues; else the predicted target; FPU, AMMX: {ext1, opw}
+		fbank_t      fb;
 		unit_t       un;
 		logic  [2:0] n;
 		logic        late, wst, swp;
@@ -337,6 +356,7 @@ package ap68080_pkg;
 		logic  [2:0] br;
 		logic        pred;
 		logic [31:0] alt;
+		fbank_t      fb;
 		unit_t       un;
 		logic  [2:0] n;
 		logic        late;       // d_v and ccr_we are 0 then, and these say what the unit writes:
@@ -364,6 +384,7 @@ package ap68080_pkg;
 		logic  [3:0] cond;
 		logic  [7:0] imm, imm_b;
 		logic [31:0] w;          // {ext1, opw}
+		fbank_t      fb;
 		logic        ea_we;      // an FPU operand's first load
 	} ux_t;
 

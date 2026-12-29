@@ -20,7 +20,8 @@ module ap68080_decode
 	import ap68080_pkg::dslot_t, ap68080_pkg::drec_t, ap68080_pkg::brk_t, ap68080_pkg::dord_t, ap68080_pkg::pdt_t;
 #(
 	parameter int PIPES = ap68080_pkg::PIPES,
-	parameter bit X080  = ap68080_pkg::X080
+	parameter bit X080  = ap68080_pkg::X080,
+	parameter int FPU_BANK = ap68080_pkg::FPU_BANK
 )(
 	input  wire logic        clk, rst,
 	input  wire logic        flush,               // the back end's redirect
@@ -61,8 +62,8 @@ module ap68080_decode
 		if (!stall) q_t[0] <= pd_rom[d1_nop];
 		if (dv[0] && !d1[0].cont) r_a[0] <= attr_rom[en[0]];
 	end
-	// 68080: a BANK prefix waits here for the instruction behind it and becomes a part of it.  Its other bits: longer
-	// instructions and sizes, of which no document says what they do: illegal
+	// 68080: a BANK prefix waits here for the instruction behind it and becomes a part of it.  Its bits 11-9 and 5-4: the third
+	// operand of an FPU instruction (FPU_BANK=2), else illegal; 7-6: longer instructions, of which no document says what they do: illegal
 	typedef struct packed {
 		logic        v;
 		logic [31:1] pc;
@@ -75,7 +76,7 @@ module ap68080_decode
 	assign dv[0] = d1_v[0] && !stall;
 	assign dq[0] = d1[0];
 	generate for (genvar g = 0; g < PIPES; g++) begin : g_lane
-		ap68080_dlane #(.X080(X080), .LONG(g == 0), .AW($bits(pla_t))) dd (.clk, .die, .take(take[g]), .d1(dq[g]), .q_t(q_t[g]), .en(en[g]), .r_a(r_a[g]), .smode,
+		ap68080_dlane #(.X080(X080), .FPU_BANK(FPU_BANK), .LONG(g == 0), .AW($bits(pla_t))) dd (.clk, .die, .take(take[g]), .d1(dq[g]), .q_t(q_t[g]), .en(en[g]), .r_a(r_a[g]), .smode,
 			.pre(pi[g].v), .ppc(pi[g].pc), .pop(pi[g].op), .pfx(pfx[g]),
 			.ras_top, .r_v(k_v[g]), .r(r[g]), .odd(ro[g].odd), .redo(redo[g]), .k_kind(k_kind[g]), .k_last(k_last[g]), .k_target(k_target[g]), .tg(tg[g]));
 	end

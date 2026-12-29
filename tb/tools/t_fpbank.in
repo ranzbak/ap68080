@@ -1,0 +1,464 @@
+; FPU registers 8 to 31 through BANK (FPU_BANK, T082; doc/ISA.md 8.24).  THREE = 0: two operands, 1: a destination apart from both sources.
+; A core without them ($F2E8 bits 14:13): every form is vector 4 at the prefix, and that is all.
+; 1. The blocks of gen_fpbank.py: 32 registers loaded, the instructions run, all 32 and what was stored compared.
+; 2. What the generator cannot say: exceptions, frames, interrupts and a trace at the prefix, the functions of T072, FMOVEM, illegal forms.
+; Failure: 1 in a block (its number is printed; D4 = where), then the numbers below.
+res	equ	$2C000				; what a block stores
+regs	equ	$2E000
+	org	0
+	dc.l	$20000,start
+	dc.l	unexp,unexp,h_ill
+	rept	4
+	dc.l	unexp
+	endr
+	dc.l	h_trace				; 9
+	dc.l	unexp
+	dc.l	h_f				; 11
+	rept	13
+	dc.l	unexp
+	endr
+	dc.l	unexp,h_irq
+	rept	21
+	dc.l	unexp
+	endr
+	rept	8
+	dc.l	h_fp				; 48 to 55
+	endr
+	rept	200
+	dc.l	unexp
+	endr
+	org	$400
+start:	move.l	($F2E8).l,d0
+	moveq	#13,d1
+	lsr.l	d1,d0
+	and.w	#3,d0
+	move.w	d0,opt
+	cmp.w	#THREE+1,d0
+	bcs.s	.no
+	bra	go
+.no:
+	; not there: vector 4, at the prefix, nothing done
+	fmove.l	#5,fp1
+	moveq	#2,d5
+	lea	absent(pc),a0
+.f:	move.w	(a0)+,d0
+	beq	pass
+	lea	.x(pc),a1
+	move.w	d0,(a1)+
+	move.l	(a0)+,(a1)
+	cpusha	bc
+	clr.w	ills
+	nop
+.x:	dc.w	$4E71,$4E71,$4E71
+	nop
+	cmp.w	#1,ills
+	bne	bad
+	cmp.l	#.x,illpc
+	bne	bad
+	fcmp.l	#5,fp1
+	fbne	bad
+	bra.s	.f
+absent:
+	ifeq	THREE
+	dc.w	$7101,$F200,$0080		; fmove fp0,fp9
+	dc.w	$7104,$F200,$0080		; fmove fp8,fp1
+	dc.w	$7101,$F200,$00A2		; fadd fp0,fp9
+	dc.w	$7104,$F200,$6080		; fmove.l fp9,d0
+	dc.w	$7101,$F200,$4080		; fmove.l d0,fp9
+	else
+	dc.w	$7301,$F200,$0080		; fmove fp0,fp9,fp8
+	dc.w	$7300,$F200,$04A2		; fadd fp1,fp1,fp0
+	dc.w	$7110,$F200,$04A2		; fadd fp1,fp1,fp9
+	dc.w	$7301,$F200,$40A2		; fadd.l d0,fp9,fp8
+	endc
+	dc.w	0
+
+go:	move.l	#$80008000,d0
+	movec	d0,cacr
+	fmove.l	#0,fpcr
+	moveq	#1,d5
+	jsr	blocks
+	bra	hand
+
+;------------------------------------------------------------------------------------ all registers from (a4)+, to (a0)+
+load:	fmove.l	#0,fpsr
+	lea	res,a0
+	move.w	#255,d0
+.r:	move.l	#$5A5A5A5A,(a0)+
+	dbra	d0,.r
+	suba.l	a5,a5
+	fmove.x	(a4)+,fp0
+	fmove.x	(a4)+,fp1
+	fmove.x	(a4)+,fp2
+	fmove.x	(a4)+,fp3
+	fmove.x	(a4)+,fp4
+	fmove.x	(a4)+,fp5
+	fmove.x	(a4)+,fp6
+	fmove.x	(a4)+,fp7
+bk	set	1
+	rept	3
+rn	set	0
+	rept	8
+	dc.w	$7100+bk,$F21C,$4800+rn*$80	; fmove.x (a4)+,fpn
+rn	set	rn+1
+	endr
+bk	set	bk+1
+	endr
+	rts
+keep:	fmove.x	fp0,(a0)+
+	fmove.x	fp1,(a0)+
+	fmove.x	fp2,(a0)+
+	fmove.x	fp3,(a0)+
+	fmove.x	fp4,(a0)+
+	fmove.x	fp5,(a0)+
+	fmove.x	fp6,(a0)+
+	fmove.x	fp7,(a0)+
+bk	set	1
+	rept	3
+rn	set	0
+	rept	8
+	dc.w	$7100+bk*4,$F218,$6800+rn*$80	; fmove.x fpn,(a0)+
+rn	set	rn+1
+	endr
+bk	set	bk+1
+	endr
+	rts
+check:	lea	regs,a0
+	bsr	keep
+	moveq	#-1,d4
+	cmp.l	(a4)+,a5			; branches taken
+	bne	bad
+	lea	regs,a0
+	moveq	#95,d0
+	bsr.s	same
+	lea	res,a0
+	move.l	(a4)+,d0
+	beq.s	.r
+	subq.w	#1,d0
+	bsr.s	same
+	cmp.l	#$5A5A5A5A,(a0)
+	bne	bad
+.r:	rts
+same:	moveq	#0,d4
+.l:	move.l	(a4)+,d1
+	cmp.l	(a0)+,d1
+	bne	bad
+	addq.w	#1,d4
+	dbra	d0,.l
+	rts
+
+;------------------------------------------------------------------------------------ by hand
+	ifne	THREE
+D_	equ	$0400				; the register written: 2 further than the instruction's
+	else
+D_	equ	0
+	endc
+bk1	macro					; words behind a prefix: \1 its low bits
+	dc.w	$7100+D_+\1,\2,\3
+	endm
+hand:	moveq	#0,d7
+	lea	tab0,a4
+	bsr	load
+	lea	kept,a0
+	bsr	keep				; to compare with, whole
+
+	; an enabled exception: the register to be written keeps its value, the others too; FPIAR is the prefix
+	moveq	#10,d5
+	clr.l	cnt
+	fmove.l	#0,fp0
+	fmove.l	#$400,fpcr
+.dz:	bk1	1,$F200,$00A0			; fdiv fp0,fp9 (,fp11)
+	fnop
+	cmp.l	#1,cnt
+	bne	bad
+	moveq	#11,d5
+	cmp.w	#$C8,cnt+6
+	bne	bad
+	cmp.l	#.dz,cnt+8
+	bne	bad
+	moveq	#12,d5				; the frame names the register written, its low bits
+	move.w	cnt+12,d1
+	and.w	#$380,d1
+	cmp.w	#$80+D_/4,d1
+	bne	bad
+	fmove.l	#0,fpcr
+	fmove.x	kept,fp0
+	bsr	allsame
+	moveq	#13,d5				; the trap comes at an instruction behind a prefix as well, and that one runs after it, once
+	clr.l	cnt
+	fmove.l	#0,fp0
+	fmove.l	#$400,fpcr
+	bk1	1,$F200,$00A0
+	nop
+	dc.w	$7103,$F200,$0022		; fadd fp0,fp24
+	fnop
+	cmp.l	#1,cnt
+	bne	bad
+	fmove.l	#0,fpcr
+	fmove.x	kept,fp0
+	dc.w	$7103,$F23C,$5822,0		; fadd.b #0,fp24
+	bsr	allsame
+
+	; overflow and underflow write a result, as without the prefix; below the range it is 0
+	moveq	#14,d5
+	fmove.s	#$01000000,fp0			; 2^-125
+	fmove.x	fp0,fp1
+	moveq	#6,d0
+.sq:	fmul.x	fp1,fp1
+	dbra	d0,.sq				; 2^-16000
+	fmove.l	#0,fpsr
+	dc.w	$7102,$F200,$0400		; fmove fp1,fp16
+	dc.w	$710A,$F200,$0023		; fmul fp16,fp16
+	fmove.l	fpsr,d0
+	cmp.l	#$04000A28,d0
+	bne	bad
+	dc.w	$7108,$F200,$6000		; fmove.l fp16,d0
+	tst.l	d0
+	bne	bad
+	fmove.s	#$7F000000,fp0
+	moveq	#7,d0
+.sq2:	fmul.x	fp0,fp0
+	dbra	d0,.sq2				; infinity
+	bk1	2,$F200,$0022			; fadd fp0,fp16 (,fp18)
+	fmove.l	fpsr,d0
+	and.l	#$0F000000,d0
+	cmp.l	#$02000000,d0
+	bne	bad
+	lea	tab0,a4
+	bsr	load
+
+	; what has no meaning behind a prefix: vector 4 at the prefix, nothing done, the prefix alone never
+	moveq	#20,d5
+	lea	forms(pc),a0
+.f:	move.l	(a0)+,d0
+	beq.s	.fe
+	lea	.x(pc),a1
+	move.l	d0,(a1)+
+	move.l	(a0)+,(a1)
+	cpusha	bc
+	clr.w	ills
+	lea	res,a1
+	moveq	#0,d1
+	nop
+.x:	dc.l	$4E714E71,$4E714E71
+	nop
+	cmp.w	#1,ills
+	bne	bad
+	cmp.l	#.x,illpc
+	bne	bad
+	bra.s	.f
+.fe:	bsr	allsame
+
+	; an interrupt at every clock around prefixes; the handler uses the FPU and one of the registers
+	moveq	#30,d5
+	move.l	#$8000,d0
+	movec	d0,cacr
+	move.w	#$2000,sr
+	moveq	#1,d6
+.irq:	clr.l	cnt
+	fmove.l	#3,fp1
+	move.w	d6,($F148).l
+	rept	4
+	dc.w	$7102,$F200,$0580		; fmove fp1,fp19
+	dc.w	$710A,$F200,$0DA2		; fadd fp19,fp19
+	dc.w	$710A,$F200,$0DA3		; fmul fp19,fp19: 36
+	bk1	10,$F200,$0D28			; fsub fp19,fp18 (,fp16)
+	dc.w	$7109,$F200,$0CA8		; fsub fp19,fp9: and with the next as it was
+	dc.w	$7109,$F200,$0CA2
+	dc.w	$710A+D_,$F200,$0D22		; fadd fp19,fp18: as it was
+	endr
+	move.w	#99,d0
+.wait:	muls.l	d0,d1
+	dbra	d0,.wait
+	dc.w	$7108,$F201,$6180		; fmove.l fp19,d1
+	cmp.l	#36,d1
+	bne	bad
+	cmp.l	#1,cnt
+	bne	bad
+	addq.w	#1,d6
+	cmp.w	#160,d6
+	bcs	.irq
+	move.w	#$2700,sr
+	bsr	restore
+	ifeq	THREE
+	bsr	allsame
+	endc
+
+	; the trace: a prefix and its instruction are one
+	moveq	#31,d5
+	clr.l	cnt
+	clr.l	trpc
+	fnop
+	move.w	#$A700,sr
+.t:	bk1	1,$F200,$00A2			; fadd fp0,fp9 (,fp11)
+	nop
+	move.w	#$2700,sr
+	cmp.l	#3,cnt
+	bne	bad
+	cmp.l	#.t+6,trpc
+	bne	bad
+	bsr	restore
+
+	; the functions of T072 leave them alone, and find what they wrote
+	moveq	#40,d5
+	moveq	#3,d6
+.fn:	fmove.l	#3,fp1
+	dc.w	$7103,$F200,$0480		; fmove fp1,fp25
+	fsin.x	fp1,fp2
+	dc.w	$7101,$F200,$0800		; fmove fp2,fp8
+	fcos.x	fp1,fp3
+	dc.w	$710D,$F200,$0423		; fmul fp25,fp8: 3 sin 3
+	ftan.x	fp1,fp4
+	dc.w	$7104,$F200,$0280		; fmove fp8,fp5
+	fsincos.x fp5,fp6:fp7
+	dc.w	$710D,$F200,$0420		; fdiv fp25,fp8
+	dc.w	$7104,$F200,$0038		; fcmp fp8,fp0: the prefix names the source
+	fdiv.x	fp1,fp5
+	fsub.x	fp2,fp5				; 0, or the last bit
+	fabs.x	fp5,fp5
+	fcmp.d	#$3CB0000000000000,fp5
+	fbgt	bad
+	dbra	d6,.fn
+	fmovem.x kept,fp0-fp7
+	dc.w	$7101,$F239,$4800,kept8>>16,kept8&$FFFF
+	dc.w	$7103,$F239,$4880,kept25>>16,kept25&$FFFF
+	bsr	allsame
+
+	; FMOVEM, FSAVE and FRESTORE know FP0 to FP7; a NULL frame resets those alone
+	moveq	#50,d5
+	fmovem.x fp0-fp7,-(sp)
+	fsave	-(sp)
+	cmp.l	#$41000000,(sp)
+	bne	bad
+	fmovem.x fp0-fp7,-(sp)
+	clr.l	-(sp)
+	frestore (sp)+
+	fmovem.x fp0,(regs).l
+	cmp.l	#$7FFF0000,(regs).l
+	bne	bad
+	moveq	#51,d5
+	lea	96(sp),sp
+	frestore (sp)+
+	fmovem.x (sp)+,fp0-fp7
+	bsr	allsame
+	moveq	#52,d5				; behind a prefix they are nothing (forms has the words): here that the prefix of one does not stay for the next
+	dc.w	$7101,$F200,$043A		; ftst fp1 (upper bits of the second register say nothing)
+	fmove.x	fp1,fp2
+	fmove.x	kept+24,fp2
+	bsr	allsame
+
+pass:	move.w	#$600D,($F102).l
+	bra	*
+
+restore: fmovem.x kept,fp0-fp7
+	dc.w	$7101,$F239,$4880,kept9>>16,kept9&$FFFF
+	dc.w	$7101,$F239,$4980,kept11>>16,kept11&$FFFF
+	dc.w	$7102,$F239,$4800,kept16>>16,kept16&$FFFF
+	dc.w	$7102,$F239,$4900,kept18>>16,kept18&$FFFF
+	dc.w	$7102,$F239,$4980,kept19>>16,kept19&$FFFF
+	rts
+allsame: lea	regs,a0
+	bsr	keep
+	lea	regs,a0
+	lea	kept,a4
+	moveq	#95,d0
+	bra	same
+
+unexp:	moveq	#99,d5
+bad:	move.w	#$2700,sr
+	move.l	d7,($F104).l
+	move.l	d4,($F104).l
+	move.l	d0,($F104).l
+	move.l	d1,($F104).l
+	move.l	-(a4),($F104).l
+	move.l	2(sp),($F104).l
+	move.w	d5,($F100).l
+	move.w	#$BAD0,($F102).l
+	bra	*
+h_ill:	addq.w	#1,ills
+	move.l	2(sp),illpc
+	addq.l	#8,2(sp)
+	rte
+h_f:	bra	unexp
+h_fp:	fsave	-(sp)
+	addq.l	#1,cnt
+	moveq	#0,d0
+	move.b	1(sp),d0
+	move.w	(-$20,sp,d0.w),cnt+12		; CMDREG1B, of an UNIMP and of a BUSY frame
+	lea	4(sp,d0.w),sp
+	fmove.l	fpiar,cnt+8
+	move.w	6(sp),d0
+	and.w	#$FFF,d0
+	move.w	d0,cnt+6
+	rte
+h_irq:	fmovem.x fp0-fp7,-(sp)
+	fmovem.l fpcr/fpsr/fpiar,-(sp)
+	dc.w	$7108,$F227,$6980		; fmove.x fp19,-(sp)
+	dc.w	$7102,$F23C,$5980,77		; fmove.b #77,fp19
+	fsave	-(sp)
+	clr.l	-(sp)
+	frestore (sp)+
+	frestore (sp)+
+	addq.l	#1,cnt
+	dc.w	$7102,$F21F,$4980
+	fmovem.l (sp)+,fpcr/fpsr/fpiar
+	fmovem.x (sp)+,fp0-fp7
+	move.w	#0,($F110).l
+	rte
+h_trace: addq.l	#1,cnt
+	cmp.l	#1,cnt
+	bne.s	.r
+	move.l	2(sp),trpc
+.r:	rte
+	cnop	0,4
+big:	dc.l	$7FFE0000,$80000000,0
+forms:	; 8 bytes each: prefix, instruction, a NOP if it is short
+	dc.w	$7101,$F200,$008E,$4E71		; fsin
+	dc.w	$7101,$F200,$0030,$4E71		; fsincos
+	dc.w	$7101,$F200,$0090,$4E71		; fetox
+	dc.w	$7101,$F200,$5C00,$4E71		; fmovecr
+	dc.w	$7101,$F211,$F0FF,$4E71		; fmovem.x to memory
+	dc.w	$7101,$F211,$D0FF,$4E71		; and from
+	dc.w	$7101,$F200,$8000,$4E71		; fmove.l d0,-
+	dc.w	$7101,$F200,$A800,$4E71		; fmove.l fpsr,d0
+	dc.w	$7101,$F211,$4C80,$4E71		; packed
+	dc.w	$7104,$F211,$6C00,$4E71
+	dc.w	$7104,$F211,$7C00,$4E71
+	dc.w	$7101,$F200,$4880,$4E71		; .x from D0
+	dc.w	$7104,$F200,$6800,$4E71		; .x to D0
+	dc.w	$7101,$F281,$0002,$4E71		; fbcc
+	dc.w	$7101,$F240,$0001,$4E71		; fscc d0
+	dc.w	$7101,$F280,$0000,$4E71		; fnop
+	dc.w	$7101,$F311,$4E71,$4E71		; fsave
+	dc.w	$7101,$F351,$4E71,$4E71		; frestore
+	dc.w	$7101,$F20A,$4080,$4E71		; an address register
+	dc.w	$7101,$F23A,$6000,$0000		; a store to pc
+	ifne	THREE
+	dc.w	$7301,$F200,$00B8,$4E71		; fcmp and ftst have nothing to write
+	dc.w	$7301,$F200,$003A,$4E71
+	dc.w	$7304,$F211,$6400,$4E71		; nor has a store a third
+	else
+	dc.w	$7101,$F200,$0085,$4E71		; an operation there is not (FSQRT is 04)
+	endc
+	dc.l	0
+	org	$2D000
+cnt:	dc.l	0,0,0,0
+trpc:	dc.l	0
+illpc:	dc.l	0
+ills:	dc.w	0
+opt:	dc.w	0
+	cnop	0,4
+kept:	ds.b	96
+kept8:	ds.b	12
+kept9:	ds.b	24
+kept11:	ds.b	60
+kept16:	ds.b	24
+kept18:	ds.b	12
+kept19:	ds.b	72
+kept25:	ds.b	84
+	org	$30000
+blocks:
+@CODE@
+	rts
+	cnop	0,4
+@DATA@

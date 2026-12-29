@@ -37,7 +37,8 @@ No decision in this file depends on a difference between the PDF and the PRM pag
 | A0-A7, USP, ISP, MSP | 32 | As the 68040, M bit and both supervisor stacks included. The PRM draws them 64 wide; only LOADI and STOREI with an A or B register number could touch bits 63-32, so they do not exist here (section 8, 5). |
 | B0-B7 (= A8-A15) | 32 | Long data and AMMX addressing only (`prm/b-registers.md`). |
 | PC, SR, CCR, VBR, SFC, DFC, CACR | | As the 68040. SR bit 11 is the Apollo bit (section 6). |
-| FP0-FP7, FPCR, FPSR, FPIAR | 80 | As the 68040. FP8-FP31: not built, section 7. |
+| FP0-FP7, FPCR, FPSR, FPIAR | 80 | As the 68040. |
+| FP8-FP31 | 80 | `FPU_BANK` only (T082): named by a BANK prefix in front of an FPU instruction, where Apollo's cores before 12969 have E0-E23. Not the same storage as E0-E23 here (section 8, 24). Undefined after power-up; reset does not clear them. No other instruction knows them: FMOVEM, FSAVE and FRESTORE leave them out, so a task switch does not keep them. |
 | ITT0/1, DTT0/1 | 32 | As the 68040 (section 4). |
 | TC, URP, SRP, MMUSR | | Section 4. |
 | V0-V31 (128-bit AMMX) | | Not built, section 7. |
@@ -151,8 +152,8 @@ set real software uses (survey of released programs in the AP68040's `doc/AMMX.m
 
 | Item | Source | Status |
 |---|---|---|
-| Three-operand FPU through BANK (FADD/FMUL with E registers as FP registers) | `prm/fpu-unit.md`, `prm/fpu/*-3op.md` | trap: Apollo has dropped BANK on FPU instructions for future cores (`bank-prefix.md`, G 2026-10-26) |
-| "3DNOW" FPU forms in the AMMX space, FP8-FP31 | DS `decoder/3dnow.md` | trap: encodings only, scalar or packed is not documented |
+| Three-operand FPU through BANK (FADD/FMUL with E registers as FP registers) | `prm/fpu-unit.md`, `prm/fpu/*-3op.md` | parameter `FPU_BANK` (T082), default 0: 1 two operands with FP8-FP31, 2 also three; what it covers: section 8, 24. With 0 vector 4 at the prefix, as Apollo's cores from 12969 on, which ignore BANK there or trap (`bank-prefix.md`, G 2026-10-26). `maggie.library` 5.0 needs 2 |
+| "3DNOW" FPU forms in the AMMX space | DS `decoder/3dnow.md` | trap: encodings only, scalar or packed is not documented |
 | FMOVE.D between D0-D7 and FPn (64-bit Dn) | `prm/fpu/fmove-dn.md` | done (T036); the .X form traps: its layout in a 64-bit register is not documented |
 | FDBcc.L | `prm/fpu/fdbcc-l.md` | done (T036; same rule as DBcc.L) |
 | FMOVERZ, FMOVEURZ | `prm/fpu/fmoverz.md` | done (T036) |
@@ -282,7 +283,7 @@ in the task file named.
 |---|---|---|
 | Third pipe | poor value: 0.5 to 3 % | W301 |
 | 128-bit AMMX, V0-V31 | not documented; not in released 68080 cores | W302 |
-| FP8-FP31, three-operand and "3DNOW" FPU | encodings without semantics; BANK form dropped by Apollo | W303 |
+| "3DNOW" FPU | encodings without semantics (FP8-FP31 and three operands through BANK: `FPU_BANK`, T082) | W303 |
 | SPLAT, PABS, new MOVE8/16/32 forms, MOVS/MOVZ at $0E00, CLR32, HINT, RPC, BGND | not documented | W304 |
 | TEX, REX | belongs to the SAGA chipset | W305 |
 | 68080 "microcode" transcendentals in the core | FSIN, FCOS, FSINCOS, FTAN: built (`FTRANS_HW`). The others conflict with the 68040 (it traps to the library); T072 has a proposal | I201, T072 |
@@ -323,3 +324,10 @@ the model.
 | 21 | A double in Dn as the source of FADD, FABS and the others | the page names FMOVE only | works for every hardware instruction |
 | 22 | MULx.L and DIVx.L with bank bits in the extension word (core 12898) | `muls-mulu.md`, `divs-divu.md`; not in table 3.1 | the bits are ignored, as the 68040 |
 | 23 | PCR: what can be written | "ESS" is read and written, id and revision are read only | only ESS changes, EDEBUG and DFP read 0 whatever is written; the key and the hiding: C11 |
+| 24 | BANK before an FPU instruction (`FPU_BANK`) | `bank-prefix.md`: AA adds to the first operand, BB to the second, CCccc by xor to the second for the destination; the E registers are the FP registers. No word on exceptions, on denormals, on what is refused | the rows 24a to 24f: **our choice, not Apollo's documentation**. Made for what `maggie.library` 5.0 does |
+| 24a | FP8-FP31 and E0-E23 | the same registers | registers of their own in the FPU: a value put into E3 by AMMX is not in FP11. The library uses both kinds but never passes a value from one to the other |
+| 24b | What may stand behind the prefix | - | FMOVE, FMOVERZ, FMOVEURZ, FINT, FINTRZ, FSQRT, FABS, FNEG, FADD, FSUB, FMUL, FDIV, FCMP, FTST, the FS and FD forms, FSGLMUL, FSGLDIV: register to register, `<ea>` to register, register to `<ea>`, every size but packed, every address mode. For an operand in memory AA is 0; for a store AA names the register and BB is 0 or the same; FCMP and FTST have no third operand. Everything else (FSIN and its like, FMOVECR, FMOVEM, the control registers, FScc, FBcc, FSAVE, packed numbers, an E register of the integer unit as `<ea>`) is an illegal instruction at the prefix |
+| 24c | A trap | - | the PC in the frame and FPIAR are the prefix's. In the FPU's frames the command word has three bits for a register: they are the low bits of the register written. An FPSP cannot finish such an instruction, so none needs it (24d) |
+| 24d | Denormal numbers | - | an operand from memory, and one in FP0-FP7 named as the first operand, is normalised by the core (without the prefix: vector 55). A result below the range of the exponent (2^-16382) becomes 0 with its sign, UNFL and INEX2 set, so FP8-FP31 never hold a denormal. The second operand from FP0-FP7 may still be one (FMOVEM can load it): vector 55, as without the prefix, and the FPSP then writes FP0 to FP7 where FP8 to FP31 was meant. Numbers under 2^-16382 only |
+| 24e | An enabled exception | - | as without the prefix |
+| 24f | FRESTORE of a NULL frame | - | resets FP0-FP7; FP8-FP31 keep their values |

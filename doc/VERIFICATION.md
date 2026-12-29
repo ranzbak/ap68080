@@ -17,6 +17,7 @@ this repository under the same paths (task T002).
 | 68080 integer additions (T030) | `tb/asm/t_x080_<row>.s`, `t_x080_off.s` (`X080=0`) by `tb/tools/gen_x080_rows.py`; `t_x080_rnd.s` by `gen_x080_rnd.py [seed] [instructions]` | One program per row of ISA.md 3.1, made of the unit tests of the model (`ref/test_x080.cpp`, values from the manual): D, A, B, E registers, accumulators, flags, memory, vector and PC compared. The random program checks nothing itself: lock step, `+irq=rand`. | new |
 | FINT, FMOVERZ (T036) | `t_fint.s`, `t_fmoverz.s` by `tb/tools/gen_fint.py [rz]` | Results by exact fractions on the host: every place of the binary point, ties and their neighbours, special values, in the four modes; FPSR, `INEX2` enabled, denormal operands. `$F2E8` bit 4 tells a program that the core has FINT. | new |
 | FSIN, FCOS, FSINCOS, FTAN (T072) | `t_ftrans.s` by `tb/tools/gen_ftrans.py` (from `t_ftrans.in`); `t_ftrans_dep.s`; `sw/fpacc/run.sh` with `SIM=`; `DEFS="+define+FTRANS_HW=1"` | 1,120 operands, bits from the model, each held against the exact value and the FPSR rule before it goes into the table; raw operands from memory, formats, enabled exceptions, an interrupt at every point. The dependency program is for lock step. `$F2E8` bit 7 tells a program that the core has them; without, both pass. | new |
+| FP8 to FP31, three operands (T082) | `t_fpbank.s`, `t_fpbank3.s` by `tb/tools/gen_fpbank.py` (from `t_fpbank.in`); `DEFS="+define+FPU_BANK=2"` | Instructions as words, results by a model of its own in the generator (fractions, rounded to 53 or 24 bits): every operation with low and high numbers in every place, every format and address mode, what `maggie.library` 5.0 has, chains that depend on each other with numbers whose low bits are the same; all 32 registers compared after each block. By hand: enabled exceptions and the frame, an interrupt and a trace at the prefix, the functions of T072 between, FMOVEM, FRESTORE, what must trap. `$F2E8` bits 14:13 tell a program what the core has; without, vector 4 at the prefix. | new |
 | FPU programs and the FPU pipe bench | `tb/asm/t_fp*.s`, `tb/tb_fpu_pipe.sv` | The import keeps them unchanged for the imported FPU, which stays as a reference. For the 53-bit FPU: section 2a. | expectations with more than 53 mantissa bits |
 | Benchmarks | `tb/run_bench.sh`, `tb/c/` | Dhrystone and Whetstone; the acceptance numbers of the performance tasks. | |
 | Out-of-context scripts | `syn/vivado_ooc.tcl`, `syn/paths_by_module.py` | Base of `syn/` here; `study/vm/ooc.tcl` is the small-module form. | |
@@ -257,6 +258,7 @@ what it reads from the bench first (counters, time).
 ```
 tb/run_rand.sh [first seed] [count]              # 1 200: a few minutes on 2 cores; last line RAND PASS or RAND FAIL
 COV=1 tb/run_rand.sh 1 200 && tb/cov_check.py    # section 5
+X=11 GEN="--bank 2" tb/run_rand.sh ... FPU_BANK=2   # with FP8 to FP31
 GEN="--caches 0" tb/run_rand.sh ...              # both caches off, and with 1 on, in the same programs
 DEFS="+define+PIPES=2" tb/run_rand.sh ...        # any option of the core
 CORE=<directory> tb/run_rand.sh ...              # another checkout's rtl/: a planted fault
@@ -289,6 +291,7 @@ in the second slot; a fused pair that keeps the first instruction's destination;
 invalidation on a store; a store that commits on a flushed path; a load forwarded from a store of another size;
 the last-writer table of the register file not updated on a double write; DBcc.L treated as DBcc.W; a
 predecoded length used after the line was rewritten; an interrupt taken between the halves of a fused pair.
+T082: a bypass in the FPU that looks at the low three bits of a register's number; a program of T072 over FP8 to FP31; the third operand taken as the second.
 Two of them have no place in this RTL, for a fused pair is two uops (ARCHITECTURE.md section 5), and stand for the nearest: slot 1's result written to slot 0's destination; an interrupt
 in front of the Bcc of a pair (that is allowed) which stacks the PC behind it.
 Gate: 100 % of the mutants caught. A surviving mutant is a missing test, written before the task closes.

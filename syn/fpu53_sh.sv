@@ -4,7 +4,7 @@
 // the unit's input and output paths, which an out-of-context fit of the bare unit does not.  tb/unit/fpu53.sv
 // simulates the same module with OREG=0.
 `default_nettype none
-module fpu53_sh #(parameter PIPE = 1, parameter OREG = 1) (
+module fpu53_sh #(parameter PIPE = 1, parameter OREG = 1, parameter bit BANK = 1'b0) (
 	input  wire         clk, nreset,
 	input  wire         n_req, n_send,     // (the END of an integer's store)
 	input  wire   [2:0] n_cls, n_fmt, n_sr, n_dr,
@@ -51,7 +51,7 @@ logic  [1:0] crsel;
 logic [31:0] crwd;
 logic  [3:0] rwf;
 logic  [7:0] cusave;
-wire   [7:0] okvn;
+wire         n_aok, n_bok;
 always_ff @(posedge clk) begin
 	st_end <= n_send & nreset;
 	{req, cls, fmt, sr, dr, opm, din} <= {n_req & nreset, n_cls, n_fmt, n_sr, n_dr, n_opm, n_din};
@@ -59,8 +59,8 @@ always_ff @(posedge clk) begin
 	{pcap, fsack, rwe, runimp, rst} <= {n_pcap, n_fsack, n_rwe, n_runimp, n_rst} & {5{nreset}};
 	{rbusy, ret15, rfpt15, rwf, cusave} <= {n_rbusy, n_ret15, n_rfpt15, n_rwf, n_cusave};
 	nice <= nice_mem(n_din, n_fmt);
-	aok  <= okvn[n_sr];
-	bok  <= okvn[n_dr];
+	aok  <= n_aok;
+	bok  <= n_bok;
 end
 typedef struct packed {                 // the outputs, in the order of the assignment below
 	logic        done, pdone, accepted, wb_ok, unimp, unsupp, exc_req, pbusy, used, bsun_en;
@@ -79,18 +79,18 @@ always_ff @(posedge clk) oq <= o;
 assign {done, pdone, accepted, wb_ok, unimp, unsupp, exc_req, pbusy, used, bsun_en, exc_vec, cur_vec, dout, fm_rdata,
         fpcc, cr_rdata, fs_unimp, fs_busy, fs_wbte15, e1_pend, resume, fs_cmd1, fs_cmd3, fs_stag, fs_dtag, fs_flags,
         fs_grs, fs_fpt, fs_et, fs_wbt, fs_fpiar} = (OREG != 0) ? oq : o;
-struct packed {logic taken, nmw, en0, soon, eok, p1; logic [2:0] ce, cp; logic [7:0] ns, wr, st_ok; logic [31:0] st;} un;
+struct packed {logic taken, nmw, en0, soon, eok, p1; logic [2:0] ce, cp; logic st_ok; logic [7:0] ns, wr; logic [31:0] st;} un;
 wire unused = &{1'b0, un};
-ap68080_fpu #(.PIPE(PIPE)) u_fpu (
+ap68080_fpu #(.PIPE(PIPE), .BANK(BANK)) u_fpu (
 	.clk(clk), .nreset(nreset), .ce(1'b1),
-	.req(req), .op_class(cls), .opmode(opm), .src_fmt(fmt), .src_r(sr), .dst_r(dr), .din(din), .din_nice(nice),
+	.req(req), .op_class(cls), .opmode(opm), .src_fmt(fmt), .src_r({2'd0, sr}), .dst_r({2'd0, dr}), .res_r({2'd0, dr}), .bk(1'b0), .din(din), .din_nice(nice),
 	.done(o.done), .accepted(o.accepted), .wb_ok(o.wb_ok), .unimp(o.unimp), .unsupp(o.unsupp), .exc_req(o.exc_req),
 	.exc_vec(o.exc_vec), .dout(o.dout), .fpcc(o.fpcc), .cp_v(crwe), .cp_t(crsel[0]), .cc_e(un.ce), .cc_eok(un.eok), .cc_p(un.cp), .p1_busy(un.p1),
 	.cr_sel(crsel), .cr_we(crwe), .cr_wdata(crwd), .cr_rdata(o.cr_rdata), .bsun_req(1'b0), .bsun_enable(o.bsun_en),
 	.ia_we(1'b0), .ia_wdata(32'd0),
 	.fm_sel(fmsel), .fm_we(fmwe), .fm_wdata(din), .fm_rdata(o.fm_rdata),
-	.st_end(st_end), .use_set(1'b0), .fpu_used(o.used), .pdone(o.pdone), .okv_next(okvn), .sel_x(1'b1), .aok_x(aok), .bok_x(bok),
-	.opmode_n(n_opm), .op_class_n(n_cls), .src_fmt_n(n_fmt), .n_ld(1'b1), .taken(un.taken), .fr_ns(un.ns), .nmw(un.nmw), .wr_n(un.wr), .st_ok(un.st_ok), .st_ra({n_fmt, dr, fmsel[1:0]}), .st_rd(un.st), .en0(un.en0), .pbusy(o.pbusy), .soon(un.soon),
+	.st_end(st_end), .use_set(1'b0), .fpu_used(o.used), .pdone(o.pdone), .src_n({2'd0, n_sr}), .dst_n({2'd0, n_dr}), .aok_n(n_aok), .bok_n(n_bok), .sel_x(1'b1), .aok_x(aok), .bok_x(bok),
+	.opmode_n(n_opm), .op_class_n(n_cls), .src_fmt_n(n_fmt), .n_ld(1'b1), .taken(un.taken), .fr_ns(un.ns), .nmw(un.nmw), .wr_n(un.wr), .st_rn({2'd0, dr}), .st_ok(un.st_ok), .st_ra({n_fmt, 2'd0, dr, fmsel[1:0]}), .st_rd(un.st), .en0(un.en0), .pbusy(o.pbusy), .soon(un.soon),
 	.fstate_unimp(o.fs_unimp), .fstate_busy(o.fs_busy), .fstate_wbte15(o.fs_wbte15),
 	.frestore_e1_pend(o.e1_pend), .frestore_resume(o.resume),
 	.fstate_cmd1(o.fs_cmd1), .fstate_cmd3(o.fs_cmd3),

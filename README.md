@@ -151,6 +151,7 @@ The full list, with encodings and reasons, is in [doc/ISA.md](doc/ISA.md).
 | `X080` | 1 | 0: behave as a 68040 where a 68040 and a 68080 disagree |
 | `DC_KB` | 64 | Data cache size: 16, 32, 64 or 128 |
 | `FINT_HW`, `FTRANS_HW` | 1 | FINT/FINTRZ and the sine group in hardware; 0: trap, as a 68040 |
+| `FPU_BANK` | 0 | 1: FP8 to FP31 behind a BANK prefix; 2: three operands too, for `maggie.library` 5.0; 0: illegal instruction |
 | `PCR_MODE` | 1 | 68080 identification register: 0 never there, 1 after it is unlocked, 2 always |
 
 All parameters are in [doc/INTERFACES.md](doc/INTERFACES.md). `FPU_DIV` and `XC7` exist, but only their defaults work.

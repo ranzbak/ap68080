@@ -25,6 +25,7 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 | `X080` | 0, 1 | 1 | 68080 behaviour where it conflicts with the 68040 (`ISA.md` section 6) |
 | `FINT_HW` | 0, 1 | 1 | FINT/FINTRZ in hardware |
 | `FTRANS_HW` | 0, 1 | 1 | FSIN, FCOS, FSINCOS, FTAN by a program in the FPU (section 9); 0: vector 11, as a 68040 |
+| `FPU_BANK` | 0, 1, 2 | 0 | FP8 to FP31 behind a BANK prefix; 2: three operands too (section 9; `ISA.md` 8.24) |
 | `PCR_MODE` | 0, 1, 2 | 1 | PCR never readable, after the key, always (`ISA.md` C11) |
 | `DC_KB` | 16, 32, 64, 128 | 64 | data cache size |
 | `FPU_DIV` | 1, 2 | 1 | core clocks per FPU step; 2 is the fallback of task T026 |
@@ -513,6 +514,12 @@ mantissa is not shifted. P2 counts the bits below the binary point from the expo
 one below the last place, the carry running through the masked bits, and clears those. A value below 1 enters P4 with the exponent of 0.5 and all bits masked: it is 0,
 or 1 by the carry. The same mask is the 29 low bits of a single result. FMOVERZ and FMOVEURZ are integer stores that round in P3 with the mode RZ (`p1_rz`).
 An enabled INEX2 of FINT leaves FPTEMP of the frame 0.
+
+**FP8 to FP31, three operands** (`FPU_BANK`, T082). Decode hands the prefix on as `fb`: two bits for each of the two register fields and the whole number of the register
+written (the xor is done there). From there on only numbers get wider, no operand and no result has a longer way in the arithmetic: the register file is 64 deep (a program of
+`ap68080_ftrans.sv` has the upper half), the copy that stores and compares read 32. Whether a register can be read next clock is asked for the two numbers of the next request (`rdy`) and no
+longer kept for all: one 5-bit compare for each stage. In RR the results on their way (`fd`) are compared with 5 bits; `fp_bsy`, which holds back a store or a compare, still knows 8 registers,
+so FP9 waits for FP1. What would need an FPSP cannot get one (a frame has three bits for a register): a denormal source is normalised as for a program, a result below the range is 0.
 
 **FSIN, FCOS, FSINCOS, FTAN** (`FTRANS_HW`, T072) are programs of 103 to 163 operations in the same pipeline. `ap68080_ftrans.sv` is a counter, a ROM with the programs (1024 x 36) and
 one with constants and the table (1024 x 69): 3 block RAMs. `tools/ftrans.py` makes both, schedules them and describes the method: x times 1/(2 pi) by Payne and Hanek for any size of x, 128

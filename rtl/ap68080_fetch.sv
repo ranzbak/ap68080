@@ -39,7 +39,8 @@ module ap68080_fetch import ap68080_pkg::*; #(
 	parameter int IC_KB = ap68080_pkg::IC_KB,
 	parameter int BTC_N = ap68080_pkg::BTC_N, parameter int BTC_WAYS = ap68080_pkg::BTC_WAYS,
 	parameter int BHT_N = ap68080_pkg::BHT_N, parameter int RAS_N = ap68080_pkg::RAS_N,
-	parameter bit X080 = ap68080_pkg::X080
+	parameter bit X080 = ap68080_pkg::X080,
+	parameter int FPU_BANK = ap68080_pkg::FPU_BANK
 ) (
 	input  wire logic        clk, rst_n,          // after a reset nothing is fetched before the first ex_v
 	// D1 to D2: taken in every clock without stall; in order, slot 0 first
@@ -433,7 +434,7 @@ always_ff @(posedge clk) begin
 	f3_v <= ((f2_v && !miss) || rp2) && !flush;
 	r_v  <= f3_v && f3_hit && !flush && !byp;
 	r    <= rn;
-	if (f3_v && f3_hit) bk_r <= PIPES > 1 && X080 && rn.w[7][15:4] == 12'h710;
+	if (f3_v && f3_hit) bk_r <= PIPES > 1 && X080 && is_bank(rn.w[7], FPU_BANK == 2);
 	if (!rst_n) begin f3_v <= 1'b0; r_v <= 1'b0; end
 end
 
@@ -538,7 +539,7 @@ always_ff @(posedge clk) begin
 	else if (sh) s[0] <= '{v: fill_v, ix: fl_ix, d: fill_data};
 	if (sh) begin
 		s[1] <= s[0]; s[2] <= s[1];
-		s_bk <= {s_bk[0], s[1].d[31:20] == 12'h710, s[1].d[15:4] == 12'h710};
+		s_bk <= {s_bk[0], is_bank(s[1].d[31:16], FPU_BANK == 2), is_bank(s[1].d[15:0], FPU_BANK == 2)};
 		// known unless it lies in another line, has not come, or came with a bus error (the words in front may be used all the same, and
 		// it may be good when it is read again)
 		k0 <= fill_v && !fill_bad && fl_ix != 4'd0; k1 <= k0;

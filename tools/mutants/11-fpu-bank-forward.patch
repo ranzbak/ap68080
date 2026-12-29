@@ -1,0 +1,7 @@
+fault: the FPU's bypass from P5 looks at the low three bits of a register's number: FP9 gets the result of FP1
+test: DEFS="$DEFS +define+FPU_BANK=2" tb/run_lock.sh t_fpbank
+--- a/rtl/ap68080_fpu.sv
++++ b/rtl/ap68080_fpu.sv
+@@ -651 +651 @@
+-		p1_af  <= op_class == 3'b010 ? nm[4] : p5_v && !p5_nw && p5_d[RW-1:0] == src_r[RW-1:0];
++		p1_af  <= op_class == 3'b010 ? nm[4] : p5_v && !p5_nw && p5_d[2:0] == src_r[2:0];

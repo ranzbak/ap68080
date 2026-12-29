@@ -9,6 +9,7 @@ module ap68080_dlane
 	import ap68080_pkg::BR_JUMP, ap68080_pkg::BR_CALL, ap68080_pkg::BR_RET;
 #(
 	parameter bit X080 = ap68080_pkg::X080,
+	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
 	parameter bit LONG = 1'b1,
 	parameter int AW   = 1                        // bits of a word of the attribute ROM
 )(
@@ -305,10 +306,10 @@ module ap68080_dlane
 	wire logic cont = LONG && d1.cont, more = LONG && d1.more;
 	logic              r_pre;
 	logic [31:1]       r_ppc;
-	assign pfx = LONG && X080 && !cont && !pre && d1.opw[15:4] == 12'h710;
+	assign pfx = LONG && X080 && !cont && !pre && ap68080_pkg::is_bank(d1.opw, FPU_BANK == 2);
 	x80_t              q_x, r_x;
 	generate if (X080 && LONG) begin : g_x
-		ap68080_x080 x80 (.op(d1.opw), .x(d1.ext[0]), .pre, .bank(pop[3:0]), .q(q_x));
+		ap68080_x080 #(.FPU_BANK(FPU_BANK)) x80 (.op(d1.opw), .x(d1.ext[0]), .pre, .bank(pop[3:0]), .third({pop[5:4], pop[11:9]}), .q(q_x));
 	end else begin : g_x
 		assign q_x = '0;
 	end endgenerate
@@ -511,7 +512,7 @@ module ap68080_dlane
 		r.rt   = s.ex ? UA_DEC_EXC : s.x.rd == 2'd0 ? s_rt : s.x.rd == 2'd1 ? UA_PRE_X : s.x.rd == 2'd2 ? UA_PRE_Y : UA_PRE_XY;
 		r.rt2  = s_rt;
 		r.wr   = s.x.wr; r.po = s.x.wr != 2'd0 && !s.ex;
-		r.wx   = s.x.x;  r.wy = s.x.y; r.ren = s.x.ren; r.ba = s.x.ba;
+		r.wx   = s.x.x;  r.wy = s.x.y; r.ren = s.x.ren; r.ba = s.x.ba; r.fb = s.x.fb;
 `ifndef SYNTHESIS
 		r.opc  = s.pre ? s_pop : s.w[0];
 `endif

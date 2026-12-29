@@ -53,8 +53,9 @@ module ap68080_exec
 	output logic      [2:0]                    now,         // the tag of a uop that is in EX
 	output logic      [4:0]                    wst_ra,      // DC2: an AMMX register to store
 	input  wire logic [63:0]                   wst_rd,
-	output logic      [7:0]                    fst_ra,      // ... an FP register: format, register, long word
+	output logic      [9:0]                    fst_ra,      // ... an FP register: format, register, long word
 	input  wire logic [31:0]                   fst_rd,
+	output logic      [4:0]                    fst_rn,      // DC3: this one, for the CHK of its store
 	output logic                               ex_fcp,      // EX has an FCMP or FTST
 	output logic                               ex_fbc,      // ... an FBcc that does not wait
 	input  wire logic                          fbc_tk,      // ... and its condition
@@ -117,7 +118,7 @@ module ap68080_exec
 		if (!ex_w) for (int p = 0; p < PIPES; p++) begin
 			ex_c[p] <= p == 0 ? ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz) : ap68080_alu_pkg::alu_slot1(ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz));
 			ex_x[p] <= '{op: x3[p].op, sz: x3[p].sz, cond: x3[p].cond, ccr_we: x3[p].late ? 5'd0 : x3[p].ccr_we, imm: x3[p].imm[7:0], imm_b: x3[p].imm_b[7:0],
-			             d_v: x3[p].d_v && !x3[p].late, d_reg: x3[p].d_reg, br: x3[p].lb ? BR_NONE : x3[p].br, pred: x3[p].pred, alt: x3[p].alt, un: x3[p].un, n: x3[p].n,
+			             d_v: x3[p].d_v && !x3[p].late, d_reg: x3[p].d_reg, br: x3[p].lb ? BR_NONE : x3[p].br, pred: x3[p].pred, alt: x3[p].alt, fb: x3[p].fb, un: x3[p].un, n: x3[p].n,
 			             late: x3[p].late, l_d: x3[p].late && x3[p].d_v, l_we: x3[p].late ? x3[p].ccr_we : 5'd0, last: x3[p].last, lb: x3[p].lb};
 		end
 		else if (u_fin) begin
@@ -148,7 +149,8 @@ module ap68080_exec
 		cp3 <= cp2; ex_fcp <= cp3;
 		if (!ex_w) ex_fbc <= x3[0].un == U_FP && x3[0].br == BR_COND && x3[0].n == 3'd0;
 	end
-	assign fst_ra = {x2[0].alt[28:26], cp3 && !cp2 ? x3[0].alt[28:26] : x2[0].alt[25:23], x2[0].imm[3:2]};
+	assign fst_ra = {x2[0].alt[28:26], cp3 && !cp2 ? {x3[0].fb.s, x3[0].alt[28:26]} : {x2[0].fb.b, x2[0].alt[25:23]}, x2[0].imm[3:2]};
+	assign fst_rn = {x3[0].fb.b, x3[0].alt[25:23]};
 `ifndef SYNTHESIS
 	always_ff @(posedge clk) if (!rst && !kill && cp3 && v2[0] && x2[0].wst && x2[0].op == OP_FPU && x2[0].imm[3:2] != 2'd3) begin
 		$display("FAIL: exec: a store of an FP register right behind a compare"); $finish;
