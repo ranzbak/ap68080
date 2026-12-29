@@ -77,7 +77,8 @@ module tb_extw #(parameter int PIPES = 2);
 				aim <= aim + 1;
 				if (dut.backend.dcache.filling) begin aim <= 300; jgap <= $urandom_range(2) == 0 || flen < 6 ? $urandom_range(flen) : flen - 6 + $urandom_range(7); end
 			end
-			else if (!run && j.n != 7 && $urandom_range(3) == 0) jgap <= $urandom_range(300);
+			else if (!run && j.n == 5 && aim < 2) begin aim <= aim + 1; jgap <= 1500; end    // (longer than 2**EXT_IDLE clocks: only ext_busy says that the unit is in use)
+			else if (!run && j.n != 7 && j.n != 5 && $urandom_range(3) == 0) jgap <= $urandom_range(300);
 			else begin
 				run <= 1'b1;
 				ext_stb <= 1'b1; ext_addr <= (j.d + 32'(o)) & ~32'hF; n_ln <= n_ln + 1;
@@ -216,6 +217,12 @@ module tb_extw #(parameter int PIPES = 2);
 			s.k = 9; p.push_back(s); encode(s);
 			s.k = 0; s.n = i % 6; s.a = t; p.push_back(s); encode(s);
 		end
+		// a job that begins after 2**EXT_IDLE clocks; bytes are stored beside its own just before
+		s = '{k: 8, sz: 2, n: 0, m: 0, a: 2, off: 64, d: 1, doff: 8, len: 5}; p.push_back(s); encode(s);
+		s = '{k: 10, sz: 0, n: 0, m: 0, a: 1, off: 127, d: 0, doff: 0, len: 0}; repeat (2) begin p.push_back(s); encode(s); end
+		s.k = 1; s.off = 14; p.push_back(s); encode(s); s.n = 1; s.off = 20; p.push_back(s); encode(s);
+		s.k = 9; p.push_back(s); encode(s);
+		s.k = 0; s.sz = 2; s.off = 8; p.push_back(s); encode(s);
 		repeat (300) begin
 			int x, n, lim;
 			x = $urandom_range(99);
@@ -272,10 +279,11 @@ module tb_extw #(parameter int PIPES = 2);
 			jq = seed % 3 == 0 ? 100 : seed % 3 == 1 ? 2 : 8;
 			mp.wait_rand = seed[1]; mp.wait_n = seed % 3; mp.slowack = seed % 5 == 1 ? 12 : seed % 5 == 2 ? 28 : 0; mp.wrack = seed % 5 == 2 ? 7 : -1; mp.noburst = seed % 7 == 3;
 			#1 rst_n = 1'b1; now = 0;
-			while ({m['h5E00], m['h5E01], m['h5E02], m['h5E03]} != 32'h600DF00D && now < 2000000 && !halted && errors == 0) @(posedge clk);
+			// (seed 507 needs 5,000,000 clocks: slow memory, a CPUSHA in the handler that takes longer than 2**EXT_IDLE, an interrupt every 2,450 clocks)
+			while ({m['h5E00], m['h5E01], m['h5E02], m['h5E03]} != 32'h600DF00D && now < 10000000 && !halted && errors == 0) @(posedge clk);
 			repeat (300) @(posedge clk);
 			#1;
-			if (now >= 2000000 || halted) fail(halted ? "halted" : "the program does not end");
+			if (now >= 10000000 || halted) fail(halted ? "halted" : "the program does not end");
 			for (int i = 0; i < 6; i++) if ({m['h5000 + 4*i], m['h5001 + 4*i], m['h5002 + 4*i], m['h5003 + 4*i]} != d[i])
 				fail($sformatf("D%0d is %08x, not %08x", i, {m['h5000 + 4*i], m['h5001 + 4*i], m['h5002 + 4*i], m['h5003 + 4*i]}, d[i]));
 			wr(32'(HC), 4, 32'(irqs)); wr(32'(HC2), 4, 32'(irqs));
