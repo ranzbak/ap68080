@@ -77,8 +77,11 @@ The worst path with 2 is `rst` to a reset of `fpu/fstate_wbt`, wires only, not T
 - FPU, five compares of a register number in front of `jam`, `jam_rr` and `bsy` (`p1_d` to `p5_d`, `f_dstr`): not among the worst paths, their slack was not read on its own. Behind them: `jam` +2.352 and +2.856, `jam_rr` +1.874 and +2.015.
 - `f_aok`, `f_bok`: no logic added. The uop is one bit wider.
 
+### Run afterwards (2026-12-29)
+- The directed set with two pipes and `FPU_BANK=2`: 748 of 748 pass (75 minutes on two cores).
+
 ### Not run
-- The board. The rest of the corpus. The directed set with two pipes and `FPU_BANK=2` but for the 40 programs above. The unfixed sweep with a BANK prefix.
+- The board. The rest of the corpus. The unfixed sweep with a BANK prefix.
 
 ### For later tasks
 - The CPU does not only miss the trap, it stops: `unsupp` ends the state machine without `done`. Any other way to lose vector 55 would do the same.
