@@ -1,0 +1,7 @@
+fault: RR does not hold back arithmetic with an integer behind what writes its other operand: EX does not know yet that this is denormal (T085)
+test: tb/run_lock.sh t_fpu_lateden
+--- a/rtl/ap68080_agen.sv
++++ b/rtl/ap68080_agen.sv
+@@ -331 +331 @@
+-		for (int s = 0; s < 2; s++) if (fw[s] && rr.a.fp.ni && fd[s] == rr.a.fp.d) f_hold = 1'b1;
++		for (int s = 0; s < 0; s++) if (fw[s] && rr.a.fp.ni && fd[s] == rr.a.fp.d) f_hold = 1'b1;

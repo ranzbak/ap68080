@@ -1,0 +1,7 @@
+fault: an integer operation whose other operand is at rest and not ordinary counts as one for the pipeline as long as the pipeline is busy (T085)
+test: tb/run_lock.sh t_fpu_lateden
+--- a/rtl/ap68080_fpu.sv
++++ b/rtl/ap68080_fpu.sv
+@@ -551 +551 @@
+-assign       nmw = can && qs[3] && (q_bok || d_fly);
++assign       nmw = can && qs[3] && (q_bok || pbusy);

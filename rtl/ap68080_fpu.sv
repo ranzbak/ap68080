@@ -545,8 +545,10 @@ logic  [4:0] nm;
 wire         pipe_issue = can_q && (qs[2] || nm[4]);
 wire         cr_iss  = rq && idle_r && op_class == 3'b100;
 assign pdone    = pipe_issue || cr_iss;
-// (with the other operand still in the pipeline: the result of that is no denormal, whatever comes)
-assign       nmw = can && qs[3] && (q_bok || pbusy);
+// (with the other operand still in the pipeline: the result of that is no denormal, whatever comes.  At rest and not ordinary it goes to the state machine)
+wire         d_fly = (p1_v && !p1_nw && p1_d[RW-1:0] == dst_r[RW-1:0]) || (p2_v && !p2_nw && p2_d[RW-1:0] == dst_r[RW-1:0]) || (p3_v && !p3_nw && p3_d[RW-1:0] == dst_r[RW-1:0]) ||
+                     (p4_v && !p4_nw && p4_d[RW-1:0] == dst_r[RW-1:0]) || (p5_v && !p5_nw && p5_d[RW-1:0] == dst_r[RW-1:0]);
+assign       nmw = can && qs[3] && (q_bok || d_fly);
 wire         go_res = frestore_unimp && frestore_resume;
 wire         fsm_acc = rq && idle_r && op_class != 3'b100 && !pbusy && !(can_q && (qs[2] || qs[3])) && !cls_v && !go_res;
 assign taken    = pdone || fsm_acc;
