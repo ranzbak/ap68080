@@ -301,7 +301,6 @@ logic        idle_r, wb_r, acc_r;  // fst == S_IDLE, fst == S_WB, accepted: kept
 logic  [2:0] r_cls, r_fmt;
 logic [RW-1:0] r_dst;
 logic        r_bk;
-wire         r_dn = BANK && r_bk && a_u && !r_nrm;       // S_DEC: a denormal operand is normalised first, whole, and classified again
 logic  [6:0] r_op;
 logic [95:0] r_din;
 logic  [2:0] r_k;
@@ -314,6 +313,7 @@ logic        r_st, r_mem, r_pk, r_cr, r_x, r_sd;     // store; memory source, a 
 logic  [2:0] r_xk;                 // what S_X does with the result
 localparam logic [2:0] X_OP = 3'd0, X_NRM = 3'd1, X_INT = 3'd2, X_SD = 3'd3, X_RSA = 3'd4, X_RSB = 3'd5;
 logic        a_n, a_i, a_z, a_u, a_sn, a_p2, b_n, b_i, b_z, b_u, b_sn;   // operand classes
+wire         r_dn = BANK && r_bk && a_u && !r_nrm;       // S_DEC: a denormal operand is normalised first, whole, and classified again
 logic [15:0] sh_cmd;               // the operation's shadow, for the state frames
 logic [95:0] sh_src, sh_dst;
 logic  [2:0] sh_stag, sh_dtag;
