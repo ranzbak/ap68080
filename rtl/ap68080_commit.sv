@@ -32,7 +32,7 @@
 // the redirect is in the next clock.  With x_any set it is cut off: so an `att` never meets one.
 //
 // CPUSHA and CPUSHP can be ended early by an interrupt (X_AGAIN, from ap68080_units.sv).  They have not been done then: no trace,
-// and the PC to stack is their own.  If the request has gone by S_PICK, the instruction is fetched again at once.
+// and the PC to stack is their own.  A store that waits for the data cache's push (ex_ag) ends in the same way.  If the request has gone by S_PICK, the instruction is fetched again at once.
 //
 // So nothing is recognised in two places, and an interrupt waits for one thing only: the end of the instruction (its routine's
 // last uop, if that was an exception: then it comes before the handler's first instruction).
@@ -66,6 +66,7 @@ module ap68080_commit
 	input  wire logic                          ex_taken,
 	input  wire logic                          ex_slow,     // the memory access cannot complete now
 	input  wire logic                          ex_flt,      // ... and never will: an access error; its address and SSW are there in WB
+	input  wire logic                          ex_ag,       // ... no error: an interrupt comes before this instruction (X_AGAIN)
 	input  wire logic      [31:0]              wb_ea,
 	input  wire logic      [11:0]              wb_ssw,
 	input  wire logic                          fe_v,        // the next instruction cannot be fetched, and nothing is left in front of it
@@ -258,7 +259,7 @@ module ap68080_commit
 	logic        tr;                             // a trace is due behind the exception of the instruction at tr_pc
 	logic [31:0] tr_pc;
 	// the cause in the clock of att, all registers
-	logic        c_bad, c_trap, c_chk, c_odd, c_flt, c_fe;
+	logic        c_bad, c_trap, c_chk, c_odd, c_flt, c_fe, c_ag;
 	/* verilator lint_off UNUSEDSIGNAL */        // (keep has done its work in EX)
 	uexc_t       c_ux;
 	/* verilator lint_on UNUSEDSIGNAL */
@@ -288,7 +289,7 @@ module ap68080_commit
 	wire logic   we_ldx = c_flt && we_v && !nestf;          // a store's error is older than this one, or its only reason
 	wire logic   dbl    = ((nest || nestf) && (rtn == R_RESET || vx)) || (c_fe && fresh);
 	wire logic   follow = c_trap || (c_bad && cp_exc[7:4] == 4'd2) || (c_ux.v && c_ux.k == X_EXC && c_ux.next);   // PC: the next instruction
-	wire logic   ag     = c_ux.v && c_ux.k == X_AGAIN;
+	wire logic   ag     = (c_ux.v && c_ux.k == X_AGAIN) || c_ag;
 	wire logic   own    = c_exc || ag;                      // PC: this instruction's
 	assign we_stp   = c_ux.v && c_ux.k == X_STOP && we_v;          // the STOP has done nothing, it comes again after RTE
 	assign take_irq = sx == S_PICK && !x_e && !x_rst && !x_rte && !is_tr && !we_v && irq;
@@ -297,7 +298,7 @@ module ap68080_commit
 	assign quiet    = sx == S_BUSY || sx == S_RST;
 	wire logic   cs_n = !rst && (cs || (done && ex_code)) && !(kill && att);
 	always_ff @(posedge clk) begin
-		c_bad <= bad; c_trap <= done && ex_trap; c_chk <= ex_chk; c_odd <= done && odd; c_flt <= flt; c_fe <= fe;
+		c_bad <= bad; c_trap <= done && ex_trap; c_chk <= ex_chk; c_odd <= done && odd; c_flt <= flt && !ex_ag; c_fe <= fe; c_ag <= flt && ex_ag;
 		c_ux  <= ux; c_ux.v <= done && uxv;
 		c_s0  <= two && (only0 || flt); c_cut <= only0;
 		cs    <= cs_n;
@@ -328,7 +329,7 @@ module ap68080_commit
 			x_fv   <= c_flt || c_fe || (c_ux.v && c_ux.fv); x_fmt <= c_flt || c_fe ? 4'd7 : c_ux.fmt;
 			x_ssw  <= c_fe ? {9'b0_001_0_00_00, sr[13], 2'b10} : wb_ssw;
 			x_ipc  <= c_fe ? {fe_pc, 1'b0} : c_pc;
-			x_un   <= c_flt && un_v;
+			x_un   <= (c_flt || c_ag) && un_v;
 			x_adr  <= c_fe ? {fe_fa, 1'b0} : c_flt ? wb_ea : c_odd ? {target[31:1], 1'b0} : direct ? {cp_bs.target, 1'b0} : c_ux.v && c_ux.fv ? c_ux.addr : c_pc;
 			// the PC to stack: this, and in the next clock x_add
 			if (!nestf) x_pc <= nest ? 32'd0 : (!own && mis) || (jsr && !direct) ? target :

@@ -59,6 +59,9 @@ with bus errors that come once: an access error may name only an operand that ho
 CPUSH), interrupts without end, trace, level 7, a bus error on a push, STOP and RESET behind it; memory is read through a noncachable alias. `$F2B8` (read) is the clock in which `$F148` or `$F16E` raised the
 level: more than 567 clocks (5 us) to the handler is an error. So it runs with `+slowack=15` where other programs run with `+noburst`. It is not for the lock step, for it looks at stale copies on purpose;
 `t_cpushcode` and the random programs with `+irq=rand` are (point `flush again`). `bench_cpusha +cb` measures.
+**A unit behind the data cache** (T083). `tb/run_unit.sh extw +seeds=20 +first=1`: the whole core with `EXT_WRITER=1`, random programs that draw with a unit in small, up to 100 jobs waiting, interrupts, a store
+posted behind the port, against a model; `+nofence` is the fault of a wrapper that starts a job too early, and must fail. It counts what has happened and fails if that is too little. `t_extw` (directed: the push, that it
+keeps the lines, its latency, the way back to copyback) has nothing to test without `DEFS="+define+EXT_WRITER=1"` and passes. `bench_extw` measures.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv`: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
 every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 57 loops: a wait too many fails as well as one too few.

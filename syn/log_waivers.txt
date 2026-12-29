@@ -157,3 +157,7 @@ Synth 8-7129\] Port (cut|n_res\[[0-9]+\]) in module ap68080_exec
 Synth 8-7129\] Port (d\[one\]|pre) in module ap68080_pdlen
 Synth 8-7129\] Port in_uop\[0\]\[aq\] in module ap68080_agen
 Synth 8-7129\] Port ro\[0\]\[(fol|odd)\] in module ap68080_issue
+# T083 without EXT_WRITER: its ports, and what is 0 then.  (syn/gate_t083.sh looks for the ports again with EXT_WRITER=1.)
+Synth 8-7129\] Port ext_(stb|busy|addr\[[0-9]+\]|ln\[[0-9]+\]) in module ap68080(_backend|_dcache)?( |$)
+Synth 8-7129\] Port (irq|dw_busy) in module ap68080_dcache
+Synth 8-(3333|6014)\] .*(kx|c_ag)_reg

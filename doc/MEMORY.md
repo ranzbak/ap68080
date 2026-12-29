@@ -142,7 +142,8 @@ is used once. Kickstart adds up its ROM that way: 111 ms instead of 960 (M, Kick
 | The chipset writes chip RAM by DMA (blitter, disk) | It counts when the program can know of it: instruction lines of that address are dropped, what is on its way to EX is fetched again. Data lines cannot exist. | The wrapper's `snoop_stb/snoop_addr`: below, "A chipset write into code". |
 | The host (OSD CPU) loads ROM or RAM while the CPU is held in reset | Both caches are empty after `rst_n`, and nothing is written: dirty lines go out before it. | Below, "Resets". |
 | RTG video memory on the SDRAM board | Cached write-through only, the display reads it behind the cache. | wrapper input `z3ram_rtg`, as today |
-| DMA into fast RAM (a SCSI or IDE driver using CachePreDMA) | Software's job, as on every 68040: CachePreDMA/CachePostDMA of 68040.library. In this design nothing but the CPU writes fast RAM. | - |
+| DMA into fast RAM (a SCSI or IDE driver using CachePreDMA) | Software's job, as on every 68040: CachePreDMA/CachePostDMA of 68040.library. In this design nothing but the CPU writes fast RAM, with one exception, the next line. | - |
+| A drawing unit (Maggie 3D) reads and writes fast RAM and the card's memory behind the cache | With `EXT_WRITER=1`: it reads what the program has stored before it gave the job; when it reports idle, the CPU reads what it has written; stores beside its pixels are kept, and so are the pixels. | Below, "A unit that writes behind the cache". |
 
 **A store into code** (`t_smc_near`, `tb_fetch`). All instructions between the cache and WB come from one of these, and the store's line is compared with them before
 the store commits (DC2 and DC3, the result is a register in EX):
@@ -178,6 +179,24 @@ The core's own stores to chip RAM come back as chipset writes. That is before th
 **Instruction fill and copyback.** A line is fetched from memory. So before the request the stores that wait leave, and if the line has dirty blocks in the data cache
 they are written back (the line stays, clean). New code is seen in copyback mode too, wherever it was stored: more than the 68040 does, which needs CPUSH. The check
 costs 2 clocks a miss; only when a line of the same set is dirty does issue stop for about 15.
+
+**A unit that writes behind the cache** (T083, `EXT_WRITER`, off by default; `tb_extw`, `t_extw`, `bench_extw`). Its registers are `$00DFF200` to `$00DFF2FF`; the core knows a job is near by the stores there.
+
+- *First store there*: it is issued again until memory is up to date. Every store of the program is write-through from then on, and one push writes all dirty lines; they stay in the cache, clean. Then the store
+  goes. 900 dirty lines took 173,000 clocks (1.5 ms) with a memory like the board's (E: measured as a CPUSHA). An interrupt ends the push behind 16 bytes, and is taken in front of the store.
+- *Later stores there* are plain device stores. A job costs what its register writes cost, and what write-through costs around it.
+- *The unit's writes* (`ext_stb`, `ext_addr`) drop the line, also one that is being filled. `ext_addr` is the address modulo 4 MB, which is the same on the Amiga's side and in the DDR3 chip; lines 4 MB apart are taken for
+  each other, which costs a fill now and then. No line is dirty then, so nothing can be lost.
+- *2**`EXT_IDLE` clocks* (17: 1.2 ms) after the last store there and after `ext_busy` has fallen stores are copyback again. The next store there pushes again.
+
+What the wrapper does: (1) the write that starts a job is acknowledged only when memory has every store that was posted before it (`wr_idle` of `ddr3_fastram`; no new one can come, the port is held by this very write).
+Not "when the CPU has no store under way": with a queue of jobs a busy CPU would hold the unit up. (2) `ext_stb` when the write has been accepted, or later, and not after `ext_busy` has fallen; at most every
+second clock. (3) `ext_busy` covers jobs that wait in a queue. (4) A store that reaches the unit at any other address (a mirror) starts it without the push: there must be none.
+
+What a program does: nothing for the first job, no CPUSH and no CacheClear. Between a job and the moment the unit is idle (`$DFF264` bit 0) it does not store into what waiting jobs read or write (into the same line, beside
+it, it may) and does not rely on what it reads of a target. These are the rules of the unit without any cache.
+
+Not covered: the instruction cache (code that the unit draws); a unit with other registers (the card's blitter: its driver pushes); the unit's writes while its registers have not been used for 1.2 ms and `ext_busy` is low.
 
 **Resets.** The 68040's reset leaves the data cache alone and its RESET instruction touches neither cache (UM 8.2.1, 4.1; `t_halt` 5 checks the first). On the Amiga both
 take the Zorro RAM from its address, Kickstart starts with CINVA BC, and the host may write memory while `rst_n` is low. A dirty line that waits for the program would be lost, or

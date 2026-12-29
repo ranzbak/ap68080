@@ -25,6 +25,7 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fetch.sv" -match "*'a'*"
 // The parameters repeat the package's names on purpose: a module's default is the package's value.
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'DC_KB'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'SB_N'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'EXT_*"
 // Byte lanes count upwards from the lowest address, as the 68000 family's do.
 lint_off -rule ASCRANGE -file "*/ap68080_pkg.sv"
 lint_off -rule ASCRANGE -file "*/ap68080_dcache.sv"

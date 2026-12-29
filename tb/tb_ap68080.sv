@@ -74,11 +74,12 @@
 //   $F2E8 long  (read) options: bit 1 reset empties the instruction cache, //
 //               bit 2 two pipes, bit 3 AMMX, bit 4 FINT, bits 6:5 PCR_MODE //
 //               bit 7 FSIN, FCOS, FSINCOS and FTAN; bits 11:8 PAIR_UN, LU, //
-//               MA, ST                                                     //
+//               MA, ST; bit 12 EXT_WRITER                                  //
 //   $F2F4 long  poke data;  $F2F0 long  poke: memory at the written        //
 //               address = the data, behind the core's back (DMA)           //
 //   $F2F8 long  counts the pairs that commit (instructions in slot 1)      //
-//   $F2FC word  bit 1: a poke drives snoop_stb a clock after it lands;     //
+//   $F2FC word  bit 1: a poke drives snoop_stb a clock after it lands,     //
+//               bit 0: ext_stb (a poke of the unit, EXT_WRITER);           //
 //               bit 2 a poke writes four lines $10 apart, bit 3 64 lines;  //
 //               bits 15:8 the clocks a poke waits before it lands          //
 //                                                                          //
@@ -127,6 +128,12 @@
 `ifndef FPU_DIV
 `define FPU_DIV 1
 `endif
+`ifndef EXT_WRITER
+`define EXT_WRITER 0
+`endif
+`ifndef EXT_IDLE
+`define EXT_IDLE 12
+`endif
 
 module tb_ap68080;
 
@@ -156,14 +163,14 @@ wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
 `define CORE ap68080
 `define CMT dut.cmt
 `endif
-`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV)) dut (
+`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_IDLE(`EXT_IDLE)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(rst_req), .rst_ack(rst_ack),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
 	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(16'd0), .z3ram_base2(8'd1),
 	.z3ram_ena2(amiga), .ichip_ena(1'b1), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
-	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr),
+	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext),
 	.ipl_n(~ipl_sk),
 	.cacr_out(), .vbr_out(vbr), .nresetout(nresetout), .cache_maint(),
 	.debug_halted(halted), .debug_pc(debug_pc), .debug_fe()
@@ -175,7 +182,7 @@ logic [31:0] cb_a;
 initial cb_all = $test$plusargs("cb") != 0;
 `ifndef NETLIST
 always_ff @(posedge clk) cb_a <= dut.dc_addr;
-always @(negedge clk) if (cb_all) force dut.dc_cb = cb_a[15:12] != 4'hF;
+always @(negedge clk) if (cb_all) force dut.dc_cb = cb_a[15:12] != 4'hF && !dut.dc_wt;
 `else
 initial if ($test$plusargs("cb") != 0) $fatal(1, "FAIL: no +cb on the netlist");
 `endif
@@ -262,24 +269,26 @@ assign       hold = fetch_hold || (lo_sel && (!lo_run || lo_cnt != 0));
 // DMA behind the core's back ($F2F0-$F2FC)
 //--------------------------------------------------------------------------
 logic        pk_snoop, pk_four, pk_many, pk_stb;
+logic        pk_x;                              // for the unit behind the data cache, and
+logic        pk_ext;
 logic [31:0] pk_data, pk_addr, pk_sa;
 logic  [6:0] pk_cnt;
 logic  [7:0] pk_dly, pk_wait;
 assign snoop_stb  = pk_stb || mem_snoop_stb;   // (a random snoop that meets a poke's is dropped)
 assign snoop_addr = pk_stb ? pk_sa : mem_snoop_addr;
 always_ff @(posedge clk) begin
-	pk_stb <= 1'b0;
+	pk_stb <= 1'b0; pk_ext <= 1'b0;
 	if (!rst_n) begin
-		pk_snoop <= 1'b0; pk_four <= 1'b0; pk_many <= 1'b0;
+		pk_snoop <= 1'b0; pk_x <= 1'b0; pk_four <= 1'b0; pk_many <= 1'b0;
 		pk_cnt <= '0; pk_dly <= '0; pk_wait <= '0;
 	end
 	else begin
-		if (wr && wa == 16'hF2FC) {pk_dly, pk_many, pk_four, pk_snoop} <= {ww[15:8], ww[3:1]};
+		if (wr && wa == 16'hF2FC) {pk_dly, pk_many, pk_four, pk_snoop, pk_x} <= {ww[15:8], ww[3:0]};
 		if (wr && wa == 16'hF2F4) pk_data <= ev_data;
 		if (pk_wait != 0) pk_wait <= pk_wait - 1'd1;
-		else if (pk_cnt != 0) begin
+		else if (pk_cnt != 0 && !pk_ext) begin
 			mem.mem[pk_addr[19:2]] <= pk_data;
-			pk_stb  <= pk_snoop;
+			pk_stb  <= pk_snoop; pk_ext <= pk_x;
 			pk_sa   <= pk_addr;
 			pk_addr <= pk_addr + 32'h10;
 			pk_cnt  <= pk_cnt - 1'd1;
@@ -485,7 +494,7 @@ initial begin
 	mem.mem[16'hF160 >> 2] = {cap[15:0], 16'h0000};
 	mem.mem[16'hF170 >> 2] = {15'd0, irq_rand, 16'd0};
 	mem.mem[16'hF174 >> 2] = '0;
-	mem.mem[16'hF2E8 >> 2] = {20'd0, 1'(`PAIR_UN), 1'(`PAIR_LU), 1'(`PAIR_MA), 1'(`PAIR_ST), 1'(`FTRANS_HW), 2'(`PCR_MODE), 1'(`FINT_HW), 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
+	mem.mem[16'hF2E8 >> 2] = {19'd0, 1'(`EXT_WRITER), 1'(`PAIR_UN), 1'(`PAIR_LU), 1'(`PAIR_MA), 1'(`PAIR_ST), 1'(`FTRANS_HW), 2'(`PCR_MODE), 1'(`FINT_HW), 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
 	repeat (16) @(posedge clk);
 	rst_n = 1'b1;
 	while (result == 0 && cycles < timeout) begin

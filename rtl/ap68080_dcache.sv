@@ -40,6 +40,11 @@
 // progress, when they have written at least that much or have come to a multiple of 32 sets, or 8 lines of a page (kmay); the next run begins with the way behind that,
 // and comes to this set again at its end.  So a run that is not cut has seen everything, and those that are cut do not begin for ever with
 // the same lines, which the handler dirties.
+//
+// EXT_WRITER: a unit reads and writes memory behind this cache.  While it is in use (wt) every store is write-through, and what it writes (ext_stb) is dropped here.  A store
+// into its registers is the first sign of it: if memory is not up to date for certain (xok) it is issued again, behind a push of all dirty lines that keeps them (xrun).  So the
+// push is done, and every older store is on the port, before the unit gets the first word.  An interrupt ends the push like that of a CPUSHA, and is taken in front of the store
+// (ex_ag).  2**EXT_IDLE clocks after the last such store, or after ext_busy, stores are copyback again.
 `default_nettype none
 module ap68080_dcache
 	import ap68040_pkg::*;
@@ -47,7 +52,9 @@ module ap68080_dcache
 #(
 	parameter int PIPES = ap68080_pkg::PIPES,
 	parameter int DC_KB = ap68080_pkg::DC_KB,
-	parameter int SB_N  = ap68080_pkg::SB_N       // a power of two
+	parameter int SB_N  = ap68080_pkg::SB_N,      // a power of two
+	parameter bit EXT_WRITER = ap68080_pkg::EXT_WRITER,
+	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE
 )(
 	input  wire logic                  clk, rst,
 	input  wire logic                  de,         // a miss fills a line (CACR.DE); lines that are there serve and take stores without it
@@ -65,6 +72,14 @@ module ap68080_dcache
 	input  wire ag_t                   d1,
 	input  wire logic                  d1_cach,    // valid in DC2, of the address d1.ea of the clock before: may be cached (high with mnt),
 	input  wire logic                  d1_cb, d1_wp, // copyback, write protected
+	// EXT_WRITER
+	input  wire logic                  irq,        // an interrupt above the mask waits
+	input  wire logic                  dw_busy,    // a store is here or on the bus
+	input  wire logic                  ext_stb,    // the unit has written into this line; every second clock at most
+	input  wire logic [21:6]           ext_ln,     // ... its address modulo 4 MB
+	input  wire logic                  ext_busy,   // ... it has work
+	output logic                       wt,         // d1_cb must be low
+	output logic                       ex_ag,      // with ex_flt: no fault, the interrupt goes first
 	// DC3: load data comes from a store's result (ap68080_exec.sv)
 	output logic                       ld_ex, ld_wb,
 	output logic                       wb_slot,
@@ -223,6 +238,12 @@ module ap68080_dcache
 	logic [3:0]             got;              // ... its 16-byte blocks that are here
 	logic                   aerr, nofill;     // of the group that waits: its read had a bus error; take no line for it
 	logic                   ra_rd;
+	logic                   xrun, xok;        // EXT_WRITER: the push is wanted; memory has everything
+	logic                   xt2, xte, xtw;    // ... a store into the unit's registers that came too early: DC2, EX, WB
+	logic                   fl_kill;          // ... the unit has written into the line on its way: it is not kept
+	logic [WAYS-1:0]        dp;               // ... the ways to drop
+	logic [IW-1:0]          dp_set;
+	wire logic dp_go = dp != '0 && !k_end && !(filling && dr_done);
 	wire logic fbeat = dr_beat && filling;
 	always_comb begin
 		dra[0] = {m1.a.ln[IW+5:6], m1.a.ie};
@@ -233,9 +254,9 @@ module ap68080_dcache
 		dbe    = fbeat ? {{4{dr_word[0]}}, {4{!dr_word[0]}}} : {sb[sr].a.be[4:7], sb[sr].a.be[0:3]};
 		for (int w = 0; w < WAYS; w++) for (int k = 0; k < 2; k++)
 			dwe[w][k] = dbe[k] & {4{fbeat ? vic[w] : pop && sb[sr].way[w]}};
-		twe = k_tag ? kw : (filling && (dr_done || got == '0)) ? vic : '0;      // (the victim's goes first)
-		twa = k_end ? kln[IW+5:6] : fl_ln[IW+5:6];
-		twd = {!k_end && dr_done && !dr_err, fl_ln[31:IW+6]};
+		twe = k_tag ? kw : dp_go ? dp : (filling && (dr_done || got == '0)) ? vic : '0;      // (the victim's goes first, in more clocks than dp can take)
+		twa = k_end ? kln[IW+5:6] : dp_go ? dp_set : fl_ln[IW+5:6];
+		twd = {!k_end && !dp_go && dr_done && !dr_err && !fl_kill, fl_ln[31:IW+6]};
 	end
 	genvar g, h;
 	generate for (g = 0; g < WAYS; g++) begin : g_way
@@ -346,7 +367,7 @@ module ap68080_dcache
 			ls[p] <= m2.ea[2:0] + (m2.size == SZ_B ? 3'd0 : m2.size == SZ_W ? 3'd1 : 3'd3) - 3'(p);
 		// (an address without an access crosses nothing: the check of an FPU store that is rejected is issued again)
 		c3 <= m2.xline && (m2.rd || m2.wr) && !(m2.hold && part_ok) ? C_CROSS :
-		      !m2.rd || need == '0 || np       ? C_NONE  :
+		      !m2.rd || need == '0 || np       ? (xt2 ? C_CONF : C_NONE) :
 		      !d1_cach                         ? C_READ  :
 		      conf                             ? C_CONF  : C_NONE;
 		// DC3 -> EX
@@ -373,7 +394,8 @@ module ap68080_dcache
 	end
 	assign full    = me.wr && !me.part && scnt + (SW+1)'(push) >= (SW+1)'(me.xline ? SB_N - 1 : SB_N);
 	assign ex_slow = ve && (me.part || ce != C_NONE || full || me.flt);
-	assign ex_flt  = ve && me.flt;
+	assign ex_ag   = xte && irq;
+	assign ex_flt  = ve && (me.flt || ex_ag);
 	assign ex_st   = ve && me.wr;
 	assign ex_rd   = ve && me.rd;
 	assign ex_slot = me.slot;
@@ -451,7 +473,8 @@ module ap68080_dcache
 	logic       kcm, kfst, kmay, kpart;       // kcm: `ks` works for the units; kfst: the first set; kpart: cut, with ways of this set left
 	logic       klast, kmark;                 // K_END: that was all; ... enough to be cut
 	logic [WAYS-1:0][3:0] dirty_q;            // these three are a clock old: in K_END and K_SEL what they come from has stood since K_LOOK
-	wire logic  kint  = kcm && kop.push && kop.page && cm_int;
+	logic       kx;                           // `ks` works for xrun
+	wire logic  kint  = (kcm && kop.push && kop.page && cm_int) || (kx && irq);
 	always_comb begin
 		kinc = kln[IW+5:6] + 1'b1;
 		if (!kop.all) for (int i = 6; i < IW; i++) kinc[i] = kln[6+i];
@@ -530,14 +553,15 @@ module ap68080_dcache
 		end
 		if (k_if || k_look) kln <= if_ln;
 		if (k_if) kop <= '{all: 1'b0, page: 1'b0, push: 1'b1, vic: 1'b0, keep: 1'b1};
-		if (k_fl) begin kop <= '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0, keep: 1'b0}; kln[IW+5:6] <= rp; end
+		if (k_fl) begin kop <= '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0, keep: k_x}; kln[IW+5:6] <= rp; end
 		if (cm || k_go || k_if || k_fl) begin
 			ks <= K_LOOK; kn <= 3'd0;
 			kcm <= cm; kfst <= 1'b1; kmay <= 1'b0; kcut <= 1'b0; kpart <= 1'b0; cm_wrap <= 1'b0;
-			if (cm) cm_cut <= 1'b0;
+			if (cm || k_x) cm_cut <= 1'b0;
+			kx <= k_x;
 		end
 		if (rst) begin
-			kcm <= 1'b0; kfst <= 1'b1; kmay <= 1'b0; kcut <= 1'b0; kpart <= 1'b0; cm_wrap <= 1'b0; cm_cut <= 1'b0; rp <= '0; rm <= '1;
+			kcm <= 1'b0; kx <= 1'b0; kfst <= 1'b1; kmay <= 1'b0; kcut <= 1'b0; kpart <= 1'b0; cm_wrap <= 1'b0; cm_cut <= 1'b0; rp <= '0; rm <= '1;
 			ks <= K_LOOK; kop <= '{all: 1'b1, page: 1'b1, push: 1'b0, vic: 1'b0, keep: 1'b0}; kln <= '0;
 		end
 	end
@@ -547,11 +571,12 @@ module ap68080_dcache
 	wire logic k_go = v_go && (!wf || dirty[turn] != '0);
 	assign pick = v_go && wf;
 	wire logic replay = kill && !redir;
-	wire logic stop   = flush || is == I_STOP || is == I_RUN;
+	wire logic stop   = flush || xrun || is == I_STOP || is == I_RUN;
 	wire logic still  = st == W_STOP && clear && !dw_pend;          // nothing is under way here, and nothing comes
 	wire logic k_look = is == I_IDLE && if_v && st == W_GO && rdy && !replay && !cm;     // ... only the dirty bits
 	wire logic k_if   = is == I_STOP && still;
-	wire logic k_fl   = flush && !flushed && !frun && still && rdy && is != I_STOP;
+	wire logic k_fl   = ((flush && !flushed) || xrun) && !frun && still && rdy && is != I_STOP;
+	wire logic k_x    = k_fl && !(flush && !flushed);
 	wire logic if_now = is == I_CHK && !dw_pend && (!if_dc || dirty == '0);
 	assign if_ok = if_now || is == I_OK;
 	always_ff @(posedge clk) begin
@@ -565,7 +590,7 @@ module ap68080_dcache
 			default: if (!if_v) is <= I_IDLE;
 		endcase
 		if (k_fl) frun <= 1'b1;
-		else if (frun && rdy) begin frun <= 1'b0; flushed <= 1'b1; end
+		else if (frun && rdy) begin frun <= 1'b0; if (!kx) flushed <= 1'b1; end
 		if (!flush) flushed <= 1'b0;
 		if (rst) begin is <= I_IDLE; frun <= 1'b0; flushed <= 1'b0; end
 	end
@@ -633,5 +658,53 @@ module ap68080_dcache
 			if (v3 && m3.part && m3.a.be[l])                 hold_d[l] <= lane[l];
 			else if (dr_beat && !filling && dr_be[l])        hold_d[l] <= dr_data[8*(3-l%4) +: 8];
 	end
+
+	//----------------------------------------------------------------------
+	// EXT_WRITER
+	//----------------------------------------------------------------------
+	generate if (EXT_WRITER) begin : g_ext
+		// the unit's registers.  (A store that crosses into the page from $DFF1FF hits none of them)
+		logic              xt3, xsb;                // xsb: such a store may still be on its way
+		logic [EXT_IDLE:0] cnt;
+		wire logic win = m2.wr && !m2.part && m2.a.ln[31:8] == 24'h00DFF2;
+		assign xt2 = win && !xok;
+		always_ff @(posedge clk) begin
+			xt3 <= xt2; xtw <= xte;
+			if (!ex_w) xte <= xt3;
+			if (v2 && win) begin cnt <= '0; xsb <= 1'b1; end
+			else if (ext_busy || !wt || xrun) cnt <= '0;
+			else if (!(xsb && cnt[8])) cnt <= cnt + 1'b1;          // (256 clocks: longer than a store waits in EX)
+			else if (!dw_busy) xsb <= 1'b0;
+			if (cnt[EXT_IDLE] && !(v2 && win)) begin wt <= 1'b0; xok <= 1'b0; end
+			if (frun && rdy && kx) begin xrun <= 1'b0; xok <= !cm_cut; end
+			if (replay && xtw && cw == C_CONF) begin wt <= 1'b1; xrun <= 1'b1; end
+			if (rst) begin wt <= 1'b0; xok <= 1'b0; xrun <= 1'b0; xsb <= 1'b0; end
+		end
+		// The unit's writes.  The tags have no port for them, so there is a copy, of 8 bits of each (4 MB): now and then a line is dropped that has just the same 8 bits, which costs its
+		// fill.  None is dirty then.  The line on its way is compared too, and for a clock more: its tag is written in the last one, the copy may have been read before it
+		logic              x0, x1, fl_q;
+		logic [21:6]       ln0, ln1;
+		logic [WAYS-1:0][16-IW:0] cq;
+		ap68080_bram #(.AW(IW), .DW((17 - IW) * WAYS), .NP(WAYS), .OREG(0)) copy (.clk, .we(twe), .wa(twa), .wd({WAYS{twd[TW], twd[15-IW:0]}}), .ra(ln0[IW+5:6]), .q(cq));
+		wire logic fhit = x1 && (filling || fl_q) && fl_ln[21:6] == ln1;
+		always_ff @(posedge clk) begin
+			x0 <= ext_stb && xok; ln0 <= ext_ln;
+			x1 <= x0;             ln1 <= ln0;
+			fl_q <= filling;
+			if (x1) dp_set <= ln1[IW+5:6];
+			for (int w = 0; w < WAYS; w++) dp[w] <= (x1 && cq[w] == {1'b1, ln1[21:IW+6]}) || (fhit && vic[w]) || (dp[w] && !dp_go);
+			fl_kill <= !f_go && (fl_kill || fhit);
+			if (rst) begin x0 <= 1'b0; x1 <= 1'b0; dp <= '0; end
+		end
+`ifndef SYNTHESIS
+		always_ff @(posedge clk) if (!rst) begin
+			if (dp != '0 && !dp_go && x1) begin $display("FAIL: dcache: the unit's writes come too fast"); $finish; end
+			if (xok && pop && sb[sr].loc) begin $display("FAIL: dcache: a copyback store beside the unit"); $finish; end
+		end
+`endif
+	end
+	else begin : g_noext
+		assign {xt2, xte, xtw, xrun, xok, wt, fl_kill, dp, dp_set} = '0;
+	end endgenerate
 endmodule
 `default_nettype wire
