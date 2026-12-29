@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // The data cache beside a unit that reads and writes memory behind it (EXT_WRITER, doc/MEMORY.md section 4): random programs against a model.
-// +seeds=<n> (20) +first=<n> (1) +nofence (planted fault of the wrapper: a job is taken while a posted store has not reached memory)
+// PIPES=<1, 2>  +seeds=<n> (20) +first=<n> (1) +nofence (planted fault of the wrapper: a job is taken while a posted store has not reached memory)
 //
 // The unit is a drawing unit in small: $DFF250 source, $DFF254 target, $DFF25E length and go; target byte += source byte + 1, 16 bytes at a time, a line every second
 // clock at best, bytes beside its own left alone.  Up to 100 jobs wait.  $DFF264 bit 0: a job waits or runs.  The memory behind the port posts one store.
@@ -9,7 +9,7 @@
 // graphics card's (z3ram_rtg: cached, write-through), the others copyback in three seeds of four.
 // Checked: registers and memory at the end; first of all a line of the card read, changed by the unit and read again; a job waits for the posted store only, however busy the CPU is; that all of this has happened.
 `default_nettype none
-module tb_extw;
+module tb_extw #(parameter int PIPES = 2);
 	localparam int AW = 20, HOT = 32'h10000, HC = HOT + 60, HC2 = 32'hF0C0;
 	logic clk = 1'b0, rst_n = 1'b0;
 	always #5 clk = !clk;
@@ -17,7 +17,7 @@ module tb_extw;
 	logic [1:0] mem_size; logic [2:0] mem_fc, xfer_fc, ev_fc; logic [3:0] ev_be;
 	logic [31:0] mem_addr, mem_wdata, mem_rdata, xfer_addr, ev_addr, ev_data;
 	logic ext_stb = 1'b0, ext_busy; logic [31:0] ext_addr = '0; logic irq = 1'b0;
-	ap68080 #(.EXT_WRITER(1'b1), .EXT_IDLE(10)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
+	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_IDLE(10)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
 		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .z2ram_ena(1'b0), .z3ram_base0(5'b01000), .z3ram_ena0(1'b1), .z3ram_blk(16'd0), .z3ram_base2(8'd1),
 		.z3ram_ena2(1'b1), .ichip_ena(1'b1), .slow_cfg(2'd0), .z3ram_rtg(1'b1), .snoop_stb(1'b0), .snoop_addr(32'd0), .ext_stb, .ext_addr(ext_addr[21:6]), .ext_busy, .ipl_n(irq ? 3'b011 : 3'b111),
 		.cacr_out(), .vbr_out(), .nresetout(), .cache_maint(), .debug_halted(halted), .debug_pc(), .debug_fe());
@@ -39,7 +39,7 @@ module tb_extw;
 	assign ext_busy = qn != 0;
 	wire [AW-1:0] ra = {xfer_addr[AW-1:2], 2'b00};
 	assign rdata    = dev ? {15'd0, qn != 0, 16'd0} : {m[ra], m[ra + 1], m[ra + 2], m[ra + 3]};
-	int now, n_job = 0, n_ln = 0, n_irq = 0, n_ent = 0, n_drop = 0, n_kill = 0, n_blk = 0, n_cut = 0, n_poll = 0, errors = 0, seed, seeds, first, irqs;
+	int now, n_job = 0, n_ln = 0, n_irq = 0, n_ent = 0, n_drop = 0, n_kill = 0, n_blk = 0, n_cut = 0, n_poll = 0, n_edge = 0, aim = 0, fcnt = 0, flen = 0, errors = 0, seed, seeds, first, irqs;
 	always_ff @(posedge clk) begin
 		now <= now + 1;
 		ext_stb <= 1'b0;
@@ -63,13 +63,21 @@ module tb_extw;
 			endcase
 		end
 		if (!irq && rst_n && now > 1500 && $urandom_range(seed[3] ? 400 : 4000) == 0) irq <= 1'b1;
+		fcnt <= dut.backend.dcache.filling ? fcnt + 1 : 0;
+		if (!dut.backend.dcache.filling && fcnt != 0) flen <= fcnt;
+		if (dut.backend.dcache.g_ext.x1 && !dut.backend.dcache.filling && dut.backend.dcache.fl_ln[21:6] == dut.backend.dcache.g_ext.ln1 && fcnt != 0) n_edge <= n_edge + 1;
 		// the unit
 		if (jgap != 0) jgap <= jgap - 1;
 		else if (q.size() != 0) begin
 			int o;
 			j = q[0];
 			o = run ? jo : 0;
-			if (!run && $urandom_range(3) == 0) jgap <= $urandom_range(300);
+			// a job of 7 bytes waits for a fill and aims at one of its clocks, more often at the last ones: the drop has the fewest guards there
+			if (!run && j.n == 7 && aim < 300) begin
+				aim <= aim + 1;
+				if (dut.backend.dcache.filling) begin aim <= 300; jgap <= $urandom_range(2) == 0 || flen < 6 ? $urandom_range(flen) : flen - 6 + $urandom_range(7); end
+			end
+			else if (!run && j.n != 7 && $urandom_range(3) == 0) jgap <= $urandom_range(300);
 			else begin
 				run <= 1'b1;
 				ext_stb <= 1'b1; ext_addr <= (j.d + 32'(o)) & ~32'hF; n_ln <= n_ln + 1;
@@ -79,7 +87,7 @@ module tb_extw;
 				end while (o < j.n && ((j.d + 32'(o)) & 32'hF) != 0);
 				jo <= o;
 				jgap <= $urandom_range(2) != 0 ? 1 : $urandom_range(60);
-				if (o >= j.n) begin void'(q.pop_front()); run <= 1'b0; end
+				if (o >= j.n) begin void'(q.pop_front()); run <= 1'b0; aim <= 0; end
 			end
 		end
 		qn <= q.size();
@@ -195,6 +203,19 @@ module tb_extw;
 			s.k = 9; p.push_back(s); encode(s);
 			s.k = 0; s.a = s.d; p.push_back(s); encode(s);
 		end
+		// then the unit writes into a line that is being filled, or into one that is there while another is filled, in each clock of the fill sooner or later:
+		// CPUSHL, a job, 0 to 15 NOPs, a load into D6, poll, load
+		for (int i = 0; i < 16; i++) begin
+			int t, f;
+			t = i[0] ? 4 : 1; f = i[1] ? 0 : t;
+			s = '{k: 7, sz: 2, n: 0, m: 1, a: f, off: 0, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
+			s = '{k: 0, sz: 2, n: 5, m: 0, a: t, off: 8, d: 0, doff: 0, len: 0}; if (f != t) begin p.push_back(s); encode(s); end
+			s = '{k: 8, sz: 2, n: 0, m: 0, a: 2, off: 64, d: t, doff: 8, len: 7}; p.push_back(s); encode(s);
+			s.k = 7; repeat ($urandom_range(15)) begin p.push_back(s); encode(s); end
+			s = '{k: 0, sz: 2, n: 6, m: 0, a: f, off: 8, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
+			s.k = 9; p.push_back(s); encode(s);
+			s.k = 0; s.n = i % 6; s.a = t; p.push_back(s); encode(s);
+		end
 		repeat (300) begin
 			int x, n, lim;
 			x = $urandom_range(99);
@@ -247,7 +268,7 @@ module tb_extw;
 			rst_n = 1'b0;
 			repeat (4) @(posedge clk);
 			#1 build();
-			q.delete(); run = 1'b0; jgap = 0; pv = 1'b0; irq = 1'b0; irqs = 0;
+			q.delete(); run = 1'b0; jgap = 0; aim = 0; pv = 1'b0; irq = 1'b0; irqs = 0;
 			jq = seed % 3 == 0 ? 100 : seed % 3 == 1 ? 2 : 8;
 			mp.wait_rand = seed[1]; mp.wait_n = seed % 3; mp.slowack = seed % 5 == 1 ? 12 : seed % 5 == 2 ? 28 : 0; mp.wrack = seed % 5 == 2 ? 7 : -1; mp.noburst = seed % 7 == 3;
 			#1 rst_n = 1'b1; now = 0;
@@ -262,9 +283,9 @@ module tb_extw;
 			n_irq += irqs;
 		end
 		errors += mp.bad;
-		$display("%0d jobs, %0d lines; %0d pushes at the unit's first use, %0d ended by an interrupt (%0d interrupts); %0d lines dropped, %0d fills not kept, %0d drops waited; %0d polls; a job waited %0d clocks at most for the posted store",
-			n_job, n_ln, n_ent, n_cut, n_irq, n_drop, n_kill, n_blk, n_poll, fw_max);
-		if (seeds >= 20 && (n_ent < 100 || n_cut < 10 || n_irq < 200 || n_drop < 1000 || n_kill < 5 || n_blk < 1 || fw_max == 0)) fail("too little has happened");
+		$display("%0d jobs, %0d lines; %0d pushes at the unit's first use, %0d ended by an interrupt (%0d interrupts); %0d lines dropped, %0d fills not kept, %0d drops waited, %0d in the clock behind a fill; %0d polls; a job waited %0d clocks at most for the posted store",
+			n_job, n_ln, n_ent, n_cut, n_irq, n_drop, n_kill, n_blk, n_edge, n_poll, fw_max);
+		if (seeds >= 20 && (n_ent < 100 || n_cut < 10 || n_irq < 200 || n_drop < 1000 || n_kill < 5 || n_blk < 1 || n_edge < 1 || fw_max == 0)) fail("too little has happened");
 		if (errors == 0) $display("PASS extw seeds %0d to %0d", first, first + seeds - 1); else $display("FAIL extw: %0d errors", errors);
 		$finish;
 	end

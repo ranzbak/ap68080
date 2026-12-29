@@ -68,5 +68,8 @@ Tests: `tb/unit/tb_extw.sv` (random programs, a unit that draws, interrupts, ref
 ## Progress
 
 - 29 Dec: base numbers on main, table above.
+- 29 Dec: tests, then the RTL. `ext_addr` has bits 21 to 6 only: the copy of the tags has no more, and the DDR3 address has the same low 24 bits as the Amiga's in every board (`maggie_mem.v`), so the wrapper
+  need not go back from one to the other.
+- 29 Dec: planted faults `nofhit`, `nokill`, `noflq`, `nohold` were not found by a wrong byte in 40 seeds. The bench got steps for them: the unit writes into a line at each clock of its fill, and of another line's.
 
 ## Result
