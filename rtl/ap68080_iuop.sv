@@ -597,6 +597,7 @@ module ap68080_iuop
 		fr.d_v = fr.ov && m.sz == SZ_W && o[5] && o != 7'h3A && !fr.ni;       // (ni needs it 5 clocks later)
 		fr.cp  = fr.ov && m.sz == SZ_W && (o == 7'h38 || o == 7'h3A);
 		fr.w   = fr.ov && m.sz == SZ_W && !fr.cp;
+		fr.u   = fr.w && !(m.ext1[15:13] == 3'b010 && (i || f == 3'd1) && !o[5]);
 		// a store of a single, double or extended (its routine: the CHK has the address, sz B)
 		// ... or of an integer, also to Dn (whose CHK has none)
 		fr.st  = m.un == U_FP && gen && m.ext1[15:13] == 3'b011 && mem && (dn ? i : f != 3'd3 && f != 3'd7) && m.cnd == FC_CHK && m.sz == (dn ? SZ_L : SZ_B);

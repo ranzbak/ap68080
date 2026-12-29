@@ -257,12 +257,13 @@ package ap68080_pkg;
 	// st: the CHK of a store that needs no unit when the register is ordinary; sd: what follows it takes the same way (END: se).
 	// si: the st of an integer: the FPU's pipeline makes it, and what follows waits in RR for the value
 	// ni: arithmetic with an integer, two passes in the FPU's pipeline
+	// u: what it writes may be denormal (not that of a move from an integer or a single)
 	// r: s has to be in the register file, not only ready.
 	// cw, cr: a write or read of FPCR or FPSR (sr) that is all of its instruction; rc: it reads FPCR (or FPSR) beside the pipeline, a store of a single for its rounding
 	// cp: FCMP or FTST; bc: FBcc, which reads the condition codes in EX as a Bcc does
 	typedef struct packed {
 		logic        ov, lng, ni, sys;
-		logic        s_v, d_v, w;
+		logic        s_v, d_v, w, u;
 		logic        st, si, sd, se, r;
 		logic        cw, cr, sr, rc;
 		logic        cp, bc;

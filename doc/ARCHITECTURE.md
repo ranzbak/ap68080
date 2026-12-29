@@ -552,6 +552,7 @@ FPU works on alone. FP registers are not in the commit port, so nothing else has
 | No exception enabled or pending, no operation released (`fp_slow`) | RR | else it blocks, with `n` = N_WAIT as after T018 |
 | A frame, or FPCR in EX (an exception enabled, FMOVEM), was written in the last 5 clocks (`fc`, `fcs`) | RR | it waits |
 | An FP register it reads was written by one of the last 4 uops (`fv`, `fd`) | RR | it waits, a dependent operation is 5 clocks behind |
+| Arithmetic with an integer, and one of the last 2 uops wrote its other operand, not as a move from an integer or a single (`fw`, `fp.u`; T085) | RR | it waits: EX has to know whether the operand is denormal |
 | An operation for the state machine is on its way (`fl`: FDIV, FSQRT, FSGLMUL, FSGLDIV), or the FPU has not taken one into its pipeline (`fp_jam`) | RR | no FPU uop leaves RR until 5 clocks before the state machine is done (`soon`): so long is the way to EX |
 | The FPU gave one to its state machine that was not marked so (a signalling NaN, a large exponent), and the next one came too early (`fp_odd`, until the pipeline takes one) | RR | an operation that writes a register is treated as one for the state machine: waiting costs less than a replay each |
 | Its operand is denormal or unnormal (memory operand, or `ns` of the register), so it traps | EX | **replay**: killed in WB, issued again, and then it blocks (`frej`, `frq`) |
@@ -567,7 +568,11 @@ What a kill leaves in `fl` and `fc` ages out: it can cost clocks, not order. Ope
 **Arithmetic with an integer** (T068). An integer has to be normalised before it can be added or multiplied, or the other operand would lose bits. FADD.L <ea>,FPn and its like (.W, .B, Dn, FCMP,
 FTST) go through the pipeline twice: as a move that writes nothing (`nm`), then, 5 clocks later, as an operation that gets its operand by the forwarding from P6 to P1. The other operand is
 needed only then. So 6 clocks from one to the next, also when all add to the same register, and 10 to an instruction that reads the result. RR holds back the FPU's next uop for the 5 clocks (`fl`
-from bit 2) and enters the register in `fv` behind them (`fn`); the request that waits for its second pass does not count as `jam` (`nmw`). When the other operand is not ordinary, or an exception is
+from bit 2) and enters the register in `fv` behind them (`fn`); the request that waits for its second pass does not count as `jam` (`nmw`).
+EX must know in the first pass already whether the other operand traps. The pipeline takes only ordinary operands, and what comes of these is never denormal; the state machine can make a denormal, and `jam` tells
+of it 3 clocks behind the operation. So RR keeps an integer operation 3 clocks behind what writes its other operand (`fw`; that costs 2 clocks if nothing stands between them), but for a move from an integer or a single, which cannot
+be denormal. And `nmw` holds only while the other operand is ordinary or itself in the pipeline (`d_fly`): one at rest that is not ordinary goes to the state machine. Until T085 both were missing: the trap was lost, and the FPU never
+finished the operation, so the next instruction that waits for it waited for ever (`t_fpu_lateden`). When the other operand is not ordinary, or an exception is
 enabled, the state machine does it as before. FDIV and FSGLMUL with an integer still go there.
 
 **Stores beside the pipeline** (T068). FMOVE.S, .D and .X of a register to memory need no unit when the register is ordinary (`okv`: zero, an exponent in single's range, infinity, a quiet NaN), no exception is

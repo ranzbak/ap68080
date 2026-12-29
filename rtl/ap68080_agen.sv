@@ -312,6 +312,7 @@ module ap68080_agen
 	logic            frq, f_left, f_hold, f_way, way_n;
 	logic [5:0]      fv;                         // [s]: issued s+1 clocks ago, writes an FP register
 	logic [5:0][4:0] fd;
+	logic [1:0]      fw;                         // ... that may get a denormal
 	logic [6:0]      fl;
 	logic [2:0]      fc, fs;
 	logic            fn, fcs;
@@ -326,6 +327,8 @@ module ap68080_agen
 		         (rr.a.fp.bc && ((bsr == CC_P2 && bct != 2'd0) || (bsr == CC_SR && (fs != 3'd0 || fp_ccb))));
 		for (int s = 0; s < 4; s++)
 			if (fv[s] && ((rr.a.fp.s_v && fd[s] == rr.a.fp.s) || (rr.a.fp.d_v && fd[s] == rr.a.fp.d))) f_hold = 1'b1;
+		// the second pass of ni would read d in time, but EX has to know whether d traps: 3 clocks behind what writes it `jam` says if that takes longer
+		for (int s = 0; s < 2; s++) if (fw[s] && rr.a.fp.ni && fd[s] == rr.a.fp.d) f_hold = 1'b1;
 		// shortcut: fp_bsy knows the low three bits of a number, so FP9 waits for a write of FP1 (as it leaves RR 7 to 12 clocks before a store or a compare); 32 flags if that is seen to cost time
 		s_in = !fp_bsy[rr.a.fp.s[2:0]]; d_in = !fp_bsy[rr.a.fp.d[2:0]];
 		for (int s = 0; s < 6; s++) begin
@@ -336,6 +339,7 @@ module ap68080_agen
 	end
 	always_ff @(posedge clk) begin
 		fv <= {fv[4:0], (rr_go && rr.a.fp.w && f_left) || (fl[6] && fn)};
+		fw <= {fw[0], rr_go && rr.a.fp.u && f_left};
 		fd <= {fd[4:0], fl[6] ? fnd : rr.a.fp.t};
 		if (rr_go && rr.a.fp.st) f_way <= way_n;
 		fl <= {fl[5], fl[4:0] & {5{!kill}}, rr_go && ((f_lng && f_left) || (rr.a.fp.si && way_n))} | {4'd0, rr_go && rr.a.fp.ni && !f_lng && f_left, 2'd0};
@@ -352,7 +356,7 @@ module ap68080_agen
 		if (rst || kill) bsr <= CC_SR;
 		if (kill && !redir) frq <= frq || frej;
 		else if (kill || commit) frq <= 1'b0;
-		if (rst || kill) fv <= '0;
+		if (rst || kill) begin fv <= '0; fw <= '0; end
 		if (rst) begin fl <= '0; fc <= 3'd0; fs <= 3'd0; frq <= 1'b0; end
 	end
 

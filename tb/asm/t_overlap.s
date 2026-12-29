@@ -219,6 +219,16 @@ loops:	begin	10			; DBRA alone
 	fcmp.w	(a0),fp0
 	fadd.x	fp0,fp6
 	finish	37,8
+	begin	59			; ... behind what makes the other operand: it waits 2 clocks in RR, for EX must know whether that is a denormal (T085)
+	fadd.x	fp0,fp3
+	fadd.l	d1,fp3
+	finish	59,13
+	begin	60			; ... and nothing is lost with 2 clocks of other work between
+	fadd.x	fp0,fp3
+	muls.w	d1,d3
+	muls.w	d1,d2
+	fadd.l	d1,fp3
+	finish	60,13
 	; these hold the CPU; the additions are for a memory port that is slower than the stores
 	begin	18
 	fmove.s	fp0,(a0)

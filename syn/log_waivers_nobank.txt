@@ -7,3 +7,6 @@ Synth 8-7129\] Port (bk|(src|dst)_[nr]\[[34]\]|res_r\[[34]\]|st_rn\[[34]\]|st_ra
 Synth 8-6014\] .* element u_reg\[fb\]\[[psbd]\] was removed.*/ap68080_units\.sv
 # Vivado merges the equal registers of a record and names only the last one.
 Synth 8-3333\] propagating constant 0 across .*\((agen/\\(ag_x_reg\[0\]\[fb\]\[[psbd]\](\[[0-4]\])?|fd_reg\[[0-5]\]\[[34]\]|fnd_reg\[[34]\]|rr_reg\[a\]\[fp\]\[[sd]\]\[[34]\])|\\decode/g_lane\[0\]\.dd /\\r_x_reg\[fb\]\[[psbd]\](\[[0-4]\])?|exec/\\(ex_x|x[123])_reg\[0\]\[fb\]\[[psbd]\](\[[0-4]\])?|issue/iu/\\m_reg\[fb\]\[[psbd]\](\[[0-4]\])?) \)
+# T085: `r_bk <= BANK && bk`, always 0 here, before T085 too.  Whether Vivado names it is a matter of the order in which it takes the FPU's constant registers: the log of
+# the same fit without T085 has other ones of them (exc_vec, sh_src, sh_dst) and not this one.
+Synth 8-3333\] propagating constant 0 across sequential element \(r_bk_reg\)
