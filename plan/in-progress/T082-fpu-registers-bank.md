@@ -78,25 +78,34 @@ CMDREG has three bits for a register, so a library that finishes an operation wo
   the tag of a denormal single in the frame of an enabled exception, FINT of an unnormal behind the prefix. The core was not changed for any of them. Then 300 seeds with one pipe and with two: RAND PASS.
 
 ## Result
-2026-12-29. Both steps work in simulation. The gate (Vivado) has not run, and part of the acceptance set has not either: see "Not run". The machine for simulations was shared and slow, and was
-stopped at its deadline before the whole set was through.
+2026-12-29. Both steps work in simulation; size and timing pass with `FPU_BANK` 0 and 2, at 96132d6. The log check failed there. That is corrected and checked against the two logs of that run, but no
+synthesis has run since, nor on the tree with T083 merged in.
 
-`FPU_BANK` 0, 1, 2 as planned. "Local" is the PC, the rest ran on the VM.
+`FPU_BANK` 0, 1, 2 as planned.
 
 | Check | Command | Result |
 |---|---|---|
-| Lint | `tb/lint.sh` | LINT PASS |
+| Lint, merged tree | `tb/lint.sh` | LINT PASS |
 | Reference model | `make -f ref/Makefile test` | 1578 passed, 0 failed |
+| Whole directed set, four memory modes, 0 and 2 | `tb/run_tests.sh`; `DEFS=+define+FPU_BANK=2 tb/run_tests.sh` | ALL PASSED both, 732 runs each |
 | Lock step, 2 | `DEFS=+define+FPU_BANK=2 tb/run_lock.sh t_fpbank` (`t_fpbank3`) | PASS, 145,910 and 132,812 instructions |
-| New programs, 2, four memory modes | `DEFS=+define+FPU_BANK=2 tb/run_tests.sh t_fpbank t_fpbank3` | ALL PASSED |
-| Step 1's commit with 1 | the two programs in lock step; `t_f*` `t_x080*` with `+wait=rand`; 100 random seeds with `--bank 1` | passed, but for `t_x080_bank` (below) |
-| 0, `+wait=rand` | `tb/run_tests.sh 't_f*' 't_x080*'` | ALL PASSED |
-| 2, `+wait=0` (local) | `tb/run_tests.sh 't_x080*' 't_fp*' 't_f[idn]*'` | passed, but for `t_x080_bank` (below) |
+| Random, 0 | `tb/run_rand.sh 1 300`, and with `PIPES=1` | RAND PASS both |
 | Random, 2 | `X=11 GEN="--bank 2" tb/run_rand.sh 1 300 FPU_BANK=2`, and with `PIPES=1` | RAND PASS both |
+| Step 1's commit with 1 | the two programs in lock step; `t_f*` `t_x080*` with `+wait=rand`; 100 random seeds with `--bank 1` | passed, but for `t_x080_bank` (below) |
 | FPU alone | `tb/run_unit.sh fpu53 +seeds=4 +n=100000` | 400,004 commands, 0 mismatches |
-| Planted faults | `tools/mutants/run.sh tools/mutants/1[123]*.patch` | 3 of 3 caught |
+| Merged with T083, 0 and 2 | `tb/run_tests.sh t_fpbank t_fpbank3 t_x080_bank t_extw` | ALL PASSED |
+| Merged, 2 and `EXT_WRITER=1` | the same and `t_fp*` `t_f[id]*` | ALL PASSED, 104 runs |
+| Planted faults, merged | `tools/mutants/run.sh` | 13 of 13 caught |
+| cputest, the FPU groups, 0, merged | `FPU_BANK=0 SETS="$(echo obj/fpu/*)" tb/vm_corpus.sh` | stopped by its time limit: 89 of 953 slices, all pass, 0 mismatches |
+| cputest, the FPU groups, 2, merged | `FPU_BANK=2 SETS="$(echo obj/fpu/*)" tb/vm_corpus.sh` | @CORPUS2@ |
 
-`t_x080_bank` expected a trap for BANK before `$F200`, which is legal with `FPU_BANK` on. The row now uses `$F280`; the program passes with 0 and with 2.
+Everything but the merged rows ran before T083 came in.
+
+**Corrected on the way**
+- `t_x080_bank` expected a trap for BANK before `$F200`, which is legal with `FPU_BANK` on. The row now uses `$F280`.
+- Mutant 10 (an interrupt within a pair) survived, on main as well: the clocks have changed since it was written, and seed 1 has no interrupt at that place any more. Its test now runs eight seeds; two catch it.
+- Synth 8-6901: `r_dn` stood before the declarations of `a_u` and `r_nrm`.
+- The bench's options word: T083 has bit 12, `FPU_BANK` is in bits 14:13.
 
 **0 against main, clocks** (every directed program, `+wait=0`): 120 programs pass with the same clock count in both. 26 give no result in either: 15 of `tb/dropped.txt`, 11 cut by the limit of
 2 million clocks. No difference seen.
@@ -104,19 +113,34 @@ stopped at its deadline before the whole set was through.
 **Loops**, the same number for main, 0 and 2 (two pipes): Dhrystone 704.6, Whetstone 319,862, FMath 514.0, FMatrix 395,568, Savage 1155.7, CplxTest 9001.9, TranTest 7695.0.
 The prefix costs a decode slot: independent banked FADDs take 2.4 clocks each, 1.35 without the prefix; dependent ones take the same (16,016 and 16,012 clocks for 4000).
 
-**Size**, yosys, the FPU alone: main 7,281 LUTs and 144 of RAM; 0: 6,949 and 144; 1: 7,431 and 232. So about +570 against 0 and +240 against main. An estimate: decode, issue, address stage and the wider
-queue are not in it, and 2 was not measured on its own (in the FPU it is the same logic as 1). Timing is not measured at all.
+**Gate** (`BANKS="0 2" syn/gate_t082.sh`, run by the main session on 96132d6; core alone, two pipes, 8.815 ns)
 
-### Paths that became longer
-- Decode: the prefix's xor for the destination, in front of the register behind D2 (`ap68080_x080` to `r_x`).
-- Address stage: the compares of FPU register numbers have 5 bits, not 3 (`f_hold` to `rr_go`).
-- FPU, D stage: bypass compares 5 bits; register file 64 deep, not 32; the ready flags, 5-bit compares and a 32 to 1 selection of the flags at rest (`rdy()` to `f_aok`, `f_bok`).
-- Store port: 32 deep, not 8 (`fst_ra` to `rf_st`).
-- Fetch: other bits of the prefix are looked at. Queues to the FPU are wider.
+| `FPU_BANK` | LUTs | of these FPU and fpif | FF | WNS |
+|---|---|---|---|---|
+| 0 | 29,134 (main at T081: 29,207) | 6,809 | 15,256 | +0.473 |
+| 2 | 29,649 (+515, limit 1,500) | 7,141 | 15,397 | +0.323 |
+
+45 DSP and 52 block RAM in both. The worst path with 2 is not one of T082's: `exec/ex_w` to `dcache/me_reg`. 1 was not built.
+
+**The log's messages.** Lane 1 and slot 1 never have a prefix and lose its fields, with 0 and with 2: waived. Lane 0 loses them with 0 only, and those waivers count only for a log that has 0 everywhere
+(`syn/log_waivers_nobank.txt`): the log of 0, relabelled as 2, fails. On the gate's two logs only the two lines of 8-6901 are left.
+
+### Paths that became longer, slack in the gate's run with 0 and with 2
+- FPU ready flags, 5-bit compares and a 32 to 1 selection of the flags at rest (`rdy()` to `f_aok`, `f_bok`); from `f_aok` on: +1.345 and +1.252 ns, 11 and 14 levels; from `f_bok`: +1.629 and +1.401.
+- Address stage, the compares of FPU register numbers have 5 bits, not 3 (`fd` to `rr_go`): +2.159 and +2.360 ns, 7 levels.
+- FPU, D stage: bypass compares 5 bits (`f_dstr` to `p1_b`): +2.704 and +2.834 ns, 3 and 5 levels; register file 64 deep, not 32.
+- Decode: the prefix's xor for the destination, in front of the register behind D2 (`ap68080_x080` to `r_x`). Store port: 32 deep, not 8 (`fst_ra` to `rf_st`). Fetch: other bits of the prefix are
+  looked at. Queues to the FPU are wider. These are not among the worst paths; their slack was not read on its own.
 - Shorter: `rej_x`, whose store flag now comes from a flip-flop. Adder, multiplier, rounding: nothing changed.
+- More than the 9 levels that the rules want: the paths from `f_aok` and `f_bok` had 11 to 13 before (with 0) and have 13 to 14 now.
 
-### Random programs with 0 (local)
-`X=11 tb/run_rand.sh 1 60`: RAND PASS, 216,161 instructions. `tb/run_rand.sh 1 30 PIPES=1`: RAND PASS, 114,032.
+### Not run
+- `syn/gate_t082.sh` on the merged tree, with the declarations moved; a fit with `EXT_WRITER=1` and `FPU_BANK=2` together; a fit with 1, whose log may have messages of its own.
+- The rest of the FPU groups of the corpus, and its integer groups (`data040`).
+- The whole directed set and the random programs on the merged tree. Directed programs with one pipe and 2 (the random programs did run with one pipe).
+- `maggie.library` itself, and anything on the board.
 
-### Still running when this was written
-The whole `tb/run_tests.sh` with 0 and with 2, 300 random programs with 0 (one pipe and two), mutants 01 to 10; then the cputest corpus.
+### For later tasks
+- FP8 to FP31 are registers of their own, not E0 to E23 of AMMX. FMOVEM, FSAVE and task switches do not keep them.
+- A denormal in FP0 to FP7 as the second operand of a banked instruction still takes vector 55, and a library that finishes it writes the register with the low three bits.
+- Do not start two legs in one tree when one of them runs `tb/build_decode.sh`: it writes `rtl/gen` again and uses one build directory (a false DECODE FAIL, and a build that failed).
