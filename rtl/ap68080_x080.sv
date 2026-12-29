@@ -15,6 +15,7 @@ module ap68080_x080
 	input  wire logic [15:0] op, x,
 	input  wire logic        pre,                 // behind a BANK prefix ...
 	input  wire logic  [3:0] bank,                // ... with these banks: AA the source's, BB the destination's or the only one's
+	input  wire logic  [4:0] third,               // ... CCccc: not 0 names the destination of an FPU instruction, xor BBbbb
 	output x80_t             q
 );
 	typedef enum logic [1:0] {F0, F1, FX, F2} field_t;        // op[2:0], op[11:9], x[14:12]; the second register of MOVE2
@@ -34,6 +35,7 @@ module ap68080_x080
 		dm  = op[8:6];
 		l = sz == 2'd2; w = sz == 2'd1;
 		fop = op_in_hw(x[6:0]) || x[6:0] == 7'h01 || x[6:0] == 7'h03;
+		if (third != 5'd0 && x[5:3] == 3'b111) fop = 1'b0;             // FCMP, FTST: they write no register
 		{ok, eay, clr, m2, mvx, mvh, out, frb, tob, iw} = '0;
 		{b1, b2} = '0;
 		r1 = x[15:12]; r2 = x[3:0];
@@ -77,7 +79,7 @@ module ap68080_x080
 			4'hF: if (FPU_BANK != 0 && op[11:6] == 6'b0010_00 && !an) case (x[15:13])
 				3'b000:  ok = fop;
 				3'b010:  ok = fop && x[11:10] != 2'b11 && !(dn && x[12:10] == 3'd2) && ba == 2'd0;
-				3'b011:  ok = x[11:10] != 2'b11 && !(dn && x[12:10] == 3'd2) && !imm && !pcr && (bb == 2'd0 || bb == ba);
+				3'b011:  ok = x[11:10] != 2'b11 && !(dn && x[12:10] == 3'd2) && !imm && !pcr && third == 5'd0 && (bb == 2'd0 || bb == ba);
 				default: ;
 			endcase
 			default: ;
@@ -189,7 +191,9 @@ module ap68080_x080
 		//------------------------------------------------------------------ BANK: FPU registers 8 to 31
 		if (FPU_BANK != 0 && pre) begin
 			q.fb.p = 1'b1; q.fb.s = ba; q.fb.b = x[15:13] == 3'b011 ? ba : bb;
+			if (third != 5'd0 && op[15:12] != 4'hF) q.ill = 1'b1;
 		end
+		if (FPU_BANK == 2) q.fb.d = {q.fb.b, x[9:7]} ^ (pre ? third : 5'd0);
 
 		//------------------------------------------------------------------ a double in a data register: its upper half is in the wide file
 		if (op[15:6] == 10'b1111_0010_00) q.x = {2'd0, op[2:0]};

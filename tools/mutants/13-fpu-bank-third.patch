@@ -1,0 +1,7 @@
+fault: the third operand is taken as the second: the result goes there
+test: DEFS="$DEFS +define+FPU_BANK=2" tb/run_lock.sh t_fpbank3
+--- a/rtl/ap68040_fpif.sv
++++ b/rtl/ap68040_fpif.sv
+@@ -790 +790 @@
+-	rn.res = FPU_BANK == 2 ? fb.d : rn.dst;
++	rn.res = rn.dst;

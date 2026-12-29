@@ -306,10 +306,10 @@ module ap68080_dlane
 	wire logic cont = LONG && d1.cont, more = LONG && d1.more;
 	logic              r_pre;
 	logic [31:1]       r_ppc;
-	assign pfx = LONG && X080 && !cont && !pre && d1.opw[15:4] == 12'h710;
+	assign pfx = LONG && X080 && !cont && !pre && ap68080_pkg::is_bank(d1.opw, FPU_BANK == 2);
 	x80_t              q_x, r_x;
 	generate if (X080 && LONG) begin : g_x
-		ap68080_x080 #(.FPU_BANK(FPU_BANK)) x80 (.op(d1.opw), .x(d1.ext[0]), .pre, .bank(pop[3:0]), .q(q_x));
+		ap68080_x080 #(.FPU_BANK(FPU_BANK)) x80 (.op(d1.opw), .x(d1.ext[0]), .pre, .bank(pop[3:0]), .third({pop[5:4], pop[11:9]}), .q(q_x));
 	end else begin : g_x
 		assign q_x = '0;
 	end endgenerate

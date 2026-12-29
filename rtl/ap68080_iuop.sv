@@ -608,7 +608,7 @@ module ap68080_iuop
 		fr.r   = (fr.st && !i) || fm_d;
 		fr.d   = {m.fb.b, m.ext1[9:7]};
 		fr.s   = fm_d ? {2'd0, mr} : fr.st ? fr.d : {m.fb.s, f};
-		fr.t   = fr.d;
+		fr.t   = FPU_BANK == 2 ? m.fb.d : fr.d;
 		// divide, root, FSGLMUL, FSIN and its like (q_static in ap68080_fpu.sv)
 		fr.lng = m.sz == SZ_W && (o inside {7'h20, 7'h24, 7'h60, 7'h64, 7'h04, 7'h41, 7'h45, 7'h27} || tr);
 	end

@@ -781,13 +781,13 @@ ap68080_lutram #(.AW(2), .DW($bits(req_t))) queue (.clk, .we(push), .wa(qw[1:0])
 always_comb begin
 	qo = qo_m;
 	if (FPU_BANK == 0) begin qo.bk = 1'b0; qo.src[4:3] = 2'd0; qo.dst[4:3] = 2'd0; end
-	qo.res = qo.dst;
+	if (FPU_BANK != 2) qo.res = qo.dst;
 end
 always_comb begin
 	rn.cls = ocl; rn.fmt = fmt; rn.opm = opm;
 	rn.bk = fb.p;
 	rn.dst = {fb.b, ext[9:7]};
-	rn.res = rn.dst;
+	rn.res = FPU_BANK == 2 ? fb.d : rn.dst;
 	rn.src = ((sub == FC_DISP || fss) && ocl == 3'b011) ? rn.dst : {fb.s, ext[12:10]};
 	if (fss && !fsi) begin rn.cls = 3'b001; rn.opm = fmt == 3'd1 ? 7'h40 : 7'h44; end       // (rounds as FSMOVE or FDMOVE)
 	rn.din = din_of(fcr ? 3'd0 : fmt, av, bv, latch);

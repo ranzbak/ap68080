@@ -23,6 +23,8 @@ t_fdbcc_l
 t_fpu_opnd
 t_ftrans
 t_ftrans_dep
+t_fpbank
+t_fpbank3
 t_fbsun
 t_fnop
 t_fpstore

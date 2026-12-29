@@ -184,7 +184,7 @@ module ap68080_agen
 		rr_n = rp != wp ? win_q : in_g;
 		rr_n.x[0].fb = ap68080_pkg::fb_on(rr_n.x[0].fb, FPU_BANK);
 		if (FPU_BANK == 0) begin rr_n.a.fp.s[4:3] = 2'd0; rr_n.a.fp.d[4:3] = 2'd0; end
-		rr_n.a.fp.t = rr_n.a.fp.d;
+		if (FPU_BANK != 2) rr_n.a.fp.t = rr_n.a.fp.d;
 	end
 	assign wp_n = wp + (QA+1)'(in_fire);
 	assign cp_n = (kill && redir) ? wp : cp + (QA+1)'(commit);

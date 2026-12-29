@@ -62,8 +62,8 @@ module ap68080_decode
 		if (!stall) q_t[0] <= pd_rom[d1_nop];
 		if (dv[0] && !d1[0].cont) r_a[0] <= attr_rom[en[0]];
 	end
-	// 68080: a BANK prefix waits here for the instruction behind it and becomes a part of it.  Its other bits: longer
-	// instructions and sizes, of which no document says what they do: illegal
+	// 68080: a BANK prefix waits here for the instruction behind it and becomes a part of it.  Its bits 11-9 and 5-4: the third
+	// operand of an FPU instruction (FPU_BANK=2), else illegal; 7-6: longer instructions, of which no document says what they do: illegal
 	typedef struct packed {
 		logic        v;
 		logic [31:1] pc;

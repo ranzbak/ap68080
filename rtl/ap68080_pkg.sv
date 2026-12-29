@@ -10,7 +10,7 @@ package ap68080_pkg;
 	parameter bit PAIR_UN  = 1'b1;   // ... NEG, NEGX, NOT
 	parameter bit X080     = 1'b1;   // 68080 instructions
 	parameter bit FINT_HW  = 1'b1;   // FINT and FINTRZ in hardware
-	parameter int FPU_BANK = 0;      // 68080 before core 12969: FP8 to FP31 (E0 to E23) behind a BANK prefix (1).  Needs X080 and FINT_HW
+	parameter int FPU_BANK = 0;      // 68080 before core 12969: FP8 to FP31 (E0 to E23) behind a BANK prefix.  1: two operands, 2: and three.  Needs X080 and FINT_HW
 	parameter bit FTRANS_HW = 1'b1;  // FSIN, FCOS, FSINCOS, FTAN in the core (ap68080_ftrans.sv); 0: vector 11, as a 68040
 	parameter int PCR_MODE = 1;      // MOVEC PCR: 0 never, 1 after the key PCR_KEY was written to it, 2 always (doc/ISA.md C11)
 	parameter int DC_KB    = 64;     // data cache
@@ -143,13 +143,18 @@ package ap68080_pkg;
 		jclass_t     jc;
 	} bside_t;
 
-	// An FPU instruction and its BANK prefix (FPU_BANK).  Without one s and b are 0
+	// An FPU instruction and its BANK prefix (FPU_BANK).  Without one s and b are 0; d is used with FPU_BANK=2 only
 	typedef struct packed {
 		logic        p;            // it has one
 		logic  [1:0] s, b;         // the upper bits of the registers named by bits 12-10 and 9-7 of the command word
+		logic  [4:0] d;            // the register written: that of bits 9-7, or with three operands another one
 	} fbank_t;
 	function automatic fbank_t fb_on(input fbank_t f, input int bank);       // what the option leaves of it: behind a queue, whose zeros synthesis does not see
-		fb_on = bank == 0 ? '0 : f;
+		fb_on = bank == 0 ? '0 : bank == 1 ? {f[$bits(fbank_t)-1:5], 5'd0} : f;
+	endfunction
+	// a BANK prefix, 0111 ccc1 00CC AABB; three: also one whose CCccc is not 0
+	function automatic logic is_bank(input logic [15:0] w, input logic three);
+		is_bank = w[15:12] == 4'h7 && w[8:6] == 3'b100 && (three || (w[11:9] == 3'd0 && w[5:4] == 2'd0));
 	endfunction
 
 	// 68080: what ap68080_x080.sv says about an instruction
