@@ -136,6 +136,17 @@ The prefix costs a decode slot: independent banked FADDs take 2.4 clocks each, 1
 
 45 DSP and 52 block RAM in both. The worst path with 2 is not one of T082's: `exec/ex_w` to `dcache/me_reg`. 1 was not built.
 
+**The gate again on the merged tree** (be8ebfc, with T083 and T084, by the main session): both logs clean.
+
+| `FPU_BANK` | LUTs | FF | WNS |
+|---|---|---|---|
+| 0 | 29,264 | 15,237 | +0.455: OK |
+| 2 | 29,752 (+488) | 15,395 | +0.103: **under the gate's 0.2, so the gate says FAIL** |
+
+The worst paths with 2 are wires only, `exec/ex_w` to `dcache/me_reg` (0 levels, 8.0 ns of routing), not T082's. Merged all the same: 0 is the default and passes, and what counts for 2 is a whole image. The
+Minimig image m3a (`MAGGIE=1 MAGGIE_COH=1 FPU_BANK=2`, core 1c07c7c) meets its timing at 8.815 ns with +0.002 ns, 49,534 LUTs; three other images with less or the same in them did not, so expect to try
+several placements.
+
 **The log's messages.** Lane 1 and slot 1 never have a prefix and lose its fields, with 0 and with 2: waived. Lane 0 loses them with 0 only, and those waivers count only for a log that has 0 everywhere
 (`syn/log_waivers_nobank.txt`): the log of 0, relabelled as 2, fails. On the gate's two logs only the two lines of 8-6901 are left.
 
@@ -149,7 +160,7 @@ The prefix costs a decode slot: independent banked FADDs take 2.4 clocks each, 1
 - More than the 9 levels that the rules want: the paths from `f_aok` and `f_bok` had 11 to 13 before (with 0) and have 13 to 14 now.
 
 ### Not run
-- `syn/gate_t082.sh` on the tree with T083 and T084, with the declarations moved; a fit with `EXT_WRITER=1` and `FPU_BANK=2` together; a fit with 1, whose log may have messages of its own.
+- The core alone with `EXT_WRITER=1` and `FPU_BANK=2` together; a fit with 1, whose log may have messages of its own.
 - The rest of the FPU groups of the corpus, and its integer groups (`data040`).
 - The whole directed set and the random programs on the merged tree. Directed programs with one pipe and 2 (the random programs did run with one pipe).
 - `maggie.library` itself, and anything on the board.
