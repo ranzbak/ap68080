@@ -10,6 +10,7 @@
 #   JOBS=<n> (6)   THREADS=<n> (4)  VIVADO=<program>             SYNTH=0     no Vivado: take the netlist that is there
 #   OBJ=<dir>      Verilator's directory outside of this tree, so that a VM keeps it from run to run
 #   PIPES=1        the core with one pipe (2); with a NAME of its own both netlists stay
+#   XDEFS=<...>    more defines for the simulator: +define+EXT_WRITER=1 if the image has it (MAGGIE_COH)
 #   NET=<file>     no synthesis: this netlist, the core out of an image (superproject tools/vivado/core_netlist.tcl).  SRC must be that image's rtl/
 #   SEEDS=<n>      random programs (200, none if programs are named), from seed SEED1 (1) on;  DIRECTED=0: only these
 # On the VM: tools/cloud/hzsim.sh run <this directory> . -- env VASM=/root/tools/vasmm68k_mot bash syn/netlist_regress.sh
@@ -39,7 +40,7 @@ fi
 [ ! -f "$d/vivado.log" ] || syn/check_log.sh "$d/vivado.log" || rc=1
 
 sim() {
-	DEFS="+define+NETLIST=$name +define+PIPES=$PIPES -Wno-IMPLICIT -Wno-ASCRANGE -Wno-UNOPTFLAT" INCS="-I$SRC/rtl -I$SRC/rtl/fpu" VJ=$JOBS \
+	DEFS="+define+NETLIST=$name +define+PIPES=$PIPES ${XDEFS:-} -Wno-IMPLICIT -Wno-ASCRANGE -Wno-UNOPTFLAT" INCS="-I$SRC/rtl -I$SRC/rtl/fpu" VJ=$JOBS \
 		SRCS="$files $R/syn/sim/prims.sv $R/syn/sim/ap68080_pair.sv $d/net.v" tb/build_sim.sh || { echo "NETLIST FAIL: no simulator"; exit 1; }
 }
 # Without a simulator run_tests.sh and run_rand.sh build that of the RTL: every PASS must be the netlist bench's own.  A program that
