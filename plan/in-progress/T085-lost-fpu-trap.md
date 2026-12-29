@@ -46,3 +46,41 @@ Trace the reproducer, find out which signal should have said no; sweep on the un
   single (`fp.u`, one bit more in the uop), whose result is never denormal: FMOVE.L Dn,FP0 and FADD.L #n,FP0 is how compilers convert an unsigned number.
 - What is left: FADD.X FP0,FP3 and FADD.L D1,FP3 right behind take 13 clocks, not 11 (`t_overlap` 59, 60). To lose nothing EX would need to know in clock 1 whether the pipeline will take the operation in front: the same look-up as for
   `f_aok`, a second time (some 50 LUTs), and from there 2 or 3 levels into `rej_d`. Not done.
+
+## Result
+Fixed in 1999891, the RTL that everything below ran on; after it only waivers, this file and the merge of main d5d94c5 (no RTL in it).
+
+| Check | Result |
+|---|---|
+| `t_fpu_lateden`, lock step | red without the fix (the model takes 55, the core does not); PASS with it. All combinations (`STEP` 1): PASS with `FPU_BANK=2` and two pipes (14,077,224 instructions) and with 0 and one pipe (11,735,977) |
+| Mutants 14 and 15 | caught, 2 of 2; the other 13 not run again |
+| Directed set, 187 programs, 4 memory patterns each | two pipes `FPU_BANK=0`, one pipe with 0, one pipe with 2: 748 of 748 each. **Two pipes with 2: only the 40 FPU programs with `+wait=0`**, all PASS; the VM went down before the rest |
+| Random, lock step | seeds 301 to 500 with `FPU_BANK=0`; 301 to 400 with `--bank 2`, two pipes, and the same with one pipe: 0 failed |
+| Lint, decode, units `backend`, `useq`, `fpu53` | PASS |
+| FPU corpus, 300:24, `X080=1 FINT_HW=1 FPU_BANK=0` | 119 of 953 slices ran: 113 PASS, 6 FAIL. The six are the known ones: FILLG FINT.X 0002 and FINTRZ.X 0002, FPACK FINT.P 0001 and 0002, FINTRZ.P 0001 and 0002. Four slices were cut off by the end of the VM (`FAIL` without a text, or `ERROR`) and passed when run again |
+| Whetstone, Dhrystone, bench_fpu, FMatrix, Savage, TranTest | clock for clock as before |
+| **FMath, FTrace** | **514 to 520 clocks (+1.2 %), 25,404 to 25,444 (+0.16 %)**: 2 clocks in each pair where the trap could be lost (FMUL.X FP0,FP3 then FMUL.W #1,FP3) |
+| Every directed program, `+wait=0` | as before but `t_fpmove` (+47 clocks), `t_fpu` (+1), and `t_overlap`, which has two loops more |
+
+**The gate** (`syn/gate_t085.sh` on 1999891 against be8ebfc) says **GATE T085 FAIL**, because `FPU_BANK=2` is under 0.2 ns; so it is without T085.
+
+| `FPU_BANK` | LUTs | WNS at 8.815 ns |
+|---|---|---|
+| 0 | 29,279 (+15) | +0.385 (without: +0.455): OK |
+| 2 | 29,793 (+41) | +0.030 (without: +0.103): too slow |
+
+The worst path with 2 is `rst` to a reset of `fpu/fstate_wbt`, wires only, not T085's. The log check failed on two different messages, both waived now; the four logs are clean, and the log of 0 relabelled as 2 still fails.
+`in_uop[1][fp][u]`: lane 1 never has an FPU instruction. `r_bk_reg` (0 only): it is constant 0 without T085 too; which of the constant registers Vivado names in the log changes from run to run of the netlist.
+
+### Paths that became longer, slack with 0 and with 2
+- Address stage, the compare for integer operations (`fd`, `fw`, `fp.ni` to `rr_go`): +1.859 and +2.182 ns, 7 and 6 levels.
+- FPU, five compares of a register number in front of `jam`, `jam_rr` and `bsy` (`p1_d` to `p5_d`, `f_dstr`): not among the worst paths, their slack was not read on its own. Behind them: `jam` +2.352 and +2.856, `jam_rr` +1.874 and +2.015.
+- `f_aok`, `f_bok`: no logic added. The uop is one bit wider.
+
+### Not run
+- The board. The rest of the corpus. The directed set with two pipes and `FPU_BANK=2` but for the 40 programs above. The unfixed sweep with a BANK prefix.
+
+### For later tasks
+- The CPU does not only miss the trap, it stops: `unsupp` ends the state machine without `done`. Any other way to lose vector 55 would do the same.
+- `doc/ARCHITECTURE.md` says of FNOP that it waits for the pipeline; in the trace it commits one clock behind an operation that is still in the state machine. Not looked into; a test that wants the FPU at rest reads FPSR.
+- The clocks of FMath come back with a second look-up as for `f_aok` in clock 1: some 50 LUTs (an estimate), into `rej_d`.
