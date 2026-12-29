@@ -65,11 +65,16 @@ Prefix `0111 ccc1 00CC AABB`, then the FPU instruction as it is without the pref
 CMDREG has three bits for a register, so a library that finishes an operation would write FP(n mod 8). So a banked instruction must not need one:
 - a denormal single or double from memory is normalised by the state machine (T072 does that for a sine's operand);
 - a result below the range is 0 with UNFL and INEX2, so FP8-FP31 never hold a number that traps;
-- left: an extended denormal or unnormal operand from memory or FP0-FP7 (vector 55), and enabled exceptions: as without the prefix, the frame has the low three bits.
+- so is an extended denormal or unnormal from memory, or one in FP0-FP7 named as the source;
+- left: a denormal in FP0-FP7 as the second operand (vector 55), and enabled exceptions: as without the prefix, the frame has the low three bits of the register written.
 
 ### Order
 1. Reference model (`ref/`) and the directed test, red. 2. Step 1, commit. 3. Step 2, commit. 4. Random generator, mutants, documents. 5. Gate script, whole acceptance on the VM.
 
 ## Progress
+- 2026-12-29: RTL and reference model for both steps. `tb/tools/gen_fpbank.py` writes the directed programs, with a model of its own; it found one error in the reference model (the bank of the
+  prefix also went to the address mode: illegal). The core passed both programs at the first run, so the faults were planted next: all three caught.
+- Random programs with the prefix (`tools/rand/gen.py --bank`): 59 of the first 150 seeds stopped, then 14 of 300, all for the model or the generator: registers that nothing had loaded (undefined, most of them),
+  the tag of a denormal single in the frame of an enabled exception, FINT of an unnormal behind the prefix. The core was not changed for any of them. Then 300 seeds with one pipe and with two: RAND PASS.
 
 ## Result

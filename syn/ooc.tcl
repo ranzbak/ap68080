@@ -51,6 +51,7 @@ set fh [open $O/result.txt w]
 puts $fh "$TOP {$gen} period $PER WNS [get_property SLACK $p] levels [get_property LOGIC_LEVELS $p] LUT [pick $u {Slice LUTs}] FF [pick $u {Slice Registers}] BRAM [pick $u {Block RAM Tile}] DSP [pick $u {DSPs}] from [get_property STARTPOINT_PIN $p] to [get_property ENDPOINT_PIN $p]"
 close $fh
 if {[info exists ::env(THROUGH)]} {      ;# the worst path through named cells (calibration of unit against whole core)
-  foreach c $::env(THROUGH) { report_timing -through [get_cells -hier -filter "NAME =~ $c"] -max_paths 3 -file $O/through_[string map {/ _ * x} $c].rpt }
+  foreach c $::env(THROUGH) { if {[llength [get_cells -quiet -hier -filter "NAME =~ $c"]] == 0} continue
+    report_timing -through [get_cells -hier -filter "NAME =~ $c"] -max_paths 3 -file $O/through_[string map {/ _ * x} $c].rpt }
 }
 puts "FIT DONE"
