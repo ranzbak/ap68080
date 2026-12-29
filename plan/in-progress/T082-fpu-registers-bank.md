@@ -79,7 +79,7 @@ CMDREG has three bits for a register, so a library that finishes an operation wo
 
 ## Result
 2026-12-29. Both steps work in simulation; size and timing pass with `FPU_BANK` 0 and 2, at 96132d6. The log check failed there. That is corrected and checked against the two logs of that run, but no
-synthesis has run since, nor on the tree with T083 merged in.
+synthesis has run since, nor on the tree with T083 and T084 merged in.
 
 `FPU_BANK` 0, 1, 2 as planned.
 
@@ -97,13 +97,27 @@ synthesis has run since, nor on the tree with T083 merged in.
 | Merged, 2 and `EXT_WRITER=1` | the same and `t_fp*` `t_f[id]*` | ALL PASSED, 104 runs |
 | Planted faults, merged | `tools/mutants/run.sh` | 13 of 13 caught |
 | cputest, the FPU groups, 0, merged | `FPU_BANK=0 SETS="$(echo obj/fpu/*)" tb/vm_corpus.sh` | stopped by its time limit: 89 of 953 slices, all pass, 0 mismatches |
-| cputest, the FPU groups, 2, merged | `FPU_BANK=2 SETS="$(echo obj/fpu/*)" tb/vm_corpus.sh` | @CORPUS2@ |
+| cputest, the FPU groups, 2, `X080=0` | the same with `FPU_BANK=2` | FAIL: all 48 FMOVE, FSMOVE, FDMOVE slices; a fault, corrected (below) |
+| The same after the correction | `ONLY="--group BasicFPU --instruction FMOVE.X"` | 2 slices of the 48, pass |
+| Options, corrected tree | `t_fpbank` `t_fpbank3` `t_x080_bank` `t_fint` with 2 and `X080` `FINT_HW` 11, 01, 10 | ALL PASSED; both programs in lock step too |
+| cputest, the FPU groups, 2, `X080=1 FINT_HW=1` | `FPU_BANK=2 X080=1 FINT_HW=1 SETS="$(echo obj/fpu/*)" tb/vm_corpus.sh` | time limit: 192 of 953 slices, 186 pass, 6 FAIL (below) |
+| With T084 merged, 0 | `tb/run_tests.sh t_fpbank t_fpbank3 t_x080_bank t_extw t_brpair` | ALL PASSED, 20 runs |
+| With T084, 2 and `EXT_WRITER=1` | `tb/run_tests.sh t_x080_bank t_extw t_brpair 't_f*'` | ALL PASSED, 152 runs; both programs in lock step with 2: PASS |
+| With T084, random, 2 | `X=11 GEN="--bank 2" tb/run_rand.sh 301 100 FPU_BANK=2`, and with `PIPES=1` | RAND FAIL both: 99 of 100, seed 336 (below) |
 
-Everything but the merged rows ran before T083 came in.
+"Merged": with T083. The rows above those ran before it came in.
+
+**The six slices** are FINT and FINTRZ: with `FINT_HW=1` the core does them itself, a 68040 traps, and `run_cputest.py` finds no row of ISA.md for that. With `FPU_BANK=0` and the same options they
+fail with the same lines, count for count.
+
+**Seed 336** is a fault of main, not of this task: the core misses vector 55 for an operand that the operation in front has just made denormal, if the FPU was idle before. A program of a few lines without any prefix
+does it on main (3425314). Not corrected here: `plan/ideas/I234-lost-trap-behind-idle-fpu.md`.
 
 **Corrected on the way**
 - `t_x080_bank` expected a trap for BANK before `$F200`, which is legal with `FPU_BANK` on. The row now uses `$F280`.
 - Mutant 10 (an interrupt within a pair) survived, on main as well: the clocks have changed since it was written, and seed 1 has no interrupt at that place any more. Its test now runs eight seeds; two catch it.
+- `FPU_BANK=2` with `X080=0`: every FPU instruction wrote FP0, for `ap68080_x080.sv` works out the destination and is not there. That it needs `X080` and `FINT_HW` was a comment only; now `ap68080.sv`
+  takes `FPU_BANK` as 0 without them.
 - Synth 8-6901: `r_dn` stood before the declarations of `a_u` and `r_nrm`.
 - The bench's options word: T083 has bit 12, `FPU_BANK` is in bits 14:13.
 
@@ -135,7 +149,7 @@ The prefix costs a decode slot: independent banked FADDs take 2.4 clocks each, 1
 - More than the 9 levels that the rules want: the paths from `f_aok` and `f_bok` had 11 to 13 before (with 0) and have 13 to 14 now.
 
 ### Not run
-- `syn/gate_t082.sh` on the merged tree, with the declarations moved; a fit with `EXT_WRITER=1` and `FPU_BANK=2` together; a fit with 1, whose log may have messages of its own.
+- `syn/gate_t082.sh` on the tree with T083 and T084, with the declarations moved; a fit with `EXT_WRITER=1` and `FPU_BANK=2` together; a fit with 1, whose log may have messages of its own.
 - The rest of the FPU groups of the corpus, and its integer groups (`data040`).
 - The whole directed set and the random programs on the merged tree. Directed programs with one pipe and 2 (the random programs did run with one pipe).
 - `maggie.library` itself, and anything on the board.
