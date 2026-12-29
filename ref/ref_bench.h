@@ -32,7 +32,7 @@ public:
 		for (u32 a = 0; a + 1 < m.size() && fscanf(f, "%x", &w) == 1; a += 2) { m[a] = w >> 8; m[a + 1] = w; }
 		fclose(f);
 		setl(0xF160, 7 << 16);      // +cap=7
-		setl(0xF2E8, 2 | x080 << 3 | fint << 4 | pcr << 5 | ftrans << 7 | bank << 12);     // reset empties the instruction cache; one pipe; bit 3: 68080 extensions; 4: FINT; 5, 6: PCR_MODE; 7: FSIN; 12, 13: FPU_BANK
+		setl(0xF2E8, 2 | x080 << 3 | fint << 4 | pcr << 5 | ftrans << 7 | bank << 13);     // reset empties the instruction cache; one pipe; bit 3: 68080 extensions; 4: FINT; 5, 6: PCR_MODE; 7: FSIN; 13, 14: FPU_BANK
 		return true;
 	}
 	void reset() {

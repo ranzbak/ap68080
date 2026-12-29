@@ -51,7 +51,7 @@ module lock_tap;
 		if (!$value$plusargs("prog=%s", prog)) prog = "";
 		if (!$value$plusargs("corrupt=%s", corrupt)) corrupt = "";
 		if (!$value$plusargs("corrupt_at=%d", corrupt_at)) corrupt_at = 100;
-		lock_init(prog, corrupt, corrupt_at, 32'(SR_MASK), 1'(`X080), 1'(`FINT_HW), 1'(`FTRANS_HW), `FPU_BANK, `PCR_MODE, $test$plusargs("amiga") != 0);
+		lock_init(prog, corrupt, corrupt_at, 32'(SR_MASK), 1'(`X080), 1'(`FINT_HW), 1'(`FTRANS_HW), `X080 && `FINT_HW ? `FPU_BANK : 0, `PCR_MODE, $test$plusargs("amiga") != 0);
 	end
 	// The commit port may be behind the core (rtl/ap68080_cmtq.sv): a bus event waits until what committed before it is reported
 	typedef struct packed { int unsigned n; int a, d; bit rd, err; } bev_t;
