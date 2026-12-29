@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """T084: which branches may write the direction table, on the traces.  The table and the history of rtl/ap68080_fetch.sv, updated at once.
 Two conditional branches are taken as resolved in clocks one behind the other if at most one instruction, a one-clock one, lies between them
-(pipe.py's CMP_FUSE; the second is a late branch then).  Usage: brupd.py <trace>...  Prints wrong conditional branches per 1000 instructions."""
+(pipe.py's CMP_FUSE; the second is a late branch then).  Usage: brupd.py <trace>...  Prints wrong conditional branches per 1000 instructions.
+This takes too many for neighbours (no stalls), so the first column is an upper bound: in simulation Dhrystone does not change."""
 import sys, collections, pipe
 HW = 9; M = (1 << HW) - 1
 def run(tr, rule):

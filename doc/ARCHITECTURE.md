@@ -419,7 +419,8 @@ repairs nothing: what wrong-path blocks did to them stays until the next redirec
 **Training** (T084). An update takes the table's second port for two clocks, read and write; a branch resolved in the clock between waits (`h_n`, one place, the newest gets it: only the third of four or more
 in a row does not train the table). Every branch counts, not only those predicted wrong: compare and branch pairs in a row are resolved in every clock, and one that never trains stays wrong for ever once another
 branch with the same counter has turned it. Wrong conditional branches per 1000 instructions with the second of two dropped / kept if it was wrong / always kept (`study/model/brupd.py`): mpega 21.6 / 14.7 / 14.2,
-Dhrystone 6.3 / 3.2 / 3.2, Ink C 4.1 / 2.4 / 2.4.
+Dhrystone 6.3 / 3.2 / 3.2, Ink C 4.1 / 2.4 / 2.4.  The model takes more branches for neighbours than the core does: simulated, Dhrystone and Ink do not change, two demo pictures gain 3 and 18 %, AIBB EmuTest loses 1.2 %
+(a branch that goes the other way every time: a counter that learns is always wrong there, a stuck one every second time).
 
 ## 8. Register files
 

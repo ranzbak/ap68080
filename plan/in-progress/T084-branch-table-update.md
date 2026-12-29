@@ -61,3 +61,54 @@ Paths: `res` to `h_q` has one multiplexer more (in the exclusive-or's LUT for th
 
 `tb/asm/t_brpair.s`: a branch behind none, one, two others, taught one direction while the branches are apart (data cache off), then turned, 256 rounds; both directions. On main: test 2 fails (63.5 clocks a round, limit 50),
 and without tests 2 and 3 test 5 (61.5), all four modes of the memory port; now 41 to 46.
+
+## Progress
+
+- 2026-12-29 Trace on the given programs, cause found; `t_brpair` red on main, green with the change, one pipe and two. RTL and test 0155c90, main merged 0c9d5b2.
+- 2026-12-29 Yardsticks. A narrower variant measured beside it: only a branch that was predicted wrong is kept (needs `res.was` and the same register). It is slower on both demos and saves next to nothing, so every branch is kept.
+
+## Result
+
+Clocks, two pipes, `slowack` 10 for the demo and Ink (M clocks a picture, shapes and picture):
+
+| | before | only the wrong ones | now | |
+|---|---:|---:|---:|---:|
+| Squares, first / second picture, +0 | 2.726 / 1.435 | 2.716 / 1.174 | 2.716 / **1.171** | -0.4 / **-18.4 %** |
+| ... +16 | 2.718 / 1.183 | 2.711 / 1.178 | 2.711 / 1.175 | -0.3 / -0.7 % |
+| ... +48 | 2.723 / 1.187 | 2.716 / 1.180 | 2.716 / 1.177 | -0.2 / -0.8 % |
+| Wheel, first / second picture, +0 | 4.764 / 4.232 | 4.630 / 4.094 | 4.621 / **4.084** | -3.0 / **-3.5 %** |
+| ... +16 | 4.651 / 4.100 | 4.632 / 4.090 | 4.624 / 4.083 | -0.6 / -0.4 % |
+| ... +48 | 4.651 / 4.083 | 4.629 / 4.083 | 4.620 / 4.075 | -0.7 / -0.2 % |
+| Dhrystone; Whetstone | 704.6; 319,862 | the same | the same | 0 |
+| xSysInfo; SysInfo speed, MFLOPS | 507.0; 539.2, 72.5 | the same | the same | 0 |
+| Ink C; Ink AMMX (`c8`, `a0` of the Ink bench) | 11,077,231; 13,774,077 | 11,075,456; 13,775,055 | 11,075,443; 13,770,929 | -0.02 % |
+| `kern`, `bench_fpu`, `bench_loop`, `bench_kern`, `bench_mis`, `t_overlap`, `study/t081` | | the same | the same | 0 |
+| AIBB CplxTest.CP | 7,523.6 | 7,151.9 | 7,152.1 | -4.9 % |
+| **AIBB EmuTest; .000** | 3,455.5; 3,971.3 | 3,517.6; 3,988.6 | 3,498.4; 4,003.0 | **+1.24; +0.80 %** |
+| the other 19 of AIBB (FMath, FMatrix, FTrace, Savage, TranTest, Sort ...) | | | | 0 to -0.02 % |
+| Masagin cb64ee6 at +0, the picture at 291.25 s (run on this PC) | 7,986,983 | not run | 7,884,545 | -1.3 % |
+| ... c31395e, with an instruction put between its two branches | 8,020,280 | not run | 7,989,196 | -0.4 % |
+| mpega, wrong conditional branches in 1000 instructions (trace, `study/model/brupd.py`; not run) | 21.6 | 14.7 | 14.2 | (-34 %) |
+
+Spread of the three places now: squares 0.5 %, wheel 0.2 % (second pictures; before 21 % and 3.7 %).
+
+The mpega row is an upper bound: the model takes every two branches with at most one instruction between them for neighbours, in every round. It also gives Dhrystone 6.3 before and 3.2 now, and the simulation of
+Dhrystone does not change by a clock.
+
+**Masagin's 8,988,481 clocks are not main's.** Their simulator is 0547e19, before T081; the same program run on it gives exactly that number again. main has T081's change of this place and the other work since, and needs
+7,986,983. So most of what they found was gone before T084 (not traced which part is T081's). The instruction between the two branches costs clocks now, on main 0.4 % and with T084 1.3 %: it can go.
+
+**EmuTest is slower.** Three of its branches (33578, 33648, 336fe) go the other way every time with the same history of taken branches. A two-bit counter that learns goes 1, 2, 1, 2 and is wrong every time; the counters that were
+stuck at 1 were wrong every second time: 677 wrong branches instead of 577 in 59 rounds. That is what this kind of table does with such a branch, not a fault of the change; only outcomes of branches in the history would help.
+
+| Acceptance | Result (VM, 0c9d5b2) |
+|---|---|
+| `tb/run_tests.sh`, two pipes; one pipe | **ALL PASSED**, 736 runs; **ALL PASSED**, 736 runs (`t_brpair` in them) |
+| `tb/run_rand.sh 1 200`, two pipes; one pipe | RAND PASS, 200 in step, 843,926 instructions; RAND PASS, 200 in step, 838,764 |
+| `tb/run_unit.sh fetch`, `snoop`, PIPES=1 and 2; `tb/lint.sh`; `tb/build_decode.sh` | PASS, all four; LINT PASS; DECODE PASS |
+| `t_brpair` fails before the change | yes, tests 2 and 5 |
+| Squares and wheel at +0 close to +16 | yes: 0.4 % better, 0.03 % |
+| Nothing of the list slower | yes; AIBB EmuTest, not on the list, +1.24 and +0.80 % |
+| LUTs, timing | open: `syn/gate_t084.sh` (the main session). yosys, this piece alone: +11 LUTs, +14 flip-flops |
+
+**Not checked:** timing and size in Vivado; the corpus; Kickstart; the converted core for Quartus; `slowack` 28 (the board's memory); mpega in simulation (a third-party program, only its trace); the board.
