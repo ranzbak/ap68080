@@ -71,5 +71,53 @@ Tests: `tb/unit/tb_extw.sv` (random programs, a unit that draws, interrupts, ref
 - 29 Dec: tests, then the RTL. `ext_addr` has bits 21 to 6 only: the copy of the tags has no more, and the DDR3 address has the same low 24 bits as the Amiga's in every board (`maggie_mem.v`), so the wrapper
   need not go back from one to the other.
 - 29 Dec: planted faults `nofhit`, `nokill`, `noflq`, `nohold` were not found by a wrong byte in 40 seeds. The bench got steps for them: the unit writes into a line at each clock of its fill, and of another line's.
+  Still not enough for `noflq` (it needs one certain clock): now the bench's unit aims at the last clocks of the fill. `nobusy` needed a job that begins after the idle time.
+- 29 Dec: the main session's gate failed for one thing: `k_x` was used in front of its declaration. Moved (f02a905), no other change of the RTL since c850b78.
+- 29 Dec: `tb_extw` seed 507 did not end in 2,000,000 clocks. No lock: it ends right after 5,000,000. Its handler (CPUSHA, slow memory) takes 2,100 of every 2,450 clocks and is longer than the bench's idle time of
+  1,024, so nearly every interrupt costs a new push. The bench waits longer now. See "Limits".
 
 ## Result
+
+29 December 2026, branch `t083`, RTL f02a905. Built as planned (D). `doc/MEMORY.md` section 4 "A unit that writes behind the cache" has the rules for the wrapper and for programs, `doc/INTERFACES.md` the ports.
+
+**Cost with the unit in use** (`bench_extw`, `EXT_WRITER=1`; clocks; "board": +slowack=28 +wrack=7). A write-through region without the unit gives the same figures within 0.1 %, so nothing else is in them.
+
+| | copyback, at once / board | unit in use, at once / board |
+|---|---|---|
+| fill 144 KB | 274,918 / 637,933 | 184,453 / 442,429 |
+| copy 48 KB | 113,193 / 306,224 | 81,435 / 253,474 |
+| 64 times read, add, write over 4 KB | 133,681 / 140,856 | 330,198 / 795,309 (5.6 times) |
+| 2,000 calls that save six registers | 226,357 / 226,476 | 262,346 / 304,447 (39 clocks a call) |
+| push of 900 dirty lines at the first use | | 103,273 / 173,356 (1.5 ms); the store into the unit after it: 29 / 43 |
+| Dhrystone, a run (write-through region) | 705 / 705 | 901 / 1,774 (2.5 times) |
+| Whetstone, 4 rounds (write-through region) | 1,281,227 / 1,285,981 | 1,536,428 / 2,231,679 (1.7 times) |
+
+**Planted faults** (40 seeds of `tb_extw`; `t_extw`): each one is found.
+
+| Fault | Found by |
+|---|---|
+| no push; stores stay copyback; a cut push taken as complete | both |
+| the unit's writes drop nothing; the line being filled is not compared; the fill is kept; `fl_q` missing (the clock behind the fill); a drop that has to wait is forgotten | `tb_extw`, wrong byte or register |
+| `ext_busy` ignored | `tb_extw` |
+| the wrapper starts a job in front of a posted store (`+nofence`) | `tb_extw` |
+| the interrupt waits for the push; the push empties the cache; never copyback again | `t_extw` 11, 3, 7 |
+| the store is not given up for the interrupt | both (no end) |
+
+**Clocks against main**: 181 programs of `tb/asm`, 4 modes of the memory port, main, `EXT_WRITER=0` and `=1`: the output and the PC after 300,000 clocks are the same in all 724 (in 112 to 124 of each 181 the program has ended by
+then). Dhrystone and Whetstone, whole, are the same with 0 and 1 (`+slowack=0`; `+slowack=28 +wrack=7`).
+
+**Synthesis** (`syn/gate_t083.sh` on c850b78, by the main session; it failed for `k_x` only, f02a905 has not been through it):
+
+| | LUTs | flip-flops | block RAM | WNS at 8.815 ns |
+|---|---|---|---|---|
+| `EXT_WRITER=0` | 29,227 | 15,247 | 52 | +0.426 ns |
+| `EXT_WRITER=1` | 29,286 (+59; the data cache alone +181) | 15,330 | 52.5 | +0.324 ns |
+
+The 0.1 ns less is in the fetch unit (`a_reg` to `b_reg`), which T083 does not touch: another placement (I). Worst path through the new logic: +1.98 ns, 8 levels, `xte` to the CCR.
+
+**Paths made longer**: a store that must wait (`xte`, `irq`) to EX's fault flag and from there to the CCR and WB; the unit's page (24 bits compared in DC2) to `c3`; `dp`, `dr_done` to address, data and write enable of the tags;
+`irq` to the state machine `ks` (`kint`); `wt` to the reset of `dc_cb`. None is among the 400 worst.
+
+**Limits**
+- An interrupt can end the push as often as it likes; there is no count as in CPUSHA (`laps`). A program gets no further only if less than about 512 clocks (4.5 us) lie between the end of one handler and the next interrupt, every time.
+- The time in which stores are write-through costs up to 2.5 times (Dhrystone), 5.6 times in a loop that only reads and writes the same 4 KB. Not built: store combining, write-through by page.

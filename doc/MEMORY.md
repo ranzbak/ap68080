@@ -196,7 +196,7 @@ second clock. (3) `ext_busy` covers jobs that wait in a queue. (4) A store that 
 What a program does: nothing for the first job, no CPUSH and no CacheClear. Between a job and the moment the unit is idle (`$DFF264` bit 0) it does not store into what waiting jobs read or write (into the same line, beside
 it, it may) and does not rely on what it reads of a target. These are the rules of the unit without any cache.
 
-Not covered: the instruction cache (code that the unit draws); a unit with other registers (the card's blitter: its driver pushes); the unit's writes while its registers have not been used for 1.2 ms and `ext_busy` is low.
+Not covered: interrupts that leave less than about 512 clocks between them for ever (the push begins again each time, it has no count like CPUSHA's); the instruction cache (code that the unit draws); a unit with other registers (the card's blitter: its driver pushes); the unit's writes while its registers have not been used for 1.2 ms and `ext_busy` is low.
 
 **Resets.** The 68040's reset leaves the data cache alone and its RESET instruction touches neither cache (UM 8.2.1, 4.1; `t_halt` 5 checks the first). On the Amiga both
 take the Zorro RAM from its address, Kickstart starts with CINVA BC, and the host may write memory while `rst_n` is low. A dirty line that waits for the program would be lost, or
