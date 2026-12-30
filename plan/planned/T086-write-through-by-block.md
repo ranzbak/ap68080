@@ -65,3 +65,4 @@ number of pushes. The demo sessions were asked for their real memory use on 2026
   marked in all, up to 340 KB past the end of its block, into DRAW_MEM: right, and little lost by its account. The torus writes `tex` many times a picture: **a texture whose blocks are all marked must cost nothing**
   (no push, no walk over 8 blocks each time); count it in the bench.
 - Its 24.6 / 16.9 / 14.3 are of commit 7187381 on m2c. Compare the same program (53c8be0 is on the board now, at most 50 pictures a second) on the image right before the one with T086.
+- Beta 0.2 on the board, 640x480x32, measured by Paul 2026-12-30: `beta stats` (AHI, Toccata) 43.8 pictures a second, CPU 17.1 ms a picture, slowest 77.3 ms at 36.3 s; `beta paula stats` 45.5, 15.8 ms, 70.5 ms. By scene: still-beta-demo/docs/count.md.
