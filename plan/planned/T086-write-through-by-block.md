@@ -61,3 +61,7 @@ number of pushes. The demo sessions were asked for their real memory use on 2026
   3. Sunflower: the CPU writes one texture while the engine reads the other, 180 KB further on.
 - Pictures a second on m2c, to compare: torus 24.6, sunflower 16.9, ribbons 14.3. It expects most for the torus and the sunflower, little for the ribbons.
 - Block size: 4 to 64 KB suit it. With Masagin, Garden and Beta: **start with 64 KB**, 1 MB is out.
+- Gravity, more: its textures are declared larger than they are. Ribbons and sunflower say 1024x1024 (512 KB) and use 360 and 180 KB; a torus stripe says up to 1024x1024 and uses one line of 2 KB. By `size` about 1 MB is
+  marked in all, up to 340 KB past the end of its block, into DRAW_MEM: right, and little lost by its account. The torus writes `tex` many times a picture: **a texture whose blocks are all marked must cost nothing**
+  (no push, no walk over 8 blocks each time); count it in the bench.
+- Its 24.6 / 16.9 / 14.3 are of commit 7187381 on m2c. Compare the same program (53c8be0 is on the board now, at most 50 pictures a second) on the image right before the one with T086.
