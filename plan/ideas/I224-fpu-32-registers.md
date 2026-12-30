@@ -14,3 +14,5 @@ FMOVEM and FSAVE have no place for the extra registers. LUTs and timing: not wor
 **2026-12-27 (Paul): parked,** together with the 3D unit: both look experimental on Apollo's side. Look again when a released `maggie.library` uses the new FPU encoding.
 
 **2026-12-28 (Paul): no longer parked.** The BANK form, which library 5.0 uses on cores below 12857, is T082. The new encoding (`$FCxx`) stays here, for a core number of 12901 or more.
+
+**2026-12-30 (Paul):** the new FPU encoding "sounds good", but wait: "alpha design can change a lot". Start when Apollo releases a core with it, or a program we want needs it. The registers and the three-operand forms exist (T082), so it is mostly decoder work.
