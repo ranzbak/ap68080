@@ -24,4 +24,4 @@ Each repeat is `PADDW E16,E19,E16`, `PADDW E17,E19,E17` and:
 So the ADDA is **not** the cause, as the title said at first.  Two questions are left:
 1. PACKUSWB to memory costs 9 clocks more than the same through a register and a STORE (27.8 against 17.9).  Where from?  If it is only the way the microcode goes, that is cheap to repair and every program that packs to memory gains.
 2. Four instructions without a store take 11.8 clocks; with a result in T+3 about 7 were expected.  Look at the commit log.
-Not measured: a store of a value made some instructions earlier.
+A STORE whose value was made about 10 instructions earlier waits 0 clocks; only a fresh one waits.  RiVA's IDCT + add with two rows interleaved: 433 clocks a block instead of 546, same pixels.
