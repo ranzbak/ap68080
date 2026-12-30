@@ -195,12 +195,21 @@ module ap68080_backend
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
+`ifdef H02_EXP
+	logic [3:0]        dw_blk;               // EXPERIMENT, see ap68080_biu.sv
+	logic [15:0][31:0] dw_lw;
+	logic [0:15]       dw_gbe;
+`endif
 	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_IDLE(EXT_IDLE)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .ext_stb, .ext_ln, .ext_busy, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
 		.st_ln, .st_hit, .st_new, .ex_code, .st_code, .xi_v, .xi_ln, .if_v(fill_req), .if_dc(fill_dc), .if_ln(fill_addr[31:6]), .if_ok, .clear, .flush(rst_req || quiet), .flushed,
 		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
 		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
 		.go, .part_next, .solo, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy(dw_free && !we_frz), .dr_v, .dr_fill, .dr,
-		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err), .dr_bad(fill_bad));
+		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err), .dr_bad(fill_bad)
+`ifdef H02_EXP
+		, .dw_blk, .dw_lw, .dw_gbe
+`endif
+		);
 	assign dw_go = dw_v && !we_frz;
 	ap68080_werr werr (.clk, .rst, .dw_take(dw_go && dw_free), .dw_su(dw.su), .dw_be({dw.be[2], dw.be[1]}), .dw_i, .w_end, .w_bad, .w_addr, .w_data, .v(we_v), .st(we_st), .over(we_over), .pop(we_pop),
 		.push(we_push), .fa(we_fa), .data(we_data), .ssw(we_ssw));
@@ -231,6 +240,10 @@ module ap68080_backend
 		.if_v(fill_req && if_ok), .if_addr(fill_addr), .if_cach(fill_cach), .dr_beat, .if_beat(fill_v), .if_last(fill_last), .if_keep(fill_keep), .rd_word, .rd_be,
 		.rd_data(fill_data), .dr_done, .rd_err, .rd_bad(fill_bad),
 		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_size, .mem_addr, .mem_wdata, .mem_fc,
-		.mem_ack, .mem_burst, .mem_berr, .mem_rdata);
+		.mem_ack, .mem_burst, .mem_berr, .mem_rdata
+`ifdef H02_EXP
+		, .dw_blk, .dw_lw, .dw_gbe, .dw_gv(dcache.gv), .mem_blk(), .mem_lw(), .mem_gbe()        // (the bench looks at these in the bus unit)
+`endif
+		);
 endmodule
 `default_nettype wire

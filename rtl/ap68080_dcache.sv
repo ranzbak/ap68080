@@ -130,6 +130,11 @@ module ap68080_dcache
 	input  wire logic [31:0]           dr_data,
 	input  wire logic                  dr_done, dr_err,       // dr_err: any beat had an error, dr_bad: this one
 	input  wire logic                  dr_bad
+`ifdef H02_EXP
+	, output logic [3:0]               dw_blk       // EXPERIMENT, see ap68080_biu.sv: `ks` writes these blocks with one request
+	, output logic [15:0][31:0]        dw_lw
+	, output logic [0:15]              dw_gbe       // the bytes of each of these blocks that are written
+`endif
 );
 	localparam int WAYS = 4;
 	localparam int IW = $clog2(DC_KB * 1024 / WAYS / 64);      // set index
@@ -432,11 +437,55 @@ module ap68080_dcache
 	assign xi_v    = push && (push2 ? code2 : st_code);
 	assign xi_ln   = push_e.a.ln;
 	assign dw_pend = scnt != '0;
+`ifdef H02_EXP
+	// EXPERIMENT, simulation only: a gather register of 16 bytes between the store buffer and the bus unit.  +h02gw=1: for stores to memory that is not
+	// cached (the card), 2: for written-through ones too.  It goes out when it is full, before any other write, before a read that is not cached or of its line,
+	// and 32 clocks after the last store into it.  (The bench's registers, 4 KB at $xxxxF000, are left out.)  dw_pend does not know of it, dw_busy does.
+	int                h02gw;
+	initial if (!$value$plusargs("h02gw=%d", h02gw)) h02gw = 0;
+	logic              gv, gsel;                // it holds something; the bus unit has its data in `go_d`
+	logic [31:4]       ga;
+	logic [0:15]       gb, go_b;
+	logic [3:0][31:0]  gd, go_d;
+	logic              gsu, gc;
+	logic [4:0]        gage;
+	acc_t              ha0;
+	logic [0:15]       hb;                      // the bytes of sb[sr]
+	logic              gable, gsame, gtake, gsend;
+	assign ha0 = sb[sr].a;
+	always_comb begin
+		hb = '0;
+		for (int l = 0; l < 8; l++) if (ha0.be[l]) hb[{l < 4 ? ha0.ie[0] : ha0.io[0], 3'(l)}] = 1'b1;
+		gable = h02gw != 0 && dw_pend && !sb[sr].loc && (!ha0.cach || h02gw == 2) && !sb[sr].i.lk && ha0.ln[15:12] != 4'hF
+			&& (ha0.be[0:3] == '0 || ha0.be[4:7] == '0 || ha0.ie[2:1] == ha0.io[2:1]);
+		gsame = ga == {ha0.ln, ha0.be[0:3] != '0 ? ha0.ie[2:1] : ha0.io[2:1]} && gsu == ha0.su && gc == ha0.cach;
+		gsend = gv && !kv && (gb == '1 || gage == '1 || (dw_pend && !sb[sr].loc && !(gable && gsame)) || (dr_v && (!dr.cach || dr.ln == ga[31:6])));
+		gtake = gable && !gsend && (!gv || gsame);
+	end
+	always_ff @(posedge clk) begin
+		gage <= gage + 1'b1;
+		if (gtake) begin
+			gv <= 1'b1; gage <= '0; gsu <= ha0.su; gc <= ha0.cach;
+			ga <= {ha0.ln, ha0.be[0:3] != '0 ? ha0.ie[2:1] : ha0.io[2:1]};
+			gb <= (gv ? gb : '0) | hb;
+			for (int b = 0; b < 16; b++) if (hb[b]) gd[b / 4][8*(3 - b%4) +: 8] <= sbd[sr][8*(3 - b%4) +: 8];
+		end
+		if (gsend && dw_rdy) begin gv <= 1'b0; go_d <= gd; go_b <= gb; end
+		if (dw_v && dw_rdy) gsel <= gsend;
+		if (rst) begin gv <= 1'b0; gsel <= 1'b0; end
+	end
+	assign pop     = dw_pend && (sb[sr].loc ? !fbeat : gtake || (dw_rdy && !gable && !gsend));
+	assign dw_v    = kv || gsend || (dw_pend && !sb[sr].loc && !gable);
+	assign dw      = gsend ? '{ln: ga[31:6], ie: '0, io: '0, be: '0, su: gsu, cach: gc} :
+	                 !kv ? sb[sr].a : '{ln: mnt_a[31:6], ie: mnt_a[5:3], io: mnt_a[5:3], be: {{4{!mnt_a[2]}}, {4{mnt_a[2]}}}, su: 1'b1, cach: 1'b1};
+	assign dw_i    = kv || gsend ? '{lk: 1'b0, size: 2'd3, sec: 1'b0} : sb[sr].i;
+`else
 	assign pop     = dw_pend && (sb[sr].loc ? !fbeat : dw_rdy);         // (one write port; dw_rdy never comes with a beat)
 	assign dw_v    = kv || (dw_pend && !sb[sr].loc);      // (kv: the buffer is empty)
 	assign dw      = !kv ? sb[sr].a : '{ln: mnt_a[31:6], ie: mnt_a[5:3], io: mnt_a[5:3], be: {{4{!mnt_a[2]}}, {4{mnt_a[2]}}}, su: 1'b1, cach: 1'b1};
-	assign dw_data = kv ? ld_q : sbd[sr];
 	assign dw_i    = kv ? '{lk: 1'b0, size: 2'd3, sec: 1'b0} : sb[sr].i;
+`endif
+	assign dw_data = kv ? ld_q : sbd[sr];
 	always_ff @(posedge clk) begin
 		rot_q <= rot; code2 <= st_code; mw_i <= '{lk: mw.lk, size: mw.size, sec: 1'b1};
 		if (rst) begin
@@ -480,8 +529,51 @@ module ap68080_dcache
 		if (!kop.all) for (int i = 6; i < IW; i++) kinc[i] = kln[6+i];
 	end
 	assign mnt   = ks != K_IDLE;
+`ifdef H02_EXP
+	// EXPERIMENT (T045, H02), simulation only.  +h02wr=0: as without it; 1: one request for each dirty block; 2: one for all dirty blocks of the line.
+	// The long words are read one a clock, and the bus unit starts when the first has come.  A bus error of such a write is reported once, for the line.
+	int   h02wr;
+	initial if (!$value$plusargs("h02wr=%d", h02wr)) h02wr = 0;
+	logic [1:0][15:0][31:0] lw;              // two buffers: one fills while the bus unit empties the other
+	logic [1:0][15:0]       lwv;
+	logic                   lb, lb_bus;      // the one that fills; the one on the bus
+	logic [3:0]             xb;              // blocks of this request
+	logic [15:0]            xl;              // long words whose address has not been sent
+	logic                   xs;              // the bus unit has the request
+	logic [31:2]            mea;             // of what ld_q holds
+	logic                   mev;
+	logic [2:0]             xk;              // clocks since the first address of this request; before 5 ld_q holds something older, perhaps of this very line but of another way
+	logic [3:0]             xa;
+	function automatic logic [15:0] words(input logic [3:0] b);
+		return {{4{b[3]}}, {4{b[2]}}, {4{b[1]}}, {4{b[0]}}};
+	endfunction
+	wire logic              xm    = h02wr != 0;
+	wire logic              xrd   = xm && (ks == K_RD || ks == K_WR);
+	wire logic              xfull = lwv[lb] == words(xb);
+	wire logic              xend  = xm && ks == K_WR && (xs || dw_rdy) && xfull;
+	wire logic [3:0]        kd_n  = kd & ~xb;                   // the blocks left when this request has all its data
+	always_comb begin
+		xa = 4'd15;
+		for (int i = 15; i >= 0; i--) if (xl[i]) xa = 4'(i);
+	end
+	assign mnt_a = xrd ? {kln, xa} : {kln, kb, kl};
+	assign kv    = ks == K_WR && !(xm && xs);
+	assign dw_blk = gsend ? 4'd1 << ga[5:4] : xm && kv ? xb : 4'd0;
+	assign dw_lw  = gsel ? {4{go_d}} : lw[lb_bus];
+	assign dw_gbe = gsel ? go_b : '1;
+	always_ff @(posedge clk) begin
+		mea <= m3.ea[31:2]; mev <= xrd && m3.ea[31:6] == kln;
+		xk <= ks == K_SEL || xend ? 3'd0 : xk == 3'd5 ? xk : xk + 3'd1;
+		if (mev && xk == 3'd5 && xrd && xb[mea[5:4]]) begin lw[lb][mea[5:2]] <= ld_q; lwv[lb][mea[5:2]] <= 1'b1; end
+		if (ks == K_SEL) lwv[lb] <= '0;
+		if (xend) begin lwv[!lb] <= '0; lb <= !lb; end
+		if (xm && ks == K_WR && dw_rdy && !xs) lb_bus <= lb;
+		if (rst) begin lb <= 1'b0; lwv <= '0; end
+	end
+`else
 	assign mnt_a = {kln, kb, kl};
 	assign kv    = ks == K_WR;
+`endif
 	assign k_end = ks == K_END;
 	assign k_tag = k_end && !kop.vic && !kop.keep;
 	assign rdy   = ks == K_IDLE;
@@ -522,10 +614,33 @@ module ap68080_dcache
 					kq <= kq & ~ks_w; kc <= ks_w; kd <= ks_d;
 					kln[31:IW+6] <= ks_t;
 					if (ks_d != '0) ks <= K_RD;
+`ifdef H02_EXP
+					xb <= h02wr == 2 ? ks_d : ks_d & (~ks_d + 4'd1);
+					xl <= words(h02wr == 2 ? ks_d : ks_d & (~ks_d + 4'd1));
+					xs <= 1'b0;
+`endif
 				end
 			end
+`ifdef H02_EXP
+			K_RD: begin
+				if (xm) xl[xa] <= 1'b0;
+				if (xm ? lwv[lb] != '0 : kn == 3'd5) ks <= K_WR;
+			end
+			K_WR: if (xm) begin
+				xl[xa] <= 1'b0;
+				if (dw_rdy) xs <= 1'b1;
+				if (xend) begin
+					kd <= kd_n; kmay <= 1'b1; xs <= 1'b0;
+					ks <= kd_n == '0 || kint ? K_SEL : K_RD;
+					if (kd_n != '0 && kint) kcut <= 1'b1;
+					xb <= kd_n & (~kd_n + 4'd1); xl <= words(kd_n & (~kd_n + 4'd1));
+				end
+			end
+			else if (dw_rdy) begin
+`else
 			K_RD: if (kn == 3'd5) ks <= K_WR;                     // ld_q has it
 			K_WR: if (dw_rdy) begin
+`endif
 				kl <= kl + 2'd1; kn <= 3'd0;
 				if (kl == 2'd3) begin kd[kb] <= 1'b0; kmay <= 1'b1; end
 				ks <= kl == 2'd3 && ((kd & (kd - 4'd1)) == '0 || kint) ? K_SEL : K_RD;

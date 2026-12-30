@@ -138,6 +138,11 @@
 `define EXT_IDLE 12
 `endif
 
+// MEM_AW: 2**MEM_AW bytes of memory.  24 for whole programs with their data: the registers are then in the first 64 KB only (and at $0100Fxxx)
+`ifndef MEM_AW
+`define MEM_AW 20
+`endif
+
 module tb_ap68080;
 
 logic clk = 1'b0;
@@ -198,10 +203,13 @@ logic        ev, ev_rd, ev_err;
 logic [31:0] ev_addr, ev_data;
 logic  [3:0] ev_be;
 logic  [2:0] ev_fc;
-mem_port_model #(.AW(20), .MIRROR01(1), .DEVICE(1)) mem (
+mem_port_model #(.AW(`MEM_AW), .MIRROR01(1), .DEVICE(1)) mem (
 	.clk(clk), .nreset(rst_n),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_size(mem_size),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
+`ifdef H02_EXP
+	.x_blk(dut.backend.biu.mem_blk), .x_lw(dut.backend.biu.mem_lw), .x_gbe(dut.backend.biu.mem_gbe), .x_unc(!dut.backend.biu.mem_cach),
+`endif
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_berr(mem_berr), .mem_rdata(mem_rdata),
 	.snoop_stb(mem_snoop_stb), .snoop_addr(mem_snoop_addr),
 	.hold(hold), .tea_req(tea_req), .ext_rdata(32'd0),
@@ -212,7 +220,7 @@ mem_port_model #(.AW(20), .MIRROR01(1), .DEVICE(1)) mem (
 wire        xfer_code = xfer_fc == 3'd2 || xfer_fc == 3'd6;
 wire        ev_code   = ev_fc == 3'd2 || ev_fc == 3'd6;
 wire        wr        = ev && !ev_rd && !ev_err;              // a write reached the memory:
-wire [15:0] wa        = ev_addr[15:0];                        // to this address (a byte: its own),
+wire [15:0] wa        = `MEM_AW > 20 && ev_addr[23:16] != 0 ? 16'h0 : ev_addr[15:0];                        // to this address (a byte: its own),
 wire [15:0] ww        = ev_addr[1] ? ev_data[15:0] : ev_data[31:16];  // this word
 
 int          result /*verilator public_flat_rw*/;             // 0 running, 1 pass, 2 fail (public: doc/TRAPS.md S3)
@@ -236,7 +244,7 @@ always_comb begin
 	tea_req = 1'b0;
 	if (xfer_v) begin
 		if (wtea_arm && !xfer_rd && xfer_addr == wtea_a)                          tea_req = 1'b1;
-		if (berr_arm && !xfer_code && xfer_addr[15:0] == 16'hF140)                tea_req = 1'b1;
+		if (berr_arm && !xfer_code && xfer_addr[15:0] == 16'hF140 && (`MEM_AW <= 20 || xfer_addr[23:16] == 0))                tea_req = 1'b1;
 		if (fberr_arm && xfer_code && xfer_addr[15:2] == fberr_a[15:2])           tea_req = 1'b1;
 		if (fbk_on && xfer_code && xfer_addr[31:2] == {16'd0, fbk_a[15:2]})       tea_req = 1'b1;
 		if (bel_a != 0 && xfer_addr[31:2] == bel_a[31:2])                         tea_req = 1'b1;
@@ -462,10 +470,39 @@ always_ff @(posedge clk)
 		$display("%8d BUS %s a=%08x d=%08x be=%b fc=%0d%s", cycles, ev_rd ? "RD" : "WR", ev_addr, ev_data, ev_be, ev_fc,
 		         ev_err ? " BERR" : "");
 
+`ifdef H02_EXP
+//--------------------------------------------------------------------------
+// where the clocks go (T045): totals since the last stamp, in a line H02 behind each STAMP
+//--------------------------------------------------------------------------
+//   vic, line, fill, bus: clocks in which the data cache holds back the next group: a victim or a store has to leave; the victim's blocks are read; a line comes; single reads
+//   full: ... the store buffer is full.  ifill: clocks in which code is on its way and the data cache does not wait
+//   dl, il: lines read for data, for code.  wb: dirty blocks written, ws: other writes, port: clocks with a request on the port
+int  h_st [0:7], h_if, h_dl, h_il, h_wb, h_ws, h_port;
+logic h_req;
+wire [2:0] h_dst = dut.backend.dcache.st;
+wire       h_kv  = dut.backend.dcache.kv && dut.backend.dcache.dw_rdy;
+always_ff @(posedge clk) if (rst_n) begin
+	h_req <= mem_req;
+	h_st[h_dst] <= h_st[h_dst] + 1;
+	if (dut.fill_req && h_dst == 0) h_if <= h_if + 1;
+	if (mem_req) h_port <= h_port + 1;
+	if (dut.backend.dcache.f_go) h_dl <= h_dl + 1;
+	if (dut.fill_v && dut.fill_last) h_il <= h_il + 1;
+	if (h_kv) h_wb <= h_wb + (dut.backend.dcache.h02wr != 0 ? 4 * $countones(dut.backend.dcache.xb) : 1);
+	if (ev && !ev_rd) h_ws <= h_ws + 1;
+	if (wr && wa == 16'hF108) begin
+		$display("H02 vic=%0d line=%0d fill=%0d bus=%0d full=%0d ifill=%0d dl=%0d il=%0d wb=%0d ws=%0d port=%0d",
+		         h_st[2], h_st[3], h_st[4], h_st[5], h_st[1], h_if, h_dl, h_il, h_wb / 4, h_ws - h_wb, h_port);
+		for (int i = 0; i < 8; i++) h_st[i] <= 0;
+		h_if <= 0; h_dl <= 0; h_il <= 0; h_wb <= 0; h_ws <= 0; h_port <= 0;
+	end
+end
+`endif
+
 //--------------------------------------------------------------------------
 // run
 //--------------------------------------------------------------------------
-logic [15:0] img [0:(1 << 19) - 1];
+logic [15:0] img [0:(1 << (`MEM_AW - 1)) - 1];
 string       prog;
 int          timeout, cap, resets, quiet;
 
@@ -491,9 +528,9 @@ initial begin
 	if (!$value$plusargs("cap=%d", cap)) cap = 7;
 	trace = $test$plusargs("trace") != 0;
 	result = 0; errors = 0; cycles = 0; stamp_prev = 0; resets = 0;
-	for (int i = 0; i < (1 << 19); i++) img[i] = 16'h0000;
+	for (int i = 0; i < (1 << (`MEM_AW - 1)); i++) img[i] = 16'h0000;
 	$readmemh(prog, img);
-	for (int i = 0; i < (1 << 18); i++) mem.mem[i] = {img[2 * i], img[2 * i + 1]};
+	for (int i = 0; i < (1 << (`MEM_AW - 2)); i++) mem.mem[i] = {img[2 * i], img[2 * i + 1]};
 	mem.mem[16'hF160 >> 2] = {cap[15:0], 16'h0000};
 	mem.mem[16'hF170 >> 2] = {15'd0, irq_rand, 16'd0};
 	mem.mem[16'hF174 >> 2] = '0;
