@@ -4,6 +4,9 @@
 
 Measure, then if worth it build: one request for a whole 64-byte line from SDRAM and DDR3.
 
+**2026-12-30, Paul: into the plan.** Rules, steps and the measurements to make are in the superproject, `plan/complete/planned/H02-long-bursts.md`; after S04 and T086, before T087.
+Board, 2026-12-28 (p8a): 139 clocks a line, four requests of about 35.
+
 ## Needs
 
 T042
