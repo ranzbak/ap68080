@@ -50,3 +50,14 @@ number of pushes. The demo sessions were asked for their real memory use on 2026
   written again. Beta 0.2 on the board must stay right without a change. It writes `ddu`/`dU` now and then as a dummy, to keep write-through going: harmless, but they name no address and must mark nothing.
 - Its slowest pictures (45 to 69 ms of CPU, simulated with every store written through) store mostly into BSS and stack, so they should gain; how much is not known. To compare on the board: `beta paula stats`, with 0.2 on m3a
   45.5 pictures a second on average, slowest 70.5 ms at 36.3 s.
+
+**Gravity** (its session, 2026-12-30, from branch honig bcb4cda; sizes, not measured):
+- Target: the card, three buffers, 640x480x16 or 1280x720x16. No depth buffer. Textures: one block of 870,400 bytes in fast RAM (stripes 133,120; ribbons 368,640; sunflower 2 x 184,320), aligned to 32 bytes. The CPU's
+  buffers (DRAW_MEM 3.2 MB, val, maps, was) are blocks of their own, perhaps right behind it; BSS 1.24 MB, stack 32 KB.
+- **Cases for the tests**, `CacheClearU` is called once at start-up only:
+  1. Ribbons: `tex` is written once a picture, BEFORE most of the texture's lines. The CPU writes line y+1 and starts jobs that read y and y+1, without a new `tex`. So naming a texture must mark ALL its blocks (about 360 KB
+     used here, more by its size), not the first one, and a store right before a job must be seen by that job (T083's fence).
+  2. The CPU writes for more than 1.2 ms between `tex` and the next job: the marks have gone, the lines are dirty, and only the start register is written. That write must mark and push again from the KEPT registers.
+  3. Sunflower: the CPU writes one texture while the engine reads the other, 180 KB further on.
+- Pictures a second on m2c, to compare: torus 24.6, sunflower 16.9, ribbons 14.3. It expects most for the torus and the sunflower, little for the ribbons.
+- Block size: 4 to 64 KB suit it. With Masagin, Garden and Beta: **start with 64 KB**, 1 MB is out.
