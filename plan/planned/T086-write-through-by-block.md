@@ -42,3 +42,11 @@ number of pushes. The demo sessions were asked for their real memory use on 2026
 - So: **64 KB blocks or finer look better than 1 MB**, and many textures a picture mean many marks: the push must cost once, not once a texture. To check: mark without a push when the core knows that no line of the block is dirty.
 - Asked for: fast writes at once when the engine stops, not after 1.2 ms. T083 chose 1.2 ms because each end costs a new push at the next job; with marks by block that push may be small. Measure both.
 - They rely on this, as today: the CPU writes into a texture, the next job reads it, and the engine sees the new bytes.
+
+**Beta** (its session, 2026-12-30, from the source; Ink and Mesh do not use the engine):
+- Target: three buffers on the card in turn, 640x360x32 or 640x480. No depth buffer. One block of 9.8 MB in fast RAM: textures, tables that are only read, and "room" (512 KB, the last part), the one texture the CPU
+  writes each picture in two scenes. CPU's work data: 400 KB of BSS, stack 64 KB, apart from it.
+- **A case for the tests:** Beta fills "room" BEFORE a job names it, without `CacheClearU`. Right only because naming an unmarked block pushes its dirty lines first; also when the marks had gone and the texture register was not
+  written again. Beta 0.2 on the board must stay right without a change. It writes `ddu`/`dU` now and then as a dummy, to keep write-through going: harmless, but they name no address and must mark nothing.
+- Its slowest pictures (45 to 69 ms of CPU, simulated with every store written through) store mostly into BSS and stack, so they should gain; how much is not known. To compare on the board: `beta paula stats`, with 0.2 on m3a
+  45.5 pictures a second on average, slowest 70.5 ms at 36.3 s.
