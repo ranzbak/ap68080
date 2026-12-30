@@ -4,7 +4,7 @@
 
 Parameters (defaults in brackets): `PIPES` (2), `FUSE` (1), `PAIR_ST` (1), `PAIR_MA` (1), `PAIR_LU` (1), `PAIR_UN` (1; these five for `PIPES=2` only), `X080` (1), `FINT_HW` (1), `FTRANS_HW` (1; FSIN, FCOS, FSINCOS, FTAN), `FPU_BANK` (0; 1: FP8 to FP31 behind a BANK prefix, 2: three operands too; needs `X080` and `FINT_HW`; ISA.md 8.24), `PCR_MODE` (1; ISA.md C11), `DC_KB` (64), `IC_KB` (32),
 `FPU_DIV` (1), `FPU` (1; 0 removes the FPU for trial fits only, never for a shipped image), `BTC_N` (1024),
-`BTC_WAYS` (4), `BHT_N` (4096), `RAS_N` (16), `SB_N` (4), `XC7` (0), `EXT_WRITER` (0; 1: the data cache beside a unit that writes behind it, `MEMORY.md` section 4) with `EXT_IDLE` (17).
+`BTC_WAYS` (4), `BHT_N` (4096), `RAS_N` (16), `SB_N` (4), `XC7` (0), `EXT_WRITER` (0; 1: the data cache beside a unit that writes behind it, `MEMORY.md` section 4) with `EXT_IDLE` (17) and `EXT_SCREEN` (0; 1: and beside a screen unit, the same section).
 
 Ports. The memory port is the one today's wrapper already has; the full list with widths is in `MEMORY.md`,
 section 5, and at the top of the superproject's `rtl/soc/ap68040_minimig.sv`.
@@ -17,7 +17,8 @@ section 5, and at the top of the superproject's `rtl/soc/ap68040_minimig.sv`.
 | Memory answer (in) | `mem_ack`, `mem_burst`, `mem_rdata[31:0]`, `mem_berr` | `mem_ack` is one clock per beat |
 | Regions (in) | `z2ram_ena`, `z3ram_*`, `ichip_ena`, `slow_cfg`, `z3ram_rtg` | which addresses are cachable, device or RTG: `MEMORY.md` section 1 |
 | External writes (in) | `snoop_stb`, `snoop_addr[31:0]` | a write by the chipset to chip RAM, one clock, in every clock if need be: `MEMORY.md` section 4 |
-| A unit behind the data cache (in) | `ext_stb`, `ext_addr[21:6]`, `ext_busy` | `EXT_WRITER=1` only, else tie them low. `ext_stb`: the unit has written into these 64 bytes and the memory controller has accepted it; one clock, at most every second one, none after `ext_busy` falls. The address is modulo 4 MB, the DDR3 address does. `ext_busy`: jobs run or wait: `MEMORY.md` section 4 |
+| A unit behind the data cache (in) | `ext_stb`, `ext_addr[21:6]`, `ext_busy` | `EXT_WRITER=1` only, else tie them low. `ext_stb`: the unit has written into these 64 bytes and the memory controller has accepted it; one clock, at most every second one, none after `ext_busy` falls. The address is modulo 4 MB, the DDR3 address does. `ext_busy`: jobs run or wait, or a picture in cached memory is on the screen: `MEMORY.md` section 4 |
+| A screen unit behind it (in) | `ext_scr` | `EXT_SCREEN=1` only, else tie it low. Level: a mode is on, so a store to the screen's address counts: `MEMORY.md` section 4 |
 | Interrupts (in) | `ipl_n[2:0]` | level, synchronised in the wrapper; autovectors only, as today |
 | State (out) | `cacr_out`, `vbr_out`, `nresetout`, `cache_maint` | as today |
 | Debug (out) | `debug_*` | as today; the lock-step bench uses the commit port of section 3 |

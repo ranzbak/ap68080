@@ -58,7 +58,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0);
 		son  <= listed(smode) || sdrv;
 		held <= (listed(smode) || sdrv) && sadr[31:24] == 8'h01;
 		if (wbn) begin n_name <= n_name + 1; if (dut.backend.dcache.filling) n_fil <= n_fil + 1; end
-		nxr <= (wbn && dut.backend.dcache.names) || (nxr && !dut.backend.dcache.k_fl);
+		nxr <= (wbn && dut.backend.dcache.g_ext.names) || (nxr && !dut.backend.dcache.k_fl);
 		if (nxr && dut.backend.dcache.xrun && dut.backend.dcache.k_fl) n_nent <= n_nent + 1;
 	end
 	generate for (genvar w = 0; w < 4; w++) for (genvar h = 0; h < 4; h++) begin : g_db
