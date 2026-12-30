@@ -282,7 +282,7 @@ in the task file named.
 | Item | Kind of reason | Task file |
 |---|---|---|
 | Third pipe | poor value: 0.5 to 3 % | W301 |
-| 128-bit AMMX, V0-V31 | not documented; not in released 68080 cores | W302 |
+| 128-bit AMMX, V0-V31 | not documented; not in released 68080 cores | T087 (planned, last) |
 | "3DNOW" FPU | encodings without semantics (FP8-FP31 and three operands through BANK: `FPU_BANK`, T082) | W303 |
 | SPLAT, PABS, new MOVE8/16/32 forms, MOVS/MOVZ at $0E00, CLR32, HINT, RPC, BGND | not documented | W304 |
 | TEX, REX | belongs to the SAGA chipset | W305 |
