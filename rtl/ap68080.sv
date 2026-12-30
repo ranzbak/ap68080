@@ -30,6 +30,7 @@ module ap68080
 	parameter int RAS_N    = ap68080_pkg::RAS_N,
 	parameter int SB_N     = ap68080_pkg::SB_N,
 	parameter bit EXT_WRITER = ap68080_pkg::EXT_WRITER,
+	parameter bit EXT_SCREEN = ap68080_pkg::EXT_SCREEN,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
 	parameter bit XC7      = ap68080_pkg::XC7
 )(
@@ -56,6 +57,8 @@ module ap68080
 	// EXT_WRITER: the unit has written into the 64 bytes at ext_addr (modulo 4 MB, so an address in the memory chip does if boards lie there in steps of 4 MB) and memory has them: one clock, every second one at most, the last not after ext_busy falls; it has work
 	input  wire logic         ext_stb, ext_busy,
 	input  wire logic [21:6]  ext_addr,
+	// EXT_SCREEN: the screen unit has a mode on, its own or a driver's, so a store to $DFF1EC names a picture; ext_busy is high too while its registers name one that this cache may hold
+	input  wire logic         ext_scr,
 	input  wire logic  [2:0]  ipl_n,
 	output logic [31:0]       cacr_out, vbr_out,
 	output logic              nresetout, cache_maint,
@@ -65,7 +68,7 @@ module ap68080
 );
 	localparam int BANKS = X080 && FINT_HW ? FPU_BANK : 0;     // ap68080_x080.sv works out the destination of every FPU instruction
 `ifndef SYNTHESIS
-	initial if (PIPES > 2 || FPU_DIV != 1 || XC7) $error("ap68080: not implemented yet");
+	initial if (PIPES > 2 || FPU_DIV != 1 || XC7 || (EXT_SCREEN && !EXT_WRITER)) $error("ap68080: not implemented yet");
 `endif
 
 	// reset: one register per part of the core, so that no net crosses the whole of it.  Not to be merged into one
@@ -200,8 +203,8 @@ module ap68080
 	final if (cost_want != 0 && cost_min != cost_want) $display("FAIL: a wrong prediction costs %0d clocks, expected %0d", cost_min, cost_want);
 	always_ff @(posedge clk) if (!rst && |u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end
 `endif
-	ap68080_backend #(.PIPES(PIPES), .FUSE_ON(FUSE), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_IDLE(EXT_IDLE), .FPU_ON(FPU), .X080_ON(X080), .FINT_ON(FINT_HW), .FTRANS_ON(FTRANS_HW), .FPU_BANK(BANKS), .PCR_M(PCR_MODE)) backend (.clk, .rst,
-		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_wt, .ext_stb, .ext_busy, .ext_ln(ext_addr), .dc_de(cacr[31]),
+	ap68080_backend #(.PIPES(PIPES), .FUSE_ON(FUSE), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_IDLE(EXT_IDLE), .FPU_ON(FPU), .X080_ON(X080), .FINT_ON(FINT_HW), .FTRANS_ON(FTRANS_HW), .FPU_BANK(BANKS), .PCR_M(PCR_MODE)) backend (.clk, .rst,
+		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_wt, .ext_stb, .ext_busy, .ext_ln(ext_addr), .ext_scr, .dc_de(cacr[31]),
 		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
 		.rst_req, .rst_ack, .st_ln, .st_hit, .st_new, .xi_v, .xi_ln, .xi_busy(xh_v || own_xh), .refetch,
 		.fill_req, .fill_cach, .fill_dc, .fill_addr, .fill_v, .fill_last, .fill_keep, .fill_bad, .fill_data, .fe_v, .fe_pc, .fe_fa,
