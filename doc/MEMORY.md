@@ -201,15 +201,16 @@ Not covered: interrupts that leave less than about 512 clocks between them for e
 **A screen unit that shows pictures in cached memory** (S04, `EXT_SCREEN`, off by default, needs `EXT_WRITER`; `t_screen`, `tb_extw SCREEN=1`). It is the mechanism above with a second kind of store in front of it: one that *names a picture*.
 
 - *Which stores*: any that writes a byte of the mode (`$00DFF1F4/1F5`), or, while `ext_scr` is high, of the address (`$00DFF1EC` to `$1EF`); by its byte lanes, so every size and MOVEM, MOVE16, a 64-bit store count.
-- *Which values*: a mode with size 1 to 21 and format 1 to 6, 8 to `$B` or `$E` (of a byte store only the half that is written is looked at); an address with a byte written that is not 0. Zeros and other modes do nothing.
+- *Which values*: a mode with size 1 to 21 and format 1 to 6, 8 to `$B` or `$E` (of a byte store only the half that is written is looked at), and while `ext_scr` is high size 0 with such a format too (a player over a driver's screen);
+  an address with a byte written that is not 0, unless the store has its top byte and that lies in the board that is written through anyway (`z3ram_rtg`: a picture in the graphics card's memory). Zeros and other modes do nothing.
 - The value is known in WB only. So while memory is not up to date the store is issued again once in any case: the first pass is a question. WB looks at the value, on `rot`, and starts the push or sets `xp`, with which the
-  store passes the second time. While memory is up to date, a naming store is a plain device store.
+  store passes the second time. An interrupt that waits clears `xp`: its handler comes in front of the store and may name a picture itself. While memory is up to date, a naming store is a plain device store.
 - The value of a store whose data a unit makes (FMOVE, a bit field) does not exist when it is asked: it counts as naming.
 - The picture stays right for as long as the wrapper holds `ext_busy`: while the screen's registers **as written, by the CPU or by the Copper**, have a mode on and an address outside of the memory that is written through
   anyway. It must be high within 1.2 ms of the naming store. `ext_scr` too comes from the mode as written.
 
-Not covered: a Copper that names a picture when no store of the CPU has done so and none is held; an address of which the CPU writes only a low word of 0; a mode or address written through a mirror of the registers.
-With no mode on, a store to `$DFF1F4` starts about ten clocks later than without `EXT_SCREEN`; no other store moves.
+Not covered: a driver that opens its screen after the program has named its address (the core does not see the driver's registers; right from the program's next name on); a Copper that names a picture when no store of the CPU has done so and none is held; an address of which the CPU writes only a low word of 0; a mode or address written through a mirror of the registers.
+With no mode on, a store to `$DFF1F4` is issued twice; no other store moves. The store buffer hides it in a loop of stores (1,000 stores: the same 97,056 clocks in `sim/kick`); with a chipset read behind it it costs 2 clocks.
 
 **Resets.** The 68040's reset leaves the data cache alone and its RESET instruction touches neither cache (UM 8.2.1, 4.1; `t_halt` 5 checks the first). On the Amiga both
 take the Zorro RAM from its address, Kickstart starts with CINVA BC, and the host may write memory while `rst_n` is low. A dirty line that waits for the program would be lost, or

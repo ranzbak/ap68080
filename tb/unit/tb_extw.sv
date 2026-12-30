@@ -9,7 +9,7 @@
 // graphics card's (z3ram_rtg: cached, write-through), the others copyback in three seeds of four.
 // SCREEN=1 (EXT_SCREEN, S04): and a screen unit.  $DFF1F4 mode, $DFF1EC address, $DFF1DC bit 0 a driver's screen is on.  It holds ext_busy while they name a picture at $01xxxxxx, and then a
 // "Copper" changes the address now and then.  The program names pictures, clears the registers, writes junk, in words and long words; while a picture that it has named is on it looks at memory behind the
-// cache ($00xxxxxx, the same memory, noncachable), where every store must be.  In one seed of five nobody names anything: no push.  In two of five the drawing unit has no jobs, so that a push can only be a name's.  White box: no dirty bit while the cache says that memory is right.
+// cache ($00xxxxxx, the same memory, noncachable), where every store must be.  In one seed of five nobody names anything, in every second of these with a screen on that shows the card: no push.  In that one and in another one the drawing unit has no jobs: a push can only be a name's.  White box: no dirty bit while the cache says that memory is right.
 // Checked: registers and memory at the end; first of all a line of the card read, changed by the unit and read again; a job waits for the posted store only, however busy the CPU is; that all of this has happened.
 `default_nettype none
 module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0);
@@ -43,6 +43,9 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0);
 	logic [15:0] smode = '0; logic [31:0] sadr = '0; logic sdrv = 1'b0, son = 1'b0, held = 1'b0;
 	function automatic logic listed(input logic [15:0] v);
 		listed = v[15:8] >= 1 && v[15:8] <= 21 && v[7:0] inside {[1:6], [8:11], 14};
+	endfunction
+	function automatic logic sized0(input logic [15:0] v);         // over a driver's screen a mode too
+		sized0 = v[15:8] == 0 && listed({8'd1, v[7:0]});
 	endfunction
 	int n_name = 0, n_nent = 0, n_fil = 0, n_look = 0, n_cop = 0, n_quiet = 0, ent0;
 	logic nxr = 1'b0;                                 // the push that begins is a name's
@@ -166,9 +169,9 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0);
 			logic [7:0] y;
 			y = 8'(v >> (8 * ((s.sz == 2 ? 3 : 1) - i)));
 			case (s.off + i)
-				'h1EC, 'h1ED, 'h1EE, 'h1EF: begin padr[8 * ('h1EF - s.off - i) +: 8] = y; if (y != 0 && was) posi = 1'b1; end
+				'h1EC, 'h1ED, 'h1EE, 'h1EF: begin padr[8 * ('h1EF - s.off - i) +: 8] = y; if (y != 0 && was && !(s.off == 'h1EC && 5'(v >> (s.sz == 2 ? 27 : 11)) == 5'b01000)) posi = 1'b1; end
 				'h1F4: pmode[15:8] = y;
-				'h1F5: begin pmode[7:0] = y; if (listed(pmode)) posi = 1'b1; end
+				'h1F5: begin pmode[7:0] = y; if (listed(pmode) || (was && sized0(pmode))) posi = 1'b1; end
 				'h1DD: pdrv = y[0];
 				default: ;
 			endcase
@@ -231,10 +234,10 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0);
 	endtask
 	task automatic build();
 		int top, near;
-		logic quiet, nojob;                      // nojob: a push can only be a name's
+		logic quiet, qcard, nojob;               // nojob: a push can only be a name's; qcard: with a screen on, that shows the card's memory
 		step_t s;
-		quiet = SCREEN && seed % 5 == 0;
-		nojob = SCREEN && seed % 5 < 3;
+		quiet = SCREEN && seed % 5 == 0; qcard = quiet && seed % 10 == 0;
+		nojob = SCREEN && seed % 5 < 2;
 		void'($urandom(seed));
 		p.delete();
 		foreach (b[i]) b[i] = 8'($urandom);
@@ -305,11 +308,11 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0);
 					s.k = 11; s.sz = 1; v = $urandom_range(quiet ? 4 : 11);
 					case (v)
 						0: begin s.off = 'h1F4; s.len = 0; end
-						1: begin s.off = 'h1F4; do s.len = $urandom_range(3) == 0 ? 16'hFFFF : $urandom_range(16'h1FFF); while (listed(16'(s.len))); end
-						2: begin s.off = 'h1EC; s.sz = 2; s.len = 0; end
+						1: begin s.off = 'h1F4; do s.len = $urandom_range(3) == 0 ? 16'hFFFF : $urandom_range(16'h1FFF); while (listed(16'(s.len)) || (qcard && sized0(16'(s.len)))); end
+						2: begin s.off = 'h1EC; s.sz = 2; s.len = qcard ? 32'h40000000 | $urandom_range(28'h7FFFFFF) : 0; end
 						3: begin s.off = 'h1F2; s.sz = 2; s.len = $urandom_range(65535) << 16; end                  // $1F4: 0
-						4: begin s.off = 'h1EC + 2 * $urandom_range(1); s.sz = $urandom_range(2, 1); s.len = quiet ? 32'h01000000 >> (s.sz == 1 ? 16 : 0) : 0; if (s.off == 'h1EE) s.sz = 1; end   // (quiet: nothing is on)
-						5, 6: begin s.off = 'h1F4; s.len = $urandom_range(21, 1) << 8 | $urandom_range(6, 1); end
+						4: begin s.off = 'h1EC + 2 * $urandom_range(1); s.sz = $urandom_range(2, 1); s.len = quiet ? 32'h01000000 >> (s.sz == 1 ? 16 : 0) : 0; if (s.off == 'h1EE) s.sz = 1; if (qcard) begin s.off = 'h1DC; s.sz = 1; s.len = 1; end end   // (quiet: nothing is on)
+						5, 6: begin s.off = 'h1F4; s.len = $urandom_range(21) << 8 | $urandom_range(6, 1); end
 						7: begin s.off = 'h1F2 + 2 * $urandom_range(1); s.sz = 2; s.len = 32'h0B0E_0B0E; end
 						8, 9: begin s.off = 'h1EC; s.sz = 2; s.len = ($urandom_range(3) != 0 ? 32'h01000000 : 32'h40000000) | $urandom_range(24'hFFFFFF); end
 						10: begin s.off = 'h1EC + 2 * $urandom_range(1); s.len = 'h100; end
@@ -390,7 +393,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0);
 		errors += mp.bad;
 		$display("%0d jobs, %0d lines; %0d pushes at the unit's first use, %0d ended by an interrupt (%0d interrupts); %0d lines dropped, %0d fills not kept, %0d drops waited, %0d in the clock behind a fill; %0d polls; a job waited %0d clocks at most for the posted store",
 			n_job, n_ln, n_ent, n_cut, n_irq, n_drop, n_kill, n_blk, n_edge, n_poll, fw_max);
-		if (seeds >= 20 && (n_ent < 100 || n_cut < 10 || n_irq < 200 || n_drop < 1000 || n_kill < 5 || n_blk < 1 || n_edge < 1 || fw_max == 0)) fail("too little has happened");
+		if (seeds >= (SCREEN ? 40 : 20) && (n_ent < 100 || n_cut < 10 || n_irq < 200 || n_drop < 1000 || n_kill < 5 || n_blk < 1 || n_edge < 1 || fw_max == 0)) fail("too little has happened");
 		if (SCREEN) $display("screen: %0d stores looked at, %0d of them during a fill, %0d pushes; %0d looks at memory (3 rounds), %0d changes by the Copper, %0d seeds without a name", n_name, n_fil, n_nent, n_look, n_cop, n_quiet);
 		if (SCREEN && seeds >= 20 && (n_nent < 20 || n_fil < 10 || n_look < 100 || n_cop < 100)) fail("too little has happened with the screen");
 		if (errors == 0) $display("PASS extw seeds %0d to %0d", first, first + seeds - 1); else $display("FAIL extw: %0d errors", errors);

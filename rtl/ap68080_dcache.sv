@@ -83,6 +83,7 @@ module ap68080_dcache
 	input  wire logic [21:6]           ext_ln,     // ... its address modulo 4 MB
 	input  wire logic                  ext_busy,   // ... it has work; or the screen's registers name a picture that lies here
 	input  wire logic                  ext_scr,    // EXT_SCREEN: a mode is on, so the screen's address counts
+	input  wire logic [5:0]            ext_wtb,    // ... {there is one, addr[31:27]}: the board that is always written through; a picture there needs no push
 	output logic                       wt,         // d1_cb must be low
 	output logic                       ex_ag,      // with ex_flt: no fault, the interrupt goes first
 	// DC3: load data comes from a store's result (ap68080_exec.sv)
@@ -683,13 +684,13 @@ module ap68080_dcache
 			always_comb begin
 				nam = m2.wr && !m2.part && m2.a.ln[31:6] == 26'(32'h00DFF1C0 >> 6) && ((m2.a.io == 3'd6 && m2.a.be[4:5] != '0) || (ext_scr && m2.a.io == 3'd5 && m2.a.be[4:7] != '0));
 				for (int i = 0; i < 4; i++) nz[i] = mw.a.be[7-i] && rot[8*i +: 8] != 8'd0;
-				// a size of 1 to 21 and a format of the list; of a store of one byte only that one
-				names = mw.a.ln[9] || exw || (!mw.a.io[1] ? nz != '0 :
-				        (!mw.a.be[4] || (rot[31:24] != 8'd0 && rot[31:24] <= 8'd21)) &&
+				// a size of 1 to 21, or 0 (the driver's) with a screen on, and a format of the list; of a store of one byte only that one
+				names = mw.a.ln[9] || exw || (!mw.a.io[1] ? nz != '0 && !(mw.a.be[4] && {1'b1, rot[31:27]} == ext_wtb) :
+				        (!mw.a.be[4] || (rot[31:24] <= 8'd21 && (rot[31:24] != 8'd0 || (ext_scr && mw.a.be[5])))) &&
 				        (!mw.a.be[5] || (rot[23:20] == 4'd0 && FORMATS[rot[19:16]])));
 			end
 			always_ff @(posedge clk) begin
-				if (v2 && nam) xp <= 1'b0;
+				if ((v2 && nam) || irq) xp <= 1'b0;             // (irq: its handler comes first and may name a picture)
 				if (replay && xtw && cw == C_CONF && !names) xp <= 1'b1;
 				if (rst) xp <= 1'b0;
 			end

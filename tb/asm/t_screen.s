@@ -9,6 +9,8 @@
 ;  10  an interrupt during the push: 1, and memory is right					11  ... its latency
 ; 14  a name right before the 4096 clocks are over, at every clock: the unit's hold comes in time
 ;  12  ... taken in front of the store, which has not been done				13  interrupts around a store that names nothing
+; 15  ... and the handler names a picture: that the store in front of it was asked must not let this one pass
+; 16  a player over a driver's screen (RiVA): the address first, then the screen opens, then $0006: pushed	17  ... the same mode and a new address for every picture: no push while the unit holds
 FAILREG	equ	$F100
 DONEREG	equ	$F102
 IPLREG	equ	$F110
@@ -34,6 +36,7 @@ nirq	equ	$3600
 nown	equ	$3604
 maxl	equ	$3608
 src	equ	$3610
+flip	equ	$3614			; the handler names a picture, and looks here
 
 need	macro				; condition, test
 	b\1.s	.ok\@
@@ -42,9 +45,10 @@ need	macro				; condition, test
 .ok\@:
 	endm
 idle	macro				; copyback again
-	move.w	#2400,d1
-.i\@:	nop
-	dbra	d1,.i\@
+	move.l	(CLOCK).l,d1
+	add.l	#6000,d1
+.i\@:	cmp.l	(CLOCK).l,d1
+	bhi.s	.i\@
 	endm
 
 	org	0
@@ -70,6 +74,7 @@ start:	move.l	(OPTS).l,d0
 	cinva	bc
 	clr.l	(maxl).l
 	clr.l	(nown).l
+	clr.l	(flip).l
 	move.l	#$11110000,d5
 	move.l	#D,(WLO).l
 	move.l	#D+LINES*64,(WHI).l
@@ -79,6 +84,8 @@ start:	move.l	(OPTS).l,d0
 ; what names nothing
 	moveq	#0,d4			; no mode
 	lea	none(pc),a3
+	bsr	nothing
+	lea	none0(pc),a3
 	bsr	nothing
 	moveq	#$10,d4			; one is on
 	lea	none(pc),a3
@@ -124,6 +131,40 @@ start:	move.l	(OPTS).l,d0
 	move.l	#$01020304,(ADR).l
 	bsr	memok
 	need	eq,9
+	idle
+
+; a player over a driver's screen: size 0 names a picture then
+	moveq	#0,d6
+	move.w	#0,(POKEC).l
+	add.l	#$01010000,d5
+	bsr	fill
+	move.l	#$01020304,(ADR).l	; no mode yet: not a name
+	nop
+	bsr	memok
+	need	ne,16
+	move.w	#$10,(POKEC).l		; the screen opens
+	nop
+	move.w	#$0006,(MODE).l
+	move.w	#$30,(POKEC).l		; (within the 4096 clocks)
+	bsr	memok
+	need	eq,16
+	moveq	#5,d3
+.pl:	idle				; longer than write-through lasts by itself
+	addq.w	#1,d6
+	add.l	#$01010000,d5
+	bsr	fill
+	nop
+	bsr	memok
+	need	eq,17
+	move.l	#0,(WWR).l
+	move.l	d5,(ADR).l
+	move.w	#$0006,(MODE).l
+	nop
+	tst.l	(WWR).l
+	need	eq,17
+	dbra	d3,.pl
+	move.w	#$0002,(MODE).l		; the end
+	move.w	#$10,(POKEC).l
 	idle
 
 ; the end of write-through and a name at the same time
@@ -208,6 +249,26 @@ endi:	move.l	(maxl).l,($F104).l
 	addq.w	#1,d3
 	cmp.w	#90,d3
 	bne.s	.n
+; ... and the handler names a picture
+	moveq	#8,d3
+	move.l	#M,(flip).l
+.m:	idle
+	add.l	#$01010000,d5
+	moveq	#FEW,d2
+	bsr	fill
+	clr.l	(nirq).l
+	move.w	#$2000,sr
+	move.w	d3,(IRQIN).l
+	move.w	#7,(MODE).l
+	move.w	#8,(MODE).l
+	nop
+.wm:	tst.l	(nirq).l
+	beq.s	.wm
+	move.w	#$2700,sr
+	addq.w	#1,d3
+	cmp.w	#48,d3
+	bne.s	.m
+	clr.l	(flip).l
 pass:	move.w	#$600D,(DONEREG).l
 	bra.s	*
 delays:	dc.w	200,777,3001,9973,20011,30103,41,0
@@ -308,10 +369,11 @@ memok:	movem.l	d0/a0,-(sp)		; eq: memory has what fill stored
 	rts
 
 	cnop	0,4
-none:	dc.l	n1,n2,n3,n4,n5,n6,n7,n8,n9,n10,n11,n12,n13,n14,n15,n16,n17,n18,n19,n20,n21,n22,n23,0
+none0:	dc.l	n4,0
+none:	dc.l	n1,n2,n3,n5,n6,n7,n8,n9,n10,n11,n12,n13,n14,n15,n16,n17,n18,n19,n20,n21,n22,n23,0
 none1:	dc.l	o1,o2,o3,o4,o5,o6,o7,o8,o9,0
 pic:	dc.l	p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22,p23,0
-pic1:	dc.l	q1,q2,q3,q4,q5,q6,q7,q8,q9,q10,0
+pic1:	dc.l	n4,q1,q2,q3,q4,q5,q6,q7,q8,q9,q10,0
 
 exp	macro				; the long word there, its place
 	move.l	#\1,d0
@@ -536,7 +598,15 @@ h_irq:	move.l	(CLOCK).l,d7
 	move.w	#0,(IPLREG).l
 	sub.l	(RAISED).l,d7
 	addq.l	#1,(nirq).l
-	cmp.l	#unitst,2(sp)
+	tst.l	(flip).l
+	beq.s	.f
+	move.w	#$0102,(MODE).l
+	nop
+	cmp.l	([flip]),d5
+	beq.s	.e
+	moveq	#15,d7
+	bra	fail
+.f:	cmp.l	#unitst,2(sp)
 	bne.s	.e
 	addq.l	#1,(nown).l
 	tst.w	(SMODE).l		; the unit has not got it
