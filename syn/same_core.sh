@@ -21,4 +21,5 @@ SIM=$SIM JOBS=${JOBS:-6} tb/run_tests.sh "$@" > "$d/out.txt"
 grep -v " PASS " "$d/out.txt"
 awk '{for (i = 1; i <= NF; i++) if ($i ~ /^compared=/) {n++; c += substr($i, 10)}} END {printf "%d runs, %d clocks compared, all outputs at each\n", n, c}' "$d/out.txt"
 grep -q "netlist differs\| FAIL " "$d/out.txt" && { echo DIFFERENT; exit 1; }
+grep -q " compared=[1-9]" "$d/out.txt" || { echo "DIFFERENT: nothing was compared"; exit 1; }
 echo SAME

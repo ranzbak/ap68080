@@ -74,6 +74,7 @@ number of pushes. The demo sessions were asked for their real memory use on 2026
 Changed after the design:
 
 - **A new mode of the screen unit keeps everything write-through until the CPU flips.** First it ended when the length was known. Then a program whose Copper flips has dirty lines at the Copper's first one (`sim/kick`, `eaga.c` step 16). The same mode again costs nothing.
+- **The same mode is the same only while the screen stays on**: a `RESET` clears the unit's registers, and a driver's screen may open before the program writes the mode of before (`t_map` 31, 38).
 - An interrupt between a start's question and its second pass asks again; without it the handler's own job could use up the answer (`t_map` 15).
 - A start that passes because everything was write-through for a picture, while the unit's reach is not known, now keeps it so.
 
@@ -102,15 +103,37 @@ Pushes in the last row: 10 today (one a picture, all dirty lines), 30 with the m
 | | LUTs | Registers |
 |---|---|---|
 | `EXT_WRITER` and `EXT_SCREEN` alone, with the drop part | 79 | 75 |
-| with `EXT_MAP` | 276 | 166 |
-| **more** | **197** | **91**, and half a block RAM |
+| with `EXT_MAP` | 265 | 166 |
+| **more** | **186** | **91**, and half a block RAM |
 
-What a part of it costs, by leaving it out: the picture's (all) 73, of these mode and length 23; continued jobs 28; the second map modulo 4 MB 9; the classes of `size`, the step, a name by bytes, the Copper's own push: within the 5 LUTs by which such a count moves.
-To go first if room is needed: the kept mode (17 registers, about 8 LUTs; then RiVA's flips cost what they do today); continued jobs (28 LUTs: every one that comes after an interrupt or a lapse would then be everything).
+What a part of it costs, by leaving it out: the picture (all) 70, of these mode and length 13; continued jobs 25. The second map modulo 4 MB, the classes of `size`, the step, a name by bytes, the Copper's own push: nothing that can be seen (such a count moves by 10 to 15).
+To go first if room is needed: continued jobs (25; every one that comes after a lapse or an interrupt would then have to be everything). Without a screen unit the 70 go by themselves (`EXT_SCREEN=0`).
 
 **Paths to watch** (by reading; `syn/gate_t086.sh` is not run): the map's output, a block RAM without an output register, to the store buffer's copyback bit and the reason "miss", beside the tag compare; address bytes in DC2 to the reason why a store is issued again (5 to 6 levels).
 
-@TESTS@
+**Tests** (cloud VM; the RTL of 94a5a5f where nothing else is said)
+
+| What | Result |
+|---|---|
+| `t_map`, 4 modes of the memory port | passes; checks 1 to 38 |
+| `tb_extw MAP=1`, with SCREEN, SOUND, one and two pipes: seeds 201 to 900 (before the last change of the RTL, a mode after a `RESET`), 1001 to 1200, 1201 to 1400, 2001 to 2150, 2201 to 2350 | pass |
+| `tb_extw SCREEN=1`, map off, 1 to 60 | pass |
+| all programs of `tb/asm`, `EXT_WRITER EXT_SCREEN EXT_MAP=1`, 4 modes (764 runs) | pass; `t_extw`, `t_screen` and `t_scroff` say nothing here: they expect everything write-through and end at once with the map (661 clocks), `t_map` and `tb_extw` stand in for them |
+| random programs in lock step with the reference, all three on | seeds 5000 to 5399: 400 in step, 1,639,595 instructions. (`+define+HI1=0`, which `LOCK` builds get: the bench's memory at $1xxxxxxx, there for the map, is not in the reference; with it 10 of 300 seeds left it) |
+| `tb_backend`, `tb_fill`, `tb_snoop`, lint | pass |
+| **Off = S04** (`syn/same_core.sh`, S04's core 4909797 beside this one, `EXT_WRITER EXT_SCREEN=1`, `EXT_MAP=0`), all programs, 4 modes | **SAME, 756 runs, 641,084,561 clocks compared, all outputs at each** (RTL of 00b35ca; what came later is inside `g_map` only) |
+| ... planted: the engine's registers are not asked once write-through is on; the unit's writes drop nothing | both found, by `t_extw` (1,251,084 clocks differ in one run; 1,329,527 to 1,758,650 in each of the 4 modes). A third, the drop part looks at `xok`, makes no difference to these programs (31,286,466 clocks) |
+| ... `t_extw t_screen t_scroff t_cache t_pair` again on the committed RTL: both switches on / without `EXT_SCREEN` / without both | SAME, 20 runs each: 37,569,859 / 7,050,068 / 510,819 clocks (in the last two the programs of a missing switch end at once) |
+| superproject, both main lines merged: `sim/kick/honig.sh coh eaga map`, `cohteeth eagateeth mapteeth`; `sim/ap080_port`, `sim/ap080_bridge` (also `SNGAP=1`) | pass; every planted fault found |
+
+**Planted faults** (42, one at a time; `t_map` at `+wait=0`, `tb_extw` 60 seeds). 39 are found:
+
+- by both: no push for a new block; the push leaves marked lines out; the second map not looked at; the first or the last block not marked; the marks go while the unit works; the names not walked again after that; a push that an interrupt cut counts; a start does not wait for the walk; a store into a marked
+  block stays in the cache; the Copper's flip not pushed; everything ends too early.
+- by `t_map`: `size` 9 marks 2 blocks; `size`, step, bytes not looked at; lengths not added up, or rounded down; no question after the marks went; a picture one block short; a mode pushes nothing, or ends too early, or any mode is "the same", or the same after a `RESET`; the Copper's or an early address counts as a flip;
+  an interrupt between question and store (two); a start that meets the end of the marks; a start that passes because of a picture; two faults of the order of names and start.
+- by `tb_extw`: the card's lines not told from others (two); the sound does not wait for the write (two).
+- Not found, three, and they change nothing that a program could see: in the question about an address, "everything" for `scr_all` and for a mode on its way (write-through is on by then anyway), and `scr_all` in what ends it (the core's own push begins again a clock later). They stay as a second lock.
 
 **Limits**
 

@@ -144,6 +144,9 @@
 `ifndef EXT_MAP
 `define EXT_MAP 0
 `endif
+`ifndef HI1                                      // the memory at $1xxxxxxx; in lock step 0, the reference has none there
+`define HI1 `EXT_MAP
+`endif
 `ifndef EXT_SOUND
 `define EXT_SOUND 0
 `endif
@@ -184,7 +187,7 @@ wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
-	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(`EXT_MAP ? 16'h0002 : 16'd0), .z3ram_base2(8'd1),
+	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(`HI1 ? 16'h0002 : 16'd0), .z3ram_base2(8'd1),
 	.z3ram_ena2(amiga), .ichip_ena(1'b1), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
 	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext || pk_hold), .ext_scr(pk_scr), .ext_card(1'b0), .scr_n(7'd2), .scr_all(pk_all), .snd_req(1'b0), .snd_ln(26'd0), .snd_ok(),
 	.ipl_n(~ipl_sk),
@@ -214,7 +217,7 @@ logic  [2:0] ev_fc;
 mem_port_model #(.AW(20), .MIRROR01(1), .DEVICE(1)) mem (
 	.clk(clk), .nreset(rst_n),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_size(mem_size),
-	.mem_addr(`EXT_MAP && mem_addr[31:28] == 4'd1 ? {4'd0, mem_addr[27:0]} : mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
+	.mem_addr(`HI1 && mem_addr[31:28] == 4'd1 ? {4'd0, mem_addr[27:0]} : mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_berr(mem_berr), .mem_rdata(mem_rdata),
 	.snoop_stb(mem_snoop_stb), .snoop_addr(mem_snoop_addr),
 	.hold(hold), .tea_req(tea_req), .ext_rdata(32'd0),
