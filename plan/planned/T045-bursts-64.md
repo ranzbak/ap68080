@@ -42,7 +42,7 @@ Under 5 %: the task moves to `plan/wont-fix/` with the numbers.
 (dated lines, only added to)
 
 - 2026-12-31: step 1 (measuring) done as H02 step 1 of the superproject; figures, what is modelled and the proposed port: `plan/complete/in-progress/H02-long-bursts.md` there (branch `cc-h02`).
-  Read and write side together, simulated: MP3 decoder +4.5 %, Gravity +5 to +15, Masagin +10 to +16, Garden +1 to +16, Beta +1; Ink did not finish.  The gate (5 % on mpega or Ink) is missed by mpega and met by three other programs.
+  Read and write side together, simulated: MP3 decoder +4.5 %, Gravity +5 to +15, Masagin +10 to +16, Garden +1 to +16, Ink +20 to +21, Beta +1; with a gather register for the card Gravity +18 to +56, Ink +28.  The gate (5 % on mpega or Ink) is met by Ink.
   The simulator side is here: an experiment behind `H02_EXP` in `ap68080_dcache/biu/backend.sv` (not for an image), the models in `tb/mem_port_model.sv`, `tb/h02.sh` (legs), `tb/h02func.sh` (directed programs).
 
 ## Result
