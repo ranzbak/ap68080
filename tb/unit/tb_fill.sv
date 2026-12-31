@@ -1,24 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // The core while lines are being filled (doc/MEMORY.md section 2): random programs of loads and stores to a few lines, most of them of one
-// set, straight through cold code.  +seeds=<n> (20) +first=<n> (1) +noerr
+// set, straight through cold code.  +seeds=<n> (20) +first=<n> (1) +noerr  LONG=1: LONG_LINE
 // Beside the program: chipset writes to the line on the bus (which change nothing), and in every second seed bus errors, each once, on any
 // beat of a read.  The access error handler counts and returns, so the instruction runs again.
 // Checked: registers and memory at the end against the bench's own model; an access error comes only for an operand or an instruction that
 // holds the long word whose beat had an error, not for the rest of a line; and that all of this has happened.
 `default_nettype none
-module tb_fill;
+module tb_fill #(parameter bit LONG = 0);
 	localparam int AW = 20, HOT = 32'h10000;          // the lines: 64 KB up, addressed in the mirror at $01000000
 	logic clk = 1'b0, rst_n = 1'b0;
 	always #5 clk = !clk;
+	logic [3:0] mem_blk;
 	logic mem_req, mem_write, mem_instr, mem_line, mem_ack, mem_burst, mem_berr, halted, snoop_stb = 1'b0, tea_req;
 	logic [1:0] mem_size; logic [2:0] mem_fc, xfer_fc, ev_fc; logic [3:0] ev_be;
 	logic [31:0] mem_addr, mem_wdata, mem_rdata, snoop_addr = '0, xfer_addr, ev_addr, ev_data;
 	logic xfer_v, xfer_rd, ev, ev_rd, ev_err;
-	ap68080 dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr, .mem_size, .mem_line, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
+	ap68080 #(.LONG_LINE(LONG)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr, .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
 		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(1'b1), .z3ram_blk(16'd0), .z3ram_base2(8'd1),
 		.z3ram_ena2(1'b0), .ichip_ena(1'b1), .chip8m(1'b0), .slow_cfg(2'd0), .z3ram_rtg(1'b0), .snoop_stb, .snoop_addr, .ext_stb(1'b0), .ext_addr('0), .ext_busy(1'b0), .ext_scr(1'b0), .ext_card(1'b0), .scr_n(7'd0), .scr_all(1'b0), .snd_req(1'b0), .snd_ln(26'd0), .snd_ok(), .ipl_n(3'b111), .ipl_v20(1'b0),
 		.cacr_out(), .vbr_out(), .nresetout(), .cache_maint(), .debug_halted(halted), .debug_pc(), .debug_fe());
-	mem_port_model #(.AW(AW), .MIRROR01(1)) mp (.clk, .nreset(rst_n), .mem_req, .mem_write, .mem_line, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_rdata,
+	mem_port_model #(.AW(AW), .MIRROR01(1)) mp (.clk, .nreset(rst_n), .mem_req, .mem_write, .mem_line, .mem_blk, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_rdata,
 		.snoop_stb(), .snoop_addr(), .hold(1'b0), .tea_req, .ext_rdata(32'd0), .xfer_v, .xfer_rd, .xfer_addr, .xfer_fc, .ev, .ev_rd, .ev_err, .ev_addr, .ev_data, .ev_be, .ev_fc);
 
 	//---------------------------------------------------------------- the program and its model
@@ -163,7 +164,7 @@ module tb_fill;
 			rst_n = 1'b0; errs = 1'b0;
 			repeat (4) @(posedge clk);
 			#1 build();
-			mp.wait_rand = seed[1]; mp.wait_n = seed % 3; mp.slowack = seed % 5 == 1 ? 12 : seed % 5 == 2 ? 3 : 0; mp.noburst = seed % 7 == 3;
+			mp.wait_rand = seed[1]; mp.wait_n = seed % 3; mp.slowack = seed % 5 == 1 ? 12 : seed % 5 == 2 ? 3 : 0; mp.noburst = seed % 7 == 3; mp.gap16 = seed[2] ? seed % 11 : 0;
 			#1 rst_n = 1'b1; now = 0;
 			while (mp.mem['h5E00 >> 2] != 32'h600DF00D && now < 2000000 && !halted && errors == 0) begin
 				@(posedge clk); #1 errs = seed[0] && now > 2000 && !$test$plusargs("noerr");

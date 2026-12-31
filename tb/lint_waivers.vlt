@@ -27,7 +27,9 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fetch.sv" -match "*'a'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'DC_KB'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'SB_N'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'EXT_*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LONG_LINE'*"
 lint_off -rule PINCONNECTEMPTY -file "*/full.sv" -match "*snd_ok*"      // (no sound unit in that top)
+lint_off -rule PINCONNECTEMPTY -file "*/full.sv" -match "*mem_blk*"     // (0 without LONG_LINE)
 // Byte lanes count upwards from the lowest address, as the 68000 family's do.
 lint_off -rule ASCRANGE -file "*/ap68080_pkg.sv"
 lint_off -rule ASCRANGE -file "*/ap68080_dcache.sv"

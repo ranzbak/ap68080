@@ -98,7 +98,7 @@ logic [31:0] snoop_addr;
 ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .FPU_DIV(`FPU_DIV)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(1'b0), .rst_ack(),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
-	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
+	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(), .mem_blk(),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
 	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(1'b1), .z3ram_blk(16'h0010), .z3ram_base2(8'd0),
 	.z3ram_ena2(1'b0), .ichip_ena(1'b1), .chip8m(1'b0), .slow_cfg(2'd0), .z3ram_rtg(1'b0),

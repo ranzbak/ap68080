@@ -4,11 +4,12 @@
 // for this program, clock counts included.
 `default_nettype none
 module ap68080_pair #(
-	parameter int PIPES = 1, parameter bit FUSE = 1, PAIR_ST = 1, PAIR_MA = 1, PAIR_LU = 1, PAIR_UN = 1, X080 = 1, FINT_HW = 1, FTRANS_HW = 1, parameter int FPU_BANK = 0, PCR_MODE = 1, FPU_DIV = 1, parameter bit EXT_WRITER = 0, EXT_SCREEN = 0, EXT_MAP = 0, EXT_SOUND = 0, parameter int EXT_IDLE = 17
+	parameter int PIPES = 1, parameter bit FUSE = 1, PAIR_ST = 1, PAIR_MA = 1, PAIR_LU = 1, PAIR_UN = 1, X080 = 1, FINT_HW = 1, FTRANS_HW = 1, parameter int FPU_BANK = 0, PCR_MODE = 1, FPU_DIV = 1, parameter bit EXT_WRITER = 0, EXT_SCREEN = 0, EXT_MAP = 0, EXT_SOUND = 0, LONG_LINE = 0, parameter int EXT_IDLE = 17
 )(
 	input  wire logic         clk, rst_n, rst_req,
 	output logic              rst_ack, mem_req, mem_write, mem_instr, mem_line, mem_cach,
 	output logic  [1:0]       mem_size,
+	output logic  [3:0]       mem_blk,
 	output logic [31:0]       mem_addr, mem_wdata,
 	output logic  [2:0]       mem_fc,
 	input  wire logic         mem_ack, mem_burst, mem_berr,
@@ -35,19 +36,20 @@ module ap68080_pair #(
 	typedef struct packed {
 		logic        snd_ok, rst_ack, mem_req, mem_write, mem_instr, mem_line, mem_cach, nresetout, cache_maint, debug_halted;
 		logic  [1:0] mem_size;
+		logic  [3:0] mem_blk;
 		logic  [2:0] mem_fc;
 		logic [31:0] mem_addr, mem_wdata, cacr_out, vbr_out, debug_pc;
 	} out_t;
 	out_t r, n;
-	ap68080 #(.PIPES(PIPES), .FUSE(FUSE), .PAIR_ST(PAIR_ST), .PAIR_MA(PAIR_MA), .PAIR_LU(PAIR_LU), .PAIR_UN(PAIR_UN), .X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK), .PCR_MODE(PCR_MODE), .FPU_DIV(FPU_DIV), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .EXT_IDLE(EXT_IDLE)) rtl (
+	ap68080 #(.PIPES(PIPES), .FUSE(FUSE), .PAIR_ST(PAIR_ST), .PAIR_MA(PAIR_MA), .PAIR_LU(PAIR_LU), .PAIR_UN(PAIR_UN), .X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK), .PCR_MODE(PCR_MODE), .FPU_DIV(FPU_DIV), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LONG_LINE(LONG_LINE), .EXT_IDLE(EXT_IDLE)) rtl (
 		.snd_ok(r.snd_ok), .rst_ack(r.rst_ack), .mem_req(r.mem_req), .mem_write(r.mem_write), .mem_instr(r.mem_instr), .mem_line(r.mem_line), .mem_cach(r.mem_cach),
-		.nresetout(r.nresetout), .cache_maint(r.cache_maint), .debug_halted(r.debug_halted), .mem_size(r.mem_size), .mem_fc(r.mem_fc),
+		.nresetout(r.nresetout), .cache_maint(r.cache_maint), .debug_halted(r.debug_halted), .mem_size(r.mem_size), .mem_blk(r.mem_blk), .mem_fc(r.mem_fc),
 		.mem_addr(r.mem_addr), .mem_wdata(r.mem_wdata), .cacr_out(r.cacr_out), .vbr_out(r.vbr_out), .debug_pc(r.debug_pc), .debug_fe(), .*);
 	n_ap68080 net (
 		.snd_ok(n.snd_ok), .rst_ack(n.rst_ack), .mem_req(n.mem_req), .mem_write(n.mem_write), .mem_instr(n.mem_instr), .mem_line(n.mem_line), .mem_cach(n.mem_cach),
-		.nresetout(n.nresetout), .cache_maint(n.cache_maint), .debug_halted(n.debug_halted), .mem_size(n.mem_size), .mem_fc(n.mem_fc),
+		.nresetout(n.nresetout), .cache_maint(n.cache_maint), .debug_halted(n.debug_halted), .mem_size(n.mem_size), .mem_blk(n.mem_blk), .mem_fc(n.mem_fc),
 		.mem_addr(n.mem_addr), .mem_wdata(n.mem_wdata), .cacr_out(n.cacr_out), .vbr_out(n.vbr_out), .debug_pc(n.debug_pc), .debug_fe(), .*);
-	assign {snd_ok, rst_ack, mem_req, mem_write, mem_instr, mem_line, mem_cach, nresetout, cache_maint, debug_halted, mem_size, mem_fc,
+	assign {snd_ok, rst_ack, mem_req, mem_write, mem_instr, mem_line, mem_cach, nresetout, cache_maint, debug_halted, mem_size, mem_blk, mem_fc,
 	        mem_addr, mem_wdata, cacr_out, vbr_out, debug_pc} = n;
 	assign debug_fe = '0;
 

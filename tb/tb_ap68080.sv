@@ -152,11 +152,20 @@
 `ifndef HI1                                      // the memory at $1xxxxxxx; in lock step 0, the reference has none there
 `define HI1 `EXT_MAP
 `endif
+`ifndef LONG_LINE
+`define LONG_LINE 0
+`endif
+
 `ifndef EXT_SOUND
 `define EXT_SOUND 0
 `endif
 `ifndef EXT_IDLE
 `define EXT_IDLE 12
+`endif
+
+// MEM_AW: 2**MEM_AW bytes of memory.  24 for whole programs with their data: the registers are then in the first 64 KB only (and at $0100Fxxx)
+`ifndef MEM_AW
+`define MEM_AW 20
 `endif
 
 module tb_ap68080;
@@ -167,6 +176,7 @@ logic rst_n = 1'b0;
 logic rst_req = 1'b0, rst_ack;
 
 logic        mem_req, mem_write, mem_line, mem_ack, mem_burst, mem_berr;
+logic  [3:0] mem_blk;
 logic  [1:0] mem_size;
 logic [31:0] mem_addr, mem_wdata, mem_rdata;
 logic  [2:0] mem_fc;
@@ -189,9 +199,9 @@ wire   [3:0] ipl_sk = ({ipl_20, ipl_lvl} & ~ipl_lagm) | (ipl_old & ipl_lagm);
 `define CORE ap68080
 `define CMT dut.cmt
 `endif
-`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_SCREEN(`EXT_SCREEN), .EXT_MAP(`EXT_MAP), .EXT_SOUND(`EXT_SOUND), .EXT_IDLE(`EXT_IDLE)) dut (
+`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_SCREEN(`EXT_SCREEN), .EXT_MAP(`EXT_MAP), .EXT_SOUND(`EXT_SOUND), .LONG_LINE(`LONG_LINE), .EXT_IDLE(`EXT_IDLE)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(rst_req), .rst_ack(rst_ack),
-	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
+	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line), .mem_blk(mem_blk),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
 	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(`HI1 ? 16'h0002 : 16'd0), .z3ram_base2(8'd1),
@@ -262,9 +272,9 @@ logic        ev, ev_rd, ev_err;
 logic [31:0] ev_addr, ev_data;
 logic  [3:0] ev_be;
 logic  [2:0] ev_fc;
-mem_port_model #(.AW(20), .MIRROR01(1), .DEVICE(1)) mem (
+mem_port_model #(.AW(`MEM_AW), .MIRROR01(1), .DEVICE(1)) mem (
 	.clk(clk), .nreset(rst_n),
-	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_size(mem_size),
+	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_blk(mem_blk), .mem_size(mem_size),
 	.mem_addr(`HI1 && mem_addr[31:28] == 4'd1 ? {4'd0, mem_addr[27:0]} : mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_berr(mem_berr), .mem_rdata(mem_rdata),
 	.snoop_stb(mem_snoop_stb), .snoop_addr(mem_snoop_addr),
@@ -276,7 +286,7 @@ mem_port_model #(.AW(20), .MIRROR01(1), .DEVICE(1)) mem (
 wire        xfer_code = xfer_fc == 3'd2 || xfer_fc == 3'd6;
 wire        ev_code   = ev_fc == 3'd2 || ev_fc == 3'd6;
 wire        wr        = ev && !ev_rd && !ev_err;              // a write reached the memory:
-wire [15:0] wa        = ev_addr[15:0];                        // to this address (a byte: its own),
+wire [15:0] wa        = `MEM_AW > 20 && ev_addr[23:16] != 0 ? 16'h0 : ev_addr[15:0];                        // to this address (a byte: its own),
 wire [15:0] ww        = ev_addr[1] ? ev_data[15:0] : ev_data[31:16];  // this word
 
 int          result /*verilator public_flat_rw*/;             // 0 running, 1 pass, 2 fail (public: doc/TRAPS.md S3)
@@ -300,7 +310,7 @@ always_comb begin
 	tea_req = 1'b0;
 	if (xfer_v) begin
 		if (wtea_arm && !xfer_rd && xfer_addr == wtea_a)                          tea_req = 1'b1;
-		if (berr_arm && !xfer_code && xfer_addr[15:0] == 16'hF140)                tea_req = 1'b1;
+		if (berr_arm && !xfer_code && xfer_addr[15:0] == 16'hF140 && (`MEM_AW <= 20 || xfer_addr[23:16] == 0))                tea_req = 1'b1;
 		if (fberr_arm && xfer_code && xfer_addr[15:2] == fberr_a[15:2])           tea_req = 1'b1;
 		if (fbk_on && xfer_code && xfer_addr[31:2] == {16'd0, fbk_a[15:2]})       tea_req = 1'b1;
 		if (bel_a != 0 && xfer_addr[31:2] == bel_a[31:2])                         tea_req = 1'b1;
@@ -540,7 +550,7 @@ always_ff @(posedge clk)
 //--------------------------------------------------------------------------
 // run
 //--------------------------------------------------------------------------
-logic [15:0] img [0:(1 << 19) - 1];
+logic [15:0] img [0:(1 << (`MEM_AW - 1)) - 1];
 string       prog;
 int          timeout, cap, resets, quiet;
 
@@ -566,9 +576,9 @@ initial begin
 	if (!$value$plusargs("cap=%d", cap)) cap = 7;
 	trace = $test$plusargs("trace") != 0;
 	result = 0; errors = 0; cycles = 0; stamp_prev = 0; resets = 0;
-	for (int i = 0; i < (1 << 19); i++) img[i] = 16'h0000;
+	for (int i = 0; i < (1 << (`MEM_AW - 1)); i++) img[i] = 16'h0000;
 	$readmemh(prog, img);
-	for (int i = 0; i < (1 << 18); i++) mem.mem[i] = {img[2 * i], img[2 * i + 1]};
+	for (int i = 0; i < (1 << (`MEM_AW - 2)); i++) mem.mem[i] = {img[2 * i], img[2 * i + 1]};
 	mem.mem[16'hF160 >> 2] = {cap[15:0], 16'h0000};
 	mem.mem[16'hF170 >> 2] = {15'd0, irq_rand, 16'd0};
 	mem.mem[16'hF174 >> 2] = '0;

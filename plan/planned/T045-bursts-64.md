@@ -41,6 +41,9 @@ Under 5 %: the task moves to `plan/wont-fix/` with the numbers.
 
 (dated lines, only added to)
 
+- 2026-12-31: measured as H02 step 1 of the superproject (`plan/complete/in-progress/H02-long-bursts.md` there, branch `cc-h02`; the simulator experiment behind it is this branch's 307fac7): the gate is met by Ink (+20 %; mpega +4.5 %).
+- 2026-12-31: the read side: parameter `LONG_LINE` and port `mem_blk` (`ap68080_biu.sv`; `doc/MEMORY.md` section 5), used by H02 part B there. The write side is part C.
+
 ## Result
 
 (test command, result, commit hash)

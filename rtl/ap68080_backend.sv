@@ -12,6 +12,7 @@ module ap68080_backend
 	parameter bit EXT_SCREEN = ap68080_pkg::EXT_SCREEN,
 	parameter bit EXT_MAP  = ap68080_pkg::EXT_MAP,
 	parameter bit EXT_SOUND = ap68080_pkg::EXT_SOUND,
+	parameter bit LONG_LINE = ap68080_pkg::LONG_LINE,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
 	parameter bit FPU_ON  = ap68080_pkg::FPU,
 	parameter bit X080_ON = ap68080_pkg::X080,
@@ -86,6 +87,7 @@ module ap68080_backend
 	output logic                     nresetout,
 	// memory port
 	output logic                     mem_req, mem_write, mem_instr, mem_line, mem_cach,
+	output logic  [3:0]              mem_blk,
 	output logic  [1:0]              mem_size,
 	output logic [31:0]              mem_addr, mem_wdata,
 	output logic  [2:0]              mem_fc,
@@ -235,10 +237,10 @@ module ap68080_backend
 			.u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .fst_ra, .fst_rd, .fst_rn, .ex_fcp, .ex_fbc, .fbc_tk, .fp_bsy, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_piped, .fp_slow, .fp_stsy, .fp_ccb, .rej(u_rej), .rej_x, .rej_d(u_rejd), .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .cm_addr, .dc_do, .dc_op, .dc_rdy, .irq(x_irq), .dc_int, .dc_cut, .dc_wrap, .tt);
 	end endgenerate
-	ap68080_biu biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_pend, .dw_v(dw_go), .dw, .dw_data, .w_end, .w_bad, .w_addr, .w_data, .dw_rdy(dw_free), .dw_busy, .dw_bus, .dr_v, .dr_fill, .dr,
+	ap68080_biu #(.LONG_LINE(LONG_LINE)) biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_pend, .dw_v(dw_go), .dw, .dw_data, .w_end, .w_bad, .w_addr, .w_data, .dw_rdy(dw_free), .dw_busy, .dw_bus, .dr_v, .dr_fill, .dr,
 		.if_v(fill_req && if_ok), .if_addr(fill_addr), .if_cach(fill_cach), .dr_beat, .if_beat(fill_v), .if_last(fill_last), .if_keep(fill_keep), .rd_word, .rd_be,
 		.rd_data(fill_data), .dr_done, .rd_err, .rd_bad(fill_bad),
-		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_size, .mem_addr, .mem_wdata, .mem_fc,
+		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_blk, .mem_size, .mem_addr, .mem_wdata, .mem_fc,
 		.mem_ack, .mem_burst, .mem_berr, .mem_rdata);
 endmodule
 `default_nettype wire

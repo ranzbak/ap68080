@@ -4,11 +4,12 @@
 // when the store buffer is empty sees every store.
 //   store, single read   the lanes of acc_t.be as aligned bytes, words and long words, lowest address first
 //   line fill            four 16-byte requests, the one with the wanted double word first; long words one by one
-//                        when the answer is no burst
+//                        when the answer is no burst.  LONG_LINE: a line that is cached is one request, mem_blk = 1111 (doc/MEMORY.md section 5)
 // A bus error ends its beat like an answer; the read's owner sees it with the beat (rd_bad), a write's in w_end's clock.
 `default_nettype none
 module ap68080_biu
 	import ap68080_pkg::acc_t;
+#(parameter bit LONG_LINE = ap68080_pkg::LONG_LINE)
 (
 	input  wire logic         clk, rst,
 	input  wire logic         sup,            // supervisor, for the FC of an instruction fetch
@@ -41,6 +42,7 @@ module ap68080_biu
 	output logic              rd_bad,         // with dr_beat, if_beat: this one had an error
 	// memory port
 	output logic              mem_req, mem_write, mem_instr, mem_line, mem_cach,
+	output logic  [3:0]       mem_blk,
 	output logic  [1:0]       mem_size,
 	output logic [31:0]       mem_addr, mem_wdata,
 	output logic  [2:0]       mem_fc,
@@ -71,7 +73,13 @@ module ap68080_biu
 	end
 	wire logic [31:0] ww = off == 2'd0 && psz == 2'd1 ? {16'd0, wd[31:16]} : psz != 2'd0 ? wd : {24'd0, wd[{~off, 3'd0} +: 8]};
 	wire logic        ack  = mem_req && (mem_ack || mem_berr);
-	wire logic        last = !(mem_ack && mem_burst) || beat == 2'd3;
+	logic             l64, end_q;            // the request is for the whole line; its next beat is the last (a register: mem_ack comes late)
+	assign mem_blk = {4{l64}};
+	wire logic        last = !(mem_ack && mem_burst) || (LONG_LINE ? end_q : beat == 2'd3);
+	always_ff @(posedge clk)
+		if (!LONG_LINE) {l64, end_q} <= '0;
+		else if (st == B_PREP) begin l64 <= fill && left == 4'd15; end_q <= 1'b0; end
+		else if (ack) end_q <= beat == 2'd2 && (!l64 || left[3:2] == 2'd0);
 
 	logic  [0:7] be_q;                       // lanes of the piece on the port
 	assign dw_rdy = st == B_IDLE;

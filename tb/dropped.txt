@@ -14,6 +14,7 @@ audit_negx_mmufault MMU: a write protected page; audit_negx_0 and _1 (bus error)
 audit_roxl_mmufault MMU: a write protected page; audit_roxl_0 and _1 (bus error) run
 audit_rte_mmu MMU: RTE's frame crosses into an invalid page. Checked
 audit_rte_mmu_prefetch_control MMU: the same frame, its second page read before the RTE. Checked
+bench_burst not a test: measures loops over 512 KB, needs 16 MB (DEFS=+define+MEM_AW=24); it checks its results there
 cputest_mon not a test: the monitor program of tb/tb_cputest.sv
 t_atcprobe MMU: nonresident entries of the address translation cache
 t_bitfield_mmu MMU: a bit field at the end of an 8 KB page. Checked
