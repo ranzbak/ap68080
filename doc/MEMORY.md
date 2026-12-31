@@ -198,18 +198,19 @@ it, it may) and does not rely on what it reads of a target. These are the rules 
 
 Not covered: interrupts that leave less than about 512 clocks between them for ever (the push begins again each time, it has no count like CPUSHA's); the instruction cache (code that the unit draws); a unit with other registers (the card's blitter: its driver pushes); the unit's writes while its registers have not been used for 1.2 ms and `ext_busy` is low.
 
-**A screen unit that shows pictures in cached memory** (S04, `EXT_SCREEN`, off by default, needs `EXT_WRITER`; `t_screen`, `tb_extw SCREEN=1`). It is the mechanism above with a second kind of store in front of it: one that *names a picture*.
+**A screen unit that shows pictures in cached memory** (S04, `EXT_SCREEN`, off by default, needs `EXT_WRITER`; `t_screen`, `t_scroff`, `tb_extw SCREEN=1`). It is the mechanism above with a second kind of store in front of it: one that *names a picture*.
 
 - *Which stores*: any that writes a byte of the mode (`$00DFF1F4/1F5`), or, while `ext_scr` is high, of the address (`$00DFF1EC` to `$1EF`); by its byte lanes, so every size and MOVEM, MOVE16, a 64-bit store count.
 - *Which values*: a mode with size 1 to 21 and format 1 to 6, 8 to `$B` or `$E` (of a byte store only the half that is written is looked at), and while `ext_scr` is high size 0 with such a format too (a player over a driver's screen);
   an address with a byte written that is not 0, unless the store has its top byte and that lies in the board that is written through anyway (`z3ram_rtg`: a picture in the graphics card's memory). Zeros and other modes do nothing.
 - The value is known in WB only. So while memory is not up to date the store is issued again once in any case: the first pass is a question. WB looks at the value, on `rot`, and starts the push or sets `xp`, with which the
-  store passes the second time. An interrupt that waits clears `xp`: its handler comes in front of the store and may name a picture itself. While memory is up to date, a naming store is a plain device store.
+  store passes the second time. The next access clears `xp`, whatever it is: that is the store that was asked, also when `ext_scr` has fallen meanwhile and it is no name any more (`t_scroff`). No interrupt comes between: the group of a
+  store that is asked commits nothing (`t_screen` 15). While memory is up to date, a naming store is a plain device store.
 - The value of a store whose data a unit makes (FMOVE, a bit field) does not exist when it is asked: it counts as naming.
 - The picture stays right for as long as the wrapper holds `ext_busy`: while the screen's registers **as written, by the CPU or by the Copper**, have a mode on and an address outside of the memory that is written through
   anyway. It must be high within 1.2 ms of the naming store. `ext_scr` too comes from the mode as written.
 
-Not covered: a driver that opens its screen after the program has named its address (the core does not see the driver's registers; right from the program's next name on); a Copper that names a picture when no store of the CPU has done so and none is held; an address of which the CPU writes only a low word of 0; a mode or address written through a mirror of the registers.
+Not covered: a driver that opens its screen after the program has named its address (the core does not see the driver's registers; right from the program's next name on); a Copper that names a picture when no store of the CPU has done so and none is held; an address of which the CPU writes only a low word of 0 (so also: the high word, more than 2**`EXT_IDLE` clocks of nothing, then a low word of 0); a mode or address written through a mirror of the registers.
 With no mode on, a store to `$DFF1F4` is issued twice; no other store moves. The store buffer hides it in a loop of stores (1,000 stores: the same 97,056 clocks in `sim/kick`); with a chipset read behind it it costs 2 clocks.
 
 **Write-through only where a unit is at work** (T086, `EXT_MAP`, off by default, needs `EXT_WRITER`; `t_map`, `tb_extw MAP=1`). The two mechanisms above make every store of the program write-through; this limits it to the

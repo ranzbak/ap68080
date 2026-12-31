@@ -180,7 +180,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 				12'h274: rv <= ev_data;
 				12'h1E6: if (!MAP) errors++;
 				12'h25E: begin q.push_back('{rs + ru, (rm ? rz : rt) + rv, int'(ev_data[15:0])}); n_job <= n_job + 1; end
-				12'h1DC, 12'h1E8, 12'h1EA, 12'h1EC, 12'h1EE, 12'h1F2, 12'h1F4, 12'h1F6: if (!SCREEN) errors++;
+				12'h1DC, 12'h1E8, 12'h1EA, 12'h1EC, 12'h1EE, 12'h1F0, 12'h1F2, 12'h1F4, 12'h1F6: if (!SCREEN) errors++;
 				default: begin errors++; $display("FAIL extw: a write to %08x", ev_addr); end
 			endcase
 			end
@@ -338,7 +338,9 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 			end
 			9: begin w16(16'h3C39); w32(32'h00DFF264); w16(16'h66F8); end              // MOVE.W $DFF264,D6; BNE.S
 			11: begin
-				if (s.sz == 2) begin w16(16'h23FC); w32(32'(s.len)); end else begin w16(16'h33FC); w16(16'(s.len)); end
+				if (s.sz == 2) begin w16(16'h23FC); w32(32'(s.len)); end
+				else if (s.off == 'h1EE && s.m == 1) begin w16(16'h2C3C); w32({16'h4000, 16'(s.len)}); w16(16'h33C6); end     // MOVE.W D6, whose upper half looks like the card
+				else begin w16(16'h33FC); w16(16'(s.len)); end
 				w32(32'h00DFF000 + 32'(s.off));
 				if (s.off == 'h1DC) begin w16(16'h3C39); w32(32'h00DFF264); end     // (a driver's switch is seen when it has arrived)
 			end
@@ -423,6 +425,19 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		s.k = 1; s.off = 14; p.push_back(s); encode(s); s.n = 1; s.off = 20; p.push_back(s); encode(s);
 		s.k = 9; p.push_back(s); encode(s);
 		s.k = 0; s.sz = 2; s.off = 8; p.push_back(s); encode(s);
+		end
+		// the address while nothing is on (no name), a driver's screen opens, then the low word alone: a name
+		if (SCREEN && !quiet) begin
+			s = '{k: 10, sz: 0, n: 0, m: 0, a: 1, off: 127, d: 0, doff: 0, len: 0}; repeat (2) begin p.push_back(s); encode(s); end
+			s = '{k: 1, sz: 2, n: 3, m: 0, a: 1, off: 72, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
+			s = '{k: 11, sz: 2, n: 0, m: 0, a: 0, off: 'h1EC, d: 0, doff: 0, len: 32'h01000000}; p.push_back(s); encode(s); name(s);
+			s.sz = 1; s.off = 'h1DC; s.len = 1; p.push_back(s); encode(s); name(s);
+			s.off = 'h1EE; s.m = 1; s.len = 'h100;
+			if (seed[0]) begin s.sz = 2; s.len = 32'h01004000; end              // $1EE and $1F0: the second word lies where a top byte would
+			p.push_back(s); encode(s); name(s);
+			s = '{k: 12, sz: 2, n: 4, m: 0, a: 1, off: 72, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
+			s.k = 1; s.off = 76; p.push_back(s); encode(s);
+			for (int i = 72; i < 80; i++) own[AW'(a[1] + 32'(i))] = 2'd3;           // nobody else writes there: what was seen is compared at the end
 		end
 		repeat (300) begin
 			int x, n, lim;
