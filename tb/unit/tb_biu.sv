@@ -9,7 +9,7 @@ module tb_biu import ap68080_pkg::acc_t; #(parameter bit B2B = 0, LONG = 0);
 	logic clk = 1'b0, rst = 1'b1;
 	always #5 clk = !clk;
 	typedef struct { acc_t a; logic [31:0] d, first; int n; } job_t;
-	logic        dw_v = 1'b0, dw_pend = 1'b0, dw_rdy, dw_busy, w_end, w_bad, dr_v = 1'b0, dr_beat, dr_done, rd_err, rd_bad, if_v = 1'b0, if_beat, if_last, if_keep, dr_fill = 1'b0, if_cach = 1'b0, idle;
+	logic        dw_v = 1'b0, dw_pend = 1'b0, dw_rdy, dw_busy, dw_bus, w_end, w_bad, dr_v = 1'b0, dr_beat, dr_done, rd_err, rd_bad, if_v = 1'b0, if_beat, if_last, if_keep, dr_fill = 1'b0, if_cach = 1'b0, idle;
 	logic        mem_req, mem_write, mem_instr, mem_line, mem_cach, mem_ack = 1'b0, mem_burst = 1'b0, mem_berr = 1'b0;
 	acc_t        dw = '0, dr = '0;
 	logic [31:0] dw_data = '0, w_addr, w_data, rd_data, mem_addr, mem_wdata, mem_rdata = '0;
@@ -61,6 +61,7 @@ module tb_biu import ap68080_pkg::acc_t; #(parameter bit B2B = 0, LONG = 0);
 			if (cyc % 256 == 0) mode = rnd(4);              // 0: stores without a pause, 1: with a few, else single ones
 			if (pause != 0) pause--;
 			if (!dw_busy && (busy || dw_v)) fail("dw_busy is low");
+			if (dw_bus != busy) fail("dw_bus is not `a write is on the bus`");
 			if (w_end) begin
 				if (!busy) fail("w_end without a store");
 				if (sent != cur.n) fail("w_end, and bytes are left");
