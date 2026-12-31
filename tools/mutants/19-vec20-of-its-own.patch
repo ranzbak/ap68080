@@ -1,0 +1,7 @@
+fault: ipl_v20 is sampled apart from the level
+test: prog t_vec20 +wait=0
+--- a/rtl/ap68080_commit.sv
++++ b/rtl/ap68080_commit.sv
+@@ -246 +246 @@
+-		if (ipl_a == ipl_b) begin lvl <= ipl_b[2:0]; v20 <= ipl_b == 4'b1_100; end
++		if (ipl_a == ipl_b) lvl <= ipl_b[2:0]; v20 <= ipl_b == 4'b1_100;
