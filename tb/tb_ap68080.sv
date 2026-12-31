@@ -56,7 +56,8 @@
 //               (default $8000)                                            //
 //   $F180 word  region map: 0 all is fast RAM (at reset); 1 (+amiga: at   //
 //               reset) an Amiga: chip RAM at 0, fast RAM at $01000000 (a   //
-//               mirror), a device at $00DFF000                             //
+//               mirror), a device at $00DFF000; bit 1: chip RAM goes up to //
+//               $007FFFFF (chip8m); bit 2: mirrors up to $008FFFFF         //
 //   $F184 long  instruction fetches at $00DFFxxx, in beats                 //
 //   $F188 long  data accesses at $00DFF400-$00DFF5FF, a write clears it;   //
 //               the first 64 are at $F300: bit 31 read, 27-24 byte lanes,  //
@@ -161,7 +162,7 @@ logic        halted, nresetout;
 
 // (the bits in ipl_lagm a clock late: ipl_old is the level a clock ago)
 logic  [2:0] ipl_lvl, ipl_lagm, ipl_old;
-logic        amiga;                     // $F180
+logic        amiga, chip8m;             // $F180
 wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
 
 `ifdef NETLIST                                  // syn/netlist_regress.sh: the netlist and the RTL side by side
@@ -177,7 +178,7 @@ wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
 	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(16'd0), .z3ram_base2(8'd1),
-	.z3ram_ena2(amiga), .ichip_ena(1'b1), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
+	.z3ram_ena2(amiga), .ichip_ena(1'b1), .chip8m(chip8m), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
 	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext || pk_hold), .ext_scr(pk_scr),
 	.ipl_n(~ipl_sk),
 	.cacr_out(), .vbr_out(vbr), .nresetout(nresetout), .cache_maint(),
@@ -352,7 +353,7 @@ always_ff @(posedge clk) begin
 		berr_arm <= 1'b1; fberr_arm <= 1'b0; dtea_arm <= 1'b0;
 		fetch_stall <= '0; trst_cnt <= '0;
 		irq_run <= 1'b0; irq_pend <= '0; irq_gap <= 0; irq_7 <= 0;
-		amiga <= $test$plusargs("amiga") != 0;
+		amiga <= $test$plusargs("amiga") != 0; chip8m <= 1'b0;
 	end
 	else begin
 		if (!nresetout && mem_req) begin
@@ -442,7 +443,7 @@ always_ff @(posedge clk) begin
 						if (ww[2:0] == 3'd7) irq_7 <= cycles;
 						if (!irq_pend[ww[2:0]]) begin errors <= errors + 1; $display("FAIL: interrupt %0d taken twice (cycle %0d)", ww[2:0], cycles); end
 					end
-				16'hF180: amiga <= ww[0];
+				16'hF180: {mem.mirror8, chip8m, amiga} <= ww[2:0];
 				16'hF188: mem.mem[16'hF188 >> 2] <= '0;
 				16'hF146: ipl_rst <= ww[7:0];
 				16'hF14A: begin ipl_skw_lvl <= ww[2:0]; ipl_skw <= ww[15:8]; ipl_pulse <= ww[15:8] + 8'({ww[7:4], 1'b0}); end
