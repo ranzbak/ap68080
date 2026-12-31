@@ -15,6 +15,7 @@
 // their value already are mostly not written again.  A picture has so many blocks as its mode and modulo ($DFF1E6) say, and only those are looked at behind the cache.  White box: no dirty line
 // in a marked block, none is dropped; and stores into other blocks do stay in the cache while the unit is busy.
 // SOUND=1 (EXT_SOUND): a third unit reads 64 bytes of the lines A2, A3 and A5 now and then, when it has got its answer; the bytes must be what the CPU had stored when it asked.
+//   Some reads of the unit's status take 200 to 3000 clocks then.  Of the clocks that a push of everything runs or the CPU waits in such a read, an answer may take SNDMAX at most (but for a line that is dirty while it reads: it cannot leave before the read ends; and without the clocks in which the unit, its queue full, holds a store on the bus).
 // Checked: registers and memory at the end; first of all a line of the card read, changed by the unit and read again; a job waits for the posted store only, however busy the CPU is; that all of this has happened.
 `default_nettype none
 module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bit MAP = 0, parameter bit SOUND = 0);
@@ -52,7 +53,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	int jo, jgap, jq, qn = 0, fw = 0, fw_max = 0;
 	wire  dev  = xfer_addr[31:12] == 20'h00DFF;
 	wire  go_w = dev && !xfer_rd && xfer_addr[11:2] == 10'(12'h25C >> 2);
-	assign hold     = xfer_v && ((pv && (!dev || (go_w && !nofence))) || (dev && !xfer_rd && qn >= jq));
+	assign hold     = xfer_v && ((pv && (!dev || (go_w && !nofence))) || (dev && !xfer_rd && qn >= jq) || (dev && xfer_rd && slow != 0));
 	// the screen
 	logic [15:0] smode = '0; logic [31:0] sadr = '0; logic sdrv = 1'b0, son = 1'b0, held = 1'b0;
 	logic [15:0] smod = '0; logic cop = 1'b0; int sbusy = 0, slate = 0;       // MAP: modulo; a Copper has named since the CPU wrote the upper half of the address; the length is being worked out, that begins
@@ -115,6 +116,41 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	end endgenerate
 	// the sound
 	logic [31:0] sad; logic [7:0] was [64]; int sgap = 0, n_snd = 0, n_sdir = 0;
+	int slow = 0, nfl = 0, behind = 0, swt = 0, swmax = 0, n_sbus = 0, n_sps = 0, n_scut = 0; logic drd = 1'b0, sdirty; ap68080_pkg::dcop_t cm_was; logic [31:12] cm_pg;
+	localparam int SNDMAX = 1000;            // (the memory of some seeds is slower than the board's, where 750 is the limit: sim/kick/natty.sh wait of MinimigAGA_TC64)
+	always_comb begin
+		sdirty = 1'b0;
+		for (int w = 0; w < 4; w++) if (sdt[w] == {1'b1, snd_ln[31:14]} && sdd[w]) sdirty = 1'b1;
+	end
+	logic [3:0][18:0] sdt; logic [3:0] sdd;
+	generate for (genvar w = 0; w < 4; w++) begin
+		assign sdt[w] = dut.backend.dcache.g_way[w].tag.mem[snd_ln[13:6]];
+		wire [3:0] sd1;
+		for (genvar h = 0; h < 4; h++) assign sd1[h] = dut.backend.dcache.g_way[w].g_dirty[h].d.mem[snd_ln[13:6]];
+		assign sdd[w] = sd1 != '0;
+	end endgenerate
+	always_ff @(posedge clk) if (SOUND) begin
+		drd <= rst_n && xfer_v && xfer_rd && dev;
+		if (!rst_n) slow <= 0;
+		else if (slow != 0) slow <= slow - 1;
+		else if (drd && !(xfer_v && xfer_rd && dev) && $urandom_range(7) == 0) slow <= $urandom_range(3000, 200);       // (the next one)
+		nfl <= !snd_req || snd_ok ? 0 : nfl + 32'(dut.backend.dcache.f_go);
+		if (nfl == 2) begin errors++; $display("FAIL extw seed %0d clock %0d: two fills go in front of the sound", seed, now); end
+		behind <= snd_req && !snd_ok && (dut.backend.dcache.is == 1 || dut.backend.dcache.is == 4) && !dut.backend.dcache.snd ? behind + 1 : 0;      // I_CHK, I_OK
+		if (behind == 4) begin errors++; $display("FAIL extw seed %0d clock %0d: the sound waits behind a fetch", seed, now); end
+		if (!snd_req) swt <= 0;
+		else if (!snd_ok && (dut.backend.dcache.ks != 0 ? dut.backend.dcache.kop.page || (dut.backend.dcache.ins && dut.backend.dcache.klong) : dut.backend.dcache.st == 5 && drd && slow != 0 && !sdirty) && !(hold && dev && !xfer_rd)) begin
+			swt <= swt + 1;
+			if (swt > swmax) swmax <= swt;
+			if (swt == SNDMAX) begin errors++; $display("FAIL extw seed %0d clock %0d: no answer for the sound after %0d clocks", seed, now, swt); end
+		end
+		if (dut.backend.dcache.ins && dut.backend.dcache.k_end) if (dut.backend.dcache.klong) n_sps <= n_sps + 1; else n_sbus <= n_sbus + 1;
+		if (dut.backend.dcache.ks == 7) n_scut <= n_scut + 1;
+		// a CPUSH is still what it was when it goes on
+		if (dut.backend.dcache.cm) begin cm_was <= dut.backend.dcache.cm_op; cm_pg <= dut.backend.dcache.cm_addr[31:12]; end
+		if (rst_n && dut.backend.dcache.kcm && dut.backend.dcache.ks != 0 && !dut.backend.dcache.ins && (dut.backend.dcache.kop != cm_was || (dut.backend.dcache.ks == 1 && cm_was.page && !cm_was.all && dut.backend.dcache.kln[31:12] != cm_pg)))
+			begin errors++; $display("FAIL extw seed %0d clock %0d: a CPUSH goes on as another", seed, now); end
+	end
 	always_ff @(posedge clk) if (SOUND) begin
 		if (!rst_n) begin snd_req <= 1'b0; sgap <= 1000; end
 		else if (sgap != 0) sgap <= sgap - 1;
@@ -561,7 +597,8 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		if (SCREEN && seeds >= 20 && (n_nent < 20 || n_fil < 10 || n_look < 100 || n_cop < 100)) fail("too little has happened with the screen");
 		if (MAP) $display("map: %0d stores stayed in the cache while the unit was in use, %0d into fast RAM went through; %0d jobs of the program (3 rounds) wrote the start only; %0d pushes for everything; %0d for a Copper", n_loc, n_wt, n_only, n_all, n_asy);
 		if (MAP && seeds >= 40 && (n_loc < 1000 || n_only < 100 || (SCREEN && n_asy < 10))) fail("too little has happened with the map");
-		if (SOUND) $display("sound: %0d blocks read, %0d bytes newer than the question", n_snd, n_sdir);
+		if (SOUND) $display("sound: %0d blocks read, %0d bytes newer than the question; answers: %0d clocks at most, %0d in a push (%0d between two ways of a set), %0d beside a read", n_snd, n_sdir, swmax, n_sps, n_scut, n_sbus);
+		if (SOUND && seeds >= 100 && (n_sps < 100 || n_scut < 10 || n_sbus < 100)) fail("too little has happened with the sound");
 		if (errors == 0) $display("PASS extw seeds %0d to %0d", first, first + seeds - 1); else $display("FAIL extw: %0d errors", errors);
 		$finish;
 	end

@@ -253,6 +253,12 @@ nor for a mode or modulo that is the one before. While `scr_all` is high, `scr_n
 **A unit that reads memory line by line** (`EXT_SOUND`, off by default, a sound unit; `tb_extw SOUND=1`). It asks for each 64 bytes before it reads them: `snd_req` high with `snd_ln` until `snd_ok`; the core writes the line back if it is
 dirty (it stays, clean), and answers when every store that it had taken before the question is out of the core. Nothing is marked. It uses the instruction fill's check and waits for one: 2 clocks, or about 15 and the writes. The unit then
 reads behind the stores that the memory controller has posted.
+Where the CPU is stopped or busy for long, the line is looked at beside it (T089): in a push of everything or of a page (CPUSHA, CPUSHP, the pushes for the units) between two ways of a set, while the CPU waits for a read that takes no line, and in front of a fill. The push then goes on
+where it was. The sound goes in front of a fetch, and one that waits for the store buffer makes room: a stream of stores could keep both waiting.
+*How long an answer takes* (the whole machine, `sim/kick/natty.sh wait` of MinimigAGA_TC64, 32,172 questions): 2 to 130 clocks on average, 682 at most, and once 810, where stores for the chipset stood in front of it beside a blit with BLTPRI.
+**What stays:** a *dirty* line cannot leave while the CPU waits for such a read, for the core has one memory port: the answer comes when the read ends, behind a blit with BLTPRI up to 5.6 ms. A program that plays samples it has just written pushes them (CPUSH, CacheClearU)
+before it starts the blit, or does without BLTPRI while it reads chip RAM. Clean lines are answered at once there.
+*Stores* that were taken before the question always go first, so one for the chipset that such a blit holds up holds up the answer too.
 
 **Resets.** The 68040's reset leaves the data cache alone and its RESET instruction touches neither cache (UM 8.2.1, 4.1; `t_halt` 5 checks the first). On the Amiga both
 take the Zorro RAM from its address, Kickstart starts with CINVA BC, and the host may write memory while `rst_n` is low. A dirty line that waits for the program would be lost, or

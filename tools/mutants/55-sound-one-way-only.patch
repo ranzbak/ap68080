@@ -1,0 +1,7 @@
+fault: no answer between two ways of a set
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -553 +553 @@
+-				else if (EXT_SOUND && want && kop.all && kc != '0) begin ks <= K_PART; kw <= kw & ~kq; end
++				else if (1'b0) begin ks <= K_PART; kw <= kw & ~kq; end

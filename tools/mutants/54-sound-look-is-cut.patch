@@ -1,0 +1,7 @@
+fault: an interrupt cuts the look at the line of the sound
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -498 +498 @@
+-	wire logic  kint  = (kcm && kop.push && kop.page && cm_int) || (kx && irq && !(EXT_SOUND && ins));
++	wire logic  kint  = (kcm && kop.push && kop.page && cm_int) || (kx && irq); 

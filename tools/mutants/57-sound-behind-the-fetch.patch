@@ -1,0 +1,7 @@
+fault: a fetch that waits for the stores keeps the sound waiting
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -638 +638 @@
+-			         else if (((if_dc || snd) && (replay || cm || k_fl)) || (s_ask && !snd)) is <= I_IDLE;     // kln is taken
++			         else if (((if_dc || snd) && (replay || cm || k_fl)) ) is <= I_IDLE;     // kln is taken

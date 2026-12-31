@@ -1,0 +1,7 @@
+fault: the CPU goes on beside the look at the line of the sound, without its fill
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -676 +676 @@
+-				         else if (rdy && !k_bus) begin st <= W_GO; go <= 1'b1; end
++				         else if (rdy) begin st <= W_GO; go <= 1'b1; end

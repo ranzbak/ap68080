@@ -1,0 +1,7 @@
+fault: no answer while the CPU waits for a read
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -628 +628 @@
+-	wire logic k_bus  = EXT_SOUND && want && (st == W_BUS || f_rdy) && rdy && !dw_pend && !dr_done;      // (f_rdy: in front of a fill, or misses one behind the other would keep the sound waiting)
++	wire logic k_bus  = 1'b0 && want && (st == W_BUS || f_rdy) && rdy && !dw_pend && !dr_done;      // (f_rdy: in front of a fill, or misses one behind the other would keep the sound waiting)
