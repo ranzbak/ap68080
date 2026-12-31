@@ -251,14 +251,17 @@ negative, or the Copper or a driver has written the address, the mode or the mod
 nor for a mode or modulo that is the one before. While `scr_all` is high, `scr_n[0]` says whether `ext_busy` is high for a picture: `scr_all` is high all day when nobody but a driver has named one, and a job of the other unit must not make everything write-through then.
 
 **A unit that reads memory line by line** (`EXT_SOUND`, off by default, a sound unit; `tb_extw SOUND=1`). It asks for each 64 bytes before it reads them: `snd_req` high with `snd_ln` until `snd_ok`; the core writes the line back if it is
-dirty (it stays, clean), and answers when every store that it had taken before the question is out of the core. Nothing is marked. It uses the instruction fill's check and waits for one: 2 clocks, or about 15 and the writes. The unit then
+dirty (it stays, clean), and answers when every store into that line that it had taken before the question is out of the core. Nothing is marked. It uses the instruction fill's check and waits for one: 2 clocks, or about 15 and the writes. The unit then
 reads behind the stores that the memory controller has posted.
-Where the CPU is stopped or busy for long, the line is looked at beside it (T089): in a push of everything or of a page (CPUSHA, CPUSHP, the pushes for the units) between two ways of a set, while the CPU waits for a read that takes no line, and in front of a fill. The push then goes on
-where it was. The sound goes in front of a fetch, and one that waits for the store buffer makes room: a stream of stores could keep both waiting.
-*How long an answer takes* (the whole machine, `sim/kick/natty.sh wait` of MinimigAGA_TC64, 32,172 questions): 2 to 130 clocks on average, 682 at most, and once 810, where stores for the chipset stood in front of it beside a blit with BLTPRI.
+Where the CPU is held, the line is looked at beside it (T089): in a push of everything or of a page (CPUSHA, CPUSHP, the pushes for the units) between two ways of a set, while the CPU waits for a read that takes no line, for room in the store buffer
+or for a miss, and in front of a fill. The push then goes on where it was. The sound goes in front of a fetch, and one that waits for the store buffer makes room: a stream of stores could keep both waiting.
+*Stores in front of a question:* only those into its own line go first, a store that crosses lines with both halves; the line, if it is dirty, overtakes the others in the store buffer. That is what copyback allows anyway: a dirty line may leave at any time.
+A question while the CPU runs stops it for some clocks, unless the store buffer is empty and nothing of the set is dirty.
+*How long an answer takes* (the whole machine, `sim/kick/natty.sh wait` of MinimigAGA_TC64): 32,092 questions, step by step 2 to 92 clocks on average, 653 at most (a CPUSHA of 64 KB, behind a fill and a fetch). Beside stores into chip RAM with 16 channels at 60 kHz 187 at most.
+*The gap between two questions* may be anything: a push does a way at least between two answers, and what the CPU waits for goes on in the clock behind each.
 **What stays:** a *dirty* line cannot leave while the CPU waits for such a read, for the core has one memory port: the answer comes when the read ends, behind a blit with BLTPRI up to 5.6 ms. A program that plays samples it has just written pushes them (CPUSH, CacheClearU)
 before it starts the blit, or does without BLTPRI while it reads chip RAM. Clean lines are answered at once there.
-*Stores* that were taken before the question always go first, so one for the chipset that such a blit holds up holds up the answer too.
+A store into the line of the question that waits behind others, or behind such a blit, holds up the answer too, and so does a fill or a fetch that is on the bus (653 clocks at most in `wait`).
 
 **Resets.** The 68040's reset leaves the data cache alone and its RESET instruction touches neither cache (UM 8.2.1, 4.1; `t_halt` 5 checks the first). On the Amiga both
 take the Zorro RAM from its address, Kickstart starts with CINVA BC, and the host may write memory while `rst_n` is low. A dirty line that waits for the program would be lost, or

@@ -2,6 +2,6 @@ fault: the access goes on while the look at the line has the port of the tags
 test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
 --- a/rtl/ap68080_dcache.sv
 +++ b/rtl/ap68080_dcache.sv
-@@ -682 +682 @@
+@@ -693 +693 @@
 -					if (EXT_SOUND && !rdy) st <= W_LINE;            // (`ks` is at the sound unit's line)
 +					if (1'b0) st <= W_LINE;            // (`ks` is at the sound unit's line)

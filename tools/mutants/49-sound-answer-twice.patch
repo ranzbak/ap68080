@@ -2,6 +2,6 @@ fault: a question that waited for the pipeline goes on when it has its answer: t
 test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
 --- a/rtl/ap68080_dcache.sv
 +++ b/rtl/ap68080_dcache.sv
-@@ -651 +651 @@
--			if (ks == K_ANS) begin sok <= 1'b1; if (snd) is <= I_IDLE; end      // (it may have been in I_STOP)
-+			if (ks == K_ANS) begin sok <= 1'b1; end      // (it may have been in I_STOP)
+@@ -662 +662 @@
+-			if (ks == K_ANS) begin sok <= 1'b1; if (snd) is <= I_IDLE; end      // (it was in I_STOP, or nowhere)
++			if (ks == K_ANS) begin sok <= 1'b1; end      // (it was in I_STOP, or nowhere)

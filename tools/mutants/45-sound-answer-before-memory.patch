@@ -2,6 +2,6 @@ fault: the answer beside a push or a read does not wait for the write on the bus
 test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
 --- a/rtl/ap68080_dcache.sv
 +++ b/rtl/ap68080_dcache.sv
-@@ -544 +544 @@
--					if (!(EXT_SOUND && ins && dw_busy)) ks <= EXT_SOUND && ins ? K_ANS : K_END;      // (the answer: it is in memory)
+@@ -549 +549 @@
+-					if (!(EXT_SOUND && ins && dw_bus)) ks <= EXT_SOUND && ins ? K_ANS : K_END;      // (the answer: it is in memory)
 +					ks <= EXT_SOUND && ins ? K_ANS : K_END;      // (the answer: it is in memory)

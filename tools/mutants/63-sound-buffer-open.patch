@@ -1,0 +1,7 @@
+fault: the stores that wait go on while the line of the sound is written
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -513 +513 @@
+-	assign shut  = EXT_SOUND && ins && ks != K_LOOK;
++	assign shut  = 1'b0;

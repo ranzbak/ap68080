@@ -2,6 +2,6 @@ fault: the push goes on a set further behind the answer
 test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
 --- a/rtl/ap68080_dcache.sv
 +++ b/rtl/ap68080_dcache.sv
-@@ -585 +585 @@
--				kop <= '{all: kall, page: 1'b1, push: 1'b1, vic: 1'b0, keep: kx}; kln <= {cm_addr[31:IW+6], ksv};      // (the page of a CPUSHP; with a push of everything these bits say nothing)
-+				kop <= '{all: kall, page: 1'b1, push: 1'b1, vic: 1'b0, keep: kx}; kln <= {cm_addr[31:IW+6], ksv + 1'b1};      // (the page of a CPUSHP; with a push of everything these bits say nothing)
+@@ -593 +593 @@
+-				kop <= '{all: klong && kall, page: klong, push: 1'b1, vic: !klong && wf, keep: klong && kx}; kln <= {cm_addr[31:IW+6], ksv};      // (the page of a CPUSHP; with a push of everything, or in front of a fill, these bits say nothing)
++				kop <= '{all: klong && kall, page: klong, push: 1'b1, vic: !klong && wf, keep: klong && kx}; kln <= {cm_addr[31:IW+6], ksv + IW'(klong)};      // (the page of a CPUSHP; with a push of everything, or in front of a fill, these bits say nothing)

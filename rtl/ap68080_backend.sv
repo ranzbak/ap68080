@@ -156,7 +156,7 @@ module ap68080_backend
 	logic                        ex_w, ex_first, ex_rd, ex_taken, ex_trap, ex_chk, ex_u, ex_last, ex_lb, w_lb, w_tk, w_wrong, u_fin, u_wfin, u_wake, u_no, u_dk, u_tk, bad, cp_t0;
 	logic [PIPES-1:0]            ex_odd;
 	uexc_t                       uexc;
-	logic                        sr_we, quiet, idle, dw_busy;
+	logic                        sr_we, quiet, idle, dw_busy, dw_bus;
 	logic [15:8]                 sr, sr_d;
 	logic  [3:0]                 cp_ilen;
 	logic  [7:0]                 cp_exc;
@@ -203,7 +203,7 @@ module ap68080_backend
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
-	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .EXT_IDLE(EXT_IDLE)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
+	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .EXT_IDLE(EXT_IDLE)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
 		.st_ln, .st_hit, .st_new, .ex_code, .st_code, .xi_v, .xi_ln, .if_v(fill_req), .if_dc(fill_dc), .if_ln(fill_addr[31:6]), .if_ok, .clear, .flush(rst_req || quiet), .flushed,
 		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
 		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
@@ -235,7 +235,7 @@ module ap68080_backend
 			.u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .fst_ra, .fst_rd, .fst_rn, .ex_fcp, .ex_fbc, .fbc_tk, .fp_bsy, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_piped, .fp_slow, .fp_stsy, .fp_ccb, .rej(u_rej), .rej_x, .rej_d(u_rejd), .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .cm_addr, .dc_do, .dc_op, .dc_rdy, .irq(x_irq), .dc_int, .dc_cut, .dc_wrap, .tt);
 	end endgenerate
-	ap68080_biu biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_pend, .dw_v(dw_go), .dw, .dw_data, .w_end, .w_bad, .w_addr, .w_data, .dw_rdy(dw_free), .dw_busy, .dr_v, .dr_fill, .dr,
+	ap68080_biu biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_pend, .dw_v(dw_go), .dw, .dw_data, .w_end, .w_bad, .w_addr, .w_data, .dw_rdy(dw_free), .dw_busy, .dw_bus, .dr_v, .dr_fill, .dr,
 		.if_v(fill_req && if_ok), .if_addr(fill_addr), .if_cach(fill_cach), .dr_beat, .if_beat(fill_v), .if_last(fill_last), .if_keep(fill_keep), .rd_word, .rd_be,
 		.rd_data(fill_data), .dr_done, .rd_err, .rd_bad(fill_bad),
 		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_size, .mem_addr, .mem_wdata, .mem_fc,

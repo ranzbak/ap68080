@@ -23,6 +23,7 @@ module ap68080_biu
 	output logic [31:0]       w_addr, w_data, // ... its first byte's address; dw_data
 	output logic              dw_rdy,
 	output logic              dw_busy,        // ... or a write is on the bus
+	output logic              dw_bus,         // a write is on the bus
 	// data: read, a level until dr_done
 	input  wire logic         dr_v, dr_fill,
 	input  wire acc_t         dr,
@@ -74,7 +75,8 @@ module ap68080_biu
 
 	logic  [0:7] be_q;                       // lanes of the piece on the port
 	assign dw_rdy = st == B_IDLE;
-	assign dw_busy = dw_pend || dw_v || (st != B_IDLE && wr);
+	assign dw_bus  = st != B_IDLE && wr;
+	assign dw_busy = dw_pend || dw_v || dw_bus;
 	assign w_end   = st == B_DONE && wr;
 	assign w_bad   = err;
 	assign w_data  = wd;

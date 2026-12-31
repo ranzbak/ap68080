@@ -15,8 +15,9 @@
 // their value already are mostly not written again.  A picture has so many blocks as its mode and modulo ($DFF1E6) say, and only those are looked at behind the cache.  White box: no dirty line
 // in a marked block, none is dropped; and stores into other blocks do stay in the cache while the unit is busy.
 // SOUND=1 (EXT_SOUND): a third unit reads 64 bytes of the lines A2, A3 and A5 now and then, when it has got its answer; the bytes must be what the CPU had stored when it asked.
-//   Some reads of the unit's status take 200 to 3000 clocks then.  Of the clocks that a push of everything runs or the CPU waits in such a read, an answer may take SNDMAX at most (but for a line that is dirty while it reads: it cannot leave before the read ends; and without the clocks in which the unit, its queue full, holds a store on the bus).
-//   Of the critic of T089, all with SOUND=1: +gap=<n>: the next question 0 to n clocks behind an answer (MAP=1: with n = 0 to 3 a push for the units may never end); +cinv: CINVP too; +rstq=1: rst_req at any clock, and the CPU's
+//   Some reads of the unit's status take 200 to 3000 clocks then.  An answer may take SNDMAX clocks at most; not counted are the clocks in which a store into that very line waits, in which the line is dirty while the CPU
+//   waits for a read that takes no line (it cannot leave before that ends), and in which the unit, its queue full, holds a store on the bus.
+//   Of the critic of T089, all with SOUND=1: +gap=<n>: the next question 0 to n clocks behind an answer (n = 0 to 3 kept a push for the units from ending once; n = 0 needs +lim=60000000); +cinv: CINVP too; +rstq=1: rst_req at any clock, and the CPU's
 //   stores into the lines of the sound must be in memory at rst_ack; +big (MAP=1): two dirty lines in every set, then CPUSHA, a push for the unit that takes one of the two, CPUSHP; +lim=<n> clocks for a program
 // Checked: registers and memory at the end; first of all a line of the card read, changed by the unit and read again; a job waits for the posted store only, however busy the CPU is; that all of this has happened.
 `default_nettype none
@@ -118,10 +119,11 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	end endgenerate
 	// the sound
 	logic [31:0] sad; logic [7:0] was [64]; int sgap = 0, n_snd = 0, n_sdir = 0;
-	int slow = 0, nfl = 0, behind = 0, swt = 0, swmax = 0, n_sbus = 0, n_sps = 0, n_scut = 0; logic drd = 1'b0, sdirty; ap68080_pkg::dcop_t cm_was; logic [31:12] cm_pg;
-	localparam int SNDMAX = 1000;            // (the memory of some seeds is slower than the board's, where 750 is the limit: sim/kick/natty.sh wait of MinimigAGA_TC64)
+	int slow = 0, nfl = 0, behind = 0, late = 0, swt = 0, swmax = 0, n_sbus = 0, n_sps = 0, n_scut = 0; logic drd = 1'b0, sdirty, swown, did = 1'b0; int n_ovt = 0; ap68080_pkg::dcop_t cm_was; logic [31:12] cm_pg;
+	localparam int SNDMAX = 1000;            // (the memory of some seeds is slower than the board's; twice as much where it is slow and every long word is a cycle of its own, where 750 is the limit: sim/kick/natty.sh wait of MinimigAGA_TC64)
 	always_comb begin
-		sdirty = 1'b0;
+		sdirty = 1'b0; swown = 1'b0;
+		for (int i = 0; i < $size(dut.backend.dcache.sbv); i++) if (dut.backend.dcache.sbv[i] && dut.backend.dcache.sb[i].a.ln == snd_ln) swown = 1'b1;
 		for (int w = 0; w < 4; w++) if (sdt[w] == {1'b1, snd_ln[31:14]} && sdd[w]) sdirty = 1'b1;
 	end
 	logic [3:0][18:0] sdt; logic [3:0] sdd;
@@ -139,15 +141,22 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		nfl <= !snd_req || snd_ok ? 0 : nfl + 32'(dut.backend.dcache.f_go);
 		if (nfl == 2) begin errors++; $display("FAIL extw seed %0d clock %0d: two fills go in front of the sound", seed, now); end
 		behind <= snd_req && !snd_ok && (dut.backend.dcache.is == 1 || dut.backend.dcache.is == 4) && !dut.backend.dcache.snd ? behind + 1 : 0;      // I_CHK, I_OK
+		late <= snd_req && !snd_ok && dut.backend.dcache.ks == 0 && (dut.backend.dcache.st == 1 || dut.backend.dcache.st == 5 || (dut.backend.dcache.st == 2 && dut.backend.dcache.wf)) ? late + 1 : 0;      // W_FULL, W_BUS, W_VIC
+		if (late == 4) begin errors++; $display("FAIL extw seed %0d clock %0d: the sound waits behind stores", seed, now); end
 		if (behind == 4) begin errors++; $display("FAIL extw seed %0d clock %0d: the sound waits behind a fetch", seed, now); end
 		if (!snd_req) swt <= 0;
-		else if (!snd_ok && (dut.backend.dcache.ks != 0 ? dut.backend.dcache.kop.page || (dut.backend.dcache.ins && dut.backend.dcache.klong) : dut.backend.dcache.st == 5 && drd && slow != 0 && !sdirty) && !(hold && dev && !xfer_rd)) begin
+		else if (!snd_ok && !swown && !(dut.backend.dcache.st == 5 && sdirty) && !(hold && dev && !xfer_rd)) begin
 			swt <= swt + 1;
 			if (swt > swmax) swmax <= swt;
-			if (swt == SNDMAX) begin errors++; $display("FAIL extw seed %0d clock %0d: no answer for the sound after %0d clocks", seed, now, swt); end
+			if (swt == (mp.noburst && mp.slowack > 1 ? 2 : 1) * SNDMAX) begin errors++; $display("FAIL extw seed %0d clock %0d: no answer for the sound after %0d clocks", seed, now, swt); end
 		end
 		if (dut.backend.dcache.ins && dut.backend.dcache.k_end) if (dut.backend.dcache.klong) n_sps <= n_sps + 1; else n_sbus <= n_sbus + 1;
 		if (dut.backend.dcache.ks == 7) n_scut <= n_scut + 1;
+		if (dut.backend.dcache.ks == 6 && dut.backend.dcache.scnt != 0) n_ovt <= n_ovt + 1;
+		// a CPUSH that ends for an interrupt has written 16 bytes or looked at eight sets
+		if (dut.backend.dcache.cm) begin did <= 1'b0; if (dut.backend.dcache.ks != 0 || dut.backend.dcache.k_bus) begin errors++; $display("FAIL extw seed %0d clock %0d: a CPUSH beside a look", seed, now); end end
+		else if (!dut.backend.dcache.ins && ((dut.backend.dcache.ks == 4 && dut.backend.dcache.dw_rdy && dut.backend.dcache.kl == 3) || (dut.backend.dcache.ks == 5 && dut.backend.dcache.kmark))) did <= 1'b1;
+		if (rst_n && dut.backend.dcache.kcm && dut.backend.dcache.ks == 5 && dut.backend.dcache.kcut && !did && !dut.backend.dcache.cm_cut) begin errors++; $display("FAIL extw seed %0d clock %0d: a CPUSH ends with nothing done", seed, now); end
 		// a CPUSH is still what it was when it goes on
 		if (dut.backend.dcache.cm) begin cm_was <= dut.backend.dcache.cm_op; cm_pg <= dut.backend.dcache.cm_addr[31:12]; end
 		if (rst_n && dut.backend.dcache.kcm && dut.backend.dcache.ks != 0 && !dut.backend.dcache.ins && (dut.backend.dcache.kop != cm_was || (dut.backend.dcache.ks == 1 && cm_was.page && !cm_was.all && dut.backend.dcache.kln[31:12] != cm_pg)))
@@ -638,9 +647,9 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		if (SCREEN) $display("screen: %0d stores looked at, %0d of them during a fill, %0d pushes; %0d looks at memory (3 rounds), %0d changes by the Copper, %0d seeds without a name", n_name, n_fil, n_nent, n_look, n_cop, n_quiet);
 		if (SCREEN && seeds >= 20 && (n_nent < 20 || n_fil < 10 || n_look < 100 || n_cop < 100)) fail("too little has happened with the screen");
 		if (MAP) $display("map: %0d stores stayed in the cache while the unit was in use, %0d into fast RAM went through; %0d jobs of the program (3 rounds) wrote the start only; %0d pushes for everything; %0d for a Copper", n_loc, n_wt, n_only, n_all, n_asy);
-		if (!big && rstq == 0 && gap < 0 && MAP && seeds >= 40 && (n_loc < 1000 || n_only < 100 || (SCREEN && n_asy < 10))) fail("too little has happened with the map");
-		if (SOUND) $display("sound: %0d blocks read, %0d bytes newer than the question; answers: %0d clocks at most, %0d in a push (%0d between two ways of a set), %0d beside a read", n_snd, n_sdir, swmax, n_sps, n_scut, n_sbus);
-		if (!big && rstq == 0 && gap < 0 && SOUND && seeds >= 100 && (n_sps < 100 || n_scut < 10 || n_sbus < 100)) fail("too little has happened with the sound");
+		if (!big && rstq == 0 && gap < 0 && MAP && seeds >= 40 && (n_loc < 1000 || n_only < seeds || (SCREEN && n_asy < 10))) fail("too little has happened with the map");
+		if (SOUND) $display("sound: %0d blocks read, %0d bytes newer than the question; answers: %0d clocks at most, %0d in a push (%0d between two ways of a set), %0d while the CPU was held, %0d in front of stores", n_snd, n_sdir, swmax, n_sps, n_scut, n_sbus, n_ovt);
+		if (!big && rstq == 0 && gap < 0 && SOUND && seeds >= 100 && (n_sps < 100 || n_scut < 10 || n_sbus < 100 || n_ovt < 20)) fail("too little has happened with the sound");
 		if (errors == 0) $display("PASS extw seeds %0d to %0d", first, first + seeds - 1); else $display("FAIL extw: %0d errors", errors);
 		$finish;
 	end

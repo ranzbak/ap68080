@@ -1,0 +1,7 @@
+fault: a question is taken a second time in the clock of its answer
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +gap=20 +first=2000 +seeds=60
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -640 +640 @@
+-	assign want = EXT_SOUND && snd_req && !sok && !ins && is != I_CHK && !(is == I_OK && snd);
++	assign want = EXT_SOUND && snd_req && !sok && !ins && is != I_CHK;

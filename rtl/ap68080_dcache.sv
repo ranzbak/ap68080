@@ -81,6 +81,7 @@ module ap68080_dcache
 	// EXT_WRITER
 	input  wire logic                  irq,        // an interrupt above the mask waits
 	input  wire logic                  dw_busy,    // a store is here or on the bus
+	input  wire logic                  dw_bus,     // a write is on the bus
 	input  wire logic                  ext_stb,    // the unit has written into this line; every second clock at most
 	input  wire logic [21:6]           ext_ln,     // ... its address modulo 4 MB
 	input  wire logic                  ext_busy,   // ... it has work; or the screen's registers name a picture that lies here
@@ -209,6 +210,7 @@ module ap68080_dcache
 	ov_t [SB_N-1:0]  os;
 	logic [2:0]      pa, pc_;                 // older stores in DC2, DC3, EX: overlap; can be forwarded
 	logic [SB_N-1:0] sa, sc;                  // in the store buffer (or going there from WB): overlap; covers
+	logic [SB_N-1:0] sl;                      // EXT_SOUND: in the store buffer: any byte of this line
 	logic [SW-1:0]   sw2;
 	always_comb begin
 		o2 = overlap(m1.a, m2.a); o3 = overlap(m1.a, m3.a); oe = overlap(m1.a, me.a); ow = overlap(m1.a, push_e.a);
@@ -220,6 +222,7 @@ module ap68080_dcache
 		for (int i = 0; i < SB_N; i++) begin
 			sa[i] <= (sbv[i] && os[i].any) || (push && sw == SW'(i) && ow.any);
 			sc[i] <= sbv[i] ? os[i].all : ow.all;
+			sl[i] <= EXT_SOUND && sbv[i] && sb[i].a.ln == m1.a.ln;
 		end
 	end
 
@@ -429,6 +432,7 @@ module ap68080_dcache
 	logic [WAYS-1:0] hway;
 	ap68080_pkg::winfo_t mw_i;                // ... what push2 needs of mw
 	logic        hcb, kv;                     // kv: `ks` writes the long word at mnt_a, in ld_q
+	logic        shut;                        // EXT_SOUND: the sound unit's line overtakes the stores that wait here: they stay
 	logic [31:0] rot, rot_q;
 	always_comb begin
 		logic [31:0] d;
@@ -448,8 +452,8 @@ module ap68080_dcache
 	assign xi_v    = push && (push2 ? code2 : st_code);
 	assign xi_ln   = push_e.a.ln;
 	assign dw_pend = scnt != '0;
-	assign pop     = dw_pend && (sb[sr].loc ? !fbeat : dw_rdy);         // (one write port; dw_rdy never comes with a beat)
-	assign dw_v    = kv || (dw_pend && !sb[sr].loc);      // (kv: the buffer is empty)
+	assign pop     = dw_pend && !shut && (sb[sr].loc ? !fbeat : dw_rdy);         // (one write port; dw_rdy never comes with a beat)
+	assign dw_v    = kv || (dw_pend && !shut && !sb[sr].loc);      // (kv: the buffer is empty, or shut)
 	assign dw      = !kv ? sb[sr].a : '{ln: mnt_a[31:6], ie: mnt_a[5:3], io: mnt_a[5:3], be: {{4{!mnt_a[2]}}, {4{mnt_a[2]}}}, su: 1'b1, cach: 1'b1};
 	assign dw_data = kv ? ld_q : sbd[sr];
 	assign dw_i    = kv ? '{lk: 1'b0, size: 2'd3, sec: 1'b0} : sb[sr].i;
@@ -506,8 +510,9 @@ module ap68080_dcache
 	assign k_end = ks == K_END || (EXT_SOUND && (ks == K_ANS || ks == K_PART));
 	assign k_tag = k_end && !kop.vic && !kop.keep;
 	assign rdy   = ks == K_IDLE;
-	// EXT_SOUND: a question while `ks` is at a long push, or while the CPU waits for a read that takes no line, or in front of a fill.  That line is looked at, and written if it must be, between two ways of the push (ins),
-	// which then goes on; its place is in ksv and kall.  (Only at kn 0: the push does a way at least between two answers)
+	assign shut  = EXT_SOUND && ins && ks != K_LOOK;
+	// EXT_SOUND: `ks` takes the line of a question in between (ins) and writes it if it must be: in a long push at the start of a set (kn 0) or between two ways of one, and whenever the CPU is held (k_bus).  Then it goes on where it was
+	// (ksv, kall).  Stores into that line go first, the others stay behind it.  A part of a set (K_PART) has written a way at least, which is clean then: a push ends, however fast the questions come.
 	logic [IW-1:0] ksv;
 	logic  kall, klong;
 	logic  ins, sok;                          // klong: in a push; sok: the answer
@@ -530,7 +535,7 @@ module ap68080_dcache
 					ins <= 1'b1; ksv <= kln[IW+5:6]; kall <= kop.all; klong <= 1'b1;
 					kop <= K_ONE; kln <= snd_ln; kn <= 3'd0;
 				end
-				else if (filling) kn <= 3'd0;                 // (its tag is not there yet)
+				else if (filling || (EXT_SOUND && ins && sl != '0)) kn <= 3'd0;      // (its tag is not there yet; a store into it waits)
 				else if (kset) begin kw <= '1; ks <= K_END; end
 				else if (kn == 3'd3) begin                    // the tags are there
 					kq <= kop.vic ? vic : kop.all ? {|dirty[3], |dirty[2], |dirty[1], |dirty[0]} & (kfst ? rm : '1) : raw;
@@ -541,7 +546,7 @@ module ap68080_dcache
 			K_SEL: begin
 				kl <= 2'd0; kn <= 3'd0;
 				if (kq == '0) begin
-					if (!(EXT_SOUND && ins && dw_busy)) ks <= EXT_SOUND && ins ? K_ANS : K_END;      // (the answer: it is in memory)
+					if (!(EXT_SOUND && ins && dw_bus)) ks <= EXT_SOUND && ins ? K_ANS : K_END;      // (the answer: it is in memory)
 					if (kcut) kw <= kw & ~kc;
 				end
 				else if (kcut || (kint && kmay)) begin
@@ -559,11 +564,14 @@ module ap68080_dcache
 			end
 			K_RD: if (kn == 3'd5) begin
 				ks <= K_WR;                                   // ld_q has it
-				if (EXT_MAP && kx && !wt && !mark && !(EXT_SOUND && ins)) begin ks <= K_SEL; kw <= kw & ~kc; end     // (DC2 has had this address for two clocks) a line that nobody else uses stays dirty
+				if (EXT_MAP && kx && !wt && !mark && !(EXT_SOUND && ins)) begin     // (DC2 has had this address for two clocks) a line that nobody else uses stays dirty
+					ks <= K_SEL; kw <= kw & ~kc;
+					if (EXT_SOUND) kc <= '0;                  // (nothing done: no K_PART for it)
+				end
 			end
 			K_WR: if (dw_rdy) begin
 				kl <= kl + 2'd1; kn <= 3'd0;
-				if (kl == 2'd3) begin kd[kb] <= 1'b0; kmay <= 1'b1; end
+				if (kl == 2'd3) begin kd[kb] <= 1'b0; if (!(EXT_SOUND && ins)) kmay <= 1'b1; end
 				ks <= kl == 2'd3 && ((kd & (kd - 4'd1)) == '0 || kint) ? K_SEL : K_RD;
 				if (kl == 2'd3 && (kd & (kd - 4'd1)) != '0 && kint) kcut <= 1'b1;
 			end
@@ -582,7 +590,7 @@ module ap68080_dcache
 			end
 			K_ANS: if (EXT_SOUND) begin                       // K_END of the sound unit's line
 				ins <= 1'b0; kn <= 3'd0; ks <= klong ? K_LOOK : K_IDLE;
-				kop <= '{all: kall, page: 1'b1, push: 1'b1, vic: 1'b0, keep: kx}; kln <= {cm_addr[31:IW+6], ksv};      // (the page of a CPUSHP; with a push of everything these bits say nothing)
+				kop <= '{all: klong && kall, page: klong, push: 1'b1, vic: !klong && wf, keep: klong && kx}; kln <= {cm_addr[31:IW+6], ksv};      // (the page of a CPUSHP; with a push of everything, or in front of a fill, these bits say nothing)
 			end
 			K_PART: if (EXT_SOUND) begin kn <= 3'd0; ks <= K_LOOK; end      // K_END of the ways that are done: the set comes again
 			default: ;
@@ -593,10 +601,10 @@ module ap68080_dcache
 			if (cm_op.page) kln[11:6] <= rp[5:0];
 			if (cm_op.all)  kln[IW+5:6] <= rp;
 		end
-		if (k_if || k_look) kln <= EXT_SOUND && (is == I_IDLE ? s_ask : snd) ? snd_ln : if_ln;
+		if (k_if || k_look) kln <= k_look && s_ask ? snd_ln : if_ln;
 		if (k_if) kop <= K_ONE;
 		if (k_fl) begin kop <= '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0, keep: k_x}; kln[IW+5:6] <= rp; end
-		if (EXT_SOUND && k_bus) begin ins <= 1'b1; kop <= K_ONE; klong <= 1'b0; kln <= snd_ln; ks <= K_LOOK; kn <= 3'd0; kcut <= 1'b0; end
+		if (EXT_SOUND && k_bus) begin ins <= 1'b1; ksv <= kln[IW+5:6]; kop <= K_ONE; klong <= 1'b0; kln <= snd_ln; ks <= K_LOOK; kn <= 3'd0; kcut <= 1'b0; end
 		if (cm || k_go || k_if || k_fl) begin
 			ks <= K_LOOK; kn <= 3'd0;
 			kcm <= cm; kfst <= 1'b1; kmay <= 1'b0; kcut <= 1'b0; kpart <= 1'b0; cm_wrap <= 1'b0;
@@ -612,7 +620,11 @@ module ap68080_dcache
 	end
 	// a fill, when the stores have left: at once if the victim has nothing to write
 	logic wf, ra_end;                         // the access that waits: wants a line; needs all of it
-	wire logic v_go = st == W_VIC && !dw_pend && !filling;          // (kln: the line that is wanted, or in the way)
+	// EXT_SOUND: the CPU is held: it waits for a read, for room in the store buffer, for a miss (not for a line that must leave: `ks` has only the set of kln again then), or stands still.  Nothing enters the store buffer
+	wire logic cpu_w = (st == W_BUS && !dr_done) || st == W_FULL || (wf && (st == W_VIC || st == W_LINE)) || (st == W_STOP && clear);
+	wire logic k_bus = EXT_SOUND && want && cpu_w && rdy;
+	wire logic s_in  = EXT_SOUND && (ins || k_bus);                 // what the CPU waits for waits
+	wire logic v_go = st == W_VIC && !dw_pend && !filling && !s_in;      // (kln: the line that is wanted, or in the way)
 	wire logic k_go = v_go && (!wf || dirty[turn] != '0);
 	assign pick = v_go && wf;
 	wire logic f_rdy = wf && ((v_go && !k_go) || (st == W_LINE && rdy));
@@ -624,10 +636,9 @@ module ap68080_dcache
 	wire logic ifq    = if_v && !(EXT_SOUND && iok);
 	wire logic s_ask  = EXT_SOUND && snd_req && !sok;     // it goes first, and a fetch that waits for the stores makes room: a stream of them could keep both waiting
 	wire logic k_look = is == I_IDLE && (ifq || s_ask) && st == W_GO && rdy && !replay && !cm;     // ... only the dirty bits
-	wire logic k_if   = is == I_STOP && still;
-	wire logic k_bus  = EXT_SOUND && want && (st == W_BUS || f_rdy) && rdy && !dw_pend && !dr_done;      // (f_rdy: in front of a fill, or misses one behind the other would keep the sound waiting)
-	assign want = EXT_SOUND && snd_req && !sok && !ins && is != I_CHK && !(is == I_OK && snd);      // (I_RUN: the line is written, and a push has begun before the bus was free)
-	wire logic k_fl   = ((flush && !flushed) || xrun) && !frun && still && rdy && is != I_STOP;
+	wire logic k_if   = is == I_STOP && still && !s_in && !(EXT_SOUND && snd);
+	assign want = EXT_SOUND && snd_req && !sok && !ins && is != I_CHK && !(is == I_OK && snd);
+	wire logic k_fl   = ((flush && !flushed) || xrun) && !frun && still && rdy && !s_in && is != I_STOP;
 	assign k_x        = k_fl && !(flush && !flushed);
 	wire logic if_now = is == I_CHK && !dw_pend && (!(if_dc || snd) || dirty == '0) && !(snd && dw_busy);      // (what reads an instruction line comes behind a store on the bus; the sound unit has a way of its own)
 	assign if_ok = ((if_now || is == I_OK) && !snd) || (EXT_SOUND && iok);
@@ -638,7 +649,7 @@ module ap68080_dcache
 			         else if (((if_dc || snd) && (replay || cm || k_fl)) || (s_ask && !snd)) is <= I_IDLE;     // kln is taken
 			         else if (!dw_pend || snd) is <= I_STOP;
 			I_STOP:  if (k_if) is <= I_RUN;
-			I_RUN:   if (rdy && !(snd && dw_busy)) is <= I_OK;
+			I_RUN:   if (rdy) is <= I_OK;                      // (a fetch's)
 			default: if (snd ? !snd_req : !if_v || EXT_SOUND) is <= I_IDLE;
 		endcase
 		if (EXT_SOUND && is == I_IDLE) snd <= s_ask && k_look;
@@ -648,14 +659,14 @@ module ap68080_dcache
 		if (EXT_SOUND) begin
 			if (!snd_req) sok <= 1'b0;
 			if (!if_v) iok <= 1'b0; else if (is == I_OK && !snd) iok <= 1'b1;
-			if (ks == K_ANS) begin sok <= 1'b1; if (snd) is <= I_IDLE; end      // (it may have been in I_STOP)
+			if (ks == K_ANS) begin sok <= 1'b1; if (snd) is <= I_IDLE; end      // (it was in I_STOP, or nowhere)
 		end
 		if (rst) begin is <= I_IDLE; frun <= 1'b0; flushed <= 1'b0; snd <= 1'b0; sok <= 1'b0; iok <= 1'b0; end
 	end
 	assign snd_ok = (is == I_OK && snd) || (EXT_SOUND && sok);
 	assign solo    = part_ok;
 	assign dr_v    = (filling || st == W_BUS) && !dw_pend;     // (nothing else comes before the bus unit has taken a fill)
-	assign f_go = f_rdy && !k_bus;
+	assign f_go = f_rdy && !s_in;
 	assign dr_fill = filling;
 	assign dr      = ra_q;
 	always_ff @(posedge clk) begin
@@ -670,14 +681,14 @@ module ap68080_dcache
 			if (filling && dr_done) filling <= 1'b0;
 			case (st)
 				W_GO:    if (stop && go) begin st <= W_STOP; go <= 1'b0; end
-				W_STOP:  if (!stop) begin st <= W_GO; go <= 1'b1; end
-				W_VIC:   if (k_go || k_bus) st <= W_LINE; else if (f_go) st <= W_FILL;
+				W_STOP:  if (!stop && !s_in) begin st <= W_GO; go <= 1'b1; end
+				W_VIC:   if (k_go) st <= W_LINE; else if (f_go) st <= W_FILL;
 				W_LINE:  if (f_go) st <= W_FILL;
-				         else if (rdy && !k_bus) begin st <= W_GO; go <= 1'b1; end
+				         else if (rdy && !s_in) begin st <= W_GO; go <= 1'b1; end
 				W_FILL:  if (!filling || (!ra_end && (got[ra_q.ie[2:1]] || ra_q.be[0:3] == '0) && (got[ra_q.io[2:1]] || ra_q.be[4:7] == '0))) begin
 					st <= W_GO; go <= 1'b1;
 				end
-				W_FULL:  if (scnt <= (SW+1)'(1)) begin st <= W_GO; go <= 1'b1; end
+				W_FULL:  if (scnt <= (SW+1)'(1) && !s_in) begin st <= W_GO; go <= 1'b1; end
 				W_BUS:   if (dr_done && !filling) begin
 					if (EXT_SOUND && !rdy) st <= W_LINE;            // (`ks` is at the sound unit's line)
 					else begin st <= W_GO; go <= 1'b1; end
