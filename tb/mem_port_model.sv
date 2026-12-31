@@ -9,7 +9,7 @@
 //   +berr=<hex>      every access to this long word ends in mem_berr (as every access outside the memory always does)
 //   +snoop=<n>       a snoop_stb about every n clocks, at a random long word of the first 64 KB (the memory keeps its value)
 //   +gap16=<n>       with mem_blk: n clocks more before each further 16 bytes of the line
-//   +lno=<n>         LINE_WB: one line in n is refused, at random (0, the default: none; 1: all).  Always refused with +noburst, with +berr in the line, outside the memory, and while tea_req is up
+//   +lno=<n>         LINE_WB: one line in n is refused, at random (0, the default: none; 1: all).  Always refused with +noburst, with +berr in the line, outside the memory, and with ltea_req
 //   +seed=<n>        for the random modes
 // It also checks the core's side of the handshake: each violation prints a FAIL line and counts in `bad`.
 //
@@ -39,6 +39,7 @@ module mem_port_model #(
 	input  logic        tea_req,
 	input  logic [31:0] ext_rdata,
 	input  logic        mem_lreq = 1'b0, mem_wv = 1'b0,        // LINE_WB
+	input  logic        ltea_req = 1'b0,                       // ... a store into the line at mem_addr would get a bus error: refused
 	output logic        mem_lroom, mem_lno, lq_busy,           // lq_busy: long words of a line are on their way into the memory: they are answered (xfer_*, ev_*) before the next request
 	output logic        xfer_v, xfer_rd,
 	output logic [31:0] xfer_addr,
@@ -91,7 +92,7 @@ logic [31:6] la;                                 // the line
 logic  [3:0] lseen;                              // its blocks that have come
 logic  [1:0] lw;
 wire         linmem = EXT || (mirror8 && mem_addr < 32'h0090_0000) || (mem_addr >> AW) == 0 || (MIRROR01 && mem_addr[31:26] == '0 && mem_addr[23:0] >> AW == '0);
-wire         lbad = noburst || tea_req || (berr_on && mem_addr[31:6] == berr_a[31:6]) || !linmem;
+wire         lbad = noburst || ltea_req || (berr_on && mem_addr[31:6] == berr_a[31:6]) || !linmem;
 logic        lqv = 1'b0, lqv_q = 1'b0;             // (lqv_q: ev_* has the last long word)
 logic [63:0] lqh = '0;
 int          lno_n = 0;

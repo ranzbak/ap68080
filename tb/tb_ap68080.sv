@@ -283,7 +283,7 @@ mem_port_model #(.AW(`MEM_AW), .MIRROR01(1), .DEVICE(1)) mem (
 	.clk(clk), .nreset(rst_n),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_blk(mem_blk), .mem_size(mem_size),
 	.mem_addr(`HI1 && mem_addr[31:28] == 4'd1 ? {4'd0, mem_addr[27:0]} : mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
-	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_berr(mem_berr), .mem_rdata(mem_rdata), .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .lq_busy,
+	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_berr(mem_berr), .mem_rdata(mem_rdata), .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .lq_busy, .ltea_req,
 	.snoop_stb(mem_snoop_stb), .snoop_addr(mem_snoop_addr),
 	.hold(hold), .tea_req(tea_req), .ext_rdata(32'd0),
 	.xfer_v(xfer_v), .xfer_rd(xfer_rd), .xfer_addr(xfer_addr), .xfer_fc(xfer_fc),
@@ -312,6 +312,9 @@ logic [31:0] bel_a = '0;                 // $F2E0
 logic        was_halted = 1'b0;
 logic  [2:0] fetch_stall;               // hold the next instruction fetch this many clocks
 initial if (!$value$plusargs("wtea=%h", wtea_a)) wtea_a = 32'h8000;
+
+// a line write has no bus error, so the memory refuses the line that would get one
+wire ltea_req = (bel_a != 0 && mem_addr[31:6] == bel_a[31:6]) || (wtea_arm && mem_addr[31:6] == wtea_a[31:6]);
 
 always_comb begin
 	tea_req = 1'b0;
