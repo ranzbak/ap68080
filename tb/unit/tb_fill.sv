@@ -16,7 +16,7 @@ module tb_fill;
 	logic xfer_v, xfer_rd, ev, ev_rd, ev_err;
 	ap68080 dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr, .mem_size, .mem_line, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
 		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(1'b1), .z3ram_blk(16'd0), .z3ram_base2(8'd1),
-		.z3ram_ena2(1'b0), .ichip_ena(1'b1), .slow_cfg(2'd0), .z3ram_rtg(1'b0), .snoop_stb, .snoop_addr, .ext_stb(1'b0), .ext_addr('0), .ext_busy(1'b0), .ext_scr(1'b0), .ipl_n(3'b111),
+		.z3ram_ena2(1'b0), .ichip_ena(1'b1), .slow_cfg(2'd0), .z3ram_rtg(1'b0), .snoop_stb, .snoop_addr, .ext_stb(1'b0), .ext_addr('0), .ext_busy(1'b0), .ext_scr(1'b0), .ext_card(1'b0), .scr_n(7'd0), .scr_all(1'b0), .snd_req(1'b0), .snd_ln(26'd0), .snd_ok(), .ipl_n(3'b111),
 		.cacr_out(), .vbr_out(), .nresetout(), .cache_maint(), .debug_halted(halted), .debug_pc(), .debug_fe());
 	mem_port_model #(.AW(AW), .MIRROR01(1)) mp (.clk, .nreset(rst_n), .mem_req, .mem_write, .mem_line, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_rdata,
 		.snoop_stb(), .snoop_addr(), .hold(1'b0), .tea_req, .ext_rdata(32'd0), .xfer_v, .xfer_rd, .xfer_addr, .xfer_fc, .ev, .ev_rd, .ev_err, .ev_addr, .ev_data, .ev_be, .ev_fc);

@@ -102,7 +102,7 @@ ap68080 #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), 
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
 	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(1'b1), .z3ram_blk(16'h0010), .z3ram_base2(8'd0),
 	.z3ram_ena2(1'b0), .ichip_ena(1'b1), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
-	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(1'b0), .ext_addr('0), .ext_busy(1'b0), .ext_scr(1'b0),
+	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(1'b0), .ext_addr('0), .ext_busy(1'b0), .ext_scr(1'b0), .ext_card(1'b0), .scr_n(7'd0), .scr_all(1'b0), .snd_req(1'b0), .snd_ln(26'd0), .snd_ok(),
 	.ipl_n(~ipl),
 	.cacr_out(), .vbr_out(), .nresetout(), .cache_maint(),
 	.debug_halted(), .debug_pc(dbg_pc), .debug_fe()
