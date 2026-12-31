@@ -212,6 +212,36 @@ Not covered: interrupts that leave less than about 512 clocks between them for e
 Not covered: a driver that opens its screen after the program has named its address (the core does not see the driver's registers; right from the program's next name on); a Copper that names a picture when no store of the CPU has done so and none is held; an address of which the CPU writes only a low word of 0; a mode or address written through a mirror of the registers.
 With no mode on, a store to `$DFF1F4` is issued twice; no other store moves. The store buffer hides it in a loop of stores (1,000 stores: the same 97,056 clocks in `sim/kick`); with a chipset read behind it it costs 2 clocks.
 
+**Write-through only where a unit is at work** (T086, `EXT_MAP`, off by default, needs `EXT_WRITER`; `t_map`, `tb_extw MAP=1`). The two mechanisms above make every store of the program write-through; this limits it to the
+64 KB blocks that the units can reach. What the program must do and may rely on stays the same.
+
+- *The map*: a bit for each 64 KB of address bits 29 to 16 (half a block RAM), read beside the tags; a store into a marked block is write-through. **A marked block has no dirty line**, but between a new mark and its push.
+- *Names* (`$DFF250` tex, `$254` dst, `$258` zdst; `$260` size, `$266` dstep) go to the unit freely. Their upper halves are kept and walked, a block a clock. Only the *start* (`$DFF25E`) is a gate: issued again until all names
+  are marked and, if a mark was new, the dirty lines of marked blocks are out: one push however many names there were, and only those lines; others stay dirty.
+
+| Name | Marked, from its own block on |
+|---|---|
+| tex | size 5 to 8 (and 0): 2 blocks; 9 (1): 4; 10 (2): 12, all levels wherever it begins; 3, 4, 11 to 15: everything |
+| dst, zdst | 2: enough for 16,384 pixels of 4 bytes. dstep not 0 to 4: everything |
+| a picture | `scr_n` + 1 |
+
+- *"Everything"* is write-through as with `EXT_WRITER` alone, with its push; it ends with the marks. Also for: a job that continues (bit 15 of the start) when 8,192 pixels or more have gone by since the last one that did not,
+  or when that one was before the marks went; a name written by bytes (then until the power goes: the core does not know the other byte).
+- *The marks go* together, 2**`EXT_IDLE` clocks after the last use. The next start walks the kept names again, so a program that writes the start only is right too. The map is cleared in the background (16,384 clocks); a start meanwhile
+  stops that, and what is left over costs speed only.
+- *Not marked*: names under `$10000000` (a zdst of 0) and in the card (`z3ram_rtg`), whose lines are write-through anyway.
+- *The unit's writes* drop lines by the address modulo 4 MB, and now others are dirty. So (1) `ext_card` says that a write went into the card: the copy of the tags knows lines of the card, and only those match; (2) the blocks of dst
+  and zdst are kept a second time modulo 4 MB, 64 bits, and a store that matches there is write-through as well. So a line that a write can match is never dirty.
+- *Pictures* (`EXT_SCREEN`): a store of the address is asked, walked with `scr_n`, pushed if a block is new. A mode or a modulo is pushed with everything, for the length is not known before; then issue stops until the store has arrived
+  (some 20 clocks), and as soon as `scr_all` falls the picture's blocks are marked and "everything" ends. While `scr_all` and `ext_busy` are high with no store of the CPU (a Copper's), the core pushes everything by itself.
+
+What the wrapper does beside: `ext_card` with `ext_stb`. `scr_n`: the length in blocks of 64 KB, rounded up. `scr_all`: `ext_busy` holds a picture for which `scr_n` does not count, because the length is being added up, is over 127, is
+negative, or the Copper or a driver has named it. It rises 16 clocks at the latest after the write of a mode or modulo has been acknowledged. It does not rise for a CPU write of the address, which also ends "the Copper named it".
+
+**A unit that reads memory line by line** (`EXT_SOUND`, off by default, a sound unit; `tb_extw SOUND=1`). It asks for each 64 bytes before it reads them: `snd_req` high with `snd_ln` until `snd_ok`; the core writes the line back if it is
+dirty (it stays, clean), and answers when every store that it had taken before the question is out of the core. Nothing is marked. It uses the instruction fill's check and waits for one: 2 clocks, or about 15 and the writes. The unit then
+reads behind the stores that the memory controller has posted.
+
 **Resets.** The 68040's reset leaves the data cache alone and its RESET instruction touches neither cache (UM 8.2.1, 4.1; `t_halt` 5 checks the first). On the Amiga both
 take the Zorro RAM from its address, Kickstart starts with CINVA BC, and the host may write memory while `rst_n` is low. A dirty line that waits for the program would be lost, or
 written over something newer. So:

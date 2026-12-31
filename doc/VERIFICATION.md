@@ -66,6 +66,10 @@ keeps the lines, its latency, the way back to copyback) has nothing to test with
 **A screen unit behind it** (S04). `tb/run_unit.sh extw SCREEN=1` adds a screen to those programs: its registers written by the program and by a Copper, "the screen" reads memory behind the cache while the picture is held,
 no dirty line may exist while the cache says that memory is up to date, and in every fifth seed nothing names a picture, so there may be no push at all. `t_screen` (directed; `DEFS="+define+EXT_WRITER=1 +define+EXT_SCREEN=1"`):
 every store that names none, every kind that does, hold and end, the last clock of write-through, interrupts in the push and beside a harmless store. In the whole machine: `sim/kick`, `ROM=eaga`, of MinimigAGA_TC64.
+**The map of blocks** (T086). `tb/run_unit.sh extw MAP=1 [SCREEN=1] [SOUND=1]`: fast RAM in four blocks and the card in one, two of them 4 MB apart, jobs whose names are far in front of what they use, written in any order, in halves, or not
+again; a screen unit with a length that is junk for a while; a sound unit that asks for lines. Looked at from inside: no dirty line in a marked block, no dirty line dropped. `t_map` (`DEFS="+define+EXT_WRITER=1 +define+EXT_SCREEN=1
++define+EXT_MAP=1"`): which of 15 blocks a job, a chain or a picture marks and pushes, by a table; interrupts at every clock around names and starts. `t_extw` and `t_screen` have nothing to test with `EXT_MAP=1`.
+**An option that is off** `syn/same_core.sh`: this core and an older one side by side on the programs, every output compared at every clock; `FAULT=` plants one, which must be found.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv`: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
 every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 59 loops: a wait too many fails as well as one too few. `t_brpair` (T084) checks
