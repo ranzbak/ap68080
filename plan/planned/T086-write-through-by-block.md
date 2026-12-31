@@ -165,8 +165,20 @@ His bench is `tb/unit/tb_h01crit.sv`; `tb/run_h01crit.sh` runs its findings at m
 | `tools/mutants/20` to `38` | 19 of 19 found |
 | whole machine with EAGA's real signals: `honig.sh map eaga earegs coh mapteeth eagateeth` | pass, all planted faults found |
 
-  Not found by any test: a picture's name that does not hold back the end of the marks in its own clock, or does not restart their count, and the count that waits for a store on a blocked port. `tb_h01crit +case=7` names a picture around that moment without a difference. They stay; this is no proof that they are needless.
-- **Found beside it, in T083's part, not touched:** `tb/run_unit.sh extw +seeds=10 +first=4361`, without screen and map, stops with "the unit's writes come too fast": two lines to drop two clocks apart, and the first still waits for the tags' port. The same on main 6519121. If the wrapper can write every second clock, a drop can get lost there.
+  Not found by any test then: a picture's name that does not hold back the end of the marks in its own clock, or does not restart their count, and the count that waits for a store on a blocked port. They have tests since the critic's second look (below).
+- **Found beside it, in T083's part:** `tb/run_unit.sh extw +seeds=10 +first=4361`, without screen and map, stops with "the unit's writes come too fast". It was the bench: strobes in two clocks running, which the 3D unit cannot do (T088: 3 clocks at least).
+
+**After the critic's second look** (31 Dec 2026)
+
+- **N1, the length changes while the CPU's address waits for its push.** The length was sampled when the address was walked; the store goes out behind the push (1.5 ms with 64 KB of dirty lines). If the Copper has written the modulo meanwhile, the picture is longer than its marks, and nobody looked again: wrong
+  for good. The critic's line is the root of it (`if (scr_all) nk <= 1'b1`): `nk` counts for a store of the address only and every walk of one sets it anew, so a job alone is not slower. A modulo or mode that the *CPU* writes there has no such hole: the pipeline waits with the
+  store that is asked, and a handler's store clears the question, so the address is walked again.
+- **A second hole beside it, found with the same case:** the modulo comes behind the *last* look, while the store waits in the store buffer for a busy unit (more than one raster line). The only sign is then one clock in which `eaga_hold` and `eaga_all` are both high. If an interrupt waits in that clock, or a walk runs, or
+  an interrupt cuts the push that it began, nothing tried again. Now it is remembered (`lag`) until everything is out or no picture is shown. One register more.
+- The three conditions no test held (`!(v2 && (win || nam))` in `lapse`, `nam` in the restart of `cnt`, `xsb`) have one now: mutants 40, 41, 42. 43 and 44 take N1's two repairs out.
+- Results: `tb/run_h01crit.sh` 1,080 directed runs, 497 with EAGA's own registers (cases 8 to 13, small ranges of moments) and 50 random ones pass; `tb_extw` with the map, the screen unit, the sound unit and both widths, 1,000 to 1,200 seeds each in new ranges: no contradiction (one part of 100 stops
+  with "the unit's writes come too fast", a fault of the bench that T088 repairs); all programs with the map pass; without it every clock is as before (`syn/same_core.sh`, 24 runs, 76,651,438 clocks); mutants 20 to 44 are found; `sim/kick/honig.sh` map mapc eaga earegs coh of MinimigAGA_TC64 passes, its planted faults are found.
+  Not run: the fitter, and `syn/test/prims_test.py` with the new `RAM64X1S` (both want Vivado).
 
 **Limits**
 

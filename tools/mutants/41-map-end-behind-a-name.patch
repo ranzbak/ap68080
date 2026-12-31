@@ -1,0 +1,8 @@
+fault: a store that names a picture does not begin the 1.2 ms again
+test: PART=11 tb/run_h01crit.sh
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -907 +907,2 @@
+-				if (lapse) begin
++				if (v2 && nam && !win) cnt <= cnt + 1'b1;
++				if (lapse) begin

@@ -76,6 +76,9 @@ targets in turn; without `EXT_MAP` it gives the figures of write-through for eve
 **The map's adversary** (T086, the bench of its critic). `tb/run_h01crit.sh [PART=dir|rnd]` (`tb/unit/tb_h01crit.sv`): an address 0 to 1,600 instructions behind a new mode, with the interface as it is and as it once was described
 (`+gate`: `scr_all` low while `ext_busy` is low); a new mode of the Copper in front of the CPU's address; a copyback store over two lines beside the core's own push, then a job that writes into the second line; pushes with 25 to 100 % dirty lines that are interrupted every 700 to 8,000 clocks; random
 programs of all of it. After every change of the push or of `g_map`, with several hundred seeds.
+`PART=real|realrnd|8` to `13` (`tb/unit/tb_h01real.sv`): the same with the real screen unit, `eaga_prog.v`, `eaga_regs.v` and `eaga_raster.v` of MinimigAGA_TC64 (`EAGA=<its rtl/eaga>`; by default `../../rtl/eaga`, where this core is its `lib/AP68080`; without them the
+script fails, it does not skip). Cases 9 and 10: the Copper writes the modulo while the CPU's address waits for its push, or behind the last look at it, with an interrupt at every clock around that. 11 and 12: a picture is named in the clock in which the marks end, and around it; the fills are searched over a range, and
+the run fails if none meets the clock. Mutants 40 to 44 are caught by these cases only.
 **An option that is off** `syn/same_core.sh`: this core and an older one side by side on the programs, every output compared at every clock; `FAULT=` plants one, which must be found.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv`: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of

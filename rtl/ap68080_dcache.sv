@@ -816,8 +816,11 @@ module ap68080_dcache
 			assign fsel = f[0] ? 2'd0 : f[1] ? 2'd1 : f[2] ? 2'd2 : 2'd3;
 			wire logic   load  = f != '0 && (act || f[3]) && !wk;
 			wire logic   lapse = cnt[EXT_IDLE] && !(v2 && (win || nam)) && !busyw;
-			// a picture that no store has named here (a Copper's), or that lost its push to an interrupt
-			wire logic   async = scr_all && scr_n[0] && ext_busy && !all_ok && !xrun && !irq && !(act && busyw);
+			// a picture that no store has named here (a Copper's), or that lost its push to an interrupt, or whose length has changed behind the last look at the store of its address: then
+			// scr_all falls as that arrives, a clock after ext_busy has risen for it.  So it is remembered (lag)
+			logic        lag;
+			wire logic   alien = scr_all && scr_n[0] && ext_busy;
+			wire logic   async = (lag || alien) && !all_ok && !xrun && !irq && !(act && busyw);
 			always_ff @(posedge clk) begin
 				tm_q <= tm_d; tm_oq <= tm_o;
 				xt3 <= xt2; xtw <= xte;
@@ -838,11 +841,12 @@ module ap68080_dcache
 				n <= n - 7'd1;
 				if (n == '0) wk <= 1'b0;
 				if (load) begin
-					if (fsel == 2'd3) nk <= !flp || scr_all;
+					if (fsel == 2'd3) nk <= !flp;
 					cur <= kept_q; wk <= 1'b1; sweep <= 1'b0; f[fsel] <= 1'b0; fsel_q <= fsel;
 					ctg <= fsel == 2'd1 || fsel == 2'd2;
 					n <= fsel == 2'd3 ? scr_n : fsel != 2'd0 || ts == 2'd0 ? 7'd1 : ts == 2'd1 ? 7'd3 : 7'd11;
 				end
+				if (scr_all) nk <= 1'b1;                        // (the length does not count, or has changed while the store waited for its push)
 				// what commits
 				if (keep && (!s_adr || ext_scr)) f[k_a] <= 1'b1;
 				if (st_push && n_p[2]) begin
@@ -892,6 +896,8 @@ module ap68080_dcache
 				spn <= sp && !dw_busy ? spn + 4'd1 : 4'd0;
 				if (spn == '1) sp <= 1'b0;                      // (it has arrived, and scr_all is up if the length has to be worked out)
 				if (all_ok && flp && !hw && !bad[3] && !sq && !busyw && !scr_all && s_p == '0 && c_p == '0 && !(v2 && (win || nm3))) begin wt <= 1'b0; xok <= 1'b0; end      // (its blocks are marked, and nothing is dirty)
+				if (all_ok || !ext_scr) lag <= 1'b0; else if (alien) lag <= 1'b1;
+				if (alien) flp <= 1'b0;
 				if (async) begin act <= 1'b1; wt <= 1'b1; xrun <= 1'b1; flp <= 1'b0; end
 				// the end
 				if (v2 && (win || nam)) begin cnt <= '0; xsb <= 1'b1; end
@@ -903,7 +909,7 @@ module ap68080_dcache
 					f[2:0] <= '1; ask <= 1'b1; sweep <= 1'b1; cur <= '0;
 				end
 				if (rst) begin
-					{wk, ck, act, pend, wt, xok, xrun, xsb, hw, asked, sq, sp, flp, xp} <= '0;
+					{wk, ck, act, pend, wt, xok, xrun, xsb, hw, asked, sq, sp, flp, xp, lag} <= '0;
 					f <= 4'b0111; ask <= 1'b1; acc <= '0; sweep <= 1'b1; cur <= '0; cnt <= '0;
 				end
 			end

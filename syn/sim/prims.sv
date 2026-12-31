@@ -80,6 +80,12 @@ module RAM32X1S #(parameter [31:0] INIT = 0, parameter [0:0] IS_WCLK_INVERTED = 
 	always @(posedge WCLK) if (WE) m[{A4, A3, A2, A1, A0}] <= D;
 	assign O = m[{A4, A3, A2, A1, A0}];
 endmodule
+module RAM64X1S #(parameter [63:0] INIT = 0, parameter [0:0] IS_WCLK_INVERTED = 0)(output O, input A0, A1, A2, A3, A4, A5, D, WCLK, WE);
+	reg [63:0] m;
+	initial begin m = INIT; if (IS_WCLK_INVERTED) $fatal(1, "RAM64X1S: inverted clock"); end
+	always @(posedge WCLK) if (WE) m[{A5, A4, A3, A2, A1, A0}] <= D;
+	assign O = m[{A5, A4, A3, A2, A1, A0}];
+endmodule
 module RAM128X1D #(parameter [127:0] INIT = 0, parameter [0:0] IS_WCLK_INVERTED = 0)(output DPO, SPO, input [6:0] A, DPRA, input D, WCLK, WE);
 	reg [127:0] m;
 	initial begin m = INIT; if (IS_WCLK_INVERTED) $fatal(1, "RAM128X1D: inverted clock"); end
