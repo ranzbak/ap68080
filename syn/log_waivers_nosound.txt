@@ -1,0 +1,3 @@
+# Like log_waivers.txt, but only for a log in which EXT_SOUND is bound to 0 everywhere (T086).  With the sound unit each of these is a fault.
+Synth 8-7129\] Port snd_ln\[[0-9]+\] in module ap68080_dcache is
+Synth 8-3333\] propagating constant 0 across sequential element \((dcache/)?\\?snd_reg *\)

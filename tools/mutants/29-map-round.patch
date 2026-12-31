@@ -1,0 +1,7 @@
+fault: jobs that continue are counted in whole 32 pixels
+test: DEFS="$DEFS +define+EXT_WRITER=1 +define+EXT_SCREEN=1 +define+EXT_MAP=1" prog t_map +wait=0 +timeout=20000000
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -858 +858 @@
+-					acc <= (rot[15] ? acc : 9'd0) + {3'd0, rot[10:5]} + 9'(rot[4:0] != '0);
++					acc <= (rot[15] ? acc : 9'd0) + {3'd0, rot[10:5]};

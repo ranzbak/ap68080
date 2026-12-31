@@ -31,6 +31,8 @@ module ap68080
 	parameter int SB_N     = ap68080_pkg::SB_N,
 	parameter bit EXT_WRITER = ap68080_pkg::EXT_WRITER,
 	parameter bit EXT_SCREEN = ap68080_pkg::EXT_SCREEN,
+	parameter bit EXT_MAP  = ap68080_pkg::EXT_MAP,
+	parameter bit EXT_SOUND = ap68080_pkg::EXT_SOUND,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
 	parameter bit XC7      = ap68080_pkg::XC7
 )(
@@ -60,6 +62,17 @@ module ap68080
 	input  wire logic [21:6]  ext_addr,
 	// EXT_SCREEN: the screen unit has a mode on, its own or a driver's, so a store to $DFF1EC names a picture; ext_busy is high too while its registers name one that this cache may hold
 	input  wire logic         ext_scr,
+	// EXT_MAP: ext_card, with ext_stb: the write went to the board of z3ram_base0 (z3ram_rtg), else to another one.
+	// The screen's picture, from its registers as written: its length in blocks of 64 KB, rounded up; scr_all: it does not count, with ext_busy high or low (not worked out
+	// yet, too long, or named by somebody else than the CPU).  It rises within 16 clocks of the end of the CPU's store of a mode or modulo, and not for one of the address.
+	// With it scr_n[0] says whether ext_busy is high for a picture, or only for the unit that writes: that alone is no reason to write everything through
+	input  wire logic         ext_card,
+	input  wire logic  [6:0]  scr_n,
+	input  wire logic         scr_all,
+	// EXT_SOUND: snd_req, a level until snd_ok, with it the 64 bytes that will be read; snd_ok: memory has them, as far as the CPU has stored them.  It stays until snd_req falls
+	input  wire logic         snd_req,
+	input  wire logic [31:6]  snd_ln,
+	output logic              snd_ok,
 	input  wire logic  [2:0]  ipl_n,
 	input  wire logic         ipl_v20,          // ipl_n's level 4 goes to vector 20, not to autovector 28; changes with ipl_n
 	output logic [31:0]       cacr_out, vbr_out,
@@ -70,7 +83,7 @@ module ap68080
 );
 	localparam int BANKS = X080 && FINT_HW ? FPU_BANK : 0;     // ap68080_x080.sv works out the destination of every FPU instruction
 `ifndef SYNTHESIS
-	initial if (PIPES > 2 || FPU_DIV != 1 || XC7 || (EXT_SCREEN && !EXT_WRITER)) $error("ap68080: not implemented yet");
+	initial if (PIPES > 2 || FPU_DIV != 1 || XC7 || ((EXT_SCREEN || EXT_MAP) && !EXT_WRITER)) $error("ap68080: not implemented yet");
 `endif
 
 	// reset: one register per part of the core, so that no net crosses the whole of it.  Not to be merged into one
@@ -205,8 +218,8 @@ module ap68080
 	final if (cost_want != 0 && cost_min != cost_want) $display("FAIL: a wrong prediction costs %0d clocks, expected %0d", cost_min, cost_want);
 	always_ff @(posedge clk) if (!rst && |u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end
 `endif
-	ap68080_backend #(.PIPES(PIPES), .FUSE_ON(FUSE), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_IDLE(EXT_IDLE), .FPU_ON(FPU), .X080_ON(X080), .FINT_ON(FINT_HW), .FTRANS_ON(FTRANS_HW), .FPU_BANK(BANKS), .PCR_M(PCR_MODE)) backend (.clk, .rst,
-		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_wt, .ext_stb, .ext_busy, .ext_ln(ext_addr), .ext_scr, .ext_wtb({z3ram_rtg && z3ram_ena0, z3ram_base0}), .dc_de(cacr[31]),
+	ap68080_backend #(.PIPES(PIPES), .FUSE_ON(FUSE), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .EXT_IDLE(EXT_IDLE), .FPU_ON(FPU), .X080_ON(X080), .FINT_ON(FINT_HW), .FTRANS_ON(FTRANS_HW), .FPU_BANK(BANKS), .PCR_M(PCR_MODE)) backend (.clk, .rst,
+		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_wt, .ext_stb, .ext_busy, .ext_ln(ext_addr), .ext_scr, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .ext_wtb({z3ram_rtg && z3ram_ena0, z3ram_base0}), .dc_de(cacr[31]),
 		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
 		.rst_req, .rst_ack, .st_ln, .st_hit, .st_new, .xi_v, .xi_ln, .xi_busy(xh_v || own_xh), .refetch,
 		.fill_req, .fill_cach, .fill_dc, .fill_addr, .fill_v, .fill_last, .fill_keep, .fill_bad, .fill_data, .fe_v, .fe_pc, .fe_fa,

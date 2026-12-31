@@ -53,6 +53,8 @@ need	macro				; condition, test
 start:	move.l	(OPTS).l,d0
 	btst	#12,d0
 	beq	pass
+	btst	#16,d0			; (EXT_MAP: t_map)
+	bne	out
 	move.l	#$0200C020,d0
 	movec	d0,dtt0
 	move.l	#$0000C040,d0
@@ -148,10 +150,10 @@ pass:	move.l	(maxl).l,($F104).l
 	need	ls,10
 	move.l	(OPTS).l,d0
 	btst	#12,d0
-	beq.s	.x
+	beq.s	out
 	cmp.l	#5,(nown).l
 	need	hs,11
-.x:	move.w	#$600D,(DONEREG).l
+out:	move.w	#$600D,(DONEREG).l
 	bra.s	*
 delays:	dc.w	200,777,3001,9973,20011,30103,41,0
 

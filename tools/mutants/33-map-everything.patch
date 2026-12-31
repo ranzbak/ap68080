@@ -1,0 +1,7 @@
+fault: ... of everything, once write-through has become that
+test: tb/run_unit.sh h01crit +seeds=1 +case=5 +kept=2 +nop=4000 +first=9
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -815 +815 @@
+-			assign cov0 = (ck && !(ma && (tm_oq || !ck_t))) || (wt && !wt_q);      // (a block more, or all of them)
++			assign cov0 = (ck && !(ma && (tm_oq || !ck_t)));      // (a block more, or all of them)

@@ -60,7 +60,7 @@ module full #(parameter int PIPES = 1, parameter int NF = 12, parameter int NB =
 		.mem_cach(o.cach), .mem_size(o.size), .mem_addr(o.addr), .mem_wdata(o.wdata), .mem_fc(o.fc),
 		.mem_ack(i.ack), .mem_burst(i.burst), .mem_berr(i.berr), .mem_rdata(i.rdata),
 		.z2ram_ena(i.z2), .z3ram_ena0(i.z0), .z3ram_ena2(i.z3), .z3ram_rtg(i.rtg), .ichip_ena(i.ic), .chip8m(i.c8), .z3ram_base0(i.b0),
-		.z3ram_blk(i.blk), .z3ram_base2(i.b2), .slow_cfg(i.slow), .snoop_stb(i.ss), .snoop_addr(i.sa), .ext_stb(1'b0), .ext_addr('0), .ext_busy(1'b0), .ext_scr(1'b0), .ipl_n(i.ipl), .ipl_v20(1'b0),
+		.z3ram_blk(i.blk), .z3ram_base2(i.b2), .slow_cfg(i.slow), .snoop_stb(i.ss), .snoop_addr(i.sa), .ext_stb(1'b0), .ext_addr('0), .ext_busy(1'b0), .ext_scr(1'b0), .ext_card(1'b0), .scr_n(7'd0), .scr_all(1'b0), .snd_req(1'b0), .snd_ln(26'd0), .snd_ok(), .ipl_n(i.ipl), .ipl_v20(1'b0),
 		.cacr_out(o.cacr), .vbr_out(o.vbr), .nresetout(o.nro), .cache_maint(o.cm), .debug_halted(o.halted), .debug_pc(o.pc), .debug_fe(o.fe));
 
 	logic        rst2;

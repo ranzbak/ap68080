@@ -1,0 +1,7 @@
+fault: format E is none
+test: DEFS="$DEFS +define+EXT_WRITER=1 +define+EXT_SCREEN=1 +define+EXT_MAP=1" prog t_screen +wait=0
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -798 +798 @@
+-				               (!mw.a.be[5] || (rot[23:20] == 4'd0 && FORMATS[rot[19:16]])));
++				               (!mw.a.be[5] || (rot[23:20] == 4'd0 && (rot[19:16] != 4'hE && FORMATS[rot[19:16]]))));

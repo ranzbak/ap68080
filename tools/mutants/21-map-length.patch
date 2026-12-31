@@ -1,0 +1,7 @@
+fault: an address behind a mode of the Copper is taken at the length of before
+test: tb/run_unit.sh h01crit +seeds=1 +case=4 +nop=200 +first=9 +irqp=999999999
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -849 +849 @@
+-				if (scr_all) nk <= 1'b1;                        // (the length does not count, or has changed while the store waited for its push)
++				if (1'b0) nk <= 1'b1;                        // (the length does not count, or has changed while the store waited for its push)

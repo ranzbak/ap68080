@@ -39,6 +39,8 @@ idle	macro				; copyback again
 start:	move.l	(OPTS).l,d0
 	btst	#15,d0
 	beq	pass
+	btst	#16,d0			; (EXT_MAP: t_map)
+	bne	pass
 	move.l	#$0200C020,d0
 	movec	d0,dtt0
 	move.l	#$0000C040,d0

@@ -10,6 +10,8 @@ module ap68080_backend
 	parameter int SB_N  = ap68080_pkg::SB_N,
 	parameter bit EXT_WRITER = ap68080_pkg::EXT_WRITER,
 	parameter bit EXT_SCREEN = ap68080_pkg::EXT_SCREEN,
+	parameter bit EXT_MAP  = ap68080_pkg::EXT_MAP,
+	parameter bit EXT_SOUND = ap68080_pkg::EXT_SOUND,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
 	parameter bit FPU_ON  = ap68080_pkg::FPU,
 	parameter bit X080_ON = ap68080_pkg::X080,
@@ -38,7 +40,10 @@ module ap68080_backend
 	input  wire logic                dc_cach, dc_cb, dc_wp,     // may be cached; copyback; write protected
 	input  wire logic                dc_de,        // the data cache may take new lines (CACR.DE)
 	// the unit behind the data cache (EXT_WRITER, ap68080_dcache.sv)
-	input  wire logic                ext_stb, ext_busy, ext_scr,
+	input  wire logic                ext_stb, ext_busy, ext_scr, ext_card, scr_all, snd_req,
+	input  wire logic [6:0]          scr_n,
+	input  wire logic [31:6]         snd_ln,
+	output logic                     snd_ok,
 	input  wire logic [5:0]          ext_wtb,
 	input  wire logic [21:6]         ext_ln,
 	output logic                     dc_wt,        // dc_cb must be low
@@ -198,7 +203,7 @@ module ap68080_backend
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
-	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_IDLE(EXT_IDLE)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
+	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .EXT_IDLE(EXT_IDLE)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
 		.st_ln, .st_hit, .st_new, .ex_code, .st_code, .xi_v, .xi_ln, .if_v(fill_req), .if_dc(fill_dc), .if_ln(fill_addr[31:6]), .if_ok, .clear, .flush(rst_req || quiet), .flushed,
 		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
 		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,

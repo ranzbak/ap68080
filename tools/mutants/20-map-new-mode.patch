@@ -1,0 +1,7 @@
+fault: the first address after a new mode is taken at the length of before
+test: tb/run_unit.sh h01crit +seeds=1 +case=1 +kept=1 +nop=8 +gate +first=9
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -844 +844 @@
+-					if (fsel == 2'd3) nk <= !flp;
++					if (fsel == 2'd3) nk <= 1'b0;

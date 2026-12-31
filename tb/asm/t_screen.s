@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-2.0-only
-; AP68080 (S04): the data cache and a screen unit whose pictures lie in cached memory (EXT_SCREEN; without it there is nothing to test).  tb/unit/tb_extw.sv +screen has the random programs.
+; AP68080 (S04): the data cache and a screen unit whose pictures lie in cached memory (EXT_SCREEN; without it there is nothing to test; with EXT_MAP only the lists of modes).  tb/unit/tb_extw.sv +screen has the random programs.
 ; $02xxxxxx (DTT0) is copyback, $00xxxxxx (DTT1) noncachable: what memory holds.  $F2FC bit 4: a mode is on; bit 5: the unit's registers name a picture (hold).  +define+EXT_IDLE=12, the bench's default.
 ; The number that is reported at a failure: 256 * the case in its list + one of these
 ;   1  a store that names nothing (none[], and none1[] with a mode on) pushes nothing, and leaves stores copyback		2  ... and has been done, once
@@ -93,12 +93,15 @@ start:	move.l	(OPTS).l,d0
 	lea	none1(pc),a3
 	bsr	nothing
 ; what names a picture
+	bsr	kept
 	moveq	#0,d4
 	lea	pic(pc),a3
 	bsr	picture
 	moveq	#$10,d4
 	lea	pic(pc),a3
 	bsr	picture
+	btst	#0,(OPTS+1).l		; EXT_MAP: the lists of modes only.  What an address does is another thing there: t_map
+	bne	pass
 	lea	pic1(pc),a3
 	bsr	picture
 
@@ -290,6 +293,13 @@ fail:	lsl.w	#8,d6
 unexp:	moveq	#99,d7
 	bra.s	fail
 
+; EXT_MAP: a new mode over an address in the card or 0 costs nothing, so there is one of the board that the map knows
+kept:	btst	#0,(OPTS+1).l
+	beq.s	.x
+	move.l	#$10020000,(ADR).l
+	idle
+.x:	rts
+
 ; a3: a list of routines that store; each may use d0, d1, a0, a1 and returns in d0 what the long word at a1 must hold then (a1 = 0: no matter)
 nothing:
 	moveq	#0,d6
@@ -412,8 +422,8 @@ n25:	wide	MODE-4,$01020102,$00000102
 	exp	$00000102,SMODE
 p24:	wide	MODE-4,0,$04020000
 	exp	$04020000,SMODE
-p25:	wide	MODE,$04020000,0
-	exp	$04020000,SMODE
+p25:	wide	MODE,$04030000,0
+	exp	$04030000,SMODE
 o10:	wide	ADR-4,$01020102,0
 	exp	0,SADR
 q11:	wide	ADR-4,0,$48000000
@@ -562,7 +572,7 @@ p12:	move.w	#$0C09,d0
 p13:	clr.w	(MODE).l		; first nothing, then a mode, right behind each other
 	move.w	#$0D0A,(MODE).l
 	exp	$0D0A5A5A,SMODE
-p14:	move.w	#$0D0A,(MODE).l
+p14:	move.w	#$0D0B,(MODE).l		; (never the mode in front of it: with EXT_MAP that is free)
 	clr.w	(MODE).l
 	exp	$00005A5A,SMODE
 p15:	clr.w	(MODE).l

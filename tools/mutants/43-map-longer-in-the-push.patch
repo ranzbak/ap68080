@@ -1,0 +1,7 @@
+fault: a picture whose length changes while its address waits for the push keeps the old length
+test: PART=9 tb/run_h01crit.sh
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -849 +849 @@
+-				if (scr_all) nk <= 1'b1;                        // (the length does not count, or has changed while the store waited for its push)
++				if (scr_all && load) nk <= 1'b1;                        // (the length does not count, or has changed while the store waited for its push)

@@ -1,0 +1,7 @@
+fault: ... while its address is on its way: the push is lost if it cannot begin in the one clock that says so
+test: PART=10 tb/run_h01crit.sh
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -823 +823 @@
+-			wire logic   async = (lag || alien) && !all_ok && !xrun && !irq && !(act && busyw);
++			wire logic   async = alien && !all_ok && !xrun && !irq && !(act && busyw);

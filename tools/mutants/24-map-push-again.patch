@@ -1,0 +1,7 @@
+fault: a push that an interrupt has cut starts from nothing
+test: tb/run_unit.sh h01crit +seeds=1 +case=3 +first=11 +irqp=2500 +lim=1500000
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -587 +587 @@
+-		if (cov0 || rst || (cm && cm_op.page)) cov <= '0;      // (a CPUSHA or CPUSHP may move rp)
++		if (cov0 || rst || k_x || (cm && cm_op.page)) cov <= '0;      // (a CPUSHA or CPUSHP may move rp)

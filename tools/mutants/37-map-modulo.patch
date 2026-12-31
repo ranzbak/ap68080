@@ -1,0 +1,7 @@
+fault: a new modulo is no name
+test: tb/run_unit.sh h01crit +seeds=1 +case=6 +first=9 +irqp=999999999 +fastlen
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -795 +795 @@
+-				assign nm3 = s40 && (s_m || (m2.a.io == 3'd5 && m2.a.be[4:7] != '0) || (m2.a.io == 3'd4 && m2.a.be[6:7] != '0));
++				assign nm3 = s40 && (s_m || (m2.a.io == 3'd5 && m2.a.be[4:7] != '0));

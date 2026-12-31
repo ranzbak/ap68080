@@ -1,0 +1,7 @@
+fault: the marks and write-through go in the very clock in which a store names a picture
+test: PART=11 tb/run_h01crit.sh
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -818 +818 @@
+-			wire logic   lapse = cnt[EXT_IDLE] && !(v2 && (win || nam)) && !busyw;
++			wire logic   lapse = cnt[EXT_IDLE] && !busyw;
