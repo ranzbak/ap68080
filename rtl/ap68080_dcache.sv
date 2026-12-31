@@ -88,7 +88,7 @@ module ap68080_dcache
 	input  wire logic [5:0]            ext_wtb,    // ... {there is one, addr[31:27]}: the board that is always written through; a picture there needs no push
 	input  wire logic                  ext_card,   // EXT_MAP: with ext_stb: into that board
 	input  wire logic [6:0]            scr_n,      // ... the picture has so many blocks of 64 KB
-	input  wire logic                  scr_all,    // ... ext_busy names one for which scr_n does not count
+	input  wire logic                  scr_all,    // ... scr_n does not count, whether ext_busy names a picture or not
 	input  wire logic                  snd_req,    // EXT_SOUND: a level: are these 64 bytes in memory?  Until snd_ok
 	input  wire logic [31:6]           snd_ln,
 	output logic                       snd_ok,
@@ -478,6 +478,7 @@ module ap68080_dcache
 	ist_t  is;
 	dcop_t kop;
 	logic  frun;                              // `ks` works for `flush`
+	logic  snd;                               // `is` works for snd_req
 	logic [1:0] knm, kl, kb;                  // the 16 bytes named; long word and block that go to the bus now
 	logic [2:0] kn;                           // clocks since the address in mnt_a has changed
 	logic [WAYS-1:0] kq, ks_w;                // ways still to look at; the next of them
@@ -490,6 +491,9 @@ module ap68080_dcache
 	logic       klast, kmark;                 // K_END: that was all; ... enough to be cut
 	logic [WAYS-1:0][3:0] dirty_q;            // these three are a clock old: in K_END and K_SEL what they come from has stood since K_LOOK
 	logic       kx, k_x;                      // `ks` works for xrun; ... begins to
+	// EXT_MAP: a push that an interrupt has cut goes on where it was, or it might never end.  cov: sets that are done since the last thing that makes lines dirty that were none of its business (cov0)
+	logic [IW-1:0] cov;
+	logic       cov0;
 	wire logic  kint  = (kcm && kop.push && kop.page && cm_int) || (kx && irq);
 	always_comb begin
 		kinc = kln[IW+5:6] + 1'b1;
@@ -532,7 +536,7 @@ module ap68080_dcache
 					ks <= K_END; kcut <= 1'b1; kpart <= 1'b1;
 					kw <= kw & ~kq & ~(kc & {WAYS{kcut}});
 					if (!kcut) kc <= '0;                      // nothing of this way has been written
-					rp <= kln[IW+5:6]; rm <= ~ks_w + 1'b1;
+					rp <= kln[IW+5:6]; rm <= ~(EXT_MAP && kcut ? kc : ks_w) + 1'b1;      // (cut half way in a line: it comes again)
 				end
 				else begin
 					kq <= kq & ~ks_w; kc <= ks_w; kd <= ks_d;
@@ -556,10 +560,11 @@ module ap68080_dcache
 				kfst <= 1'b0;
 				if (kmark) kmay <= 1'b1;
 				if (kinc[5:0] == '0 && (!kop.all || kinc == '0)) cm_wrap <= 1'b1;
-				if (klast && !kcut) ks <= K_IDLE;
+				if (kx && !kcut && !(kfst && rm != '1 && cov == '0)) cov <= cov + 1'b1;      // (0 again behind the last)
+				if ((EXT_MAP && kx ? cov == '1 : klast) && !kcut) ks <= K_IDLE;
 				else if (kcut || (kint && (kmay || kmark))) begin
 					ks <= K_IDLE; cm_cut <= 1'b1;
-					if (!kpart) begin rp <= kinc; rm <= '1; end
+					if (!kpart) begin rp <= EXT_MAP && kcut ? kln[IW+5:6] : kinc; rm <= '1; end
 				end
 			end
 			default: ;
@@ -579,6 +584,7 @@ module ap68080_dcache
 			if (cm || k_x) cm_cut <= 1'b0;
 			kx <= k_x;
 		end
+		if (cov0 || rst || (cm && cm_op.page)) cov <= '0;      // (a CPUSHA or CPUSHP may move rp)
 		if (rst) begin
 			kcm <= 1'b0; kx <= 1'b0; kfst <= 1'b1; kmay <= 1'b0; kcut <= 1'b0; kpart <= 1'b0; cm_wrap <= 1'b0; cm_cut <= 1'b0; rp <= '0; rm <= '1;
 			ks <= K_LOOK; kop <= '{all: 1'b1, page: 1'b1, push: 1'b0, vic: 1'b0, keep: 1'b0}; kln <= '0;
@@ -596,7 +602,6 @@ module ap68080_dcache
 	wire logic k_if   = is == I_STOP && still;
 	wire logic k_fl   = ((flush && !flushed) || xrun) && !frun && still && rdy && is != I_STOP;
 	assign k_x        = k_fl && !(flush && !flushed);
-	logic snd;                                // `is` works for snd_req
 	wire logic if_now = is == I_CHK && !dw_pend && (!(if_dc || snd) || dirty == '0) && !(snd && dw_busy);      // (what reads an instruction line comes behind a store on the bus; the sound unit has a way of its own)
 	assign if_ok = (if_now || is == I_OK) && !snd;
 	always_ff @(posedge clk) begin
@@ -676,6 +681,7 @@ module ap68080_dcache
 		if (replay) begin ra_q <= mw.a; turn <= turn_d; ra_part <= mw.part; ra_rd <= mw.rd; ra_end <= (mw.wr && mw.cb) || !mw.a.cach; end
 		if (f_go) fl_ln <= ra_q.ln;
 		if (v3 && m3.part) begin ha <= m3.a; hway <= way3; hcb <= m3.cb; end
+		if (EXT_MAP && xrun) hcb <= 1'b0;                     // (the push came between the two halves of a store: what cb was then no longer holds)
 		for (int l = 0; l < 8; l++)
 			if (v3 && m3.part && m3.a.be[l])                 hold_d[l] <= lane[l];
 			else if (dr_beat && !filling && dr_be[l])        hold_d[l] <= dr_data[8*(3-l%4) +: 8];
@@ -694,6 +700,7 @@ module ap68080_dcache
 		localparam logic [15:0] FORMATS = 16'h4F7E;          // 1 to 6, 8 to B, E
 		if (!EXT_MAP) begin : g_all
 			assign mark = '0;
+			assign cov0 = 1'b0;
 			assign xt2 = (win && !xok) || (nam && !xok && !xp);
 			if (EXT_SCREEN) begin : g_scr
 				logic exw;                              // no value yet: the unit that makes it had only begun
@@ -752,20 +759,24 @@ module ap68080_dcache
 			logic        wk, ck, ck_t, first;       // walking; ... the old bits of the block before are here
 			logic        ctg;                       // ... a target
 			logic        sweep, act, pend;          // the map is being cleared; in use
-			logic        tw, sw_, bad;              // the unit's reach is not known: size, step; an address was written by halves, and kept is not what the unit has
+			logic        tw, sw_;                   // the unit's reach is not known: size, step
+			logic [3:0]  bad;                       // ... tex, dst, zdst, the screen's: one byte of an upper half was written, and kept is not what the unit has.  Until it is written as a whole
 			logic [1:0]  ts;                        // blocks for the size: 2, 4, 12
 			logic        hw, ask, asked;            // the unit needs wt; the next start is looked at: it may continue; ... has been looked at, and is on its way
 			logic [8:0]  acc;
-			initial begin tw = 1'b0; sw_ = 1'b0; ts = 2'd0; bad = 1'b0; end      // (the unit's registers survive a reset, and so do these)
+			initial begin tw = 1'b0; sw_ = 1'b0; ts = 2'd0; bad = '0; end      // (the unit's registers survive a reset, and so do these)
 			// a picture.  A mode or modulo that is new makes every store write-through, for the length is not known before it has arrived, and the Copper may flip from now on.  That ends when
 			// the CPU flips: a store of the address (upper half) with the mode on and the length known
 			logic        scd, sq, sp, flp;           // the address needs no marks; the store in question has been walked; a mode is on its way, or has just arrived; the CPU has flipped
 			logic [3:0]  spn;
+			logic        spw, nk;                   // sp: ... that names something: the address counts before ext_scr has come; as the walk began scr_n did not count, or the mode is one that no address has followed yet
+			wire logic   on = ext_scr || (sp && spw);
 			logic [16:0] md;                        // valid, the last mode; not after the screen has been off (a RESET clears the unit's)
 			wire logic   busyw  = f != '0 || wk || ck;
 			wire logic   all_ok = wt && xok;
+			wire logic   far    = tw || sw_ || bad[2:0] != '0;
 			wire logic   askn   = ask || acc[8];
-			assign xt2 = (st2 && (n_p != '0 || busyw || pend || askn || !act || (wt ? !xok : tw || sw_ || bad))) || (nam && !(xp || all_ok));
+			assign xt2 = (st2 && (n_p != '0 || busyw || pend || askn || !act || (wt ? !xok : far))) || (nam && !(xp || all_ok));
 			// WB
 			wire logic   hi0   = mw.a.be[0:1] != '0, hi4 = mw.a.be[4:5] != '0, lo4 = mw.a.be[6:7] != '0;
 			wire logic   q_v   = replay && xtw && cw == C_CONF;
@@ -782,8 +793,8 @@ module ap68080_dcache
 				wire logic s40 = m2.wr && !m2.part && m2.a.ln[31:6] == 26'(32'h00DFF1C0 >> 6);
 				wire logic s_m = m2.a.io == 3'd6 && m2.a.be[4:5] != '0;
 				assign nm3 = s40 && (s_m || (m2.a.io == 3'd5 && m2.a.be[4:7] != '0) || (m2.a.io == 3'd4 && m2.a.be[6:7] != '0));
-				assign nam = nm3 && (s_m || ext_scr);
-				assign names = !mw.a.io[1] ? ext_scr : exw || ((!mw.a.be[4] || (rot[31:24] <= 8'd21 && (rot[31:24] != 8'd0 || (ext_scr && mw.a.be[5])))) &&
+				assign nam = nm3 && (s_m || on || c_p != '0);           // (a mode in front of it may be on its way to WB)
+				assign names = !mw.a.io[1] ? on : exw || ((!mw.a.be[4] || (rot[31:24] <= 8'd21 && (rot[31:24] != 8'd0 || (ext_scr && mw.a.be[5])))) &&
 				               (!mw.a.be[5] || (rot[23:20] == 4'd0 && FORMATS[rot[19:16]])));
 			end
 			else begin : g_noscr
@@ -799,6 +810,9 @@ module ap68080_dcache
 			ap68080_lutram #(.AW(6), .DW(1)) tm  (.clk, .we(twe_), .wa(cur[21:16]), .wd(wk), .ra(cur[21:16]), .q(tm_o));
 			ap68080_lutram #(.AW(6), .DW(1)) tm2 (.clk, .we(twe_), .wa(cur[21:16]), .wd(wk), .ra(d1.ea[21:16]), .q(tm_d));
 			assign mark = mq || tm_q;
+			logic        wt_q;
+			always_ff @(posedge clk) wt_q <= wt;
+			assign cov0 = (ck && !(ma && (tm_oq || !ck_t))) || (wt && !wt_q);      // (a block more, or all of them)
 			assign fsel = f[0] ? 2'd0 : f[1] ? 2'd1 : f[2] ? 2'd2 : 2'd3;
 			wire logic   load  = f != '0 && (act || f[3]) && !wk;
 			wire logic   lapse = cnt[EXT_IDLE] && !(v2 && (win || nam)) && !busyw;
@@ -824,6 +838,7 @@ module ap68080_dcache
 				n <= n - 7'd1;
 				if (n == '0) wk <= 1'b0;
 				if (load) begin
+					if (fsel == 2'd3) nk <= !flp || scr_all;
 					cur <= kept_q; wk <= 1'b1; sweep <= 1'b0; f[fsel] <= 1'b0; fsel_q <= fsel;
 					ctg <= fsel == 2'd1 || fsel == 2'd2;
 					n <= fsel == 2'd3 ? scr_n : fsel != 2'd0 || ts == 2'd0 ? 7'd1 : ts == 2'd1 ? 7'd3 : 7'd11;
@@ -838,18 +853,18 @@ module ap68080_dcache
 					end
 					if (lo4 && mw.a.io == 3'd4) sw_ <= mw.a.be[6:7] != '1 || rot[15:3] != '0 || (rot[2] && rot[1:0] != '0);
 				end
-				if (st_push && ((n_adr && (hi0 ? mw.a.be[0:1] != '1 : mw.a.be[4:5] != '1)) || (s_adr && mw.a.be[4:5] != '1))) bad <= 1'b1;
+				if (st_push && (n_adr || s_adr)) bad[k_a] <= (n_adr && hi0 ? mw.a.be[0:1] : mw.a.be[4:5]) != '1;
 				if (st_push && s_p[2]) begin
 					acc <= (rot[15] ? acc : 9'd0) + {3'd0, rot[10:5]} + 9'(rot[4:0] != '0);
 					if (mw.a.be[6:7] != '1) acc[8] <= 1'b1;
-					if (tw || sw_ || bad) hw <= 1'b1;        // (it went because every store is write-through: that must stay)
+					if (far) hw <= 1'b1;        // (it went because every store is write-through: that must stay)
 				end
 				if (st_push && c_p[2]) begin
 					sq <= 1'b0;
 					if (s_adr) flp <= ext_scr && !scr_all && !sp;
 					else begin
 						if (mw.a.io[1]) md <= {mw.a.be[4:5] == '1, rot[31:16]};
-						if (!same) begin sp <= 1'b1; flp <= 1'b0; end
+						if (!same) begin sp <= 1'b1; spw <= names || (sp && spw && !mw.a.io[1]); flp <= 1'b0; end
 					end
 				end
 				if (v2) xp <= 1'b0;                      // (the asked store is the next access of all, whatever the screen is then)
@@ -857,14 +872,14 @@ module ap68080_dcache
 				if (q_v && s_p[2]) begin
 					act <= 1'b1; ask <= 1'b0; asked <= askn || asked;
 					if (acc[8]) acc <= '0;
-					if (tw || sw_ || bad || (askn && (exw || rot[15] || mw.a.be[6:7] != '1))) begin hw <= 1'b1; wt <= 1'b1; xrun <= !all_ok; end
+					if (far || (askn && (exw || rot[15] || mw.a.be[6:7] != '1))) begin hw <= 1'b1; wt <= 1'b1; xrun <= !all_ok; end
 					else if (!busyw && (pend || (wt && !xok))) xrun <= 1'b1;
 				end
 				if (q_v && c_p[2]) begin
 					if (!names) xp <= 1'b1;
 					else begin
 						act <= 1'b1; sq <= 1'b1;
-						if (exw || (sq && !busyw && (bad || (!scd && (scr_all || sp || (!mw.a.io[0] && !same)))))) begin wt <= 1'b1; xrun <= !all_ok; flp <= 1'b0; end
+						if (exw || (sq && !busyw && ((bad[3] && !(s_adr && mw.a.be[4:5] == '1)) || (!scd && (nk || (!mw.a.io[0] && !same)))))) begin wt <= 1'b1; xrun <= !all_ok; flp <= 1'b0; end
 						else if (!sq) f[3] <= 1'b1;
 						else if (!busyw) begin
 							if (pend || (wt && !xok)) xrun <= 1'b1; else xp <= 1'b1;
@@ -876,7 +891,7 @@ module ap68080_dcache
 				if (!ext_scr && !sp) md[16] <= 1'b0;
 				spn <= sp && !dw_busy ? spn + 4'd1 : 4'd0;
 				if (spn == '1) sp <= 1'b0;                      // (it has arrived, and scr_all is up if the length has to be worked out)
-				if (all_ok && flp && !hw && !bad && !sq && !busyw && !scr_all && s_p == '0 && c_p == '0 && !(v2 && (win || nm3))) begin wt <= 1'b0; xok <= 1'b0; end      // (its blocks are marked, and nothing is dirty)
+				if (all_ok && flp && !hw && !bad[3] && !sq && !busyw && !scr_all && s_p == '0 && c_p == '0 && !(v2 && (win || nm3))) begin wt <= 1'b0; xok <= 1'b0; end      // (its blocks are marked, and nothing is dirty)
 				if (async) begin act <= 1'b1; wt <= 1'b1; xrun <= 1'b1; flp <= 1'b0; end
 				// the end
 				if (v2 && (win || nam)) begin cnt <= '0; xsb <= 1'b1; end
@@ -935,7 +950,7 @@ module ap68080_dcache
 `endif
 	end
 	else begin : g_noext
-		assign {mark, xt2, xte, xtw, xrun, xok, wt, fl_kill, dp, dp_set} = '0;
+		assign {cov0, mark, xt2, xte, xtw, xrun, xok, wt, fl_kill, dp, dp_set} = '0;
 	end endgenerate
 endmodule
 `default_nettype wire

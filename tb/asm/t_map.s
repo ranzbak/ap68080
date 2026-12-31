@@ -15,7 +15,7 @@
 ;  23  an address: its blocks are pushed, no other		24  back to one that is marked, and the same mode again: no push
 ;  25  a Copper names a picture: everything, without a store of the CPU		26  ... until the CPU flips	27  no picture, and the marks go
 ;  28  an interrupt at every clock around an address: pushed	29  ... whose handler names another one: both are, the handler's before its store
-;  30  a name written by bytes: everything			31  the mode goes off around the store of an address, then a mode is named: pushed
+;  30  a name written by bytes: everything	39  ... until it is written as a whole			31  the mode goes off around the store of an address, then a mode is named: pushed
 ;  33  an interrupt between a start's question and the start, whose handler continues a job
 ;  34  a start at every clock around the end of the marks
 ;  35  everything goes through, an address, and a new mode right behind it: that stays		36  ... a start with a size that is none, then the CPU flips: that stays
@@ -660,7 +660,7 @@ lowword:
 	need	eq,38
 	move.w	#0,(POKEC).l
 
-; the last, for this stays: half a word of a name
+; half a word of a name
 bytes:	moveq	#0,d6
 	idle
 	move.b	#$05,(DST+1).l
@@ -669,6 +669,17 @@ bytes:	moveq	#0,d6
 	bsr	which
 	cmp.l	#$FFFE,d0
 	need	eq,30
+	idle				; ... until the whole of it is written
+	move.w	#8,(SIZE).l
+	move.w	#2,(STEP).l
+	move.l	#$11010000,(TEX).l
+	move.l	#$11050000,(DST).l
+	move.l	#$11080000,(ZDST).l
+	bsr	stain
+	move.w	#1,(START).l
+	bsr	which
+	cmp.l	#$0366,d0
+	need	eq,39
 pass:	move.l	(maxl).l,($F104).l
 	move.w	#$600D,(DONEREG).l
 	bra.s	*

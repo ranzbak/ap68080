@@ -197,7 +197,7 @@ second clock. (3) `ext_busy` covers jobs that wait in a queue. (4) A store that 
 What a program does: nothing for the first job, no CPUSH and no CacheClear. Between a job and the moment the unit is idle (`$DFF264` bit 0) it does not store into what waiting jobs read or write (into the same line, beside
 it, it may) and does not rely on what it reads of a target. These are the rules of the unit without any cache.
 
-Not covered: interrupts that leave less than about 512 clocks between them for ever (the push begins again each time, it has no count like CPUSHA's); the instruction cache (code that the unit draws); a unit with other registers (the card's blitter: its driver pushes); the unit's writes while its registers have not been used for 1.2 ms and `ext_busy` is low.
+Not covered: interrupts that leave less than about 512 clocks between them for ever (the push begins again each time, it has no count like CPUSHA's; with `EXT_MAP` it goes on where it was); the instruction cache (code that the unit draws); a unit with other registers (the card's blitter: its driver pushes); the unit's writes while its registers have not been used for 1.2 ms and `ext_busy` is low.
 
 **A screen unit that shows pictures in cached memory** (S04, `EXT_SCREEN`, off by default, needs `EXT_WRITER`; `t_screen`, `t_scroff`, `tb_extw SCREEN=1`). It is the mechanism above with a second kind of store in front of it: one that *names a picture*.
 
@@ -228,7 +228,9 @@ With no mode on, a store to `$DFF1F4` is issued twice; no other store moves. The
 | a picture | `scr_n` + 1 |
 
 - *"Everything"* is write-through as with `EXT_WRITER` alone, with its push; it ends with the marks. Also for: a job that continues (bit 15 of the start) when 8,192 pixels or more have gone by since the last one that did not,
-  or when that one was before the marks went; a name written by bytes (then until the power goes: the core does not know the other byte).
+  or when that one was before the marks went; a name whose upper half was written by bytes (until it is written as a whole, and the marks go: the core does not know the other byte).
+- *An interrupt* cuts a push behind 16 bytes, as it does without the map; the next one goes on with the sets that are left, so handlers can delay it but not keep it from ending. It starts again from nothing after a new mark, a change to "everything", or a CPUSHA or CPUSHP.
+  `EXT_IDLE` must be longer than a full push with its interrupts, or the marks go before it has ended: 17 is (an interrupt every 700 clocks); with 12 some programs of `tb_h01crit` never end.
 - *The marks go* together, 2**`EXT_IDLE` clocks after the last use. The next start walks the kept names again, so a program that writes the start only is right too. The map is cleared in the background (16,384 clocks); a start meanwhile
   stops that, and what is left over costs speed only.
 - *Not marked*: names under `$10000000` (a zdst of 0) and in the card (`z3ram_rtg`), whose lines are write-through anyway.
@@ -236,11 +238,12 @@ With no mode on, a store to `$DFF1F4` is issued twice; no other store moves. The
   and zdst are kept a second time modulo 4 MB, 64 bits, and a store that matches there is write-through as well. So a line that a write can match is never dirty.
 - *Pictures* (`EXT_SCREEN`): a store of the address is asked, walked with `scr_n`, pushed if a block is new. A mode or a modulo that is new is pushed with everything, for the length is not known before it has arrived, and "everything" stays
   until the CPU *flips*: stores the address with the mode on and the length known. The same mode again (with every picture, RiVA) costs nothing, unless `ext_scr` was low in between (a `RESET` clears the unit's registers). Why not end as soon as the length is known: then a program whose Copper does the flipping would
-  have dirty lines at the Copper's first one. While `scr_all` and `ext_busy` are high with no store of the CPU (a Copper's), the core pushes everything by itself, and that stays until the CPU flips too. **Limit:** a CPU that flips and then leaves
+  have dirty lines at the Copper's first one. A mode over an address in the card or 0 names nothing yet and costs nothing; an address behind it counts from then on, though `ext_scr` has not risen yet. While `scr_all` and `ext_busy` are high with no store of the CPU (a Copper's), the core pushes everything by itself, and that stays until the CPU flips too. **Limit:** a CPU that flips and then leaves
   it to the Copper: the push begins with the Copper's first store (64 KB of dirty lines: 1.5 ms), so that picture may be shown before it is out. Once; from then on everything is write-through.
 
-What the wrapper does beside: `ext_card` with `ext_stb`. `scr_n`: the length in blocks of 64 KB, rounded up. `scr_all`: `ext_busy` holds a picture for which `scr_n` does not count, because the length is being added up, is over 127, is
-negative, or the Copper or a driver has named it. It rises 16 clocks at the latest after the write of a new mode or modulo has been acknowledged. It does not rise for a CPU write of the address, which also ends "the Copper named it",
+What the wrapper does beside: `ext_card` with `ext_stb`. `scr_n`: the length in blocks of 64 KB, rounded up. `scr_all`: high whenever `scr_n` does not count, **whether `ext_busy` holds a picture or not** (a program may write the mode first and
+the address behind it, and the address must find it high): the length is being added up, is over 127, is
+negative, or the Copper or a driver has written the address, the mode or the modulo last. It rises 16 clocks at the latest after the write of a new mode or modulo has been acknowledged. It does not rise for a CPU write of the address, which also ends "the Copper named it",
 nor for a mode or modulo that is the one before.
 
 **A unit that reads memory line by line** (`EXT_SOUND`, off by default, a sound unit; `tb_extw SOUND=1`). It asks for each 64 bytes before it reads them: `snd_req` high with `snd_ln` until `snd_ok`; the core writes the line back if it is
