@@ -845,12 +845,8 @@ module ap68080_dcache
 					sq <= 1'b0;
 					if (names && (wt || !mw.a.io[0])) sp <= 1'b1;
 				end
-				// what is issued again.  It is the next access, or it did not come to that: an interrupt's handler goes first, or another task, and may use the units itself
-				if (v2) begin
-					xp <= 1'b0;
-					if (!nm3) sq <= 1'b0;
-					if (!st2) begin ask <= ask || asked; asked <= 1'b0; end
-				end
+				if (v2) xp <= 1'b0;                      // (the asked store is the next access of all, whatever the screen is then)
+				// what is issued again
 				if (q_v && s_p[2]) begin
 					act <= 1'b1; ask <= 1'b0; asked <= askn || asked;
 					if (acc[8]) acc <= '0;
@@ -869,6 +865,7 @@ module ap68080_dcache
 					end
 				end
 				if (st_push && s_p[2]) asked <= 1'b0;
+				if (irq) begin ask <= ask || asked; sq <= 1'b0; end       // (between two questions its handler goes first, or another task, and may use the units itself)
 				// the length of a picture: the store of its mode has arrived, and the screen has worked it out
 				spn <= sp && clear && st == W_STOP && !dw_busy ? spn + 4'd1 : 4'd0;
 				if (spn == '1) begin sp <= 1'b0; sl <= 1'b1; end
