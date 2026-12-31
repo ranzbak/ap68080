@@ -192,7 +192,8 @@ costs 2 clocks a miss; only when a line of the same set is dirty does issue stop
 
 What the wrapper does: (1) the write that starts a job is acknowledged only when memory has every store that was posted before it (`wr_idle` of `ddr3_fastram`; no new one can come, the port is held by this very write).
 Not "when the CPU has no store under way": with a queue of jobs a busy CPU would hold the unit up. (2) `ext_stb` when the write has been accepted, or later, and not after `ext_busy` has fallen; at most every
-second clock. (3) `ext_busy` covers jobs that wait in a queue. (4) A store that reaches the unit at any other address (a mirror) starts it without the push: there must be none.
+second clock: a drop may have to wait for the tags' port, which a push (one clock a line or set) and the end of a fill hold for one clock each, never in two clocks running, and there is one waiting place (T088; the
+core's simulation stops at either fault). MinimigAGA_TC64 gives 3 clocks at least: `honig_mem`'s output register is empty for a clock behind each request, and `ddr3_sched` takes a write only in its second. (3) `ext_busy` covers jobs that wait in a queue. (4) A store that reaches the unit at any other address (a mirror) starts it without the push: there must be none.
 
 What a program does: nothing for the first job, no CPUSH and no CacheClear. Between a job and the moment the unit is idle (`$DFF264` bit 0) it does not store into what waiting jobs read or write (into the same line, beside
 it, it may) and does not rely on what it reads of a target. These are the rules of the unit without any cache.

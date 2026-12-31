@@ -949,7 +949,13 @@ module ap68080_dcache
 			if (rst) begin x0 <= 1'b0; x1 <= 1'b0; dp <= '0; end
 		end
 `ifndef SYNTHESIS
+		// a drop goes after one clock at most, for nothing else holds the tags' port twice running; so the unit's writes may come every second clock (doc/MEMORY.md section 4)
+		wire logic held = k_end || (filling && dr_done);
+		logic      held_q = 1'b0, stb_q = 1'b0;
+		always_ff @(posedge clk) begin held_q <= held; stb_q <= ext_stb; end
 		always_ff @(posedge clk) if (!rst) begin
+			if (stb_q && ext_stb) begin $display("FAIL: dcache: ext_stb in two clocks running"); $finish; end
+			if (held_q && held) begin $display("FAIL: dcache: the tags' port held in two clocks running"); $finish; end
 			if (dp != '0 && !dp_go && x1) begin $display("FAIL: dcache: the unit's writes come too fast"); $finish; end
 			if (xok && pop && sb[sr].loc) begin $display("FAIL: dcache: a copyback store beside the unit"); $finish; end
 		end
