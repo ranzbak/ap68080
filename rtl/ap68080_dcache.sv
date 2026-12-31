@@ -690,7 +690,7 @@ module ap68080_dcache
 				        (!mw.a.be[5] || (rot[23:20] == 4'd0 && FORMATS[rot[19:16]])));
 			end
 			always_ff @(posedge clk) begin
-				if ((v2 && nam) || irq) xp <= 1'b0;             // (irq: its handler comes first and may name a picture)
+				if (v2) xp <= 1'b0;                             // (the store that was asked is the next access, also when ext_scr has fallen and it is no name any more)
 				if (replay && xtw && cw == C_CONF && !names) xp <= 1'b1;
 				if (rst) xp <= 1'b0;
 			end

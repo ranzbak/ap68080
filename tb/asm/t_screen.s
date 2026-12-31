@@ -167,6 +167,7 @@ start:	move.l	(OPTS).l,d0
 	move.w	#$10,(POKEC).l
 	idle
 
+
 ; the end of write-through and a name at the same time
 	moveq	#0,d3
 .s:	idle
@@ -236,6 +237,9 @@ endi:	move.l	(maxl).l,($F104).l
 	move.w	#7,-(a0)
 	addq.l	#1,d6
 	move.w	d6,(a0)+
+	move.w	#7,-(a0)
+	addq.l	#1,d6
+	move.w	d6,(a0)+
 	nop
 .wt:	tst.l	(nirq).l
 	beq.s	.wt
@@ -244,14 +248,15 @@ endi:	move.l	(maxl).l,($F104).l
 	need	eq,13
 	cmp.l	#MODE+2,a0
 	need	eq,13
-	cmp.w	#1,(SMODE).l
+	cmp.w	#2,(SMODE).l
 	need	eq,13
 	addq.w	#1,d3
-	cmp.w	#90,d3
+	cmp.w	#140,d3
 	bne.s	.n
 ; ... and the handler names a picture
 	moveq	#8,d3
 	move.l	#M,(flip).l
+	lea	(MODE).l,a1
 .m:	idle
 	add.l	#$01010000,d5
 	moveq	#FEW,d2
@@ -259,15 +264,19 @@ endi:	move.l	(maxl).l,($F104).l
 	clr.l	(nirq).l
 	move.w	#$2000,sr
 	move.w	d3,(IRQIN).l
-	move.w	#7,(MODE).l
-	move.w	#8,(MODE).l
+	move.w	d2,(a1)
+	rept	3			; ... in a pair whose first half ends while the store is asked (about 100 clocks later)
+	addq.l	#1,d6
+	move.w	d2,(a1)
+	endr
 	nop
 .wm:	tst.l	(nirq).l
 	beq.s	.wm
 	move.w	#$2700,sr
 	addq.w	#1,d3
-	cmp.w	#48,d3
-	bne.s	.m
+	cmp.w	#140,d3
+	bne	.m
+	moveq	#0,d6
 	clr.l	(flip).l
 pass:	move.w	#$600D,(DONEREG).l
 	bra.s	*
@@ -370,16 +379,47 @@ memok:	movem.l	d0/a0,-(sp)		; eq: memory has what fill stored
 
 	cnop	0,4
 none0:	dc.l	n4,0
-none:	dc.l	n1,n2,n3,n5,n6,n7,n8,n9,n10,n11,n12,n13,n14,n15,n16,n17,n18,n19,n20,n21,n22,n23,0
-none1:	dc.l	o1,o2,o3,o4,o5,o6,o7,o8,o9,0
-pic:	dc.l	p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22,p23,0
-pic1:	dc.l	n4,q1,q2,q3,q4,q5,q6,q7,q8,q9,q10,0
+none:	dc.l	n1,n2,n3,n5,n6,n7,n8,n9,n10,n11,n12,n13,n14,n15,n16,n17,n18,n19,n20,n21,n22,n23,n24,n25,0
+none1:	dc.l	o1,o2,o3,o4,o5,o6,o7,o8,o9,o10,0
+pic:	dc.l	p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22,p23,p24,p25,0
+pic1:	dc.l	n4,q1,q2,q3,q4,q5,q6,q7,q8,q9,q10,q11,q12,0
 
 exp	macro				; the long word there, its place
 	move.l	#\1,d0
 	move.l	#\2,a1
 	rts
 	endm
+; 64 bits (AMMX STORE; without it two long words)
+wide	macro				; the address, the long words
+	lea	.w\@(pc),a5
+	lea	(\1).l,a6
+	btst	#3,(OPTS+3).l
+	bne.s	.x\@
+	move.l	(a5)+,(a6)+
+	move.l	(a5),(a6)
+	bra.s	.e\@
+	cnop	0,8
+.w\@:	dc.l	\2,\3
+.x\@:	movem.l	d2/d3,-(sp)
+	dc.w	$FE15,$0201		; LOAD (A5),D2
+	dc.w	$FE16,$2004		; STORE D2,(A6)
+	movem.l	(sp)+,d2/d3
+.e\@:
+	endm
+n24:	wide	MODE-4,0,0
+	exp	0,SMODE
+n25:	wide	MODE-4,$01020102,$00000102
+	exp	$00000102,SMODE
+p24:	wide	MODE-4,0,$04020000
+	exp	$04020000,SMODE
+p25:	wide	MODE,$04020000,0
+	exp	$04020000,SMODE
+o10:	wide	ADR-4,$01020102,0
+	exp	0,SADR
+q11:	wide	ADR-4,0,$48000000
+	exp	$48000000,SADR
+q12:	wide	ADR,$04020000,0
+	exp	$04020000,SADR
 ; no mode of the list
 n1:	clr.w	(MODE).l
 	exp	$00005A5A,SMODE
