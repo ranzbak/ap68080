@@ -761,8 +761,7 @@ module ap68080_dcache
 			// the CPU flips: a store of the address (upper half) with the mode on and the length known
 			logic        scd, sq, sp, flp;           // the address needs no marks; the store in question has been walked; a mode is on its way, or has just arrived; the CPU has flipped
 			logic [3:0]  spn;
-			logic [16:0] md;                        // the last mode, valid
-			initial md = '0;
+			logic [16:0] md;                        // valid, the last mode; not after the screen has been off (a RESET clears the unit's)
 			wire logic   busyw  = f != '0 || wk || ck;
 			wire logic   all_ok = wt && xok;
 			wire logic   askn   = ask || acc[8];
@@ -774,7 +773,7 @@ module ap68080_dcache
 			wire logic   s_adr = c_p[2] && hi4 && mw.a.io == 3'd5;
 			wire logic   keep  = (st_push && (n_adr || s_adr)) || (q_v && s_adr && !sq);
 			wire logic [1:0] k_a = s_adr ? 2'd3 : hi4 && mw.a.io == 3'd2 ? 2'd1 : {mw.a.ie[0], 1'b0};
-			wire logic   same  = mw.a.io[1] && mw.a.be[4:5] == '1 && md == {1'b1, rot[31:16]} && ext_scr;      // (RiVA writes the mode with every picture)
+			wire logic   same  = mw.a.io[1] && mw.a.be[4:5] == '1 && md == {1'b1, rot[31:16]};      // (RiVA writes the mode with every picture)
 			logic        exw;                       // no value yet: the unit that makes it had only begun
 			always_ff @(posedge clk) exw <= ex_w;
 			ap68080_lutram #(.AW(2), .DW(16)) kept (.clk, .we(keep), .wa(k_a), .wd(rot[31:16]), .ra(fsel), .q(kept_q));
@@ -874,6 +873,7 @@ module ap68080_dcache
 				end
 				if (st_push && s_p[2]) asked <= 1'b0;
 				if (irq) begin ask <= ask || asked; sq <= 1'b0; end       // (between two questions its handler goes first, or another task, and may use the units itself)
+				if (!ext_scr && !sp) md[16] <= 1'b0;
 				spn <= sp && !dw_busy ? spn + 4'd1 : 4'd0;
 				if (spn == '1) sp <= 1'b0;                      // (it has arrived, and scr_all is up if the length has to be worked out)
 				if (all_ok && flp && !hw && !bad && !sq && !busyw && !scr_all && s_p == '0 && c_p == '0 && !(v2 && (win || nm3))) begin wt <= 1'b0; xok <= 1'b0; end      // (its blocks are marked, and nothing is dirty)

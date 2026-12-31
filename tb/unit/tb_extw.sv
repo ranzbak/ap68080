@@ -8,7 +8,7 @@
 // It does read there (into D6, which nothing looks at), and stores right beside it.  An interrupt handler stores into one of these lines too.  Lines A4 and A5 are the
 // graphics card's (z3ram_rtg: cached, write-through), the others copyback in three seeds of four.
 // SCREEN=1 (EXT_SCREEN, S04): and a screen unit.  $DFF1F4 mode, $DFF1EC address, $DFF1DC bit 0 a driver's screen is on.  It holds ext_busy while they name a picture at $01xxxxxx, and then a
-// "Copper" changes the address now and then.  The program names pictures, clears the registers, writes junk, in words and long words; while a picture that it has named is on it looks at memory behind the
+// "Copper" changes the address now and then (MAP: never to the card, for the program would not know it).  The program names pictures, clears the registers, writes junk, in words and long words; while a picture that it has named is on it looks at memory behind the
 // cache ($00xxxxxx, the same memory, noncachable), where every store must be.  In one seed of five nobody names anything, in every second of these with a screen on that shows the card: no push.  In that one and in another one the drawing unit has no jobs: a push can only be a name's.  White box: no dirty bit while the cache says that memory is right.
 // MAP=1 (EXT_MAP, T086): the unit uses lines A0, A1 (which lies across two blocks of 64 KB) and A4 (the card).  Only the CPU uses A2 (4 MB above A1), A3 (the same as A4 modulo 4 MB) and A5.  A job's names lie
 // up to a texture's size ($DFF260) in front of what it reads ($DFF270, bytes) and up to 8000 bytes in front of what it writes ($DFF274); the target is $DFF254 or $DFF258 ($DFF262 bit 0).  Registers that have
@@ -78,7 +78,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 			if (ev_addr[7:2] == 6'(8'hE4 >> 2) && ev_be[1:0] != 0 && ev_data[15:0] != smod) begin smod <= ev_data[15:0]; slate <= $urandom_range(10, 1); end
 			if (ev_addr[7:2] == 6'(8'hF4 >> 2) && ((ev_be[3] && ev_data[31:24] != smode[15:8]) || (ev_be[2] && ev_data[23:16] != smode[7:0]))) slate <= $urandom_range(10, 1);
 		end
-		else if (held && $urandom_range(200) == 0) begin int x; x = $urandom_range(5); sadr <= MAP ? (a[x] & 32'h1FFF0000) | $urandom_range(65535) : {8'h01, 24'($urandom)}; n_cop <= n_cop + 1; cop <= 1'b1; end
+		else if (held && $urandom_range(200) == 0) begin int x; x = $urandom_range(4); if (x == 4) x = 5; sadr <= MAP ? (a[x] & 32'h1FFF0000) | $urandom_range(65535) : {8'h01, 24'($urandom)}; n_cop <= n_cop + 1; cop <= 1'b1; end
 		if (MAP) begin
 			if (slate != 0) slate <= slate - 1;
 			if (slate == 1) begin sbusy <= $urandom_range(3) == 0 ? $urandom_range(400) : $urandom_range(20, 1); sn <= 7'($urandom); end
@@ -430,10 +430,11 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		if (SCREEN && !quiet) begin
 			s = '{k: 10, sz: 0, n: 0, m: 0, a: 1, off: 127, d: 0, doff: 0, len: 0}; repeat (2) begin p.push_back(s); encode(s); end
 			s = '{k: 1, sz: 2, n: 3, m: 0, a: 1, off: 72, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
-			s = '{k: 11, sz: 2, n: 0, m: 0, a: 0, off: 'h1EC, d: 0, doff: 0, len: 32'h01000000}; p.push_back(s); encode(s); name(s);
+			s = '{k: 11, sz: 2, n: 0, m: 0, a: 0, off: 'h1EC, d: 0, doff: 0, len: MAP ? {a[1][31:16], 16'd0} : 32'h01000000}; p.push_back(s); encode(s); name(s);
 			s.sz = 1; s.off = 'h1DC; s.len = 1; p.push_back(s); encode(s); name(s);
 			s.off = 'h1EE; s.m = 1; s.len = 'h100;
-			if (seed[0]) begin s.sz = 2; s.len = 32'h01004000; end              // $1EE and $1F0: the second word lies where a top byte would
+			if (MAP) begin s.off = 'h1EC; s.m = 0; s.sz = 2; s.len = {a[1][31:16], 16'h0100}; end            // (the Copper may have moved the upper half; t_map has the low word alone)
+			else if (seed[0]) begin s.sz = 2; s.len = 32'h01004000; end              // $1EE and $1F0: the second word lies where a top byte would
 			p.push_back(s); encode(s); name(s);
 			s = '{k: 12, sz: 2, n: 4, m: 0, a: 1, off: 72, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
 			s.k = 1; s.off = 76; p.push_back(s); encode(s);

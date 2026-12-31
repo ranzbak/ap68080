@@ -234,7 +234,7 @@ With no mode on, a store to `$DFF1F4` is issued twice; no other store moves. The
 - *The unit's writes* drop lines by the address modulo 4 MB, and now others are dirty. So (1) `ext_card` says that a write went into the card: the copy of the tags knows lines of the card, and only those match; (2) the blocks of dst
   and zdst are kept a second time modulo 4 MB, 64 bits, and a store that matches there is write-through as well. So a line that a write can match is never dirty.
 - *Pictures* (`EXT_SCREEN`): a store of the address is asked, walked with `scr_n`, pushed if a block is new. A mode or a modulo that is new is pushed with everything, for the length is not known before it has arrived, and "everything" stays
-  until the CPU *flips*: stores the address with the mode on and the length known. The same mode again (with every picture, RiVA) costs nothing. Why not end as soon as the length is known: then a program whose Copper does the flipping would
+  until the CPU *flips*: stores the address with the mode on and the length known. The same mode again (with every picture, RiVA) costs nothing, unless `ext_scr` was low in between (a `RESET` clears the unit's registers). Why not end as soon as the length is known: then a program whose Copper does the flipping would
   have dirty lines at the Copper's first one. While `scr_all` and `ext_busy` are high with no store of the CPU (a Copper's), the core pushes everything by itself, and that stays until the CPU flips too. **Limit:** a CPU that flips and then leaves
   it to the Copper: the push begins with the Copper's first store (64 KB of dirty lines: 1.5 ms), so that picture may be shown before it is out. Once; from then on everything is write-through.
 

@@ -19,6 +19,8 @@
 ;  33  an interrupt between a start's question and the start, whose handler continues a job
 ;  34  a start at every clock around the end of the marks
 ;  35  everything goes through, an address, and a new mode right behind it: that stays		36  ... a start with a size that is none, then the CPU flips: that stays
+;  37  an address, then a driver's screen opens, then its low word alone: a name
+;  38  a mode, everything off, a driver's screen, the same mode: everything is pushed
 ;  32  names and start by MOVEM, MOVE16, long words over their edges, words, 64-bit stores
 FAILREG	equ	$F100
 DONEREG	equ	$F102
@@ -426,7 +428,10 @@ again:	lea	table(pc),a3
 	move.w	#$0102,(MODE).l		; everything; a start whose texture has a size that is none; the CPU flips
 	bsr	short
 	move.w	(SIZE).l,d2
+	move.w	#16,(START).l		; (the first one after the marks went is asked in any case)
+	nop
 	move.w	#3,(SIZE).l
+	bsr	short			; (nothing left to ask about)
 	move.w	#16,(START).l
 	nop
 	bsr	short
@@ -517,7 +522,7 @@ again:	lea	table(pc),a3
 	move.w	#8,(START).l
 	nop
 	move.l	(CLOCK).l,d1
-	add.l	#4096-70,d1
+	add.l	#4096-170,d1
 .zw:	cmp.l	(CLOCK).l,d1
 	bhi.s	.zw
 	jmp	(a0)
@@ -525,9 +530,14 @@ again:	lea	table(pc),a3
 	add.l	d0,d0
 	endr
 	move.w	#8,(START).l
+	move.w	#$30,(POKEC).l		; the unit works; the map would be cleared by then
 	nop
+	bsr	short
+	bsr	short
+	bsr	short
 	bsr	stain
 	bsr	which
+	move.w	#$10,(POKEC).l
 	tst.l	d4
 	bne.s	.zn
 	move.l	d0,d4
@@ -605,7 +615,7 @@ again:	lea	table(pc),a3
 	addq.w	#1,d3
 	cmp.w	#81,d3
 	bne	.o
-	bra	bytes
+	bra	lowword
 .go:	move.l	d0,($3700).l		; (these leave first: the mode goes off some clocks later)
 	move.l	d0,($3700).l
 	move.l	d0,($3700).l
@@ -616,6 +626,39 @@ again:	lea	table(pc),a3
 	endr
 	move.l	d1,(ADR).l
 	rts
+
+; an address while nothing is on names nothing; a driver's screen opens, and the low word alone names the picture
+lowword:
+	moveq	#0,d6
+	idle
+	move.l	#$110A0000,(ADR).l
+	nop
+	bsr	stain
+	bsr	which
+	and.w	#$1C00,d0
+	need	eq,37
+	move.w	#$30,(POKEC).l
+	tst.w	(POKEC).l		; (it is seen when it has arrived)
+	move.w	#$0100,(ADR+2).l
+	nop
+	bsr	which
+	and.w	#$1C00,d0
+	cmp.w	#$1C00,d0
+	need	eq,37
+; a mode, everything goes off (a RESET), a driver's screen opens, the same mode again: that is a new one
+	move.w	#$0102,(MODE).l
+	bsr	short
+	move.w	#0,(POKEC).l
+	idle
+	move.w	#$30,(POKEC).l
+	tst.w	(POKEC).l
+	bsr	stain
+	move.w	#$0102,(MODE).l
+	nop
+	bsr	which
+	cmp.l	#$FFFE,d0
+	need	eq,38
+	move.w	#0,(POKEC).l
 
 ; the last, for this stays: half a word of a name
 bytes:	moveq	#0,d6
