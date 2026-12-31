@@ -16,6 +16,7 @@
 ;  25  a Copper names a picture: everything, without a store of the CPU		26  ... until its length is known	27  no picture, and the marks go
 ;  28  an interrupt at every clock around an address: pushed	29  ... whose handler names another one: both are
 ;  30  a name written by bytes: everything			31  the mode goes off around the store of an address, then a mode is named: pushed
+;  32  names and start by MOVEM, MOVE16, long words over their edges, words, 64-bit stores
 FAILREG	equ	$F100
 DONEREG	equ	$F102
 IPLREG	equ	$F110
@@ -252,6 +253,25 @@ again:	lea	table(pc),a3
 	cmp.l	#$0366,d0
 	need	eq,12
 
+; other ways to write the same names and the start
+	moveq	#0,d6
+	lea	ways(pc),a3
+.w:	move.l	(a3)+,d0
+	beq.s	.we
+	addq.l	#1,d6
+	move.l	d0,a4
+	idle
+	clr.l	(TEX).l			; (what is kept is wrong)
+	clr.l	(DST).l
+	clr.l	(ZDST).l
+	bsr	stain
+	jsr	(a4)
+	bsr	which
+	cmp.l	#$0366,d0
+	need	eq,32
+	bra.s	.w
+.we:
+
 ; interrupts: d3 clocks after the write of $F148
 	move.l	#START-2,(WLO).l
 	move.l	#START+2,(WHI).l
@@ -482,6 +502,43 @@ fail:	lsl.w	#8,d6
 unexp:	moveq	#99,d7
 	bra.s	fail
 
+	cnop	0,16
+jobl:	dc.l	$11010000,$11050000,$11080000,$00000001
+ways:	dc.l	w1,w2,w3,w4,w5,0
+w1:	movem.l	jobl(pc),d0-d3
+	movem.l	d0-d3,(TEX).l
+	rts
+w2:	lea	jobl(pc),a0
+	move16	(a0)+,(TEX).l
+	rts
+w3:	lea	jobl(pc),a0		; long words over the edges: $24E, $252, $256, $25A, then the start
+	lea	(TEX-2).l,a1
+	move.w	#0,d0
+	swap	d0
+	move.w	(a0)+,d0
+	move.l	d0,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.w	#1,(START).l
+	rts
+w4:	lea	jobl(pc),a0
+	lea	(TEX).l,a1
+	moveq	#7,d0
+.l:	move.w	(a0)+,(a1)+
+	dbra	d0,.l
+	rts
+w5:	btst	#3,(OPTS+3).l		; 64-bit stores
+	beq.s	w4
+	lea	jobl(pc),a5
+	lea	(TEX).l,a6
+	dc.w	$FE15,$0201		; load (a5),d2
+	dc.w	$FE16,$2004		; store d2,(a6)
+	addq.l	#8,a5
+	addq.l	#8,a6
+	dc.w	$FE15,$0201
+	dc.w	$FE16,$2004
+	rts
 wait:	movem.l	d0/d1,-(sp)
 	move.l	#22000,d0
 	bra.s	wx
