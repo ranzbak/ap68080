@@ -15,7 +15,7 @@
 ;  23  an address: its blocks are pushed, no other		24  back to one that is marked: no push
 ;  25  a Copper names a picture: everything, without a store of the CPU		26  ... until its length is known	27  no picture, and the marks go
 ;  28  an interrupt at every clock around an address: pushed	29  ... whose handler names another one: both are
-;  30  a name written by bytes: everything
+;  30  a name written by bytes: everything			31  the mode goes off around the store of an address, then a mode is named: pushed
 FAILREG	equ	$F100
 DONEREG	equ	$F102
 IPLREG	equ	$F110
@@ -429,7 +429,36 @@ again:	lea	table(pc),a3
 	addq.w	#1,d3
 	cmp.w	#70,d3
 	blo	.a
-	move.w	#0,(POKEC).l
+; the mode goes off at every clock around an address: what was asked about that store says nothing about the next one
+	moveq	#0,d3
+.o:	moveq	#0,d6
+	move.w	d3,d6
+	move.w	#$10,(POKEC).l
+	idle
+	bsr	stain
+	lea	.chain(pc),a0
+	moveq	#80,d0
+	sub.l	d3,d0
+	add.l	d0,a0
+	add.l	d0,a0
+	move.l	#$11020000,d1
+	bsr	.go
+	nop
+	move.w	#$0102,(MODE).l
+	bsr	which
+	cmp.l	#$FFFE,d0
+	need	eq,31
+	addq.w	#1,d3
+	cmp.w	#81,d3
+	bne	.o
+	bra	bytes
+.go:	move.w	#0,(POKEC).l
+	jmp	(a0)
+.chain:	rept	80
+	add.l	d0,d0
+	endr
+	move.l	d1,(ADR).l
+	rts
 
 ; the last, for this stays: half a word of a name
 bytes:	moveq	#0,d6
