@@ -45,6 +45,9 @@
 // into its registers is the first sign of it: if memory is not up to date for certain (xok) it is issued again, behind a push of all dirty lines that keeps them (xrun).  So the
 // push is done, and every older store is on the port, before the unit gets the first word.  An interrupt ends the push like that of a CPUSHA, and is taken in front of the store
 // (ex_ag).  2**EXT_IDLE clocks after the last such store, or after ext_busy, stores are copyback again.
+//
+// EXT_SCREEN: the same for a store that names a picture for the screen, but there the value decides, and that is known in WB only.  So the store is issued again once in any case, and WB looks at it:
+// push, or let it pass when it comes back (xp).
 `default_nettype none
 module ap68080_dcache
 	import ap68040_pkg::*;
@@ -54,6 +57,7 @@ module ap68080_dcache
 	parameter int DC_KB = ap68080_pkg::DC_KB,
 	parameter int SB_N  = ap68080_pkg::SB_N,      // a power of two
 	parameter bit EXT_WRITER = ap68080_pkg::EXT_WRITER,
+	parameter bit EXT_SCREEN = ap68080_pkg::EXT_SCREEN,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE
 )(
 	input  wire logic                  clk, rst,
@@ -77,7 +81,9 @@ module ap68080_dcache
 	input  wire logic                  dw_busy,    // a store is here or on the bus
 	input  wire logic                  ext_stb,    // the unit has written into this line; every second clock at most
 	input  wire logic [21:6]           ext_ln,     // ... its address modulo 4 MB
-	input  wire logic                  ext_busy,   // ... it has work
+	input  wire logic                  ext_busy,   // ... it has work; or the screen's registers name a picture that lies here
+	input  wire logic                  ext_scr,    // EXT_SCREEN: a mode is on, so the screen's address counts
+	input  wire logic [5:0]            ext_wtb,    // ... {there is one, addr[31:27]}: the board that is always written through; a picture there needs no push
 	output logic                       wt,         // d1_cb must be low
 	output logic                       ex_ag,      // with ex_flt: no fault, the interrupt goes first
 	// DC3: load data comes from a store's result (ap68080_exec.sv)
@@ -667,17 +673,42 @@ module ap68080_dcache
 		logic              xt3, xsb;                // xsb: such a store may still be on its way
 		logic [EXT_IDLE:0] cnt;
 		wire logic win = m2.wr && !m2.part && m2.a.ln[31:8] == 24'h00DFF2;
-		assign xt2 = win && !xok;
+		// the screen's: the mode ($DFF1F4), the address ($DFF1EC to $1EF)
+		logic              nam, names, xp;          // names: the value of the store in WB counts
+		assign xt2 = (win && !xok) || (nam && !xok && !xp);
+		if (EXT_SCREEN) begin : g_scr
+			localparam logic [15:0] FORMATS = 16'h4F7E;     // 1 to 6, 8 to B, E
+			logic exw;                              // no value yet: the unit that makes it had only begun
+			logic [3:0] nz;
+			always_ff @(posedge clk) exw <= ex_w;
+			always_comb begin
+				nam = m2.wr && !m2.part && m2.a.ln[31:6] == 26'(32'h00DFF1C0 >> 6) && ((m2.a.io == 3'd6 && m2.a.be[4:5] != '0) || (ext_scr && m2.a.io == 3'd5 && m2.a.be[4:7] != '0));
+				for (int i = 0; i < 4; i++) nz[i] = mw.a.be[7-i] && rot[8*i +: 8] != 8'd0;
+				// a size of 1 to 21, or 0 (the driver's) with a screen on, and a format of the list; of a store of one byte only that one
+				names = mw.a.ln[9] || exw || (!mw.a.io[1] ? nz != '0 && !(mw.a.be[4] && {1'b1, rot[31:27]} == ext_wtb) :
+				        (!mw.a.be[4] || (rot[31:24] <= 8'd21 && (rot[31:24] != 8'd0 || (ext_scr && mw.a.be[5])))) &&
+				        (!mw.a.be[5] || (rot[23:20] == 4'd0 && FORMATS[rot[19:16]])));
+			end
+			always_ff @(posedge clk) begin
+				if (v2) xp <= 1'b0;                             // (the store that was asked is the next access, also when ext_scr has fallen and it is no name any more)
+				if (replay && xtw && cw == C_CONF && !names) xp <= 1'b1;
+				if (rst) xp <= 1'b0;
+			end
+		end
+		else begin : g_noscr
+			assign {nam, xp} = '0;
+			assign names = 1'b1;
+		end
 		always_ff @(posedge clk) begin
 			xt3 <= xt2; xtw <= xte;
 			if (!ex_w) xte <= xt3;
-			if (v2 && win) begin cnt <= '0; xsb <= 1'b1; end
+			if (v2 && (win || nam)) begin cnt <= '0; xsb <= 1'b1; end
 			else if (ext_busy || !wt || xrun) cnt <= '0;
 			else if (!(xsb && cnt[8])) cnt <= cnt + 1'b1;          // (256 clocks: longer than a store waits in EX)
 			else if (!dw_busy) xsb <= 1'b0;
-			if (cnt[EXT_IDLE] && !(v2 && win)) begin wt <= 1'b0; xok <= 1'b0; end
+			if (cnt[EXT_IDLE] && !(v2 && (win || nam))) begin wt <= 1'b0; xok <= 1'b0; end
 			if (frun && rdy && kx) begin xrun <= 1'b0; xok <= !cm_cut; end
-			if (replay && xtw && cw == C_CONF) begin wt <= 1'b1; xrun <= 1'b1; end
+			if (replay && xtw && cw == C_CONF && names) begin wt <= 1'b1; xrun <= 1'b1; end
 			if (rst) begin wt <= 1'b0; xok <= 1'b0; xrun <= 1'b0; xsb <= 1'b0; end
 		end
 		// The unit's writes.  The tags have no port for them, so there is a copy, of 8 bits of each (4 MB): now and then a line is dropped that has just the same 8 bits, which costs its

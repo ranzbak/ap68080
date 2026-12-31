@@ -15,6 +15,7 @@ module ap68080 #(
 	parameter int PCR_MODE = 0,
 	parameter int FPU_DIV = 1,
 	parameter bit EXT_WRITER = 0,
+	parameter bit EXT_SCREEN = 0,
 	parameter int EXT_IDLE = 0
 )(
 	input  logic         clk, rst_n, rst_req,
@@ -36,7 +37,7 @@ module ap68080 #(
 	input  logic         snoop_stb,
 	input  logic  [31:0] snoop_addr,
 	/* verilator lint_off UNUSEDSIGNAL */
-	input  logic         ext_stb, ext_busy,
+	input  logic         ext_stb, ext_busy, ext_scr,
 	input  logic  [21:6] ext_addr,
 	/* verilator lint_on UNUSEDSIGNAL */
 	input  logic   [2:0] ipl_n,
