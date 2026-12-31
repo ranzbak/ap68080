@@ -451,7 +451,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 						11: begin s.off = 'h1DC; s.len = $urandom_range(1); end
 					endcase
 					if (MAP) case (v)
-						2: if (qcard) s.len = 32'h40000000 | $urandom_range(27'h7FFFFFF);
+						2: if (qcard) s.len = 32'h40000000 | $urandom_range(26'h3FFFFFF);      // (not past the end of the card)
 						4: if (quiet && !qcard) s.len = 32'h11000000 >> (s.sz == 1 ? 16 : 0);
 						8, 9: if ($urandom_range(3) != 0) s.len = (a[near] & 32'hFFFF0000) - ($urandom_range(2) << 16) + $urandom_range(65535);
 						10: begin s.off = 'h1E6; s.len = $urandom_range(5) == 0 ? 'hFF00 : $urandom_range(2); end
