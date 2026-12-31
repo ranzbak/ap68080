@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // The data cache beside a unit that reads and writes memory behind it (EXT_WRITER, doc/MEMORY.md section 4): random programs against a model.
-// PIPES=<1, 2>  SCREEN=<0, 1>  +seeds=<n> (20) +first=<n> (1) +nofence (planted fault of the wrapper: a job is taken while a posted store has not reached memory)
+// PIPES=<1, 2>  SCREEN=<0, 1>  +seeds=<n> (20) +first=<n> (1) +nofence, +close (planted faults of the wrapper: a job is taken while a posted store has not reached memory; two of the unit's writes in clocks one behind the other)
 //
 // The unit is a drawing unit in small: $DFF250 source, $DFF254 target, $DFF25E length and go; target byte += source byte + 1, 16 bytes at a time, a line every second
 // clock at best, bytes beside its own left alone.  Up to 100 jobs wait.  $DFF264 bit 0: a job waits or runs.  The memory behind the port posts one store.
@@ -34,7 +34,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0);
 	logic        pv = 1'b0; logic [AW-1:0] pa; logic [31:0] pd; logic [3:0] pb; int pn;
 	job_t q [$]; job_t j;
 	logic [31:0] rs = '0, rt = '0;
-	logic        run = 1'b0, nofence;
+	logic        run = 1'b0, nofence, close;
 	int jo, jgap, jq, qn = 0, fw = 0, fw_max = 0;
 	wire  dev  = xfer_addr[31:12] == 20'h00DFF;
 	wire  go_w = dev && !xfer_rd && xfer_addr[11:2] == 10'(12'h25C >> 2);
@@ -120,7 +120,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0);
 					o++;
 				end while (o < j.n && ((j.d + 32'(o)) & 32'hF) != 0);
 				jo <= o;
-				jgap <= $urandom_range(2) != 0 ? 1 : $urandom_range(60);
+				jgap <= close ? 0 : $urandom_range(2) != 0 ? 1 : 1 + $urandom_range(59);
 				if (o >= j.n) begin void'(q.pop_front()); run <= 1'b0; aim <= 0; end
 			end
 		end
@@ -383,7 +383,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0);
 	initial begin
 		if (!$value$plusargs("seeds=%d", seeds)) seeds = 20;
 		if (!$value$plusargs("first=%d", first)) first = 1;
-		nofence = $test$plusargs("nofence") != 0;
+		nofence = $test$plusargs("nofence") != 0; close = $test$plusargs("close") != 0;
 		for (seed = first; seed < first + seeds && errors == 0; seed++) begin
 			rst_n = 1'b0;
 			repeat (4) @(posedge clk);

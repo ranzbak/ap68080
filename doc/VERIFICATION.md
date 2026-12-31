@@ -64,7 +64,7 @@ CPUSH), interrupts without end, trace, level 7, a bus error on a push, STOP and 
 level: more than 567 clocks (5 us) to the handler is an error. So it runs with `+slowack=15` where other programs run with `+noburst`. It is not for the lock step, for it looks at stale copies on purpose;
 `t_cpushcode` and the random programs with `+irq=rand` are (point `flush again`). `bench_cpusha +cb` measures.
 **A unit behind the data cache** (T083). `tb/run_unit.sh extw +seeds=20 +first=1`: the whole core with `EXT_WRITER=1`, random programs that draw with a unit in small, up to 100 jobs waiting, interrupts, a store
-posted behind the port, against a model; `+nofence` is the fault of a wrapper that starts a job too early, and must fail. It counts what has happened and fails if that is too little. `t_extw` (directed: the push, that it
+posted behind the port, against a model; `+nofence` is the fault of a wrapper that starts a job too early, `+close` that of one whose `ext_stb` comes in two clocks running; both must fail. It counts what has happened and fails if that is too little. `t_extw` (directed: the push, that it
 keeps the lines, its latency, the way back to copyback) has nothing to test without `DEFS="+define+EXT_WRITER=1"` and passes. `bench_extw` measures.
 **A screen unit behind it** (S04). `tb/run_unit.sh extw SCREEN=1` adds a screen to those programs: its registers written by the program and by a Copper, "the screen" reads memory behind the cache while the picture is held,
 no dirty line may exist while the cache says that memory is up to date, and in every fifth seed nothing names a picture, so there may be no push at all. `t_screen` (directed; `DEFS="+define+EXT_WRITER=1 +define+EXT_SCREEN=1"`):
