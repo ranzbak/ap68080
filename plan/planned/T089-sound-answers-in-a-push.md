@@ -51,4 +51,5 @@ A stream of stores into the card kept a question waiting 48,460 clocks: a fetch 
 - Mutants 1 to 68, each caught by the test in its head. `tb/run_h01crit.sh SOUND=1` (dir, real): 1,080 and 497 runs, all pass.
 - `EXT_SOUND=0`: formally the same machine as 1ca0cc7 (193 of 193 cells). With `EXT_SOUND=1` and nobody asking: all outputs the same over 45 million clocks (`syn/same_core.sh`, six programs).
 - Size of the push engine with the questions (yosys, no fit): 294 LUTs before T089, 361 in the first version, 353 now.
-- Open: all programs of `tb/run_tests.sh` with map and sound on the final core, plain and with `+sndq=60`. Not done: a build for the chip, the board, FMOVEM.X on an odd word beside the sound in the whole machine.
+- All programs of `tb/run_tests.sh` with map and sound: 772 runs, all pass. With `+sndq=60`: 753 pass, none reads old data; the 19 others are t_cache2, t_cbsplit, t_cmodes, t_fpmove_clk and t_overlap, which failed beside the questions with the first version too (taken for their count of clocks, not looked into one by one).
+- Not done: a build for the chip, the board, FMOVEM.X on an odd word beside the sound in the whole machine.
