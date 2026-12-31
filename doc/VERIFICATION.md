@@ -71,8 +71,11 @@ no dirty line may exist while the cache says that memory is up to date, and in e
 every store that names none, every kind that does, hold and end, the last clock of write-through, interrupts in the push and beside a harmless store. In the whole machine: `sim/kick`, `ROM=eaga`, of MinimigAGA_TC64.
 **The map of blocks** (T086). `tb/run_unit.sh extw MAP=1 [SCREEN=1] [SOUND=1]`: fast RAM in four blocks and the card in one, two of them 4 MB apart, jobs whose names are far in front of what they use, written in any order, in halves, or not
 again; a screen unit with a length that is junk for a while; a sound unit that asks for lines. Looked at from inside: no dirty line in a marked block, no dirty line dropped. `t_map` (`DEFS="+define+EXT_WRITER=1 +define+EXT_SCREEN=1
-+define+EXT_MAP=1"`): which of 15 blocks a job, a chain or a picture marks and pushes, by a table; interrupts at every clock around names and starts. `t_extw` and `t_screen` have nothing to test with `EXT_MAP=1`. `bench_map` measures: loops of the CPU beside a running job, and ten pictures with three
++define+EXT_MAP=1"`): which of 15 blocks a job, a chain or a picture marks and pushes, by a table; interrupts at every clock around names and starts. `t_extw` has nothing to test with `EXT_MAP=1`, `t_screen` runs its lists of modes and addresses only. `bench_map` measures: loops of the CPU beside a running job, and ten pictures with three
 targets in turn; without `EXT_MAP` it gives the figures of write-through for everything.
+**The map's adversary** (T086, the bench of its critic). `tb/run_h01crit.sh [PART=dir|rnd]` (`tb/unit/tb_h01crit.sv`): an address 0 to 1,600 instructions behind a new mode, with the interface as it is and as it once was described
+(`+gate`: `scr_all` low while `ext_busy` is low); a new mode of the Copper in front of the CPU's address; a copyback store over two lines beside the core's own push, then a job that writes into the second line; pushes with 25 to 100 % dirty lines that are interrupted every 700 to 8,000 clocks; random
+programs of all of it. After every change of the push or of `g_map`, with several hundred seeds.
 **An option that is off** `syn/same_core.sh`: this core and an older one side by side on the programs, every output compared at every clock; `FAULT=` plants one, which must be found.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv`: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of
@@ -306,6 +309,7 @@ the last-writer table of the register file not updated on a double write; DBcc.L
 predecoded length used after the line was rewritten; an interrupt taken between the halves of a fused pair.
 A02: `ipl_v20` not among the pins that must agree, sampled apart from the level, used live, used at every level.
 T082: a bypass in the FPU that looks at the low three bits of a register's number; a program of T072 over FP8 to FP31; the third operand taken as the second.
+T086 (`20-map-*` to `38-map-*`): the critic's three findings put back, half a line that does not come again, a new mode or length that counts too early, sizes and formats that are refused, a name by bytes, lengths rounded down, a CPUSH that never ends under interrupts, a job alone that makes everything write-through, a cut push that forgets blocks named since.
 Two of them have no place in this RTL, for a fused pair is two uops (ARCHITECTURE.md section 5), and stand for the nearest: slot 1's result written to slot 0's destination; an interrupt
 in front of the Bcc of a pair (that is allowed) which stacks the PC behind it.
 Gate: 100 % of the mutants caught. A surviving mutant is a missing test, written before the task closes.

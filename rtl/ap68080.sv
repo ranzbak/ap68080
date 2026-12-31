@@ -63,8 +63,9 @@ module ap68080
 	// EXT_SCREEN: the screen unit has a mode on, its own or a driver's, so a store to $DFF1EC names a picture; ext_busy is high too while its registers name one that this cache may hold
 	input  wire logic         ext_scr,
 	// EXT_MAP: ext_card, with ext_stb: the write went to the board of z3ram_base0 (z3ram_rtg), else to another one.
-	// The screen's picture, from its registers as written: its length in blocks of 64 KB, rounded up; scr_all: ext_busy names a picture for which scr_n does not count (not worked out
-	// yet, too long, or named by somebody else than the CPU).  It rises within 16 clocks of the end of the CPU's store of a mode or modulo, and not for one of the address
+	// The screen's picture, from its registers as written: its length in blocks of 64 KB, rounded up; scr_all: it does not count, with ext_busy high or low (not worked out
+	// yet, too long, or named by somebody else than the CPU).  It rises within 16 clocks of the end of the CPU's store of a mode or modulo, and not for one of the address.
+	// With it scr_n[0] says whether ext_busy is high for a picture, or only for the unit that writes: that alone is no reason to write everything through
 	input  wire logic         ext_card,
 	input  wire logic  [6:0]  scr_n,
 	input  wire logic         scr_all,

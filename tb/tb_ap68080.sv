@@ -196,7 +196,7 @@ wire   [3:0] ipl_sk = ({ipl_20, ipl_lvl} & ~ipl_lagm) | (ipl_old & ipl_lagm);
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
 	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(`HI1 ? 16'h0002 : 16'd0), .z3ram_base2(8'd1),
 	.z3ram_ena2(amiga), .ichip_ena(1'b1), .chip8m(chip8m), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
-	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext || pk_hold), .ext_scr(pk_scr), .ext_card(1'b0), .scr_n(7'd2), .scr_all(pk_all), .snd_req(1'b0), .snd_ln(26'd0), .snd_ok(),
+	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext || pk_hold), .ext_scr(pk_scr), .ext_card(1'b0), .scr_n(pk_all ? {6'd1, pk_hold} : 7'd2), .scr_all(pk_all), .snd_req(1'b0), .snd_ln(26'd0), .snd_ok(),
 	.ipl_n(~ipl_sk[2:0]), .ipl_v20(ipl_sk[3]),
 	.cacr_out(), .vbr_out(vbr), .nresetout(nresetout), .cache_maint(),
 	.debug_halted(halted), .debug_pc(debug_pc), .debug_fe()

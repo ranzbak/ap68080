@@ -1,0 +1,7 @@
+fault: a name once written by bytes: everything for ever
+test: DEFS="$DEFS +define+EXT_WRITER=1 +define+EXT_SCREEN=1 +define+EXT_MAP=1" prog t_map +wait=0 +timeout=20000000
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -856 +856 @@
+-				if (st_push && (n_adr || s_adr)) bad[k_a] <= (n_adr && hi0 ? mw.a.be[0:1] : mw.a.be[4:5]) != '1;
++				if (st_push && (n_adr || s_adr)) bad[k_a] <= bad[k_a] || (n_adr && hi0 ? mw.a.be[0:1] : mw.a.be[4:5]) != '1;

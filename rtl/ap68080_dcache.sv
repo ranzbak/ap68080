@@ -87,7 +87,7 @@ module ap68080_dcache
 	input  wire logic                  ext_scr,    // EXT_SCREEN: a mode is on, so the screen's address counts
 	input  wire logic [5:0]            ext_wtb,    // ... {there is one, addr[31:27]}: the board that is always written through; a picture there needs no push
 	input  wire logic                  ext_card,   // EXT_MAP: with ext_stb: into that board
-	input  wire logic [6:0]            scr_n,      // ... the picture has so many blocks of 64 KB
+	input  wire logic [6:0]            scr_n,      // ... the picture has so many blocks of 64 KB.  With scr_all bit 0 says that ext_busy is high for a picture
 	input  wire logic                  scr_all,    // ... scr_n does not count, whether ext_busy names a picture or not
 	input  wire logic                  snd_req,    // EXT_SOUND: a level: are these 64 bytes in memory?  Until snd_ok
 	input  wire logic [31:6]           snd_ln,
@@ -536,7 +536,7 @@ module ap68080_dcache
 					ks <= K_END; kcut <= 1'b1; kpart <= 1'b1;
 					kw <= kw & ~kq & ~(kc & {WAYS{kcut}});
 					if (!kcut) kc <= '0;                      // nothing of this way has been written
-					rp <= kln[IW+5:6]; rm <= ~(EXT_MAP && kcut ? kc : ks_w) + 1'b1;      // (cut half way in a line: it comes again)
+					rp <= kln[IW+5:6]; rm <= ~(EXT_MAP && kx && kcut ? kc : ks_w) + 1'b1;      // (cut half way in a line: it comes again; not CPUSH's, which must end with an interrupt behind every 16 bytes too)
 				end
 				else begin
 					kq <= kq & ~ks_w; kc <= ks_w; kd <= ks_d;
@@ -564,7 +564,7 @@ module ap68080_dcache
 				if ((EXT_MAP && kx ? cov == '1 : klast) && !kcut) ks <= K_IDLE;
 				else if (kcut || (kint && (kmay || kmark))) begin
 					ks <= K_IDLE; cm_cut <= 1'b1;
-					if (!kpart) begin rp <= EXT_MAP && kcut ? kln[IW+5:6] : kinc; rm <= '1; end
+					if (!kpart) begin rp <= EXT_MAP && kx && kcut ? kln[IW+5:6] : kinc; rm <= '1; end
 				end
 			end
 			default: ;
@@ -817,7 +817,7 @@ module ap68080_dcache
 			wire logic   load  = f != '0 && (act || f[3]) && !wk;
 			wire logic   lapse = cnt[EXT_IDLE] && !(v2 && (win || nam)) && !busyw;
 			// a picture that no store has named here (a Copper's), or that lost its push to an interrupt
-			wire logic   async = scr_all && ext_busy && !all_ok && !xrun && !irq && !(act && busyw);
+			wire logic   async = scr_all && scr_n[0] && ext_busy && !all_ok && !xrun && !irq && !(act && busyw);
 			always_ff @(posedge clk) begin
 				tm_q <= tm_d; tm_oq <= tm_o;
 				xt3 <= xt2; xtw <= xte;
@@ -864,7 +864,7 @@ module ap68080_dcache
 					if (s_adr) flp <= ext_scr && !scr_all && !sp;
 					else begin
 						if (mw.a.io[1]) md <= {mw.a.be[4:5] == '1, rot[31:16]};
-						if (!same) begin sp <= 1'b1; spw <= names || (sp && spw && !mw.a.io[1]); flp <= 1'b0; end
+						if (!same) begin sp <= 1'b1; spw <= names; flp <= 1'b0; end
 					end
 				end
 				if (v2) xp <= 1'b0;                      // (the asked store is the next access of all, whatever the screen is then)

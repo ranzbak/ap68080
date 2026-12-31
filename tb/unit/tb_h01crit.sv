@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // The adversary of EXT_MAP (T086, by its critic): random code, no rules for its registers; the real units' reach; memory and cache compared with a shadow of what has committed.
-// tb/run_unit.sh h01crit [+first=<n>] [+seeds=<n>] [+case=1..3: a finding, the seed moves its timing] [NAME=value ...]; tb/run_h01crit.sh: all of it
+// tb/run_unit.sh h01crit [+first=<n>] [+seeds=<n>] [+case=1..7: a finding, the seed moves its timing] [NAME=value ...]; tb/run_h01crit.sh: all of it
 `default_nettype none
 module tb_h01crit #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter bit MAP = 1, parameter bit SOUND = 0, parameter int IDLE = 10);
 	localparam int AW = 21, NB = 18, NL = 60;
@@ -22,7 +22,7 @@ module tb_h01crit #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 	logic snd_req = 1'b0, snd_ok; logic [31:6] snd_ln = '0; logic [6:0] sn = '0; logic sall = 1'b0, son = 1'b0, held = 1'b0;
 	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .EXT_IDLE(IDLE)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
 		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .z2ram_ena(1'b0), .z3ram_base0(5'b01000), .z3ram_ena0(1'b1), .z3ram_blk(16'h0022), .z3ram_base2(8'h20),
-		.z3ram_ena2(1'b1), .ichip_ena(1'b1), .chip8m(1'b0), .slow_cfg(2'd0), .z3ram_rtg(1'b1), .snoop_stb(1'b0), .snoop_addr(32'd0), .ext_stb, .ext_addr(ext_addr[21:6]), .ext_busy, .ext_scr(son), .ext_card(ext_addr[31:24] == 8'h40), .scr_n(sn), .scr_all(sall), .snd_req, .snd_ln, .snd_ok, .ipl_n(irq ? 3'b011 : 3'b111), .ipl_v20(1'b0),
+		.z3ram_ena2(1'b1), .ichip_ena(1'b1), .chip8m(1'b0), .slow_cfg(2'd0), .z3ram_rtg(1'b1), .snoop_stb(1'b0), .snoop_addr(32'd0), .ext_stb, .ext_addr(ext_addr[21:6]), .ext_busy, .ext_scr(son), .ext_card(ext_addr[31:24] == 8'h40), .scr_n({sn[6:1], sall ? held : sn[0]}), .scr_all(sall), .snd_req, .snd_ln, .snd_ok, .ipl_n(irq ? 3'b011 : 3'b111), .ipl_v20(1'b0),
 		.cacr_out(), .vbr_out(), .nresetout(), .cache_maint(), .debug_halted(halted), .debug_pc(dpc), .debug_fe());
 	logic [31:0] rdata;
 	mem_port_model #(.AW(20), .EXT(1)) mp (.clk, .nreset(rst_n), .mem_req, .mem_write, .mem_line, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_rdata,
@@ -103,7 +103,7 @@ module tb_h01crit #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 
 	//---------------------------------------------------------------- the screen (S05's registers, the length of H01)
 	logic [15:0] smode = '0, smod = '0, ah = '0; logic [31:0] sptr = '0; logic half = 1'b0, cop = 1'b0, exempt = 1'b0;
-	int slate = 0, sbusy = 0, since = 0; int slen = 0;
+	int slate = 0, sbusy = 0, since = 0, ctrig = 0, cwait = 0, ci = -1; int slen = 0;
 	rng_t pic;
 	int lim = 6000000; initial void'($value$plusargs("lim=%d", lim));
 	int irqp = 0, dfill = 100; initial begin void'($value$plusargs("irqp=%d", irqp)); void'($value$plusargs("fill=%d", dfill)); end
@@ -131,9 +131,9 @@ module tb_h01crit #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 	endtask
 	task automatic stick();
 		if (fastlen) begin slate = 0; sbusy = 0; sn <= 7'((plen(smode, smod) + 65535) / 65536); end
-		if (slate != 0) begin slate = slate - 1; if (slate == 0) begin sbusy = dcase == 1 ? 600 : $urandom_range(3) == 0 ? $urandom_range(1100) : $urandom_range(20, 1); sn <= dcase == 1 ? 7'd0 : 7'($urandom); end end
+		if (slate != 0) begin slate = slate - 1; if (slate == 0) begin sbusy = dcase == 1 || dcase == 4 ? 600 : $urandom_range(3) == 0 ? $urandom_range(1100) : $urandom_range(20, 1); sn <= dcase == 1 || dcase == 4 ? 7'd0 : 7'($urandom); end end
 		else if (sbusy != 0) begin sbusy = sbusy - 1; if (sbusy == 0) sn <= 7'((plen(smode, smod) + 65535) / 65536); end
-		sall <= listed(smode) && (!gate || held) && (sbusy != 0 || cop || smod[15]);
+		sall <= (!gate || held) && (!listed(smode) || sbusy != 0 || cop || smod[15]);        // (no picture of the CPU's: high as well)
 		son  <= listed(smode);
 		held <= listed(smode) && (half || (board(sptr) && sptr[31:24] != 8'h40));
 	endtask
@@ -234,7 +234,11 @@ module tb_h01crit #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 				end
 			end
 		end
-		else if (rst_n && listed(smode) && ($urandom_range(seed[4] ? 300 : 3000) == 0 || (aimp && !cop && ((dut.backend.dcache.d1_v && dut.backend.dcache.d1.part && dut.backend.dcache.d1.wr && dut.backend.dcache.d1.ea[31:28] != 0) || (dut.backend.dcache.v2 && dut.backend.dcache.m2.part && dut.backend.dcache.m2.wr && dut.backend.dcache.m2.ea[31:28] != 0)) && $urandom_range(3) == 0))) begin        // the Copper
+		else if (rst_n && dcase == 4) begin        // the Copper: its mode, 300 clocks behind the CPU's third address
+			if (n_flip >= ctrig + 4) begin ctrig = 1 << 30; cwait = 300; end
+			else if (cwait != 0) begin cwait--; if (cwait == 0) begin swr(8'hF4, 16'h0C0B, 1'b0); picture(); n_cop++; end end
+		end
+		else if (rst_n && dcase < 6 && listed(smode) && ($urandom_range(seed[4] ? 300 : 3000) == 0 || (aimp && !cop && ((dut.backend.dcache.d1_v && dut.backend.dcache.d1.part && dut.backend.dcache.d1.wr && dut.backend.dcache.d1.ea[31:28] != 0) || (dut.backend.dcache.v2 && dut.backend.dcache.m2.part && dut.backend.dcache.m2.wr && dut.backend.dcache.m2.ea[31:28] != 0)) && $urandom_range(3) == 0))) begin        // the Copper
 			logic [31:0] x; int k;
 			k = $urandom_range(NL - 1); x = hl[k] - $urandom_range(60000);
 			k = $urandom_range(4);
@@ -266,7 +270,11 @@ module tb_h01crit #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 			else if (jend != 0) jend <= jend - 1;
 			else run <= 1'b0;
 		end
-		if (!irq && rst_n && now > 1500 && (irqp != 0 ? now % irqp == 0 : $urandom_range(seed[3] ? 500 : 5000) == 0)) irq <= 1'b1;
+		if (dcase == 5) begin                  // one interrupt, nop clocks into the first push of the core's own
+			if (!rst_n) ci = -1; else if (ci < 0) begin if (dut.backend.dcache.xrun) ci = dnop + 1; end else if (ci > 0) begin ci--; if (ci == 0) irq <= 1'b1; end
+			else if (dkept == 3 && irqs == 1 && !irq && dut.backend.dcache.kcm && dut.backend.dcache.kop.page && !dut.backend.dcache.rdy) begin if (cwait == 40) begin irq <= 1'b1; cwait = 1 << 30; end else if (cwait < 40) cwait++; end
+		end
+		else if (!irq && rst_n && now > 1500 && (irqp != 0 ? now % irqp == 0 : $urandom_range(seed[3] ? 500 : 5000) == 0)) irq <= 1'b1;
 		if (dcase == 3 && dut.backend.dcache.xrun && xr == 0 && n_push < 3) $display("%0d the push begins", now);
 		if (dut.backend.dcache.xrun && dut.backend.dcache.k_fl) begin n_push++; if (dut.backend.dcache.wt) n_pushall++; end
 		xr <= dut.backend.dcache.xrun ? xr + 1 : 0; if (xr > longest) longest <= xr;
@@ -468,6 +476,40 @@ module tb_h01crit #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 			w16(16'h3C3C); w16(16'd2000); w16(16'h51CE); w16(16'hFFFE);
 			w16(16'h4240 | 16'd7);
 		end
+		else if (dcase == 4) begin       // the CPU has flipped in the card; lines are changed; the Copper's mode; the CPU's address while that one's length is worked out
+			w16(16'h33FC); w16(16'h0B0B); w32(32'h00DFF1F4); w16(16'h3C3C); w16(16'd2000); w16(16'h51CE); w16(16'hFFFE);
+			repeat (2) begin w16(16'h23FC); w32(32'h40050000); w32(32'h00DFF1EC); w16(16'h3C3C); w16(16'd2000); w16(16'h51CE); w16(16'hFFFE); end
+			for (int i = 0; i < 6; i++) begin w16(16'h207C); w32(hl[6 + i % 3 + NB * (i / 3)]); w16(16'h2140); w16(16'd16); w16(16'h2140); w16(16'd32); end
+			w16(16'h23FC); w32(32'h40050000); w32(32'h00DFF1EC); w16(16'h3C3C); w16(16'(dnop)); w16(16'h51CE); w16(16'hFFFE);
+			w16(16'h23FC); w32({blk[6], 16'd0}); w32(32'h00DFF1EC);
+			w16(16'h4240 | 16'd7);
+		end
+		else if (dcase == 7) begin       // a picture is named a loop of +fill and +nop instructions behind a job, about when the marks go; stores into it right behind that
+			w16(16'h33FC); w16(16'h0101); w32(32'h00DFF1F4); w16(16'h23FC); w32(32'h40050000); w32(32'h00DFF1EC); w16(16'h207C); w32(hl[6 + NB]);
+			w16(16'h33FC); w16(16'd12); w32(32'h00DFF260); w16(16'h33FC); w16(16'd16); w32(32'h00DFF25E); w16(16'h3C39); w32(32'h00DFF264); w16(16'h66F8);
+			w16(16'h3C3C); w16(16'(dfill)); w16(16'h51CE); w16(16'hFFFE); repeat (dnop) w16(16'h7C00);
+			w16(16'h23FC); w32({blk[6], 16'd0}); w32(32'h00DFF1EC); for (int k = 0; k < 4; k++) begin w16(16'h2140); w16(16'(16 * k)); end
+			w16(16'h3C3C); w16(16'd2000); w16(16'h51CE); w16(16'hFFFE);
+			w16(16'h4240 | 16'd7);
+		end
+		else if (dcase == 6) begin       // stores are copyback again behind the CPU's flip; lines behind the picture's end are changed; a modulo makes it longer (+fastlen: scr_all does not rise for that)
+			w16(16'h33FC); w16(16'h0101); w32(32'h00DFF1F4); w16(16'h3C3C); w16(16'd2000); w16(16'h51CE); w16(16'hFFFE);
+			repeat (2) begin w16(16'h23FC); w32({blk[6], 16'd0}); w32(32'h00DFF1EC); w16(16'h3C3C); w16(16'd2000); w16(16'h51CE); w16(16'hFFFE); end
+			for (int k = 0; k < 6; k++) begin w16(16'h207C); w32(hl[6 + k % 3 + NB * (k / 3)]); w16(16'h2140); w16(16'd16); w16(16'h2140); w16(16'd32); end
+			w16(16'h33FC); w16(16'd2); w32(32'h00DFF1E6); w16(16'h3C3C); w16(16'd2000); w16(16'h51CE); w16(16'hFFFE);
+			w16(16'h4240 | 16'd7);
+		end
+		else if (dcase == 5) begin       // a push is cut; the handler names another block whose changed lines lie in sets that the push has passed.
+			// kept=0, 5: a texture (5: alone in its set in front of the target's); 1: a picture; 2: a size that is none, so everything; 3, 4, 6: main names it, and the handler does a CPUSHP that is cut as well, or nothing (6: in the last set, behind the target's)
+			if (dkept == 2) begin w16(16'h23FC); w32(32'h11000000); w32(32'h00DFF250); end
+			if (dkept inside {3, 4, 6}) begin w16(16'h33FC); w16(16'd1); w32(32'h00DFF260); w16(16'h23FC); w32({blk[7], 16'd0}); w32(32'h00DFF250); end
+			if (dkept == 6) begin w16(16'h207C); w32(32'h11903E00); w16(16'h323C); w16(16'd7); w16(16'h2080); w16(16'h2140); w16(16'd32); w16(16'h41E8); w16(16'd64); w16(16'h51C9); w16(16'hFFF4); end
+			for (int k = 0; k < 6; k++) if (dkept < 5 || k % 3 == 1) begin w16(16'h207C); w32(hl[6 + k % 3 + NB * (k / 3)]); w16(16'h2140); w16(16'd16); w16(16'h2140); w16(16'd32); end
+			if (dkept != 6) begin w16(16'h207C); w32(32'h11900000); w16(16'h323C); w16(16'd511); w16(16'h2080); w16(16'h2140); w16(16'd32); w16(16'h41E8); w16(16'd64); w16(16'h51C9); w16(16'hFFF4); end
+			w16(16'h23FC); w32(32'h11900000); w32(32'h00DFF254);
+			w16(16'h33FC); w16(16'd16); w32(32'h00DFF25E);
+			w16(16'h4240 | 16'd7);
+		end
 		else if (dcase == 3) begin       // finding 3: a full cache of changed lines that nobody names, then a job with a new target, an interrupt every irqp clocks
 			if (dkept == 0) begin w16(16'h207C); w32(32'h11900000); w16(16'h323C); w16(16'(1024 * dfill / 100 - 1)); w16(16'h2080); w16(16'h41E8); w16(16'd64); w16(16'h51C9); w16(16'hFFF8); end
 			w16(16'h23FC); w32(32'h11450000); w32(32'h00DFF254);
@@ -497,7 +539,13 @@ module tb_h01crit #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 		pc = 32'h3000; inh = 1'b1; near = 0;
 		w16(16'h48E7); w16(16'hFFFC);                       // MOVEM.L D0-D7/A0-A5,-(A7)
 		for (int i = 0; i < 5; i++) begin an[i] = rn(NL); if (an[i] inside {2*NB, 2*NB+1}) an[i] = 0; w16({4'h2, 3'(i), 9'h07C}); w32(hl[an[i]]); end
-		if (dcase != 3) repeat (seed % 4 == 0 ? 1 : $urandom_range(14, 3)) op();
+		if (dcase == 5) begin
+			if (dkept == 1) begin w16(16'h33FC); w16(16'h0B0B); w32(32'h00DFF1F4); w16(16'h23FC); w32({blk[7], 16'd0}); w32(32'h00DFF1EC); end
+			else if (dkept == 2) begin w16(16'h33FC); w16(16'd12); w32(32'h00DFF260); w16(16'h33FC); w16(16'd16); w32(32'h00DFF25E); end
+			else if (dkept == 3) begin w16(16'h207C); w32(32'h11900000); w16(16'h33FC); w16(16'd0); w32(32'h5F10); w16(16'h46FC); w16(16'h2000); w16(16'hF470); end
+			else if (!(dkept inside {4, 6})) begin w16(16'h23FC); w32({blk[7], 16'd0}); w32(32'h00DFF250); w16(16'h33FC); w16(16'd16); w32(32'h00DFF25E); end
+		end
+		if (dcase < 3) repeat (seed % 4 == 0 ? 1 : $urandom_range(14, 3)) op();
 		w16(16'h4CDF); w16(16'h3FFF);
 		w16(16'h33FC); w16(16'd0); w32(32'h5F10); w16(16'h4E73);
 		foreach (sh[i]) sh[i] = m[i];
@@ -513,7 +561,7 @@ module tb_h01crit #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 			rst_n = 1'b0;
 			repeat (6) @(posedge clk);
 			#1 build();
-			smode = 0; smod = 0; sptr = 0; ah = 0; half = 0; cop = 0; slate = 0; sbusy = 0; exempt = 0; picture(); sq.delete(); st.delete(); wlist.delete(); jgap = 0; pv = 0; irq = 0; irqs = 0;
+			smode = 0; smod = 0; sptr = 0; ah = 0; half = 0; cop = 0; slate = 0; sbusy = 0; ctrig = n_flip; cwait = 0; exempt = 0; picture(); sq.delete(); st.delete(); wlist.delete(); jgap = 0; pv = 0; irq = 0; irqs = 0;
 			mp.wait_rand = seed[1]; mp.wait_n = seed % 3; mp.slowack = seed % 5 == 1 ? 12 : seed % 5 == 2 ? 28 : 0; mp.wrack = seed % 5 == 2 ? 7 : -1; mp.noburst = seed % 7 == 3;
 			#1 rst_n = 1'b1; now = 0;
 			while ({m[ph('h5E00)], m[ph('h5E01)], m[ph('h5E02)], m[ph('h5E03)]} != 32'h600DF00D && now < lim && !halted && errors == 0 && dpc != 32'h380) @(posedge clk);

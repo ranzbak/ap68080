@@ -1,0 +1,7 @@
+fault: the second half of a store keeps its copyback bit over a push
+test: tb/run_unit.sh h01crit +seeds=1 +case=2 +aim +first=1
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -684 +684 @@
+-		if (EXT_MAP && xrun) hcb <= 1'b0;                     // (the push came between the two halves of a store: what cb was then no longer holds)
++		if (1'b0) hcb <= 1'b0;                     // (the push came between the two halves of a store: what cb was then no longer holds)

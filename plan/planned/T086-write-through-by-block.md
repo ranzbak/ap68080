@@ -83,7 +83,7 @@ Changed after the design:
 **The questions above**
 
 - *Run past the end, continued jobs*: two blocks for dst and zdst (16,384 pixels of 4 bytes); lengths are added up in units of 32 pixels, everything from 8,192 on. *Mip levels*: by `size`, 2, 4 or 12 blocks, and a name is walked when it or `size` is written, in any order.
-- *A register kept from an earlier job*: walked again at the first start after the marks went. *Half an address*: a word names a block of its own, so both halves are; a byte: everything until the power goes. *An interrupt between the halves*: `t_map` 13 to 15.
+- *A register kept from an earlier job*: walked again at the first start after the marks went. *Half an address*: a word names a block of its own, so both halves are; a byte: everything until the name is written as a whole again. *An interrupt between the halves*: `t_map` 13 to 15.
 - *A depth address left over*: marked, costs speed only. *MOVEM, MOVE16, 64 bits*: `t_map` 32. *A line made dirty between the push and the mark*: mark first, then push; a start waits for both.
 
 **Clocks** (`bench_map`, near the board: `+slowack=28 +wrack=7`; "today" is `EXT_WRITER=1` alone)
@@ -133,9 +133,45 @@ To go first if room is needed: continued jobs (25; every one that comes after a 
 - by `t_map`: `size` 9 marks 2 blocks; `size`, step, bytes not looked at; lengths not added up, or rounded down; no question after the marks went; a picture one block short; a mode pushes nothing, or ends too early, or any mode is "the same", or the same after a `RESET`; the Copper's or an early address counts as a flip;
   an interrupt between question and store (two); a start that meets the end of the marks; a start that passes because of a picture; two faults of the order of names and start.
 - by `tb_extw`: the card's lines not told from others (two); the sound does not wait for the write (two).
-- Not found, three, and they change nothing that a program could see: in the question about an address, "everything" for `scr_all` and for a mode on its way (write-through is on by then anyway), and `scr_all` in what ends it (the core's own push begins again a clock later). They stay as a second lock.
+- Not found, three: in the question about an address, "everything" for `scr_all` and for a mode on its way, and `scr_all` in what ends it. This file said that they change nothing; the critic showed that the first two do (below). `tools/mutants/20` and `21` hold them now.
+
+**After the critic** (31 Dec 2026, core main 6519121 merged)
+
+His bench is `tb/unit/tb_h01crit.sv`; `tb/run_h01crit.sh` runs its findings at many timings and random programs.
+
+- **An address right behind a new mode**, the last one in the card or 0: the mode passed free, the address was asked before `ext_scr` had risen, and nothing was pushed: an old picture. Now an address counts as soon as a mode that names something is on its way, and the first address after a new
+  mode has everything pushed (`nk`). A mode over an address in the card stays free, so `tb_extw` expects what it did. It does not lean on `scr_all` while `ext_busy` is low (`+gate`).
+- **A push between the two halves of a store** over two lines: the second half kept its copyback bit and made a line dirty in the "everything" state; a later job would drop the line and leave the dirty bit, and an eviction would write to a wrong address. The bit goes while a push runs.
+- **Interrupts every 2,500 to 8,000 clocks**: each time the push began its round again. It counts the sets it has done since the last new mark (`cov`) and ends when that is all; a line cut half way comes again. For CPUSH that must not be so (`t_cpushirq` 300: it ends with an interrupt behind every
+  16 bytes too): the first version hung there, the run of all programs found it. `EXT_IDLE` must be longer than an interrupted push of everything: 17 is, down to an interrupt every 700 clocks; 12 is not.
+- **A name written by bytes**: everything until that name is written as a whole and the marks go, no longer until the power goes.
+- Text: `scr_all` is high whenever `scr_n` does not count, whether `ext_busy` is high or not. The gate waives the inputs of a switch that is off, only then (`syn/check_log.sh`). `snd` is declared before its use.
+- **With the real signals** (S05's `eaga_all`) one job of the 3D engine made everything write-through: `scr_all` is high whenever nobody but a driver has named a picture, and `ext_busy` is high for a job too. While `scr_all` is high, `scr_n[0]` now says whether `ext_busy` is high for a picture (`t_map` 40). The
+  benches had `scr_all` low without a picture; they have it high now.
+- New faults planted: `tools/mutants/20` to `36`, each condition of the cut push among them (`tb_h01crit +case=5`). `t_screen`'s lists of modes and formats run with the map; `t_map` 39: names by bytes.
+- Size: about 25 LUTs and 14 registers more (yosys, by parts); the gate says.
+- Tests on this RTL, on the cloud VM (what was run before the last changes is marked *; those were `scr_n[0]` in `async` and a term of `spw` that was true already):
+
+| What | Result |
+|---|---|
+| `tb/run_h01crit.sh`: all timings of cases 1 to 7; random seeds 1 to 200 | 1,080 runs pass; pass |
+| `t_map` (checks 1 to 41), `t_screen`, `t_cpushirq`, `bench_map`, 4 modes; `bench_map` gives the same clocks as before | pass |
+| all programs with the map, 4 modes | pass, 772 runs |
+| `tb_extw MAP=1`, four sets of units, seeds 4001 to 4400; map off with SCREEN, 1 to 40 | pass |
+| * random programs in lock step, all three switches, seeds 6000 to 6449 | 450 in step, 1,976,491 instructions |
+| * off = main 6519121 (`same_core.sh`, `EXT_WRITER EXT_SCREEN`), all programs, 4 modes | SAME, 772 runs, 675,111,243 clocks; again on this RTL for `t_extw t_screen t_scroff t_cache t_pair t_cpushirq`: SAME, 76,651,438 |
+| * ... without both; `EXT_WRITER` only | SAME, 42,638,354 and 7,047,268 clocks |
+| * ... planted: the drop part never matches | DIFFERENT, `t_extw`, 1,388,329 clocks in one run |
+| `tools/mutants/20` to `38` | 19 of 19 found |
+| whole machine with EAGA's real signals: `honig.sh map eaga earegs coh mapteeth eagateeth` | pass, all planted faults found |
+
+  Not found by any test: a picture's name that does not hold back the end of the marks in its own clock, or does not restart their count, and the count that waits for a store on a blocked port. `tb_h01crit +case=7` names a picture around that moment without a difference. They stay; this is no proof that they are needless.
+- **Found beside it, in T083's part, not touched:** `tb/run_unit.sh extw +seeds=10 +first=4361`, without screen and map, stops with "the unit's writes come too fast": two lines to drop two clocks apart, and the first still waits for the tags' port. The same on main 6519121. If the wrapper can write every second clock, a drop can get lost there.
 
 **Limits**
+
+- A picture that is named once: while `scr_all` is high as the address leaves (after a RESET, the Copper or the driver, or with a new size until the raster has taken it), that store does not end write-through, only the next flip does. Kept on purpose: a program that sets up its first picture with the CPU
+  and then flips with the Copper looks the same, and would have dirty lines at the Copper's first flip.
 
 - A program whose CPU flips and which then leaves it to the Copper: at the Copper's first flip the push only begins (`MEMORY.md`).
 - A program with one picture and no flip has everything write-through as today.

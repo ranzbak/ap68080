@@ -21,6 +21,7 @@
 ;  35  everything goes through, an address, and a new mode right behind it: that stays		36  ... a start with a size that is none, then the CPU flips: that stays
 ;  37  an address, then a driver's screen opens, then its low word alone: a name
 ;  38  a mode, everything off, a driver's screen, the same mode: everything is pushed
+;  40  scr_all without a picture, beside a job: no push			41  an address, a driver's screen, a mode of size 0: everything is pushed
 ;  32  names and start by MOVEM, MOVE16, long words over their edges, words, 64-bit stores
 FAILREG	equ	$F100
 DONEREG	equ	$F102
@@ -32,6 +33,7 @@ WLO	equ	$F2D0
 WHI	equ	$F2D4
 WWR	equ	$F2DC
 OPTS	equ	$F2E8
+POKE	equ	$F2F0
 POKEC	equ	$F2FC
 TEX	equ	$00DFF250
 DST	equ	$00DFF254
@@ -680,6 +682,30 @@ bytes:	moveq	#0,d6
 	bsr	which
 	cmp.l	#$0366,d0
 	need	eq,39
+
+; scr_all is high because nobody has named a picture, and the unit works: what nobody uses stays in the cache
+	idle
+	bsr	stain
+	move.w	#$FF51,(POKEC).l
+	move.l	#$110F5000,(POKE).l
+	bsr	short
+	bsr	which
+	tst.l	d0
+	need	eq,40
+	move.w	#0,(POKEC).l
+
+; a player over a driver's screen: the address while nothing is on, the screen opens, then a mode without a size of its own
+	idle
+	move.l	#$110A0000,(ADR).l
+	move.w	#$10,(POKEC).l
+	tst.w	(POKEC).l
+	bsr	stain
+	move.w	#$0006,(MODE).l
+	nop
+	bsr	which
+	cmp.l	#$FFFE,d0
+	need	eq,41
+	move.w	#0,(POKEC).l
 pass:	move.l	(maxl).l,($F104).l
 	move.w	#$600D,(DONEREG).l
 	bra.s	*
