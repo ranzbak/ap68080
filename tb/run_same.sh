@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Another checkout's core beside this one on the same inputs, every output compared at every clock (syn/sim/ap68080_pair.sv, there with
 # the netlist): is a change behind a switch nothing with the switch off?  An input that the other core does not have must be 0 in the programs.
+# So t_vec20 must differ from a core without ipl_v20, and says that the comparison sees something.
 # Usage: tb/run_same.sh <directory with the other rtl/ and tools/> <run_tests.sh arguments>;  LOCKED="<seeds>": t_irq_fuzz +irq=rand with these too
 # DEFS and JOBS as in build_sim.sh and run_tests.sh.  Last line: SAME PASS or SAME FAIL.
 cd "$(dirname "$0")/.." || exit 1
