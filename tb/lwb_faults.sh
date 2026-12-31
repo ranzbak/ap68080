@@ -16,7 +16,7 @@ norefuse|dcache|+seeds=12 +lno=2|s/if (mem_lno) kref <= 1'b1;//
 twice|dcache|+seeds=12|s/(kv \&\& !kon)/kv/
 order|dcache|+seeds=12|s/assign l_a   = {kb, kl}/assign l_a   = {kb, ~kl}/
 last|dcache|+seeds=12|s/assign l_1   = .*/assign l_1   = 1'b1;/
-again|dcache|+seeds=12|s/if (kl == 2'd3) kd\[kb\] <= 1'b0;$/if (kl == 2'd3 \&\& !l_1) kd[kb] <= 1'b0;/
+again|dcache|+seeds=12|s/if (kl == 2'd3) kd\[kb\] <= 1'b0;$/;/
 early|dcache|+seeds=12|s/if (kon \&\& w_end) begin/if (kon \&\& (w_end || (mem_lroom \&\& l_1))) begin/
 L
 [ $rc = 0 ] && echo "FAULTS PASS" || { echo "FAULTS FAIL"; exit 1; }

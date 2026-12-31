@@ -4,7 +4,7 @@
 
 Parameters (defaults in brackets): `PIPES` (2), `FUSE` (1), `PAIR_ST` (1), `PAIR_MA` (1), `PAIR_LU` (1), `PAIR_UN` (1; these five for `PIPES=2` only), `X080` (1), `FINT_HW` (1), `FTRANS_HW` (1; FSIN, FCOS, FSINCOS, FTAN), `FPU_BANK` (0; 1: FP8 to FP31 behind a BANK prefix, 2: three operands too; needs `X080` and `FINT_HW`; ISA.md 8.24), `PCR_MODE` (1; ISA.md C11), `DC_KB` (64), `IC_KB` (32),
 `FPU_DIV` (1), `FPU` (1; 0 removes the FPU for trial fits only, never for a shipped image), `BTC_N` (1024),
-`BTC_WAYS` (4), `BHT_N` (4096), `RAS_N` (16), `SB_N` (4), `XC7` (0), `EXT_WRITER` (0; 1: the data cache beside a unit that writes behind it, `MEMORY.md` section 4) with `EXT_IDLE` (17) and `EXT_SCREEN` (0; 1: and beside a screen unit, the same section), `EXT_MAP` (0; 1: write-through for their blocks only), `EXT_SOUND` (0; 1: a unit that asks for each line) and `LONG_LINE` (0; 1: a cached line is read with one request, `mem_blk`; `MEMORY.md` section 5) and `STORE_B2B` (0; 1: the bus unit takes the next store while it ends one, the same section).
+`BTC_WAYS` (4), `BHT_N` (4096), `RAS_N` (16), `SB_N` (4), `XC7` (0), `EXT_WRITER` (0; 1: the data cache beside a unit that writes behind it, `MEMORY.md` section 4) with `EXT_IDLE` (17) and `EXT_SCREEN` (0; 1: and beside a screen unit, the same section), `EXT_MAP` (0; 1: write-through for their blocks only), `EXT_SOUND` (0; 1: a unit that asks for each line) and `LONG_LINE` (0; 1: a cached line is read with one request, `mem_blk`; `MEMORY.md` section 5) and `STORE_B2B` (0; 1: the bus unit takes the next store while it ends one, the same section) and `LINE_WB` (0; 1: the dirty blocks of a line leave in one job, `mem_lreq`, the same section).
 
 Ports. The memory port is the one today's wrapper already has; the full list with widths is in `MEMORY.md`,
 section 5, and at the top of the superproject's `rtl/soc/ap68040_minimig.sv`.
@@ -14,6 +14,7 @@ section 5, and at the top of the superproject's `rtl/soc/ap68040_minimig.sv`.
 | Clock, reset | `clk`, `rst_n` | one clock. Synchronous reset, held 16 clocks at least. |
 | Before a reset | `rst_req` (in), `rst_ack` (out) | `MEMORY.md` section 4, "Resets": a level until `rst_n` falls; tie it low if nothing uses it. |
 | Memory request (out) | `mem_req`, `mem_write`, `mem_instr`, `mem_size[1:0]`, `mem_line`, `mem_addr[31:0]`, `mem_wdata[31:0]`, `mem_fc[2:0]`, `mem_cach`, `mem_blk[3:0]` | `mem_req` is a level until the last `mem_ack`; `mem_line` asks for a 16-byte burst, `mem_blk` with it for all 64 bytes (`LONG_LINE=1`, else 0) |
+| Line write (out, in) | `mem_lreq`, `mem_wv` (out), `mem_lroom`, `mem_lno` (in) | `LINE_WB=1`, else 0 and to be tied to 0: `MEMORY.md` section 5 |
 | Memory answer (in) | `mem_ack`, `mem_burst`, `mem_rdata[31:0]`, `mem_berr` | `mem_ack` is one clock per beat |
 | Regions (in) | `z2ram_ena`, `z3ram_*`, `ichip_ena`, `chip8m`, `slow_cfg`, `z3ram_rtg` | which addresses are cachable, device or RTG: `MEMORY.md` section 1 |
 | External writes (in) | `snoop_stb`, `snoop_addr[31:0]` | a write by the chipset to chip RAM, one clock, in every clock if need be: `MEMORY.md` section 4 |

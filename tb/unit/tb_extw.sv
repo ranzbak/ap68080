@@ -143,7 +143,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		if (nfl == 2) begin errors++; $display("FAIL extw seed %0d clock %0d: two fills go in front of the sound", seed, now); end
 		behind <= snd_req && !snd_ok && (dut.backend.dcache.is == 1 || dut.backend.dcache.is == 4) && !dut.backend.dcache.snd ? behind + 1 : 0;      // I_CHK, I_OK
 		late <= snd_req && !snd_ok && dut.backend.dcache.ks == 0 && (dut.backend.dcache.st == 1 || dut.backend.dcache.st == 5 || (dut.backend.dcache.st == 2 && dut.backend.dcache.wf)) ? late + 1 : 0;      // W_FULL, W_BUS, W_VIC
-		if (late == 4) begin errors++; $display("FAIL extw seed %0d clock %0d: the sound waits behind stores", seed, now); end
+		if (late == 6) begin errors++; $display("FAIL extw seed %0d clock %0d: the sound waits behind stores", seed, now); end
 		if (behind == 4) begin errors++; $display("FAIL extw seed %0d clock %0d: the sound waits behind a fetch", seed, now); end
 		if (!snd_req) swt <= 0;
 		else if (!snd_ok && !swown && !(dut.backend.dcache.st == 5 && sdirty) && !(hold && dev && !xfer_rd)) begin

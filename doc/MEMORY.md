@@ -311,7 +311,14 @@ breaks one:
   bytes one by one and the rest of the line with 16-byte requests. A core or a memory without `mem_blk` works with one
   that has it. Behind such a line `mem_req` is low for three clocks (the Minimig's wrapper needs two).
 - `mem_berr` for one clock in place of a `mem_ack` ends the request, in a burst at any beat. (The design ties it low today.)
-- Lines are written as four long-word requests.
+- Lines are written as four long-word requests for each dirty block of 16 bytes; with `LINE_WB=1` in one job, if the memory takes it:
+  `mem_lreq` is a level, never together with `mem_req`, with `mem_addr` in the line. The memory answers with a pulse of
+  `mem_lroom` for each 16 bytes it has room for, at least five clocks apart, or, in place of the first one, with a pulse of `mem_lno`: it does
+  not do that, nothing has been written, and the core sends this line as long-word requests. For every `mem_lroom` come
+  four long words, one a clock, upwards, with `mem_wv` on `mem_addr` and `mem_wdata`, a fixed seven clocks behind it; a block comes once, only if it is
+  dirty, and the lowest first. `mem_lreq` falls in the clock behind the last `mem_lroom`. The next `mem_req` or `mem_lreq` comes behind
+  the last `mem_wv`. There is no bus error for them: a memory that could give one has to refuse. The store counts as done when its last
+  `mem_wv` has been there, so what asks "is it in memory" (`snd_ok`, `rst_ack`, a fence) must also look at what the memory still holds.
 
 Clock: the core runs on the design's `clk_114` (113.44 MHz), or on a slower output of the same MMCM if the
 gate of T012 says so (the choices and their bus consequences: `BUDGET.md`, section "Clock choices"). On
