@@ -144,7 +144,7 @@ public:
 		if (c.reg_we) put(c.rnum, c.val);
 		if (c.store) for (int i = 0; i < c.st_size; i++) stores[c.st_addr + i] = c.st_data >> 8 * (c.st_size - 1 - i);
 		if (c.fp_we && !fp_write(c.fp_reg, c.fp)) return false;
-		if (c.exc) { exc = true; cur.vec = c.vec; if (c.vec > 24 && c.vec < 32) irq = c.vec - 24; }
+		if (c.exc) { exc = true; cur.vec = c.vec; if (c.vec == 20 || (c.vec > 24 && c.vec < 32)) { irq = c.vec == 20 ? 4 : c.vec - 24; irq_vec = c.vec; } }
 		return c.last == 1 ? check() : true;
 	}
 	bool fp_write(int reg, FpReg v) {
@@ -186,7 +186,7 @@ private:
 	u32  shadow[18] = {};           // the core's registers: D0-D7, A0-A6, USP, ISP, MSP (numbers of ap68040_pkg.sv)
 	Commit cur;
 	bool open = false, self = false, exc = false, boot = true;
-	int  irq = 0;                   // the level of an interrupt; the exception may end as another one (its vector is odd)
+	int  irq = 0, irq_vec = 0;      // the level of an interrupt, its vector; the exception may end as another one (its vector is odd)
 	u64  first_commit = 0;
 	std::map<u32, u8> stores;
 
@@ -284,7 +284,7 @@ private:
 			cpu.set_access_error(frame ? &*frame : nullptr);
 			frame.reset();
 		} else cpu.set_access_error(nullptr);
-		if (irq && !cpu.inject_irq(irq))
+		if (irq && !cpu.inject_irq(irq, irq_vec))
 			bad("  interrupt      level %d: not allowed here, the model's SR is %04x\n", irq, cpu.sr);
 		mem.forward = !exc || cur.vec != 2;
 		const Step &s = cpu.step();

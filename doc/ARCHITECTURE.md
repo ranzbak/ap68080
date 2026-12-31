@@ -362,6 +362,10 @@ trace of the instruction that trapped (T1; CHK, TRAPV, TRAPcc, divide by zero, T
 forgotten, also the edge of level 7, and the program goes on; one that goes away after it is taken with the level it had. Level 7 that
 has been on the pins since the reset is no edge: Minimig's IPL register reads 7 for some clocks after a reset (`t_nmi_gone`).
 
+**Vector 20** (`ipl_v20`, for the audio unit of the Minimig). The input is a fourth pin of the level: it goes through the same two samples, which must agree in all four, and `v20` changes with `lvl`.
+So S_PICK takes level and vector of one sample: if the source at vector 20 goes away and another at level 4 comes before the choice, it is the autovector. Any other level with the pin high is that level's autovector.
+With the pin at 0 all of it is constant (`t_vec20`, 2 LUTs and 4 flip-flops by yosys).
+
 **SR and stores.** A write of SR (MOVE, ANDI, ORI, EORI to SR, RTE, STOP) waits until the stores in front of it have been
 answered on the bus, then five clocks more until the level on the pins has met the new mask. So a handler may clear its
 request with its last store and return at once; without this the interrupt was taken twice (`t_irq_fuzz`). NOP waits for the answer too.

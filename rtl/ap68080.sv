@@ -61,6 +61,7 @@ module ap68080
 	// EXT_SCREEN: the screen unit has a mode on, its own or a driver's, so a store to $DFF1EC names a picture; ext_busy is high too while its registers name one that this cache may hold
 	input  wire logic         ext_scr,
 	input  wire logic  [2:0]  ipl_n,
+	input  wire logic         ipl_v20,          // ipl_n's level 4 goes to vector 20, not to autovector 28; changes with ipl_n
 	output logic [31:0]       cacr_out, vbr_out,
 	output logic              nresetout, cache_maint,
 	output logic              debug_halted,
@@ -210,7 +211,7 @@ module ap68080
 		.rst_req, .rst_ack, .st_ln, .st_hit, .st_new, .xi_v, .xi_ln, .xi_busy(xh_v || own_xh), .refetch,
 		.fill_req, .fill_cach, .fill_dc, .fill_addr, .fill_v, .fill_last, .fill_keep, .fill_bad, .fill_data, .fe_v, .fe_pc, .fe_fa,
 		.smode, .master, .ix_v, .ix, .cacr, .vbr(vbr_out), .tt, .inv_v(iv_v), .inv_all(iv_all), .inv_addr(iv_addr), .inv_rdy(iv_rdy), .inv_done(iv_done),
-		.halted(debug_halted), .dbg_pc(debug_pc), .ipl_n, .nresetout,
+		.halted(debug_halted), .dbg_pc(debug_pc), .ipl_n, .ipl_v20, .nresetout,
 		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_size, .mem_addr, .mem_wdata, .mem_fc,
 		.mem_ack, .mem_burst, .mem_berr, .mem_rdata
 `ifndef SYNTHESIS

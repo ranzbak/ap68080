@@ -115,6 +115,7 @@ module ap68080_commit
 	output logic      [PIPES:0][31:0]          rf_wd,
 	// exceptions
 	input  wire logic      [2:0]               ipl_n,       // one register behind the pins, at least
+	input  wire logic                          ipl_v20,     // ... and with ipl_n: its level 4 goes to vector 20
 	output logic                               x_irq,       // an interrupt above the mask waits
 	input  wire logic      [15:8]              sr,
 	input  wire logic      [31:0]              vbr,
@@ -233,17 +234,19 @@ module ap68080_commit
 	// interrupt level: it counts when two samples in a row are the same (the pins do not all change in one clock).  Level 7
 	// asks by its edge, at any mask, until it is taken, and like the others by its level (UM 8.2.9).  Every request must stay
 	// until then: one that goes away is forgotten.  So nmi is set only while lvl is 7.  From a reset on lvl is 7: pins that
-	// show 7 since the reset are no edge
+	// show 7 since the reset are no edge.  ipl_v20 is a fourth pin of the level: level and vector are of one sample, so no
+	// step between two levels gives a wrong vector
 	//----------------------------------------------------------------------
-	logic [2:0] ipl_a, ipl_b, lvl;
-	logic       nmi, take_irq;
+	logic [3:0] ipl_a, ipl_b;
+	logic [2:0] lvl;
+	logic       v20, nmi, take_irq;
 	wire logic  irq = nmi || lvl > sr[10:8];
 	always_ff @(posedge clk) begin
-		ipl_a <= ~ipl_n; ipl_b <= ipl_a;
-		if (ipl_a == ipl_b) lvl <= ipl_b;
-		if (ipl_a == ipl_b && ipl_b == 3'd7 && lvl != 3'd7) nmi <= 1'b1;
-		else if (take_irq || (ipl_a == ipl_b && ipl_b != 3'd7)) nmi <= 1'b0;
-		if (rst) begin ipl_a <= '1; ipl_b <= '1; lvl <= '1; nmi <= 1'b0; end
+		ipl_a <= {ipl_v20, ~ipl_n}; ipl_b <= ipl_a;
+		if (ipl_a == ipl_b) begin lvl <= ipl_b[2:0]; v20 <= ipl_b == 4'b1_100; end
+		if (ipl_a == ipl_b && ipl_b[2:0] == 3'd7 && lvl != 3'd7) nmi <= 1'b1;
+		else if (take_irq || (ipl_a == ipl_b && ipl_b[2:0] != 3'd7)) nmi <= 1'b0;
+		if (rst) begin ipl_a <= 4'd7; ipl_b <= 4'd7; lvl <= '1; v20 <= 1'b0; nmi <= 1'b0; end
 	end
 
 	//----------------------------------------------------------------------
@@ -384,7 +387,7 @@ module ap68080_commit
 						rtn   <= R_EXC; sr_we <= 1'b1; tb <= '0;
 						x_rt  <= sr[12] ? UA_EXC_IRQM : UA_EXC_IRQ;
 						sr_d  <= {4'b0010, sr[11], lvl};
-						f_vec <= {5'b00011, lvl}; f_fmt <= 4'd0;
+						f_vec <= {4'b0001, !v20, lvl}; f_fmt <= 4'd0;
 					end
 					else if (x_stop) sx <= S_PICK;
 					else begin rtn <= R_RESUME; x_rt <= UA_EXC_RESUME; tb <= '0; end

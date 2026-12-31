@@ -17,6 +17,8 @@
 //   $F104 long  printed                                                    //
 //   $F108 word  cycle stamp (prints cycles since the previous stamp)       //
 //   $F110 word  interrupt level for IPL (0 releases)                       //
+//               Here and below bit 3 beside a level in bits 2:0, bit 7     //
+//               beside one in bits 6:4: ipl_v20                           //
 //   $F120       writes must carry FC=1 (MOVES/DFC check)                   //
 //   $F130 word  DMA-style poke: memory $3500 = data, $3502 = 0             //
 //   $F142       arm a one-shot bus error on the next access to $F140       //
@@ -50,7 +52,9 @@
 //   $F170 word  (read) 1: random interrupts (+irq=rand).  $F172 word 8:    //
 //               start raising random levels, 0: raise no more, 1 to 7: this //
 //               level is answered (it must be waiting).  $F174 long (read)  //
-//               how many were raised.  The pins show the highest waiting    //
+//               how many were raised.  The pins show the highest waiting.   //
+//               +v20: also a level 4 of vector 20, below the other level 4; //
+//               its answer is 9                                            //
 //   $F178 long  a read counter: each read returns the reads so far         //
 //   $F17C       arm a one-shot bus error on the next write to +wtea=<hex>  //
 //               (default $8000)                                            //
@@ -161,9 +165,11 @@ logic [31:0] debug_pc, vbr;
 logic        halted, nresetout;
 
 // (the bits in ipl_lagm a clock late: ipl_old is the level a clock ago)
-logic  [2:0] ipl_lvl, ipl_lagm, ipl_old;
-logic        amiga, chip8m;             // $F180
-wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
+logic  [2:0] ipl_lvl;
+logic        ipl_20;
+logic  [3:0] ipl_lagm, ipl_old;
+logic        amiga, chip8m;            // $F180
+wire   [3:0] ipl_sk = ({ipl_20, ipl_lvl} & ~ipl_lagm) | (ipl_old & ipl_lagm);
 
 `ifdef NETLIST                                  // syn/netlist_regress.sh: the netlist and the RTL side by side
 `define CORE ap68080_pair
@@ -180,7 +186,7 @@ wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
 	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(16'd0), .z3ram_base2(8'd1),
 	.z3ram_ena2(amiga), .ichip_ena(1'b1), .chip8m(chip8m), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
 	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext || pk_hold), .ext_scr(pk_scr),
-	.ipl_n(~ipl_sk),
+	.ipl_n(~ipl_sk[2:0]), .ipl_v20(ipl_sk[3]),
 	.cacr_out(), .vbr_out(vbr), .nresetout(nresetout), .cache_maint(),
 	.debug_halted(halted), .debug_pc(debug_pc), .debug_fe()
 );
@@ -319,14 +325,15 @@ logic [15:0] trst_cnt;                  // $F168 countdown
 logic [15:0] ipl_delay;
 logic  [7:0] ipl_rst = '0;              // $F146 (kept through resets)
 logic  [7:0] ipl_pulse, ipl_step, ipl_skw;
-logic  [2:0] ipl_next, ipl_skw_lvl;
+logic  [3:0] ipl_next, ipl_skw_lvl;
 logic  [1:0] irq_exc;                   // $F144
 int          iplskew;
-logic        irq_rand, irq_run;         // +irq=rand
-logic  [7:0] irq_pend;                  // levels that wait
-logic  [2:0] irq_l;
+logic        irq_rand, irq_run, irq_20; // +irq=rand, +v20
+logic  [8:0] irq_pend;                  // levels that wait; 8: the level 4 of vector 20
+logic  [3:0] irq_l;
 int          irq_gap, irq_7;            // clocks to the next one; the last answer to level 7
 string       irq_s;
+initial irq_20 = $test$plusargs("v20") != 0;
 initial irq_rand = $value$plusargs("irq=%s", irq_s) && irq_s == "rand";
 // Its own random numbers (xorshift32): sharing $urandom with mem_port_model.sv's snoops, the order of the draws is the simulator's choice and
 // a seed differs from build to build; Verilator's $random(variable) seeds the shared one
@@ -346,9 +353,9 @@ end endgenerate
 always_ff @(posedge clk) begin
 	cycles <= cycles + 1;
 	mem.mem[16'hF2AC >> 2] <= cycles;
-	ipl_old <= ipl_lvl;
+	ipl_old <= {ipl_20, ipl_lvl};
 	if (!rst_n) begin
-		ipl_lvl <= ipl_rst != 0 ? 3'd7 : 3'd0; ipl_lagm <= iplskew[2:0]; ipl_delay <= '0;
+		ipl_lvl <= ipl_rst != 0 ? 3'd7 : 3'd0; ipl_20 <= 1'b0; ipl_lagm <= iplskew[3:0]; ipl_delay <= '0;
 		ipl_pulse <= ipl_rst == 8'd255 ? 8'd0 : ipl_rst; ipl_step <= '0; ipl_skw <= '0; irq_exc <= '0;
 		berr_arm <= 1'b1; fberr_arm <= 1'b0; dtea_arm <= 1'b0;
 		fetch_stall <= '0; trst_cnt <= '0;
@@ -363,11 +370,15 @@ always_ff @(posedge clk) begin
 		if (fetch_hold)     fetch_stall <= fetch_stall - 1'd1;
 		if (trst_cnt != 0)  trst_cnt <= trst_cnt - 1'd1;
 		if (irq_rand) begin
-			for (int l = 0; l < 8; l++) if (irq_pend[l]) ipl_lvl <= 3'(l);
-			if (irq_pend == '0) ipl_lvl <= '0;
-			irq_l = 3'(irq_r());
+			{ipl_20, ipl_lvl} <= '0;
+			for (int l = 0; l < 8; l++) begin
+				if (l == 4 && irq_pend[8]) {ipl_20, ipl_lvl} <= 4'b1_100;
+				if (irq_pend[l]) {ipl_20, ipl_lvl} <= 4'(l);
+			end
+			irq_l = {1'b0, 3'(irq_r())};
+			if (irq_20 && irq_l == 0) irq_l = 4'd8;
 			if (irq_gap != 0) begin if (irq_pend == '0 || cycles % 8 == 0) irq_gap <= irq_gap - 1; end      // (or slow memory gets nowhere)
-			else if (irq_run && irq_l != 0 && !irq_pend[irq_l] && (irq_l != 3'd7 || cycles > irq_7 + 16)) begin
+			else if (irq_run && irq_l != 0 && !irq_pend[irq_l] && (irq_l != 4'd7 || cycles > irq_7 + 16)) begin
 				irq_pend[irq_l] <= 1'b1;
 				mem.mem[16'hF174 >> 2] <= mem.mem[16'hF174 >> 2] + 1;
 				case (irq_r() % 4)
@@ -380,9 +391,9 @@ always_ff @(posedge clk) begin
 		end
 		if (ipl_delay != 0) begin ipl_delay <= ipl_delay - 1'd1; if (ipl_delay == 1) ipl_lvl <= 3'd2; end
 		if (ipl_delay == 1 || ipl_skw == 1) mem.mem[16'hF2B8 >> 2] <= cycles;
-		if (ipl_pulse != 0) begin ipl_pulse <= ipl_pulse - 1'd1; if (ipl_pulse == 1) ipl_lvl <= 3'd0; end
-		if (ipl_step != 0)  begin ipl_step  <= ipl_step - 1'd1;  if (ipl_step == 1)  ipl_lvl <= ipl_next; end
-		if (ipl_skw != 0)   begin ipl_skw   <= ipl_skw - 1'd1;   if (ipl_skw == 1)   ipl_lvl <= ipl_skw_lvl; end
+		if (ipl_pulse != 0) begin ipl_pulse <= ipl_pulse - 1'd1; if (ipl_pulse == 1) {ipl_20, ipl_lvl} <= 4'd0; end
+		if (ipl_step != 0)  begin ipl_step  <= ipl_step - 1'd1;  if (ipl_step == 1)  {ipl_20, ipl_lvl} <= ipl_next; end
+		if (ipl_skw != 0)   begin ipl_skw   <= ipl_skw - 1'd1;   if (ipl_skw == 1)   {ipl_20, ipl_lvl} <= ipl_skw_lvl; end
 		if (irq_exc == 2'd1 && wr && ev_fc == 3'd5) begin ipl_lvl <= 3'd2; irq_exc <= '0; end
 		if (irq_exc == 2'd2 && ev && ev_rd && ev_fc == 3'd5 && ev_addr == vbr + 32'h80) begin
 			ipl_lvl <= 3'd2; irq_exc <= '0; fetch_stall <= 3'd5;
@@ -425,18 +436,22 @@ always_ff @(posedge clk) begin
 					$display("STAMP tag=%04x cycles=%0d", ww, cycles - stamp_prev);
 					stamp_prev <= cycles;
 				end
-				16'hF110: ipl_lvl <= ww[2:0];
+				16'hF110: {ipl_20, ipl_lvl} <= ww[3:0];
 				16'hF130: mem.mem[16'h3500 >> 2] <= {ww, 16'h0000};
 				16'hF142: berr_arm <= 1'b1;
 				16'hF144: irq_exc <= ww[1:0];
 				16'hF148: ipl_delay <= ww;
-				16'hF14C: begin ipl_lvl <= ww[2:0]; ipl_pulse <= ww[15:8]; end
-				16'hF150: begin ipl_lvl <= ww[2:0]; ipl_next <= ww[6:4]; ipl_step <= ww[15:8]; end
+				16'hF14C: begin {ipl_20, ipl_lvl} <= ww[3:0]; ipl_pulse <= ww[15:8]; end
+				16'hF150: begin {ipl_20, ipl_lvl} <= ww[3:0]; ipl_next <= ww[7:4]; ipl_step <= ww[15:8]; end
 				16'hF154: begin fberr_arm <= ww != 16'd0; fberr_a <= ww; end
 				16'hF158: halt_arm <= ww;
 				16'hF15E: begin dtea_arm <= 1'b1; dtea_a <= ww; end
 				16'hF168: trst_cnt <= ww;
 				16'hF172: if (ww[3:0] == 4'd8) irq_run <= irq_rand;
+					else if (ww[3:0] == 4'd9) begin
+						irq_pend[8] <= 1'b0;
+						if (!irq_pend[8]) begin errors <= errors + 1; $display("FAIL: the interrupt of vector 20 taken twice (cycle %0d)", cycles); end
+					end
 					else if (ww[2:0] == 3'd0) irq_run <= 1'b0;
 					else begin
 						irq_pend[ww[2:0]] <= 1'b0;
@@ -446,8 +461,8 @@ always_ff @(posedge clk) begin
 				16'hF180: {mem.mirror8, chip8m, amiga} <= ww[2:0];
 				16'hF188: mem.mem[16'hF188 >> 2] <= '0;
 				16'hF146: ipl_rst <= ww[7:0];
-				16'hF14A: begin ipl_skw_lvl <= ww[2:0]; ipl_skw <= ww[15:8]; ipl_pulse <= ww[15:8] + 8'({ww[7:4], 1'b0}); end
-				16'hF16E: begin ipl_lagm <= ww[2:0]; ipl_skw_lvl <= ww[6:4]; ipl_skw <= ww[15:8]; end
+				16'hF14A: begin ipl_skw_lvl <= ww[3:0]; ipl_skw <= ww[15:8]; ipl_pulse <= ww[15:8] + 8'({ww[7:4], 1'b0}); end
+				16'hF16E: begin ipl_lagm <= ww[3:0]; ipl_skw_lvl <= ww[7:4]; ipl_skw <= ww[15:8]; end
 				default: ;
 			endcase
 			if (wa[15:2] == 14'(16'hF120 >> 2) && ev_fc != 3'd1) begin

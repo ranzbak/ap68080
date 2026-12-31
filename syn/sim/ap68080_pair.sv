@@ -23,6 +23,7 @@ module ap68080_pair #(
 	input  wire logic         ext_stb, ext_busy, ext_scr,
 	input  wire logic [21:6]  ext_addr,
 	input  wire logic  [2:0]  ipl_n,
+	input  wire logic         ipl_v20,
 	output logic [31:0]       cacr_out, vbr_out,
 	output logic              nresetout, cache_maint, debug_halted,
 	output logic [31:0]       debug_pc,

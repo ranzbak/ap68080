@@ -124,7 +124,7 @@ module lock_tap;
 		if (!wt && !ex && tb_ap68080.ipl_lvl > mask) begin wt = 1'b1; t0 = tb_ap68080.cycles; ti = 0; end
 		for (int i = 0; i < 2; i++) if (`DUT.cmt[i].valid) begin
 			sr = `DUT.cmt[i].sr;
-			if (`DUT.cmt[i].exc && `DUT.cmt[i].vec > 24 && `DUT.cmt[i].vec < 32) begin
+			if (`DUT.cmt[i].exc && (`DUT.cmt[i].vec == 20 || (`DUT.cmt[i].vec > 24 && `DUT.cmt[i].vec < 32))) begin
 				if (wt) begin
 					n++; sum += tb_ap68080.cycles - t0; wt = 1'b0; ex = 1'b1;
 					if (tb_ap68080.cycles - t0 > mx) mx = tb_ap68080.cycles - t0;
