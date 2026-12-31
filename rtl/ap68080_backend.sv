@@ -77,6 +77,7 @@ module ap68080_backend
 	output logic                     halted,       // a double fault, or something the core cannot do yet
 	output logic [31:0]              dbg_pc,       // the oldest instruction
 	input  wire logic  [2:0]         ipl_n,
+	input  wire logic                ipl_v20,
 	output logic                     nresetout,
 	// memory port
 	output logic                     mem_req, mem_write, mem_instr, mem_line, mem_cach,
@@ -217,7 +218,7 @@ module ap68080_backend
 	ap68080_commit #(.PIPES(PIPES)) wb (.clk, .rst, .ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt,
 		.ex_w, .ex_rejd, .ex_taken, .ex_lb, .w_lb, .w_tk, .w_wrong, .ex_last, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ux(uexc), .cp_bs, .cp_bs1, .cp_pc0, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad,
 		.res, .ex_slow(again), .ex_flt, .ex_ag, .wb_ea, .wb_ssw, .fe_v, .fe_pc, .fe_fa, .st_busy(dw_busy), .we_v, .we_st, .we_push, .we_over, .we_fa, .we_data, .we_ssw, .we_pop, .we_frz, .we_ld, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .jump, .hold, .target, .commit, .commit_f, .cut, .st_push, .ex_code, .st_code, .xi_busy, .refetch, .flushed, .ccr_load, .ccr_arch, .l_arch, .l_f(lw.f), .u_late,
-		.rf_we(cm_we), .rf_wa(cm_wa), .rf_wd(cm_wd), .ipl_n, .x_irq, .sr, .vbr, .sr_we, .sr_d, .x_v, .x_rt, .x_rpc(x_pc), .quiet, .nresetout, .idle, .halted, .x_ipc
+		.rf_we(cm_we), .rf_wa(cm_wa), .rf_wd(cm_wd), .ipl_n, .ipl_v20, .x_irq, .sr, .vbr, .sr_we, .sr_d, .x_v, .x_rt, .x_rpc(x_pc), .quiet, .nresetout, .idle, .halted, .x_ipc
 `ifndef SYNTHESIS
 		, .ccr_s0, .ex_ea, .ex_size, .cp_pcs, .cp_opw, .cp_fused, .cp_last, .cmt(cmt_wb)
 `endif

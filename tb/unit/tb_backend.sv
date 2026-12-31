@@ -103,7 +103,7 @@ module tb_backend
 	logic [2:0] mem_fc;
 	commit_t [1:0] cmt;
 	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB)) dut (.dc_cach(cach), .in_room(), .empty(), .smode(), .master(), .cacr(), .vbr(), .tt(), .dc_su(),
-		.inv_v(), .inv_all(), .inv_addr(), .inv_rdy(1'b1), .inv_done(1'b1), .fill_dc(1'b1), .st_ln(), .st_new(1'b0), .xi_ln(), .refetch(1'b0), .rst_req(1'b0), .rst_ack(), .ext_stb(1'b0), .ext_ln('0), .ext_busy(1'b0), .ext_scr(1'b0), .dc_wt(), .halted(), .dbg_pc(),
+		.inv_v(), .inv_all(), .inv_addr(), .inv_rdy(1'b1), .inv_done(1'b1), .fill_dc(1'b1), .st_ln(), .st_new(1'b0), .xi_ln(), .refetch(1'b0), .rst_req(1'b0), .rst_ack(), .ext_stb(1'b0), .ext_ln('0), .ext_busy(1'b0), .ext_scr(1'b0), .ext_wtb('0), .ipl_v20(1'b0), .dc_wt(), .halted(), .dbg_pc(),
 		.ix_v(), .ix(), .nresetout(), .fill_bad(), .fe_v(1'b0), .fe_pc('0), .fe_fa('0), .*);
 	always_ff @(posedge clk) begin
 		cach  <= dc_mnt || (!dc_addr[AW-1] && !(cur % 4 == 3 && $urandom % 16 == 0));

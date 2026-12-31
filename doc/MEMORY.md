@@ -232,7 +232,7 @@ Stage 1 of the plan keeps today's port so that the wrapper `TG68K.vhd` does not 
 ```
 mem_req, mem_write, mem_instr, mem_size[1:0], mem_line, mem_addr[31:0], mem_wdata[31:0], mem_fc[2:0], mem_cach   (out)
 mem_ack, mem_burst, mem_rdata[31:0], mem_berr                                                                    (in)
-ipl_n[2:0], snoop_stb, snoop_addr[31:0], region inputs (z2ram_ena, z3ram_*, ichip_ena, slow_cfg, z3ram_rtg)       (in)
+ipl_n[2:0], ipl_v20, snoop_stb, snoop_addr[31:0], region inputs (z2ram_ena, z3ram_*, ichip_ena, slow_cfg, z3ram_rtg)       (in)
 nresetout, cacr_out, vbr_out, cache_maint, debug_*                                                               (out)
 ```
 

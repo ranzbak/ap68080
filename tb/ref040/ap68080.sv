@@ -39,6 +39,7 @@ module ap68080 #(
 	/* verilator lint_off UNUSEDSIGNAL */
 	input  logic         ext_stb, ext_busy, ext_scr,
 	input  logic  [21:6] ext_addr,
+	input  logic         ipl_v20,
 	/* verilator lint_on UNUSEDSIGNAL */
 	input  logic   [2:0] ipl_n,
 

@@ -44,6 +44,9 @@ checksum of both comes from the AP68040.
 `sup` (T017): the supervisor model. `t_irq_fuzz` raises interrupts at random clocks (`+irq=rand`; the bench counts them and fails when
 one is answered twice), `t_exc_places` has every kind of exception behind every kind of busy pipeline, in user and
 supervisor mode, with T1, T0 and without trace.
+`t_vec20` (A02 of the superproject): a level 4 by vector 20 beside another by autovector 28, one coming while the other is recognised, going away before it is taken, with pins that change a clock apart, under every mask that matters and in STOP.
+`t_irq_fuzz +irq=rand +v20` has it as an eighth source; the bench knows which source waits, so a wrong vector is an interrupt taken twice.
+**Nothing changed with a switch off**: `tb/run_same.sh <other checkout> [programs]` runs that checkout's core beside this one and compares every output at every clock, as the netlist run does (section 6).
 **Region maps.** `tb_ap68080.sv` has two (`$F180`, `+amiga`): all fast RAM, and an Amiga's: chip RAM at 0, fast RAM at `$01000000`, a device
 at `$00DFF000`. `t_region` (T020) uses the second and compares a log of the device's accesses. Any program can run with `+amiga`: then all its data
 is noncachable.
@@ -188,7 +191,7 @@ The pipeline is new, so directed tests are not enough.
 
 `ref/ap68080_ref.h` is the interface: `Bus` is the memory, `step()` executes one instruction with the exception it causes
 (or one pending trace, or one interrupt) and returns PC, operation word, vector, stores and FP register writes.
-`inject_irq(level)` and `inject_berr(address)` count for the next step only. A store's bus error is raised at the next boundary, as in the core; in lock
+`inject_irq(level, vector)` and `inject_berr(address)` count for the next step only. A store's bus error is raised at the next boundary, as in the core; in lock
 step `set_access_error(frame)` gives the core's time and frame instead. A store marked `undefined` has a value
 the manual does not define; `optional`: the 68040 may leave it out (CAS). A step that ends in a double bus fault has
 vector 2 and `halted`. `Config::x080` switches the 68080 part on; `w` has its registers, `q(n)` numbers them as AMMX does.
@@ -296,6 +299,7 @@ in the second slot; a fused pair that keeps the first instruction's destination;
 invalidation on a store; a store that commits on a flushed path; a load forwarded from a store of another size;
 the last-writer table of the register file not updated on a double write; DBcc.L treated as DBcc.W; a
 predecoded length used after the line was rewritten; an interrupt taken between the halves of a fused pair.
+A02: `ipl_v20` not among the pins that must agree, sampled apart from the level, used live, used at every level.
 T082: a bypass in the FPU that looks at the low three bits of a register's number; a program of T072 over FP8 to FP31; the third operand taken as the second.
 Two of them have no place in this RTL, for a fused pair is two uops (ARCHITECTURE.md section 5), and stand for the nearest: slot 1's result written to slot 0's destination; an interrupt
 in front of the Bcc of a pair (that is allowed) which stacks the PC behind it.
