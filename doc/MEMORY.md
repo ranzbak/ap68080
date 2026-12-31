@@ -287,7 +287,9 @@ The rules, as today's bridge and `TG68K.vhd` keep them. `tb/mem_port_model.sv` a
 breaks one:
 
 - `mem_req` rises with all fields valid; they do not change until the last answer. The core drops `mem_req` on the clock
-  edge at which it takes that answer, so it is low for at least one clock between two requests.
+  edge at which it takes that answer, so it is low for at least one clock between two requests. Between two stores that wait
+  in a row it is low for three clocks, with `STORE_B2B=1` for two; the parts of one misaligned store follow after one. Each store
+  is a request of its own in either case, in program order, and behind a bus error the next one takes the longer way.
 - `mem_size`: 0 byte, 1 word, 2 long. Words are on even addresses, long words on multiples of 4: the core splits
   misaligned accesses. Write data and read data are right-aligned; read bits above the operand are not defined.
 - `mem_line` comes only with a long-word read. Answered as a burst: four `mem_ack` with `mem_burst` high, the addressed
