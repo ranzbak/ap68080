@@ -3,13 +3,14 @@
 // several wait: a store, a data read (line fill, or single reads), an instruction line.  So a read that is asked for
 // when the store buffer is empty sees every store.
 //   store, single read   the lanes of acc_t.be as aligned bytes, words and long words, lowest address first
+//                        STORE_B2B: the next store is taken in the clock in which one ends (else a clock later), but not behind a bus error
 //   line fill            four 16-byte requests, the one with the wanted double word first; long words one by one
 //                        when the answer is no burst.  LONG_LINE: a line that is cached is one request, mem_blk = 1111 (doc/MEMORY.md section 5)
 // A bus error ends its beat like an answer; the read's owner sees it with the beat (rd_bad), a write's in w_end's clock.
 `default_nettype none
 module ap68080_biu
 	import ap68080_pkg::acc_t;
-#(parameter bit LONG_LINE = ap68080_pkg::LONG_LINE)
+#(parameter bit LONG_LINE = ap68080_pkg::LONG_LINE, STORE_B2B = ap68080_pkg::STORE_B2B)
 (
 	input  wire logic         clk, rst,
 	input  wire logic         sup,            // supervisor, for the FC of an instruction fetch
@@ -82,7 +83,9 @@ module ap68080_biu
 		else if (ack) end_q <= beat == 2'd2 && (!l64 || left[3:2] == 2'd0);
 
 	logic  [0:7] be_q;                       // lanes of the piece on the port
-	assign dw_rdy = st == B_IDLE;
+	st_t         now;                        // what `st` does in this clock
+	assign dw_rdy = st == B_IDLE || (STORE_B2B && st == B_DONE && wr && !err);
+	assign now    = STORE_B2B && dw_v && dw_rdy ? B_IDLE : st;
 	assign dw_bus  = st != B_IDLE && wr;
 	assign dw_busy = dw_pend || dw_v || dw_bus;
 	assign w_end   = st == B_DONE && wr;
@@ -94,7 +97,7 @@ module ap68080_biu
 		if (rst) begin
 			st <= B_IDLE; mem_req <= 1'b0;
 		end
-		else case (st)
+		else case (now)
 			B_IDLE: if (dw_v || (!quiet && ((dr_v && !dr_done) || if_v))) st <= B_PREP;
 			B_PREP: begin mem_req <= 1'b1; st <= B_REQ; end
 			B_REQ: if (ack) begin
@@ -109,7 +112,7 @@ module ap68080_biu
 				dr_done <= !wr && !ins;
 			end
 		endcase
-		case (st)
+		case (now)
 			B_IDLE: begin
 				wd  <= dw_data; wr <= dw_v;
 				a   <= dw_v ? dw : dr;

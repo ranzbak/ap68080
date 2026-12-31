@@ -3,7 +3,7 @@
 // As tb_h01crit, but with the screen unit's own registers and raster (EAGA, rtl/eaga of MinimigAGA_TC64) in place of a model of them, a driver and resets.
 // LIB=<its rtl/eaga> tb/run_unit.sh h01real [+first=<n>] [+seeds=<n>] [+ln=<clocks a line>] [+case=1..13: a finding, the seed moves its timing] [NAME=value ...]; tb/run_h01crit.sh: all of it
 `default_nettype none
-module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter bit MAP = 1, parameter bit SOUND = 0, LONG = 0, parameter int IDLE = 10);
+module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter bit MAP = 1, parameter bit SOUND = 0, LONG = 0, B2B = 0, parameter int IDLE = 10);
 	localparam int AW = 21, NB = 18, NL = 60;
 	logic [15:0] blk [NB];
 	initial blk = '{16'h1100, 16'h1101, 16'h1105, 16'h1106, 16'h1145, 16'h1146, 16'h1109, 16'h110A, 16'h110B, 16'h110E, 16'h5105, 16'h2005, 16'h4005, 16'h4009, 16'h4000, 16'h4045, 16'h1180, 16'h5106};
@@ -22,7 +22,7 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 	logic [31:0] mem_addr, mem_wdata, mem_rdata, xfer_addr, ev_addr, ev_data, dpc;
 	logic ext_stb = 1'b0, ext_busy, mgb = 1'b0; logic [31:0] ext_addr = '0; logic irq = 1'b0;
 	logic snd_req = 1'b0, snd_ok; logic [31:6] snd_ln = '0; logic [6:0] sn = '0; logic sall = 1'b0, son = 1'b0, held = 1'b0;
-	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .LONG_LINE(LONG), .EXT_IDLE(IDLE)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
+	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .LONG_LINE(LONG), .STORE_B2B(B2B), .EXT_IDLE(IDLE)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
 		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .z2ram_ena(1'b0), .z3ram_base0(5'b01000), .z3ram_ena0(1'b1), .z3ram_blk(16'h0022), .z3ram_base2(8'h20),
 		.z3ram_ena2(1'b1), .ichip_ena(1'b1), .chip8m(1'b0), .slow_cfg(2'd0), .z3ram_rtg(1'b1), .snoop_stb(1'b0), .snoop_addr(32'd0), .ext_stb, .ext_addr(ext_addr[21:6]), .ext_busy, .ext_scr(escr), .ext_card(ext_addr[31:24] == 8'h40), .scr_n({en[6:1], eall ? ehold : en[0]}), .scr_all(eall), .snd_req, .snd_ln, .snd_ok, .ipl_n(irq ? 3'b011 : 3'b111), .ipl_v20(1'b0),
 		.cacr_out(), .vbr_out(), .nresetout(nrst), .cache_maint(), .debug_halted(halted), .debug_pc(dpc), .debug_fe());

@@ -6,7 +6,7 @@
 // Checked: registers and memory at the end against the bench's own model; an access error comes only for an operand or an instruction that
 // holds the long word whose beat had an error, not for the rest of a line; and that all of this has happened.
 `default_nettype none
-module tb_fill #(parameter bit LONG = 0);
+module tb_fill #(parameter bit LONG = 0, B2B = 0);
 	localparam int AW = 20, HOT = 32'h10000;          // the lines: 64 KB up, addressed in the mirror at $01000000
 	logic clk = 1'b0, rst_n = 1'b0;
 	always #5 clk = !clk;
@@ -15,7 +15,7 @@ module tb_fill #(parameter bit LONG = 0);
 	logic [1:0] mem_size; logic [2:0] mem_fc, xfer_fc, ev_fc; logic [3:0] ev_be;
 	logic [31:0] mem_addr, mem_wdata, mem_rdata, snoop_addr = '0, xfer_addr, ev_addr, ev_data;
 	logic xfer_v, xfer_rd, ev, ev_rd, ev_err;
-	ap68080 #(.LONG_LINE(LONG)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr, .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
+	ap68080 #(.LONG_LINE(LONG), .STORE_B2B(B2B)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr, .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
 		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(1'b1), .z3ram_blk(16'd0), .z3ram_base2(8'd1),
 		.z3ram_ena2(1'b0), .ichip_ena(1'b1), .chip8m(1'b0), .slow_cfg(2'd0), .z3ram_rtg(1'b0), .snoop_stb, .snoop_addr, .ext_stb(1'b0), .ext_addr('0), .ext_busy(1'b0), .ext_scr(1'b0), .ext_card(1'b0), .scr_n(7'd0), .scr_all(1'b0), .snd_req(1'b0), .snd_ln(26'd0), .snd_ok(), .ipl_n(3'b111), .ipl_v20(1'b0),
 		.cacr_out(), .vbr_out(), .nresetout(), .cache_maint(), .debug_halted(halted), .debug_pc(), .debug_fe());
