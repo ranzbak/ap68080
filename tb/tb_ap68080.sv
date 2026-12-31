@@ -196,11 +196,52 @@ wire   [3:0] ipl_sk = ({ipl_20, ipl_lvl} & ~ipl_lagm) | (ipl_old & ipl_lagm);
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
 	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(`HI1 ? 16'h0002 : 16'd0), .z3ram_base2(8'd1),
 	.z3ram_ena2(amiga), .ichip_ena(1'b1), .chip8m(chip8m), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
-	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext || pk_hold), .ext_scr(pk_scr), .ext_card(1'b0), .scr_n(pk_all ? {6'd1, pk_hold} : 7'd2), .scr_all(pk_all), .snd_req(1'b0), .snd_ln(26'd0), .snd_ok(),
+	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext || pk_hold), .ext_scr(pk_scr), .ext_card(1'b0), .scr_n(pk_all ? {6'd1, pk_hold} : 7'd2), .scr_all(pk_all), .snd_req(snq), .snd_ln(snl), .snd_ok(sno),
 	.ipl_n(~ipl_sk[2:0]), .ipl_v20(ipl_sk[3]),
 	.cacr_out(), .vbr_out(vbr), .nresetout(nresetout), .cache_maint(),
 	.debug_halted(halted), .debug_pc(debug_pc), .debug_fe()
 );
+
+// +sndq=<n>: a sound unit asks for a line that the CPU has stored into lately, 20 to 20 + n clocks behind the last answer (EXT_SOUND).  At the answer memory must hold what was stored when it asked, or something newer.
+// Only the first megabyte is compared: memory repeats every megabyte, a store through another megabyte ends the comparison with what was stored before.
+logic        snq = 1'b0, sno;
+logic [31:6] snl = '0, rec [8];
+`ifndef NETLIST
+int          sndq = 0, sgap = 1000, ep = 1, n_sq = 0, n_sb = 0, slong = 0, st_ = 0;
+logic  [7:0] shd [1 << 20], sqw [64];
+int          she [1 << 20];
+logic [63:0] sqv = '0;
+initial begin if (!$value$plusargs("sndq=%d", sndq)) sndq = 0; for (int i = 0; i < 8; i++) rec[i] = '0; for (int i = 0; i < (1 << 20); i++) she[i] = 0; end
+function automatic logic [19:0] six(input logic [31:0] a); six = a[19:0]; endfunction
+always_ff @(posedge clk) if (sndq != 0) begin
+	st_ <= snq && !sno ? st_ + 1 : 0; if (st_ > slong) slong <= st_;
+	if (dut.backend.dcache.push && dut.backend.dcache.push_e.a.ln[31:20] == '0 && dut.backend.dcache.push_e.a.ln[19:12] != 8'h0F) begin
+		rec[$urandom_range(7)] <= dut.backend.dcache.push_e.a.ln;
+		for (int l = 0; l < 8; l++) if (dut.backend.dcache.push_e.a.be[l]) begin
+			logic [19:0] x; x = six({dut.backend.dcache.push_e.a.ln, l < 4 ? dut.backend.dcache.push_e.a.ie : dut.backend.dcache.push_e.a.io, 3'(l)});
+			shd[x] <= dut.backend.dcache.push_d[8 * (3 - l % 4) +: 8]; she[x] <= ep;
+		end
+	end
+	if (!rst_n || (dut.backend.dcache.cm && !dut.backend.dcache.cm_op.push) || (ev && ev_err) || (dut.backend.dcache.push && dut.backend.dcache.push_e.a.ln[31:20] != '0) || pk_cnt != 0 || pk_wait != 0) ep <= ep + 1;
+	if (!rst_n) begin snq <= 1'b0; sgap <= 1500; end
+	else if (sgap != 0) sgap <= sgap - 1;
+	else if (!snq && !sno) begin
+		logic [31:6] n; n = rec[$urandom_range(7)];
+		snq <= 1'b1; snl <= n; n_sq <= n_sq + 1;
+		for (int i = 0; i < 64; i++) begin sqw[i] <= shd[six({n, 6'(i)})]; sqv[i] <= she[six({n, 6'(i)})] == ep; end
+	end
+	else if (snq && sno) begin
+		snq <= 1'b0; sgap <= 20 + $urandom_range(sndq); if (sqv != '0) n_sb <= n_sb + 1;
+		for (int i = 0; i < 64; i++) begin
+			logic [31:0] ad; logic [7:0] v; ad = {snl, 6'(i)}; v = mem.mem[ad[19:2]][8 * (3 - ad[1:0]) +: 8];
+			if (sqv[i] && she[six(ad)] == ep) begin
+				if (v != sqw[i] && v != shd[six(ad)]) begin $display("FAIL: the sound reads %02x at %08x, stored was %02x, now %02x, cycle %0d pc %08x", v, ad, sqw[i], shd[six(ad)], cycles, debug_pc); $finish; end
+			end
+		end
+	end
+end
+final if (sndq != 0) $display("SNDQ %0d questions, %0d lines compared, the longest answer %0d clocks", n_sq, n_sb, slong);
+`endif
 
 // +cb: dc_cb belongs to the address of the clock before
 logic        cb_all;
