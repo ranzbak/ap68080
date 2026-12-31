@@ -1,0 +1,5 @@
+# Like log_waivers.txt, but only for a log in which EXT_MAP is bound to 0 everywhere (T086): its inputs then lead nowhere.  With the map each of these is a fault.
+Synth 8-7129\] Port (ext_card|scr_all|scr_n\[[0-6]\]) in module ap68080_dcache is
+Synth 8-6014\] .* element g_ext\.card[01]_reg was removed.*/ap68080_dcache\.sv
+# (how far a cut push has come; only EXT_MAP reads it)
+Synth 8-6014\] .* element cov_reg was removed.*/ap68080_dcache\.sv

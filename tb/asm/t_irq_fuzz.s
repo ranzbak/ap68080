@@ -1,7 +1,7 @@
 ; AP68080 (T017): interrupts at random clocks.  With +irq=rand the bench raises random levels, each until its handler has
 ; answered it; the bench counts what it raised and fails when an answered level was not waiting (an interrupt taken twice).
 ; Every pass of the body must give the checksum of the first one, which runs without interrupts, and at the end every
-; interrupt must have been taken.  Without +irq=rand it is a test of the body only.
+; interrupt must have been taken.  +v20 adds a level 4 of vector 20 (ipl_v20).  Without +irq=rand it is a test of the body only.
 ; The body, by the bits of a random word: (An)+ and -(An), MOVEM, branches both ways with memory operands behind them,
 ; calls, multiply, divide (also by zero), CHK, TRAP, TRAPV, ILLEGAL, user mode, the master stack, trace, every mask, STOP, FPU.
 ;   1  a pass gave another checksum       2  an interrupt was lost (or is still waiting)
@@ -13,7 +13,7 @@ IRQON	equ	$F170		; (read) bit 0: the bench raises random interrupts
 IRQANS	equ	$F172		; level: answered; 8: start, 0: stop raising
 IRQN	equ	$F174		; (read) long: raised so far
 
-cnt	equ	$3600		; by level
+cnt	equ	$3600		; by level, 0: vector 20
 ncount	equ	$3620		; exceptions of the program's own
 ntrace	equ	$3624
 sum1	equ	$3628
@@ -30,7 +30,11 @@ ITER	equ	24
 	dc.l	h_skip2,h_cnt,h_cnt,h_cnt	; 4 illegal, 5 divide, 6 CHK, 7 TRAPV
 	dc.l	unexp
 	dc.l	h_trace
-	rept	15
+	rept	10
+	dc.l	unexp
+	endr
+	dc.l	h_20
+	rept	4
 	dc.l	unexp
 	endr
 	dc.l	h_1,h_2,h_3,h_4,h_5,h_6,h_7
@@ -263,6 +267,9 @@ h_\1:	addq.l	#1,(cnt+4*\1).l
 	h_irq	2
 	h_irq	4
 	h_irq	6
+h_20:	addq.l	#1,(cnt).l
+	move.w	#9,(IRQANS).l
+	rte
 h_3:	movem.l	d0-d1/a0,-(sp)		; a longer one, open to higher levels
 	lea	(cnt+12).l,a0
 	addq.l	#1,(a0)+

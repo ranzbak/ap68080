@@ -1,0 +1,7 @@
+fault: ... counts the set in which it was cut as done
+test: tb/run_unit.sh h01crit +seeds=1 +case=5 +kept=5 +nop=40 +first=9
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -563 +563 @@
+-				if (kx && !kcut && !(kfst && rm != '1 && cov == '0)) cov <= cov + 1'b1;      // (0 again behind the last)
++				if (kx && !kcut) cov <= cov + 1'b1;      // (0 again behind the last)

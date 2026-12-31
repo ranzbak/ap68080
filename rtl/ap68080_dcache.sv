@@ -45,6 +45,9 @@
 // into its registers is the first sign of it: if memory is not up to date for certain (xok) it is issued again, behind a push of all dirty lines that keeps them (xrun).  So the
 // push is done, and every older store is on the port, before the unit gets the first word.  An interrupt ends the push like that of a CPUSHA, and is taken in front of the store
 // (ex_ag).  2**EXT_IDLE clocks after the last such store, or after ext_busy, stores are copyback again.
+//
+// EXT_SCREEN: the same for a store that names a picture for the screen, but there the value decides, and that is known in WB only.  So the store is issued again once in any case, and WB looks at it:
+// push, or let it pass when it comes back (xp).
 `default_nettype none
 module ap68080_dcache
 	import ap68040_pkg::*;
@@ -54,6 +57,9 @@ module ap68080_dcache
 	parameter int DC_KB = ap68080_pkg::DC_KB,
 	parameter int SB_N  = ap68080_pkg::SB_N,      // a power of two
 	parameter bit EXT_WRITER = ap68080_pkg::EXT_WRITER,
+	parameter bit EXT_SCREEN = ap68080_pkg::EXT_SCREEN,
+	parameter bit EXT_MAP = ap68080_pkg::EXT_MAP,
+	parameter bit EXT_SOUND = ap68080_pkg::EXT_SOUND,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE
 )(
 	input  wire logic                  clk, rst,
@@ -77,7 +83,15 @@ module ap68080_dcache
 	input  wire logic                  dw_busy,    // a store is here or on the bus
 	input  wire logic                  ext_stb,    // the unit has written into this line; every second clock at most
 	input  wire logic [21:6]           ext_ln,     // ... its address modulo 4 MB
-	input  wire logic                  ext_busy,   // ... it has work
+	input  wire logic                  ext_busy,   // ... it has work; or the screen's registers name a picture that lies here
+	input  wire logic                  ext_scr,    // EXT_SCREEN: a mode is on, so the screen's address counts
+	input  wire logic [5:0]            ext_wtb,    // ... {there is one, addr[31:27]}: the board that is always written through; a picture there needs no push
+	input  wire logic                  ext_card,   // EXT_MAP: with ext_stb: into that board
+	input  wire logic [6:0]            scr_n,      // ... the picture has so many blocks of 64 KB.  With scr_all bit 0 says that ext_busy is high for a picture
+	input  wire logic                  scr_all,    // ... scr_n does not count, whether ext_busy names a picture or not
+	input  wire logic                  snd_req,    // EXT_SOUND: a level: are these 64 bytes in memory?  Until snd_ok
+	input  wire logic [31:6]           snd_ln,
+	output logic                       snd_ok,
 	output logic                       wt,         // d1_cb must be low
 	output logic                       ex_ag,      // with ex_flt: no fault, the interrupt goes first
 	// DC3: load data comes from a store's result (ap68080_exec.sv)
@@ -245,6 +259,8 @@ module ap68080_dcache
 	logic                   ra_rd;
 	logic                   xrun, xok;        // EXT_WRITER: the push is wanted; memory has everything
 	logic                   xt2, xte, xtw;    // ... a store into the unit's registers that came too early: DC2, EX, WB
+	logic                   mark;             // ... the block of m2.a is marked
+	wire logic              cb = d1_cb && !mark;
 	logic                   fl_kill;          // ... the unit has written into the line on its way: it is not kept
 	logic [WAYS-1:0]        dp;               // ... the ways to drop
 	logic [IW-1:0]          dp_set;
@@ -356,7 +372,7 @@ module ap68080_dcache
 		m2 <= m1; m3 <= m2; mw <= me;
 		fl2 <= filling && m1.a.ln == fl_ln; fg <= {got[m1.a.io[2:1]], got[m1.a.ie[2:1]]}; fw <= vic;
 		if (!ex_w) me <= m3;
-		m3.a.cach <= d1_cach; m3.cb <= d1_cb;
+		m3.a.cach <= d1_cach; m3.cb <= cb;
 		if (v2 && m2.part) hwp <= d1_wp && (m2.wr || m2.wi);
 		m3.flt    <= !m2.part && ((d1_wp && (m2.wr || m2.wi)) || (m2.hold && ((part_ok && hwp) || aerr || (we_ld && m2.rd))));
 		sw2 <= sw + SW'(push);                // the free entry after the ones compared in DC1
@@ -364,9 +380,9 @@ module ap68080_dcache
 		for (int l = 0; l < 8; l++) hs[l] <= fbe[l] ? '0 : hit;
 		fd3   <= fd;
 		way3  <= hit;
-		miss3 <= hit == '0 && !np && ((m2.rd && need != '0 && !fw_sb && pf == '0) || (m2.wr && d1_cach && d1_cb && de && !(nofill && m2.hold)));
+		miss3 <= hit == '0 && !np && ((m2.rd && need != '0 && !fw_sb && pf == '0) || (m2.wr && d1_cach && cb && de && !(nofill && m2.hold)));
 		ev3   <= !np && !d1_cach && raw != '0 && (m2.rd || m2.wr);
-		fl3   <= !np && fl2 && (m2.rd || m2.wr) && !(fok && d1_cach && !(m2.wr && d1_cb));
+		fl3   <= !np && fl2 && (m2.rd || m2.wr) && !(fok && d1_cach && !(m2.wr && cb));
 		l1 <= m2.rd && pf[0]; l2 <= m2.rd && pf[1];
 		for (int p = 0; p < 4; p++)
 			ls[p] <= m2.ea[2:0] + (m2.size == SZ_B ? 3'd0 : m2.size == SZ_W ? 3'd1 : 3'd3) - 3'(p);
@@ -511,6 +527,7 @@ module ap68080_dcache
 	ist_t  is;
 	dcop_t kop;
 	logic  frun;                              // `ks` works for `flush`
+	logic  snd;                               // `is` works for snd_req
 	logic [1:0] knm, kl, kb;                  // the 16 bytes named; long word and block that go to the bus now
 	logic [2:0] kn;                           // clocks since the address in mnt_a has changed
 	logic [WAYS-1:0] kq, ks_w;                // ways still to look at; the next of them
@@ -523,6 +540,9 @@ module ap68080_dcache
 	logic       klast, kmark;                 // K_END: that was all; ... enough to be cut
 	logic [WAYS-1:0][3:0] dirty_q;            // these three are a clock old: in K_END and K_SEL what they come from has stood since K_LOOK
 	logic       kx, k_x;                      // `ks` works for xrun; ... begins to
+	// EXT_MAP: a push that an interrupt has cut goes on where it was, or it might never end.  cov: sets that are done since the last thing that makes lines dirty that were none of its business (cov0)
+	logic [IW-1:0] cov;
+	logic       cov0;
 	wire logic  kint  = (kcm && kop.push && kop.page && cm_int) || (kx && irq);
 	always_comb begin
 		kinc = kln[IW+5:6] + 1'b1;
@@ -608,7 +628,7 @@ module ap68080_dcache
 					ks <= K_END; kcut <= 1'b1; kpart <= 1'b1;
 					kw <= kw & ~kq & ~(kc & {WAYS{kcut}});
 					if (!kcut) kc <= '0;                      // nothing of this way has been written
-					rp <= kln[IW+5:6]; rm <= ~ks_w + 1'b1;
+					rp <= kln[IW+5:6]; rm <= ~(EXT_MAP && kx && kcut ? kc : ks_w) + 1'b1;      // (cut half way in a line: it comes again; not CPUSH's, which must end with an interrupt behind every 16 bytes too)
 				end
 				else begin
 					kq <= kq & ~ks_w; kc <= ks_w; kd <= ks_d;
@@ -624,7 +644,10 @@ module ap68080_dcache
 `ifdef H02_EXP
 			K_RD: begin
 				if (xm) xl[xa] <= 1'b0;
-				if (xm ? lwv[lb] != '0 : kn == 3'd5) ks <= K_WR;
+				if (xm ? lwv[lb] != '0 : kn == 3'd5) begin
+					ks <= K_WR;
+					if (EXT_MAP && kx && !wt && !mark) begin ks <= K_SEL; kw <= kw & ~kc; end
+				end
 			end
 			K_WR: if (xm) begin
 				xl[xa] <= 1'b0;
@@ -638,7 +661,10 @@ module ap68080_dcache
 			end
 			else if (dw_rdy) begin
 `else
-			K_RD: if (kn == 3'd5) ks <= K_WR;                     // ld_q has it
+			K_RD: if (kn == 3'd5) begin
+				ks <= K_WR;                                   // ld_q has it
+				if (EXT_MAP && kx && !wt && !mark) begin ks <= K_SEL; kw <= kw & ~kc; end     // (DC2 has had this address for two clocks) a line that nobody else uses stays dirty
+			end
 			K_WR: if (dw_rdy) begin
 `endif
 				kl <= kl + 2'd1; kn <= 3'd0;
@@ -652,10 +678,11 @@ module ap68080_dcache
 				kfst <= 1'b0;
 				if (kmark) kmay <= 1'b1;
 				if (kinc[5:0] == '0 && (!kop.all || kinc == '0)) cm_wrap <= 1'b1;
-				if (klast && !kcut) ks <= K_IDLE;
+				if (kx && !kcut && !(kfst && rm != '1 && cov == '0)) cov <= cov + 1'b1;      // (0 again behind the last)
+				if ((EXT_MAP && kx ? cov == '1 : klast) && !kcut) ks <= K_IDLE;
 				else if (kcut || (kint && (kmay || kmark))) begin
 					ks <= K_IDLE; cm_cut <= 1'b1;
-					if (!kpart) begin rp <= kinc; rm <= '1; end
+					if (!kpart) begin rp <= EXT_MAP && kx && kcut ? kln[IW+5:6] : kinc; rm <= '1; end
 				end
 			end
 			default: ;
@@ -666,7 +693,7 @@ module ap68080_dcache
 			if (cm_op.page) kln[11:6] <= rp[5:0];
 			if (cm_op.all)  kln[IW+5:6] <= rp;
 		end
-		if (k_if || k_look) kln <= if_ln;
+		if (k_if || k_look) kln <= EXT_SOUND && (is == I_IDLE ? !if_v : snd) ? snd_ln : if_ln;
 		if (k_if) kop <= '{all: 1'b0, page: 1'b0, push: 1'b1, vic: 1'b0, keep: 1'b1};
 		if (k_fl) begin kop <= '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0, keep: k_x}; kln[IW+5:6] <= rp; end
 		if (cm || k_go || k_if || k_fl) begin
@@ -675,6 +702,7 @@ module ap68080_dcache
 			if (cm || k_x) cm_cut <= 1'b0;
 			kx <= k_x;
 		end
+		if (cov0 || rst || (cm && cm_op.page)) cov <= '0;      // (a CPUSHA or CPUSHP may move rp)
 		if (rst) begin
 			kcm <= 1'b0; kx <= 1'b0; kfst <= 1'b1; kmay <= 1'b0; kcut <= 1'b0; kpart <= 1'b0; cm_wrap <= 1'b0; cm_cut <= 1'b0; rp <= '0; rm <= '1;
 			ks <= K_LOOK; kop <= '{all: 1'b1, page: 1'b1, push: 1'b0, vic: 1'b0, keep: 1'b0}; kln <= '0;
@@ -688,27 +716,29 @@ module ap68080_dcache
 	wire logic replay = kill && !redir;
 	wire logic stop   = flush || xrun || is == I_STOP || is == I_RUN;
 	wire logic still  = st == W_STOP && clear && !dw_pend;          // nothing is under way here, and nothing comes
-	wire logic k_look = is == I_IDLE && if_v && st == W_GO && rdy && !replay && !cm;     // ... only the dirty bits
+	wire logic k_look = is == I_IDLE && (if_v || (EXT_SOUND && snd_req)) && st == W_GO && rdy && !replay && !cm;     // ... only the dirty bits
 	wire logic k_if   = is == I_STOP && still;
 	wire logic k_fl   = ((flush && !flushed) || xrun) && !frun && still && rdy && is != I_STOP;
 	assign k_x        = k_fl && !(flush && !flushed);
-	wire logic if_now = is == I_CHK && !dw_pend && (!if_dc || dirty == '0);
-	assign if_ok = if_now || is == I_OK;
+	wire logic if_now = is == I_CHK && !dw_pend && (!(if_dc || snd) || dirty == '0) && !(snd && dw_busy);      // (what reads an instruction line comes behind a store on the bus; the sound unit has a way of its own)
+	assign if_ok = (if_now || is == I_OK) && !snd;
 	always_ff @(posedge clk) begin
 		case (is)
 			I_IDLE:  if ((if_v && !if_dc) || k_look) is <= I_CHK;     // (a store that leaves EX with the fill's start is in the buffer then)
 			I_CHK:   if (if_now) is <= I_OK;
-			         else if (if_dc && (replay || cm || k_fl)) is <= I_IDLE;     // kln is taken
-			         else if (!dw_pend) is <= I_STOP;
+			         else if ((if_dc || snd) && (replay || cm || k_fl)) is <= I_IDLE;     // kln is taken
+			         else if (!dw_pend || snd) is <= I_STOP;
 			I_STOP:  if (k_if) is <= I_RUN;
-			I_RUN:   if (rdy) is <= I_OK;
-			default: if (!if_v) is <= I_IDLE;
+			I_RUN:   if (rdy && !(snd && dw_busy)) is <= I_OK;
+			default: if (snd ? !snd_req : !if_v) is <= I_IDLE;
 		endcase
+		if (EXT_SOUND && is == I_IDLE) snd <= !if_v;
 		if (k_fl) frun <= 1'b1;
 		else if (frun && rdy) begin frun <= 1'b0; if (!kx) flushed <= 1'b1; end
 		if (!flush) flushed <= 1'b0;
-		if (rst) begin is <= I_IDLE; frun <= 1'b0; flushed <= 1'b0; end
+		if (rst) begin is <= I_IDLE; frun <= 1'b0; flushed <= 1'b0; snd <= 1'b0; end
 	end
+	assign snd_ok = is == I_OK && snd;
 	assign solo    = part_ok;
 	assign dr_v    = (filling || st == W_BUS) && !dw_pend;     // (nothing else comes before the bus unit has taken a fill)
 	wire logic f_go = wf && ((v_go && !k_go) || (st == W_LINE && rdy));
@@ -769,6 +799,7 @@ module ap68080_dcache
 		if (replay) begin ra_q <= mw.a; turn <= turn_d; ra_part <= mw.part; ra_rd <= mw.rd; ra_end <= (mw.wr && mw.cb) || !mw.a.cach; end
 		if (f_go) fl_ln <= ra_q.ln;
 		if (v3 && m3.part) begin ha <= m3.a; hway <= way3; hcb <= m3.cb; end
+		if (EXT_MAP && xrun) hcb <= 1'b0;                     // (the push came between the two halves of a store: what cb was then no longer holds)
 		for (int l = 0; l < 8; l++)
 			if (v3 && m3.part && m3.a.be[l])                 hold_d[l] <= lane[l];
 			else if (dr_beat && !filling && dr_be[l])        hold_d[l] <= dr_data[8*(3-l%4) +: 8];
@@ -782,44 +813,274 @@ module ap68080_dcache
 		logic              xt3, xsb;                // xsb: such a store may still be on its way
 		logic [EXT_IDLE:0] cnt;
 		wire logic win = m2.wr && !m2.part && m2.a.ln[31:8] == 24'h00DFF2;
-		assign xt2 = win && !xok;
-		always_ff @(posedge clk) begin
-			xt3 <= xt2; xtw <= xte;
-			if (!ex_w) xte <= xt3;
-			if (v2 && win) begin cnt <= '0; xsb <= 1'b1; end
-			else if (ext_busy || !wt || xrun) cnt <= '0;
-			else if (!(xsb && cnt[8])) cnt <= cnt + 1'b1;          // (256 clocks: longer than a store waits in EX)
-			else if (!dw_busy) xsb <= 1'b0;
-			if (cnt[EXT_IDLE] && !(v2 && win)) begin wt <= 1'b0; xok <= 1'b0; end
-			if (frun && rdy && kx) begin xrun <= 1'b0; xok <= !cm_cut; end
-			if (replay && xtw && cw == C_CONF) begin wt <= 1'b1; xrun <= 1'b1; end
-			if (rst) begin wt <= 1'b0; xok <= 1'b0; xrun <= 1'b0; xsb <= 1'b0; end
+		// the screen's: the mode ($DFF1F4), the address ($DFF1EC to $1EF)
+		logic              nam, names, xp;          // names: the value of the store in WB counts
+		localparam logic [15:0] FORMATS = 16'h4F7E;          // 1 to 6, 8 to B, E
+		if (!EXT_MAP) begin : g_all
+			assign mark = '0;
+			assign cov0 = 1'b0;
+			assign xt2 = (win && !xok) || (nam && !xok && !xp);
+			if (EXT_SCREEN) begin : g_scr
+				logic exw;                              // no value yet: the unit that makes it had only begun
+				logic [3:0] nz;
+				always_ff @(posedge clk) exw <= ex_w;
+				always_comb begin
+					nam = m2.wr && !m2.part && m2.a.ln[31:6] == 26'(32'h00DFF1C0 >> 6) && ((m2.a.io == 3'd6 && m2.a.be[4:5] != '0) || (ext_scr && m2.a.io == 3'd5 && m2.a.be[4:7] != '0));
+					for (int i = 0; i < 4; i++) nz[i] = mw.a.be[7-i] && rot[8*i +: 8] != 8'd0;
+					// a size of 1 to 21, or 0 (the driver's) with a screen on, and a format of the list; of a store of one byte only that one
+					names = mw.a.ln[9] || exw || (!mw.a.io[1] ? nz != '0 && !(mw.a.be[4] && {1'b1, rot[31:27]} == ext_wtb) :
+					        (!mw.a.be[4] || (rot[31:24] <= 8'd21 && (rot[31:24] != 8'd0 || (ext_scr && mw.a.be[5])))) &&
+					        (!mw.a.be[5] || (rot[23:20] == 4'd0 && FORMATS[rot[19:16]])));
+				end
+				always_ff @(posedge clk) begin
+					if (v2) xp <= 1'b0;                             // (the asked store is the next access of all, whatever the screen is then)
+					if (replay && xtw && cw == C_CONF && !names) xp <= 1'b1;
+					if (rst) xp <= 1'b0;
+				end
+			end
+			else begin : g_noscr
+				assign {nam, xp} = '0;
+				assign names = 1'b1;
+			end
+			always_ff @(posedge clk) begin
+				xt3 <= xt2; xtw <= xte;
+				if (!ex_w) xte <= xt3;
+				if (v2 && (win || nam)) begin cnt <= '0; xsb <= 1'b1; end
+				else if (ext_busy || !wt || xrun) cnt <= '0;
+				else if (!(xsb && cnt[8])) cnt <= cnt + 1'b1;          // (256 clocks: longer than a store waits in EX)
+				else if (!dw_busy) xsb <= 1'b0;
+				if (cnt[EXT_IDLE] && !(v2 && (win || nam))) begin wt <= 1'b0; xok <= 1'b0; end
+				if (frun && rdy && kx) begin xrun <= 1'b0; xok <= !cm_cut; end
+				if (replay && xtw && cw == C_CONF && names) begin wt <= 1'b1; xrun <= 1'b1; end
+				if (rst) begin wt <= 1'b0; xok <= 1'b0; xrun <= 1'b0; xsb <= 1'b0; end
+			end
+		end
+		else begin : g_map
+			// Only stores into marked blocks are write-through; wt (every store) is for what the map cannot hold, and for a picture until the CPU flips.
+			//   names    $DFF250 tex, $254 dst, $258 zdst: the upper halves are kept, with the class of the size and whether the step is 0 to 4.  They go to the unit freely
+			//   walker   marks the blocks of a name as soon as it has been written (f), one a clock.  A block that had no mark: pend, its dirty lines are to be pushed
+			//   start    $DFF25E: issued again until all names are marked and nothing is to be pushed.  A job reaches less than 64 KB from dst and zdst as long as the pixels
+			//            since the last job that did not continue (acc, in units of 32) are fewer than 2**14, with three such stores on their way
+			// A marked block has no dirty line, or pend is up.  The marks go when nothing has been used for 2**EXT_IDLE clocks; then the kept names need a walk again.
+			localparam int MW = 14;                 // blocks of 64 KB: 1 GB
+			// DC3, EX, WB: the start; a name; the screen's
+			logic [2:0]  s_p, n_p, c_p;
+			logic        nm3;                       // the last kind, whether it names something now or not: the address is kept
+			wire logic   w40  = win && m2.a.ln[7:6] == 2'b01;
+			wire logic   st2  = w40 && m2.a.io == 3'd3 && m2.a.be[6:7] != '0;
+			wire logic   nm2  = w40 && ((m2.a.be[0:1] != '0 && (m2.a.ie[2:1] == 2'b01 || m2.a.ie == 3'd4)) || (m2.a.be[4:5] != '0 && m2.a.io == 3'd2) || (m2.a.be[6:7] != '0 && m2.a.io == 3'd4));
+			// names
+			logic [3:0]  f;                         // to be walked: tex, dst, zdst, the screen's address
+			logic [31:16] kept_q, cur;
+			logic [1:0]  fsel, fsel_q;
+			logic [6:0]  n;                         // blocks behind cur
+			logic        wk, ck, ck_t, first;       // walking; ... the old bits of the block before are here
+			logic        ctg;                       // ... a target
+			logic        sweep, act, pend;          // the map is being cleared; in use
+			logic        tw, sw_;                   // the unit's reach is not known: size, step
+			logic [3:0]  bad;                       // ... tex, dst, zdst, the screen's: one byte of an upper half was written, and kept is not what the unit has.  Until it is written as a whole
+			logic [1:0]  ts;                        // blocks for the size: 2, 4, 12
+			logic        hw, ask, asked;            // the unit needs wt; the next start is looked at: it may continue; ... has been looked at, and is on its way
+			logic [8:0]  acc;
+			initial begin tw = 1'b0; sw_ = 1'b0; ts = 2'd0; bad = '0; end      // (the unit's registers survive a reset, and so do these)
+			// a picture.  A mode or modulo that is new makes every store write-through, for the length is not known before it has arrived, and the Copper may flip from now on.  That ends when
+			// the CPU flips: a store of the address (upper half) with the mode on and the length known
+			logic        scd, sq, sp, flp;           // the address needs no marks; the store in question has been walked; a mode is on its way, or has just arrived; the CPU has flipped
+			logic [3:0]  spn;
+			logic        spw, nk;                   // sp: ... that names something: the address counts before ext_scr has come; as the walk began scr_n did not count, or the mode is one that no address has followed yet
+			wire logic   on = ext_scr || (sp && spw);
+			logic [16:0] md;                        // valid, the last mode; not after the screen has been off (a RESET clears the unit's)
+			wire logic   busyw  = f != '0 || wk || ck;
+			wire logic   all_ok = wt && xok;
+			wire logic   far    = tw || sw_ || bad[2:0] != '0;
+			wire logic   askn   = ask || acc[8];
+			assign xt2 = (st2 && (n_p != '0 || busyw || pend || askn || !act || (wt ? !xok : far))) || (nam && !(xp || all_ok));
+			// WB
+			wire logic   hi0   = mw.a.be[0:1] != '0, hi4 = mw.a.be[4:5] != '0, lo4 = mw.a.be[6:7] != '0;
+			wire logic   q_v   = replay && xtw && cw == C_CONF;
+			wire logic   n_adr = n_p[2] && ((hi0 && mw.a.ie[2:1] == 2'b01) || (hi4 && mw.a.io == 3'd2));
+			wire logic   s_adr = c_p[2] && hi4 && mw.a.io == 3'd5;
+			wire logic   keep  = (st_push && (n_adr || s_adr)) || (q_v && s_adr && !sq);
+			wire logic [1:0] k_a = s_adr ? 2'd3 : hi4 && mw.a.io == 3'd2 ? 2'd1 : {mw.a.ie[0], 1'b0};
+			wire logic   same  = mw.a.io[1] && mw.a.be[4:5] == '1 && md == {1'b1, rot[31:16]};      // (RiVA writes the mode with every picture)
+			logic        exw;                       // no value yet: the unit that makes it had only begun
+			always_ff @(posedge clk) exw <= ex_w;
+			ap68080_lutram #(.AW(2), .DW(16)) kept (.clk, .we(keep), .wa(k_a), .wd(rot[31:16]), .ra(fsel), .q(kept_q));
+			if (EXT_SCREEN) begin : g_scr
+				// with a mode on $1E6 too, the modulo.  (A size of 1 to 21, or 0 with a screen on, and a format of the list; of a store of one byte only that one)
+				wire logic s40 = m2.wr && !m2.part && m2.a.ln[31:6] == 26'(32'h00DFF1C0 >> 6);
+				wire logic s_m = m2.a.io == 3'd6 && m2.a.be[4:5] != '0;
+				assign nm3 = s40 && (s_m || (m2.a.io == 3'd5 && m2.a.be[4:7] != '0) || (m2.a.io == 3'd4 && m2.a.be[6:7] != '0));
+				assign nam = nm3 && (s_m || on || c_p != '0);           // (a mode in front of it may be on its way to WB)
+				assign names = !mw.a.io[1] ? on : exw || ((!mw.a.be[4] || (rot[31:24] <= 8'd21 && (rot[31:24] != 8'd0 || (ext_scr && mw.a.be[5])))) &&
+				               (!mw.a.be[5] || (rot[23:20] == 4'd0 && FORMATS[rot[19:16]])));
+			end
+			else begin : g_noscr
+				assign {nm3, nam} = '0;
+				assign names = 1'b1;
+			end
+			// the map: port ra beside the tags, port a marks and clears.  tm: modulo 4 MB, the blocks that the unit may write outside of the write-through board
+			logic        mq, ma, tm_d, tm_q, tm_o, tm_oq;
+			wire logic   skip = cur[31:28] == 4'd0 || {1'b1, cur[31:27]} == ext_wtb;     // no memory of the unit's; never dirty
+			wire logic   mwe  = sweep || (wk && !skip);
+			wire logic   twe_ = sweep || (wk && !skip && ctg);
+			ap68080_tdp #(.AW(MW), .DW(1)) map (.clk, .ra(d1.ea[MW+15:16]), .q(mq), .we(mwe), .a(cur[MW+15:16]), .d(wk), .qa(ma));
+			ap68080_lutram #(.AW(6), .DW(1)) tm  (.clk, .we(twe_), .wa(cur[21:16]), .wd(wk), .ra(cur[21:16]), .q(tm_o));
+			ap68080_lutram #(.AW(6), .DW(1)) tm2 (.clk, .we(twe_), .wa(cur[21:16]), .wd(wk), .ra(d1.ea[21:16]), .q(tm_d));
+			assign mark = mq || tm_q;
+			logic        wt_q;
+			always_ff @(posedge clk) wt_q <= wt;
+			assign cov0 = (ck && !(ma && (tm_oq || !ck_t))) || (wt && !wt_q);      // (a block more, or all of them)
+			assign fsel = f[0] ? 2'd0 : f[1] ? 2'd1 : f[2] ? 2'd2 : 2'd3;
+			wire logic   load  = f != '0 && (act || f[3]) && !wk;
+			wire logic   lapse = cnt[EXT_IDLE] && !(v2 && (win || nam)) && !busyw;
+			// a picture that no store has named here (a Copper's), or that lost its push to an interrupt, or whose length has changed behind the last look at the store of its address: then
+			// scr_all falls as that arrives, a clock after ext_busy has risen for it.  So it is remembered (lag)
+			logic        lag;
+			wire logic   alien = scr_all && scr_n[0] && ext_busy;
+			wire logic   async = (lag || alien) && !all_ok && !xrun && !irq && !(act && busyw);
+			always_ff @(posedge clk) begin
+				tm_q <= tm_d; tm_oq <= tm_o;
+				xt3 <= xt2; xtw <= xte;
+				s_p[0] <= st2 && v2; n_p[0] <= nm2 && v2; c_p[0] <= nm3 && v2;
+				s_p[2] <= s_p[1]; n_p[2] <= n_p[1]; c_p[2] <= c_p[1];
+				if (!ex_w) begin xte <= xt3; s_p[1] <= s_p[0]; n_p[1] <= n_p[0]; c_p[1] <= c_p[0]; end
+				// the push has ended
+				if (frun && rdy && kx) begin
+					xrun <= 1'b0;
+					if (!cm_cut) begin pend <= 1'b0; xok <= wt; end
+				end
+				// the walker
+				ck <= wk && !skip; ck_t <= ctg; first <= load;
+				if (ck && !(ma && (tm_oq || !ck_t)) && !all_ok) pend <= 1'b1;
+				if (first && fsel_q == 2'd3) scd <= skip;
+				if (wk || sweep) cur <= cur + 16'd1;
+				if (cur[MW+15:16] == '1) sweep <= 1'b0;
+				n <= n - 7'd1;
+				if (n == '0) wk <= 1'b0;
+				if (load) begin
+					if (fsel == 2'd3) nk <= !flp;
+					cur <= kept_q; wk <= 1'b1; sweep <= 1'b0; f[fsel] <= 1'b0; fsel_q <= fsel;
+					ctg <= fsel == 2'd1 || fsel == 2'd2;
+					n <= fsel == 2'd3 ? scr_n : fsel != 2'd0 || ts == 2'd0 ? 7'd1 : ts == 2'd1 ? 7'd3 : 7'd11;
+				end
+				if (scr_all) nk <= 1'b1;                        // (the length does not count, or has changed while the store waited for its push)
+				// what commits
+				if (keep && (!s_adr || ext_scr)) f[k_a] <= 1'b1;
+				if (st_push && n_p[2]) begin
+					if (hi0 && mw.a.ie == 3'd4) begin       // 3, 4 and 11 to 15 are no sizes: the unit takes three bits, and might read a texture of 4096 x 4096
+						f[0] <= 1'b1;
+						ts <= rot[18] ? 2'd0 : rot[17:16];
+						tw <= mw.a.be[0:1] != '1 || rot[18:16] == 3'd3 || rot[18:16] == 3'd4 || (rot[19] && rot[18:16] > 3'd2);
+					end
+					if (lo4 && mw.a.io == 3'd4) sw_ <= mw.a.be[6:7] != '1 || rot[15:3] != '0 || (rot[2] && rot[1:0] != '0);
+				end
+				if (st_push && (n_adr || s_adr)) bad[k_a] <= (n_adr && hi0 ? mw.a.be[0:1] : mw.a.be[4:5]) != '1;
+				if (st_push && s_p[2]) begin
+					acc <= (rot[15] ? acc : 9'd0) + {3'd0, rot[10:5]} + 9'(rot[4:0] != '0);
+					if (mw.a.be[6:7] != '1) acc[8] <= 1'b1;
+					if (far) hw <= 1'b1;        // (it went because every store is write-through: that must stay)
+				end
+				if (st_push && c_p[2]) begin
+					sq <= 1'b0;
+					if (s_adr) flp <= ext_scr && !scr_all && !sp;
+					else begin
+						if (mw.a.io[1]) md <= {mw.a.be[4:5] == '1, rot[31:16]};
+						if (!same) begin sp <= 1'b1; spw <= names; flp <= 1'b0; end
+					end
+				end
+				if (v2) xp <= 1'b0;                      // (the asked store is the next access of all, whatever the screen is then)
+				// what is issued again
+				if (q_v && s_p[2]) begin
+					act <= 1'b1; ask <= 1'b0; asked <= askn || asked;
+					if (acc[8]) acc <= '0;
+					if (far || (askn && (exw || rot[15] || mw.a.be[6:7] != '1))) begin hw <= 1'b1; wt <= 1'b1; xrun <= !all_ok; end
+					else if (!busyw && (pend || (wt && !xok))) xrun <= 1'b1;
+				end
+				if (q_v && c_p[2]) begin
+					if (!names) xp <= 1'b1;
+					else begin
+						act <= 1'b1; sq <= 1'b1;
+						if (exw || (sq && !busyw && ((bad[3] && !(s_adr && mw.a.be[4:5] == '1)) || (!scd && (nk || (!mw.a.io[0] && !same)))))) begin wt <= 1'b1; xrun <= !all_ok; flp <= 1'b0; end
+						else if (!sq) f[3] <= 1'b1;
+						else if (!busyw) begin
+							if (pend || (wt && !xok)) xrun <= 1'b1; else xp <= 1'b1;
+						end
+					end
+				end
+				if (st_push && s_p[2]) asked <= 1'b0;
+				if (irq) begin ask <= ask || asked; sq <= 1'b0; end       // (between two questions its handler goes first, or another task, and may use the units itself)
+				if (!ext_scr && !sp) md[16] <= 1'b0;
+				spn <= sp && !dw_busy ? spn + 4'd1 : 4'd0;
+				if (spn == '1) sp <= 1'b0;                      // (it has arrived, and scr_all is up if the length has to be worked out)
+				if (all_ok && flp && !hw && !bad[3] && !sq && !busyw && !scr_all && s_p == '0 && c_p == '0 && !(v2 && (win || nm3))) begin wt <= 1'b0; xok <= 1'b0; end      // (its blocks are marked, and nothing is dirty)
+				if (all_ok || !ext_scr) lag <= 1'b0; else if (alien) lag <= 1'b1;
+				if (alien) flp <= 1'b0;
+				if (async) begin act <= 1'b1; wt <= 1'b1; xrun <= 1'b1; flp <= 1'b0; end
+				// the end
+				if (v2 && (win || nam)) begin cnt <= '0; xsb <= 1'b1; end
+				else if (ext_busy || !(wt || act) || xrun) cnt <= '0;
+				else if (!(xsb && cnt[8])) cnt <= cnt + 1'b1;          // (256 clocks: longer than a store waits in EX)
+				else if (!dw_busy) xsb <= 1'b0;
+				if (lapse) begin
+					act <= 1'b0; wt <= 1'b0; xok <= 1'b0; hw <= 1'b0;
+					f[2:0] <= '1; ask <= 1'b1; sweep <= 1'b1; cur <= '0;
+				end
+				if (rst) begin
+					{wk, ck, act, pend, wt, xok, xrun, xsb, hw, asked, sq, sp, flp, xp, lag} <= '0;
+					f <= 4'b0111; ask <= 1'b1; acc <= '0; sweep <= 1'b1; cur <= '0; cnt <= '0;
+				end
+			end
+`ifndef SYNTHESIS
+			always_ff @(posedge clk) if (!rst && !pend && !xrun && !wk && !ck && !sweep && pop && sb[sr].loc && (map.mem[{sb[sr].a.ln[MW+15:16]}] || tm.mem[sb[sr].a.ln[21:16]])) begin
+				$display("FAIL: dcache: a copyback store into a marked block"); $finish;
+			end
+`endif
 		end
 		// The unit's writes.  The tags have no port for them, so there is a copy, of 8 bits of each (4 MB): now and then a line is dropped that has just the same 8 bits, which costs its
 		// fill.  None is dirty then.  The line on its way is compared too, and for a clock more: its tag is written in the last one, the copy may have been read before it
 		logic              x0, x1, fl_q;
 		logic [21:6]       ln0, ln1;
 		logic [WAYS-1:0][16-IW:0] cq;
-		ap68080_bram #(.AW(IW), .DW((17 - IW) * WAYS), .NP(WAYS), .OREG(0)) copy (.clk, .we(twe), .wa(twa), .wd({WAYS{twd[TW], twd[15-IW:0]}}), .ra(ln0[IW+5:6]), .q(cq));
+		// EXT_MAP: lines may be dirty, but none that a write can match.  A line of the write-through board matches only the unit's writes there: 01 and one bit of the tag less.  Any other
+		// line matches only its other writes, and those blocks are marked modulo 4 MB (tm)
+		logic              card0, card1;
+		logic [16-IW:0]    wc, rc;
+		always_comb begin
+			wc = {twd[TW], twd[15-IW:0]}; rc = {1'b1, ln1[21:IW+6]};
+			if (EXT_MAP) begin
+				if (ext_wtb[5] && fl_ln[31:24] == {ext_wtb[4:0], 3'd0}) wc[16-IW -: 2] = 2'b01;
+				if (!twd[TW]) wc = '0;
+				if (card1) rc[16-IW -: 2] = 2'b01;
+			end
+		end
+		ap68080_bram #(.AW(IW), .DW((17 - IW) * WAYS), .NP(WAYS), .OREG(0)) copy (.clk, .we(twe), .wa(twa), .wd({WAYS{wc}}), .ra(ln0[IW+5:6]), .q(cq));
 		wire logic fhit = x1 && (filling || fl_q) && fl_ln[21:6] == ln1;
 		always_ff @(posedge clk) begin
-			x0 <= ext_stb && xok; ln0 <= ext_ln;
+			x0 <= ext_stb && (EXT_MAP || xok); ln0 <= ext_ln;
+			card0 <= EXT_MAP && ext_card; card1 <= card0;
 			x1 <= x0;             ln1 <= ln0;
 			fl_q <= filling;
 			if (x1) dp_set <= ln1[IW+5:6];
-			for (int w = 0; w < WAYS; w++) dp[w] <= (x1 && cq[w] == {1'b1, ln1[21:IW+6]}) || (fhit && vic[w]) || (dp[w] && !dp_go);
+			for (int w = 0; w < WAYS; w++) dp[w] <= (x1 && cq[w] == rc) || (fhit && vic[w]) || (dp[w] && !dp_go);
 			fl_kill <= !f_go && (fl_kill || fhit);
 			if (rst) begin x0 <= 1'b0; x1 <= 1'b0; dp <= '0; end
 		end
 `ifndef SYNTHESIS
+		// a drop goes after one clock at most, for nothing else holds the tags' port twice running; so the unit's writes may come every second clock (doc/MEMORY.md section 4)
+		wire logic held = k_end || (filling && dr_done);
+		logic      held_q = 1'b0, stb_q = 1'b0;
+		always_ff @(posedge clk) begin held_q <= held; stb_q <= ext_stb; end
 		always_ff @(posedge clk) if (!rst) begin
+			if (stb_q && ext_stb) begin $display("FAIL: dcache: ext_stb in two clocks running"); $finish; end
+			if (held_q && held) begin $display("FAIL: dcache: the tags' port held in two clocks running"); $finish; end
 			if (dp != '0 && !dp_go && x1) begin $display("FAIL: dcache: the unit's writes come too fast"); $finish; end
 			if (xok && pop && sb[sr].loc) begin $display("FAIL: dcache: a copyback store beside the unit"); $finish; end
 		end
 `endif
 	end
 	else begin : g_noext
-		assign {xt2, xte, xtw, xrun, xok, wt, fl_kill, dp, dp_set} = '0;
+		assign {cov0, mark, xt2, xte, xtw, xrun, xok, wt, fl_kill, dp, dp_set} = '0;
 	end endgenerate
 endmodule
 `default_nettype wire

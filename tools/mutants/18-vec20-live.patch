@@ -1,0 +1,7 @@
+fault: the vector is chosen by the pin of the moment, not by the sample that gave the level
+test: prog t_vec20 +wait=0
+--- a/rtl/ap68080_commit.sv
++++ b/rtl/ap68080_commit.sv
+@@ -390 +390 @@
+-						f_vec <= {4'b0001, !v20, lvl}; f_fmt <= 4'd0;
++						f_vec <= {4'b0001, !ipl_v20, lvl}; f_fmt <= 4'd0;

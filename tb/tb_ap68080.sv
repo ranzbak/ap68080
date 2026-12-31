@@ -17,6 +17,8 @@
 //   $F104 long  printed                                                    //
 //   $F108 word  cycle stamp (prints cycles since the previous stamp)       //
 //   $F110 word  interrupt level for IPL (0 releases)                       //
+//               Here and below bit 3 beside a level in bits 2:0, bit 7     //
+//               beside one in bits 6:4: ipl_v20                           //
 //   $F120       writes must carry FC=1 (MOVES/DFC check)                   //
 //   $F130 word  DMA-style poke: memory $3500 = data, $3502 = 0             //
 //   $F142       arm a one-shot bus error on the next access to $F140       //
@@ -50,13 +52,16 @@
 //   $F170 word  (read) 1: random interrupts (+irq=rand).  $F172 word 8:    //
 //               start raising random levels, 0: raise no more, 1 to 7: this //
 //               level is answered (it must be waiting).  $F174 long (read)  //
-//               how many were raised.  The pins show the highest waiting    //
+//               how many were raised.  The pins show the highest waiting.   //
+//               +v20: also a level 4 of vector 20, below the other level 4; //
+//               its answer is 9                                            //
 //   $F178 long  a read counter: each read returns the reads so far         //
 //   $F17C       arm a one-shot bus error on the next write to +wtea=<hex>  //
 //               (default $8000)                                            //
 //   $F180 word  region map: 0 all is fast RAM (at reset); 1 (+amiga: at   //
 //               reset) an Amiga: chip RAM at 0, fast RAM at $01000000 (a   //
-//               mirror), a device at $00DFF000                             //
+//               mirror), a device at $00DFF000; bit 1: chip RAM goes up to //
+//               $007FFFFF (chip8m); bit 2: mirrors up to $008FFFFF         //
 //   $F184 long  instruction fetches at $00DFFxxx, in beats                 //
 //   $F188 long  data accesses at $00DFF400-$00DFF5FF, a write clears it;   //
 //               the first 64 are at $F300: bit 31 read, 27-24 byte lanes,  //
@@ -74,13 +79,17 @@
 //   $F2E8 long  (read) options: bit 1 reset empties the instruction cache, //
 //               bit 2 two pipes, bit 3 AMMX, bit 4 FINT, bits 6:5 PCR_MODE //
 //               bit 7 FSIN, FCOS, FSINCOS and FTAN; bits 11:8 PAIR_UN, LU, //
-//               MA, ST; bit 12 EXT_WRITER; bits 14:13 FPU_BANK             //
+//               MA, ST; bit 12 EXT_WRITER; bits 14:13 FPU_BANK;            //
+//               bit 15 EXT_SCREEN; bit 16 EXT_MAP                          //
 //   $F2F4 long  poke data;  $F2F0 long  poke: memory at the written        //
 //               address = the data, behind the core's back (DMA)           //
 //   $F2F8 long  counts the pairs that commit (instructions in slot 1)      //
 //   $F2FC word  bit 1: a poke drives snoop_stb a clock after it lands,     //
 //               bit 0: ext_stb (a poke of the unit, EXT_WRITER);           //
 //               bit 2 a poke writes four lines $10 apart, bit 3 64 lines;  //
+//               bit 4 ext_scr, bit 5 ext_busy, as levels (EXT_SCREEN);     //
+//               bit 6 scr_all (EXT_MAP; scr_n is 2, and $1xxxxxxx is fast  //
+//               RAM: the same memory as $0xxxxxxx);                        //
 //               bits 15:8 the clocks a poke waits before it lands          //
 //                                                                          //
 // The run also fails on a broken port handshake (mem_port_model.sv), a     //
@@ -134,6 +143,18 @@
 `ifndef EXT_WRITER
 `define EXT_WRITER 0
 `endif
+`ifndef EXT_SCREEN
+`define EXT_SCREEN 0
+`endif
+`ifndef EXT_MAP
+`define EXT_MAP 0
+`endif
+`ifndef HI1                                      // the memory at $1xxxxxxx; in lock step 0, the reference has none there
+`define HI1 `EXT_MAP
+`endif
+`ifndef EXT_SOUND
+`define EXT_SOUND 0
+`endif
 `ifndef EXT_IDLE
 `define EXT_IDLE 12
 `endif
@@ -160,9 +181,11 @@ logic [31:0] debug_pc, vbr;
 logic        halted, nresetout;
 
 // (the bits in ipl_lagm a clock late: ipl_old is the level a clock ago)
-logic  [2:0] ipl_lvl, ipl_lagm, ipl_old;
-logic        amiga;                     // $F180
-wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
+logic  [2:0] ipl_lvl;
+logic        ipl_20;
+logic  [3:0] ipl_lagm, ipl_old;
+logic        amiga, chip8m;            // $F180
+wire   [3:0] ipl_sk = ({ipl_20, ipl_lvl} & ~ipl_lagm) | (ipl_old & ipl_lagm);
 
 `ifdef NETLIST                                  // syn/netlist_regress.sh: the netlist and the RTL side by side
 `define CORE ap68080_pair
@@ -171,15 +194,15 @@ wire   [2:0] ipl_sk = (ipl_lvl & ~ipl_lagm) | (ipl_old & ipl_lagm);
 `define CORE ap68080
 `define CMT dut.cmt
 `endif
-`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_IDLE(`EXT_IDLE)) dut (
+`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_SCREEN(`EXT_SCREEN), .EXT_MAP(`EXT_MAP), .EXT_SOUND(`EXT_SOUND), .EXT_IDLE(`EXT_IDLE)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(rst_req), .rst_ack(rst_ack),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
-	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(16'd0), .z3ram_base2(8'd1),
-	.z3ram_ena2(amiga), .ichip_ena(1'b1), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
-	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext),
-	.ipl_n(~ipl_sk),
+	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(`HI1 ? 16'h0002 : 16'd0), .z3ram_base2(8'd1),
+	.z3ram_ena2(amiga), .ichip_ena(1'b1), .chip8m(chip8m), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
+	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext || pk_hold), .ext_scr(pk_scr), .ext_card(1'b0), .scr_n(pk_all ? {6'd1, pk_hold} : 7'd2), .scr_all(pk_all), .snd_req(1'b0), .snd_ln(26'd0), .snd_ok(),
+	.ipl_n(~ipl_sk[2:0]), .ipl_v20(ipl_sk[3]),
 	.cacr_out(), .vbr_out(vbr), .nresetout(nresetout), .cache_maint(),
 	.debug_halted(halted), .debug_pc(debug_pc), .debug_fe()
 );
@@ -206,7 +229,7 @@ logic  [2:0] ev_fc;
 mem_port_model #(.AW(`MEM_AW), .MIRROR01(1), .DEVICE(1)) mem (
 	.clk(clk), .nreset(rst_n),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_size(mem_size),
-	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
+	.mem_addr(`HI1 && mem_addr[31:28] == 4'd1 ? {4'd0, mem_addr[27:0]} : mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
 `ifdef H02_EXP
 	.x_blk(dut.backend.biu.mem_blk), .x_lw(dut.backend.biu.mem_lw), .x_gbe(dut.backend.biu.mem_gbe), .x_unc(!dut.backend.biu.mem_cach),
 `endif
@@ -282,6 +305,8 @@ assign       hold = fetch_hold || (lo_sel && (!lo_run || lo_cnt != 0));
 logic        pk_snoop, pk_four, pk_many, pk_stb;
 logic        pk_x;                              // for the unit behind the data cache, and
 logic        pk_ext;
+logic        pk_all;                            // ... names one that the CPU has not, or whose length is not known (EXT_MAP)
+logic        pk_hold, pk_scr;                   // ... and for the screen's registers, which name a picture; which have a mode
 logic [31:0] pk_data, pk_addr, pk_sa;
 logic  [6:0] pk_cnt;
 logic  [7:0] pk_dly, pk_wait;
@@ -291,10 +316,10 @@ always_ff @(posedge clk) begin
 	pk_stb <= 1'b0; pk_ext <= 1'b0;
 	if (!rst_n) begin
 		pk_snoop <= 1'b0; pk_x <= 1'b0; pk_four <= 1'b0; pk_many <= 1'b0;
-		pk_cnt <= '0; pk_dly <= '0; pk_wait <= '0;
+		pk_cnt <= '0; pk_dly <= '0; pk_wait <= '0; pk_hold <= 1'b0; pk_scr <= 1'b0; pk_all <= 1'b0;
 	end
 	else begin
-		if (wr && wa == 16'hF2FC) {pk_dly, pk_many, pk_four, pk_snoop, pk_x} <= {ww[15:8], ww[3:0]};
+		if (wr && wa == 16'hF2FC) {pk_dly, pk_all, pk_hold, pk_scr, pk_many, pk_four, pk_snoop, pk_x} <= {ww[15:8], ww[6:0]};
 		if (wr && wa == 16'hF2F4) pk_data <= ev_data;
 		if (pk_wait != 0) pk_wait <= pk_wait - 1'd1;
 		else if (pk_cnt != 0 && !pk_ext) begin
@@ -320,14 +345,15 @@ logic [15:0] trst_cnt;                  // $F168 countdown
 logic [15:0] ipl_delay;
 logic  [7:0] ipl_rst = '0;              // $F146 (kept through resets)
 logic  [7:0] ipl_pulse, ipl_step, ipl_skw;
-logic  [2:0] ipl_next, ipl_skw_lvl;
+logic  [3:0] ipl_next, ipl_skw_lvl;
 logic  [1:0] irq_exc;                   // $F144
 int          iplskew;
-logic        irq_rand, irq_run;         // +irq=rand
-logic  [7:0] irq_pend;                  // levels that wait
-logic  [2:0] irq_l;
+logic        irq_rand, irq_run, irq_20; // +irq=rand, +v20
+logic  [8:0] irq_pend;                  // levels that wait; 8: the level 4 of vector 20
+logic  [3:0] irq_l;
 int          irq_gap, irq_7;            // clocks to the next one; the last answer to level 7
 string       irq_s;
+initial irq_20 = $test$plusargs("v20") != 0;
 initial irq_rand = $value$plusargs("irq=%s", irq_s) && irq_s == "rand";
 // Its own random numbers (xorshift32): sharing $urandom with mem_port_model.sv's snoops, the order of the draws is the simulator's choice and
 // a seed differs from build to build; Verilator's $random(variable) seeds the shared one
@@ -347,14 +373,14 @@ end endgenerate
 always_ff @(posedge clk) begin
 	cycles <= cycles + 1;
 	mem.mem[16'hF2AC >> 2] <= cycles;
-	ipl_old <= ipl_lvl;
+	ipl_old <= {ipl_20, ipl_lvl};
 	if (!rst_n) begin
-		ipl_lvl <= ipl_rst != 0 ? 3'd7 : 3'd0; ipl_lagm <= iplskew[2:0]; ipl_delay <= '0;
+		ipl_lvl <= ipl_rst != 0 ? 3'd7 : 3'd0; ipl_20 <= 1'b0; ipl_lagm <= iplskew[3:0]; ipl_delay <= '0;
 		ipl_pulse <= ipl_rst == 8'd255 ? 8'd0 : ipl_rst; ipl_step <= '0; ipl_skw <= '0; irq_exc <= '0;
 		berr_arm <= 1'b1; fberr_arm <= 1'b0; dtea_arm <= 1'b0;
 		fetch_stall <= '0; trst_cnt <= '0;
 		irq_run <= 1'b0; irq_pend <= '0; irq_gap <= 0; irq_7 <= 0;
-		amiga <= $test$plusargs("amiga") != 0;
+		amiga <= $test$plusargs("amiga") != 0; chip8m <= 1'b0;
 	end
 	else begin
 		if (!nresetout && mem_req) begin
@@ -364,11 +390,15 @@ always_ff @(posedge clk) begin
 		if (fetch_hold)     fetch_stall <= fetch_stall - 1'd1;
 		if (trst_cnt != 0)  trst_cnt <= trst_cnt - 1'd1;
 		if (irq_rand) begin
-			for (int l = 0; l < 8; l++) if (irq_pend[l]) ipl_lvl <= 3'(l);
-			if (irq_pend == '0) ipl_lvl <= '0;
-			irq_l = 3'(irq_r());
+			{ipl_20, ipl_lvl} <= '0;
+			for (int l = 0; l < 8; l++) begin
+				if (l == 4 && irq_pend[8]) {ipl_20, ipl_lvl} <= 4'b1_100;
+				if (irq_pend[l]) {ipl_20, ipl_lvl} <= 4'(l);
+			end
+			irq_l = {1'b0, 3'(irq_r())};
+			if (irq_20 && irq_l == 0) irq_l = 4'd8;
 			if (irq_gap != 0) begin if (irq_pend == '0 || cycles % 8 == 0) irq_gap <= irq_gap - 1; end      // (or slow memory gets nowhere)
-			else if (irq_run && irq_l != 0 && !irq_pend[irq_l] && (irq_l != 3'd7 || cycles > irq_7 + 16)) begin
+			else if (irq_run && irq_l != 0 && !irq_pend[irq_l] && (irq_l != 4'd7 || cycles > irq_7 + 16)) begin
 				irq_pend[irq_l] <= 1'b1;
 				mem.mem[16'hF174 >> 2] <= mem.mem[16'hF174 >> 2] + 1;
 				case (irq_r() % 4)
@@ -381,9 +411,9 @@ always_ff @(posedge clk) begin
 		end
 		if (ipl_delay != 0) begin ipl_delay <= ipl_delay - 1'd1; if (ipl_delay == 1) ipl_lvl <= 3'd2; end
 		if (ipl_delay == 1 || ipl_skw == 1) mem.mem[16'hF2B8 >> 2] <= cycles;
-		if (ipl_pulse != 0) begin ipl_pulse <= ipl_pulse - 1'd1; if (ipl_pulse == 1) ipl_lvl <= 3'd0; end
-		if (ipl_step != 0)  begin ipl_step  <= ipl_step - 1'd1;  if (ipl_step == 1)  ipl_lvl <= ipl_next; end
-		if (ipl_skw != 0)   begin ipl_skw   <= ipl_skw - 1'd1;   if (ipl_skw == 1)   ipl_lvl <= ipl_skw_lvl; end
+		if (ipl_pulse != 0) begin ipl_pulse <= ipl_pulse - 1'd1; if (ipl_pulse == 1) {ipl_20, ipl_lvl} <= 4'd0; end
+		if (ipl_step != 0)  begin ipl_step  <= ipl_step - 1'd1;  if (ipl_step == 1)  {ipl_20, ipl_lvl} <= ipl_next; end
+		if (ipl_skw != 0)   begin ipl_skw   <= ipl_skw - 1'd1;   if (ipl_skw == 1)   {ipl_20, ipl_lvl} <= ipl_skw_lvl; end
 		if (irq_exc == 2'd1 && wr && ev_fc == 3'd5) begin ipl_lvl <= 3'd2; irq_exc <= '0; end
 		if (irq_exc == 2'd2 && ev && ev_rd && ev_fc == 3'd5 && ev_addr == vbr + 32'h80) begin
 			ipl_lvl <= 3'd2; irq_exc <= '0; fetch_stall <= 3'd5;
@@ -426,29 +456,33 @@ always_ff @(posedge clk) begin
 					$display("STAMP tag=%04x cycles=%0d", ww, cycles - stamp_prev);
 					stamp_prev <= cycles;
 				end
-				16'hF110: ipl_lvl <= ww[2:0];
+				16'hF110: {ipl_20, ipl_lvl} <= ww[3:0];
 				16'hF130: mem.mem[16'h3500 >> 2] <= {ww, 16'h0000};
 				16'hF142: berr_arm <= 1'b1;
 				16'hF144: irq_exc <= ww[1:0];
 				16'hF148: ipl_delay <= ww;
-				16'hF14C: begin ipl_lvl <= ww[2:0]; ipl_pulse <= ww[15:8]; end
-				16'hF150: begin ipl_lvl <= ww[2:0]; ipl_next <= ww[6:4]; ipl_step <= ww[15:8]; end
+				16'hF14C: begin {ipl_20, ipl_lvl} <= ww[3:0]; ipl_pulse <= ww[15:8]; end
+				16'hF150: begin {ipl_20, ipl_lvl} <= ww[3:0]; ipl_next <= ww[7:4]; ipl_step <= ww[15:8]; end
 				16'hF154: begin fberr_arm <= ww != 16'd0; fberr_a <= ww; end
 				16'hF158: halt_arm <= ww;
 				16'hF15E: begin dtea_arm <= 1'b1; dtea_a <= ww; end
 				16'hF168: trst_cnt <= ww;
 				16'hF172: if (ww[3:0] == 4'd8) irq_run <= irq_rand;
+					else if (ww[3:0] == 4'd9) begin
+						irq_pend[8] <= 1'b0;
+						if (!irq_pend[8]) begin errors <= errors + 1; $display("FAIL: the interrupt of vector 20 taken twice (cycle %0d)", cycles); end
+					end
 					else if (ww[2:0] == 3'd0) irq_run <= 1'b0;
 					else begin
 						irq_pend[ww[2:0]] <= 1'b0;
 						if (ww[2:0] == 3'd7) irq_7 <= cycles;
 						if (!irq_pend[ww[2:0]]) begin errors <= errors + 1; $display("FAIL: interrupt %0d taken twice (cycle %0d)", ww[2:0], cycles); end
 					end
-				16'hF180: amiga <= ww[0];
+				16'hF180: {mem.mirror8, chip8m, amiga} <= ww[2:0];
 				16'hF188: mem.mem[16'hF188 >> 2] <= '0;
 				16'hF146: ipl_rst <= ww[7:0];
-				16'hF14A: begin ipl_skw_lvl <= ww[2:0]; ipl_skw <= ww[15:8]; ipl_pulse <= ww[15:8] + 8'({ww[7:4], 1'b0}); end
-				16'hF16E: begin ipl_lagm <= ww[2:0]; ipl_skw_lvl <= ww[6:4]; ipl_skw <= ww[15:8]; end
+				16'hF14A: begin ipl_skw_lvl <= ww[3:0]; ipl_skw <= ww[15:8]; ipl_pulse <= ww[15:8] + 8'({ww[7:4], 1'b0}); end
+				16'hF16E: begin ipl_lagm <= ww[3:0]; ipl_skw_lvl <= ww[7:4]; ipl_skw <= ww[15:8]; end
 				default: ;
 			endcase
 			if (wa[15:2] == 14'(16'hF120 >> 2) && ev_fc != 3'd1) begin
@@ -534,7 +568,7 @@ initial begin
 	mem.mem[16'hF160 >> 2] = {cap[15:0], 16'h0000};
 	mem.mem[16'hF170 >> 2] = {15'd0, irq_rand, 16'd0};
 	mem.mem[16'hF174 >> 2] = '0;
-	mem.mem[16'hF2E8 >> 2] = {17'd0, 2'(`X080 && `FINT_HW ? `FPU_BANK : 0), 1'(`EXT_WRITER), 1'(`PAIR_UN), 1'(`PAIR_LU), 1'(`PAIR_MA), 1'(`PAIR_ST), 1'(`FTRANS_HW), 2'(`PCR_MODE), 1'(`FINT_HW), 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
+	mem.mem[16'hF2E8 >> 2] = {15'd0, 1'(`EXT_MAP), 1'(`EXT_SCREEN), 2'(`X080 && `FINT_HW ? `FPU_BANK : 0), 1'(`EXT_WRITER), 1'(`PAIR_UN), 1'(`PAIR_LU), 1'(`PAIR_MA), 1'(`PAIR_ST), 1'(`FTRANS_HW), 2'(`PCR_MODE), 1'(`FINT_HW), 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
 	repeat (16) @(posedge clk);
 	rst_n = 1'b1;
 	while (result == 0 && cycles < timeout) begin

@@ -65,8 +65,8 @@ public:
 
 	// Alone: the level on the IPL pins; the model takes the interrupt by the rules of MC68040UM 8.2.9.
 	void set_ipl(int level);
-	// Lock-step: the next step processes an interrupt of this level.  false: it may not be taken here.
-	bool inject_irq(int level);
+	// Lock-step: the next step processes an interrupt of this level, by this vector.  false: it may not be taken here.
+	bool inject_irq(int level, int vector);
 	// In the next step the first read that touches this byte ends in a bus error.
 	void inject_berr(u32 addr) { berrs.push_back(addr); }
 	// Lock-step, before every step: the access error of a store that has left its instruction, or of a fetch, that this
@@ -124,7 +124,7 @@ private:
 	bool   trace_pend = false;
 	u32    trace_addr = 0;
 	int    new_vec = -1;    // the last step ended in this exception's handler (0: reset)
-	int    ipl = 0, irq_force = 0;
+	int    ipl = 0, irq_force = 0, irq_vec = 0;
 	bool   nmi = false;
 	int    mask_before = 7; // the interrupt mask at the boundary before
 	bool   pcr_open = false, pcr_ess = true;

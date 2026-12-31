@@ -1,0 +1,7 @@
+fault: a mode without a size of its own over a driver's screen is none
+test: DEFS="$DEFS +define+EXT_WRITER=1 +define+EXT_SCREEN=1 +define+EXT_MAP=1" prog t_map +wait=0 +timeout=20000000
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -797 +797 @@
+-				assign names = !mw.a.io[1] ? on : exw || ((!mw.a.be[4] || (rot[31:24] <= 8'd21 && (rot[31:24] != 8'd0 || (ext_scr && mw.a.be[5])))) &&
++				assign names = !mw.a.io[1] ? on : exw || ((!mw.a.be[4] || (rot[31:24] <= 8'd21 && (rot[31:24] != 8'd0 || 1'b0))) &&

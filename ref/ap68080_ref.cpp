@@ -105,7 +105,7 @@ void Ref::raise(int vec, int fmt, u32 fpc, u32 addr, const Fault *f) {
 
 // UM 8.2.9: a frame on the active supervisor stack; from the master state a throwaway frame on the interrupt stack.
 void Ref::interrupt(int level) {
-	int vec = 24 + level;
+	int vec = irq_force ? irq_vec : 24 + level;
 	u16 old = sr;
 	u32 at = pc;
 	st.vec = vec;
@@ -137,10 +137,11 @@ void Ref::interrupt(int level) {
 bool Ref::irq_ok(int level) const {
 	return level == 7 ? nmi || (sr >> 8 & 7) != 7 || mask_before != 7 : level > (sr >> 8 & 7) || level > mask_before;
 }
-bool Ref::inject_irq(int level) {
+bool Ref::inject_irq(int level, int vector) {
 	if (level == 7) nmi = true;
 	if (!irq_ok(level)) return false;
 	irq_force = level;
+	irq_vec = vector;
 	return true;
 }
 void Ref::set_ipl(int level) {

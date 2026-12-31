@@ -27,6 +27,7 @@ Nothing in the core decides what is RAM. Three sources, in this order:
   behind an instruction whose length the predecoder did not find (most have more than 5 words).
 
 A line is cached only if all three allow it. Data from chip RAM is never cached: the chipset changes it by DMA.
+Chip RAM is `$000000`-`$1FFFFF`, with `chip8m` high `$000000`-`$7FFFFF`. The wrapper changes the input under reset only (`t_chip8m`).
 An address inside both a fast RAM window and chip RAM counts as fast RAM, as in today's bridge: `tb/tb_ap68080.sv` maps
 its whole memory that way, so that the directed programs can use the data cache at address 0.
 
@@ -191,12 +192,67 @@ costs 2 clocks a miss; only when a line of the same set is dirty does issue stop
 
 What the wrapper does: (1) the write that starts a job is acknowledged only when memory has every store that was posted before it (`wr_idle` of `ddr3_fastram`; no new one can come, the port is held by this very write).
 Not "when the CPU has no store under way": with a queue of jobs a busy CPU would hold the unit up. (2) `ext_stb` when the write has been accepted, or later, and not after `ext_busy` has fallen; at most every
-second clock. (3) `ext_busy` covers jobs that wait in a queue. (4) A store that reaches the unit at any other address (a mirror) starts it without the push: there must be none.
+second clock: a drop may have to wait for the tags' port, which a push (one clock a line or set) and the end of a fill hold for one clock each, never in two clocks running, and there is one waiting place (T088; the
+core's simulation stops at either fault). MinimigAGA_TC64 gives 3 clocks at least: `honig_mem`'s output register is empty for a clock behind each request, and `ddr3_sched` takes a write only in its second. (3) `ext_busy` covers jobs that wait in a queue. (4) A store that reaches the unit at any other address (a mirror) starts it without the push: there must be none.
 
 What a program does: nothing for the first job, no CPUSH and no CacheClear. Between a job and the moment the unit is idle (`$DFF264` bit 0) it does not store into what waiting jobs read or write (into the same line, beside
 it, it may) and does not rely on what it reads of a target. These are the rules of the unit without any cache.
 
-Not covered: interrupts that leave less than about 512 clocks between them for ever (the push begins again each time, it has no count like CPUSHA's); the instruction cache (code that the unit draws); a unit with other registers (the card's blitter: its driver pushes); the unit's writes while its registers have not been used for 1.2 ms and `ext_busy` is low.
+Not covered: interrupts that leave less than about 512 clocks between them for ever (the push begins again each time, it has no count like CPUSHA's; with `EXT_MAP` it goes on where it was); the instruction cache (code that the unit draws); a unit with other registers (the card's blitter: its driver pushes); the unit's writes while its registers have not been used for 1.2 ms and `ext_busy` is low.
+
+**A screen unit that shows pictures in cached memory** (S04, `EXT_SCREEN`, off by default, needs `EXT_WRITER`; `t_screen`, `t_scroff`, `tb_extw SCREEN=1`). It is the mechanism above with a second kind of store in front of it: one that *names a picture*.
+
+- *Which stores*: any that writes a byte of the mode (`$00DFF1F4/1F5`), or, while `ext_scr` is high, of the address (`$00DFF1EC` to `$1EF`); by its byte lanes, so every size and MOVEM, MOVE16, a 64-bit store count.
+- *Which values*: a mode with size 1 to 21 and format 1 to 6, 8 to `$B` or `$E` (of a byte store only the half that is written is looked at), and while `ext_scr` is high size 0 with such a format too (a player over a driver's screen);
+  an address with a byte written that is not 0, unless the store has its top byte and that lies in the board that is written through anyway (`z3ram_rtg`: a picture in the graphics card's memory). Zeros and other modes do nothing.
+- The value is known in WB only. So while memory is not up to date the store is issued again once in any case: the first pass is a question. WB looks at the value, on `rot`, and starts the push or sets `xp`, with which the
+  store passes the second time. The next access clears `xp`, whatever it is: that is the store that was asked, also when `ext_scr` has fallen meanwhile and it is no name any more (`t_scroff`). No interrupt comes between: the group of a
+  store that is asked commits nothing (`t_screen` 15). While memory is up to date, a naming store is a plain device store.
+- The value of a store whose data a unit makes (FMOVE, a bit field) does not exist when it is asked: it counts as naming.
+- The picture stays right for as long as the wrapper holds `ext_busy`: while the screen's registers **as written, by the CPU or by the Copper**, have a mode on and an address outside of the memory that is written through
+  anyway. It must be high within 1.2 ms of the naming store. `ext_scr` too comes from the mode as written.
+
+Not covered: a driver that opens its screen after the program has named its address (the core does not see the driver's registers; right from the program's next name on); a Copper that names a picture when no store of the CPU has done so and none is held; an address of which the CPU writes only a low word of 0 (so also: the high word, more than 2**`EXT_IDLE` clocks of nothing, then a low word of 0); a mode or address written through a mirror of the registers.
+With no mode on, a store to `$DFF1F4` is issued twice; no other store moves. The store buffer hides it in a loop of stores (1,000 stores: the same 97,056 clocks in `sim/kick`); with a chipset read behind it it costs 2 clocks.
+
+**Write-through only where a unit is at work** (T086, `EXT_MAP`, off by default, needs `EXT_WRITER`; `t_map`, `tb_extw MAP=1`). The two mechanisms above make every store of the program write-through; this limits it to the
+64 KB blocks that the units can reach. What the program must do and may rely on stays the same.
+
+- *The map*: a bit for each 64 KB of address bits 29 to 16 (half a block RAM), read beside the tags; a store into a marked block is write-through. **A marked block has no dirty line**, but between a new mark and its push.
+- *Names* (`$DFF250` tex, `$254` dst, `$258` zdst; `$260` size, `$266` dstep) go to the unit freely. Their upper halves are kept and walked, a block a clock. Only the *start* (`$DFF25E`) is a gate: issued again until all names
+  are marked and, if a mark was new, the dirty lines of marked blocks are out: one push however many names there were, and only those lines; others stay dirty.
+
+| Name | Marked, from its own block on |
+|---|---|
+| tex | size 5 to 8 (and 0): 2 blocks; 9 (1): 4; 10 (2): 12, all levels wherever it begins; 3, 4, 11 to 15: everything |
+| dst, zdst | 2: enough for 16,384 pixels of 4 bytes. dstep not 0 to 4: everything |
+| a picture | `scr_n` + 1 |
+
+- *"Everything"* is write-through as with `EXT_WRITER` alone, with its push; it ends with the marks. Also for: a job that continues (bit 15 of the start) when 8,192 pixels or more have gone by since the last one that did not,
+  or when that one was before the marks went; a name whose upper half was written by bytes (until it is written as a whole, and the marks go: the core does not know the other byte).
+- *An interrupt* cuts a push behind 16 bytes, as it does without the map; the next one goes on with the sets that are left, so handlers can delay it but not keep it from ending. It starts again from nothing after a new mark, a change to "everything", or a CPUSHA or CPUSHP.
+  `EXT_IDLE` must be longer than a full push with its interrupts, or the marks go before it has ended: 17 is (an interrupt every 700 clocks); with 12 some programs of `tb_h01crit` never end.
+- *The marks go* together, 2**`EXT_IDLE` clocks after the last use. The next start walks the kept names again, so a program that writes the start only is right too. The map is cleared in the background (16,384 clocks); a start meanwhile
+  stops that, and what is left over costs speed only.
+- *Not marked*: names under `$10000000` (a zdst of 0) and in the card (`z3ram_rtg`), whose lines are write-through anyway.
+- *The unit's writes* drop lines by the address modulo 4 MB, and now others are dirty. So (1) `ext_card` says that a write went into the card: the copy of the tags knows lines of the card, and only those match; (2) the blocks of dst
+  and zdst are kept a second time modulo 4 MB, 64 bits, and a store that matches there is write-through as well. So a line that a write can match is never dirty.
+- *Pictures* (`EXT_SCREEN`): a store of the address is asked, walked with `scr_n`, pushed if a block is new. A mode or a modulo that is new is pushed with everything, for the length is not known before it has arrived, and "everything" stays
+  until the CPU *flips*: stores the address with the mode on and the length known. The same mode again (with every picture, RiVA) costs nothing, unless `ext_scr` was low in between (a `RESET` clears the unit's registers). Why not end as soon as the length is known: then a program whose Copper does the flipping would
+  have dirty lines at the Copper's first one. A mode over an address in the card or 0 names nothing yet and costs nothing; an address behind it counts from then on, though `ext_scr` has not risen yet. While `scr_all`, `scr_n[0]` and `ext_busy` are high with no store of the CPU (a Copper's), the core pushes everything by itself, and that stays until the CPU flips too. **Limit:** a CPU that flips and then leaves
+  it to the Copper: the push begins with the Copper's first store (64 KB of dirty lines: 1.5 ms), so that picture may be shown before it is out. Once; from then on everything is write-through.
+- *A length that changes on the way* (the Copper writes the modulo while the CPU's store of the address waits for its push, or for a busy unit in the store buffer): the picture that then begins is longer than what was marked. So `scr_all` anywhere between
+  question and store makes it "everything", and `scr_all` with `scr_n[0]` and `ext_busy` is remembered (`lag`) until everything is out: the two signals of `eaga_all` meet for one clock only, and an interrupt or a walk may be in the way in that one.
+- *A program that flips with two MOVE.W* instead of one MOVE.L stays at "everything write-through" (in a loop of 20,480 stores 19,456 written through and 1,024 kept, the reverse with a long word). Speed only.
+
+What the wrapper does beside: `ext_card` with `ext_stb`. `scr_n`: the length in blocks of 64 KB, rounded up. `scr_all`: high whenever `scr_n` does not count, **whether `ext_busy` holds a picture or not** (a program may write the mode first and
+the address behind it, and the address must find it high): the length is being added up, is over 127, is
+negative, or the Copper or a driver has written the address, the mode or the modulo last. It rises 16 clocks at the latest after the write of a new mode or modulo has been acknowledged. It does not rise for a CPU write of the address, which also ends "the Copper named it",
+nor for a mode or modulo that is the one before. While `scr_all` is high, `scr_n[0]` says whether `ext_busy` is high for a picture: `scr_all` is high all day when nobody but a driver has named one, and a job of the other unit must not make everything write-through then.
+
+**A unit that reads memory line by line** (`EXT_SOUND`, off by default, a sound unit; `tb_extw SOUND=1`). It asks for each 64 bytes before it reads them: `snd_req` high with `snd_ln` until `snd_ok`; the core writes the line back if it is
+dirty (it stays, clean), and answers when every store that it had taken before the question is out of the core. Nothing is marked. It uses the instruction fill's check and waits for one: 2 clocks, or about 15 and the writes. The unit then
+reads behind the stores that the memory controller has posted.
 
 **Resets.** The 68040's reset leaves the data cache alone and its RESET instruction touches neither cache (UM 8.2.1, 4.1; `t_halt` 5 checks the first). On the Amiga both
 take the Zorro RAM from its address, Kickstart starts with CINVA BC, and the host may write memory while `rst_n` is low. A dirty line that waits for the program would be lost, or
@@ -218,7 +274,7 @@ Stage 1 of the plan keeps today's port so that the wrapper `TG68K.vhd` does not 
 ```
 mem_req, mem_write, mem_instr, mem_size[1:0], mem_line, mem_addr[31:0], mem_wdata[31:0], mem_fc[2:0], mem_cach   (out)
 mem_ack, mem_burst, mem_rdata[31:0], mem_berr                                                                    (in)
-ipl_n[2:0], snoop_stb, snoop_addr[31:0], region inputs (z2ram_ena, z3ram_*, ichip_ena, slow_cfg, z3ram_rtg)       (in)
+ipl_n[2:0], ipl_v20, snoop_stb, snoop_addr[31:0], region inputs (z2ram_ena, z3ram_*, ichip_ena, chip8m, slow_cfg, z3ram_rtg) (in)
 nresetout, cacr_out, vbr_out, cache_maint, debug_*                                                               (out)
 ```
 

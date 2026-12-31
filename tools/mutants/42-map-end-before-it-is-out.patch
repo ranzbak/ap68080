@@ -1,0 +1,8 @@
+fault: the 1.2 ms end while the store that names a picture still waits for the bus
+test: PART=12 tb/run_h01crit.sh
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -907 +907,2 @@
+-				if (lapse) begin
++				if (!(v2 && (win || nam)) && !ext_busy && (wt || act) && !xrun) cnt <= cnt + 1'b1;
++				if (lapse) begin

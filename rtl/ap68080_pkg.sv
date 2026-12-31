@@ -23,6 +23,9 @@ package ap68080_pkg;
 	parameter int RAS_N    = 16;     // return stack entries
 	parameter int SB_N     = 4;      // store buffer entries
 	parameter bit EXT_WRITER = 0;    // a unit with registers at $DFF2xx reads and writes memory behind the data cache (doc/MEMORY.md section 4)
+	parameter bit EXT_SCREEN = 0;    // with EXT_WRITER: a screen unit shows pictures that lie behind the cache; $DFF1F4 and $DFF1EC name them
+	parameter bit EXT_MAP  = 0;      // with EXT_WRITER: only stores into blocks of 64 KB that the unit or the screen uses are write-through (else every store)
+	parameter bit EXT_SOUND = 0;     // a unit that asks for 64 bytes before it reads them from memory (snd_*)
 	parameter int EXT_IDLE = 17;     // ... log2 of the clocks after its last use until stores are copyback again: 1.2 ms
 	parameter bit XC7      = 1'b0;   // Artix-7 primitives
 

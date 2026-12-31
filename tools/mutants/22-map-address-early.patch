@@ -1,0 +1,7 @@
+fault: an address behind a mode does not count before ext_scr has risen
+test: tb/run_unit.sh h01crit +seeds=1 +case=1 +kept=1 +nop=0 +first=8
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -773 +773 @@
+-			wire logic   on = ext_scr || (sp && spw);
++			wire logic   on = ext_scr;

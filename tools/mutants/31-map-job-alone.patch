@@ -1,0 +1,7 @@
+fault: with no picture named, a job alone makes everything write-through
+test: DEFS="$DEFS +define+EXT_WRITER=1 +define+EXT_SCREEN=1 +define+EXT_MAP=1" prog t_map +wait=0 +timeout=20000000
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -822 +822 @@
+-			wire logic   alien = scr_all && scr_n[0] && ext_busy;
++			wire logic   alien = scr_all && ext_busy;

@@ -115,7 +115,8 @@ assign xfer_fc   = mem_fc;
 
 wire [31:0] junk  = 32'hBAD0_0BAD ^ {8{4'(bad)}};
 wire        dev   = DEVICE && xfer_addr[31:12] == 20'h00DFF;
-wire        inmem = EXT || (xfer_addr >> AW) == 0 || (MIRROR01 && (xfer_addr[31:26] == '0 && (xfer_addr[23:0] >> AW == '0 || (xfer_addr[25:24] != 2'd0 && &(xfer_addr[23:0] | 24'((1 << AW) - 1)))))) || dev;
+bit         mirror8 = 0;                         // the memory also up to $8FFFFF (tb_ap68080.sv, $F180 bit 2)
+wire        inmem = EXT || (mirror8 && xfer_addr < 32'h0090_0000) || (xfer_addr >> AW) == 0 || (MIRROR01 && (xfer_addr[31:26] == '0 && (xfer_addr[23:0] >> AW == '0 || (xfer_addr[25:24] != 2'd0 && &(xfer_addr[23:0] | 24'((1 << AW) - 1)))))) || dev;
 wire [AW-1:2] mi  = dev ? (AW-2)'({4'hF, xfer_addr[11:2]}) : xfer_addr[AW-1:2];
 wire [31:0] rlong = EXT ? ext_rdata : mem[mi];
 `ifdef H02_EXP

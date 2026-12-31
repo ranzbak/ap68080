@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 top=${1:-tb_ap68080}
 d=obj/$(hostname)/$top${LOCK:+_lock}${SRCS:+_ref040}${DEFS//[^A-Za-z0-9_=]/}
 lock=() std=
-[ -n "$LOCK" ] && std=-std=c++20 lock=("$PWD"/tb/lock_tap.sv "$PWD"/tb/cov_tap.sv "$PWD"/tb/lockstep.cpp "$PWD"/ref/{ap68080_ref,ref_fpu}.cpp)
+[ -n "$LOCK" ] && std=-std=c++20 lock=(+define+HI1=0 "$PWD"/tb/lock_tap.sv "$PWD"/tb/cov_tap.sv "$PWD"/tb/lockstep.cpp "$PWD"/ref/{ap68080_ref,ref_fpu}.cpp)
 mkdir -p "$d"
 (	flock 9
 	verilator --binary --timing -j "${VJ:-2}" --build-jobs "${VJ:-2}" -O3 -CFLAGS "-O2 -march=native $std" \

@@ -4,7 +4,7 @@
 #   tb/unit/tb_<unit>.sv    the bench is the top; NAME=value sets its parameters
 #   tb/unit/tb_<unit>.cpp   a C++ main; its line "// top: <module>" names the top (class V<module>), a module
 #                           of rtl/ or tb/unit/<module>.sv; NAME=value sets its parameters
-# Other modules in tb/unit/ and tb/ are found by file name.
+# Other modules in tb/unit/ and tb/ are found by file name, and in the folder LIB if it is set.
 # Prints the bench's last PASS or FAIL line; exit 1 on FAIL, on no such line, or if the program fails.
 # The whole output is in run.log of the build directory. VJ=<n>: compile jobs (2).
 set -e
@@ -32,7 +32,7 @@ mkdir -p "$d"
 (	flock 9     # parallel runs of one bench share the build
 	verilator "${mode[@]}" --assert -j "${VJ:-2}" --build-jobs "${VJ:-2}" -O3 -CFLAGS -O2 \
 		-Wno-fatal -Werror-PINMISSING -Werror-IMPLICIT -Werror-ALWCOMBORDER \
-		--top-module "$top" --Mdir "$d" "${gen[@]}" -Irtl -Irtl/fpu -y tb/unit -y tb \
+		--top-module "$top" --Mdir "$d" "${gen[@]}" -Irtl -Irtl/fpu -y tb/unit -y tb ${LIB:+-y "$LIB"} \
 		$(tools/rtl_files.sh) $src > "$d/build.log" 2>&1 || { tail -30 "$d/build.log"; echo "FAIL $u: does not build"; exit 1; }
 ) 9> "$d/lock"
 rc=0

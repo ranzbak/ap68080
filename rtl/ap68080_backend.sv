@@ -9,6 +9,9 @@ module ap68080_backend
 	parameter int DC_KB = ap68080_pkg::DC_KB,
 	parameter int SB_N  = ap68080_pkg::SB_N,
 	parameter bit EXT_WRITER = ap68080_pkg::EXT_WRITER,
+	parameter bit EXT_SCREEN = ap68080_pkg::EXT_SCREEN,
+	parameter bit EXT_MAP  = ap68080_pkg::EXT_MAP,
+	parameter bit EXT_SOUND = ap68080_pkg::EXT_SOUND,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
 	parameter bit FPU_ON  = ap68080_pkg::FPU,
 	parameter bit X080_ON = ap68080_pkg::X080,
@@ -37,7 +40,11 @@ module ap68080_backend
 	input  wire logic                dc_cach, dc_cb, dc_wp,     // may be cached; copyback; write protected
 	input  wire logic                dc_de,        // the data cache may take new lines (CACR.DE)
 	// the unit behind the data cache (EXT_WRITER, ap68080_dcache.sv)
-	input  wire logic                ext_stb, ext_busy,
+	input  wire logic                ext_stb, ext_busy, ext_scr, ext_card, scr_all, snd_req,
+	input  wire logic [6:0]          scr_n,
+	input  wire logic [31:6]         snd_ln,
+	output logic                     snd_ok,
+	input  wire logic [5:0]          ext_wtb,
 	input  wire logic [21:6]         ext_ln,
 	output logic                     dc_wt,        // dc_cb must be low
 	// wide register file, for the 64-bit instructions (T030, T032)
@@ -75,6 +82,7 @@ module ap68080_backend
 	output logic                     halted,       // a double fault, or something the core cannot do yet
 	output logic [31:0]              dbg_pc,       // the oldest instruction
 	input  wire logic  [2:0]         ipl_n,
+	input  wire logic                ipl_v20,
 	output logic                     nresetout,
 	// memory port
 	output logic                     mem_req, mem_write, mem_instr, mem_line, mem_cach,
@@ -200,7 +208,7 @@ module ap68080_backend
 	logic [15:0][31:0] dw_lw;
 	logic [0:15]       dw_gbe;
 `endif
-	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_IDLE(EXT_IDLE)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .ext_stb, .ext_ln, .ext_busy, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
+	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .EXT_IDLE(EXT_IDLE)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
 		.st_ln, .st_hit, .st_new, .ex_code, .st_code, .xi_v, .xi_ln, .if_v(fill_req), .if_dc(fill_dc), .if_ln(fill_addr[31:6]), .if_ok, .clear, .flush(rst_req || quiet), .flushed,
 		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
 		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
@@ -224,7 +232,7 @@ module ap68080_backend
 	ap68080_commit #(.PIPES(PIPES)) wb (.clk, .rst, .ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt,
 		.ex_w, .ex_rejd, .ex_taken, .ex_lb, .w_lb, .w_tk, .w_wrong, .ex_last, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ux(uexc), .cp_bs, .cp_bs1, .cp_pc0, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad,
 		.res, .ex_slow(again), .ex_flt, .ex_ag, .wb_ea, .wb_ssw, .fe_v, .fe_pc, .fe_fa, .st_busy(dw_busy), .we_v, .we_st, .we_push, .we_over, .we_fa, .we_data, .we_ssw, .we_pop, .we_frz, .we_ld, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .jump, .hold, .target, .commit, .commit_f, .cut, .st_push, .ex_code, .st_code, .xi_busy, .refetch, .flushed, .ccr_load, .ccr_arch, .l_arch, .l_f(lw.f), .u_late,
-		.rf_we(cm_we), .rf_wa(cm_wa), .rf_wd(cm_wd), .ipl_n, .x_irq, .sr, .vbr, .sr_we, .sr_d, .x_v, .x_rt, .x_rpc(x_pc), .quiet, .nresetout, .idle, .halted, .x_ipc
+		.rf_we(cm_we), .rf_wa(cm_wa), .rf_wd(cm_wd), .ipl_n, .ipl_v20, .x_irq, .sr, .vbr, .sr_we, .sr_d, .x_v, .x_rt, .x_rpc(x_pc), .quiet, .nresetout, .idle, .halted, .x_ipc
 `ifndef SYNTHESIS
 		, .ccr_s0, .ex_ea, .ex_size, .cp_pcs, .cp_opw, .cp_fused, .cp_last, .cmt(cmt_wb)
 `endif

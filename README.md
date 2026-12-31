@@ -251,7 +251,7 @@ Suggested order of work:
 6. **Report outside writes.** Pulse `snoop_stb` with the address in `snoop_addr` for each write to chip RAM by the chipset, so cached code stays correct.
 7. **Connect the reset handshake.** Raise `rst_req`, wait for `rst_ack` with a time limit, then pull `rst_n` low for at least 16 clocks. Changed data in the
    cache is written out first, in at most 0.59 ms.
-8. **Synchronise `ipl_n`** outside the core. Interrupts are autovectored only.
+8. **Synchronise `ipl_n`** outside the core. Interrupts are autovectored; the one exception is `ipl_v20`, a level 4 by vector 20 (`doc/INTERFACES.md`). Tie it low if nothing uses it.
 9. **Test in this order:** the core's own tests, a simulation of your system that boots the ROM, the netlist after synthesis
    (`syn/netlist_regress.sh`), and only then the board. Boot from a copy of your disk.
 

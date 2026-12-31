@@ -1,0 +1,7 @@
+fault: ... that was cut half way as done, if no other line of it was left
+test: tb/run_unit.sh h01crit +seeds=1 +case=5 +kept=6 +nop=1180 +first=9
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -567 +567 @@
+-					if (!kpart) begin rp <= EXT_MAP && kx && kcut ? kln[IW+5:6] : kinc; rm <= '1; end
++					if (!kpart) begin rp <= kinc; rm <= '1; end
