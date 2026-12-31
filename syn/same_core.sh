@@ -16,6 +16,7 @@ n() { for f in $(tools/rtl_files.sh); do echo "$d/new/$f"; done; }
 par=$(grep -oE '\.[A-Z0-9_]+\([A-Z0-9_]+\)' syn/sim/ap68080_pair.sv | sort -u | while read -r p; do q=${p#.}; q=${q%%(*}; grep -qE "\b$q\b *=" "$OLD/rtl/ap68080.sv" && echo -n "$p, "; done)
 sed "s/n_ap68080 net (/n_ap68080 #(${par%, }) net (/" syn/sim/ap68080_pair.sv > "$d/pair.sv"
 grep -q "\bsnd_ok\b" "$OLD/rtl/ap68080.sv" || sed -i '/n_ap68080 #/,/);/s/\.snd_ok(n\.snd_ok), //; s/^\tint bad = 0/\tassign n.snd_ok = 1'"'b0;\n&/" "$d/pair.sv"
+grep -q "\bmem_blk\b" "$OLD/rtl/ap68080.sv" || sed -i 's/\.mem_blk(n\.mem_blk), //; s/^\tint bad = 0/\tassign n.mem_blk = 4'"'d0;\n&/" "$d/pair.sv"
 SIM=$(DEFS="+define+NETLIST=same +define+PIPES=${PIPES:-2} $XDEFS ${FAULT:+-DFAULT=1} -Wno-IMPLICIT -Wno-ASCRANGE" INCS="-I$d/new/rtl -I$d/new/rtl/fpu -I$d/old -I$d/old/fpu" VJ=${JOBS:-6} SRCS="$(o) $(n) $d/pair.sv" tb/build_sim.sh) || { echo "DIFFERENT: no simulator"; exit 1; }
 SIM=$SIM JOBS=${JOBS:-6} tb/run_tests.sh "$@" > "$d/out.txt"
 grep -v " PASS " "$d/out.txt"

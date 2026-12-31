@@ -4,11 +4,12 @@
 // when the store buffer is empty sees every store.
 //   store, single read   the lanes of acc_t.be as aligned bytes, words and long words, lowest address first
 //   line fill            four 16-byte requests, the one with the wanted double word first; long words one by one
-//                        when the answer is no burst
+//                        when the answer is no burst.  LONG_LINE: a line that is cached is one request, mem_blk = 1111 (doc/MEMORY.md section 5)
 // A bus error ends its beat like an answer; the read's owner sees it with the beat (rd_bad), a write's in w_end's clock.
 `default_nettype none
 module ap68080_biu
 	import ap68080_pkg::acc_t;
+#(parameter bit LONG_LINE = ap68080_pkg::LONG_LINE)
 (
 	input  wire logic         clk, rst,
 	input  wire logic         sup,            // supervisor, for the FC of an instruction fetch
@@ -40,22 +41,12 @@ module ap68080_biu
 	output logic              rd_bad,         // with dr_beat, if_beat: this one had an error
 	// memory port
 	output logic              mem_req, mem_write, mem_instr, mem_line, mem_cach,
+	output logic  [3:0]       mem_blk,
 	output logic  [1:0]       mem_size,
 	output logic [31:0]       mem_addr, mem_wdata,
 	output logic  [2:0]       mem_fc,
 	input  wire logic         mem_ack, mem_burst, mem_berr,
 	input  wire logic [31:0]  mem_rdata
-`ifdef H02_EXP
-	// EXPERIMENT (T045, H02 of the superproject), simulation only.  +h02rd: a line fill is one request of 16 beats.  dw_blk: these blocks of
-	// 16 bytes of dw.ln are written with one request, a long word a beat; the beats' data goes to the memory model past mem_wdata
-	, input  wire logic [3:0]        dw_blk
-	, input  wire logic [15:0][31:0] dw_lw
-	, input  wire logic [0:15]       dw_gbe
-	, input  wire logic              dw_gv        // the gather register holds something
-	, output logic [0:15]            mem_gbe
-	, output logic      [3:0]        mem_blk      // 0: a request as it is without this
-	, output logic      [15:0][31:0] mem_lw
-`endif
 );
 	typedef enum logic [1:0] {B_IDLE, B_PREP, B_REQ, B_DONE} st_t;
 	st_t         st;
@@ -81,24 +72,17 @@ module ap68080_biu
 	end
 	wire logic [31:0] ww = off == 2'd0 && psz == 2'd1 ? {16'd0, wd[31:16]} : psz != 2'd0 ? wd : {24'd0, wd[{~off, 3'd0} +: 8]};
 	wire logic        ack  = mem_req && (mem_ack || mem_berr);
-`ifdef H02_EXP
-	bit   h02rd;
-	initial h02rd = $test$plusargs("h02rd") != 0;
-	logic [3:0] blk;                         // of the write that runs
-	assign mem_gbe = dw_gbe;
-	assign mem_lw = dw_lw;                   // (the data cache has two buffers and does not touch the one in use)
-	wire logic        last = !(mem_ack && mem_burst) || (mem_blk != '0 ? left == 4'd0 : beat == 2'd3);
-`else
-	wire logic        last = !(mem_ack && mem_burst) || beat == 2'd3;
-`endif
+	logic             l64, end_q;            // the request is for the whole line; its next beat is the last (a register: mem_ack comes late)
+	assign mem_blk = {4{l64}};
+	wire logic        last = !(mem_ack && mem_burst) || (LONG_LINE ? end_q : beat == 2'd3);
+	always_ff @(posedge clk)
+		if (!LONG_LINE) {l64, end_q} <= '0;
+		else if (st == B_PREP) begin l64 <= fill && left == 4'd15; end_q <= 1'b0; end
+		else if (ack) end_q <= beat == 2'd2 && (!l64 || left[3:2] == 2'd0);
 
 	logic  [0:7] be_q;                       // lanes of the piece on the port
 	assign dw_rdy = st == B_IDLE;
-`ifdef H02_EXP
-	assign dw_busy = dw_pend || dw_gv || dw_v || (st != B_IDLE && wr);
-`else
 	assign dw_busy = dw_pend || dw_v || (st != B_IDLE && wr);
-`endif
 	assign w_end   = st == B_DONE && wr;
 	assign w_bad   = err;
 	assign w_data  = wd;
@@ -135,10 +119,6 @@ module ap68080_biu
 					word <= {if_addr[5:4], 2'b00};
 				end
 				left <= dw_v || (dr_v && !dr_done) || if_cach ? 4'd15 : 4'd3; one <= 1'b0; err <= 1'b0; fst <= 1'b1;
-`ifdef H02_EXP
-				blk <= dw_v ? dw_blk : 4'd0;
-				if (dw_v && dw_blk != '0) begin a.be <= '0; left <= 4'(4 * $countones(dw_blk) - 1); end
-`endif
 			end
 			B_PREP: begin
 				beat      <= 2'd0;
@@ -152,10 +132,6 @@ module ap68080_biu
 				fst       <= 1'b0;
 				be_q      <= bank ? {4'd0, pm} : {pm, 4'd0};
 				if (!fill) a.be <= a.be & ~(bank ? {4'd0, pm} : {pm, 4'd0});
-`ifdef H02_EXP
-				mem_blk <= blk != '0 ? blk : h02rd && fill && !one && left == 4'd15 ? 4'hF : 4'd0;
-				if (blk != '0) begin mem_line <= 1'b1; mem_size <= 2'd2; mem_addr <= {a.ln, 6'd0}; w_addr <= {a.ln, 6'd0}; end
-`endif
 			end
 			B_REQ: if (ack) begin
 				beat <= beat + 1'b1;

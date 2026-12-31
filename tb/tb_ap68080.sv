@@ -152,6 +152,10 @@
 `ifndef HI1                                      // the memory at $1xxxxxxx; in lock step 0, the reference has none there
 `define HI1 `EXT_MAP
 `endif
+`ifndef LONG_LINE
+`define LONG_LINE 0
+`endif
+
 `ifndef EXT_SOUND
 `define EXT_SOUND 0
 `endif
@@ -172,6 +176,7 @@ logic rst_n = 1'b0;
 logic rst_req = 1'b0, rst_ack;
 
 logic        mem_req, mem_write, mem_line, mem_ack, mem_burst, mem_berr;
+logic  [3:0] mem_blk;
 logic  [1:0] mem_size;
 logic [31:0] mem_addr, mem_wdata, mem_rdata;
 logic  [2:0] mem_fc;
@@ -194,9 +199,9 @@ wire   [3:0] ipl_sk = ({ipl_20, ipl_lvl} & ~ipl_lagm) | (ipl_old & ipl_lagm);
 `define CORE ap68080
 `define CMT dut.cmt
 `endif
-`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_SCREEN(`EXT_SCREEN), .EXT_MAP(`EXT_MAP), .EXT_SOUND(`EXT_SOUND), .EXT_IDLE(`EXT_IDLE)) dut (
+`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_SCREEN(`EXT_SCREEN), .EXT_MAP(`EXT_MAP), .EXT_SOUND(`EXT_SOUND), .LONG_LINE(`LONG_LINE), .EXT_IDLE(`EXT_IDLE)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(rst_req), .rst_ack(rst_ack),
-	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line),
+	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line), .mem_blk(mem_blk),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
 	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(`HI1 ? 16'h0002 : 16'd0), .z3ram_base2(8'd1),
@@ -228,11 +233,8 @@ logic  [3:0] ev_be;
 logic  [2:0] ev_fc;
 mem_port_model #(.AW(`MEM_AW), .MIRROR01(1), .DEVICE(1)) mem (
 	.clk(clk), .nreset(rst_n),
-	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_size(mem_size),
+	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_blk(mem_blk), .mem_size(mem_size),
 	.mem_addr(`HI1 && mem_addr[31:28] == 4'd1 ? {4'd0, mem_addr[27:0]} : mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
-`ifdef H02_EXP
-	.x_blk(dut.backend.biu.mem_blk), .x_lw(dut.backend.biu.mem_lw), .x_gbe(dut.backend.biu.mem_gbe), .x_unc(!dut.backend.biu.mem_cach),
-`endif
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_berr(mem_berr), .mem_rdata(mem_rdata),
 	.snoop_stb(mem_snoop_stb), .snoop_addr(mem_snoop_addr),
 	.hold(hold), .tea_req(tea_req), .ext_rdata(32'd0),
@@ -503,35 +505,6 @@ always_ff @(posedge clk)
 	if (trace && ev)
 		$display("%8d BUS %s a=%08x d=%08x be=%b fc=%0d%s", cycles, ev_rd ? "RD" : "WR", ev_addr, ev_data, ev_be, ev_fc,
 		         ev_err ? " BERR" : "");
-
-`ifdef H02_EXP
-//--------------------------------------------------------------------------
-// where the clocks go (T045): totals since the last stamp, in a line H02 behind each STAMP
-//--------------------------------------------------------------------------
-//   vic, line, fill, bus: clocks in which the data cache holds back the next group: a victim or a store has to leave; the victim's blocks are read; a line comes; single reads
-//   full: ... the store buffer is full.  ifill: clocks in which code is on its way and the data cache does not wait
-//   dl, il: lines read for data, for code.  wb: dirty blocks written, ws: other writes, port: clocks with a request on the port
-int  h_st [0:7], h_if, h_dl, h_il, h_wb, h_ws, h_port;
-logic h_req;
-wire [2:0] h_dst = dut.backend.dcache.st;
-wire       h_kv  = dut.backend.dcache.kv && dut.backend.dcache.dw_rdy;
-always_ff @(posedge clk) if (rst_n) begin
-	h_req <= mem_req;
-	h_st[h_dst] <= h_st[h_dst] + 1;
-	if (dut.fill_req && h_dst == 0) h_if <= h_if + 1;
-	if (mem_req) h_port <= h_port + 1;
-	if (dut.backend.dcache.f_go) h_dl <= h_dl + 1;
-	if (dut.fill_v && dut.fill_last) h_il <= h_il + 1;
-	if (h_kv) h_wb <= h_wb + (dut.backend.dcache.h02wr != 0 ? 4 * $countones(dut.backend.dcache.xb) : 1);
-	if (ev && !ev_rd) h_ws <= h_ws + 1;
-	if (wr && wa == 16'hF108) begin
-		$display("H02 vic=%0d line=%0d fill=%0d bus=%0d full=%0d ifill=%0d dl=%0d il=%0d wb=%0d ws=%0d port=%0d",
-		         h_st[2], h_st[3], h_st[4], h_st[5], h_st[1], h_if, h_dl, h_il, h_wb / 4, h_ws - h_wb, h_port);
-		for (int i = 0; i < 8; i++) h_st[i] <= 0;
-		h_if <= 0; h_dl <= 0; h_il <= 0; h_wb <= 0; h_ws <= 0; h_port <= 0;
-	end
-end
-`endif
 
 //--------------------------------------------------------------------------
 // run

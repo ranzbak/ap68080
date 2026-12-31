@@ -12,6 +12,7 @@ module ap68080_backend
 	parameter bit EXT_SCREEN = ap68080_pkg::EXT_SCREEN,
 	parameter bit EXT_MAP  = ap68080_pkg::EXT_MAP,
 	parameter bit EXT_SOUND = ap68080_pkg::EXT_SOUND,
+	parameter bit LONG_LINE = ap68080_pkg::LONG_LINE,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
 	parameter bit FPU_ON  = ap68080_pkg::FPU,
 	parameter bit X080_ON = ap68080_pkg::X080,
@@ -86,6 +87,7 @@ module ap68080_backend
 	output logic                     nresetout,
 	// memory port
 	output logic                     mem_req, mem_write, mem_instr, mem_line, mem_cach,
+	output logic  [3:0]              mem_blk,
 	output logic  [1:0]              mem_size,
 	output logic [31:0]              mem_addr, mem_wdata,
 	output logic  [2:0]              mem_fc,
@@ -203,21 +205,12 @@ module ap68080_backend
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
-`ifdef H02_EXP
-	logic [3:0]        dw_blk;               // EXPERIMENT, see ap68080_biu.sv
-	logic [15:0][31:0] dw_lw;
-	logic [0:15]       dw_gbe;
-`endif
 	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .EXT_IDLE(EXT_IDLE)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
 		.st_ln, .st_hit, .st_new, .ex_code, .st_code, .xi_v, .xi_ln, .if_v(fill_req), .if_dc(fill_dc), .if_ln(fill_addr[31:6]), .if_ok, .clear, .flush(rst_req || quiet), .flushed,
 		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
 		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
 		.go, .part_next, .solo, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy(dw_free && !we_frz), .dr_v, .dr_fill, .dr,
-		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err), .dr_bad(fill_bad)
-`ifdef H02_EXP
-		, .dw_blk, .dw_lw, .dw_gbe
-`endif
-		);
+		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err), .dr_bad(fill_bad));
 	assign dw_go = dw_v && !we_frz;
 	ap68080_werr werr (.clk, .rst, .dw_take(dw_go && dw_free), .dw_su(dw.su), .dw_be({dw.be[2], dw.be[1]}), .dw_i, .w_end, .w_bad, .w_addr, .w_data, .v(we_v), .st(we_st), .over(we_over), .pop(we_pop),
 		.push(we_push), .fa(we_fa), .data(we_data), .ssw(we_ssw));
@@ -244,14 +237,10 @@ module ap68080_backend
 			.u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .fst_ra, .fst_rd, .fst_rn, .ex_fcp, .ex_fbc, .fbc_tk, .fp_bsy, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_piped, .fp_slow, .fp_stsy, .fp_ccb, .rej(u_rej), .rej_x, .rej_d(u_rejd), .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .cm_addr, .dc_do, .dc_op, .dc_rdy, .irq(x_irq), .dc_int, .dc_cut, .dc_wrap, .tt);
 	end endgenerate
-	ap68080_biu biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_pend, .dw_v(dw_go), .dw, .dw_data, .w_end, .w_bad, .w_addr, .w_data, .dw_rdy(dw_free), .dw_busy, .dr_v, .dr_fill, .dr,
+	ap68080_biu #(.LONG_LINE(LONG_LINE)) biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_pend, .dw_v(dw_go), .dw, .dw_data, .w_end, .w_bad, .w_addr, .w_data, .dw_rdy(dw_free), .dw_busy, .dr_v, .dr_fill, .dr,
 		.if_v(fill_req && if_ok), .if_addr(fill_addr), .if_cach(fill_cach), .dr_beat, .if_beat(fill_v), .if_last(fill_last), .if_keep(fill_keep), .rd_word, .rd_be,
 		.rd_data(fill_data), .dr_done, .rd_err, .rd_bad(fill_bad),
-		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_size, .mem_addr, .mem_wdata, .mem_fc,
-		.mem_ack, .mem_burst, .mem_berr, .mem_rdata
-`ifdef H02_EXP
-		, .dw_blk, .dw_lw, .dw_gbe, .dw_gv(dcache.gv), .mem_blk(), .mem_lw(), .mem_gbe()        // (the bench looks at these in the bus unit)
-`endif
-		);
+		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_blk, .mem_size, .mem_addr, .mem_wdata, .mem_fc,
+		.mem_ack, .mem_burst, .mem_berr, .mem_rdata);
 endmodule
 `default_nettype wire

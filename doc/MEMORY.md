@@ -293,6 +293,12 @@ breaks one:
 - `mem_line` comes only with a long-word read. Answered as a burst: four `mem_ack` with `mem_burst` high, the addressed
   long word first, then upwards, wrapping inside the 16 bytes; there may be clocks between them. Answered with one
   `mem_ack` and `mem_burst` low: only the addressed long word was read, and the core asks for the other three.
+- `mem_blk` (`LONG_LINE=1`; else always 0): 0 is a request as above. All ones, only with `mem_line`, asks for the whole
+  64-byte line: `mem_addr` is long word 0 of the 16 bytes that hold the wanted one, and the answer is 16 `mem_ack` with
+  `mem_burst` high, upwards and wrapping inside the 64 bytes, with clocks between them wherever the memory likes. One
+  `mem_ack` with `mem_burst` low refuses that: it is the addressed long word, the core reads the other three of its 16
+  bytes one by one and the rest of the line with 16-byte requests. A core or a memory without `mem_blk` works with one
+  that has it. Behind such a line `mem_req` is low for three clocks (the Minimig's wrapper needs two).
 - `mem_berr` for one clock in place of a `mem_ack` ends the request, in a burst at any beat. (The design ties it low today.)
 - Lines are written as four long-word requests.
 

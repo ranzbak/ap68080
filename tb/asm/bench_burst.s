@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-2.0-only
-; Loops over 512 KB in fast RAM, copyback (T045): a measurement.  It needs a bench with MEM_AW=24 (tb/h02.sh).  Every loop starts with an empty,
+; Loops over 512 KB in fast RAM, copyback (T045): a measurement.  It needs DEFS=+define+MEM_AW=24 (tb/build_sim.sh).  Every loop starts with an empty,
 ; clean data cache; the lines that are still dirty at its end are not in its time.  Each loop checks what it did.
 ;   1  read, one long word of each line	2  read, MOVE.L (A0)+		3  read, LOAD (A0)+,E0
 ;   4  write, one long word of each line	5  write, MOVE.L D0,(A0)+	6  write, STORE E0,(A0)+

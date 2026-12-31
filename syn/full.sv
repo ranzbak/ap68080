@@ -57,7 +57,7 @@ module full #(parameter int PIPES = 1, parameter int NF = 12, parameter int NB =
 		 cache_maint, debug_halted, debug_pc, debug_fe} <= o;
 	end
 	ap68080 #(.PIPES(PIPES), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK)) dut (.clk, .rst_n(i.rst_n), .rst_req(i.rst_req), .rst_ack(o.rst_ack), .mem_req(o.req), .mem_write(o.write), .mem_instr(o.instr), .mem_line(o.line),
-		.mem_cach(o.cach), .mem_size(o.size), .mem_addr(o.addr), .mem_wdata(o.wdata), .mem_fc(o.fc),
+		.mem_cach(o.cach), .mem_size(o.size), .mem_blk(), .mem_addr(o.addr), .mem_wdata(o.wdata), .mem_fc(o.fc),
 		.mem_ack(i.ack), .mem_burst(i.burst), .mem_berr(i.berr), .mem_rdata(i.rdata),
 		.z2ram_ena(i.z2), .z3ram_ena0(i.z0), .z3ram_ena2(i.z3), .z3ram_rtg(i.rtg), .ichip_ena(i.ic), .chip8m(i.c8), .z3ram_base0(i.b0),
 		.z3ram_blk(i.blk), .z3ram_base2(i.b2), .slow_cfg(i.slow), .snoop_stb(i.ss), .snoop_addr(i.sa), .ext_stb(1'b0), .ext_addr('0), .ext_busy(1'b0), .ext_scr(1'b0), .ext_card(1'b0), .scr_n(7'd0), .scr_all(1'b0), .snd_req(1'b0), .snd_ln(26'd0), .snd_ok(), .ipl_n(i.ipl), .ipl_v20(1'b0),

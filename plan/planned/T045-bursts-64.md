@@ -41,9 +41,8 @@ Under 5 %: the task moves to `plan/wont-fix/` with the numbers.
 
 (dated lines, only added to)
 
-- 2026-12-31: step 1 (measuring) done as H02 step 1 of the superproject; figures, what is modelled and the proposed port: `plan/complete/in-progress/H02-long-bursts.md` there (branch `cc-h02`).
-  Read and write side together, simulated: MP3 decoder +4.5 %, Gravity +5 to +15, Masagin +10 to +16, Garden +1 to +16, Ink +20 to +21, Beta +1; with a gather register for the card Gravity +18 to +56, Ink +28.  The gate (5 % on mpega or Ink) is met by Ink.
-  The simulator side is here: an experiment behind `H02_EXP` in `ap68080_dcache/biu/backend.sv` (not for an image), the models in `tb/mem_port_model.sv`, `tb/h02.sh` (legs), `tb/h02func.sh` (directed programs).
+- 2026-12-31: measured as H02 step 1 of the superproject (`plan/complete/in-progress/H02-long-bursts.md` there, branch `cc-h02`; the simulator experiment behind it is this branch's 307fac7): the gate is met by Ink (+20 %; mpega +4.5 %).
+- 2026-12-31: the read side: parameter `LONG_LINE` and port `mem_blk` (`ap68080_biu.sv`; `doc/MEMORY.md` section 5), used by H02 part B there. The write side is part C.
 
 ## Result
 
