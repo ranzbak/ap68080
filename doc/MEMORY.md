@@ -232,11 +232,14 @@ With no mode on, a store to `$DFF1F4` is issued twice; no other store moves. The
 - *Not marked*: names under `$10000000` (a zdst of 0) and in the card (`z3ram_rtg`), whose lines are write-through anyway.
 - *The unit's writes* drop lines by the address modulo 4 MB, and now others are dirty. So (1) `ext_card` says that a write went into the card: the copy of the tags knows lines of the card, and only those match; (2) the blocks of dst
   and zdst are kept a second time modulo 4 MB, 64 bits, and a store that matches there is write-through as well. So a line that a write can match is never dirty.
-- *Pictures* (`EXT_SCREEN`): a store of the address is asked, walked with `scr_n`, pushed if a block is new. A mode or a modulo is pushed with everything, for the length is not known before; then issue stops until the store has arrived
-  (some 20 clocks), and as soon as `scr_all` falls the picture's blocks are marked and "everything" ends. While `scr_all` and `ext_busy` are high with no store of the CPU (a Copper's), the core pushes everything by itself.
+- *Pictures* (`EXT_SCREEN`): a store of the address is asked, walked with `scr_n`, pushed if a block is new. A mode or a modulo that is new is pushed with everything, for the length is not known before it has arrived, and "everything" stays
+  until the CPU *flips*: stores the address with the mode on and the length known. The same mode again (with every picture, RiVA) costs nothing. Why not end as soon as the length is known: then a program whose Copper does the flipping would
+  have dirty lines at the Copper's first one. While `scr_all` and `ext_busy` are high with no store of the CPU (a Copper's), the core pushes everything by itself, and that stays until the CPU flips too. **Limit:** a CPU that flips and then leaves
+  it to the Copper: the push begins with the Copper's first store (64 KB of dirty lines: 1.5 ms), so that picture may be shown before it is out. Once; from then on everything is write-through.
 
 What the wrapper does beside: `ext_card` with `ext_stb`. `scr_n`: the length in blocks of 64 KB, rounded up. `scr_all`: `ext_busy` holds a picture for which `scr_n` does not count, because the length is being added up, is over 127, is
-negative, or the Copper or a driver has named it. It rises 16 clocks at the latest after the write of a mode or modulo has been acknowledged. It does not rise for a CPU write of the address, which also ends "the Copper named it".
+negative, or the Copper or a driver has named it. It rises 16 clocks at the latest after the write of a new mode or modulo has been acknowledged. It does not rise for a CPU write of the address, which also ends "the Copper named it",
+nor for a mode or modulo that is the one before.
 
 **A unit that reads memory line by line** (`EXT_SOUND`, off by default, a sound unit; `tb_extw SOUND=1`). It asks for each 64 bytes before it reads them: `snd_req` high with `snd_ln` until `snd_ok`; the core writes the line back if it is
 dirty (it stays, clean), and answers when every store that it had taken before the question is out of the core. Nothing is marked. It uses the instruction fill's check and waits for one: 2 clocks, or about 15 and the writes. The unit then

@@ -55,7 +55,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	assign hold     = xfer_v && ((pv && (!dev || (go_w && !nofence))) || (dev && !xfer_rd && qn >= jq));
 	// the screen
 	logic [15:0] smode = '0; logic [31:0] sadr = '0; logic sdrv = 1'b0, son = 1'b0, held = 1'b0;
-	logic [15:0] smod = '0; logic cop = 1'b0, cpu = 1'b0; int sbusy = 0, slate = 0;       // MAP: modulo; a Copper has named, the CPU has written the upper half of the address since; the length is being worked out, that begins
+	logic [15:0] smod = '0; logic cop = 1'b0; int sbusy = 0, slate = 0;       // MAP: modulo; a Copper has named since the CPU wrote the upper half of the address; the length is being worked out, that begins
 	function automatic int blocks(input logic [15:0] mode, input logic [15:0] mod);
 		blocks = int'(mode[9:8]) + int'(mod[1:0]) + 1;
 	endfunction
@@ -73,14 +73,13 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		else if (ev && !ev_rd && ev_addr[31:12] == 20'h00DFF && ev_addr[11:8] == 4'd1) begin
 			for (int i = 0; i < 4; i++) if (ev_be[i] && ev_addr[7:2] == 6'(8'hEC >> 2)) sadr[8*i +: 8] <= ev_data[8*i +: 8];
 			for (int i = 0; i < 2; i++) if (ev_be[2+i] && ev_addr[7:2] == 6'(8'hF4 >> 2)) smode[8*i +: 8] <= ev_data[16+8*i +: 8];
-			if (ev_addr[7:2] == 6'(8'hEC >> 2) && ev_be[3:2] == '1) cpu <= 1'b1;
+			if (ev_addr[7:2] == 6'(8'hEC >> 2) && ev_be[3:2] == '1) cop <= 1'b0;
 			if (ev_addr[7:2] == 6'(8'hDC >> 2)) begin sdrv <= ev_data[16]; slate <= 1; end
-			if (ev_addr[7:2] == 6'(8'hE4 >> 2) && ev_be[1:0] != 0) begin smod <= ev_data[15:0]; slate <= $urandom_range(10, 1); end
-			if (ev_addr[7:2] == 6'(8'hF4 >> 2) && ev_be[3:2] != 0) slate <= $urandom_range(10, 1);
+			if (ev_addr[7:2] == 6'(8'hE4 >> 2) && ev_be[1:0] != 0 && ev_data[15:0] != smod) begin smod <= ev_data[15:0]; slate <= $urandom_range(10, 1); end
+			if (ev_addr[7:2] == 6'(8'hF4 >> 2) && ((ev_be[3] && ev_data[31:24] != smode[15:8]) || (ev_be[2] && ev_data[23:16] != smode[7:0]))) slate <= $urandom_range(10, 1);
 		end
-		else if (held && $urandom_range(200) == 0) begin int x; x = $urandom_range(5); sadr <= MAP ? (a[x] & 32'h1FFF0000) | $urandom_range(65535) : {8'h01, 24'($urandom)}; n_cop <= n_cop + 1; cop <= 1'b1; cpu <= 1'b0; end
+		else if (held && $urandom_range(200) == 0) begin int x; x = $urandom_range(5); sadr <= MAP ? (a[x] & 32'h1FFF0000) | $urandom_range(65535) : {8'h01, 24'($urandom)}; n_cop <= n_cop + 1; cop <= 1'b1; end
 		if (MAP) begin
-			if (!son && cpu) cop <= 1'b0;
 			if (slate != 0) slate <= slate - 1;
 			if (slate == 1) begin sbusy <= $urandom_range(3) == 0 ? $urandom_range(400) : $urandom_range(20, 1); sn <= 7'($urandom); end
 			else if (sbusy != 0) begin sbusy <= sbusy - 1; if (sbusy == 1) sn <= 7'(blocks(smode, smod)); end
@@ -312,13 +311,13 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 			else begin                       // the names are written in any order, or not at all if they are right (n_only: nothing but the start)
 				logic [31:0] src, dst; int w, sel;
 				src = a[s.a] + 32'(s.off); dst = a[s.d] + 32'(s.doff);
-				w = $urandom_range(5); w = w > 2 ? 3 : w;        // a texture of 256, 512 or 1024, or anything up to 8
+				w = $urandom_range(20); w = w == 20 ? 4 : w > 8 ? 3 : w % 3;        // a texture of 256, 512 or 1024, anything up to 8, or no size at all
 				sel = $urandom_range(3) == 0 ? 1 : 0;
 				if (reg_v == '1 && $urandom_range(1) == 0 && src - reg_q[4] == reg_q[0] && dst - reg_q[5] == reg_q[reg_q[3][0] ? 2 : 1]) n_only++;
 				else begin
 					logic [31:0] nw [6]; int o;
-					nw[3] = {16'(w == 0 ? 8 : w == 1 ? 9 : w == 2 ? 10 : $urandom_range(8, 5)), 16'(sel)};
-					nw[4] = $urandom_range(3) == 0 ? 0 : $urandom_range(w == 1 ? 174000 : w == 2 ? 698000 : w == 0 ? 43000 : 500);
+					nw[3] = {16'(w == 0 ? 8 : w == 1 ? 9 : w == 2 ? 10 : w == 4 ? 12 : $urandom_range(8, 5)), 16'(sel)};
+					nw[4] = $urandom_range(3) == 0 ? 0 : $urandom_range(w == 1 ? 174000 : w == 2 ? 698000 : w == 0 ? 43000 : w == 4 ? 5000000 : 500);
 					if (nw[4] != 0 && w inside {1, 2} && $urandom_range(1) == 0) nw[4] = w == 1 ? 174600 : 698900;     // the last bytes
 					nw[5] = $urandom_range(1) == 0 ? 0 : $urandom_range(8000);
 					nw[0] = src - nw[4]; nw[1] = dst - nw[5]; nw[2] = nw[1];
@@ -454,6 +453,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 						2: if (qcard) s.len = 32'h40000000 | $urandom_range(26'h3FFFFFF);      // (not past the end of the card)
 						4: if (quiet && !qcard) s.len = 32'h11000000 >> (s.sz == 1 ? 16 : 0);
 						8, 9: if ($urandom_range(3) != 0) s.len = (a[near] & 32'hFFFF0000) - ($urandom_range(2) << 16) + $urandom_range(65535);
+						6: if (listed(pmode)) s.len = 32'(pmode);                  // the same mode with every picture
 						10: begin s.off = 'h1E6; s.len = $urandom_range(5) == 0 ? 'hFF00 : $urandom_range(2); end
 						default: ;
 					endcase

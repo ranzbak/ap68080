@@ -11,9 +11,9 @@
 ;  11  a job that continues after a lapse: everything						12  a job that does not: as before
 ;  13  an interrupt at every clock around names and a start: memory, one start			14  ... its latency in the push
 ;  15  ... and its handler uses the unit itself: the names of both are marked
-;  20  EXT_SCREEN: an address without a mode is no name		21  a mode: everything is pushed	22  ... a little later only the picture is marked
-;  23  an address: its blocks are pushed, no other		24  back to one that is marked: no push
-;  25  a Copper names a picture: everything, without a store of the CPU		26  ... until its length is known	27  no picture, and the marks go
+;  20  EXT_SCREEN: an address without a mode is no name		21  a mode: everything is pushed	22  ... and goes through until the CPU flips
+;  23  an address: its blocks are pushed, no other		24  back to one that is marked, and the same mode again: no push
+;  25  a Copper names a picture: everything, without a store of the CPU		26  ... until the CPU flips	27  no picture, and the marks go
 ;  28  an interrupt at every clock around an address: pushed	29  ... whose handler names another one: both are
 ;  30  a name written by bytes: everything			31  the mode goes off around the store of an address, then a mode is named: pushed
 ;  32  names and start by MOVEM, MOVE16, long words over their edges, words, 64-bit stores
@@ -352,9 +352,15 @@ again:	lea	table(pc),a3
 	bsr	short
 	bsr	stain
 	bsr	which
-	cmp.l	#$03E6,d0		; (and the unit's names: they are marked with the picture)
+	cmp.l	#$FFFE,d0
 	need	eq,22
 	move.l	#$110A0000,(ADR).l
+	nop
+	bsr	stain
+	bsr	which
+	cmp.l	#$1FE6,d0		; (and the address of before: the mode has named it; and the unit's names)
+	need	eq,23
+	move.l	#$11050000,(ADR).l
 	bsr	which
 	cmp.l	#$1FE6,d0
 	need	eq,23
@@ -366,6 +372,7 @@ again:	lea	table(pc),a3
 	nop
 	move.l	(WWR).l,d3
 	move.l	#$11050000,(ADR).l
+	move.w	#$0102,(MODE).l
 	nop
 	cmp.l	(WWR).l,d3
 	need	eq,24
@@ -379,12 +386,28 @@ again:	lea	table(pc),a3
 	bsr	which
 	cmp.l	#$1FE6,d0
 	need	eq,24
-	move.w	#$70,(POKEC).l		; a Copper
-	bsr	short
+	moveq	#0,d1
+	move.w	#$0102,d1		; another mode, and an address right behind it: the length is not known yet
+	bsr	pair
+	moveq	#0,d1
+	move.w	#$0103,d1
+	bsr	pair
 	bsr	which
 	cmp.l	#$FFFE,d0
-	need	eq,25
+	need	eq,21
+	bsr	short
 	bsr	stain
+	bsr	which
+	cmp.l	#$FFFE,d0
+	need	eq,22
+	move.l	#$110A0000,(ADR).l
+	nop
+	bsr	stain
+	bsr	which
+	cmp.l	#$1FE6,d0
+	need	eq,23
+	move.w	#$70,(POKEC).l		; a Copper
+	bsr	short
 	bsr	which
 	cmp.l	#$FFFE,d0
 	need	eq,25
@@ -396,6 +419,12 @@ again:	lea	table(pc),a3
 	need	eq,25
 	move.w	#$30,(POKEC).l
 	bsr	short
+	bsr	stain
+	bsr	which
+	cmp.l	#$FFFE,d0
+	need	eq,25
+	move.l	#$11060000,(ADR).l	; the next one does
+	nop
 	bsr	stain
 	bsr	which
 	cmp.l	#$1FE6,d0
@@ -542,6 +571,16 @@ w5:	btst	#3,(OPTS+3).l		; 64-bit stores
 wait:	movem.l	d0/d1,-(sp)
 	move.l	#22000,d0
 	bra.s	wx
+pair:	movem.l	d0/d2/a0,-(sp)		; the mode, then the address, by one instruction: nothing can come between them
+	swap	d1
+	move.l	#$11050000,d0
+	moveq	#0,d2
+	exg	d1,d2
+	lea	(MODE+4).l,a0
+	movem.l	d0-d2,-(a0)
+	nop
+	movem.l	(sp)+,d0/d2/a0
+	rts
 short:	movem.l	d0/d1,-(sp)
 	move.l	#3000,d0
 wx:	move.l	(CLOCK).l,d1
