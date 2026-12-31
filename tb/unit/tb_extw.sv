@@ -55,7 +55,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	assign hold     = xfer_v && ((pv && (!dev || (go_w && !nofence))) || (dev && !xfer_rd && qn >= jq));
 	// the screen
 	logic [15:0] smode = '0; logic [31:0] sadr = '0; logic sdrv = 1'b0, son = 1'b0, held = 1'b0;
-	logic [15:0] smod = '0; logic cop = 1'b0; int sbusy = 0, slate = 0;       // MAP: modulo; a Copper has named; the length is being worked out, that begins
+	logic [15:0] smod = '0; logic cop = 1'b0, cpu = 1'b0; int sbusy = 0, slate = 0;       // MAP: modulo; a Copper has named, the CPU has written the upper half of the address since; the length is being worked out, that begins
 	function automatic int blocks(input logic [15:0] mode, input logic [15:0] mod);
 		blocks = int'(mode[9:8]) + int'(mod[1:0]) + 1;
 	endfunction
@@ -73,13 +73,14 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		else if (ev && !ev_rd && ev_addr[31:12] == 20'h00DFF && ev_addr[11:8] == 4'd1) begin
 			for (int i = 0; i < 4; i++) if (ev_be[i] && ev_addr[7:2] == 6'(8'hEC >> 2)) sadr[8*i +: 8] <= ev_data[8*i +: 8];
 			for (int i = 0; i < 2; i++) if (ev_be[2+i] && ev_addr[7:2] == 6'(8'hF4 >> 2)) smode[8*i +: 8] <= ev_data[16+8*i +: 8];
+			if (ev_addr[7:2] == 6'(8'hEC >> 2) && ev_be[3:2] == '1) cpu <= 1'b1;
 			if (ev_addr[7:2] == 6'(8'hDC >> 2)) begin sdrv <= ev_data[16]; slate <= 1; end
 			if (ev_addr[7:2] == 6'(8'hE4 >> 2) && ev_be[1:0] != 0) begin smod <= ev_data[15:0]; slate <= $urandom_range(10, 1); end
 			if (ev_addr[7:2] == 6'(8'hF4 >> 2) && ev_be[3:2] != 0) slate <= $urandom_range(10, 1);
 		end
-		else if (held && $urandom_range(200) == 0) begin int x; x = $urandom_range(5); sadr <= MAP ? (a[x] & 32'h1FFF0000) | $urandom_range(65535) : {8'h01, 24'($urandom)}; n_cop <= n_cop + 1; cop <= 1'b1; end
+		else if (held && $urandom_range(200) == 0) begin int x; x = $urandom_range(5); sadr <= MAP ? (a[x] & 32'h1FFF0000) | $urandom_range(65535) : {8'h01, 24'($urandom)}; n_cop <= n_cop + 1; cop <= 1'b1; cpu <= 1'b0; end
 		if (MAP) begin
-			if (!son) cop <= 1'b0;
+			if (!son && cpu) cop <= 1'b0;
 			if (slate != 0) slate <= slate - 1;
 			if (slate == 1) begin sbusy <= $urandom_range(3) == 0 ? $urandom_range(400) : $urandom_range(20, 1); sn <= 7'($urandom); end
 			else if (sbusy != 0) begin sbusy <= sbusy - 1; if (sbusy == 1) sn <= 7'(blocks(smode, smod)); end
@@ -387,6 +388,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 			w16(16'h207C | 16'(i << 9)); w32(a[i]);
 		end
 		for (int i = 0; i < 6; i++) begin d[i] = $urandom; w16(16'h203C | 16'(i << 9)); w32(d[i]); end
+		if (MAP && nojob) for (int i = 0; i < 3; i++) begin w16(16'h23FC); w32(0); w32(32'h00DFF250 + 4 * i); end      // (the unit's names outlive a reset, and are marked again with a picture's)
 		w16(16'h7E02); w16(16'h46FC); w16(16'h2000);                         // D7: rounds; SR
 		top = pc;
 		near = $urandom_range(5);
@@ -433,7 +435,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 			if (s.k < 3 && $urandom_range(1) == 0) s.off &= ~3;
 			if (nojob && (s.k == 8 || s.k == 9)) begin if (quiet || $urandom_range(3) != 0) continue; s.k = 10; s.a = 1; s.off = 127; end
 			if (SCREEN) begin
-				if ($urandom_range(7) == 0) begin
+				if ($urandom_range(7) == 0 && !(MAP && coh && $urandom_range(2) != 0)) begin
 					int v;
 					s.k = 11; s.sz = 1; v = $urandom_range(quiet ? 4 : 11);
 					case (v)
@@ -459,9 +461,9 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 					p.push_back(s); encode(s); name(s);
 					continue;
 				end
-				if (coh && $urandom_range(3) == 0) begin
+				if (coh && $urandom_range(MAP ? 1 : 3) == 0) begin
 					s.k = 12; s.a = $urandom_range(3); s.n = $urandom_range(5); s.off = $urandom_range(111) & ~3;
-					if (MAP) s.a = $urandom_range(5);
+					if (MAP) begin s.a = $urandom_range(5); for (int i = 0; i < 6 && !seen(a[s.a] + 32'(s.off)); i++) s.a = (s.a + 1) % 6; end
 					if (most(a[s.a] + 32'(s.off), 4) >= 2 || !seen(a[s.a] + 32'(s.off)) || !seen(a[s.a] + 32'(s.off + 3))) continue;
 					n_look++;
 					p.push_back(s); encode(s);
