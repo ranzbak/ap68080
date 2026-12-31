@@ -15,7 +15,8 @@ module tb_biu import ap68080_pkg::acc_t; #(parameter bit B2B = 0, LONG = 0);
 	logic [31:0] dw_data = '0, w_addr, w_data, rd_data, mem_addr, mem_wdata, mem_rdata = '0;
 	logic [31:4] if_addr = '0;
 	logic  [3:0] rd_word, mem_blk; logic [0:7] rd_be; logic [1:0] mem_size; logic [2:0] mem_fc;
-	ap68080_biu #(.LONG_LINE(LONG), .STORE_B2B(B2B)) dut (.*, .sup(1'b0), .quiet(1'b0));
+	logic        mem_lreq, mem_wv;           // (LINE_WB: with the data cache, in the core's own benches)
+	ap68080_biu #(.LONG_LINE(LONG), .STORE_B2B(B2B)) dut (.*, .dw_ln(1'b0), .l_1(1'b0), .l_v(1'b0), .l_e(1'b0), .l_a(4'd0), .mem_lroom(1'b0), .mem_lno(1'b0), .sup(1'b0), .quiet(1'b0));
 
 	int n, seed, done = 0, cyc = 0, rows = 0, behind_err = 0, n_rd = 0, n_if = 0, n_err = 0;
 	initial begin

@@ -27,6 +27,7 @@ package ap68080_pkg;
 	parameter bit EXT_MAP  = 0;      // with EXT_WRITER: only stores into blocks of 64 KB that the unit or the screen uses are write-through (else every store)
 	parameter bit EXT_SOUND = 0;     // a unit that asks for 64 bytes before it reads them from memory (snd_*)
 	parameter bit LONG_LINE = 0;     // a cached line is read with one request (mem_blk)
+	parameter bit LINE_WB  = 0;      // the dirty blocks of a line leave in one request (mem_lreq)
 	parameter bit STORE_B2B = 0;     // the bus unit takes the next store while it ends one
 	parameter int EXT_IDLE = 17;     // ... log2 of the clocks after its last use until stores are copyback again: 1.2 ms
 	parameter bit XC7      = 1'b0;   // Artix-7 primitives

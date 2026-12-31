@@ -41,6 +41,9 @@
 // and comes to this set again at its end.  So a run that is not cut has seen everything, and those that are cut do not begin for ever with
 // the same lines, which the handler dirties.
 //
+// LINE_WB: in K_WR the bus unit takes all dirty blocks of the way at once (kon).  The memory says when it has room for a block; its four long words go down the load pipe then, one a clock, and the bus
+// unit takes them from ld_q.  A memory that does not do that says so before anything is written (kref): then every long word is a store, as without it.
+//
 // EXT_WRITER: a unit reads and writes memory behind this cache.  While it is in use (wt) every store is write-through, and what it writes (ext_stb) is dropped here.  A store
 // into its registers is the first sign of it: if memory is not up to date for certain (xok) it is issued again, behind a push of all dirty lines that keeps them (xrun).  So the
 // push is done, and every older store is on the port, before the unit gets the first word.  An interrupt ends the push like that of a CPUSHA, and is taken in front of the store
@@ -60,6 +63,7 @@ module ap68080_dcache
 	parameter bit EXT_SCREEN = ap68080_pkg::EXT_SCREEN,
 	parameter bit EXT_MAP = ap68080_pkg::EXT_MAP,
 	parameter bit EXT_SOUND = ap68080_pkg::EXT_SOUND,
+	parameter bit LINE_WB = ap68080_pkg::LINE_WB,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE
 )(
 	input  wire logic                  clk, rst,
@@ -137,6 +141,9 @@ module ap68080_dcache
 	output logic [31:0]                dw_data,    // lanes 0-3, the same on lanes 4-7
 	output ap68080_pkg::winfo_t        dw_i,       // what the frame of a bus error needs
 	input  wire logic                  dw_rdy,
+	output logic                       dw_ln, l_1, l_v, l_e,   // LINE_WB: see ap68080_biu.sv
+	output logic [3:0]                 l_a,
+	input  wire logic                  w_end, mem_lroom, mem_lno,
 	output logic                       dr_v, dr_fill,
 	output acc_t                       dr,
 	input  wire logic                  dr_beat,
@@ -248,6 +255,7 @@ module ap68080_dcache
 	logic [WAYS-1:0]        kc;               // the way that `ks` writes; with kcut it stops in the middle of it, kd: the blocks left
 	logic                   kcut;
 	logic [3:0]             kd;
+	logic                   kon, kref;        // LINE_WB: the bus unit has the blocks kd; the memory has refused them
 	acc_t                   ra_q;             // the access being filled or read
 	logic                   ra_part;          // ... by the pass over the second line
 	logic                   filling;          // a line comes in, into way vic:
@@ -453,7 +461,7 @@ module ap68080_dcache
 	assign xi_ln   = push_e.a.ln;
 	assign dw_pend = scnt != '0;
 	assign pop     = dw_pend && !shut && (sb[sr].loc ? !fbeat : dw_rdy);         // (one write port; dw_rdy never comes with a beat)
-	assign dw_v    = kv || (dw_pend && !shut && !sb[sr].loc);      // (kv: the buffer is empty, or shut)
+	assign dw_v    = (kv && !kon) || (dw_pend && !shut && !sb[sr].loc);      // (kv: the buffer is empty, or shut)
 	assign dw      = !kv ? sb[sr].a : '{ln: mnt_a[31:6], ie: mnt_a[5:3], io: mnt_a[5:3], be: {{4{!mnt_a[2]}}, {4{mnt_a[2]}}}, su: 1'b1, cach: 1'b1};
 	assign dw_data = kv ? ld_q : sbd[sr];
 	assign dw_i    = kv ? '{lk: 1'b0, size: 2'd3, sec: 1'b0} : sb[sr].i;
@@ -507,6 +515,12 @@ module ap68080_dcache
 	assign mnt   = ks != K_IDLE;
 	assign mnt_a = {kln, kb, kl};
 	assign kv    = ks == K_WR;
+	logic  krun;                              // LINE_WB: a block goes down the pipe
+	assign dw_ln = LINE_WB && kv && !kref;
+	assign l_1   = (kd & (kd - 4'd1)) == '0;
+	assign l_v   = LINE_WB && kon && (mem_lroom || krun);
+	assign l_e   = l_1 && kl == 2'd3;
+	assign l_a   = {kb, kl};
 	assign k_end = ks == K_END || (EXT_SOUND && (ks == K_ANS || ks == K_PART));
 	assign k_tag = k_end && !kop.vic && !kop.keep;
 	assign rdy   = ks == K_IDLE;
@@ -545,6 +559,7 @@ module ap68080_dcache
 				end
 			K_SEL: begin
 				kl <= 2'd0; kn <= 3'd0;
+				if (LINE_WB) kref <= 1'b0;
 				if (kq == '0) begin
 					if (!(EXT_SOUND && ins && dw_bus)) ks <= EXT_SOUND && ins ? K_ANS : K_END;      // (the answer: it is in memory)
 					if (kcut) kw <= kw & ~kc;
@@ -569,7 +584,19 @@ module ap68080_dcache
 					if (EXT_SOUND) kc <= '0;                  // (nothing done: no K_PART for it)
 				end
 			end
-			K_WR: if (dw_rdy) begin
+			K_WR: if (dw_ln || kon) begin
+				if (dw_rdy) kon <= 1'b1;
+				if (l_v) begin
+					kl <= kl + 2'd1; krun <= kl != 2'd3;
+					if (kl == 2'd3) kd[kb] <= 1'b0;
+				end
+				if (mem_lno) kref <= 1'b1;
+				if (kon && w_end) begin
+					kon <= 1'b0;                              // (refused: ld_q still has the first long word)
+					if (!kref) begin ks <= K_SEL; if (!(EXT_SOUND && ins)) kmay <= 1'b1; end
+				end
+			end
+			else if (dw_rdy) begin
 				kl <= kl + 2'd1; kn <= 3'd0;
 				if (kl == 2'd3) begin kd[kb] <= 1'b0; if (!(EXT_SOUND && ins)) kmay <= 1'b1; end
 				ks <= kl == 2'd3 && ((kd & (kd - 4'd1)) == '0 || kint) ? K_SEL : K_RD;
@@ -617,6 +644,7 @@ module ap68080_dcache
 			ks <= K_LOOK; kop <= '{all: 1'b1, page: 1'b1, push: 1'b0, vic: 1'b0, keep: 1'b0}; kln <= '0;
 			ins <= 1'b0;
 		end
+		if (rst || !LINE_WB) begin kon <= 1'b0; krun <= 1'b0; kref <= 1'b0; end
 	end
 	// a fill, when the stores have left: at once if the victim has nothing to write
 	logic wf, ra_end;                         // the access that waits: wants a line; needs all of it

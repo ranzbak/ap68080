@@ -16,6 +16,6 @@ early|s/(STORE_B2B \&\& st == B_DONE \&\& wr/(STORE_B2B \&\& (st == B_DONE || (s
 lost|s/assign now .*/assign now = st;/
 twice|s/dw_v \&\& dw_rdy ? B_IDLE/dw_v \&\& st == B_DONE ? B_IDLE/
 data|s/^\t\tcase (now)/\t\tcase (st)/
-busy|s/(st != B_IDLE \&\& wr)/(st != B_IDLE \&\& st != B_DONE \&\& wr)/
+busy|s/assign dw_bus  = st != B_IDLE/assign dw_bus  = st != B_IDLE \&\& st != B_DONE/
 L
 [ $rc = 0 ] && echo "FAULTS PASS" || { echo "FAULTS FAIL"; exit 1; }

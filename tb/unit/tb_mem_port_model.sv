@@ -16,7 +16,7 @@ module tb_mem_port_model;
 	logic [31:0] ev_addr, ev_data, xfer_addr;
 	logic [3:0] ev_be;
 	logic [2:0] ev_fc, xfer_fc;
-	mem_port_model #(.AW(16)) u (.*, .hold(1'b0), .tea_req(1'b0), .ext_rdata(32'd0));
+	mem_port_model #(.AW(16)) u (.*, .hold(1'b0), .tea_req(1'b0), .ext_rdata(32'd0), .mem_lroom(), .mem_lno(), .lq_busy(), .mem_lreq(1'b0), .mem_wv(1'b0));
 
 	logic [7:0] sh [65536];          // what the memory must hold
 	int errors = 0, clocks = 0, snoops = 0, beats = 0, first = 0;

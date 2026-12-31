@@ -35,6 +35,7 @@ module ap68080
 	parameter bit EXT_SOUND = ap68080_pkg::EXT_SOUND,
 	parameter bit LONG_LINE = ap68080_pkg::LONG_LINE,
 	parameter bit STORE_B2B = ap68080_pkg::STORE_B2B,
+	parameter bit LINE_WB = ap68080_pkg::LINE_WB,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
 	parameter bit XC7      = ap68080_pkg::XC7
 )(
@@ -49,6 +50,10 @@ module ap68080
 	output logic [31:0]       mem_addr, mem_wdata,
 	output logic  [2:0]       mem_fc,
 	input  wire logic         mem_ack, mem_burst, mem_berr,
+	// LINE_WB (else mem_lreq is 0): the dirty blocks of the line at mem_addr go out: a level, never with mem_req, until the last block has room.  mem_lroom: a pulse for each 16 bytes that may come (at least four clocks apart),
+	// mem_lno: a pulse in place of the first: this memory does not do that.  mem_wv: a long word is on mem_addr and mem_wdata; four for each mem_lroom, one a clock
+	output logic              mem_lreq, mem_wv,
+	input  wire logic         mem_lroom, mem_lno,
 	input  wire logic [31:0]  mem_rdata,
 	// regions
 	input  wire logic         z2ram_ena, z3ram_ena0, z3ram_ena2, z3ram_rtg, ichip_ena,
@@ -221,7 +226,7 @@ module ap68080
 	final if (cost_want != 0 && cost_min != cost_want) $display("FAIL: a wrong prediction costs %0d clocks, expected %0d", cost_min, cost_want);
 	always_ff @(posedge clk) if (!rst && |u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end
 `endif
-	ap68080_backend #(.PIPES(PIPES), .FUSE_ON(FUSE), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LONG_LINE(LONG_LINE), .STORE_B2B(STORE_B2B), .EXT_IDLE(EXT_IDLE), .FPU_ON(FPU), .X080_ON(X080), .FINT_ON(FINT_HW), .FTRANS_ON(FTRANS_HW), .FPU_BANK(BANKS), .PCR_M(PCR_MODE)) backend (.clk, .rst,
+	ap68080_backend #(.PIPES(PIPES), .FUSE_ON(FUSE), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LONG_LINE(LONG_LINE), .STORE_B2B(STORE_B2B), .LINE_WB(LINE_WB), .EXT_IDLE(EXT_IDLE), .FPU_ON(FPU), .X080_ON(X080), .FINT_ON(FINT_HW), .FTRANS_ON(FTRANS_HW), .FPU_BANK(BANKS), .PCR_M(PCR_MODE)) backend (.clk, .rst,
 		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_wt, .ext_stb, .ext_busy, .ext_ln(ext_addr), .ext_scr, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .ext_wtb({z3ram_rtg && z3ram_ena0, z3ram_base0}), .dc_de(cacr[31]),
 		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
 		.rst_req, .rst_ack, .st_ln, .st_hit, .st_new, .xi_v, .xi_ln, .xi_busy(xh_v || own_xh), .refetch,
@@ -229,7 +234,7 @@ module ap68080
 		.smode, .master, .ix_v, .ix, .cacr, .vbr(vbr_out), .tt, .inv_v(iv_v), .inv_all(iv_all), .inv_addr(iv_addr), .inv_rdy(iv_rdy), .inv_done(iv_done),
 		.halted(debug_halted), .dbg_pc(debug_pc), .ipl_n, .ipl_v20, .nresetout,
 		.mem_req, .mem_write, .mem_instr, .mem_line, .mem_cach, .mem_blk, .mem_size, .mem_addr, .mem_wdata, .mem_fc,
-		.mem_ack, .mem_burst, .mem_berr, .mem_rdata
+		.mem_ack, .mem_burst, .mem_berr, .mem_lreq, .mem_wv, .mem_lroom, .mem_lno, .mem_rdata
 `ifndef SYNTHESIS
 		, .cmt
 `endif

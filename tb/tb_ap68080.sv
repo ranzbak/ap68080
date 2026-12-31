@@ -152,6 +152,9 @@
 `ifndef HI1                                      // the memory at $1xxxxxxx; in lock step 0, the reference has none there
 `define HI1 `EXT_MAP
 `endif
+`ifndef LINE_WB
+`define LINE_WB 0
+`endif
 `ifndef STORE_B2B
 `define STORE_B2B 0
 `endif
@@ -180,6 +183,7 @@ logic rst_req = 1'b0, rst_ack;
 
 logic        mem_req, mem_write, mem_line, mem_ack, mem_burst, mem_berr;
 logic  [3:0] mem_blk;
+logic        mem_lreq, mem_lroom, mem_lno, mem_wv, lq_busy;
 logic  [1:0] mem_size;
 logic [31:0] mem_addr, mem_wdata, mem_rdata;
 logic  [2:0] mem_fc;
@@ -202,11 +206,11 @@ wire   [3:0] ipl_sk = ({ipl_20, ipl_lvl} & ~ipl_lagm) | (ipl_old & ipl_lagm);
 `define CORE ap68080
 `define CMT dut.cmt
 `endif
-`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_SCREEN(`EXT_SCREEN), .EXT_MAP(`EXT_MAP), .EXT_SOUND(`EXT_SOUND), .LONG_LINE(`LONG_LINE), .STORE_B2B(`STORE_B2B), .EXT_IDLE(`EXT_IDLE)) dut (
+`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_SCREEN(`EXT_SCREEN), .EXT_MAP(`EXT_MAP), .EXT_SOUND(`EXT_SOUND), .LONG_LINE(`LONG_LINE), .STORE_B2B(`STORE_B2B), .LINE_WB(`LINE_WB), .EXT_IDLE(`EXT_IDLE)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(rst_req), .rst_ack(rst_ack),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line), .mem_blk(mem_blk),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
-	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr),
+	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr), .mem_lreq, .mem_lroom, .mem_lno, .mem_wv,
 	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(`HI1 ? 16'h0002 : 16'd0), .z3ram_base2(8'd1),
 	.z3ram_ena2(amiga), .ichip_ena(1'b1), .chip8m(chip8m), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
 	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext || pk_hold), .ext_scr(pk_scr), .ext_card(1'b0), .scr_n(pk_all ? {6'd1, pk_hold} : 7'd2), .scr_all(pk_all), .snd_req(snq), .snd_ln(snl), .snd_ok(sno),
@@ -243,7 +247,7 @@ always_ff @(posedge clk) if (sndq != 0) begin
 		snq <= 1'b1; snl <= n; n_sq <= n_sq + 1;
 		for (int i = 0; i < 64; i++) begin sqw[i] <= shd[six({n, 6'(i)})]; sqv[i] <= she[six({n, 6'(i)})] == ep; end
 	end
-	else if (snq && sno) begin
+	else if (snq && sno && !lq_busy) begin
 		snq <= 1'b0; sgap <= 20 + $urandom_range(sndq); if (sqv != '0) n_sb <= n_sb + 1;
 		for (int i = 0; i < 64; i++) begin
 			logic [31:0] ad; logic [7:0] v; ad = {snl, 6'(i)}; v = mem.mem[ad[19:2]][8 * (3 - ad[1:0]) +: 8];
@@ -279,7 +283,7 @@ mem_port_model #(.AW(`MEM_AW), .MIRROR01(1), .DEVICE(1)) mem (
 	.clk(clk), .nreset(rst_n),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_blk(mem_blk), .mem_size(mem_size),
 	.mem_addr(`HI1 && mem_addr[31:28] == 4'd1 ? {4'd0, mem_addr[27:0]} : mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
-	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_berr(mem_berr), .mem_rdata(mem_rdata),
+	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_berr(mem_berr), .mem_rdata(mem_rdata), .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .lq_busy,
 	.snoop_stb(mem_snoop_stb), .snoop_addr(mem_snoop_addr),
 	.hold(hold), .tea_req(tea_req), .ext_rdata(32'd0),
 	.xfer_v(xfer_v), .xfer_rd(xfer_rd), .xfer_addr(xfer_addr), .xfer_fc(xfer_fc),
@@ -560,7 +564,7 @@ int          timeout, cap, resets, quiet;
 // counted in $F15A
 task automatic reset_core();
 	rst_req = 1'b1;
-	for (int i = 0; i < 20000 && !rst_ack; i++) @(posedge clk);
+	for (int i = 0; i < 20000 && (!rst_ack || lq_busy); i++) @(posedge clk);
 	if (!rst_ack) begin errors++; $display("FAIL: no rst_ack (cycle %0d)", cycles); end
 	rst_n = 1'b0; rst_req = 1'b0;
 	repeat (16) @(posedge clk);

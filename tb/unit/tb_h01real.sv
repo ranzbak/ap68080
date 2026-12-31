@@ -3,7 +3,7 @@
 // As tb_h01crit, but with the screen unit's own registers and raster (EAGA, rtl/eaga of MinimigAGA_TC64) in place of a model of them, a driver and resets.
 // LIB=<its rtl/eaga> tb/run_unit.sh h01real [+first=<n>] [+seeds=<n>] [+ln=<clocks a line>] [+case=1..13: a finding, the seed moves its timing] [NAME=value ...]; tb/run_h01crit.sh: all of it
 `default_nettype none
-module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter bit MAP = 1, parameter bit SOUND = 0, LONG = 0, B2B = 0, parameter int IDLE = 10);
+module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter bit MAP = 1, parameter bit SOUND = 0, LONG = 0, B2B = 0, LWB = 0, parameter int IDLE = 10);
 	localparam int AW = 21, NB = 18, NL = 60;
 	logic [15:0] blk [NB];
 	initial blk = '{16'h1100, 16'h1101, 16'h1105, 16'h1106, 16'h1145, 16'h1146, 16'h1109, 16'h110A, 16'h110B, 16'h110E, 16'h5105, 16'h2005, 16'h4005, 16'h4009, 16'h4000, 16'h4045, 16'h1180, 16'h5106};
@@ -16,18 +16,18 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 	endfunction
 	logic clk = 1'b0, rst_n = 1'b0;
 	always #5 clk = !clk;
-	logic [3:0] mem_blk;
+	logic [3:0] mem_blk; logic mem_lreq, mem_lroom, mem_lno, mem_wv, lq_busy;
 	logic mem_req, mem_write, mem_line, mem_ack, mem_burst, mem_berr, halted, xfer_v, xfer_rd, ev, ev_rd, ev_err, hold;
 	logic [1:0] mem_size; logic [2:0] mem_fc, xfer_fc, ev_fc; logic [3:0] ev_be;
 	logic [31:0] mem_addr, mem_wdata, mem_rdata, xfer_addr, ev_addr, ev_data, dpc;
 	logic ext_stb = 1'b0, ext_busy, mgb = 1'b0; logic [31:0] ext_addr = '0; logic irq = 1'b0;
 	logic snd_req = 1'b0, snd_ok; logic [31:6] snd_ln = '0; logic [6:0] sn = '0; logic sall = 1'b0, son = 1'b0, held = 1'b0;
-	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .LONG_LINE(LONG), .STORE_B2B(B2B), .EXT_IDLE(IDLE)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
-		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .z2ram_ena(1'b0), .z3ram_base0(5'b01000), .z3ram_ena0(1'b1), .z3ram_blk(16'h0022), .z3ram_base2(8'h20),
+	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .LONG_LINE(LONG), .STORE_B2B(B2B), .LINE_WB(LWB), .EXT_IDLE(IDLE)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
+		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .z2ram_ena(1'b0), .z3ram_base0(5'b01000), .z3ram_ena0(1'b1), .z3ram_blk(16'h0022), .z3ram_base2(8'h20),
 		.z3ram_ena2(1'b1), .ichip_ena(1'b1), .chip8m(1'b0), .slow_cfg(2'd0), .z3ram_rtg(1'b1), .snoop_stb(1'b0), .snoop_addr(32'd0), .ext_stb, .ext_addr(ext_addr[21:6]), .ext_busy, .ext_scr(escr), .ext_card(ext_addr[31:24] == 8'h40), .scr_n({en[6:1], eall ? ehold : en[0]}), .scr_all(eall), .snd_req, .snd_ln, .snd_ok, .ipl_n(irq ? 3'b011 : 3'b111), .ipl_v20(1'b0),
 		.cacr_out(), .vbr_out(), .nresetout(nrst), .cache_maint(), .debug_halted(halted), .debug_pc(dpc), .debug_fe());
 	logic [31:0] rdata;
-	mem_port_model #(.AW(20), .EXT(1)) mp (.clk, .nreset(rst_n), .mem_req, .mem_write, .mem_line, .mem_blk, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_rdata,
+	mem_port_model #(.AW(20), .EXT(1)) mp (.clk, .nreset(rst_n), .mem_req, .mem_write, .mem_line, .mem_blk, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .lq_busy, .mem_rdata,
 		.snoop_stb(), .snoop_addr(), .hold, .tea_req(1'b0), .ext_rdata(rdata), .xfer_v, .xfer_rd, .xfer_addr, .xfer_fc, .ev, .ev_rd, .ev_err, .ev_addr, .ev_data, .ev_be, .ev_fc);
 
 	int now = 0, errors = 0, seed, seeds, first, nops, verbose = 0;
@@ -194,7 +194,7 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 			snd_req <= 1'b1; snd_ln <= hl[x][31:6];
 			for (int i = 0; i < 64; i++) was[i] <= sh[ph(hl[x] + 32'(i))];
 		end
-		else if (snd_req && snd_ok) begin
+		else if (snd_req && snd_ok && !lq_busy) begin
 			snd_req <= 1'b0; sgap <= $urandom_range(3) == 0 ? $urandom_range(3000) : $urandom_range(100); n_snd <= n_snd + 1;
 			for (int i = 0; i < 64; i++) begin
 				logic [31:0] a; logic [7:0] v;
@@ -370,7 +370,7 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 		cbyte = v[8 * (3 - b % 4) +: 8];
 	endfunction
 	int q1 = 0, q2 = 0;
-	wire logic still = dut.backend.dcache.scnt == 0 && !dpush && !dut.backend.dcache.push2 && !dut.backend.dcache.dw_busy && !pv && !ev && !(xfer_v && !xfer_rd) && !ext_stb;
+	wire logic still = dut.backend.dcache.scnt == 0 && !dpush && !dut.backend.dcache.push2 && !dut.backend.dcache.dw_busy && !lq_busy && !pv && !ev && !(xfer_v && !xfer_rd) && !ext_stb;
 	task automatic check(input logic full);
 		for (int i = 0; i < NL; i++) begin
 			int s, w; logic [3:0] dd; logic a;

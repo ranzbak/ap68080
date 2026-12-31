@@ -21,7 +21,7 @@
 //   stores into the lines of the sound must be in memory at rst_ack; +big (MAP=1): two dirty lines in every set, then CPUSHA, a push for the unit that takes one of the two, CPUSHP; +lim=<n> clocks for a program
 // Checked: registers and memory at the end; first of all a line of the card read, changed by the unit and read again; a job waits for the posted store only, however busy the CPU is; that all of this has happened.
 `default_nettype none
-module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bit MAP = 0, parameter bit SOUND = 0, LONG = 0, B2B = 0);
+module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bit MAP = 0, parameter bit SOUND = 0, LONG = 0, B2B = 0, LWB = 0);
 	localparam int AW = 20, HOT = 32'h10000, HC = HOT + 60, HC2 = 32'hF0C0, CB = MAP ? 32'h11000000 : 32'h01000000, SRC = MAP ? 0 : 2;
 	function automatic logic [AW-1:0] ph(input logic [31:0] ad);        // where the address lies in m, b, own
 		ph = ad[AW-1:0];
@@ -33,18 +33,18 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	endfunction
 	logic clk = 1'b0, rst_n = 1'b0;
 	always #5 clk = !clk;
-	logic [3:0] mem_blk;
+	logic [3:0] mem_blk; logic mem_lreq, mem_lroom, mem_lno, mem_wv, lq_busy;
 	logic mem_req, mem_write, mem_line, mem_ack, mem_burst, mem_berr, halted, xfer_v, xfer_rd, ev, ev_rd, ev_err, hold;
 	logic [1:0] mem_size; logic [2:0] mem_fc, xfer_fc, ev_fc; logic [3:0] ev_be;
 	logic [31:0] mem_addr, mem_wdata, mem_rdata, xfer_addr, ev_addr, ev_data;
 	logic rq = 1'b0, ra_, cinv, big; int gap, lim, rstq, n_rq = 0, n_rqa = 0, n_cinv = 0; logic ext_stb = 1'b0, ext_busy; logic [31:0] ext_addr = '0; logic irq = 1'b0;
 	logic snd_req = 1'b0, snd_ok; logic [31:6] snd_ln = '0; logic [6:0] sn = '0; logic sall = 1'b0;
-	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .LONG_LINE(LONG), .STORE_B2B(B2B), .EXT_IDLE(10)) dut (.clk, .rst_n, .rst_req(rq), .rst_ack(ra_), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
-		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .z2ram_ena(1'b0), .z3ram_base0(5'b01000), .z3ram_ena0(1'b1), .z3ram_blk(16'd0), .z3ram_base2(CB[31:24]),
+	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .LONG_LINE(LONG), .STORE_B2B(B2B), .LINE_WB(LWB), .EXT_IDLE(10)) dut (.clk, .rst_n, .rst_req(rq), .rst_ack(ra_), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
+		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .z2ram_ena(1'b0), .z3ram_base0(5'b01000), .z3ram_ena0(1'b1), .z3ram_blk(16'd0), .z3ram_base2(CB[31:24]),
 		.z3ram_ena2(1'b1), .ichip_ena(1'b1), .chip8m(1'b0), .slow_cfg(2'd0), .z3ram_rtg(1'b1), .snoop_stb(1'b0), .snoop_addr(32'd0), .ext_stb, .ext_addr(ext_addr[21:6]), .ext_busy, .ext_scr(son), .ext_card(ext_addr[31:24] == 8'h40), .scr_n({sn[6:1], sall ? held : sn[0]}), .scr_all(MAP && sall), .snd_req, .snd_ln, .snd_ok, .ipl_n(irq ? 3'b011 : 3'b111), .ipl_v20(1'b0),
 		.cacr_out(), .vbr_out(), .nresetout(), .cache_maint(), .debug_halted(halted), .debug_pc(), .debug_fe());
 	logic [31:0] rdata;
-	mem_port_model #(.AW(AW), .EXT(1)) mp (.clk, .nreset(rst_n), .mem_req, .mem_write, .mem_line, .mem_blk, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_rdata,
+	mem_port_model #(.AW(AW), .EXT(1)) mp (.clk, .nreset(rst_n), .mem_req, .mem_write, .mem_line, .mem_blk, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .lq_busy, .mem_rdata,
 		.snoop_stb(), .snoop_addr(), .hold, .tea_req(1'b0), .ext_rdata(rdata), .xfer_v, .xfer_rd, .xfer_addr, .xfer_fc, .ev, .ev_rd, .ev_err, .ev_addr, .ev_data, .ev_be, .ev_fc);
 
 	//---------------------------------------------------------------- memory: bytes; one posted store
@@ -156,7 +156,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		if (dut.backend.dcache.ks == 6 && dut.backend.dcache.scnt != 0) n_ovt <= n_ovt + 1;
 		// a CPUSH that ends for an interrupt has written 16 bytes or looked at eight sets
 		if (dut.backend.dcache.cm) begin did <= 1'b0; if (dut.backend.dcache.ks != 0 || dut.backend.dcache.k_bus) begin errors++; $display("FAIL extw seed %0d clock %0d: a CPUSH beside a look", seed, now); end end
-		else if (!dut.backend.dcache.ins && ((dut.backend.dcache.ks == 4 && dut.backend.dcache.dw_rdy && dut.backend.dcache.kl == 3) || (dut.backend.dcache.ks == 5 && dut.backend.dcache.kmark))) did <= 1'b1;
+		else if (!dut.backend.dcache.ins && ((dut.backend.dcache.ks == 4 && (dut.backend.dcache.dw_rdy || dut.backend.dcache.l_v) && dut.backend.dcache.kl == 3) || (dut.backend.dcache.ks == 5 && dut.backend.dcache.kmark))) did <= 1'b1;
 		if (rst_n && dut.backend.dcache.kcm && dut.backend.dcache.ks == 5 && dut.backend.dcache.kcut && !did && !dut.backend.dcache.cm_cut) begin errors++; $display("FAIL extw seed %0d clock %0d: a CPUSH ends with nothing done", seed, now); end
 		// a CPUSH is still what it was when it goes on
 		if (dut.backend.dcache.cm) begin cm_was <= dut.backend.dcache.cm_op; cm_pg <= dut.backend.dcache.cm_addr[31:12]; end
@@ -173,7 +173,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 			snd_req <= 1'b1; snd_ln <= sad[31:6];
 			for (int i = 0; i < 64; i++) was[i] <= sh[ph({sad[31:6], 6'(i)})];        // what has left the store buffer; sh: below
 		end
-		else if (snd_req && snd_ok) begin
+		else if (snd_req && snd_ok && !lq_busy) begin
 			snd_req <= 1'b0; sgap <= gap >= 0 ? $urandom_range(gap) : $urandom_range(3) == 0 ? $urandom_range(3000) : $urandom_range(100); n_snd <= n_snd + 1; if (rq) n_rqa <= n_rqa + 1; if (dut.backend.dcache.ks != 0 && !dut.backend.dcache.kop.push) n_cinv <= n_cinv + 1;
 			for (int i = 0; i < 64; i++) begin
 				logic [AW-1:0] p; logic [7:0] v;
@@ -628,7 +628,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 			#1 rst_n = 1'b1; now = 0; stopat = 2000 + $urandom_range(60000);
 			// (seed 507 needs 5,000,000 clocks: slow memory, a CPUSHA in the handler that takes longer than 2**EXT_IDLE, an interrupt every 2,450 clocks)
 			while ({m['h5E00], m['h5E01], m['h5E02], m['h5E03]} != 32'h600DF00D && now < lim && !halted && errors == 0 && !(rstq != 0 && now > stopat)) @(posedge clk);
-			if (rstq != 0 && errors == 0) begin rq = 1'b1; t0 = now; while (!ra_ && errors == 0) begin @(posedge clk); if (now - t0 > 3000000) fail("no rst_ack"); end #1; rst_n = 1'b0; rq = 1'b0; n_rq++; repeat (100) @(posedge clk); #1;
+			if (rstq != 0 && errors == 0) begin rq = 1'b1; t0 = now; while ((!ra_ || lq_busy) && errors == 0) begin @(posedge clk); if (now - t0 > 3000000) fail("no rst_ack"); end #1; rst_n = 1'b0; rq = 1'b0; n_rq++; repeat (100) @(posedge clk); #1;
 				for (int i = 'h50000; i < 'hB0000; i++) if ((i < 'h80000 || i >= 'hA0000) && m[i] != sh[i]) fail($sformatf("reset: memory at %05x is %02x, stored was %02x", i, m[i], sh[i])); continue; end
 			repeat (300) @(posedge clk);
 			#1;
