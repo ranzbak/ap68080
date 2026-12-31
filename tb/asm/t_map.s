@@ -14,8 +14,11 @@
 ;  20  EXT_SCREEN: an address without a mode is no name		21  a mode: everything is pushed	22  ... and goes through until the CPU flips
 ;  23  an address: its blocks are pushed, no other		24  back to one that is marked, and the same mode again: no push
 ;  25  a Copper names a picture: everything, without a store of the CPU		26  ... until the CPU flips	27  no picture, and the marks go
-;  28  an interrupt at every clock around an address: pushed	29  ... whose handler names another one: both are
+;  28  an interrupt at every clock around an address: pushed	29  ... whose handler names another one: both are, the handler's before its store
 ;  30  a name written by bytes: everything			31  the mode goes off around the store of an address, then a mode is named: pushed
+;  33  an interrupt between a start's question and the start, whose handler continues a job
+;  34  a start at every clock around the end of the marks
+;  35  everything goes through, an address, and a new mode right behind it: that stays		36  ... a start with a size that is none, then the CPU flips: that stays
 ;  32  names and start by MOVEM, MOVE16, long words over their edges, words, 64-bit stores
 FAILREG	equ	$F100
 DONEREG	equ	$F102
@@ -41,6 +44,7 @@ LIMIT	equ	567			; 5 us, as in t_cpushirq
 nirq	equ	$3600
 maxl	equ	$3608
 hand	equ	$360C			; what the handler does beside
+late	equ	$3610			; its picture was not in memory yet
 P1	equ	$2040			; the two places of a block
 P2	equ	$C7F8
 
@@ -406,6 +410,43 @@ again:	lea	table(pc),a3
 	bsr	which
 	cmp.l	#$1FE6,d0
 	need	eq,23
+	move.w	#$0102,(MODE).l		; everything; then an address and another mode behind it, by one instruction
+	bsr	short
+	move.l	#$110A0000,d0
+	moveq	#0,d1
+	move.l	#$01030000,d2
+	lea	(ADR).l,a0
+	movem.l	d0-d2,(a0)
+	nop
+	bsr	short
+	bsr	stain
+	bsr	which
+	cmp.l	#$FFFE,d0
+	need	eq,35
+	move.w	#$0102,(MODE).l		; everything; a start whose texture has a size that is none; the CPU flips
+	bsr	short
+	move.w	(SIZE).l,d2
+	move.w	#3,(SIZE).l
+	move.w	#16,(START).l
+	nop
+	bsr	short
+	move.l	#$110A0000,(ADR).l
+	nop
+	bsr	short
+	bsr	stain
+	bsr	which
+	cmp.l	#$FFFE,d0
+	need	eq,36
+	move.w	d2,(SIZE).l
+	move.w	#$10,(POKEC).l
+	idle
+	move.w	#$30,(POKEC).l
+	move.l	#$110A0000,(ADR).l
+	nop
+	bsr	stain
+	bsr	which
+	cmp.l	#$1F66,d0		; (the marks of $1105 have gone)
+	need	eq,23
 	move.w	#$70,(POKEC).l		; a Copper
 	bsr	short
 	bsr	which
@@ -435,6 +476,67 @@ again:	lea	table(pc),a3
 	bsr	which
 	tst.l	d0
 	need	eq,27
+; a handler that continues a job when the marks have gone, around a start: everything, also between that start's question and the start itself
+	move.l	#START,(WLO).l
+	move.l	#START+2,(WHI).l
+	moveq	#8,d3
+.q:	moveq	#0,d6
+	move.w	d3,d6
+	move.w	#$10,(POKEC).l
+	idle
+	clr.l	(nirq).l
+	clr.l	(late).l
+	move.l	#3,(hand).l
+	clr.l	(WWR).l
+	nop
+	move.w	#$2000,sr
+	move.w	d3,(IRQIN).l
+	move.w	#8,(START).l
+	nop
+.qw:	tst.l	(nirq).l
+	beq.s	.qw
+	move.w	#$2700,sr
+	tst.l	(late).l
+	beq.s	.qn
+	bsr	stain
+	bsr	which
+	cmp.l	#$FFFE,d0
+	need	eq,33
+.qn:	addq.w	#1,d3
+	cmp.w	#70,d3
+	blo	.q
+; a start at every clock around the end of the marks: they stay, or are made again
+	moveq	#0,d4
+	moveq	#0,d3
+.z:	moveq	#0,d6
+	move.w	d3,d6
+	idle
+	lea	.zc(pc),a0
+	add.l	d3,a0
+	add.l	d3,a0
+	move.w	#8,(START).l
+	nop
+	move.l	(CLOCK).l,d1
+	add.l	#4096-70,d1
+.zw:	cmp.l	(CLOCK).l,d1
+	bhi.s	.zw
+	jmp	(a0)
+.zc:	rept	100
+	add.l	d0,d0
+	endr
+	move.w	#8,(START).l
+	nop
+	bsr	stain
+	bsr	which
+	tst.l	d4
+	bne.s	.zn
+	move.l	d0,d4
+	need	ne,34
+.zn:	cmp.l	d0,d4
+	need	eq,34
+	addq.w	#1,d3
+	cmp.w	#100,d3
+	bls	.z
 ; interrupts around an address
 	move.w	#$30,(POKEC).l
 	moveq	#8,d3
@@ -462,6 +564,7 @@ again:	lea	table(pc),a3
 	move.w	#$30,(POKEC).l
 	bsr	stain
 	clr.l	(nirq).l
+	clr.l	(late).l
 	move.l	#2,(hand).l
 	move.w	#$2000,sr
 	move.w	d3,(IRQIN).l
@@ -474,6 +577,8 @@ again:	lea	table(pc),a3
 	bsr	which
 	and.w	#$1C1C,d0
 	cmp.w	#$1C1C,d0
+	need	eq,29
+	tst.l	(late).l
 	need	eq,29
 	addq.w	#1,d3
 	cmp.w	#70,d3
@@ -501,7 +606,10 @@ again:	lea	table(pc),a3
 	cmp.w	#81,d3
 	bne	.o
 	bra	bytes
-.go:	move.w	#0,(POKEC).l
+.go:	move.l	d0,($3700).l		; (these leave first: the mode goes off some clocks later)
+	move.l	d0,($3700).l
+	move.l	d0,($3700).l
+	move.w	#0,(POKEC).l
 	jmp	(a0)
 .chain:	rept	80
 	add.l	d0,d0
@@ -744,5 +852,20 @@ h_irq:	move.l	(CLOCK).l,d7
 	move.l	#$11080000,(ZDST).l
 	movem.l	(sp)+,d0-d1
 .e:	rte
-.s:	move.l	#$11020000,(ADR).l
+.s:	cmp.l	#3,(hand).l
+	beq.s	.c
+	move.l	#$11020000,(ADR).l
+	nop
+	move.l	d0,-(sp)
+	move.l	d5,d0
+	addq.l	#2,d0
+	cmp.l	($32140).l,d0		; what "stain" wrote at P1 of block 3, which nothing else marks: the picture is out before the store that names it
+	beq.s	.k
+	move.l	#1,(late).l
+.k:	move.l	(sp)+,d0
 	rte
+.c:	tst.l	(WWR).l			; the start of the program has not been done: this one continues a job that nobody knows
+	bne.s	.d
+	move.l	#1,(late).l
+	move.w	#$8008,(START).l
+.d:	rte
