@@ -12,7 +12,7 @@ module full #(parameter int PIPES = 1, parameter int NF = 12, parameter int NB =
 	output logic  [2:0]       mem_fc,
 	input  wire logic         mem_ack, mem_burst, mem_berr,
 	input  wire logic [31:0]  mem_rdata,
-	input  wire logic         z2ram_ena, z3ram_ena0, z3ram_ena2, z3ram_rtg, ichip_ena,
+	input  wire logic         z2ram_ena, z3ram_ena0, z3ram_ena2, z3ram_rtg, ichip_ena, chip8m,
 	input  wire logic  [4:0]  z3ram_base0,
 	input  wire logic [15:0]  z3ram_blk,
 	input  wire logic  [7:0]  z3ram_base2,
@@ -29,7 +29,7 @@ module full #(parameter int PIPES = 1, parameter int NF = 12, parameter int NB =
 	typedef struct packed {
 		logic        rst_n, rst_req, ack, burst, berr;
 		logic [31:0] rdata;
-		logic        z2, z0, z3, rtg, ic;
+		logic        z2, z0, z3, rtg, ic, c8;
 		logic  [4:0] b0;
 		logic [15:0] blk;
 		logic  [7:0] b2;
@@ -51,7 +51,7 @@ module full #(parameter int PIPES = 1, parameter int NF = 12, parameter int NB =
 	i_t i;
 	o_t o;
 	always_ff @(posedge clk) begin
-		i <= {rst_n, rst_req, mem_ack, mem_burst, mem_berr, mem_rdata, z2ram_ena, z3ram_ena0, z3ram_ena2, z3ram_rtg, ichip_ena, z3ram_base0,
+		i <= {rst_n, rst_req, mem_ack, mem_burst, mem_berr, mem_rdata, z2ram_ena, z3ram_ena0, z3ram_ena2, z3ram_rtg, ichip_ena, chip8m, z3ram_base0,
 		      z3ram_blk, z3ram_base2, slow_cfg, snoop_stb, snoop_addr, ipl_n};
 		{rst_ack, mem_req, mem_write, mem_instr, mem_line, mem_cach, mem_size, mem_addr, mem_wdata, mem_fc, cacr_out, vbr_out, nresetout,
 		 cache_maint, debug_halted, debug_pc, debug_fe} <= o;
@@ -59,7 +59,7 @@ module full #(parameter int PIPES = 1, parameter int NF = 12, parameter int NB =
 	ap68080 #(.PIPES(PIPES), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK)) dut (.clk, .rst_n(i.rst_n), .rst_req(i.rst_req), .rst_ack(o.rst_ack), .mem_req(o.req), .mem_write(o.write), .mem_instr(o.instr), .mem_line(o.line),
 		.mem_cach(o.cach), .mem_size(o.size), .mem_addr(o.addr), .mem_wdata(o.wdata), .mem_fc(o.fc),
 		.mem_ack(i.ack), .mem_burst(i.burst), .mem_berr(i.berr), .mem_rdata(i.rdata),
-		.z2ram_ena(i.z2), .z3ram_ena0(i.z0), .z3ram_ena2(i.z3), .z3ram_rtg(i.rtg), .ichip_ena(i.ic), .z3ram_base0(i.b0),
+		.z2ram_ena(i.z2), .z3ram_ena0(i.z0), .z3ram_ena2(i.z3), .z3ram_rtg(i.rtg), .ichip_ena(i.ic), .chip8m(i.c8), .z3ram_base0(i.b0),
 		.z3ram_blk(i.blk), .z3ram_base2(i.b2), .slow_cfg(i.slow), .snoop_stb(i.ss), .snoop_addr(i.sa), .ext_stb(1'b0), .ext_addr('0), .ext_busy(1'b0), .ext_scr(1'b0), .ipl_n(i.ipl),
 		.cacr_out(o.cacr), .vbr_out(o.vbr), .nresetout(o.nro), .cache_maint(o.cm), .debug_halted(o.halted), .debug_pc(o.pc), .debug_fe(o.fe));
 

@@ -47,6 +47,7 @@ module ap68080
 	input  wire logic [31:0]  mem_rdata,
 	// regions
 	input  wire logic         z2ram_ena, z3ram_ena0, z3ram_ena2, z3ram_rtg, ichip_ena,
+	input  wire logic         chip8m,                      // chip RAM goes up to $7FFFFF, not $1FFFFF
 	input  wire logic  [4:0]  z3ram_base0,
 	input  wire logic [15:0]  z3ram_blk,
 	input  wire logic  [7:0]  z3ram_base2,
@@ -84,16 +85,16 @@ module ap68080
 	//----------------------------------------------------------------------
 	typedef struct packed { logic data, code, mem; } cach_t;      // mem: reading it has no side effect
 	function automatic cach_t region(input logic [31:16] a);
-		logic lo, fast, chip, slow, rom;
+		logic lo, fast, isc, slow, rom;
 		lo   = a[31:24] == 8'd0;
 		fast = (z3ram_ena0 && a[31:27] == z3ram_base0) || z3ram_blk[a[31:28]] || (z3ram_ena2 && a[31:24] == z3ram_base2) ||
 		       (z2ram_ena && lo && (a[23] ^ |a[22:21]));
-		chip = lo && a[23:21] == 3'd0 && ichip_ena;
+		isc  = lo && !a[23] && (a[22:21] == 2'd0 || chip8m);
 		slow = lo && ((a[23:20] == 4'hC && (a[19] ? slow_cfg[1] : slow_cfg != 2'd0)) || (a[23:19] == 5'b11010 && slow_cfg == 2'b11));
 		rom  = lo && (a[23:20] == 4'hF || a[23:19] == 5'b11100);
 		region.data = fast;
-		region.code = fast || chip || slow || rom;
-		region.mem  = fast || (lo && a[23:21] == 3'd0) || slow || rom;
+		region.code = fast || (isc && ichip_ena) || slow || rom;
+		region.mem  = fast || isc || slow || rom;
 	endfunction
 	// DTT0/1, ITT0/1: the one that matches decides, the first if both do (UM 3.1.3)
 	function automatic logic match(input logic [31:0] t, input logic [31:24] a, input logic su);

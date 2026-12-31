@@ -45,7 +45,7 @@ checksum of both comes from the AP68040.
 one is answered twice), `t_exc_places` has every kind of exception behind every kind of busy pipeline, in user and
 supervisor mode, with T1, T0 and without trace.
 **Region maps.** `tb_ap68080.sv` has two (`$F180`, `+amiga`): all fast RAM, and an Amiga's: chip RAM at 0, fast RAM at `$01000000`, a device
-at `$00DFF000`. `t_region` (T020) uses the second and compares a log of the device's accesses. Any program can run with `+amiga`: then all its data
+at `$00DFF000`. `t_region` (T020) uses the second and compares a log of the device's accesses. With bit 1 chip RAM goes up to `$7FFFFF`, bit 2 mirrors the memory there (`t_chip8m`). Any program can run with `+amiga`: then all its data
 is noncachable.
 **Cache modes** (T020). The bench's memory is there again at `$01000000`, `$02000000` and `$03000000`, the whole megabyte. `t_ttmode` gives each copy its own mode and so sees
 what memory holds and what the cache does. It must not ask which line was evicted: the reference model has 16-byte lines. `+cb`: everything but the bench's

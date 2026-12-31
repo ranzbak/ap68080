@@ -15,7 +15,7 @@ section 5, and at the top of the superproject's `rtl/soc/ap68040_minimig.sv`.
 | Before a reset | `rst_req` (in), `rst_ack` (out) | `MEMORY.md` section 4, "Resets": a level until `rst_n` falls; tie it low if nothing uses it. |
 | Memory request (out) | `mem_req`, `mem_write`, `mem_instr`, `mem_size[1:0]`, `mem_line`, `mem_addr[31:0]`, `mem_wdata[31:0]`, `mem_fc[2:0]`, `mem_cach` | `mem_req` is a level until the last `mem_ack`; `mem_line` asks for a 16-byte burst |
 | Memory answer (in) | `mem_ack`, `mem_burst`, `mem_rdata[31:0]`, `mem_berr` | `mem_ack` is one clock per beat |
-| Regions (in) | `z2ram_ena`, `z3ram_*`, `ichip_ena`, `slow_cfg`, `z3ram_rtg` | which addresses are cachable, device or RTG: `MEMORY.md` section 1 |
+| Regions (in) | `z2ram_ena`, `z3ram_*`, `ichip_ena`, `chip8m`, `slow_cfg`, `z3ram_rtg` | which addresses are cachable, device or RTG: `MEMORY.md` section 1 |
 | External writes (in) | `snoop_stb`, `snoop_addr[31:0]` | a write by the chipset to chip RAM, one clock, in every clock if need be: `MEMORY.md` section 4 |
 | A unit behind the data cache (in) | `ext_stb`, `ext_addr[21:6]`, `ext_busy` | `EXT_WRITER=1` only, else tie them low. `ext_stb`: the unit has written into these 64 bytes and the memory controller has accepted it; one clock, at most every second one, none after `ext_busy` falls. The address is modulo 4 MB, the DDR3 address does. `ext_busy`: jobs run or wait, or a picture in cached memory is on the screen: `MEMORY.md` section 4 |
 | A screen unit behind it (in) | `ext_scr` | `EXT_SCREEN=1` only, else tie it low. Level: a mode is on, so a store to the screen's address counts: `MEMORY.md` section 4 |

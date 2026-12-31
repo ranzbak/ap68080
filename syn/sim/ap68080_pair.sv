@@ -13,7 +13,7 @@ module ap68080_pair #(
 	output logic  [2:0]       mem_fc,
 	input  wire logic         mem_ack, mem_burst, mem_berr,
 	input  wire logic [31:0]  mem_rdata,
-	input  wire logic         z2ram_ena, z3ram_ena0, z3ram_ena2, z3ram_rtg, ichip_ena,
+	input  wire logic         z2ram_ena, z3ram_ena0, z3ram_ena2, z3ram_rtg, ichip_ena, chip8m,
 	input  wire logic  [4:0]  z3ram_base0,
 	input  wire logic [15:0]  z3ram_blk,
 	input  wire logic  [7:0]  z3ram_base2,
