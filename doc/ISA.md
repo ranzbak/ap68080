@@ -154,6 +154,9 @@ set real software uses (survey of released programs in the AP68040's `doc/AMMX.m
 
 Status: in work (T087). The reference model has the 128-bit form (`Config::ammx128`), the core will have it behind the parameter `AMMX128`, default 0; with 0 its codes are line F.
 
+**How a program finds out.** On the bench bit 17 of the long word `$F2E8` is `AMMX128`. That word is the bench's memory, not a register of the core, and the core has no register with such a bit: on a
+board a program runs one instruction of this form (`VAND V0,V0,V0`, `$FE00 $0048`) with a line F handler of its own.
+
 **AMMX in 64 and in 128 bits.** The core runs both forms. The 64-bit form, on E0-E23 and D0-D7, is the one that existing programs use (RiVA, mpega.library, DOpus). The 128-bit form, on V0-V31, is
 Apollo's new one, here as its alpha core 13012 describes it. Apollo removes the 64-bit form from its new cores.
 
