@@ -24,6 +24,7 @@ module ap68080_exec
 	import ap68080_pkg::ex_t, ap68080_pkg::ee_t, ap68080_pkg::ag_t, ap68080_pkg::late_t, ap68080_pkg::U_FP;
 #(
 	parameter int PIPES = ap68080_pkg::PIPES,
+	parameter bit PAIR_V = ap68080_pkg::PAIR_V,
 	parameter int LSW   = ap68080_pkg::LSW
 )(
 	input  wire logic                          clk, rst, kill,
@@ -257,7 +258,7 @@ module ap68080_exec
 			ex_mis[g] = ex_x[g].br != BR_NONE && (taken[g] != ex_x[g].pred || ex_em[g] ||
 				(ex_x[g].br == BR_A && a[g] != ex_x[0].alt) || (g == 0 && ex_x[g].br == BR_B && b[g] != ex_x[0].alt));
 			ex_odd[g] = (ex_x[g].br == BR_A && a[g][0]) || (g == 0 && ex_x[g].br == BR_B && b[g][0]) || (ex_x[g].br == BR_EA && ex_x[0].alt[0]);
-			ex_tgt[g] = ex_x[g].br == BR_A ? a[g] : g == 0 && ex_x[g].br == BR_B ? b[g] : ex_x[0].alt;
+			ex_tgt[g] = ex_x[g].br == BR_A || (PAIR_V && g != 0 && ex_x[g].v) ? a[g] : g == 0 && ex_x[g].br == BR_B ? b[g] : ex_x[0].alt;
 		end
 		// a DBcc whose condition holds leaves its register alone
 		logic [31:0] r;

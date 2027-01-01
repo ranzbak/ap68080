@@ -26,6 +26,7 @@ module ap68080_agen
 	parameter int PIPES = ap68080_pkg::PIPES,
 	parameter bit FUSE  = ap68080_pkg::FUSE,
 	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
+	parameter bit PAIR_V  = ap68080_pkg::PAIR_V,
 	parameter int LSW   = ap68080_pkg::LSW,
 	parameter bit AMMX128 = ap68080_pkg::AMMX128,
 	parameter int QD    = 16
@@ -121,7 +122,8 @@ module ap68080_agen
 		slot1 = x;
 		slot1.ccr_we = {x.ccr_we[4], {4{x.ccr_we[0]}}};
 		slot1.br = v ? x.br : BR_NONE;
-		{slot1.a_sxw, slot1.a_upd, slot1.imm_b, slot1.alt, slot1.fb, slot1.n, slot1.late, slot1.wst, slot1.swp, slot1.v} = '0;
+		{slot1.a_sxw, slot1.a_upd, slot1.imm_b, slot1.alt, slot1.fb, slot1.n, slot1.late, slot1.wst, slot1.swp} = '0;
+		slot1.v  = PAIR_V && v && x.v;             // (a branch whose target is operand a: below)
 		slot1.un = ap68080_pkg::U_NONE; slot1.last = 1'b1;
 		slot1.lb = FUSE && v && x.lb;
 	endfunction
@@ -164,7 +166,10 @@ module ap68080_agen
 		end
 		in_g.pc   = iy.pc;
 		in_g.ilen = iy.ilen;
-		if (PIPES > 1 && in_v[PIPES-1] && iu[PIPES-1].br != BR_NONE) in_g.x[0].alt = iu[PIPES-1].target;
+		if (PIPES > 1 && in_v[PIPES-1] && iu[PIPES-1].br != BR_NONE) begin
+			if (PAIR_V && (in_uop[0].un == ap68080_pkg::U_AM || in_uop[0].wst)) begin in_g.x[PIPES-1].v = 1'b1; in_g.x[PIPES-1].a_src = OS_IMM; in_g.x[PIPES-1].imm = iu[PIPES-1].target; end      // (`alt` has the AMMX instruction's words)
+			else in_g.x[0].alt = iu[PIPES-1].target;
+		end
 	end
 
 	//----------------------------------------------------------------------
@@ -499,7 +504,10 @@ module ap68080_agen
 		if (rr.a.fp.bc) ag_x[0].imm_b[1:0] <= bsr;
 		if (f_left && ((rr.a.fp.sd && !rr.a.fp.se) || rr.a.fp.cr)) begin ag_x[0].un <= ap68080_pkg::U_NONE; ag_x[0].wst <= 1'b1; end
 		for (int p = 0; p < PIPES; p++)
-			if (rr.x[p].br == BR_COND && rr.x[p].pred) ag_x[0].alt <= rr.pc + {27'd0, rr.ilen, 1'b0};
+			if (rr.x[p].br == BR_COND && rr.x[p].pred) begin
+				if (PAIR_V && p != 0 && rr.x[p].v) ag_x[p].imm <= rr.pc + {27'd0, rr.ilen, 1'b0};
+				else ag_x[0].alt <= rr.pc + {27'd0, rr.ilen, 1'b0};
+			end
 		ag_o <= rrd; ag_s <= rrs;
 		if (rr_aq != '0) begin ag_o[1] <= '0; ag_s[1] <= F_OWN; end
 		ag_scale <= rr.a.scale; ag_idx_l <= rr.a.idx_l;
@@ -618,7 +626,8 @@ module ap68080_agen
 			x = iu[0]; y = iu[PIPES-1];
 			bad_pair = "";
 			for (int p = 0; p < PIPES; p++)
-				if (!iu[p].last || iu[p].exc != 8'd0 || in_uop[p].un != ap68080_pkg::U_NONE || in_uop[p].n != 3'd0 || in_uop[p].late || in_uop[p].wst || in_uop[p].swp ||
+				if (!iu[p].last || iu[p].exc != 8'd0 || in_uop[p].swp || ((in_uop[p].un != ap68080_pkg::U_NONE || in_uop[p].n != 3'd0 || in_uop[p].late || in_uop[p].wst) &&
+				     !(PAIR_V && p == 0 && (in_uop[0].un == ap68080_pkg::U_AM || (in_uop[0].wst && in_uop[0].un == ap68080_pkg::U_NONE)) && !x.d_v && y.mem == M_NONE)) ||
 				    iu[p].op == OP_CHK || iu[p].op == OP_TRAPCC) bad_pair = "a uop that has to come alone";
 			if (!(y.op inside {OP_MOV, OP_ADD, OP_SUB, OP_CMP, OP_AND, OP_OR, OP_EOR, OP_NOT, OP_NEG, OP_CLR, OP_EXT, OP_EXTB, OP_SWAP, OP_BCC, OP_DBCC}) || y.a_sxw || y.a_upd || y.imm_b != '0 ||
 			    y.b_src == OS_IMM || y.br == BR_B || !(y.ccr_we inside {5'd0, 5'h0F, 5'h1F})) bad_pair = "a uop that slot 1 cannot do";

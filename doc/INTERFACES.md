@@ -2,7 +2,7 @@
 
 ## 1. Top level `ap68080`
 
-Parameters (defaults in brackets): `PIPES` (2), `FUSE` (1), `PAIR_ST` (1), `PAIR_MA` (1), `PAIR_LU` (1), `PAIR_UN` (1; these five for `PIPES=2` only), `X080` (1), `FINT_HW` (1), `FTRANS_HW` (1; FSIN, FCOS, FSINCOS, FTAN), `FPU_BANK` (0; 1: FP8 to FP31 behind a BANK prefix, 2: three operands too; needs `X080` and `FINT_HW`; ISA.md 8.24), `PCR_MODE` (1; ISA.md C11), `DC_KB` (64), `IC_KB` (32),
+Parameters (defaults in brackets): `PIPES` (2), `FUSE` (1), `PAIR_ST` (1), `PAIR_MA` (1), `PAIR_LU` (1), `PAIR_UN` (1; these five for `PIPES=2` only), `PAIR_V` (0; with `PIPES=2` and `LSW=16`), `X080` (1), `FINT_HW` (1), `FTRANS_HW` (1; FSIN, FCOS, FSINCOS, FTAN), `FPU_BANK` (0; 1: FP8 to FP31 behind a BANK prefix, 2: three operands too; needs `X080` and `FINT_HW`; ISA.md 8.24), `PCR_MODE` (1; ISA.md C11), `DC_KB` (64), `IC_KB` (32),
 `FPU_DIV` (1), `FPU` (1; 0 removes the FPU for trial fits only, never for a shipped image), `BTC_N` (1024),
 `BTC_WAYS` (4), `BHT_N` (4096), `RAS_N` (16), `SB_N` (4), `XC7` (0), `EXT_WRITER` (0; 1: the data cache beside a unit that writes behind it, `MEMORY.md` section 4) with `EXT_IDLE` (17) and `EXT_SCREEN` (0; 1: and beside a screen unit, the same section), `EXT_MAP` (0; 1: write-through for their blocks only), `EXT_SOUND` (0; 1: a unit that asks for each line) and `LONG_LINE` (0; 1: a cached line is read with one request, `mem_blk`; `MEMORY.md` section 5) and `STORE_B2B` (0; 1: the bus unit takes the next store while it ends one, the same section) and `LINE_WB` (0; 1: the dirty blocks of a line leave in one job, `mem_lreq`, the same section).
 

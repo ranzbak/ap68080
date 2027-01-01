@@ -22,6 +22,7 @@ Build parameters (all in `ap68080_pkg.sv`; the complete list with defaults is in
 | `PAIR_MA` | 0, 1 | 1 | ... MOVEA.L Rn,An in slot 0 beside an address |
 | `PAIR_LU` | 0, 1 | 1 | ... the last uop of a MOVE from memory to memory or a PEA in slot 0 |
 | `PAIR_UN` | 0, 1 | 1 | ... NEG, NEGX and NOT |
+| `PAIR_V` | 0, 1 | 0 | an integer instruction beside an AMMX step (section 4, T087), with `PIPES=2` and `LSW=16` |
 | `X080` | 0, 1 | 1 | 68080 behaviour where it conflicts with the 68040 (`ISA.md` section 6) |
 | `FINT_HW` | 0, 1 | 1 | FINT/FINTRZ in hardware |
 | `FTRANS_HW` | 0, 1 | 1 | FSIN, FCOS, FSINCOS, FTAN by a program in the FPU (section 9); 0: vector 11, as a 68040 |
@@ -293,6 +294,13 @@ A slow access of either slot replays both.
 - *One uop*: what can come between two instructions comes behind the last uop of the first; the ones before it have committed. So the last one may have a partner. It is allowed where the uops
   before it leave only T0 and an address register (MOVE.2, PEA.0). Not in slot 1: the first uop is no end of an instruction, and a cut there would be one more case.
 - *NEG, NEGX, NOT* went alone because NBCD, which needs the slow unit, had the same microcode routine.
+
+**An integer instruction beside an AMMX step** (`PAIR_V`, off). The AMMX instruction's last step is in slot 0, the integer instruction behind it in slot 1; the other order does not
+pair, for the unit's words come through slot 0. Rules 1 and 3 to 6 hold as they are; rule 2 lets these AMMX instructions in (`pat_t.vs`): operations, LOAD and STORE of both forms. Not those whose result goes to D0-D7
+(64-bit form: it comes late, and `wst` has no slot 1), a counted or masked move, a register list, a B register as base and a memory-indirect address. Slot 1 then takes nothing with an operand in memory or a stack (`pat_t.mm`),
+and no DBcc. `alt` has the AMMX instruction's words, so a Bcc brings its target, or the way on if it was predicted taken, as its own operand a (`ex_t.v` in slot 1). Clocks in the cache:
+5 to 15 % fewer in loops with a pointer or a counter beside the unit's steps, 2 % in long blocks (IDCT, YUV to RGB). From the fifth 16-byte store in a row on (`ws_n`) nothing goes beside the store: the clock that a pair would save
+is one the store buffer needs to empty (section 10), and a turn of such a loop would take 9 clocks more, not 1 less.
 
 **ADDQ and SUBQ #,An beside another use of the address stage** (`uop_t.aq`; on the clock model most of what the second pipe brings to Dhrystone: 4.5 % fewer
 clocks without it, 12.6 with it, 6.1 if the sum only comes out of the ALU). The uop is an `ADD.L #imm,An` of the ALU without flags, so commit, replay and cuts know
@@ -677,6 +685,30 @@ line, else one read of the 64-bit lane). One AMMX uop per clock, alone in slot 0
 - **Second results** (BFLY, UNPACK, VMERGE: register d + 1) are made in the next clock from a and b, which then keep their values.
 - **Eight multipliers**, 25 x 18 bits, one per word.
 - The file is 64 x 64 bits for the upper half (0-31 the wide file, 32-63 V0-V31) and 32 x 64 for the lower one, three copies: 396 LUTs.
+**Clocks** of both forms with `LSW=16` (steps measured in the whole core, data in the cache, 1,600 times each; the waits measured for add, multiply, VMERGE and LOAD, for the others they follow from section 3; the 64-bit form costs the same as the 128-bit one
+wherever both have the instruction; an operand in memory costs nothing extra):
+
+| Instruction | Steps = clocks | Next AMMX step that uses the result | A store of the result |
+|---|---:|---:|---:|
+| Any operation with one result, not in a row below: add, subtract, average, compare, minimum, logic, VLSR1, C2P, SPLAT (from Dn, En, V or memory), LSLQ, LSRQ | 1 | 1 clock wait | 1 clock wait |
+| PACK to a register | 1 | 1 | 1 |
+| PACK to memory | 2 | - | - |
+| LOAD, STORE, STOREMask; VLOADM and VSTOREM: for each register | 1 | 1 | 1 (of a loaded register) |
+| Multiply: VMULA, VMULHW and the 64-bit PMULL, PMULH, PMUL88, PMULA | 2 | 1 | 1 |
+| BSEL, VPERM | 2 | 1 | 1 |
+| Two results: VMERGE, UNPACK, BFLY | 2 | first 0, second 1 | 1 |
+| TRANSHI, TRANSLO | 3 | 1 | 1 |
+| With a full `#imm` of 8 or 16 bytes | 10 | 1 | 1 |
+
+The `#imm` rows are the fetch's: an instruction of more than five words takes its slow way, with the length worked out first. A constant belongs in a register.
+Without `PAIR_V` nothing goes beside an AMMX step: an integer instruction in between costs a clock, two that pair with each other cost one clock together. With it, one without an operand in memory goes
+beside the AMMX step in front of it and costs nothing (section 4).
+
+What a program should avoid:
+- **An `#imm` of 8 or 16 bytes in a loop**: 10 clocks each time. Load it into a register in front of the loop, or from memory (1 clock).
+- **Five or more 16-byte stores in a row with a load less than two clocks behind them**: 9 to 11 clocks. A store of 16 bytes needs both ports of the data cache, so it leaves the store buffer (4 entries) only in a clock without a
+  load; the buffer is full then and the last store is issued again. It does not matter which addresses they use. Put two steps without an operand in memory between them, or at most four stores in a row.
+
 - **A B register as base** goes through section 8's wrapper: `PRE_X` loads it into T4, the record's `ba` puts T4 in the place of the address register,
   `POST_X` writes it back after (Bn)+ and -(Bn).
 - **LOADI, STOREI**: the number of the register goes to the units (`LATCH`) and comes back to D3 as `ix`. The microcode waits for it (`JC_IX_WAIT`); `issue`
