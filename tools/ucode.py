@@ -920,12 +920,14 @@ R('AM_SI', _ixn, U(jc='IX_WAIT', jt='AM_SI.1'), U(jc='IX_Q', jt='AM_SI.13'), U(j
 # operand's address is used once.  STH and STR with a PACK are one step for both halves; an STL for memory is a store of 8 bytes, of a PACK from the
 # unit's latch, so no other AMMX step may come between the two
 WIDE = {
-    'AM_M':  [A('EXM', a='EA0', msz='Q', mfc='EAP', **_bd)],
+    'AM_M':  [A('EXM', a='EA0', msz='Q', mfc='EAP', **_bd),
+              A('EXM', a='EA0', msz='Q', mfc='EAP', const=1, last=1)],       # 128 bits: VLOADM of one register, which is StartReg, not D:d
     'AM_BM': [A('BSM', a='EA0', b='X1DL', msz='Q', mfc='EAP'), A('BS2', **_bs2)],
     'AM_2M': [A('EXM', a='EA0', msz='Q', mfc='EAP', **_bd1), _sec],
     'AM_PR': [A('STR', a='X1DL', b='X1D', d='EA0', last=1)],
     'AM_PS': [A('STH', a='X1DL', b='X1D'), A('STL', d='EA0', msz='Q', last=1)],
-    'AM_ST': [A('STL', b='X1DL', d='EA0', msz='Q', last=1)],
+    'AM_ST': [A('STL', b='X1DL', d='EA0', msz='Q', last=1),
+              A('MSK', a='X1D', b='X1DL', d='EA0', msz='Q', last=1)],        # 128 bits: STOREMask, the store and its mask in one
     'FPU_K_LD8':  [FLAST(a='EA0', msz='Q')],
     'FPU_K_OUT8': _kout(1, 'Q'),
 }
@@ -977,6 +979,15 @@ R('NBCD',    U(op='EOP', b='EA0', d='EA0', ccr='CCR', last=1))       # (as UNARY
 for _n in (8, 16):
     R('CLR%d' % _n, _fea, *[U(sz='L', msz='L', a='ZERO', mem='ST', const=_k, **_m2) for _k in range(0, _n, 4)],
       U(ag='FUPD', last=1))
+
+# AMMX128: VMOVE8, VMOVE16 and the counted ones to memory.  The first step leaves the operand in the unit (ap68080_ammxv.sv, r; no register is
+# written), which has it after the word in between.  No address register moves before the store, so what stops the store
+# finds all of them as they were.  const bit 3: the store takes what the unit has left; its bytes: MSK.  VMV_8: 8 bytes, by the 64-bit form
+_vmv = [U(), A('MSK', a='X1D', d='EA1', msz='Q', const=8), U(ag='FUPD', last=1)]
+_vld = dict(a='LD', mem='LD', msz='Q', mfc='EAP', ag='FEA', agw='T11')
+R('VMV_M',   A('EXM', locke=1, **_vld), *_vmv)
+R('VMV_R',   A('EX1', a='EA0'), *_vmv[:1], _last(A('MSK', a='X1D', d='EA1', msz='Q', const=8)))
+R('VMV_8',   A('EXM', **_vld), *_vmv[:1], A('STL', d='EA1', msz='Q', const=8), _vmv[2])
 
 # ------------------------------------------------------------ entry params
 EOP = {
@@ -1103,7 +1114,7 @@ def emit():
                   'SR_LOG', 'MOVE_FROM_SR', 'AM_GEN', 'AM_PM', 'AM_R', 'AM_M', 'AM_Q', 'AM_BR', 'AM_BM', 'AM_BQ', 'AM_SR', 'AM_ST', 'AM_SM',
                   'AM_2R', 'AM_2M', 'AM_2Q', 'AM_TR', 'AM_PR', 'AM_PS', 'AM_MT', 'AM_LI', 'AM_LQ', 'AM_SI',
                   'PRE_X', 'PRE_Y', 'PRE_XY', 'POST_X', 'POST_Y', 'POST_XY', 'DBCC_E', 'MX_L', 'MX_LA', 'MX_S', 'MX_SA', 'MH_L', 'MH_LA',
-                  'M2L_DD', 'M2L_DA', 'M2L_AD', 'M2L_AA', 'M2S', 'CLR8', 'CLR16']:
+                  'M2L_DD', 'M2L_DA', 'M2L_AD', 'M2L_AA', 'M2S', 'CLR8', 'CLR16', 'VMV_M', 'VMV_R', 'VMV_8']:
             f.write('localparam logic [9:0] UA_%s = 10\'d%d;\n' % (n, ENTRY[n]))
         f.write('// the predecoder table word (tools/ucode.py emit_pdrom)\n')
         f.write('typedef struct packed {\n\tlogic [1:0] kind;\n\tlogic [4:0] alt;\n\tlogic [8:0] ent;\n'

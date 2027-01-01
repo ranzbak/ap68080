@@ -3,7 +3,8 @@
 # Build and run one unit bench: tb/run_unit.sh <unit> [+plusarg ...] [NAME=value ...]
 #   tb/unit/tb_<unit>.sv    the bench is the top; NAME=value sets its parameters
 #   tb/unit/tb_<unit>.cpp   a C++ main; its line "// top: <module>" names the top (class V<module>), a module
-#                           of rtl/ or tb/unit/<module>.sv; NAME=value sets its parameters
+#                           of rtl/ or tb/unit/<module>.sv; NAME=value sets its parameters; "// with: <file> ..."
+#                           names more C++ files, from the repository's root
 # Other modules in tb/unit/ and tb/ are found by file name, and in the folder LIB if it is set.
 # Prints the bench's last PASS or FAIL line; exit 1 on FAIL, on no such line, or if the program fails.
 # The whole output is in run.log of the build directory. VJ=<n>: compile jobs (2).
@@ -22,6 +23,7 @@ if [ -f "tb/unit/tb_$u.cpp" ]; then
 	[ -n "$top" ] || { echo "run_unit.sh: tb/unit/tb_$u.cpp has no line '// top: <module>'" >&2; exit 1; }
 	mode=(--cc --exe --build --timing); src="$PWD/tb/unit/tb_$u.cpp"
 	[ -f "tb/unit/$top.sv" ] && src="tb/unit/$top.sv $src"
+	for f in $(sed -n 's|^// with: *||p' "tb/unit/tb_$u.cpp"); do src="$src $PWD/$f"; mode+=(-CFLAGS -std=c++20); done
 else
 	top=tb_$u; mode=(--binary --timing); src=tb/unit/tb_$u.sv
 fi

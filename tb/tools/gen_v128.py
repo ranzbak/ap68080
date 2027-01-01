@@ -5,7 +5,9 @@
   gen_v128.py ops         > asm/t_v128_ops.s    corner values in every lane, all operations: a digest for each set of operands
   gen_v128.py ea          > asm/t_v128_ea.s     every instruction in every mode and register bank, d = a, d = b, pairs
   gen_v128.py lists       > asm/t_v128_lists.s  the lists in every mode, also with the base or the index in the list
-  gen_v128.py regs        > asm/t_v128_regs.s   SPLAT, masks, TEX, REX and the counted moves with every data register
+  gen_v128.py regs        > asm/t_v128_regs.s   SPLAT and masks with every data register
+  gen_v128.py tex         > asm/t_v128_tex.s    TEX and REX; passes at once on a core without them
+  gen_v128.py move        > asm/t_v128_move.s   VMOVE8, VMOVE16 and the counted moves; passes at once on a core without them, as t_v128_cas does
   gen_v128.py haz         > asm/t_v128_haz.s    a result and its user 0 to 3 instructions apart, all kinds
   gen_v128.py trap        > asm/t_v128_trap.s   what must be line F or illegal, and changes nothing
   gen_v128.py cas         > asm/t_v128_cas.s    CAS, CAS2, CMP2, CHK2 beside the moves that share their words
@@ -16,7 +18,7 @@
 The model is written from Apollo's pages (ApolloKnowledgeBase 3d0baf5) and plan/in-progress/T087-contract.md, not from ref/ or the RTL:
 two models that agree are worth more than one that is shared.  Only the opcodes come from the one table, tools/v128.py.
 Failure number: 1 a result, 2 CCR, 3 to 8 the state at the end of a block (V, E, D, A, B, memory), 9 a trap that is wrong, missing or not expected;
-logged: the address behind the call that checks, and what differs.
+logged: the address behind the call that checks, and what differs; for 9 where a trap is due and its vector.
 """
 import os
 import random
@@ -168,7 +170,9 @@ start:	move.l	(OPTS).l,d0
 TAIL = """pass:	move.w	#$2700,sr
 	move.w	#$600D,(DONEREG).l
 	stop	#$2700
-unexp:	moveq	#9,d7
+unexp:	move.l	(tpc).l,(LOGREG).l	; the trap that was expected: where, its vector (0 none)
+	move.l	(tvec).l,(LOGREG).l
+	moveq	#9,d7
 fail:	move.w	#$2700,sr
 	move.w	d7,(FAILREG).l
 	move.w	#$BAD0,(DONEREG).l
@@ -249,7 +253,9 @@ class P:
         self.p('move.l\t#$%08X,d%d' % (v & M32, n)); self.D[n] = self.D[n] & ~M32 | v & M32
 
     def seta(self, n, v):
-        self.p('lea\t($%08X).l,a%d' % (v, n)); self.A[n] = v
+        if n < 8: self.p('lea\t($%08X).l,a%d' % (v, n))
+        else: self.p('dc.w\t$%04X,$%04X,$%04X\t; lea ($%08X).l,b%d' % (0x4179 | (n & 7) << 9, v >> 16, v & 0xFFFF, v, n & 7))
+        self.A[n] = v
 
     # an operand in memory of n bytes: (mode and register, words behind the instruction, address, [A register, its new value])
     def ea(self, mode, n, an=None, off=None, step=None, dx=None):
@@ -271,20 +277,20 @@ class P:
             x = r.randrange(8) if dx is None else dx
             k = r.randrange(0, 9); self.setd(x, k)
             return 0x3B, ['$%04X' % (x << 12 | 0x920), '%s-*+2-%d' % (l, k)], ('v', v), None      # bd.w, d.w * 1... no outer
-        if mode == 'ind': self.seta(an, at); return 0x10 | an, [], at, None
-        if mode == 'inc': self.seta(an, at); return 0x18 | an, [], at, (an, at + step)
-        if mode == 'dec': self.seta(an, at + step); return 0x20 | an, [], at, (an, at)
-        if mode == 'dis': d = r.randrange(-300, 300); self.seta(an, at - d); return 0x28 | an, [d & 0xFFFF], at, None
+        if mode == 'ind': self.seta(an, at); return 0x10 | an & 7, [], at, None
+        if mode == 'inc': self.seta(an, at); return 0x18 | an & 7, [], at, (an, at + step)
+        if mode == 'dec': self.seta(an, at + step); return 0x20 | an & 7, [], at, (an, at)
+        if mode == 'dis': d = r.randrange(-300, 300); self.seta(an, at - d); return 0x28 | an & 7, [d & 0xFFFF], at, None
         x = r.randrange(8) if dx is None else dx
         if mode == 'idx':
             sc, l, d = r.randrange(4), r.randrange(2), r.randrange(-128, 128)
             k = r.randrange(-40, 40)
             self.setd(x, k & M32 if l else r.getrandbits(16) << 16 | k & 0xFFFF)
-            self.seta(an, at - d - (k << sc)); return 0x30 | an, [x << 12 | l << 11 | sc << 9 | d & 255], at, None
+            self.seta(an, at - d - (k << sc)); return 0x30 | an & 7, [x << 12 | l << 11 | sc << 9 | d & 255], at, None
         assert mode == 'mi'                                                  # ([bd.w,An],Xn.l*s,od.w)
         sc, k, od = r.randrange(4), r.randrange(-40, 40), r.randrange(-500, 500)
         self.setd(x, k & M32); self.p('move.l\t#$%08X,(PTR).l' % (at - (k << sc) - od)); self.seta(an, 0x010D0800 - 20)
-        return 0x30 | an, [x << 12 | 1 << 11 | sc << 9 | 0x126, 20, od & 0xFFFF], at, None
+        return 0x30 | an & 7, [x << 12 | 1 << 11 | sc << 9 | 0x126, 20, od & 0xFFFF], at, None
 
     M64 = ['ind', 'inc', 'dec', 'dis', 'idx', 'abs.l']
     MEM = ['ind', 'inc', 'dec', 'dis', 'idx', 'mi', 'abs.w', 'abs.l']
@@ -332,8 +338,9 @@ class P:
         """count registers"""
         _, c, fix, kind, op, sz = ROW[name]
         n = count * sz
+        if kind == 'LIST_A' and k.get('an') is None and self.r.random() < .5: k['an'] = 8 + self.r.randrange(8)     # the base in B0-B7
         e, ext, at, up = self.ea(mode, n, **k)
-        w = w12(name, e, 0, first, count - 1)
+        w = w12(name, e, k.get('an') is not None and k['an'] > 7 and mode[:3] not in ('abs', 'pc', 'pcx'), first, count - 1)
         if kind == 'LIST_A':                                                 # B, D and bit 6 make no difference
             w[0] |= self.r.choice([0, 0x40, 0x80, 0xC0]); w[1] |= self.r.choice([0, 0x40])
         self.dcw(w + ext, '%s %d+%d,%s' % (name, first, count, mode))
@@ -674,28 +681,6 @@ def t_regs():
         g.store('STOREMASK', P.MEM[d % 8], r.randrange(32), d); g.all()
     for m in [0, 0xFFFF, 0x8000, 1, 0xA53C, 0x00FF, 0xFF00, 0x0180, 0x7FFE]:
         g.setd(3, m | 0xFFFF0000); g.store('STOREMASK', 'inc', r.randrange(32), 3); g.all()
-    for i in range(64):
-        an, ax, ay = r.sample(range(6), 3)
-        if i % 8 == 7: ay = ax
-        dm, dn = (i, r.randrange(32)) if i < 32 else (r.randrange(32), i - 32)
-        g.tex(i & 1, an, ax, ay, dm, dn, i >> 1 & 1); g.all()
-    for name in ('VMOVE8', 'VMOVE16', 'VMOVE16.BM', 'VMOVE16.WM'):
-        for sm in ['reg', 'ind', 'inc', 'dec', 'dis', 'abs.l']:
-            for dm in ['reg', 'ind', 'inc', 'dec']:
-                if name == 'VMOVE8' and 'reg' in (sm, dm): continue
-                holes(g)
-                g.move(name, sm, dm, r.randrange(32) if sm == 'reg' else 0, r.randrange(32) if dm == 'reg' else 0); g.all()
-        g.move(name, 'inc', 'inc', same=True); g.all()
-    for name in ('VMOVE16C', 'VMOVE16C.BM', 'VMOVE16C.WM'):
-        for c in range(32):
-            holes(g)
-            v = [0, 1, 2, 7, 8, 9, 15, 16, 17, 0x10003, 0xFFFFFFFF, 0x80000000][c % 12] if c < 24 else c - 8
-            if c < 8: g.setd(c, v)
-            else:
-                o = 64 + 4 * r.randrange(150); g.p('move.l\t#$%08X,($%08X).l' % (v, CA + BUF + o)); g.wr(CA + BUF + o, v, 4)
-                g.list('DATALDM', 'ind', c, 1, off=o)
-            sm = ['reg', 'ind', 'dis', 'abs.l'][c % 4]
-            g.move(name, sm, 'ind', r.randrange(32) if sm == 'reg' else 0, cnt=c); g.all()
     return g
 
 
@@ -801,19 +786,12 @@ def t_trap():
         elif kind != 'LIST_A':
             for e in (0x10, 0x18, 0x20, 0x28, 0x30, 0x38, 0x39): trap(g, w(e | (0 if e >= 0x38 else 1), 1, b=0 if kind.startswith('LIST') else 3, d=0 if kind.startswith('LIST') else 4) + [0] * (2 * (e == 0x39) + (e in (0x28, 0x30, 0x38))), 11, name + ' A = 1, mode %02X' % e)
         g.all()
-    # the moves: what stays illegal
-    V16 = 0x0EC0
-    for e, x in ((0, 0x11), (0x10, 0), (0, 0)): trap(g, [V16 | e, 0x4400 | x], 4, 'move8 with a V register')
-    for hi in (0x04C0, 0x0AC0, 0x0CC0): trap(g, [hi | 0x10, 0x0400], 4, 'a counted move to a V register'); trap(g, [hi | 0, 0x0400], 4)
-    for e in (0x30, 0x38, 0x3A, 0x3B): trap(g, [V16 | e, 0x5411] + [0] * (e != 0x10), 4, 'move16, source mode %02X' % e)
-    for x in (0x28, 0x30, 0x38, 0x39, 0x3A, 0x3C): trap(g, [V16 | 0x10, 0x5400 | x] + [0] * (1 + (x == 0x39)), 4, 'move16, destination mode %02X' % x)
-    for w2 in (0x5511, 0x5451, 0x5591): trap(g, [V16 | 0x10, w2], 4, 'move16, AA or BB with an address mode')
     g.all()
     return g
 
 
 def t_cas():
-    g = P('cas', 6); r = g.r; g.start()
+    g = P('cas', 6); r = g.r; probe(g, [0x0ED0, 0x5410], 4); g.start()
     def ccr(v): g.p('move.w\t#%d,ccr' % v); return v
     def check(x, d, want_d, m):
         """CCR under mask m, a register"""
@@ -873,9 +851,18 @@ def t_cas():
     return g
 
 
-def t_haz():
+def probe(g, w, vec):
+    """for a part that a core may leave out: if its first instruction traps, the program passes at once"""
+    g.p('move.l\t#pass,($%X).w' % (4 * vec)); g.p('lea\t($%08X).l,a0' % (BUF | CA)); g.p('suba.l\ta1,a1'); g.p('suba.l\ta2,a2'); g.p('moveq\t#0,d1')
+    g.dcw(w); g.p('move.l\t#%s,($%X).w' % ({4: 'h_ill', 11: 'h_lf'}[vec], 4 * vec))
+
+
+def t_haz(part='haz'):
     """a result and its user 0 to 3 instructions apart: V registers, E registers of the same number beside them, D registers between integer code and AMMX"""
-    g = P('haz', 8); r = g.r; g.start()
+    g = P(part, 8); r = g.r
+    if part == 'tex': probe(g, w12('TEX', 0x28, 0, 1, 2) + [0x8008 | 2 << 12 | 1], 11)
+    if part == 'move': probe(g, [0x0ED0, 0x5410], 4)
+    g.start()
     def seq(steps):
         """the steps right behind each other: what sets addresses and values goes in front"""
         o, pre, body = g.o, [], []
@@ -892,6 +879,49 @@ def t_haz():
     def iadd(x, y): g.p('add.l\td%d,d%d' % (x, y)); g.D[y] = g.D[y] & ~M32 | (g.D[x] + g.D[y]) & M32
     def old(op, a, b, d):
         g.dcw(AM.enc(op, AM.rea(a), b, d), op); g.D[d] = AM.alu(op, g.D[a], g.D[b], g.D[d])
+    if part == 'tex':
+        for i in range(64):
+            an, ax, ay = r.sample(range(6), 3)
+            if i % 8 == 7: ay = ax
+            dm, dn = (i, r.randrange(32)) if i < 32 else (r.randrange(32), i - 32)
+            g.tex(i & 1, an, ax, ay, dm, dn, i >> 1 & 1); g.all()
+        for i in range(32):                                                      # a result, and what uses it
+            an, ax, ay = r.sample(range(6), 3); dn = r.choice([2, 3, 12, 30]); m = i >> 2 & 1
+            seq([lambda: g.tex(0, an, ax, ay, 4, dn, m), *fill(i & 3, ()), lambda: iadd(dn, 1) if dn < 8 else old('por', dn, 9, 13), lambda: g.splat('SPLATB', 'reg', 5, a=dn)])
+            g.all()
+        return g
+    if part == 'move':
+        for name in ('VMOVE8', 'VMOVE16', 'VMOVE16.BM', 'VMOVE16.WM'):
+            for sm in ['reg', 'ind', 'inc', 'dec', 'dis', 'abs.l']:
+                for dm in ['reg', 'ind', 'inc', 'dec']:
+                    if name == 'VMOVE8' and 'reg' in (sm, dm): continue
+                    holes(g)
+                    g.move(name, sm, dm, r.randrange(32) if sm == 'reg' else 0, r.randrange(32) if dm == 'reg' else 0); g.all()
+            g.move(name, 'inc', 'inc', same=True); g.all()
+        for name in ('VMOVE16C', 'VMOVE16C.BM', 'VMOVE16C.WM'):
+            for c in range(32):
+                holes(g)
+                v = [0, 1, 2, 7, 8, 9, 15, 16, 17, 0x10003, 0xFFFFFFFF, 0x80000000][c % 12] if c < 24 else c - 8
+                if c < 8: g.setd(c, v)
+                else:
+                    o = 64 + 4 * r.randrange(150); g.p('move.l\t#$%08X,($%08X).l' % (v, CA + BUF + o)); g.wr(CA + BUF + o, v, 4)
+                    g.list('DATALDM', 'ind', c, 1, off=o)
+                sm = ['reg', 'ind', 'dis', 'abs.l'][c % 4]
+                g.move(name, sm, 'ind', r.randrange(32) if sm == 'reg' else 0, cnt=c); g.all()
+        # the moves: what stays illegal
+        V16 = 0x0EC0
+        for e, x in ((0, 0x11), (0x10, 0), (0, 0)): trap(g, [V16 | e, 0x4400 | x], 4, 'move8 with a V register')
+        for hi in (0x04C0, 0x0AC0, 0x0CC0): trap(g, [hi | 0x10, 0x0400], 4, 'a counted move to a V register'); trap(g, [hi | 0, 0x0400], 4)
+        for e in (0x30, 0x38, 0x3A, 0x3B): trap(g, [V16 | e, 0x5411] + [0] * (e != 0x10), 4, 'move16, source mode %02X' % e)
+        for x in (0x28, 0x30, 0x38, 0x39, 0x3A, 0x3C): trap(g, [V16 | 0x10, 0x5400 | x] + [0] * (1 + (x == 0x39)), 4, 'move16, destination mode %02X' % x)
+        for w2 in (0x5511, 0x5451, 0x5591): trap(g, [V16 | 0x10, w2], 4, 'move16, AA or BB with an address mode')
+        def count(c):                                                            # the count of a counted move
+            seq([lambda: iadd(7, c) if c < 8 else old('pand', 9, 12, c), *fill(r.randrange(3), ()), lambda: g.move('VMOVE16C', 'ind', 'ind', cnt=c)])
+        for i in range(24):
+            g.setd(7, r.choice([1, 2, 3, 5])); c = [3, 12, 5, 21][i % 4]
+            g.setd(c, r.randrange(8)) if c < 8 else None
+            count(c); g.all()
+        return g
     a, b = 3, 20
     PV = [('logic', lambda d: g.op('VEOR', 'reg', b, d, a=a)), ('mul', lambda d: g.op('VMULLW', 'reg', b, d, a=a)), ('mem', lambda d: g.op('VSUB.W', 'ind', b, d, an=0)),
           ('mulmem', lambda d: g.op('VMUL88', 'inc', b, d, an=0)), ('first', lambda d: g.op('MERGEW', 'reg', b, d, a=a)), ('second', lambda d: g.op('MERGEB', 'reg', b, d - 1, a=a)),
@@ -922,6 +952,24 @@ def t_haz():
         if i & 8: st = st[::-1] + st
         seq(st)
         if i % 3 == 2: g.list('VLOADM', 'ind', r.randrange(28), 4); g.list('DATALDM', 'ind', 8 + r.randrange(20), 4); g.all()
+    # the same with stores: one written, the other stored
+    def olds(op, d, an):
+        x, _, at, _ = g.ea('ind', 8, an=an); g.dcw(AM.enc(op, (x >> 3, x & 7, 0), *((d, 0) if op == 'store' else (0, d))), '%s %d' % (op, d))
+        if op == 'store': g.wr(at, g.D[d], 8)
+        else: g.D[d] = g.rd(at, 8)
+    VST = [lambda d: g.list('VSTOREM', 'ind', d, 1, an=1), lambda d: g.list('VSTOREM', 'inc', d - 1, 3, an=1), lambda d: g.store('STOREMASK', 'ind', d, 4, an=1), lambda d: g.store('PACKUSWB', 'ind', d, 31, an=1)]
+    EW = [lambda d: old('paddw', 30, 29, d), lambda d: old('pmull', 30, 29, d), lambda d: olds('load', d, 0)]
+    VW = [lambda d: g.op('VSUB.W', 'reg', 30, d, a=29), lambda d: g.op('VMULLW', 'reg', 30, d, a=29), lambda d: g.list('VLOADM', 'ind', d, 1, an=0)]
+    for i in range(120):
+        d = 9 + r.randrange(18); gap = i % 5; w = i // 5 % 3
+        if i % 5 == 0: g.list('VLOADM', 'ind', r.randrange(28), 4); g.list('DATALDM', 'ind', 8 + r.randrange(20), 4)
+        seq([lambda: EW[w](d), *fill(gap, (d, 30, 29)), lambda: VST[i // 15 % 4](d)] if i < 60 else [lambda: VW[w](d), *fill(gap, (d, 30, 29)), lambda: olds('store', d, 1)])
+        if i % 5 == 4: g.all()
+    # a mask that has just been loaded
+    for i in range(24):
+        d, gap = [3, 12, 6, 27][i % 4], i // 8; f = i // 4 % 2
+        seq([lambda: g.list('DATALDM', 'ind', d - f, 1 + f, an=0) if d < 8 or i // 8 else olds('load', d, 0), *fill(gap, (a,)), lambda: g.store('STOREMASK', 'ind', a, d, an=1)])
+        if i % 4 == 3: g.all()
     # D0-D7 between integer code and AMMX, E registers between AMMX and what reads them as data registers
     use = [lambda d: g.store('STOREMASK', 'ind', a, d, an=1), lambda d: g.splat('SPLATB', 'reg', 24, a=d), lambda d: g.splat('SPLATL', 'reg', 25, a=d),
            lambda d: g.list('DATASTM', 'ind', d, 2, an=1), lambda d: old('por', d, 9, 22), lambda d: old('peor', 9, d, 23), lambda d: g.list('DATASTM', 'inc', d - 1, 3, an=1)]
@@ -929,24 +977,20 @@ def t_haz():
         d, u, gap = 1 + i % 5, use[i % len(use)], i // len(use) % 4
         seq([lambda: iadd(7, d), *fill(gap * (i // (4 * len(use)) == 0), (a, 24, 25)), lambda: u(d), lambda: iadd(7, d)])              # written before, and right behind
         e = 10 + i % 18
-        seq([lambda: old('pmull' if i & 1 else 'psubw', 9, 8, e), *fill(gap, (a, 24, 25)), lambda: u(e), lambda: old('peor', 9, 8, e)])
+        seq([lambda: old('psubw' if i // (4 * len(use)) else 'pmull', 9, 8, e), *fill(gap, (a, 24, 25)), lambda: u(e), lambda: old('peor', 9, 8, e)])
         if i % 2: g.all()
-    def count(c):                                                            # the count of a counted move
-        seq([lambda: iadd(7, c) if c < 8 else old('pand', 9, 12, c), *fill(r.randrange(3), ()), lambda: g.move('VMOVE16C', 'ind', 'ind', cnt=c)])
-    for i in range(24):
-        g.setd(7, r.choice([1, 2, 3, 5])); c = [3, 12, 5, 21][i % 4]
-        g.setd(c, r.randrange(8)) if c < 8 else None
-        count(c); g.all()
     load = [lambda d: g.list('DATALDM', 'ind', d, 2, an=0), lambda d: old('paddw', 9, 10, d), lambda d: old('pmul88', 9, 10, d), lambda d: g.list('DATALDM', 'inc', d - 1, 2, an=0)]
     for i in range(48):
         d, l, gap = 1 + i % 5, load[i % 4], i // 4 % 4
         seq([lambda: l(d), *fill(gap, ()), lambda: iadd(d, 0), lambda: iadd(0, 7)])
         if i % 4 == 3: g.all()
-    for i in range(32):                                                      # TEX gives a data register, REX stores one
-        an, ax, ay = r.sample(range(6), 3); dn = r.choice([2, 3, 12, 30]); m = i >> 2 & 1
-        seq([lambda: g.tex(0, an, ax, ay, 4, dn, m), *fill(i & 3, ()), lambda: iadd(dn, 1) if dn < 8 else old('por', dn, 9, 13), lambda: g.splat('SPLATB', 'reg', 5, a=dn)])
-        g.all()
     return g
+
+
+def t_tex(): return t_haz('tex')
+
+
+def t_move(): return t_haz('move')
 
 
 def t_rand(seed, blocks=90):
@@ -968,7 +1012,6 @@ def t_rand(seed, blocks=90):
             elif k < .78: w = g.list(r.choice(['VLOADM', 'VSTOREM']), r.choice(P.MEM), *(lambda c: (r.randrange(33 - c), c))(r.choice([1, 1, 1, 2, 3, 6])))
             elif k < .81: g.list(r.choice(['DATALDM', 'DATASTM']), r.choice(P.MEM), *(lambda c: (r.randrange(33 - c), c))(r.choice([1, 2, 5])))
             elif k < .83: g.list(r.choice(['ADDRLDM', 'ADDRSTM']), r.choice(P.MEM), *r.choice([(0, 3), (8, 8), (11, 2), (4, 2)]))
-            elif k < .86: g.tex(r.randrange(2), *r.sample(range(6), 3), r.randrange(32), r.randrange(32), r.randrange(2))
             elif k < .90:
                 n = r.choice(['VMOVE8', 'VMOVE16', 'VMOVE16.BM', 'VMOVE16.WM', 'VMOVE16C', 'VMOVE16C.BM', 'VMOVE16C.WM'])
                 c = n.startswith('VMOVE16C')
@@ -1010,6 +1053,10 @@ def t_mix(seed, rounds=120):
             elif k < .8: w = h.store(r.choice(['PACKUSWB', 'PACKPIX']), r.choice(MEM + ['reg']), reg(), reg(), a=reg())
             elif k < .84: h.store('STOREMASK', r.choice(MEM), reg(), r.randrange(8))
             elif k < .88: w = h.splat('SPLAT' + r.choice('BWL'), 'reg', r.randrange(32), a=r.randrange(8))
+            elif k < .93:
+                n = r.choice(['VMOVE8', 'VMOVE16', 'VMOVE16.BM', 'VMOVE16.WM', 'VMOVE16C', 'VMOVE16C.BM', 'VMOVE16C.WM'])
+                c = n.startswith('VMOVE16C')
+                h.move(n, r.choice(['ind', 'dis', 'abs.l'] + [] if c or n == 'VMOVE8' else ['ind', 'inc', 'dec', 'reg']), 'ind' if c else r.choice(['ind', 'inc', 'dec']), r.randrange(8), cnt=r.randrange(8) if c else None)
             elif k < .97: w = h.list(r.choice(['VLOADM', 'VSTOREM']), r.choice(MEM), *(lambda c: (r.randrange(33 - c), c))(r.choice([1, 1, 2, 4])))
             else: h.list('ADDRLDM', r.choice(MEM), 8, 8)
             if w: last = w
@@ -1109,7 +1156,7 @@ rs:	dc.l	$1234567
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    g = {'rand': t_rand, 'mix': t_mix}[a[0]](int(a[1])) if a[1:] else {'ops': t_ops, 'ea': t_ea, 'lists': t_lists, 'regs': t_regs, 'trap': t_trap, 'cas': t_cas, 'haz': t_haz, 'add32': t_add32}[a[0]]()
+    g = {'rand': t_rand, 'mix': t_mix}[a[0]](int(a[1])) if a[1:] else {'ops': t_ops, 'ea': t_ea, 'lists': t_lists, 'regs': t_regs, 'trap': t_trap, 'cas': t_cas, 'haz': t_haz, 'tex': t_tex, 'move': t_move, 'add32': t_add32}[a[0]]()
     if a[0] == 'mix':
         i, j = SUBS.index('; an interrupt: it uses'), SUBS.index('; line F (11)')
         SUBS = SUBS[:i] + MIXSUB + SUBS[j:]

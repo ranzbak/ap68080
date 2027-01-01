@@ -10,6 +10,7 @@ module ap68080_dlane
 #(
 	parameter bit X080 = ap68080_pkg::X080,
 	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
+	parameter bit AMMX128 = ap68080_pkg::AMMX128,
 	parameter bit LONG = 1'b1,
 	parameter int AW   = 1                        // bits of a word of the attribute ROM
 )(
@@ -313,6 +314,15 @@ module ap68080_dlane
 	end else begin : g_x
 		assign q_x = '0;
 	end endgenerate
+	logic              v_v;                       // R: an instruction of the 128-bit AMMX, its routine, its size
+	logic [9:0]        v_rt;
+	logic [1:0]        v_sz;
+	ap68080_pkg::mv128_t v_mv;
+	generate if (AMMX128 && X080 && LONG) begin : g_v
+		ap68080_v128 v128 (.clk, .en(take && !cont), .op(d1.opw), .w(d1.ext[0]), .m(r_pd.i0), .v(v_v), .rt(v_rt), .sz(v_sz), .mv(v_mv));
+	end else begin : g_v
+		assign v_v = 1'b0; assign v_rt = '0; assign v_sz = '0; assign v_mv = '0;
+	end endgenerate
 	always_ff @(posedge clk) begin
 		if (take && !cont) begin
 			r_pre <= LONG && pre; r_ppc <= ppc; r_x <= q_x;
@@ -355,7 +365,8 @@ module ap68080_dlane
 		logic               abs, direct, uncond, ret, br_v, dbl;
 		brk_t               kind;
 		pred_t              pr;
-		logic               m16, m16u;
+		logic               m16, m16u, v;
+		ap68080_pkg::mv128_t mv;
 		logic               pre;                      // with a BANK prefix
 		logic        [31:1] ppc;                      // ... its address
 		x80_t               x;
@@ -378,8 +389,9 @@ module ap68080_dlane
 		fd = {w2[15], w2} + 17'd2;                    // FDBcc: its displacement counts from the third word
 		sn = '0;
 		fpg = LONG && op[15:6] == 10'b1111_0010_00;
+		sn.v = v_v; sn.mv = v_mv;
 		am  = LONG && op[15:9] == 7'h7F;
-		sn.pc = r_pc; sn.pc2 = r_pc2; sn.ilen = r_len; sn.sz = r_pd.sz; sn.pr = r_pr;
+		sn.pc = r_pc; sn.pc2 = r_pc2; sn.ilen = r_len; sn.sz = v_v ? v_sz : r_pd.sz; sn.pr = r_pr;
 		sn.npc = r_pc + 31'(r_len);
 		sn.pcb = LONG ? r_pc + 31'(r_pd.b) : 31'd0;
 		sn.w   = {w2, w1, op};
@@ -437,21 +449,22 @@ module ap68080_dlane
 		sn.m16   = LONG && op[15:6] == 10'b1111_0110_00 && op[5:4] != 2'd3;
 		sn.x = r_x; sn.pre = r_pre; sn.ppc = r_ppc;
 		// CAS.L's operation word with 010101 atop the extension word: the 68080's MOVE16 <ea>,<ea>, of which (Ay)+,(Ax)+ is here
-		m16u     = LONG && X080 && op[15:6] == 10'b0000_1110_11 && op[5:0] != 6'h3C && w1[15:10] == 6'b010101;     // ($0EFC: CAS2.L)
+		m16u     = LONG && X080 && !AMMX128 && op[15:6] == 10'b0000_1110_11 && op[5:0] != 6'h3C && w1[15:10] == 6'b010101;     // ($0EFC: CAS2.L)
 		sn.m16u  = m16u;
 		// exceptions (doc/ISA.md 4.2).  A change of smode refetches what comes after it: it may be looked at here
 		mvr  = op == 16'h4E7A; mvx = movec_ok(w1[11:0]) || (X080 && (w1[11:1] == 11'h40E || w1[11:0] == 12'h808));   // 68080: ACC0, ACC1; PCR, if its unit agrees
 		// 68080: MOVE from SR, ORI #$800,SR, ANDI #$F7FF,SR and MOVEC Rc,Rn are not privileged
 		user = X080 && (op[15:6] == 10'b0100_0000_11 || (op == 16'h007C && w1 == 16'h0800) || (op == 16'h027C && w1 == 16'hF7FF) || (mvr && mvx) || r_x.user);
 		if (r_pre && !r_pd.legal) sn.exc = 8'd4;
+		else if (v_mv.v && !v_mv.ill) ;
 		else if (!r_pd.legal) sn.exc = (op[15:12] == 4'hA) ? 8'd10 : (op[15:12] == 4'hF) ? 8'd11 : 8'd4;
-		else if (r_x.ill || (r_x.noi && w2[8] && w2[2:0] != 3'd0 && (r_pd.i0 == EM_AX || r_pd.i0 == EM_PCX)) ||
+		else if (r_x.ill || v_mv.ill || (r_x.noi && w2[8] && w2[2:0] != 3'd0 && (r_pd.i0 == EM_AX || r_pd.i0 == EM_PCX)) ||
 		         (m16u && !(op[5:3] == 3'd3 && w1[9:3] == 7'd3))) sn.exc = 8'd4;
 		else if (r_x.lin) sn.exc = 8'd11;
 		else if (an.priv && !smode && !user) sn.exc = 8'd8;
 		else if (op[15:4] == 12'h4E4) sn.exc = {4'd2, op[3:0]};                                   // TRAP
 		else if (op[15:1] == 15'b0100_1110_0111_101 && !mvx) sn.exc = 8'd4;
-		else if (am && (op[5:0] == 6'h3F ? w1[7:4] != 4'd0 : !am_ok(op, w1, r_pd.i0))) sn.exc = 8'd11;
+		else if (am && (op[5:0] == 6'h3F ? w1[7:4] != 4'd0 : !am_ok(op, w1, r_pd.i0) && !v_v)) sn.exc = 8'd11;
 		if (!LONG) sn.exc = 8'd0;
 		sn.ex = sn.exc != 8'd0;
 	end
@@ -472,7 +485,9 @@ module ap68080_dlane
 		end
 		// (predicted taken by a stale entry of the branch cache: FBcc's routine turns it back)
 		else if (op == 16'hF280 && w[1] == 16'd0 && !r_pr.taken) k_rt = UA_FNOP;
-		else if (op[15:9] == 7'h7F && op[5:0] != 6'h3F) k_rt = am_k(op, w[1], r_pd.i0);
+		else if (op[15:9] == 7'h7F && op[5:0] != 6'h3F) k_rt = v_v ? v_rt : am_k(op, w[1], r_pd.i0);
+		// the moves: of one register as VLOADM and VSTOREM of one
+		else if (v_mv.v) k_rt = v_mv.rd ? (v_mv.rs ? UA_AM_R : UA_AM_M + 10'd1) : v_mv.b8 ? UA_VMV_8 : !v_mv.rs ? UA_VMV_M : v_mv.k != 3'd0 ? UA_VMV_R : UA_AM_ST;
 		// MOVE16 always goes long word by long word
 		else if (sn.m16u || (sn.m16 && op[5])) k_rt = X080 ? UA_M16U : UA_M16UA;
 		else if (sn.m16) k_rt = op[3] ? (X080 ? UA_M16L : UA_M16LA) : (X080 ? UA_M16S : UA_M16SA);
@@ -518,7 +533,7 @@ module ap68080_dlane
 `endif
 		r.eop  = a.eop; r.econd = a.econd; r.ccr = a.ccr;
 		r.sz   = s.dbl ? SZ_L : s.sz;
-		r.exc  = s.exc;
+		r.exc  = s.exc;  r.v = s.v;
 		r.imm  = (a.immk == 3'd2 || (a.immk == 3'd1 && s.sz == SZ_B)) ? {24'd0, s.imm[7:0]} : s.imm;
 		r.ea0  = mk_ea(s.i0, op[2:0], s.il, {s.pcb, 1'b0}, s.x0[0], s.x0[1], s.x0[2], s.x0[3], s.x0[4]);
 		r.ea1  = mk_ea(s.i1, op[11:9], 3'd0, 32'd0, s.x1[0], s.x1[1], s.x1[2], s.x1[3], s.x1[4]);
@@ -541,6 +556,23 @@ module ap68080_dlane
 		else if (LONG && a.fea != 2'd0) begin
 			r.ea0.m = a.fea[0] ? EM_AIP : EM_APD; r.ea0.r = op[2:0];
 			r.ea1.m = a.fea[0] ? EM_AIP : EM_APD; r.ea1.r = op[11:9];
+		end
+		// a move of the 128-bit AMMX: the words of a VLOADM (bit 6: VMOVE8, a 64-bit LOAD to nowhere) or VSTOREM.  Its own routines: bit 12 tells the units
+		// and the steps behind them that it is one, bits 11-9 are the store's mask, D:d the register with the count
+		if (AMMX128 && LONG && s.mv.v) begin
+			r.v    = !s.mv.b8;
+			r.ext1 = {s.mv.rd ? {w1[6], w1[2:0]} : {w1[8], op[2:0]}, 4'd0, s.mv.b8 ? 8'h41 : 8'h43};
+			r.opw  = {7'h7F, s.mv.rs && w1[9], s.mv.rd ? w1[7] : w1[9], 1'b0, op[5:4], s.mv.rs ? w1[8] : op[3], op[2:0]};
+			if (s.mv.rs && s.mv.rd) begin r.opw[6] = w1[7]; r.ext1[11:8] = r.ext1[15:12]; end
+			r.ea1.m = {1'b0, w1[5:3]}; r.ea1.r = w1[2:0];
+			if (s.mv.b8 || (!s.mv.rd && (!s.mv.rs || s.mv.k != 3'd0))) begin
+				r.opw[15:9] = {4'h1, s.mv.k}; r.opw[6] = s.mv.k[2] && w1[11];
+				if (s.mv.k[2]) r.ext1[11:8] = w1[15:12];
+				if (s.mv.one) begin                       // (the address, and nothing moves)
+					r.ea0.m = op[3] ? EM_AI : EM_AD16; r.ea0.bd = s.mv.b8 ? -32'd8 : -32'd16;
+				end
+			end
+			else if (!s.mv.rd) begin r.ea0.m = {1'b0, w1[5:3]}; r.ea0.r = w1[2:0]; end
 		end
 		// 68080: registers of the wide file.  R_T0 + 4 and 5 are 6 and 7 with ren in front
 		if (s.x.pm) r.ext1[11:0]  = s.x.sel;

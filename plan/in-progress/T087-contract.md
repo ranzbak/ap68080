@@ -102,6 +102,10 @@ It writes `rtl/gen/ap68080_v128.svh`, `ref/gen_v128.h` and `tb/asm/v128.i` (macr
 ## CAS, CMP2 and the moves
 `$0AC0`, `$0CC0`, `$0EC0` (never `xxFC`) and `$04C0` with bit 10 of word 2 set, in the modes of the design's section 2 (the counted ones without (An)+ and -(An)): the 128-bit moves. Everything else there is as now: CAS, CAS2, CMP2, CHK2, or vector 4, also for other modes of `0101 01xx` at `$0EC0`. With `AMMX128=0`: today's decoding, `m16u` included.
 
+**As built (part E).** A move to or from one V register is VLOADM or VSTOREM of one; the others have routines of their own (`VMV_*`): the operand to the unit, the store out of it, and the source's register last. No address register moves before the store, and the store's own moves with it,
+so the instruction starts again with all registers as they were, and `un_d` in `ap68080_commit.sv` is never used by them: it stays as it is (right for steps of 1, 2 and 4, which are all that come to it). Whoever lets a register move by 8 or 16 in front of another access of the same instruction has to repair it first.
+`tb/asm/t_v128_mvflt.s` looks at both registers in every handler. Lists: a register of the wide file is stored in 5 clocks, not 1.
+
 ## Traps
 Line F, vector 11, PC of the instruction, decided in the decoder before any access: a code not in the table; a fixed field with another value; StartReg + Count over 31 (ADDRSTM, ADDRLDM: 15); d = 31 for a pair; A = 1 with an address mode, but for ADDRSTM and ADDRLDM; #imm or PC-relative as a destination; SPLAT #imm; a V register as `<ea>` of STOREMask, a register or #imm as `<ea>` of a list; TEX and REX in other modes than 101 and 110 or with another third word. What Apollo leaves open is in the design's table.
 

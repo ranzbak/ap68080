@@ -4441,7 +4441,7 @@ b30n:	cmp.l	#1,(lfn).l
 	clr.l	(lfn).l
 	move.l	#b31,(lfpc).l
 	move.l	#b31n,(lfnx).l
-b31:	dc.w	$FE10,$1250	; opcode 50
+b31:	dc.w	$FE10,$125C	; opcode 5C
 b31n:	cmp.l	#1,(lfn).l
 	bne	fail
 	cmp.l	#BUF+8,a0

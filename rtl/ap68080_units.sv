@@ -116,7 +116,7 @@ module ap68080_units
 				U_CT:    c <= x.n == N_ACC ? N_ACC - 3'd1 : x.op == OP_SPR || x.op == OP_RTEF ? 3'd1 : x.op == OP_SRLOG || x.op == OP_RTE ? 3'd5 : 3'd0;
 				default: c <= 3'd0;
 			endcase
-			if (x.late) c <= 3'd0;
+			if (x.late || (AMMX128 && x.n == 3'd0)) c <= 3'd0;       // (STOREMask's step is not waited for)
 		end
 		else if (c != 3'd0 && !(srs && c == 3'd5 && st_busy)) c <= c - 3'd1;
 		if (rst) begin c <= 3'd0; u.ea_we <= 1'b0; end
@@ -403,7 +403,7 @@ module ap68080_units
 	//----------------------------------------------------------------------
 	logic [31:0] am_res;                            // in T+3
 	generate if (AMMX128) begin : g_am
-		ap68080_ammxv ammx (.clk, .rst, .sub_n(x.cond), .opw_n(x.alt[15:0]), .ext_n(x.alt[31:16]), .st_ra(wst_ra), .st_pk(wst_pk), .st_lo(wst_lo), .st_rd(wst_rd), .st_be(wst_be), .v_n(1'b0), .ldw_n(rd), .ldw(uldw), .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
+		ap68080_ammxv ammx (.clk, .rst, .sub_n(x.cond), .opw_n(x.alt[15:0]), .ext_n(x.alt[31:16]), .st_ra(wst_ra), .st_pk(wst_pk), .st_lo(wst_lo), .st_rd(wst_rd), .st_be(wst_be), .v_n(x.v), .ldw_n(rd), .ldw(uldw), .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
 	end
 	else begin : g_am
 		ap68080_ammx #(.LSW(LSW)) ammx (.clk, .rst, .sub_n(x.cond), .opw_n(x.alt[15:0]), .ext_n(x.alt[31:16]), .st_ra(wst_ra), .st_pk(wst_pk), .st_lo(wst_lo), .st_rd(wst_rd), .st_be(wst_be), .v_n(1'b0), .ldw_n(rd), .ldw(uldw), .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));

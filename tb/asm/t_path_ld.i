@@ -2,7 +2,7 @@
 ; T087: loads of W bytes at every offset of a line, with the lines in every state.  Failure number: the turn; logged: state, offset, got, expected.
 ; Turn n: offset n mod 64, state n mod 11, instruction n mod 7, so each offset meets each state, each state each instruction.
 ; The line A holds the first byte, B is the next one.  The states:
-;  0 none here  1 A  2 B  3 both  4 both, and lines of other tags in front of and between them  5 A, B on its way  6 B, A on its way (its far end first)
+;  0 none here  1 A, and the line 16 KB in front of B  2 B  3 both, and that one  4 both, and lines of other tags in front of and between them  5 A, B on its way  6 B, A on its way (its far end first)
 ;  7 A on its way (its first bytes first)  8 both sets full of other tags  9 both, then A's set filled up behind them  10 both on their way
 VEC_AE	equ	unexp
 VEC_IRQ	equ	unexp
@@ -69,13 +69,15 @@ turn:	move.w	d5,d7
 	nop
 	jmp	(a4)
 
-s1:	tst.l	(a1)
+s1:	tst.l	64-TAG(a1)
+	tst.l	(a1)
 	bra.s	s0
 s2:	tst.l	(a2)
 	bra.s	s0
 s4:	tst.l	(a3)
 	tst.l	64+TAG(a3)
-s3:	tst.l	(a1)
+s3:	tst.l	64-TAG(a1)
+	tst.l	(a1)
 	tst.l	(a2)
 	bra.s	s0
 s8:	bsr.s	full

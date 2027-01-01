@@ -1540,7 +1540,10 @@ const v128::Row *v128_row(int b, int code) {          // b: B and bits 15-12 of 
 }
 
 void Ref::store_q(u32 a, u64 v, int m) {
-	if (m < 0) { wr(a, 4, v >> 32); wr(a + 4, 4, u32(v)); return; }
+	if (m < 0) {
+		if (cfg.lsw16) { u8 b[8]; for (int i = 0; i < 8; i++) b[i] = v >> 8 * (7 - i); wr_v(a, b, 8); return; }
+		wr(a, 4, v >> 32); wr(a + 4, 4, u32(v)); return;
+	}
 	for (int i = 0; i < 2; i++, a += 4) {            // (the core reads and writes all eight bytes, a long word at a time)
 		u32 k = 0;
 		for (int j = 0; j < 4; j++) k = k << 8 | (m & 0x80 >> (4 * i + j) ? 0xFF : 0);

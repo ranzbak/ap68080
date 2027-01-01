@@ -28,9 +28,12 @@
 `ifndef AMMX128
 `define AMMX128 0
 `endif
+`ifndef LSW
+`define LSW 4
+`endif
 module lock_tap;
 	import "DPI-C" function void lock_init(input string image, input string corrupt, input int corrupt_at, input int sr_mask,
-		input bit x080, input bit fint_hw, input bit ftrans_hw, input int fpu_bank, input int pcr_mode, input bit amiga, input bit ammx128);
+		input bit x080, input bit fint_hw, input bit ftrans_hw, input int fpu_bank, input int pcr_mode, input bit amiga, input bit ammx128, input bit lsw16);
 	import "DPI-C" function void lock_reset();
 	import "DPI-C" function void lock_bus(input int a, input int d, input bit rd, input bit err);
 	import "DPI-C" function void lock_frame(input int fa, input int ssw, input int wb1s, input int d0, input int d1, input int d2, input int d3);
@@ -55,26 +58,37 @@ module lock_tap;
 		if (!$value$plusargs("prog=%s", prog)) prog = "";
 		if (!$value$plusargs("corrupt=%s", corrupt)) corrupt = "";
 		if (!$value$plusargs("corrupt_at=%d", corrupt_at)) corrupt_at = 100;
-		lock_init(prog, corrupt, corrupt_at, 32'(SR_MASK), 1'(`X080), 1'(`FINT_HW), 1'(`FTRANS_HW), `X080 && `FINT_HW ? `FPU_BANK : 0, `PCR_MODE, $test$plusargs("amiga") != 0, 1'(`AMMX128));
+		lock_init(prog, corrupt, corrupt_at, 32'(SR_MASK), 1'(`X080), 1'(`FINT_HW), 1'(`FTRANS_HW), `X080 && `FINT_HW ? `FPU_BANK : 0, `PCR_MODE, $test$plusargs("amiga") != 0, 1'(`AMMX128), `LSW == 16);
 	end
 	// The commit port may be behind the core (rtl/ap68080_cmtq.sv): a bus event waits until what committed before it is reported
 	typedef struct packed { int unsigned n; int a, d; bit rd, err; } bev_t;
 	bev_t bq [$];
-	// Access errors: a load's is one of the model too, at the operand's address (a write protected region the model finds itself);
+	// Access errors: a load's is one of the model too, at the operand's address, with LSW=16 at that of its long word which failed (a write protected region the model finds itself);
 	// a store's and a fetch's come when the core says so, with its frame
 	typedef struct packed { int unsigned n; int fa, ssw, wb1s; logic [3:0][31:0] d; } fr_t;
 	fr_t fq [$];
 	fr_t fr;
 	bit  fe;
+	// LSW=16: an access has up to four long words, and the error is that of the first whose bytes the bus could not read: worked out from the bus, not from
+	// what the core says
+	logic [31:2] eb [$];
+	function automatic int err_at(input logic [31:0] ea);
+		err_at = ea;
+		if (`LSW == 16 && !`DUT.backend.dcache.mw.l16)
+			for (int k = 3; k >= 0; k--) foreach (eb[i])
+				if (eb[i] == ea[31:2] + 30'(k) || (ea[1:0] != 2'd0 && eb[i] == ea[31:2] + 30'(k + 1))) err_at = ea + 4 * k;
+	endfunction
 	always_ff @(posedge tb_ap68080.clk) begin
 		up <= tb_ap68080.rst_n;
+		if (`DUT.backend.dcache.replay && !`DUT.backend.dcache.mw.hold) eb.delete();
+		if (tb_ap68080.ev && tb_ap68080.ev_err && tb_ap68080.ev_rd && !tb_ap68080.ev_code) eb.push_back(tb_ap68080.ev_addr[31:2]);
 		if (tb_ap68080.rst_n && !up) lock_reset();
 		if (tb_ap68080.rst_n) begin
 			if (tb_ap68080.ev && !tb_ap68080.ev_err && tb_ap68080.ev_rd && !tb_ap68080.ev_code)
 				bq.push_back('{n: `DUT.backend.cmtq.np, a: tb_ap68080.ev_addr, d: tb_ap68080.ev_data, rd: 1'b1, err: 1'b0});
 			if (`WB_U.kill && `WB_U.att) begin
 				fe = `WB_U.c_fe;
-				if (`WB_U.c_flt && !`WB_U.we_ldx && !`WB_U.wb_ssw[10]) bq.push_back('{n: `DUT.backend.cmtq.np, a: `DUT.backend.dcache.mw.ea, d: 0, rd: 1'b1, err: 1'b1});
+				if (`WB_U.c_flt && !`WB_U.we_ldx && !`WB_U.wb_ssw[10]) bq.push_back('{n: `DUT.backend.cmtq.np, a: err_at(`DUT.backend.dcache.mw.ea), d: 0, rd: 1'b1, err: 1'b1});
 			end
 			// (neither read nor error: an address register that is put back)
 			if (`WB_U.t_we && `WB_U.t_reg < 5'd18) bq.push_back('{n: `DUT.backend.cmtq.np, a: 32'(`WB_U.t_reg), d: `WB_U.t_val, rd: 1'b0, err: 1'b0});

@@ -28,9 +28,9 @@ forward_store_v_for_e|s/st_r = v3 \&\& d3 == st_ra/st_r = v3 \&\& d3[4:0] == st_
 no_forward_low|s/sa_v <= {1'b0, ha \&\& we2\[0\]};/sa_v <= 2'd0;/
 sec_takes_operands|s/if (ex_v \&\& !sec) begin/if (ex_v) begin/
 odd_d_or_1|s/rd + 5'(sec)/rd | 5'(sec)/
-bytes_on_from_late|s/assign st_be = a\[79:64\]/assign st_be = av[15:0]/
-bytes_on_always|s/mski <= v \&\& sub == AM_MSK;/mski <= 1'b0;/
-bytes_on_any_step|s/mski <= v \&\& sub == AM_MSK;/mski <= v;/
+bytes_on_from_late|s/st_be\[i\] = (a\[64 + i\]/st_be[i] = (av[i]/
+bytes_on_always|s/mski <= v \&\& sub == AM_MSK \&\& opw\[15\];/mski <= 1'b0;/
+bytes_on_any_step|s/mski <= v \&\& sub == AM_MSK \&\& opw\[15\];/mski <= v;/
 mula_alpha_kept|s/!sumn || mula ? A_0/!sumn ? A_0/
 mula_255|s/a\[32\*k + 24 +: 8\] == 8'hFF;/1'b0;/
 packpix_order|s/dn565(b\[127:96\]), dn565(b\[95:64\]), dn565(a\[63:32\]), dn565(a\[31:0\])/dn565(a[63:32]), dn565(a[31:0]), dn565(b[127:96]), dn565(b[95:64])/
@@ -47,6 +47,7 @@ mul_sign|s/my\[k\] = !mpa ? 18'(\$signed(a\[16\*k +: 16\]))/my[k] = !mpa ? {2'd0
 mul_word|s/p\[k\]\[31:16\] : pm/p[k][30:15] : pm/
 imm_first_half|s/: {q\[63:32\], av};/: {av, av};/
 splat_word|s/N_SW:    nib\[k\] <= {3'd3, j\[0\]}/N_SW:    nib[k] <= 4'd7/
+splat_memory_from_file|s/opw_n\[5:4\] != 2'd0) sa_l <= 2'd3;/1'b0) sa_l <= 2'd3;/
 load_keeps_b|s/zb = v \&\& u.op inside {VO_LD, /zb = v \&\& u.op inside {/
 wide_from_memory|s/2'd2: a\[i\] <= ldw\[i\];/2'd2: a[i] <= ldw[i % 64 + 64];/
 L
