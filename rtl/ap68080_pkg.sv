@@ -30,6 +30,7 @@ package ap68080_pkg;
 	parameter bit LINE_WB  = 0;      // the dirty blocks of a line leave in one request (mem_lreq)
 	parameter bit STORE_B2B = 0;     // the bus unit takes the next store while it ends one
 	parameter int LSW      = 4;      // bytes that one step moves between the data cache and the AMMX unit or the FPU: 4, or 16 (plan T087)
+	parameter bit TWO_LN   = 1;      // with LSW=16: a load over the end of a line reads both lines at once (two block RAM tiles); 0: in two passes
 	parameter int EXT_IDLE = 17;     // ... log2 of the clocks after its last use until stores are copyback again: 1.2 ms
 	parameter bit XC7      = 1'b0;   // Artix-7 primitives
 
@@ -434,6 +435,10 @@ package ap68080_pkg;
 		logic  [0:7] be;
 		logic        su;         // FC2
 		logic        cach;       // the memory port may cache it
+		// LSW=16, inside the data cache only, for operands of 1 to 16 bytes (else 0, and of more than 4 bytes ie, io, be say nothing)
+		logic  [5:0] o, t;       // the operand's address in its (first) line; the last byte in this one
+		logic        sec;        // this is the operand's second line: it begins at byte 0, else at o
+		logic  [3:0] pm;         // the long words of the operand, counted from o, that have a byte in this line
 	} acc_t;
 
 	// Of a store on its way to the bus, for the frame of a bus error (ap68080_werr.sv)
