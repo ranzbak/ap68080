@@ -23,7 +23,8 @@ struct Commit {
 	u16  opw = 0, sr = 0;
 	bool reg_we = false, upd_we = false, store = false, exc = false, fp_we = false;
 	int  rnum = 0, upd_reg = 0, st_size = 0, vec = 0, fp_reg = 0;
-	u64  val = 0, st_data = 0;
+	u64  val = 0, val_hi = 0, st_data = 0, st_hi = 0;      // (16 bytes: with the upper halves)
+	u32  st_be = 0xFFFF;            // bit 15: the operand's first byte is written, and so on
 	u32  upd_val = 0, st_addr = 0;
 	FpReg fp;
 	int  last = -1;                 // 1: ends its instruction, 0: does not, -1: the source does not say
@@ -142,7 +143,10 @@ public:
 		cur.last = c.last;
 		if (c.upd_we) put(c.upd_reg, c.upd_val);
 		if (c.reg_we) put(c.rnum, c.val);
-		if (c.store) for (int i = 0; i < c.st_size; i++) stores[c.st_addr + i] = c.st_data >> 8 * (c.st_size - 1 - i);
+		if (c.store) for (int i = 0; i < c.st_size; i++) if (c.st_be >> (15 - i) & 1) {
+			const int k = c.st_size - 1 - i;       // bytes behind this one
+			stores[c.st_addr + i] = k < 8 ? c.st_data >> 8 * k : c.st_hi >> 8 * (k - 8);
+		}
 		if (c.fp_we && !fp_write(c.fp_reg, c.fp)) return false;
 		if (c.exc) { exc = true; cur.vec = c.vec; if (c.vec == 20 || (c.vec > 24 && c.vec < 32)) { irq = c.vec == 20 ? 4 : c.vec - 24; irq_vec = c.vec; } }
 		return c.last == 1 ? check() : true;
@@ -434,14 +438,14 @@ void lock_mem(int a, int d) { lock->mem_word(a, d); }
 svBit lock_fp(int reg, int se, long long m) { return lock->fp_write(reg, {u16(se), u64(m)}); }
 svBit lock_wide(int reg, int we, long long v) { return lock->wide_write(reg, we, u64(v)); }
 svBit lock_commit(int pc, int opw, int sr, svBit last_v, svBit last,
-                  svBit reg_we, int rnum, long long val, svBit upd_we, int upd_reg, int upd_val,
-                  svBit store, int st_addr, int st_size, long long st_data,
+                  svBit reg_we, int rnum, long long val, long long val_hi, svBit upd_we, int upd_reg, int upd_val,
+                  svBit store, int st_addr, int st_size, long long st_data, long long st_hi, int st_be,
                   svBit exc, int vec) {
 	Commit k;
 	k.pc = pc, k.opw = opw, k.sr = sr, k.last = last_v ? last : -1;
-	k.reg_we = reg_we, k.rnum = rnum, k.val = val;
+	k.reg_we = reg_we, k.rnum = rnum, k.val = val, k.val_hi = val_hi;
 	k.upd_we = upd_we, k.upd_reg = upd_reg, k.upd_val = upd_val;
-	k.store = store, k.st_addr = st_addr, k.st_size = 1 << st_size, k.st_data = st_data;
+	k.store = store, k.st_addr = st_addr, k.st_size = 1 << st_size, k.st_data = st_data, k.st_hi = st_hi, k.st_be = st_be;
 	k.exc = exc, k.vec = vec;
 	return lock->commit(k);
 }

@@ -16,6 +16,7 @@ module ap68080_backend
 	parameter bit STORE_B2B = ap68080_pkg::STORE_B2B,
 	parameter bit LINE_WB = ap68080_pkg::LINE_WB,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
+	parameter int LSW   = ap68080_pkg::LSW,
 	parameter bit FPU_ON  = ap68080_pkg::FPU,
 	parameter bit X080_ON = ap68080_pkg::X080,
 	parameter bit FINT_ON = ap68080_pkg::FINT_HW,
@@ -123,6 +124,8 @@ module ap68080_backend
 	logic                        ld_ex, ld_wb, wb_slot, ex_slow, ex_st, ex_slot, st_push;
 	logic [31:0]                 ld_q, ex_ea, ex_upd_val;
 	logic  [1:0]                 ex_size;
+	logic [127:0]                ld_w, st_w;     // LSW=16, the first byte on top: a wide load's data, in EX; a wide store's, one clock behind its st_push
+	logic [15:0]                 st_be;          // ... and its bytes that are written, in the same clock; bit 15: the first
 	logic                        ex_upd_v, ccr_load;
 	logic  [4:0]                 ex_upd_reg, ccr, ccr_arch;
 	logic                        dw_v, dr_v, dr_fill, dr_beat, dr_done;
@@ -204,16 +207,16 @@ module ap68080_backend
 	ap68080_rf #(.NW(PIPES + 1), .NR(2 * PIPES + 2), .DW(32), .NX(PIPES)) low (.clk, .we(rf_we), .wa(rf_wa), .wd(rf_wd),
 		.ra({ra_ex, ra_ag}), .xd((32*PIPES)'({n_res, ex_upd_val})), .fv({rfv_ex, 2'b00}), .fs({rfs_ex, 6'd0}), .rd({rd_ex, rd_ag}));
 	ap68080_rf #(.NW(1), .NR(3), .DW(64)) wide (.clk, .we(w_we), .wa(w_wa), .wd(w_wd), .ra(w_ra), .xd('0), .fv('0), .fs('0), .rd(w_rd));
-	ap68080_agen #(.PIPES(PIPES), .FUSE(FUSE_ON), .FPU_BANK(FPU_BANK)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .empty, .ra(ra_ag), .rd(rd_ag),
+	ap68080_agen #(.PIPES(PIPES), .FUSE(FUSE_ON), .FPU_BANK(FPU_BANK), .LSW(LSW)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .empty, .ra(ra_ag), .rd(rd_ag),
 		.commit, .kill, .redir(kredir), .wb_res, .go, .clear, .part_next, .solo, .mnt(dc_mnt), .mnt_a, .u_fin(u_wfin), .u_dk, .u_wake, .u_no, .fp_jam, .fp_odd, .fp_slow, .fp_stsy, .fp_ccb, .fp_bsy, .frej, .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .smode, .sfc2, .dfc2, .ln_v, .ln_d, .u_res, .cp_bs, .cp_bs1, .cp_pc0, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
 `ifndef SYNTHESIS
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
-	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LINE_WB(LINE_WB), .EXT_IDLE(EXT_IDLE)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
+	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LINE_WB(LINE_WB), .EXT_IDLE(EXT_IDLE), .LSW(LSW)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
 		.st_ln, .st_hit, .st_new, .ex_code, .st_code, .xi_v, .xi_ln, .if_v(fill_req), .if_dc(fill_dc), .if_ln(fill_addr[31:6]), .if_ok, .clear, .flush(rst_req || quiet), .flushed,
 		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
-		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
+		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
 		.go, .part_next, .solo, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy(dw_free && !we_frz), .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .mem_lroom, .mem_lno, .dr_v, .dr_fill, .dr,
 		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err), .dr_bad(fill_bad));
 	assign dw_go = dw_v && !we_frz;
@@ -236,6 +239,8 @@ module ap68080_backend
 `endif
 		);
 	// (always slot 0: their uops come alone)
+	assign st_w = '0;
+	assign st_be = '0;
 	generate if (1) begin : g_units
 		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON), .FINT_ON(FINT_ON), .FTRANS_ON(FTRANS_ON), .FPU_BANK(FPU_BANK), .PCR_M(PCR_M)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
 			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .we_v, .fin(u_fin), .fin_wait(u_wfin), .wake(u_wake), .no(u_no),

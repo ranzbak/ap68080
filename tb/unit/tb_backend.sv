@@ -275,7 +275,7 @@ module tb_backend
 						q = p + int'(ch);
 						e = ge[k][q];
 						g = {cmt[p].reg_we, cmt[p].rnum[4:0], cmt[p].val[31:0], cmt[p].upd_we, cmt[p].upd_reg[4:0], cmt[p].upd_val,
-						     cmt[p].sr[4:0], cmt[p].store, cmt[p].st_addr, cmt[p].st_size, cmt[p].st_data[31:0], e.taken, e.ea};
+						     cmt[p].sr[4:0], cmt[p].store, cmt[p].st_addr, cmt[p].st_size[1:0], cmt[p].st_data[31:0], e.taken, e.ea};
 						if (!e.we)  begin g.r = e.r; g.v = e.v; end
 						if (!e.uwe) begin g.ur = e.ur; g.uv = e.uv; end
 						if (!e.st)  begin g.sa = e.sa; g.ss = e.ss; g.sd = e.sd; end

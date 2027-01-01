@@ -15,12 +15,14 @@
 | Signal | Width | Meaning |
 |---|---|---|
 | `ag_t.wide` (new) | 2 | 0: as `size` says; 1: 8 bytes; 2: 16 bytes. With 1 and 2 `size` is long word, for the frames |
+| `ag_t.part` | 1 | the pass over the second line: `ea` is 64 higher (`LSW=4`: 4) |
+| `ag_t.row1`, `row2` (new) | 11 | DC1: bits 13-3 of `ea` + 8 and + 16; with `part` bits 13-6 are those of `ea` |
 | `ld_q` | 32 | as today, always the first 4 bytes of the operand |
 | `ld_w` (new) | 128 | EX, with `ld_q`: the operand's first byte in bits 127-120. 8 bytes: bits 63-0 undefined |
 | `ld_ex`, `ld_wb` | 1 | never for a wide load |
 | `st_w` (new) | 128 | a wide store's data, first byte in bits 127-120, from a register, ONE CLOCK AFTER `st_push` |
 | `st_be` (new) | 16 | byte enables of a wide store, bit 15 = first byte, from a register, in the same clock as `st_w`; driven for every wide store. Until then the entry counts as touching all its bytes, covers no load and does not leave; an entry without a byte is taken out without a request |
-| `ex_half` (new) | 2 | with a fault: number of the first long word that failed; FA = `ea` + 4 x it |
+| `wb_ea`, `wb_ssw` | | with a fault the cache has added 4 x (number of the first long word that failed) to the address, and set MA if that is in the second line. No port `ex_half` |
 | `dw_w` (new) | 128 | the store that leaves, first byte of the 16-byte block on top |
 | `dw_ln` | 1 | now also: one block of 16 bytes out of the buffer |
 
@@ -32,7 +34,9 @@ Rules
 5. Forwarding from the buffer only, for loads of up to 8 bytes that one entry covers. Every other overlap: conflict.
 6. Not cachable: long words on the bus, lowest first, each once.
 7. All bytes or none: a killed group has written no register, no An and no entry.
-8. The bus port (`mem_*`) does not change. A 16-byte write uses the signals of `LINE_WB` with one block.
+8. A wide load over a line's end whose lines are the last and the first set takes the second pass.
+9. The commit port (simulation) reports a wide store as one: `st_size` 3 (8 bytes) or 4, `st_be` as above.
+10. The bus port (`mem_*`) does not change. A 16-byte write uses the signals of `LINE_WB` with one block.
 
 ## Microcode
 | Routine | `LSW=4` | `LSW=16` |

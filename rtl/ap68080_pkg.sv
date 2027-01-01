@@ -29,6 +29,7 @@ package ap68080_pkg;
 	parameter bit LONG_LINE = 0;     // a cached line is read with one request (mem_blk)
 	parameter bit LINE_WB  = 0;      // the dirty blocks of a line leave in one request (mem_lreq)
 	parameter bit STORE_B2B = 0;     // the bus unit takes the next store while it ends one
+	parameter int LSW      = 4;      // bytes that one step moves between the data cache and the AMMX unit or the FPU: 4, or 16 (plan T087)
 	parameter int EXT_IDLE = 17;     // ... log2 of the clocks after its last use until stores are copyback again: 1.2 ms
 	parameter bit XC7      = 1'b0;   // Artix-7 primitives
 
@@ -399,7 +400,9 @@ package ap68080_pkg;
 	typedef struct packed {
 		logic [31:0] ea;
 		logic  [2:0] ie;         // bits 5:3 of ea + 4: the double word whose bytes 0 to 3 the access uses
+		logic [13:3] row1, row2; // LSW=16: bits 13:3 of ea + 8, ea + 16; with `part` they stay in ea's line
 		logic  [1:0] size;
+		logic  [1:0] wide;       // LSW=16: 1: 8 bytes, 2: 16; `size` is a long word then.  0: as `size` says
 		logic        rd, wr;
 		logic        su;         // FC2: supervisor data
 		logic        lk;         // part of a locked sequence
@@ -408,7 +411,7 @@ package ap68080_pkg;
 		logic        sxw;        // sign-extend a word load
 		logic        nofw;       // its load cannot take a store's data in EX
 		logic        slot;       // the slot that owns the access
-		logic        part;       // the pass over the second line of an access that crosses lines
+		logic        part;       // the pass over the second line of an access that crosses lines: ea is 4 higher, with LSW=16 64
 		logic        hold;       // first group after a replay: the hold register counts
 		logic        upd_v;
 		logic  [4:0] upd_reg;
@@ -441,7 +444,7 @@ package ap68080_pkg;
 	} winfo_t;
 
 `ifndef SYNTHESIS
-	// The commit port, one per slot (doc/INTERFACES.md section 3).  Register numbers: bit 5 is the wide file.
+	// The commit port, one per slot (doc/INTERFACES.md section 3).  Register numbers from 32 on: V0 to V31.  Values and store data of up to 8 bytes are in the lower bits.
 	typedef struct packed {
 		logic        valid;
 		logic [31:0] pc;
@@ -450,15 +453,16 @@ package ap68080_pkg;
 		logic        last;       // the last micro-operation of its instruction
 		logic        reg_we;
 		logic  [5:0] rnum;
-		logic [63:0] val;
+		logic [127:0] val;
 		logic        upd_we;     // the address register that (An)+, -(An) or LEA changed
 		logic  [5:0] upd_reg;
 		logic [31:0] upd_val;
 		logic [15:0] sr;
 		logic        store;
 		logic [31:0] st_addr;
-		logic  [1:0] st_size;
-		logic [63:0] st_data;
+		logic  [2:0] st_size;    // log2 of the bytes, 0 to 4
+		logic [15:0] st_be;      // bit 15: the operand's first byte is written, and so on
+		logic [127:0] st_data;
 		logic        exc;
 		logic  [7:0] vec;
 	} commit_t;
