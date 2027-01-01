@@ -12,7 +12,7 @@ fault() {
 	IFS='|' read -r name args sedx <<< "$1"
 	d=build/dcwx/$name; rm -rf "$d"; mkdir -p "$d"; cp -r rtl tb tools "$d/"; f=$d/rtl/ap68080_dcache.sv
 	sed -i "$sedx" "$f"; ! cmp -s "$f" rtl/ap68080_dcache.sv || { echo "$name: NO PLACE for the fault"; return; }
-	for s in 1 2 3 4 5 6; do r=$(one "$d" $args +n=40000 +seed=$s); [[ $r == *PASS* ]] || { echo "$name: $r"; return; }; done; echo "$name: NOT FOUND"
+	for s in 1 2 3 4 5 6; do r=$(one "$d" $args +n=40000 +seed=$s); [[ $r == *PASS* ]] || break; r=NOT\ FOUND; done; echo "$name: $r"; rm -rf "$d"      # (200 MB each)
 }
 export -f one fault
 if [ "$2" = faults ]; then

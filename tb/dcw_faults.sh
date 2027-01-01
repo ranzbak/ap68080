@@ -8,7 +8,7 @@ one() {
 	d=build/dcw/$name; rm -rf "$d"; mkdir -p "$d"; cp -r rtl tb tools "$d/"; f=$d/rtl/ap68080_dcache.sv
 	sed -i "$sedx" "$f"; ! cmp -s "$f" rtl/ap68080_dcache.sv || { echo "$name: NO PLACE for the fault"; return; }
 	r=$("$d/tb/run_unit.sh" dcw $args 2>&1 | grep -a "^FAIL" | head -1 | cut -c1-150)
-	echo "$name: ${r:-NOT FOUND}"
+	echo "$name: ${r:-NOT FOUND}"; rm -rf "$d"      # (200 MB each)
 }
 export -f one
 tr '\n' '\0' <<'L' | sed -z '/^$/d' | xargs -0 -P "${J:-2}" -I{} bash -c 'one "$1"' _ {} | tee build/dcw_faults.log
@@ -61,6 +61,14 @@ reset_pdone||s/if (rst || pop) pdone/if (pop) pdone/
 reset_writes||s/kop <= '{all: 1'b1, page: 1'b1, push: 1'b0, vic: 1'b0, keep: 1'b0}; kln <= '0;/kop <= '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0, keep: 1'b0}; kln <= '0;/
 cut_part||s/if (!mw.hold) begin hold_be <= '0; part_ok <= 1'b0;/if (!mw.hold) begin hold_be <= '0;/
 cut_lanes||s/hold_be <= (mw.hold ? hold_be : '0) | mw_s;/hold_be <= hold_be | mw_s;/;s/if (!mw.hold) begin hold_be <= '0;/if (!mw.hold) begin/
+half_wrong||s/fdh = qh4 ? push_d : sbd\[fh\]/fdh = qh4 ? push_d : sbd[fl_]/
+half_older||s/if (ch\[SW'(int'(sw2) - k)\]) fh /if (ch[SW'(int'(sw2) - k)] \&\& fh == sw2) fh /
+half_wb_older||s/fdl = ql4 ? push_d/fdl = ql4 \&\& cl == '0 ? push_d/
+half_line_end||s/ \&\& !m1.xline \&\& !m1.part \&\& l4}}/ \&\& l4}}/
+half_part||s/\&\& (sa \& ~(ch ^ cl)) == '0;/;/
+half_wide_too||s/(sa \& ~(ch ^ cl)) == '0;/(sa \& ~(ch | cl)) == '0;/
+half_from_ram||s/if (ql\[l\] ? fwlo : fwh) n1\[l\] = 1'b0;/if (fwlo) n1[l] = 1'b0;/
+half_not_here||s/assign fw_all = .*/assign fw_all = fwh;/
 unit_in_fill|EXT=1|s/fl_kill <= !f_go \&\& (fl_kill || fhit);/fl_kill <= 1'b0;/
 unit_line|EXT=1|s/dp\[w\] <= (x1 \&\& cq\[w\] == rc) || /dp[w] <= /
 block_serialized||s/m3.blk <= BLOCK_ST \&\& d1_blk/m3.blk <= BLOCK_ST/
