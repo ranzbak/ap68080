@@ -15,7 +15,7 @@ tr '\n' '\0' <<'L' | sed -z '/^$/d' | xargs -0 -P "${J:-2}" -I{} bash -c 'one "$
 tag_first||s/|| (filling \&\& dr_done));$/);/
 pair_lost||s/fp_v \&\& ((fbeat \&\& dr_word\[0\]) || /fp_v \&\& (/
 got_early||s/if (W16 \&\& fp_w \&\& fp_a\[0\] \&\& fp_ok) got\[fp_a\[2:1\]\]/if (W16 \&\& fbeat \&\& dr_word[1:0] == 2'd3) got[dr_word[3:2]]/
-sent_before_ram|+wait=0|s/assign hd_ok   = .*/assign hd_ok   = !wait_d;/
+sent_before_ram||s/assign hd_ok   = .*/assign hd_ok   = !wait_d;/
 data_late||s/wire logic wait_d = .*/wire logic wait_d = 1'b0;/
 forward_late||s/(late \&\& (late_i == SW'(i) || late_x))/1'b0/
 forward_hole||s/(shol\[i\] || /(1'b0 || /
@@ -39,6 +39,9 @@ frame_bus|+err|s/ek <= rk; end/ek <= 2'd0; end/
 frame_ma||s/ \&\& !(mw.w != 2'd0 \&\& mw.ea\[1:0\] == 2'd0), !berr/, !berr/
 port_a_taken||s/(he.dbl ? ld1 : ldw)/(he.dbl ? 1'b0 : ldw)/
 row_wraps||s/2'(h_f\[5:4\] + 2'(h_lt\[l\])), 1'b0}/h_f[5:4], 1'b0}/
+regs_unseen|EXT=1|s/wire logic wreg = W16/wire logic wreg = 1'b0/
+regs_names|EXT=1|s/bad <= '1; tw <= 1'b1; sw_ <= 1'b1; acc\[8\] <= 1'b1;//
+regs_screen|EXT=1|s/(EXT_SCREEN \&\& m2.wr \&\& !m2.part/(1'b0/
 L
 if grep -q "NOT FOUND\|NO PLACE" build/dcw_faults.log; then echo "FAULTS FAIL"; exit 1; fi
 echo "FAULTS PASS: $(wc -l < build/dcw_faults.log) found"
