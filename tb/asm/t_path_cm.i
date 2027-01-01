@@ -3,6 +3,7 @@
 ; Part 1: a store into two lines A and B that are here or not, behind stores that fill the store buffer or not; right behind it CPUSH or CINV of the line or page of its first
 ;   byte, of its last one, of both, or of all; then, or after memory has been written behind the cache, a load of the same bytes.  Then both lines as the cache and as memory has them.
 ; Part 2: the pin, at any clock of a row of stores and loads over line ends, copyback and write-through by turns.  Memory then has the first n long words of the stores and nothing of the others (the bus takes 4 bytes at a time);
+;   copyback too: an instruction line that is not here pushes out what is dirty, so a store may be in memory.  That a reset itself writes nothing: tb_dcw.
 ;   the cache, switched on again without CINV, has nothing.
 ; Failure: 1 the load behind, 2 the lines in the cache, 3 in memory, 4 memory right behind CPUSH, 5 a store out of order or with wrong bytes behind a reset, 6 a line that outlived one,
 ;   7 too few resets hit the row in its middle.  Logged for 1 to 4: the turn, store * 256 + maintenance, the operand's address, got, expected.
@@ -337,8 +338,6 @@ boot2:	setcr	$0000C040,dtt1
 	dbra	d1,.v
 	tst.l	d2
 	beq.s	.nom
-	btst	#0,(RNO+1).l		; (copyback: nothing at all)
-	beq	fail
 	cmp.l	#128*W/4,d2
 	beq.s	.nom
 	addq.w	#1,(RMID).l
