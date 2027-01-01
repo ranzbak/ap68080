@@ -16,13 +16,15 @@ module tb_ammx128;
 
 	logic clk = 1'b0, rst = 1'b1;
 	always #5 clk = !clk;
-	logic         v_n = 0, ldw_n = 0, ex_v = 0, v = 0, st_pk = 0;
+	logic         v_n = 0, ldw_n = 0, ex_v = 0, st_pk = 0;
 	logic   [3:0] sub_n = 0, sub = 0;
 	logic  [15:0] opw_n = 0, ext_n = 0, opw = 0, ext = 0, st_be;
 	logic   [5:0] st_ra = 0;
 	logic  [31:0] st_lo = 0, av = 0, bv = 0;
+	logic  [31:0] res;
 	logic [127:0] st_rd, ldw = 0, r;
 	ap68080_ammxv dut (.*);
+	assign r = {dut.r[127:96], res, dut.r[63:0]};
 
 	//----------------------------------------------------------------------
 	// what an instruction does
@@ -450,8 +452,8 @@ module tb_ammx128;
 			go = held == 0 && !(u.ra >= 0 && due[u.ra] > now) && !(u.rb >= 0 && due[u.rb] > now) && !(u.st >= 0 && due[u.st] > now);
 		end
 		// T+1
-		ex_v = pv[0]; sub = p1.sub; opw = p1.opw; ext = p1.ext; v = p1.v; av = p1.av; bv = p1.bv; ldw = p1.mem;
-		if (!pv[0]) begin sub = 4'($urandom); opw = 16'($urandom); ext = 16'($urandom); v = 1'($urandom); av = $urandom; bv = $urandom; ldw = {$urandom, $urandom, $urandom, $urandom}; end
+		ex_v = pv[0]; sub = p1.sub; opw = p1.opw; ext = p1.ext; av = p1.av; bv = p1.bv; ldw = p1.mem;
+		if (!pv[0]) begin sub = 4'($urandom); opw = 16'($urandom); ext = 16'($urandom); av = $urandom; bv = $urandom; ldw = {$urandom, $urandom, $urandom, $urandom}; end
 		if (!sv) begin st_ra = 6'($urandom); st_pk = 1'($urandom); end
 		else if (pv[0]) begin st_ra = p1.pk != 0 ? 6'($urandom) : 6'(p1.st); st_pk = p1.pk != 0; end
 		st_lo = lo[st_ra[2:0]];

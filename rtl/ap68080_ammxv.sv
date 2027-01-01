@@ -40,12 +40,11 @@ module ap68080_ammxv
 	output logic      [127:0] st_rd,
 	output logic       [15:0] st_be,                // T+2: bit 15 = the first byte
 	input  wire logic         ex_v,                 // T+1
-	input  wire logic         v,
 	input  wire logic   [3:0] sub,
 	input  wire logic  [15:0] opw, ext,
 	input  wire logic  [31:0] av, bv,
 	input  wire logic [127:0] ldw,
-	output logic      [127:0] r                     // T+3; for the integer side bits 95-64
+	output logic       [31:0] res                   // T+3, for the integer side
 );
 	`include "gen/ap68080_v128.svh"
 
@@ -70,7 +69,8 @@ module ap68080_ammxv
 	//----------------------------------------------------------------------
 	// T+1
 	//----------------------------------------------------------------------
-	wire v128_t      u     = v128_dec({opw[7], ext});
+	v128_t           u;                                          // the table's row, looked up in T
+	logic            v;
 	wire logic [4:0] rd    = {opw[6], ext[11:8]};
 	wire logic [5:0] opn   = ext[5:0];
 	wire logic       ls_n  = ext[7] && !v;                       // a long word of the integer side
@@ -87,7 +87,7 @@ module ap68080_ammxv
 	logic  [31:0] r4;
 	logic   [1:0] sa_h, sa_l, sa_v;                              // operand a, the same three parts: 0 the file, 1 r, 2 ldw, 3 av or #imm
 	logic         imw, fb_h, fb_l, fb_v, b_lo;                   // #imm.W; operand b: from r; D0-D7
-	logic [127:0] fa, fb, fs, a, b, pkr;
+	logic [127:0] fa, fb, fs, a, b, pkr, r;
 	logic  [63:0] q, ql, avx;
 	ap68080_lutram #(.AW(6), .DW(32)) rfa_h (.clk, .we(v3 && we3[2]), .wa(d3),      .wd(r[127:96]), .ra(ra),         .q(fa[127:96]));
 	ap68080_lutram #(.AW(6), .DW(32)) rfa_l (.clk, .we(v3 && we3[1]), .wa(d3),      .wd(r[95:64]),  .ra(ra),         .q(fa[95:64]));
@@ -108,7 +108,7 @@ module ap68080_ammxv
 	always_ff @(posedge clk) begin
 		logic ha, hb;                                            // the uop in T+2 writes this register: it is in r a clock later
 		ha = v2 && d2 == ra_n; hb = v2 && d2 == rb_n;
-		ra <= ra_n; rb <= rb_n;
+		ra <= ra_n; rb <= rb_n; u <= u_n; v <= v_n;
 		imw  <= im_n;
 		sa_h <= {1'b0, ha && we2[2]}; sa_l <= {1'b0, ha && we2[1]}; sa_v <= {1'b0, ha && we2[0]};
 		if (ra_n[5:3] == 3'd0) sa_l <= 2'd3;                     // D0-D7
@@ -160,7 +160,7 @@ module ap68080_ammxv
 		end
 		if (mula) begin sumn = 1'b1; subn = 1'b0; usn = 1'b1; wdn = 1'b0; avgn = 1'b0; end
 	end
-	localparam logic [2:0] A_0 = 3'd0, A_S = 3'd1, A_NS = 3'd2, A_SR = 3'd3, A_SL = 3'd4, A_1 = 3'd5;
+	localparam logic [2:0] A_0 = 3'd0, A_S = 3'd1, A_NS = 3'd2, A_SR = 3'd3, A_SL = 3'd4, A_1 = 3'd5;      // (at a limit A_S becomes A_1, A_NS A_0)
 	localparam logic [2:0] L_0 = 3'd0, L_AND = 3'd1, L_OR = 3'd2, L_EOR = 3'd3, L_ANDN = 3'd4, L_NOR = 3'd5, L_SEL = 3'd6, L_B = 3'd7;
 	// what the byte network gives
 	localparam logic [3:0] N_VPM = 4'd0, N_A = 4'd1, N_B = 4'd2, N_MB = 4'd3, N_MW = 4'd4, N_ML = 4'd5, N_SB = 4'd6, N_SW = 4'd7, N_SL = 4'd8,
@@ -250,7 +250,7 @@ module ap68080_ammxv
 			else        begin lc[k][0]   <= ff ? L_B : lvc;   lc[k][1]   <= lvc; end
 		end
 		// the 64-bit compares, minimum, maximum
-		mm <= ex && (cmpn || mnxn); mnx <= mnxn; eqo <= opn[3:1] == 3'd0; kin <= opn[2]; sgn <= cmpn ? opn[3] : !opn[1];
+		mm <= ex && (cmpn || mnxn); mnx <= mnxn; eqo <= cmpn && opn[3:1] == 3'd0; kin <= opn[2]; sgn <= cmpn ? opn[3] : !opn[1];
 		// the byte network
 		for (int k = 0; k < 8; k++) begin                        // (k: the byte's place, 0 = the first; 0-7 x, 8-15 y)
 			logic [2:0] j;
@@ -319,9 +319,10 @@ module ap68080_ammxv
 		end
 		for (int i = 0; i < 16; i++) begin
 			logic [2:0] k;
-			logic       up, dn;
-			k  = ac[i/4][i%4 == 3];
-			if (us && c[i]) k = k == A_S ? A_1 : A_0;            // limits: 255 or 65535 for a sum, 0 for a difference
+			logic       up, dn, lm;
+			lm = us && c[i];                                     // limits: 255 or 65535 for a sum, 0 for a difference
+			k  = ac[i/4][int'(i%4 == 3)];
+			k  = {k[2] || (lm && k[0]), k[1] && !lm, k[0]};
 			up = !shr ? c[i] : i == 15 ? 1'b0 : s[(8*i + 8) % 128];
 			dn = i == 0 ? 1'b0 : s[(8*i + 127) % 128];
 			for (int j = 0; j < 8; j++)
@@ -377,10 +378,10 @@ module ap68080_ammxv
 			endcase
 		end
 		for (int i = 0; i < 8; i++) begin
-			logic g, e, t;
-			g = !c[8+i] ^ (sgn && (a[64 + 8*(lnk ? i | 1 : i) + 7] ^ b[64 + 8*(lnk ? i | 1 : i) + 7]));          // b >= a, b > a
+			logic n, e, t;
+			n = (sgn && (lnk ? a[64 + 8*(i|1) + 7] ^ b[64 + 8*(i|1) + 7] : a[64 + 8*i + 7] ^ b[64 + 8*i + 7])) ^ (mnx && kin);
 			e = a[64 + 8*i +: 8] == b[64 + 8*i +: 8] && (!lnk || a[64 + 8*(i^1) +: 8] == b[64 + 8*(i^1) +: 8]);
-			t = mnx ? g != kin : eqo ? e : g;                    // PMIN takes a when b >= a, PMAX b
+			t = eqo ? e : !c[8+i] ^ n;                           // b >= a or b > a; PMIN takes a then, PMAX b
 			for (int j = 0; j < 8; j++) sl[8*i+j] = mm && (!mnx ? t : t ? a[64+8*i+j] : b[64+8*i+j]);
 		end
 		// bytes in another order.  Of a pair's second step x and y are the operands' second halves
@@ -433,7 +434,7 @@ module ap68080_ammxv
 		if (g4[1])
 			for (int i = 0; i < 4; i++)
 				e4[8*i +: 8] = m[{!g4[0], 2'(i)}] ? q[{!g4[0], 2'(i), 3'd0} +: 8] : b[64 + 8*i +: 8];
-		lo = lg | pmr | e2 | e3 | {(nen ? net : 64'd0) | sl, nen ? nlo : 64'd0};
+		lo = lg | pmr | e2 | e3 | (nen ? {net, nlo} : 128'd0);
 		if (g4 == 2'd1) lo[127:96] = e4;
 		if (g4[1])      lo[95:64]  = lo[95:64] | e4;
 	end
@@ -469,10 +470,11 @@ module ap68080_ammxv
 		if (ex_v && sub == AM_LDH) q[63:32] <= av;               // T+1: the operation that follows reads it there
 		if (v2 && s2 == AM_MSK) m <= mn;
 		if (v2 && s2 == AM_TR2 && mt) m <= b[71:64];
-		if (v2 && s2 != AM_STL && s2 != AM_MSK) r <= pk2 ? pkr : ar | lo;      // (not for a store: it may still need PKL's)
+		if (v2 && s2 != AM_STL && s2 != AM_MSK) r <= (pk2 ? pkr : lo) | ar | {sl, 64'd0};      // (not for a store: it may still need PKL's)
 		v3 <= v2 && !rst; we3 <= we2; wl3 <= wl2 || (we2[1] && d2[5:3] != 3'd0); d3 <= d2;
 		v4 <= v3 && wl3 && d3[5:3] == 3'd0 && !rst; d4 <= d3[2:0]; r4 <= r[95:64];
 	end
+	assign res = r[95:64];
 	wire unused = &{1'b0, opw_n[15:9], opw_n[5:4], opw[15:9], u_n.ok, u_n.kind, u_n.rb, u_n.rd, u_n.dn_ea, u_n.dn_b, u_n.dn_d, u_n.bytes,
 	                u.ok, u.kind, u.rb, u.rd, u.dn_ea, u.dn_b, u.dn_d, u.bytes[4:2], xl[63:32], yl[63:32]};
 endmodule
