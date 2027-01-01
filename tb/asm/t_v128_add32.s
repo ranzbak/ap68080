@@ -2327,7 +2327,20 @@ h_irq:	move.w	#0,(IPLREG).l
 	dc.w	$FE0F,$FF1B		; pmull e7,e7,e7
 	dc.w	$FE1F,$0F01		; load (a7)+,d15
 	dc.w	$FE1F,$7143		; vloadm (a7)+,v7-v8
-	rte
+	not.w	(fsv).l			; every other time the FPU, too
+	beq.s	.x
+	fsave	-(sp)
+	fmovem.x fp0-fp7,-(sp)
+	fmovem.l fpcr/fpsr/fpiar,-(sp)
+	fmove.l	#7,fp3
+	fmul.x	fp3,fp3
+	fmove.d	fp3,-(sp)
+	fmove.d	(sp)+,fp4
+	fmovem.l (sp)+,fpcr/fpsr/fpiar
+	fmovem.x (sp)+,fp0-fp7
+	frestore (sp)+
+.x:	rte
+fsv:	dc.w	0
 ; line F (11), illegal (4): at the address that is expected, and go on behind it
 h_lf:	move.l	#$B,(-4,sp)
 	bra.s	h_tr
