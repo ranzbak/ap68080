@@ -106,9 +106,15 @@ turn:	move.l	d5,d0			; the lines: a0 as the program sees them, a2 memory
 	swap	d0
 	moveq	#0,d1
 	move.w	d0,d1
-	divu	#129-W,d1
+	btst	#3,d5
+	beq.s	.any
+	divu	#W-1,d1			; every other eight turns over the end, too
 	swap	d1
-	lea	(a4,d1.w),a1
+	add.w	#65-W,d1
+	bra.s	.a1
+.any:	divu	#129-W,d1
+	swap	d1
+.a1:	lea	(a4,d1.w),a1
 	move.l	a0,d0
 	lea	(EXP).l,a5
 	bsr	shadow

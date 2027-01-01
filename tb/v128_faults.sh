@@ -58,7 +58,8 @@ zero_bytes_left_out_of_all|ammxv|t_v128_move|s/: opw\[9\] \&\& r\[8/: r[8/
 move_writes_a_register|ammxv|t_v128_move|s/{AM_EX1, AM_EXM} \&\& opw\[15\] || sec/{AM_EX1, AM_EXM} || sec/
 register_moves_twice|v128|t_v128_move|s/ \&\& op\[2:0\] == w\[2:0\];/ \&\& 1'b0;/
 sound_passes_a_wide_store|dcache|t_v128_stw+sndq=1 t_v128_stc+sndq=1|s/sl\[i\] <= EXT_SOUND \&\& sbv\[i\]/& \&\& !sb[i].wide/
-second_line_has_the_firsts_mark|dcache|t_v128_unit t_path_unit|s/{ha, hway, hcb \&\&/{ha, hway, mw.cb \&\&/
+second_line_without_its_mark|dcache|t_v128_unit t_path_unit|s/hway <= way3; hcb <= m3.cb;/hway <= way3; hcb <= 1'b1;/
+mask_of_storem_not_waited_for|agen|t_v128_two0 t_v128_two1 t_v128_two2|s/ \&\& (rr.a.wb.r >> 3) == '0 \&\& hv/ \&\& hv/
 pair_of_a_fill_lost|dcache|t_v128_ld t_v128_fill|s/fp_v \&\& ((fbeat \&\& dr_word\[0\]) || /fp_v \&\& (/
 L
 )

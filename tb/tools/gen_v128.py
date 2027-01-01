@@ -17,6 +17,7 @@
 
 Code that runs once comes out of a cold instruction cache, and the wait for it hides most distances between two instructions: each sequence that is about
 distances has its line in the cache before it runs (warm), or runs in a loop.
+Two operands of one instruction, each made by something else a few places in front (T087: STOREMask with an old mask): gen_v128two.py; not by chance.
 
 The model is written from Apollo's pages (ApolloKnowledgeBase 3d0baf5) and plan/in-progress/T087-contract.md, not from ref/ or the RTL:
 two models that agree are worth more than one that is shared.  Only the opcodes come from the one table, tools/v128.py.
@@ -1048,23 +1049,25 @@ def t_move(): return t_haz('move')
 
 def t_rand(seed, blocks=90):
     g = P('rand %d' % seed, 1000 + seed, dtt0=[0x0200C020, 0x0200C000, 0x0200C020, 0x0200C040][seed % 4]); r = g.r
-    g.start(); last = [0, 1]
+    g.start(); last = [0, 1]; lastd = [0]
     for n in range(8): g.fint(n, r.randrange(-1000, 1000))
     def reg(top=32):                                                         # often one that has just been written
         return min(r.choice(last), top - 1) if r.random() < .45 else r.randrange(top)
+    def dreg(top=32):                                                        # a mask, a count, a source of SPLAT: the same for D and E registers
+        x = r.choice(lastd); return x if r.random() < .5 and x < top else r.randrange(top)
     for blk in range(blocks):
         g.list('VLOADM', 'ind', r.randrange(28), 4)
         if r.random() < .6: g.p('move.w\t#$2000,sr'); g.p('move.w\t#%d,(IRQIN).l' % r.randrange(1, 120))
         for i in range(r.randrange(8, 26)):
             if i % 9 == 0: g.o += g.warm()
             if r.random() < .12: g.fp(P.MEM); continue
-            k = r.random(); w = []
+            k = r.random(); w = []; D0 = list(g.D)
             if k < .46:
                 n = r.choice(LANEOPS); m = r.choice(['reg'] * 3 + [r.choice(P.RDM + ['imm'])])
                 w = g.op(n, m, reg(), reg(31 if ROW[n][3] == 'PAIR' else 32), a=reg())
             elif k < .54: w = g.store(r.choice(['PACKUSWB', 'PACKPIX']), r.choice(P.MEM + ['reg']), reg(), reg(), a=reg())
-            elif k < .59: w = g.store('STOREMASK', r.choice(P.MEM), reg(), r.randrange(32))
-            elif k < .65: w = g.splat(r.choice(['SPLATB', 'SPLATW', 'SPLATL']), *((lambda m: (m, r.randrange(32), r.randrange(32)))(r.choice(['reg', 'reg'] + P.RDM))))
+            elif k < .59: w = g.store('STOREMASK', r.choice(P.MEM), reg(), dreg())
+            elif k < .65: w = g.splat(r.choice(['SPLATB', 'SPLATW', 'SPLATL']), *((lambda m: (m, r.randrange(32), dreg()))(r.choice(['reg', 'reg'] + P.RDM))))
             elif k < .78: w = g.list(r.choice(['VLOADM', 'VSTOREM']), r.choice(P.MEM), *(lambda c: (r.randrange(33 - c), c))(r.choice([1, 1, 1, 2, 3, 6])))
             elif k < .81: g.list(r.choice(['DATALDM', 'DATASTM']), r.choice(P.MEM), *(lambda c: (r.randrange(33 - c), c))(r.choice([1, 2, 5])))
             elif k < .83: g.list(r.choice(['ADDRLDM', 'ADDRSTM']), r.choice(P.MEM), *r.choice([(0, 3), (8, 8), (11, 2), (4, 2)]))
@@ -1072,11 +1075,12 @@ def t_rand(seed, blocks=90):
                 n = r.choice(['VMOVE8', 'VMOVE16', 'VMOVE16.BM', 'VMOVE16.WM', 'VMOVE16C', 'VMOVE16C.BM', 'VMOVE16C.WM'])
                 c = n.startswith('VMOVE16C')
                 if not c and r.random() < .2: g.move(n, r.choice(['ind', 'inc', 'dec', 'dis']), r.choice(['ind', 'inc', 'dec']), same=True)
-                else: g.move(n, r.choice(['ind', 'dis', 'abs.l'] + [] if c or n == 'VMOVE8' else ['ind', 'inc', 'dec', 'reg']), 'ind' if c else r.choice(['ind', 'inc', 'dec']), r.randrange(8), cnt=r.randrange(32) if c else None)
+                else: g.move(n, r.choice(['ind', 'dis', 'abs.l'] + [] if c or n == 'VMOVE8' else ['ind', 'inc', 'dec', 'reg']), 'ind' if c else r.choice(['ind', 'inc', 'dec']), r.randrange(8), cnt=dreg() if c else None)
             elif k < .96: g.old()
             else:
-                x, y = r.randrange(8), r.randrange(8); g.p('add.l\td%d,d%d' % (x, y)); g.D[y] = g.D[y] & ~M32 | (g.D[x] + g.D[y]) & M32
+                x, y = dreg(8), r.randrange(8); g.p('add.l\td%d,d%d' % (x, y)); g.D[y] = g.D[y] & ~M32 | (g.D[x] + g.D[y]) & M32
             if w: last = w
+            lastd = [n for n in range(32) if g.D[n] != D0[n]] or lastd
             if r.random() < .06:                                             # a path that is not taken, in front of it a wrong guess
                 g.labels += 1; l = 'w%d' % g.labels; g.p('cmp.l\td0,d0'); g.p('beq.s\t' + l)
                 x = g.r.randrange(32); g.dcw(w12('VADD.B', x & 15, x >> 4, x, r.randrange(32))); g.dcw(w12('PACKUSWB', 0x10 | r.randrange(6), 0, x, x)); g.o.append(l + ':')
