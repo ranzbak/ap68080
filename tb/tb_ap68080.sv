@@ -156,6 +156,9 @@
 `ifndef HI1                                      // the memory at $1xxxxxxx, repeated; in lock step 0, the reference has none there
 `define HI1 `EXT_MAP
 `endif
+`ifndef CARD                                     // 1: $10000000-$17FFFFFF is the board of the graphics card (z3ram_rtg): always written through
+`define CARD 0
+`endif
 `ifndef LINE_WB
 `define LINE_WB 0
 `endif
@@ -221,8 +224,8 @@ wire   [3:0] ipl_sk = ({ipl_20, ipl_lvl} & ~ipl_lagm) | (ipl_old & ipl_lagm);
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line), .mem_blk(mem_blk),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr), .mem_lreq, .mem_lroom, .mem_lno, .mem_wv,
-	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(`HI1 ? 16'h0002 : 16'd0), .z3ram_base2(8'd1),
-	.z3ram_ena2(amiga), .ichip_ena(1'b1), .chip8m(chip8m), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
+	.z2ram_ena(1'b0), .z3ram_base0(`CARD ? 5'd2 : 5'd0), .z3ram_ena0(!amiga), .z3ram_blk(`CARD ? 16'(2'(!amiga)) : `HI1 ? 16'h0002 : 16'd0), .z3ram_base2(8'd1),
+	.z3ram_ena2(amiga), .ichip_ena(1'b1), .chip8m(chip8m), .slow_cfg(2'd0), .z3ram_rtg(1'(`CARD)),
 	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext || pk_hold), .ext_scr(pk_scr), .ext_card(1'b0), .scr_n(pk_all ? {6'd1, pk_hold} : 7'd2), .scr_all(pk_all), .snd_req(snq), .snd_ln(snl), .snd_ok(sno),
 	.ipl_n(~ipl_sk[2:0]), .ipl_v20(ipl_sk[3]),
 	.cacr_out(), .vbr_out(vbr), .nresetout(nresetout), .cache_maint(),
@@ -652,5 +655,20 @@ initial begin
 	else $display("FAIL %s", prog);
 	$finish;
 end
+
+`ifdef COUNT                                     // PAIR_V, BLOCK_ST: what has happened (with CARD: blocks of the board only)
+int n_pv = 0, n_ps = 0, n_st = 0, n_rf = 0, n_b = 0, n_job [5] = '{default: 0};
+always_ff @(posedge clk) if (rst_n) begin
+	if (dut.backend.agen.rr_go && dut.backend.agen.rr.v[0] && dut.backend.agen.rr.a.wst) n_st <= n_st + 1;
+	if (dut.backend.agen.rr_go && dut.backend.agen.rr.v[1] && (dut.backend.agen.rr.x[0].un == ap68080_pkg::U_AM || dut.backend.agen.rr.a.wst)) begin
+		n_pv <= n_pv + 1; if (dut.backend.agen.rr.a.wst) n_ps <= n_ps + 1;
+	end
+	if (dut.backend.dcache.jon && mem_lno && (!`CARD || mem_addr[31:28] == 4'd1)) n_rf <= n_rf + 1;
+	if (dut.backend.dcache.jon && mem_lroom && (!`CARD || mem_addr[31:28] == 4'd1)) n_b <= n_b + 1;
+	else if (!dut.backend.dcache.jon && n_b != 0) begin n_job[n_b > 4 ? 0 : n_b] <= n_job[n_b > 4 ? 0 : n_b] + 1; n_b <= 0; end
+end
+final $display("COUNT LSW %0d AMMX128 %0d PAIR_V %0d BLOCK_ST %0d card %0d: AMMX beside integer %0d, stores so %0d of %0d; blocks of stores in jobs of 1, 2, 3, 4: %0d %0d %0d %0d (wrong: %0d), refused %0d",
+	dut.LSW, dut.AMMX128, dut.PAIR_V, dut.BLOCK_ST, `CARD, n_pv, n_ps, n_st, n_job[1], n_job[2], n_job[3], n_job[4], n_job[0], n_rf);
+`endif
 
 endmodule

@@ -1,4 +1,6 @@
 t_v128_add32
+t_v128_card0
+t_v128_card1
 t_v128_cas
 t_v128_dist
 t_v128_ea
@@ -25,6 +27,7 @@ t_v128_stc
 t_v128_stw
 t_v128_tex
 t_v128_texflt
+t_v128_textwo
 t_v128_wp
 t_v128_trap
 t_v128_two0
