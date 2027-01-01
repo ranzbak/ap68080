@@ -88,7 +88,7 @@ module tb_dcw
 			default: directed = mk(1'b0, k, a);
 		endcase
 	endfunction
-	logic [AW-1:0] near_ = '0;
+	logic [AW-1:0] near_ = '0; int n_hv = 0; logic [AW-1:0] hv_a = '0;
 	function automatic op_t random();
 		logic [AW-1:0] a; int k; op_t o;
 		a[17:14] = 4'(rnd(16)); if (rnd(3) != 0) a[17:14] = rnd(5) == 0 ? 4'(8 + (EXT ? rnd(2) : 0)) : 4'(rnd(6));
@@ -103,11 +103,18 @@ module tb_dcw
 		k = rnd(3) == 0 ? rnd(3) : LSW == 16 ? rnd(5) : rnd(3);
 		if (storm && rnd(2) == 0) a[17:14] = 4'(7 + rnd(5));                // (stores that wait for the bus)
 		o = mk(rnd(5) < (storm ? 4 : 2), k, a);
-		o.nofw = rnd(4) == 0; o.sxw = o.rd && k == 1 && rnd(2) == 0;
+		if (LSW == 16 && !storm) begin                            // a load of 8 bytes and the stores that it can take its halves from: for some accesses at one address
+			if (n_hv == 0 && rnd(30) == 0) begin n_hv = 4 + rnd(9); hv_a = a; if (rnd(3) == 0) hv_a[5:0] = 6'(56 + rnd(8)); hv_a[17:14] = rnd(3) == 0 ? 4'd8 : 4'(1 + rnd(7)); end
+			if (n_hv != 0) begin
+				n_hv--; k = rnd(20);
+				o = k < 7 ? mk(1'b1, 2, hv_a + AW'(4 * rnd(2))) : k < 15 ? mk(1'b0, 3, hv_a) : k == 15 ? mk(1'b1, 3, hv_a) : k == 16 ? mk(1'b1, 2, hv_a + AW'(rnd(9)) - AW'(2)) : k == 17 ? mk(1'b1, rnd(2), hv_a + AW'(rnd(8))) : k == 18 ? mk(1'b1, 2, (hv_a & ~AW'(63)) + AW'(64)) : mk(1'b0, 2, hv_a + AW'(4 * rnd(2)));
+			end
+		end
+		o.nofw = rnd(4) == 0; o.sxw = o.rd && o.size == SZ_W && o.wide == 2'd0 && rnd(2) == 0;
 		if (o.wide != 2'd0 && o.wr && rnd(4) == 0) o.be = rnd(3) == 0 ? 16'd0 : rnd(3) == 0 ? 16'hF0F0 >> rnd(8) : 16'($urandom);
 		if (rnd(8) == 0) begin o.rd = 1'b1; o.wr = 1'b1; o.nofw = 1'b1; if (rnd(4) != 0) o.exw = 4'(1 + rnd(9)); end      // (read-modify-write in one group: STOREM, TAS, ADD to memory)
 		if (rnd(12) == 0) o.exw = 4'(1 + rnd(9));
-		o.gap = rnd(3) == 0 ? 4'(rnd(8)) : 4'd0; o.br = !nocm && rnd(16) == 0;
+		o.gap = rnd(3) == 0 ? 4'(rnd(8)) : 4'd0; if (n_hv != 0 && o.rd && rnd(3) != 0) o.gap = 4'(2 + rnd(4)); o.br = !nocm && rnd(16) == 0;
 		if (o.rd && !err && rnd(16) == 0 && a_cach(a)) o.wi = 1'b1;         // (a device's first line would be read before the second one faults, as today)
 		if (EXT) begin                                      // (now and then none for a while: the caches have dirty lines then)
 			if (rnd(40) == 0 && ngen % 512 < 128) begin                         // (a store of 8 or 16 bytes over an end of these 64 bytes too)
@@ -148,7 +155,7 @@ module tb_dcw
 	logic wt;
 	function automatic logic dev_(input logic [31:0] a); return a[31:12] == 20'h00DFF; endfunction
 	wire  fire = !rst && go && !alone && !kill && !blk && gap == 0 && rp < ngen && !pausing;
-	wire op_t o1 = op[ag.n % M], ox = op[sx.n % M], ow = op[sw_.n % M], on_ = op[rp % M];
+	wire op_t o1 = op[ag.n % M], ox = op[sx.n % M], o2_ = op[s2.n % M], ow = op[sw_.n % M], on_ = op[rp % M];
 	wire  commit = sw_.v;
 	wire  st_push = sw_.v && ow.wr;
 	logic [PIPES-1:0][31:0] wb_res;
@@ -212,7 +219,7 @@ module tb_dcw
 	end
 
 	//---------------------------------------------------------------- the units
-	logic dw_pend, dw_v, dw_rdy, dw_ln, l_1, l_v, l_e, w_end, mem_lroom, mem_lno, dr_v, dr_fill, dr_beat, dr_done, rd_err, rd_bad, dw_busy, dw_bus;
+	logic dep_cf, dep_ov, dw_pend, dw_v, dw_rdy, dw_ln, l_1, l_v, l_e, w_end, mem_lroom, mem_lno, dr_v, dr_fill, dr_beat, dr_done, rd_err, rd_bad, dw_busy, dw_bus;
 	acc_t dw, dr;
 	logic [31:0] dw_data, rd_data, mem_addr, mem_wdata, mem_rdata;
 	winfo_t dw_i;
@@ -225,7 +232,7 @@ module tb_dcw
 	wire dc_rst = rst;
 	ap68080_dcache #(.PIPES(PIPES), .EXT_WRITER(EXT), .EXT_SCREEN(EXT), .EXT_MAP(EXT && MAP), .EXT_SOUND(0), .EXT_IDLE(10), .LINE_WB(LWB), .LSW(LSW), .TWO_LN(TWO_LN)) dut (.clk, .rst(dc_rst), .de, .cm, .cm_op, .cm_addr, .rdy, .cm_int, .cm_cut, .cm_wrap(),
 		.mnt, .mnt_a, .d1_v, .d1, .d1_cach, .d1_cb, .d1_wp, .irq(1'b0), .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy(1'b0), .ext_scr(1'b0), .ext_wtb('0), .ext_card(1'b0), .scr_n('0), .scr_all(1'b0),
-		.snd_req(1'b0), .snd_ln('0), .snd_ok(), .wt, .ex_ag(), .ld_ex, .ld_wb, .wb_slot(), .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd(), .ex_slow, .ex_st(), .ex_slot(), .ex_flt, .ex_ea(), .ex_size(),
+		.snd_req(1'b0), .snd_ln('0), .snd_ok(), .wt, .ex_ag(), .ld_ex, .ld_wb, .dep_cf, .dep_ov, .wb_slot(), .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd(), .ex_slow, .ex_st(), .ex_slot(), .ex_flt, .ex_ea(), .ex_size(),
 		.kill, .redir, .we_ld(1'b0), .st_push, .wb_res, .wb_ea, .wb_ssw, .go, .part_next, .solo, .clear, .st_ln(), .st_hit(1'b0), .st_new(1'b0), .ex_code(), .st_code(1'b0), .xi_v(), .xi_ln(),
 		.if_v(1'b0), .if_dc(1'b0), .if_ln('0), .if_ok(), .flush, .flushed, .dw_pend, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy, .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .mem_lroom, .mem_lno,
 		.dr_v, .dr_fill, .dr, .dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(rd_data), .dr_done, .dr_err(rd_err), .dr_bad(rd_bad));
@@ -310,14 +317,15 @@ module tb_dcw
 	end
 
 	//---------------------------------------------------------------- what must have been met
-	localparam int NC = 25;
+	localparam int NC = 29;
 	logic rst_q = 1'b1;
 	int cov [NC] = '{default: 0};
 	string cname [NC] = '{"both lines in one pass", "a load over a 16 KB border in two passes", "port B taken from a load by a fill", "a pair of a fill waits while a store wants the port", "a store with holes", "a store without a byte",
 		"a wide store's data comes when its entry is the first", "a wide load meets that entry", "a 16-byte store waits for port A", "a 16-byte store to the bus waits for the RAMs", "a second pass takes lanes from the hold register", "a protected second line", "a 16-byte store over a line's end",
 		"a load in DC1 needs bytes of a wide store in the clock in which that enters the buffer", "... in the next clock, and takes them from the RAM",
 		"a reset with a full store buffer", "a reset as a wide store's data comes", "a reset with the first line's pass done", "a reset in a fill", "CPUSH or CINV waits for a full store buffer", "... begins in a fill",
-		"a push cut by an interrupt", "a load over two lines cut off by a branch", "a unit writes into a line that is here", "... that is on its way"};
+		"a push cut by an interrupt", "a load over two lines cut off by a branch", "a unit writes into a line that is here", "... that is on its way",
+		"a load takes its halves from two stores in the buffer", "... one of them from the store in WB", "... one from the data RAMs", "... and an older store has that half too"};
 	logic [63:0] off16 = '0, off8 = '0;
 	generate if (LSW == 16) begin : g_cov
 		always @(negedge clk) if (!rst) begin
@@ -336,6 +344,12 @@ module tb_dcw
 			if (commit && ow.wr && ow.wide[1] && ow.ea[5:0] > 6'h30) cov[12]++;
 			if (dut.push && dut.push_e.wide && d1_v && o1.rd && dut.ow.any) cov[13]++;
 			if (dut.late && d1_v && o1.rd && o1.wide != 2'd2 && dut.os[dut.late_i].all && !dut.hole) cov[14]++;
+			if (s2.v && !kill && o2_.rd && dut.pair && dut.conf0 && !dut.lost) begin
+				if (dut.fw_all && !dut.qh4 && !dut.ql4) cov[25]++;
+				if (dut.fw_all && (dut.qh4 ^ dut.ql4)) cov[26]++;
+				if (!dut.fw_all) cov[27]++;
+				if ($countones(dut.ch) > 1 || $countones(dut.cl) > 1 || (dut.qh4 && dut.ch != '0)) cov[28]++;
+			end
 			if (dut.ks == 3'd1 && cm_on && dut.filling) cov[20]++;
 			if (kill && brk && ((s2.v && dut.m2.xline && op[s2.n % M].rd) || (s3.v && dut.m3.xline && op[s3.n % M].rd))) cov[22]++;
 			if (s1.v && s1.part) begin if (d1.wide[1]) off16[d1.ea[5:0]] = 1'b1; if (d1.wide[0]) off8[d1.ea[5:0]] = 1'b1; end

@@ -2,9 +2,9 @@
 ; T087: CPUSH, CINV and resets beside loads and stores of W bytes, MOVE16, FMOVEM and FMOVE.D, over the ends of a line, a page and a 16 KB way.
 ; Part 1: a store into two lines A and B that are here or not, behind stores that fill the store buffer or not; right behind it CPUSH or CINV of the line or page of its first
 ;   byte, of its last one, of both, or of all; then, or after memory has been written behind the cache, a load of the same bytes.  Then both lines as the cache and as memory has them.
-; Part 2: the pin, at any clock of a row of stores and loads over line ends, copyback and write-through by turns.  Memory then has the first n stores, whole, and nothing of the others;
+; Part 2: the pin, at any clock of a row of stores and loads over line ends, copyback and write-through by turns.  Memory then has the first n long words of the stores and nothing of the others (the bus takes 4 bytes at a time);
 ;   the cache, switched on again without CINV, has nothing.
-; Failure: 1 the load behind, 2 the lines in the cache, 3 in memory, 4 memory right behind CPUSH, 5 a store half there or out of order behind a reset, 6 a line that outlived one,
+; Failure: 1 the load behind, 2 the lines in the cache, 3 in memory, 4 memory right behind CPUSH, 5 a store out of order or with wrong bytes behind a reset, 6 a line that outlived one,
 ;   7 too few resets hit the row in its middle.  Logged for 1 to 4: the turn, store * 256 + maintenance, the operand's address, got, expected.
 VEC_AE	equ	unexp
 VEC_IRQ	equ	unexp
@@ -326,32 +326,31 @@ boot2:	setcr	$0000C040,dtt1
 	moveq	#0,d2			; n
 	moveq	#0,d3			; one was not
 	moveq	#5,d7
-.v:	moveq	#W/4-1,d4
-	move.l	(a0),d5
-	beq.s	.old
-	tst.l	d3
-	bne	fail
-	addq.l	#1,d2
-.new:	cmp.l	#$12345678,(a0)+	; (each long word of the operand)
-	bne	fail
-	subq.l	#1,d4
-	bmi.s	.vn
-	cmp.l	#$9ABCDEF1,(a0)+
-	bne	fail
-	dbra	d4,.new
-	bra.s	.vn
-.old:	moveq	#1,d3
-.ol:	tst.l	(a0)+
-	bne	fail
-	dbra	d4,.ol
+.v:	moveq	#W/8-1,d4
+.v8:	move.l	#$12345678,d5
+	bsr.s	.one
+	move.l	#$9ABCDEF1,d5
+	bsr.s	.one
+	dbra	d4,.v8
 .vn:	tst.l	(a0)+			; between them
 	bne	fail
 	dbra	d1,.v
 	tst.l	d2
 	beq.s	.nom
-	cmp.l	#128,d2
+	cmp.l	#128*W/4,d2
 	beq.s	.nom
 	addq.w	#1,(RMID).l
+	bra.s	.nom
+.one:	move.l	(a0)+,d0		; a long word of an operand: as it was, and then so are all behind it
+	beq.s	.old
+	tst.l	d3
+	bne	fail
+	addq.l	#1,d2
+	cmp.l	d0,d5
+	bne	fail
+	rts
+.old:	moveq	#1,d3
+	rts
 .nom:	lea	(R).l,a0		; the cache has none of it
 	move.w	#128*(W+4)/4-1,d1
 .w:	move.l	d1,(a0)+
