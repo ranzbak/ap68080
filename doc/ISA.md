@@ -152,9 +152,10 @@ set real software uses (survey of released programs in the AP68040's `doc/AMMX.m
 
 ### 3.2a AMMX in 64 and in 128 bits
 
-Status: in work (T087). The reference model has the 128-bit form (`Config::ammx128`), the core will have it behind the parameter `AMMX128`, default 0; with 0 its codes are line F.
+Status: in work (T087). The core has the instructions behind the parameter `AMMX128`, default 0 (it needs `LSW=16`); with 0 their codes are line F. Not built yet: VMOVE8, VMOVE16 and
+the counted moves (vector 4); TEX and REX (line F).
 
-**How a program finds out.** On the bench bit 17 of the long word `$F2E8` is `AMMX128`. That word is the bench's memory, not a register of the core, and the core has no register with such a bit: on a
+**How a program finds out.** On the bench bit 17 of the long word `$F2E8` is `AMMX128`. That word is the bench's memory, not a register of the core, and the core has no register with such a bit, for Apollo's documents name none for this form. On a
 board a program runs one instruction of this form (`VAND V0,V0,V0`, `$FE00 $0048`) with a line F handler of its own.
 
 **AMMX in 64 and in 128 bits.** The core runs both forms. The 64-bit form, on E0-E23 and D0-D7, is the one that existing programs use (RiVA, mpega.library, DOpus). The 128-bit form, on V0-V31, is
@@ -165,6 +166,10 @@ the other. And the 128-bit codes may still change until Apollo releases a core w
 
 Two programs, one in each form, can run at the same time, and an interrupt may use either one: the registers are separate, and nothing stays in the unit between two instructions. AmigaOS does not save
 V0-V31 at a task switch, nor E0-E23.
+
+**Register lists.** Each of the six list instructions is one instruction for an interrupt: it waits for the whole list, which for 32 V registers takes about 5 us from cached memory and about 73 us to or from
+chip RAM (calculated). After an access error the instruction starts again from its beginning; what gives the address, and A7, still have their old values then. D8-D31 and B0-B7 are stored at one
+register in 5 clocks (they pass through the integer side), D0-D7, A0-A7 and V registers at one a clock.
 
 The codes are in `tools/v128.py` and nowhere else; the instructions, their modes, what traps and what Apollo leaves open in `plan/in-progress/T087-design.md` section 2.
 
