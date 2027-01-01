@@ -920,12 +920,14 @@ R('AM_SI', _ixn, U(jc='IX_WAIT', jt='AM_SI.1'), U(jc='IX_Q', jt='AM_SI.13'), U(j
 # operand's address is used once.  STH and STR with a PACK are one step for both halves; an STL for memory is a store of 8 bytes, of a PACK from the
 # unit's latch, so no other AMMX step may come between the two
 WIDE = {
-    'AM_M':  [A('EXM', a='EA0', msz='Q', mfc='EAP', **_bd)],
+    'AM_M':  [A('EXM', a='EA0', msz='Q', mfc='EAP', **_bd),
+              A('EXM', a='EA0', msz='Q', mfc='EAP', const=1, last=1)],       # 128 bits: VLOADM of one register, which is StartReg, not D:d
     'AM_BM': [A('BSM', a='EA0', b='X1DL', msz='Q', mfc='EAP'), A('BS2', **_bs2)],
     'AM_2M': [A('EXM', a='EA0', msz='Q', mfc='EAP', **_bd1), _sec],
     'AM_PR': [A('STR', a='X1DL', b='X1D', d='EA0', last=1)],
     'AM_PS': [A('STH', a='X1DL', b='X1D'), A('STL', d='EA0', msz='Q', last=1)],
-    'AM_ST': [A('STL', b='X1DL', d='EA0', msz='Q', last=1)],
+    'AM_ST': [A('STL', b='X1DL', d='EA0', msz='Q', last=1),
+              A('MSK', a='X1D', b='X1DL', d='EA0', msz='Q', last=1)],        # 128 bits: STOREMask, the store and its mask in one
     'FPU_K_LD8':  [FLAST(a='EA0', msz='Q')],
     'FPU_K_OUT8': _kout(1, 'Q'),
 }

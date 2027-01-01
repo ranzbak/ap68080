@@ -221,6 +221,7 @@ package ap68080_pkg;
 		logic        ba;
 		logic  [4:0] wx, wy;
 		fbank_t      fb;
+		logic        v;            // of the 128-bit AMMX
 `ifndef SYNTHESIS
 		logic [15:0] opc;          // for the commit port: opw, or the prefix in front of it
 `endif
@@ -231,13 +232,25 @@ package ap68080_pkg;
 		lane1_rec.ilen[3:2] = 2'd0; lane1_rec.ext2 = 16'd0; lane1_rec.exc = 8'd0; lane1_rec.mi = 1'b0; lane1_rec.t0 = 1'b0;
 		lane1_rec.ea0.bs = 1'b0; lane1_rec.ea0.is = 1'b0; lane1_rec.ea0.mi = 2'd0; lane1_rec.ea0.od = 32'd0;
 		lane1_rec.ea1.bs = 1'b0; lane1_rec.ea1.is = 1'b0; lane1_rec.ea1.mi = 2'd0; lane1_rec.ea1.od = 32'd0;
-		lane1_rec.rt2 = 10'd0; lane1_rec.po = 1'b0; lane1_rec.wr = 2'd0; lane1_rec.ren = 4'd0; lane1_rec.ba = 1'b0; lane1_rec.wx = 5'd0; lane1_rec.wy = 5'd0; lane1_rec.fb = '0;
+		lane1_rec.rt2 = 10'd0; lane1_rec.po = 1'b0; lane1_rec.wr = 2'd0; lane1_rec.ren = 4'd0; lane1_rec.ba = 1'b0; lane1_rec.wx = 5'd0; lane1_rec.wy = 5'd0; lane1_rec.fb = '0; lane1_rec.v = 1'b0;
 	endfunction
 	// ... and with two decoders, beside it: a direct branch to an odd address; the next instruction comes from decoder 1
 	typedef struct packed {
 		logic        odd, fol;
 	} dord_t;
 
+	// One uop of a register list of the 128-bit AMMX (ap68080_vlist.sv)
+	typedef struct packed {
+		logic        t, lt, last;  // a transfer, the last one: the base moves with it by amt (pinc); the list's last uop
+		logic  [4:0] n;            // the register, in the list's own numbers: V0-V31, D0-D31, A0-A7 and B0-B7
+		logic        low;          // it is in the integer file
+		logic        tmp;          // T<k> instead of it: a load goes there, or a move comes from there
+		logic  [1:0] k;
+		logic        drop;         // what is loaded is not written
+		logic        rs;           // not the transfer yet, but the read of a wide file's register for it, into T5
+		logic  [9:0] off;          // bytes from the base
+		logic [10:0] amt;
+	} vlist_t;
 	// The sequencer of slot 0 to its uop (ap68080_issue.sv to ap68080_iuop.sv)
 	typedef struct packed {
 		logic        s_use1, ptr, ptr1, ind0, ind1;       // memory-indirect addresses: this uop loads a pointer (EA1's); EA0's, EA1's is there
@@ -246,6 +259,7 @@ package ap68080_pkg;
 		logic  [3:0] mv_n;
 		logic  [6:0] mv_off, mv_add;
 		logic [17:0] mv_mask;
+		vlist_t      vl;
 	} iseq_t;
 
 	// Units beside the ALU (ap68080_units.sv).  Their uops stay in EX until the result is there; n is the number of
@@ -258,9 +272,9 @@ package ap68080_pkg;
 	// clocks from EX to the clock in which the result stands in the register and is written: 2 to 4
 	localparam logic [2:0] N_SH = 3'd2, N_ROX = 3'd3, N_AM = 3'd4, N_MUL = 3'd4;
 	localparam logic [2:0] N_ACC = 3'd5;          // MOVEC from or to an accumulator: the MACL right before it has finished
-	typedef struct packed {        // a register of the wide file (AMMX)
+	typedef struct packed {        // a register of the wide file (AMMX); 32 to 63: V0-V31
 		logic        v;
-		logic  [4:0] r;
+		logic  [5:0] r;
 	} wreg_t;
 	// An FPU uop.  ov: it may leave EX at once, for all that can be known at issue.  The registers that it reads (s, d) and writes (t; d without a third operand).
 	// lng: the FPU's state machine does it, nothing goes beside it.  sys: a uop that writes FPCR or takes a state frame
@@ -313,6 +327,8 @@ package ap68080_pkg;
 		logic        late;       // see N_SH
 		logic  [1:0] frd;        // reads X; reads N, Z, V or C
 		wreg_t       wa, wb, wd; // AMMX: registers read and written
+		logic        v;          // AMMX: the 128-bit form
+		logic  [2:0] amt_h;      // bits 10:8 of u.upd_amt (AMMX128)
 		logic        wst;        // stores half of the wide register wb, or a long word of an FP register (OP_FPU): no unit, DC2 reads it
 		freg_t       fp;
 		fbank_t      fb;
@@ -351,6 +367,7 @@ package ap68080_pkg;
 		unit_t       un;
 		logic  [2:0] n;
 		logic        late, wst, swp;
+		logic        v;          // uop_t.v
 		logic        last;       // of its instruction
 		logic        lb;         // slot 1: a Bcc that reads the flags of slot 0.  It is resolved in WB, from the CCR (FUSE)
 	} ex_t;
@@ -373,6 +390,7 @@ package ap68080_pkg;
 		logic        late;       // d_v and ccr_we are 0 then, and these say what the unit writes:
 		logic        l_d;
 		logic  [4:0] l_we;
+		logic        v;          // uop_t.v
 		logic        last;
 		logic        lb;         // (br is BR_NONE then)
 	} ee_t;

@@ -124,7 +124,7 @@ module ap68080_exec
 			ex_c[p] <= p == 0 ? ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz) : ap68080_alu_pkg::alu_slot1(ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz));
 			ex_x[p] <= '{op: x3[p].op, sz: x3[p].sz, cond: x3[p].cond, ccr_we: x3[p].late ? 5'd0 : x3[p].ccr_we, imm: x3[p].imm[7:0], imm_b: x3[p].imm_b[7:0],
 			             d_v: x3[p].d_v && !x3[p].late, d_reg: x3[p].d_reg, br: x3[p].lb ? BR_NONE : x3[p].br, pred: x3[p].pred, alt: x3[p].alt, fb: x3[p].fb, un: x3[p].un, n: x3[p].n,
-			             late: x3[p].late, l_d: x3[p].late && x3[p].d_v, l_we: x3[p].late ? x3[p].ccr_we : 5'd0, last: x3[p].last, lb: x3[p].lb};
+			             late: x3[p].late, l_d: x3[p].late && x3[p].d_v, l_we: x3[p].late ? x3[p].ccr_we : 5'd0, v: x3[p].v, last: x3[p].last, lb: x3[p].lb};
 		end
 		else if (u_fin) begin
 			if (ex_x[0].br == BR_COND) begin ex_x[0].op <= OP_BCC; ex_x[0].cond <= {3'd0, !u_tk}; end
@@ -158,7 +158,7 @@ module ap68080_exec
 			am3 <= x2[0].wst && x2[0].op == OP_AM; fp3 <= x2[0].wst && x2[0].op == OP_FPU;
 			amx <= am3; fpx <= fp3;
 			f2  <= {f2[1:0], fst_r2};
-			wst_ra <= {1'b0, ex_x[0].alt[7], ex_x[0].alt[31:28]};
+			wst_ra <= {ex_x[0].v, ex_x[0].alt[7], ex_x[0].alt[31:28]};
 			wst_pk <= ex_x[0].alt[21:17] == 5'h03;
 			wst_k  <= amx ? ap68080_pkg::WS_AM : fpx ? ap68080_pkg::WS_FR : ap68080_pkg::WS_FU;
 		end
