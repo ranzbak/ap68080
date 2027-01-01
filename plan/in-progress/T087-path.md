@@ -108,6 +108,7 @@ For programs of today, 64 bits, clocks with the data in the cache:
 | each load that crosses a line | + 22 | + 0 | M / C |
 | AMMX copy, 8 bytes | 6.0 | 3.0 | M / C |
 | YUV to TrueColor, a pixel | 14.0 | about 7 | M / C; to the card 6.1 clocks a pixel for writing alone |
+| RiVA 640x360, a picture (`T087-design.md` section 6) | 44.1 ms | 39 to 41 ms | M / C |
 | Masagin, alpha run (mysticdub), 4 pixels | 32.0 | 28 | M / C |
 | Masagin, fill, 8 bytes | 2.3 | 1.5 | M / C |
 | Ink: blend, mean, solver, 4 cells | 19 / 14.5 / 29 | 13 / 10 / 21 | M / C |

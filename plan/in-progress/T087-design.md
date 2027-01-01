@@ -171,6 +171,24 @@ Fallback figures, in the order of the table, for a path of 8 bytes: 35, 2.5, 19,
 
 One more gain, not in the figures: a multiply takes two steps. Several in a row could go one a clock (a chain of 3 clocks); E: 10 clocks of an inverse DCT, 1 or 2 of Masagin's turn. Look at it in part B.
 
+### RiVA in milliseconds a picture
+Board, image i13a, RiVA 0.55 unmodified, 640x360, 751 pictures, no sound, no skipping: **44.1 ms** (M). Goals with sound, as calculated there: 41 ms for 20 pictures a second, 33 ms for all 25.
+
+| Part | Today | (1) Path alone, program of today | (2) Path and 128-bit code |
+|---|---:|---:|---:|
+| Inverse DCT + add: 1,452 coded blocks | 7.0 | 5.4 | 2.9 |
+| Motion compensation, with 0.7 ms for line crossings | 5.9 | 4.3 | 2.4 |
+| Uncoded blocks beside coded ones, 1,088 | 0.4 | 0.4 | 0.3 |
+| Output to YUYV, 2.25 clocks a pixel (M) | 4.6 | 2.8 to 4.6 | 1.1 to 1.5 |
+| **Saved a picture, against today** | | **3 to 5** | **about 11** (7.7 without the output) |
+| **Picture time** | **44.1** | **39 to 41** | **about 33** (36.4) |
+
+- **20 a second: the path alone just gets there. 25 a second: only with everything in column 2, and with nothing to spare.** The clock model is up to 13 % off, so 33 is not a promise.
+- Blocks and motion are counted (M, libmpeg2, the same film): 403 intra and 1,049 predicted blocks a picture on average. 5,400 is the number of blocks in a picture, most are not coded. With all 5,400 coded the DCT alone would save 6.0 and 16.3 ms.
+- Times are counts x clocks (today's M in the simulator, the others C or E). Intra blocks are taken like predicted ones, which is a little too good.
+- The output is the weak point. It goes to a YUYV picture of 460,800 bytes. If the cache writes that through, writing takes 6.2 ms at 74.5 MB/s and hides the gain: (1) saves nothing there, (2) about 3 ms, and only with the 16-byte requests. The cache mode of that picture was not checked.
+- About 26 ms of the 44.1 are outside this table and stay: memory, Huffman, dequantising, vectors, calls. This run has no TrueColor conversion, so that line of the table above does not count here.
+
 ## 7. Pipeline
 | | Steps |
 |---|---:|
