@@ -51,6 +51,7 @@ lint_off -rule PINCONNECTEMPTY -file "*/full.sv" -match "*mem_wv*"
 lint_off -rule ASCRANGE -file "*/ap68080_pkg.sv"
 lint_off -rule ASCRANGE -file "*/ap68080_dcache.sv"
 lint_off -rule ASCRANGE -file "*/ap68080_biu.sv"
+lint_off -rule ASCRANGE -file "*/ap68080_bf.sv"
 lint_off -rule ASCRANGE -file "*/ap68080_backend.sv"
 // Several memories in one file.
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'DW'*"

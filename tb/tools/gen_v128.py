@@ -292,6 +292,11 @@ class P:
         self.setd(x, k & M32); self.p('move.l\t#$%08X,(PTR).l' % (at - (k << sc) - od)); self.seta(an, 0x010D0800 - 20)
         return 0x30 | an & 7, [x << 12 | 1 << 11 | sc << 9 | 0x126, 20, od & 0xFFFF], at, None
 
+    def warm(self):
+        """what follows, to the end of the cache line, is in the instruction cache before it runs: else waiting for the code hides most distances"""
+        self.labels += 1; l = '%s%dw' % (self.px, self.labels)
+        return ['\tbra.s\t%sa' % l, l + 'b:'] + ['\tnop'] * 6 + ['\tbra.s\t%sc' % l, '\tcnop\t0,64', l + 'a:\tbra.s\t%sb' % l, l + 'c:']
+
     M64 = ['ind', 'inc', 'dec', 'dis', 'idx', 'abs.l']
     MEM = ['ind', 'inc', 'dec', 'dis', 'idx', 'mi', 'abs.w', 'abs.l']
     RDM = MEM + ['pc', 'pcx']
@@ -869,7 +874,7 @@ def t_haz(part='haz'):
         for f in steps:
             g.o = []; f()
             for x in g.o: (pre if x.startswith(('\tlea\t(', '\tmove.l\t#')) else body).append(x)
-        g.o = o + pre + ['\tnop'] + body
+        g.o = o + pre + g.warm() + body
     free = lambda *no: r.choice([x for x in range(30) if x not in no and x + 1 not in no and x - 1 not in no])
     def fill(k, no):
         """k instructions that have nothing to do with it"""
@@ -1001,7 +1006,8 @@ def t_rand(seed, blocks=90):
     for blk in range(blocks):
         g.list('VLOADM', 'ind', r.randrange(28), 4)
         if r.random() < .6: g.p('move.w\t#$2000,sr'); g.p('move.w\t#%d,(IRQIN).l' % r.randrange(1, 120))
-        for _ in range(r.randrange(8, 26)):
+        for i in range(r.randrange(8, 26)):
+            if i % 9 == 0: g.o += g.warm()
             k = r.random(); w = []
             if k < .46:
                 n = r.choice(LANEOPS); m = r.choice(['reg'] * 3 + [r.choice(P.RDM + ['imm'])])
@@ -1040,14 +1046,16 @@ def t_mix(seed, rounds=120):
     for rnd in range(rounds):
         g.p('jsr\t(go).l'); g.p('dc.l\tra%d,rb%d' % (rnd, rnd)); mark = len(g.o)
         g.o.append('ra%d:' % rnd)
-        for _ in range(r.randrange(25, 70)):
+        for i in range(r.randrange(25, 70)):
+            if i % 11 == 0: g.o += g.warm()
             if r.random() < .85: g.old()
             else: x, y = r.randrange(8), r.randrange(8); g.p('add.l\td%d,d%d' % (x, y)); g.D[y] = g.D[y] & ~M32 | (g.D[x] + g.D[y]) & M32
         g.p('jmp\t(tend).l')
         h.o.append('rb%d:' % rnd); last = [0, 1]
         reg = lambda top=32: min(r.choice(last), top - 1) if r.random() < .4 else r.randrange(top)
         h.list('VLOADM', 'ind', r.randrange(28), 4)
-        for _ in range(r.randrange(20, 50)):
+        for i in range(r.randrange(20, 50)):
+            if i % 11 == 0: h.o += h.warm()
             k, w = r.random(), []
             if k < .7: n = r.choice(LANEOPS); w = h.op(n, r.choice(['reg', 'reg', r.choice(MEM + ['pc', 'imm'])]), reg(), reg(31 if ROW[n][3] == 'PAIR' else 32), a=reg())
             elif k < .8: w = h.store(r.choice(['PACKUSWB', 'PACKPIX']), r.choice(MEM + ['reg']), reg(), reg(), a=reg())

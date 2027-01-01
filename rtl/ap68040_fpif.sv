@@ -517,7 +517,6 @@ wire rs_ok = (av[31:24] == 8'd0) || (av == IDLE_HDR) || (av == UNIMP_HDR) || (av
 
 function automatic logic [31:0] busy_word(input logic [4:0] n);
 	case (n)
-		5'd0:  busy_word = BUSY_HDR;
 		5'd6:  busy_word = {s_wbt[95:80], 16'd0};
 		5'd7:  busy_word = s_wbt[63:32];
 		5'd8:  busy_word = s_wbt[31:0];
@@ -536,24 +535,10 @@ function automatic logic [31:0] busy_word(input logic [4:0] n);
 		default: busy_word = 32'd0;
 	endcase
 endfunction
-function automatic logic [31:0] unimp_word(input logic [4:0] n0);
-	logic [4:0] n;
-	n = (REV40 && n0 != 5'd0) ? n0 + 5'd2 : n0;   // $40 omits words 1 and 2
-	case (n)
-		5'd0:  unimp_word = UNIMP_HDR;
-		5'd1:  unimp_word = {s_cmd3, 16'd0};
-		5'd3:  unimp_word = {s_stag, 3'd0, s_grs, 23'd0};
-		5'd4:  unimp_word = {s_cmd1, 16'd0};
-		5'd5:  unimp_word = {s_dtag, 8'd0, s_wbte15, 20'd0};
-		5'd6:  unimp_word = {5'd0, s_flags[2], s_flags[1], 4'd0, s_flags[0], 20'd0};
-		5'd7:  unimp_word = s_fpt[95:64];
-		5'd8:  unimp_word = s_fpt[63:32];
-		5'd9:  unimp_word = s_fpt[31:0];
-		5'd10: unimp_word = s_et[95:64];
-		5'd11: unimp_word = s_et[63:32];
-		5'd12: unimp_word = s_et[31:0];
-		default: unimp_word = 32'd0;
-	endcase
+// the UNIMP frame is the end of the BUSY one, from its word 13 on ($40 omits words 1 and 2)
+function automatic logic [31:0] frame_word(input logic [1:0] k, input logic [4:0] n);
+	frame_word = (n == 5'd0) ? ((k == 2'd3) ? BUSY_HDR : (k == 2'd2) ? UNIMP_HDR : (k == 2'd1) ? IDLE_HDR : 32'd0) :
+	             busy_word((k == 2'd3) ? n : n + (REV40 ? 5'd14 : 5'd12));
 endfunction
 
 //--------------------------------------------------------------------------
@@ -709,9 +694,7 @@ always_comb begin
 				end
 				res_g = ea_pd ? -{25'd0, kbytes(sv_now)} : {25'd0, kbytes(sv_now)};
 			end
-			FC_SVW: res_g = (fr_kind == 2'd3) ? busy_word(imm[6:2]) :
-			              (fr_kind == 2'd2) ? unimp_word(imm[6:2]) :
-			              (fr_kind == 2'd1) ? IDLE_HDR : 32'd0;
+			FC_SVW: res_g = frame_word(fr_kind, imm[6:2]);
 			FC_RS0: begin
 				if (bg) hold = 1'b1;
 				res_g = {25'd0, kbytes(rs_kind_of(av))};
@@ -741,9 +724,7 @@ always_comb begin
 		FC_DBCC: res = dbcc_res;
 		FC_COND: res = {bv[31:8], {8{fp_cond(ext[5:0], f_cc)}}};   // FScc
 		FC_SV0:  res = ea_pd ? -{25'd0, kbytes(sv_now)} : {25'd0, kbytes(sv_now)};
-		FC_SVW:  res = (fr_kind == 2'd3) ? busy_word(imm[6:2]) :
-		               (fr_kind == 2'd2) ? unimp_word(imm[6:2]) :
-		               (fr_kind == 2'd1) ? IDLE_HDR : 32'd0;
+		FC_SVW:  res = frame_word(fr_kind, imm[6:2]);
 		FC_RS0:  res = {25'd0, kbytes(rs_kind_of(av))};
 		default: ;
 	endcase

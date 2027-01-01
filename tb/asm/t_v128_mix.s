@@ -117,6 +117,18 @@ start:	move.l	(OPTS).l,d0
 	bra.w	rd0
 rc0:
 ra0:
+	bra.s	p1wa
+p1wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p1wc
+	cnop	0,64
+p1wa:	bra.s	p1wb
+p1wc:
 	dc.w	$FFBF,$3607,$C89B,$298C	; vperm
 	dc.w	$FEB9,$1E1A,$020C,$009B	; pmulh 17,14
 	dc.w	$FFFF,$8A07,$DED9,$FF92	; vperm
@@ -132,6 +144,18 @@ ra0:
 	dc.w	$FE13,$972E	; pcmpgtb 9,7
 	lea	($020C0110).l,a1
 	dc.w	$FE91,$5918	; pmul88 21,9
+	bra.s	p2wa
+p2wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p2wc
+	cnop	0,64
+p2wa:	bra.s	p2wb
+p2wc:
 	dc.w	$FF8B,$6517	; psubusw 22,5
 	dc.w	$FFC9,$DD06	; packuswb 29,29
 	move.l	#$0A1C0024,d1
@@ -149,6 +173,18 @@ ra0:
 	dc.w	$FE41,$0201	; load 0,18
 	dc.w	$FE4F,$AB2E	; pcmpgtb 10,27
 	dc.w	$FE79,$6C36,$020C,$0090	; pmaxub 6,28
+	bra.s	p3wa
+p3wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p3wc
+	cnop	0,64
+p3wa:	bra.s	p3wb
+p3wc:
 	dc.w	$FE07,$9D06	; packuswb 9,13
 	dc.w	$FEB9,$962E,$020C,$0137	; pcmpgtb 25,6
 	add.l	d0,d2
@@ -165,6 +201,18 @@ ra0:
 	dc.w	$FE30,$1226,$380F	; storem3 1,2
 	lea	($020C0016).l,a1
 	dc.w	$FE69,$191B,$00BD	; pmull 1,25
+	bra.s	p4wa
+p4wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p4wc
+	cnop	0,64
+p4wa:	bra.s	p4wb
+p4wc:
 	add.l	d0,d6
 	lea	($020C00B8).l,a0
 	dc.w	$FE18,$361C	; bflyb 3,6
@@ -180,6 +228,18 @@ ra0:
 	dc.w	$FE5B,$8D23	; pcmphiw 8,29
 	lea	($020C00F3).l,a0
 	dc.w	$FED0,$3C1C	; bflyb 19,28
+	bra.s	p5wa
+p5wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p5wc
+	cnop	0,64
+p5wa:	bra.s	p5wb
+p5wc:
 	move.l	#$0000001E,d7
 	lea	($020BFFF3).l,a2
 	dc.w	$FEF2,$761D,$7A67	; bflyw 23,22
@@ -198,12 +258,36 @@ ra0:
 	dc.w	$FE06,$0401	; load 0,4
 	lea	($020C0136).l,a4
 	dc.w	$FE5C,$A018	; pmul88 10,16
+	bra.s	p6wa
+p6wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p6wc
+	cnop	0,64
+p6wa:	bra.s	p6wb
+p6wc:
 	lea	($020C00E1).l,a5
 	dc.w	$FE95,$A406	; packuswb 26,4
 	jmp	(tend).l
 rb0:
 	lea	($020C019D).l,a4
 	dc.w	$FE94,$5343	; VLOADM 21+4,ind
+	bra.s	q1wa
+q1wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q1wc
+	cnop	0,64
+q1wa:	bra.s	q1wb
+q1wc:
 	dc.w	$FF0C,$A655	; VADDUS.W 28,10,6
 	lea	($020C024F).l,a1
 	dc.w	$FE11,$365A	; VMULHW ind,3,6
@@ -217,6 +301,18 @@ rb0:
 	dc.w	$FE0D,$DD53	; VSUB.W 13,13,13
 	lea	($020C01CC).l,a0
 	dc.w	$FE20,$DA46	; PACKUSWB 13,10,dec
+	bra.s	q2wa
+q2wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q2wc
+	cnop	0,64
+q2wa:	bra.s	q2wb
+q2wc:
 	dc.w	$FE0D,$0D4F	; P2C 13,13,13
 	dc.w	$FE4D,$0663	; MERGEW 13,0,22
 	dc.w	$FE03,$C041	; SPLATW 3,0
@@ -233,6 +329,18 @@ rb0:
 	dc.w	$FE14,$F850	; VADD.B ind,15,8
 	dc.w	$FE79,$0A4C,$020C,$0260	; VNOR abs.l,0,26
 	dc.w	$FEBC,$A757,$2902,$3486,$9198,$CB37	; VSUBUS.W imm,26,7
+	bra.s	q4wa
+q4wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q4wc
+	cnop	0,64
+q4wa:	bra.s	q4wb
+q4wc:
 	dc.w	$FF48,$7A59	; VMULA 24,7,26
 	dc.w	$FFCA,$3A56	; VSUBUS.B 26,19,26
 	dc.w	$FEC4,$A764	; MERGEL 4,26,23
@@ -244,10 +352,22 @@ rb0:
 	dc.w	$FFCA,$9954	; VADDUS.B 26,25,25
 	lea	($020C01D3).l,a3
 	dc.w	$FEDB,$9946	; PACKUSWB 25,25,inc
-	dc.w	$FEFA,$384A,q2-*	; VEOR pc,19,24
+	dc.w	$FEFA,$384A,q5-*	; VEOR pc,19,24
 	move.l	#$00000013,d3
 	lea	($020C01C5).l,a4
 	dc.w	$FE34,$3344,$3ACA	; STOREMASK 3,3,idx
+	bra.s	q6wa
+q6wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q6wc
+	cnop	0,64
+q6wa:	bra.s	q6wb
+q6wc:
 	dc.w	$FFC9,$F458	; VMUL88 25,31,20
 	dc.w	$FE01,$C441	; SPLATW 1,4
 	dc.w	$FF47,$494D	; BSEL 23,4,25
@@ -256,7 +376,7 @@ rb0:
 	dc.w	$FE70,$094E,$12DF	; C2P idx,3,25
 	lea	($020C0155).l,a0
 	dc.w	$FE28,$87C2,$0056	; ADDRLDM 8+8,dis
-	dc.w	$FEFA,$995B,q3-*	; VMULLW pc,25,25
+	dc.w	$FEFA,$995B,q7-*	; VMULLW pc,25,25
 	dc.w	$FE7C,$9959,$E91A,$76EF,$F234,$61F0	; VMULA imm,9,25
 	lea	($020C0228).l,a4
 	dc.w	$FE2C,$8548,$0061	; VAND dis,8,5
@@ -264,6 +384,18 @@ rb0:
 	dc.w	$FE3C,$7764,$67CB,$7F6D,$E778,$A4B8	; MERGEL imm,7,7
 	lea	($020C0276).l,a3
 	dc.w	$FE63,$0060	; UNPACKPIX dec,19,16
+	bra.s	q10wa
+q10wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q10wc
+	cnop	0,64
+q10wa:	bra.s	q10wb
+q10wc:
 	move.l	#$00000023,d2
 	lea	($020C013E).l,a1
 	dc.w	$FEB1,$1547,$2A2E	; PACKPIX 17,5,idx
@@ -273,9 +405,9 @@ rb0:
 	dc.w	$FF82,$2353	; VSUB.W 18,18,3
 	jmp	(tend).l
 	cnop	0,2
-q2:	dc.b	$C5,$75,$C4,$31,$D8,$B7,$21,$D5,$F3,$06,$BE,$02,$96,$7F,$E6,$CA
+q5:	dc.b	$C5,$75,$C4,$31,$D8,$B7,$21,$D5,$F3,$06,$BE,$02,$96,$7F,$E6,$CA
 	cnop	0,2
-q3:	dc.b	$00,$00,$00,$00,$7F,$01,$80,$00,$FF,$7F,$FF,$FF,$FF,$FE,$01,$7F
+q7:	dc.b	$00,$00,$00,$00,$7F,$01,$80,$00,$FF,$7F,$FF,$FF,$FF,$FE,$01,$7F
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -289,6 +421,18 @@ rd0:
 	bra.w	rd1
 rc1:
 ra1:
+	bra.s	p7wa
+p7wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p7wc
+	cnop	0,64
+p7wa:	bra.s	p7wb
+p7wc:
 	dc.w	$FF43,$BE31	; pminsw 11,30
 	dc.w	$FEF9,$EF18,$020C,$00DA	; pmul88 30,31
 	lea	($020BFF4A).l,a4
@@ -305,6 +449,18 @@ ra1:
 	dc.w	$FE9A,$FE11	; paddw 31,14
 	add.l	d5,d3
 	dc.w	$FE8B,$9004	; store 25,0
+	bra.s	p8wa
+p8wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p8wc
+	cnop	0,64
+p8wa:	bra.s	p8wb
+p8wc:
 	dc.w	$FF06,$2606	; packuswb 2,6
 	dc.w	$FFCF,$C120	; pcmpeqb 28,17
 	dc.w	$FE08,$BA05	; storem 11,10
@@ -319,6 +475,18 @@ ra1:
 	dc.w	$FE6D,$E22C,$FF50	; pcmpgeb 14,18
 	dc.w	$FE08,$0002	; transhi 0,0
 	dc.w	$FF07,$DF29	; bsel 13,15
+	bra.s	p9wa
+p9wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p9wc
+	cnop	0,64
+p9wa:	bra.s	p9wb
+p9wc:
 	dc.w	$FE01,$0711	; paddw 0,7
 	lea	($020C016E).l,a4
 	dc.w	$FEAC,$0615,$FF08	; paddusw 16,6
@@ -336,6 +504,18 @@ ra1:
 	lea	($020C0085).l,a3
 	dc.w	$FE5B,$0A1E	; unpack1632 0,26
 	dc.w	$FE47,$0A1E	; unpack1632 0,26
+	bra.s	p10wa
+p10wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p10wc
+	cnop	0,64
+p10wa:	bra.s	p10wb
+p10wc:
 	dc.w	$FFC8,$8A11	; paddw 24,26
 	dc.w	$FEB9,$4C0A,$020C,$0087	; peor 20,12
 	dc.w	$FEB9,$AB14,$020C,$0102	; paddusb 26,11
@@ -347,6 +527,18 @@ ra1:
 	add.l	d1,d2
 	dc.w	$FE48,$8A29	; bsel 8,26
 	dc.w	$FE8D,$221D	; bflyw 18,2
+	bra.s	p11wa
+p11wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p11wc
+	cnop	0,64
+p11wa:	bra.s	p11wb
+p11wc:
 	lea	($020C0045).l,a5
 	dc.w	$FE5D,$3C1C	; bflyb 3,28
 	dc.w	$FF43,$A807	; pack3216 10,24
@@ -367,6 +559,18 @@ ra1:
 rb1:
 	lea	($020C020B).l,a4
 	dc.w	$FE14,$2343	; VLOADM 2+4,ind
+	bra.s	q11wa
+q11wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q11wc
+	cnop	0,64
+q11wa:	bra.s	q11wb
+q11wc:
 	dc.w	$FE08,$FF4B	; VANDN 8,15,15
 	lea	($020C0223).l,a5
 	dc.w	$FEE5,$2F46	; PACKUSWB 18,31,dec
@@ -382,6 +586,18 @@ rb1:
 	dc.w	$FECC,$D654	; VADDUS.B 12,29,22
 	dc.w	$FF87,$615A	; VMULHW 23,22,1
 	dc.w	$FE0D,$1171	; VLSL1 13,16,1
+	bra.s	q12wa
+q12wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q12wc
+	cnop	0,64
+q12wa:	bra.s	q12wb
+q12wc:
 	dc.w	$FE81,$A156	; VSUBUS.B 1,26,1
 	lea	($020C0285).l,a4
 	dc.w	$FE94,$5158	; VMUL88 ind,21,1
@@ -396,6 +612,18 @@ rb1:
 	dc.w	$FE34,$6A5A,$2A99	; VMULHW idx,6,10
 	dc.w	$FE0F,$AA5B	; VMULLW 15,10,10
 	dc.w	$FE8A,$9B61	; UNPACKBUSW 10,25,11
+	bra.s	q13wa
+q13wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q13wc
+	cnop	0,64
+q13wa:	bra.s	q13wb
+q13wc:
 	lea	($020C027B).l,a5
 	dc.w	$FE25,$3254	; VADDUS.B dec,3,2
 	move.l	#$0000001D,d1
@@ -417,6 +645,18 @@ rb1:
 	move.l	#$D6F1FFDD,d7
 	lea	($020C028B).l,a4
 	dc.w	$FEF4,$FF47,$7667	; PACKPIX 31,31,idx
+	bra.s	q14wa
+q14wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q14wc
+	cnop	0,64
+q14wa:	bra.s	q14wb
+q14wc:
 	lea	($020C026C).l,a5
 	lea	($020C027A).l,a0
 	dc.w	$0ED8,$5415	; VMOVE16 inc,ind
@@ -435,6 +675,18 @@ rd1:
 	bra.w	rd2
 rc2:
 ra2:
+	bra.s	p12wa
+p12wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p12wc
+	cnop	0,64
+p12wa:	bra.s	p12wb
+p12wc:
 	lea	($020C004F).l,a5
 	dc.w	$FEDD,$3218	; pmul88 19,18
 	add.l	d1,d7
@@ -451,6 +703,18 @@ ra2:
 	dc.w	$FFC8,$AD14	; paddusb 26,29
 	lea	($020C00A5).l,a3
 	dc.w	$FED3,$BA21	; pcmpeqw 27,26
+	bra.s	p13wa
+p13wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p13wc
+	cnop	0,64
+p13wa:	bra.s	p13wb
+p13wc:
 	dc.w	$FF4B,$FA13	; psubw 15,26
 	add.l	d5,d5
 	dc.w	$FF8F,$C81C	; bflyb 28,8
@@ -462,6 +726,18 @@ ra2:
 	dc.w	$FF07,$2C36	; pmaxub 2,12
 	dc.w	$FEC5,$2722	; pcmphib 18,23
 	dc.w	$FF08,$D933	; pminuw 13,9
+	bra.s	p14wa
+p14wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p14wc
+	cnop	0,64
+p14wa:	bra.s	p14wb
+p14wc:
 	dc.w	$FEBF,$930F,$4621,$1D59	; vperm
 	dc.w	$FE44,$0803	; translo 0,24
 	dc.w	$FF41,$2609	; por 2,22
@@ -476,6 +752,18 @@ ra2:
 	dc.w	$FE13,$F21C	; bflyb 15,2
 	dc.w	$FF40,$612C	; pcmpgeb 6,17
 	add.l	d7,d4
+	bra.s	p15wa
+p15wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p15wc
+	cnop	0,64
+p15wa:	bra.s	p15wb
+p15wc:
 	dc.w	$FE0A,$1C06	; packuswb 1,12
 	dc.w	$FF85,$3B23	; pcmphiw 19,11
 	move.l	#$00000013,d1
@@ -492,6 +780,18 @@ ra2:
 	lea	($020C0148).l,a0
 	dc.w	$FEE8,$921D,$FF44	; bflyw 25,18
 	add.l	d6,d7
+	bra.s	p16wa
+p16wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p16wc
+	cnop	0,64
+p16wa:	bra.s	p16wb
+p16wc:
 	add.l	d5,d5
 	lea	($020C009E).l,a4
 	dc.w	$FEA4,$6B24	; storec 22,11
@@ -508,6 +808,18 @@ ra2:
 	dc.w	$FEF9,$EC16,$020C,$00C2	; psubusb 30,28
 	dc.w	$FF83,$9D25	; storeilm 25,13
 	dc.w	$FE40,$0202	; transhi 0,18
+	bra.s	p17wa
+p17wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p17wc
+	cnop	0,64
+p17wa:	bra.s	p17wb
+p17wc:
 	lea	($020C01F7).l,a3
 	dc.w	$FEAB,$6A09,$FF1B	; por 22,10
 	add.l	d3,d4
@@ -528,6 +840,18 @@ ra2:
 rb2:
 	lea	($020C01A1).l,a1
 	dc.w	$FE11,$5343	; VLOADM 5+4,ind
+	bra.s	q15wa
+q15wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q15wc
+	cnop	0,64
+q15wa:	bra.s	q15wb
+q15wc:
 	lea	($020C0254).l,a4
 	dc.w	$FE1C,$0A60	; UNPACKPIX inc,0,10
 	lea	($020C02E3).l,a0
@@ -541,13 +865,25 @@ rb2:
 	dc.w	$FEE5,$5647	; PACKPIX 21,22,dec
 	lea	($020C01C1).l,a2
 	dc.w	$FE2A,$024F,$00B3	; P2C dis,5,2
-	dc.w	$FE3A,$474C,q6-*	; VNOR pc,4,7
+	dc.w	$FE3A,$474C,q16-*	; VNOR pc,4,7
 	lea	($020C01DA).l,a4
 	lea	($020C021A).l,a2
 	dc.w	$0EDA,$D41C	; VMOVE16.WM inc,inc
 	lea	($020C0201).l,a0
 	dc.w	$FE90,$5756	; VSUBUS.B ind,21,7
 	dc.w	$FE79,$0958,$020C,$029E	; VMUL88 abs.l,0,25
+	bra.s	q17wa
+q17wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q17wc
+	cnop	0,64
+q17wa:	bra.s	q17wb
+q17wc:
 	lea	($020C0227).l,a5
 	dc.w	$FE1D,$0343	; VLOADM 0+4,inc
 	dc.w	$FEB9,$0244,$020C,$026B	; STOREMASK 16,2,abs.l
@@ -563,6 +899,18 @@ rb2:
 	dc.w	$FE61,$6746	; PACKUSWB 6,23,dec
 	dc.w	$FF43,$054F	; P2C 19,27,21
 	dc.w	$FECB,$5E68	; VAVG.B 11,21,30
+	bra.s	q18wa
+q18wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q18wc
+	cnop	0,64
+q18wa:	bra.s	q18wb
+q18wc:
 	dc.w	$FE7C,$1E56,$F99F,$74F6,$9A6A,$CE48	; VSUBUS.B imm,1,30
 	dc.w	$FF87,$2363	; MERGEW 23,18,3
 	move.l	#$00000009,d3
@@ -570,13 +918,25 @@ rb2:
 	dc.w	$FEF1,$F859,$38DB	; VMULA idx,31,24
 	lea	($020C0228).l,a2
 	dc.w	$FE5A,$7846	; PACKUSWB 7,24,inc
-	dc.w	$FEFA,$384B,q8-*	; VANDN pc,19,24
+	dc.w	$FEFA,$384B,q20-*	; VANDN pc,19,24
 	dc.w	$FFC6,$8368	; VAVG.B 22,24,19
 	dc.w	$FFC2,$4358	; VMUL88 18,20,19
 	dc.w	$FFCA,$3F54	; VADDUS.B 26,19,31
 	dc.w	$FEC1,$BE63	; MERGEW 1,27,30
 	dc.w	$FFCA,$CF4B	; VANDN 26,28,31
 	dc.w	$FF0F,$8A51	; VADD.W 31,8,10
+	bra.s	q21wa
+q21wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q21wc
+	cnop	0,64
+q21wa:	bra.s	q21wb
+q21wc:
 	dc.w	$FE8A,$2B49	; VOR 10,18,11
 	dc.w	$FF00,$BB68	; VAVG.B 16,11,11
 	move.l	#$00000009,d3
@@ -586,9 +946,9 @@ rb2:
 	dc.w	$FE86,$8357	; VSUBUS.W 6,24,3
 	jmp	(tend).l
 	cnop	0,2
-q6:	dc.b	$7F,$FF,$01,$00,$00,$01,$00,$01,$00,$FF,$FF,$FF,$00,$FF,$01,$00
+q16:	dc.b	$7F,$FF,$01,$00,$00,$01,$00,$01,$00,$FF,$FF,$FF,$00,$FF,$01,$00
 	cnop	0,2
-q8:	dc.b	$FE,$7F,$FE,$80,$FF,$01,$00,$80,$FF,$00,$80,$FF,$01,$00,$FF,$FF
+q20:	dc.b	$FE,$7F,$FE,$80,$FF,$01,$00,$80,$FF,$00,$80,$FF,$01,$00,$FF,$FF
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -602,6 +962,18 @@ rd2:
 	bra.w	rd3
 rc3:
 ra3:
+	bra.s	p18wa
+p18wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p18wc
+	cnop	0,64
+p18wa:	bra.s	p18wb
+p18wc:
 	add.l	d5,d6
 	dc.w	$FE44,$7629	; bsel 7,22
 	dc.w	$FE4C,$0728	; c2p 0,23
@@ -620,6 +992,18 @@ ra3:
 	dc.w	$FE73,$4916,$66E0	; psubusb 4,25
 	lea	($020C00A1).l,a4
 	dc.w	$FE94,$7631	; pminsw 23,6
+	bra.s	p19wa
+p19wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p19wc
+	cnop	0,64
+p19wa:	bra.s	p19wb
+p19wc:
 	lea	($020C00FD).l,a3
 	dc.w	$FE93,$F131	; pminsw 31,1
 	lea	($020C0058).l,a3
@@ -635,6 +1019,18 @@ ra3:
 	dc.w	$FE99,$301B	; pmull 19,0
 	dc.w	$FF00,$0803	; translo 0,8
 	dc.w	$FF8F,$9A09	; por 25,10
+	bra.s	p20wa
+p20wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p20wc
+	cnop	0,64
+p20wa:	bra.s	p20wb
+p20wc:
 	lea	($020C00ED).l,a1
 	dc.w	$FE61,$3A09	; por 3,26
 	dc.w	$FE44,$0E02	; transhi 0,30
@@ -648,6 +1044,18 @@ ra3:
 	lea	($020C00BC).l,a4
 	dc.w	$FE64,$660C	; pavgb 6,22
 	add.l	d5,d4
+	bra.s	p21wa
+p21wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p21wc
+	cnop	0,64
+p21wa:	bra.s	p21wb
+p21wc:
 	dc.w	$FE39,$8107,$020C,$0054	; pack3216 8,1
 	lea	($020C0069).l,a3
 	dc.w	$FEE3,$1435	; pmaxsw 17,20
@@ -665,6 +1073,18 @@ ra3:
 	dc.w	$FE2B,$8A1A,$0058	; pmulh 8,10
 	lea	($020C00D9).l,a1
 	dc.w	$FEE1,$8B20	; pcmpeqb 24,27
+	bra.s	p22wa
+p22wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p22wc
+	cnop	0,64
+p22wa:	bra.s	p22wb
+p22wc:
 	lea	($020C006D).l,a3
 	dc.w	$FED3,$2E0B	; pandn 18,30
 	dc.w	$FF87,$7533	; pminuw 23,5
@@ -676,6 +1096,18 @@ ra3:
 rb3:
 	lea	($020C022C).l,a5
 	dc.w	$FE95,$2343	; VLOADM 18+4,ind
+	bra.s	q22wa
+q22wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q22wc
+	cnop	0,64
+q22wa:	bra.s	q22wb
+q22wc:
 	move.l	#$FFFFFFFE,d2
 	lea	($020C018E).l,a0
 	dc.w	$FE30,$0750,$2845	; VADD.B idx,0,7
@@ -694,6 +1126,18 @@ rb3:
 	lea	($020C025B).l,a3
 	dc.w	$FE73,$0B4F,$6AA8	; P2C idx,11,27
 	dc.w	$FF8B,$B354	; VADDUS.B 27,27,3
+	bra.s	q23wa
+q23wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q23wc
+	cnop	0,64
+q23wa:	bra.s	q23wb
+q23wc:
 	lea	($020C0256).l,a2
 	dc.w	$FE5A,$4846	; PACKUSWB 4,24,inc
 	lea	($020C01F5).l,a1
@@ -705,13 +1149,25 @@ rb3:
 	dc.w	$FEA8,$9E50,$FFA6	; VADD.B dis,25,14
 	dc.w	$4B79,$020C,$020A	; lea ($020C020A).l,b5
 	dc.w	$FF25,$8782	; ADDRLDM 8+8,dec
-	dc.w	$FE7A,$EE51,q9-*	; VADD.W pc,14,30
+	dc.w	$FE7A,$EE51,q24-*	; VADD.W pc,14,30
 	dc.w	$FE00,$C841	; SPLATW 0,8
 	dc.w	$FECE,$3B61	; UNPACKBUSW 14,19,27
 	lea	($020C0181).l,a5
 	dc.w	$FEAD,$CD46,$0066	; PACKUSWB 28,13,dis
 	dc.w	$FF8B,$BD53	; VSUB.W 27,27,13
 	dc.w	$FE0F,$DD50	; VADD.B 15,13,13
+	bra.s	q25wa
+q25wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q25wc
+	cnop	0,64
+q25wa:	bra.s	q25wb
+q25wc:
 	dc.w	$FE0D,$0D4F	; P2C 13,28,13
 	dc.w	$FECD,$AA59	; VMULA 13,26,26
 	lea	($020C025F).l,a3
@@ -725,7 +1181,7 @@ rb3:
 	dc.w	$FE22,$0546	; PACKUSWB 0,5,dec
 	jmp	(tend).l
 	cnop	0,2
-q9:	dc.b	$B5,$FD,$45,$75,$57,$7A,$83,$7D,$6A,$0B,$48,$CC,$B0,$75,$DC,$FA
+q24:	dc.b	$B5,$FD,$45,$75,$57,$7A,$83,$7D,$6A,$0B,$48,$CC,$B0,$75,$DC,$FA
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -739,6 +1195,18 @@ rd3:
 	bra.w	rd4
 rc4:
 ra4:
+	bra.s	p23wa
+p23wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p23wc
+	cnop	0,64
+p23wa:	bra.s	p23wb
+p23wc:
 	dc.w	$FF40,$B81C	; bflyb 11,24
 	dc.w	$FE39,$0901,$020C,$0102	; load 0,9
 	add.l	d2,d2
@@ -753,6 +1221,18 @@ ra4:
 	dc.w	$FF3F,$7D08,$9075,$A1D3	; vperm
 	lea	($020C00E7).l,a0
 	dc.w	$FE18,$402E	; pcmpgtb 4,0
+	bra.s	p24wa
+p24wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p24wc
+	cnop	0,64
+p24wa:	bra.s	p24wb
+p24wc:
 	dc.w	$FE0C,$0E1E	; unpack1632 0,14
 	dc.w	$FF46,$0828	; c2p 0,24
 	dc.w	$FE4C,$AD11	; paddw 10,29
@@ -768,6 +1248,18 @@ ra4:
 	dc.w	$FEB4,$A51B,$08BE	; pmull 26,5
 	dc.w	$FE0E,$EE18	; pmul88 14,14
 	add.l	d5,d2
+	bra.s	p25wa
+p25wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p25wc
+	cnop	0,64
+p25wa:	bra.s	p25wb
+p25wc:
 	add.l	d7,d5
 	dc.w	$FE4A,$1D35	; pmaxsw 1,29
 	lea	($020C0064).l,a1
@@ -783,6 +1275,18 @@ ra4:
 	dc.w	$FE81,$B129	; bsel 27,1
 	lea	($020C00E0).l,a1
 	dc.w	$FE21,$0E1B	; pmull 0,14
+	bra.s	p26wa
+p26wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p26wc
+	cnop	0,64
+p26wa:	bra.s	p26wb
+p26wc:
 	dc.w	$FE49,$630C	; pavgb 6,19
 	dc.w	$FE87,$C106	; packuswb 28,1
 	dc.w	$FE8F,$6207	; pack3216 22,2
@@ -797,6 +1301,18 @@ ra4:
 	add.l	d5,d7
 	dc.w	$FE0F,$2C26	; storem3 2,12
 	add.l	d3,d4
+	bra.s	p27wa
+p27wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p27wc
+	cnop	0,64
+p27wa:	bra.s	p27wb
+p27wc:
 	lea	($020C0113).l,a5
 	dc.w	$FEA5,$FC2F	; pcmpgtw 31,12
 	dc.w	$FEC0,$A511	; paddw 26,21
@@ -817,8 +1333,20 @@ ra4:
 rb4:
 	lea	($020C01B7).l,a1
 	dc.w	$FE11,$F343	; VLOADM 15+4,ind
-	dc.w	$FE7A,$1051,q11-*	; VADD.W pc,1,16
-	dc.w	$FE3A,$EF4A,q12-*	; VEOR pc,14,15
+	bra.s	q27wa
+q27wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q27wc
+	cnop	0,64
+q27wa:	bra.s	q27wb
+q27wc:
+	dc.w	$FE7A,$1051,q28-*	; VADD.W pc,1,16
+	dc.w	$FE3A,$EF4A,q29-*	; VEOR pc,14,15
 	lea	($020C029B).l,a0
 	dc.w	$FE10,$DF5B	; VMULLW ind,13,15
 	dc.w	$FE0F,$BF63	; MERGEW 15,11,15
@@ -834,6 +1362,18 @@ rb4:
 	lea	($020C029D).l,a3
 	dc.w	$FE1B,$A155	; VADDUS.W inc,10,1
 	dc.w	$FF80,$5A54	; VADDUS.B 16,21,10
+	bra.s	q30wa
+q30wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q30wc
+	cnop	0,64
+q30wa:	bra.s	q30wb
+q30wc:
 	dc.w	$FE02,$A149	; VOR 2,10,1
 	dc.w	$FF08,$0160	; UNPACKPIX 24,15,1
 	dc.w	$FF44,$1C51	; VADD.W 20,1,28
@@ -846,6 +1386,18 @@ rb4:
 	dc.w	$FECB,$6D57	; VSUBUS.W 11,22,29
 	dc.w	$FFCC,$DD50	; VADD.B 28,29,29
 	dc.w	$FE07,$4541	; SPLATB 7,5
+	bra.s	q31wa
+q31wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q31wc
+	cnop	0,64
+q31wa:	bra.s	q31wb
+q31wc:
 	dc.w	$FE43,$C941	; SPLATW 3,25
 	lea	($020C020E).l,a5
 	dc.w	$FE65,$A962	; MERGEB dec,10,25
@@ -860,6 +1412,18 @@ rb4:
 	dc.w	$FE4A,$6055	; VADDUS.W 10,6,16
 	dc.w	$FF40,$B054	; VADDUS.B 16,11,16
 	dc.w	$FE41,$8041	; SPLATL 1,16
+	bra.s	q32wa
+q32wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q32wc
+	cnop	0,64
+q32wa:	bra.s	q32wb
+q32wc:
 	dc.w	$FE39,$CE48,$020C,$01BD	; VAND abs.l,12,14
 	dc.w	$FF0D,$814A	; VEOR 29,8,1
 	dc.w	$FEB9,$DD49,$020C,$01AB	; VOR abs.l,29,13
@@ -868,9 +1432,9 @@ rb4:
 	dc.w	$FE41,$994D	; BSEL 1,9,25
 	jmp	(tend).l
 	cnop	0,2
-q11:	dc.b	$01,$FF,$7F,$01,$80,$01,$80,$80,$7F,$00,$00,$01,$01,$FE,$FF,$FF
+q28:	dc.b	$01,$FF,$7F,$01,$80,$01,$80,$80,$7F,$00,$00,$01,$01,$FE,$FF,$FF
 	cnop	0,2
-q12:	dc.b	$C8,$FA,$E6,$90,$29,$E8,$18,$71,$D3,$34,$BD,$BD,$C6,$B5,$E9,$EF
+q29:	dc.b	$C8,$FA,$E6,$90,$29,$E8,$18,$71,$D3,$34,$BD,$BD,$C6,$B5,$E9,$EF
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -884,6 +1448,18 @@ rd4:
 	bra.w	rd5
 rc5:
 ra5:
+	bra.s	p28wa
+p28wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p28wc
+	cnop	0,64
+p28wa:	bra.s	p28wb
+p28wc:
 	dc.w	$FE45,$8625	; storeilm 8,22
 	move.l	#$E5350009,d7
 	lea	($020C00C0).l,a2
@@ -898,6 +1474,18 @@ ra5:
 	add.l	d6,d3
 	dc.w	$FEF9,$F61D,$020C,$0097	; bflyw 31,22
 	dc.w	$FE46,$8222	; pcmphib 8,18
+	bra.s	p29wa
+p29wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p29wc
+	cnop	0,64
+p29wa:	bra.s	p29wb
+p29wc:
 	add.l	d5,d6
 	lea	($020C00B4).l,a1
 	dc.w	$FE21,$3105	; storem 3,1
@@ -913,6 +1501,18 @@ ra5:
 	dc.w	$FEB0,$2004,$2822	; store 18,0
 	add.l	d2,d0
 	dc.w	$FF48,$D116	; psubusb 13,17
+	bra.s	p30wa
+p30wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p30wc
+	cnop	0,64
+p30wa:	bra.s	p30wb
+p30wc:
 	dc.w	$FFCF,$380A	; peor 19,24
 	dc.w	$FFBF,$AE07,$09B0,$F780	; vperm
 	dc.w	$FEF9,$101C,$020C,$0105	; bflyb 17,16
@@ -926,6 +1526,18 @@ ra5:
 	dc.w	$FE59,$3D0B	; pandn 3,29
 	lea	($020C011E).l,a5
 	dc.w	$FEDD,$1806	; packuswb 17,24
+	bra.s	p31wa
+p31wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p31wc
+	cnop	0,64
+p31wa:	bra.s	p31wb
+p31wc:
 	lea	($020C008B).l,a2
 	dc.w	$FEE2,$1A07	; pack3216 17,26
 	add.l	d4,d7
@@ -944,6 +1556,18 @@ ra5:
 rb5:
 	lea	($020C0230).l,a0
 	dc.w	$FE10,$5343	; VLOADM 5+4,ind
+	bra.s	q34wa
+q34wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q34wc
+	cnop	0,64
+q34wa:	bra.s	q34wb
+q34wc:
 	dc.w	$FE8E,$B151	; VADD.W 14,27,1
 	dc.w	$FF03,$014F	; P2C 19,13,1
 	lea	($020C0244).l,a3
@@ -961,6 +1585,18 @@ rb5:
 	dc.w	$FF06,$EC5B	; VMULLW 22,14,12
 	dc.w	$FE4C,$C155	; VADDUS.W 12,12,17
 	dc.w	$FE0F,$8456	; VSUBUS.B 15,8,4
+	bra.s	q35wa
+q35wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q35wc
+	cnop	0,64
+q35wa:	bra.s	q35wb
+q35wc:
 	dc.w	$FF85,$BD4C	; VNOR 21,27,13
 	dc.w	$FE08,$7D4B	; VANDN 8,7,13
 	dc.w	$FE48,$C763	; MERGEW 8,12,23
@@ -975,6 +1611,18 @@ rb5:
 	dc.w	$FE51,$5E62	; MERGEB ind,5,30
 	dc.w	$FEF9,$EF46,$020C,$021A	; PACKUSWB 30,31,abs.l
 	dc.w	$FE40,$0E4F	; P2C 0,31,30
+	bra.s	q36wa
+q36wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q36wc
+	cnop	0,64
+q36wa:	bra.s	q36wb
+q36wc:
 	dc.w	$FE00,$044F	; P2C 0,31,4
 	move.l	#$557FFFDF,d3
 	lea	($020C015E).l,a3
@@ -992,6 +1640,18 @@ rb5:
 	dc.w	$FE5B,$1559	; VMULA inc,1,21
 	lea	($020C01EF).l,a4
 	dc.w	$FEEC,$454A,$FFC5	; VEOR dis,20,21
+	bra.s	q37wa
+q37wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q37wc
+	cnop	0,64
+q37wa:	bra.s	q37wb
+q37wc:
 	dc.w	$FE79,$0160,$020C,$02A7	; UNPACKPIX abs.l,12,17
 	dc.w	$FFC1,$8158	; VMUL88 17,24,17
 	dc.w	$FFC6,$114C	; VNOR 22,17,17
@@ -1014,6 +1674,18 @@ rd5:
 	bra.w	rd6
 rc6:
 ra6:
+	bra.s	p32wa
+p32wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p32wc
+	cnop	0,64
+p32wa:	bra.s	p32wb
+p32wc:
 	lea	($020C0108).l,a2
 	dc.w	$FE62,$001E	; unpack1632 0,16
 	dc.w	$FF86,$0106	; packuswb 16,1
@@ -1029,6 +1701,18 @@ ra6:
 	dc.w	$FE6C,$A218,$005F	; pmul88 10,18
 	dc.w	$FF04,$0C02	; transhi 0,12
 	dc.w	$FF4D,$2F06	; packuswb 2,31
+	bra.s	p33wa
+p33wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p33wc
+	cnop	0,64
+p33wa:	bra.s	p33wb
+p33wc:
 	dc.w	$FF04,$002A	; minterm 0,0
 	dc.w	$FEF9,$481D,$020C,$0121	; bflyw 20,24
 	dc.w	$FE40,$0602	; transhi 0,22
@@ -1043,6 +1727,18 @@ ra6:
 	dc.w	$FE48,$0603	; translo 0,22
 	lea	($020C00A7).l,a0
 	dc.w	$FE18,$5611	; paddw 5,6
+	bra.s	p34wa
+p34wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p34wc
+	cnop	0,64
+p34wa:	bra.s	p34wb
+p34wc:
 	move.l	#$5E8F0000,d6
 	lea	($020C00A4).l,a0
 	dc.w	$FE30,$E519,$641F	; pmula 14,5
@@ -1063,6 +1759,18 @@ ra6:
 	dc.w	$FE31,$8C36,$723D	; pmaxub 8,12
 	dc.w	$FE00,$E42F	; pcmpgtw 14,4
 	dc.w	$FE8F,$4D2D	; pcmpgew 20,13
+	bra.s	p35wa
+p35wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p35wc
+	cnop	0,64
+p35wa:	bra.s	p35wb
+p35wc:
 	lea	($020C00E5).l,a5
 	dc.w	$FE95,$4004	; store 20,0
 	dc.w	$FF44,$0003	; translo 0,16
@@ -1080,6 +1788,18 @@ ra6:
 	add.l	d1,d1
 	lea	($020C00F5).l,a2
 	dc.w	$FEE2,$FD24	; storec 31,29
+	bra.s	p36wa
+p36wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p36wc
+	cnop	0,64
+p36wa:	bra.s	p36wb
+p36wc:
 	dc.w	$FE03,$041E	; unpack1632 0,4
 	move.l	#$BF48001F,d6
 	lea	($020C0034).l,a1
@@ -1091,10 +1811,22 @@ ra6:
 rb6:
 	lea	($020C018A).l,a2
 	dc.w	$FE12,$C343	; VLOADM 12+4,ind
+	bra.s	q38wa
+q38wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q38wc
+	cnop	0,64
+q38wa:	bra.s	q38wb
+q38wc:
 	dc.w	$FEC1,$8850	; VADD.B 1,24,24
 	dc.w	$FEFC,$8862,$931B,$931B,$931B,$931B	; MERGEB imm,24,24
 	dc.w	$FEF9,$8782,$020C,$01D1	; ADDRLDM 8+8,abs.l
-	dc.w	$FEFA,$9863,q15-*	; MERGEW pc,25,24
+	dc.w	$FEFA,$9863,q40-*	; MERGEW pc,25,24
 	move.l	#$ABC4001B,d5
 	lea	($020C0156).l,a0
 	dc.w	$FE30,$C344,$5023	; STOREMASK 12,3,idx
@@ -1109,6 +1841,18 @@ rb6:
 	dc.w	$FEE0,$DE46	; PACKUSWB 29,30,dec
 	lea	($020C019B).l,a0
 	dc.w	$FED0,$0D46	; PACKUSWB 16,29,ind
+	bra.s	q41wa
+q41wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q41wc
+	cnop	0,64
+q41wa:	bra.s	q41wb
+q41wc:
 	dc.w	$FFCC,$A155	; VADDUS.W 28,26,17
 	lea	($020C01A8).l,a1
 	dc.w	$FEE1,$9450	; VADD.B dec,25,20
@@ -1123,6 +1867,18 @@ rb6:
 	lea	($020C01C6).l,a3
 	dc.w	$FE23,$1171	; VLSL1 dec,20,1
 	dc.w	$FE39,$3045,$020C,$022F	; VSTOREM 3+1,abs.l
+	bra.s	q42wa
+q42wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q42wc
+	cnop	0,64
+q42wa:	bra.s	q42wb
+q42wc:
 	lea	($020C01D8).l,a4
 	dc.w	$FE1C,$0345	; VSTOREM 0+4,inc
 	move.l	#$FFFFFFFB,d6
@@ -1138,7 +1894,7 @@ rb6:
 	dc.w	$FF66,$8782	; ADDRLDM 8+8,dec
 	jmp	(tend).l
 	cnop	0,2
-q15:	dc.b	$6E,$8B,$2A,$5C,$4D,$6F,$CE,$BF,$74,$C6,$6C,$FD,$59,$4E,$79,$4F
+q40:	dc.b	$6E,$8B,$2A,$5C,$4D,$6F,$CE,$BF,$74,$C6,$6C,$FD,$59,$4E,$79,$4F
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -1152,6 +1908,18 @@ rd6:
 	bra.w	rd7
 rc7:
 ra7:
+	bra.s	p37wa
+p37wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p37wc
+	cnop	0,64
+p37wa:	bra.s	p37wb
+p37wc:
 	dc.w	$FE07,$3413	; psubw 3,4
 	dc.w	$FF44,$0002	; transhi 0,16
 	dc.w	$FF45,$4E29	; bsel 4,30
@@ -1165,6 +1933,18 @@ ra7:
 	dc.w	$FE86,$542F	; pcmpgtw 21,4
 	dc.w	$FFC6,$DE1B	; pmull 29,30
 	dc.w	$FE3F,$5601,$FEDF,$3CEB	; vperm
+	bra.s	p38wa
+p38wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p38wc
+	cnop	0,64
+p38wa:	bra.s	p38wb
+p38wc:
 	dc.w	$FEB9,$E105,$020C,$0133	; storem 30,1
 	add.l	d3,d1
 	dc.w	$FECF,$481D	; bflyw 20,24
@@ -1178,6 +1958,18 @@ ra7:
 	dc.w	$FEF9,$FD07,$020C,$010A	; pack3216 31,29
 	dc.w	$FF8E,$AA11	; paddw 26,10
 	dc.w	$FEB9,$A21A,$020C,$00B9	; pmulh 26,2
+	bra.s	p39wa
+p39wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p39wc
+	cnop	0,64
+p39wa:	bra.s	p39wb
+p39wc:
 	dc.w	$FF40,$0403	; translo 0,20
 	dc.w	$FF00,$0202	; transhi 0,2
 	dc.w	$FEF9,$F725,$020C,$010A	; storeilm 31,23
@@ -1190,6 +1982,18 @@ ra7:
 	dc.w	$FE01,$0913	; psubw 0,9
 	lea	($020C00CB).l,a5
 	dc.w	$FEDD,$6A08	; pand 22,26
+	bra.s	p40wa
+p40wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p40wc
+	cnop	0,64
+p40wa:	bra.s	p40wb
+p40wc:
 	lea	($020C00FF).l,a4
 	dc.w	$FEA4,$9324	; storec 25,3
 	dc.w	$FE40,$0403	; translo 0,20
@@ -1203,6 +2007,18 @@ ra7:
 	dc.w	$FECF,$C211	; paddw 28,18
 	dc.w	$FE8D,$F310	; paddb 31,3
 	add.l	d0,d3
+	bra.s	p41wa
+p41wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p41wc
+	cnop	0,64
+p41wa:	bra.s	p41wb
+p41wc:
 	move.l	#$4FA0FFFE,d2
 	lea	($020C00F5).l,a4
 	dc.w	$FEB4,$0F05,$2240	; storem 16,15
@@ -1221,6 +2037,18 @@ ra7:
 	dc.w	$FFC9,$2B06	; packuswb 18,27
 	dc.w	$FF8A,$9E13	; psubw 25,14
 	add.l	d5,d5
+	bra.s	p42wa
+p42wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p42wc
+	cnop	0,64
+p42wa:	bra.s	p42wb
+p42wc:
 	dc.w	$FE39,$0001,$020C,$0084	; load 0,0
 	lea	($020C011D).l,a2
 	dc.w	$FE9A,$6A17	; psubusw 22,10
@@ -1236,6 +2064,18 @@ ra7:
 	move.l	#$B4F1FFF2,d1
 	lea	($020C016F).l,a4
 	dc.w	$FE74,$F534,$1093	; pmaxsb 15,21
+	bra.s	p43wa
+p43wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p43wc
+	cnop	0,64
+p43wa:	bra.s	p43wb
+p43wc:
 	dc.w	$FE40,$0E03	; translo 0,30
 	lea	($020C00D4).l,a4
 	dc.w	$FE14,$061E	; unpack1632 0,6
@@ -1243,6 +2083,18 @@ ra7:
 rb7:
 	lea	($020C0222).l,a4
 	dc.w	$FE14,$6343	; VLOADM 6+4,ind
+	bra.s	q43wa
+q43wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q43wc
+	cnop	0,64
+q43wa:	bra.s	q43wb
+q43wc:
 	dc.w	$FE06,$C041	; SPLATW 6,0
 	lea	($020C0254).l,a3
 	dc.w	$FE13,$9047	; PACKPIX 9,0,ind
@@ -1262,6 +2114,18 @@ rb7:
 	dc.w	$FE10,$7446	; PACKUSWB 7,4,ind
 	lea	($020C01B1).l,a5
 	dc.w	$FE25,$5757	; VSUBUS.W dec,5,7
+	bra.s	q44wa
+q44wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q44wc
+	cnop	0,64
+q44wa:	bra.s	q44wb
+q44wc:
 	dc.w	$FE07,$774C	; VNOR 7,7,7
 	move.l	#$9EDAFFDA,d3
 	lea	($020C03E3).l,a1
@@ -1285,6 +2149,18 @@ rb7:
 	move.l	#$0000000C,d1
 	lea	($020C021C).l,a4
 	dc.w	$FEF4,$EF46,$18CE	; PACKUSWB 30,31,idx
+	bra.s	q45wa
+q45wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q45wc
+	cnop	0,64
+q45wa:	bra.s	q45wb
+q45wc:
 	dc.w	$FE39,$4D46,$020C,$023E	; PACKUSWB 4,13,abs.l
 	dc.w	$FE45,$8041	; SPLATL 5,16
 	dc.w	$FE4D,$604D	; BSEL 13,6,16
@@ -1298,18 +2174,30 @@ rb7:
 	dc.w	$FF65,$87C2	; ADDRLDM 8+8,dec
 	dc.w	$FEF9,$2463,$020C,$01DB	; MERGEW abs.l,18,20
 	dc.w	$FE02,$4B41	; SPLATB 2,11
+	bra.s	q46wa
+q46wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q46wc
+	cnop	0,64
+q46wa:	bra.s	q46wb
+q46wc:
 	dc.w	$FF0E,$BE52	; VSUB.B 30,11,14
 	dc.w	$FE0B,$E752	; VSUB.B 11,14,7
 	dc.w	$FE0B,$774B	; VANDN 11,7,7
 	dc.w	$FF06,$0C4E	; C2P 22,15,12
 	dc.w	$FE4C,$C74A	; VEOR 12,12,23
-	dc.w	$FE7A,$024F,q16-*	; P2C pc,23,18
+	dc.w	$FE7A,$024F,q47-*	; P2C pc,23,18
 	lea	($020C0215).l,a1
 	dc.w	$FEE1,$87C2	; ADDRLDM 8+8,dec
 	dc.w	$FEC5,$6264	; MERGEL 5,22,18
 	jmp	(tend).l
 	cnop	0,2
-q16:	dc.b	$CC,$81,$BF,$C2,$6C,$6B,$FA,$BE,$5A,$4B,$27,$9F,$DB,$0F,$53,$64
+q47:	dc.b	$CC,$81,$BF,$C2,$6C,$6B,$FA,$BE,$5A,$4B,$27,$9F,$DB,$0F,$53,$64
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -1323,6 +2211,18 @@ rd7:
 	bra.w	rd8
 rc8:
 ra8:
+	bra.s	p44wa
+p44wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p44wc
+	cnop	0,64
+p44wa:	bra.s	p44wb
+p44wc:
 	lea	($020C00DB).l,a1
 	dc.w	$FE21,$4004	; store 4,0
 	add.l	d0,d4
@@ -1338,6 +2238,18 @@ ra8:
 	add.l	d3,d4
 	add.l	d1,d1
 	dc.w	$FECE,$1314	; paddusb 17,19
+	bra.s	p45wa
+p45wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p45wc
+	cnop	0,64
+p45wa:	bra.s	p45wb
+p45wc:
 	dc.w	$FECB,$E625	; storeilm 30,22
 	lea	($020C00F8).l,a5
 	dc.w	$FE25,$F004	; store 15,0
@@ -1351,6 +2263,18 @@ ra8:
 	dc.w	$FFC3,$9A06	; packuswb 25,26
 	dc.w	$FE39,$E004,$020C,$0130	; store 14,0
 	dc.w	$FE79,$0E1E,$020C,$00A6	; unpack1632 0,30
+	bra.s	p46wa
+p46wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p46wc
+	cnop	0,64
+p46wa:	bra.s	p46wb
+p46wc:
 	move.l	#$FFFFFFF9,d4
 	lea	($020C008F).l,a1
 	dc.w	$FEB1,$FE18,$487C	; pmul88 31,14
@@ -1371,6 +2295,18 @@ ra8:
 	dc.w	$FF8C,$9B24	; storec 25,11
 	dc.w	$FF4E,$FA32	; pminub 15,26
 	add.l	d6,d5
+	bra.s	p47wa
+p47wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p47wc
+	cnop	0,64
+p47wa:	bra.s	p47wb
+p47wc:
 	move.l	#$18CB001B,d1
 	lea	($020C005D).l,a0
 	dc.w	$FE30,$A406,$1219	; packuswb 10,4
@@ -1386,6 +2322,18 @@ ra8:
 	dc.w	$FE7F,$4D07,$CCA4,$85BF	; vperm
 	dc.w	$FF04,$AE1D	; bflyw 10,14
 	dc.w	$FE39,$4D22,$020C,$010F	; pcmphib 4,13
+	bra.s	p48wa
+p48wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p48wc
+	cnop	0,64
+p48wa:	bra.s	p48wb
+p48wc:
 	dc.w	$FE07,$7109	; por 7,1
 	dc.w	$FE04,$810B	; pandn 8,1
 	dc.w	$FE89,$2004	; store 18,0
@@ -1403,19 +2351,43 @@ ra8:
 rb8:
 	lea	($020C0275).l,a5
 	dc.w	$FE95,$2343	; VLOADM 18+4,ind
+	bra.s	q48wa
+q48wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q48wc
+	cnop	0,64
+q48wa:	bra.s	q48wb
+q48wc:
 	dc.w	$FE00,$1058	; VMUL88 0,1,0
 	dc.w	$FE00,$1570	; VLSR1 0,11,5
 	dc.w	$FE0C,$1870	; VLSR1 12,5,8
 	lea	($020C02A4).l,a5
 	dc.w	$FE95,$4B4A	; VEOR ind,20,11
 	dc.w	$FF01,$074D	; BSEL 17,0,7
-	dc.w	$FEBA,$D757,q17-*	; VSUBUS.W pc,29,7
+	dc.w	$FEBA,$D757,q49-*	; VSUBUS.W pc,29,7
 	dc.w	$FEFC,$A650,$AE46,$AE46,$AE46,$AE46	; VADD.B imm,26,22
 	dc.w	$FF44,$B655	; VADDUS.W 20,11,22
 	dc.w	$FE39,$9345,$020C,$0256	; VSTOREM 9+4,abs.l
 	lea	($020C0250).l,a2
 	dc.w	$FE12,$BA4C	; VNOR ind,11,10
 	dc.w	$FE8A,$3A4A	; VEOR 10,19,10
+	bra.s	q51wa
+q51wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q51wc
+	cnop	0,64
+q51wa:	bra.s	q51wb
+q51wc:
 	dc.w	$FE04,$4A5B	; VMULLW 4,4,10
 	dc.w	$FE03,$B356	; VSUBUS.B 3,11,3
 	lea	($020C025C).l,a3
@@ -1430,6 +2402,18 @@ rb8:
 	lea	($020C01F2).l,a2
 	dc.w	$FEEA,$4746,$FFED	; PACKUSWB 20,23,dis
 	dc.w	$FFC7,$C74C	; VNOR 23,28,23
+	bra.s	q53wa
+q53wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q53wc
+	cnop	0,64
+q53wa:	bra.s	q53wb
+q53wc:
 	dc.w	$FFC1,$B754	; VADDUS.B 17,27,23
 	dc.w	$FF47,$5A50	; VADD.B 23,5,26
 	dc.w	$FEF9,$8146,$020C,$01DB	; PACKUSWB 24,17,abs.l
@@ -1448,10 +2432,22 @@ rb8:
 	lea	($020C0276).l,a0
 	dc.w	$FEB0,$8061,$5EC3	; UNPACKBUSW idx,24,0
 	dc.w	$FE81,$C056	; VSUBUS.B 1,28,0
+	bra.s	q54wa
+q54wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q54wc
+	cnop	0,64
+q54wa:	bra.s	q54wb
+q54wc:
 	dc.w	$FE40,$0549	; VOR 0,0,21
 	jmp	(tend).l
 	cnop	0,2
-q17:	dc.b	$16,$CF,$9A,$BB,$DD,$0A,$98,$9D,$87,$0F,$2A,$A2,$E1,$36,$01,$28
+q49:	dc.b	$16,$CF,$9A,$BB,$DD,$0A,$98,$9D,$87,$0F,$2A,$A2,$E1,$36,$01,$28
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -1465,6 +2461,18 @@ rd8:
 	bra.w	rd9
 rc9:
 ra9:
+	bra.s	p49wa
+p49wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p49wc
+	cnop	0,64
+p49wa:	bra.s	p49wb
+p49wc:
 	add.l	d6,d7
 	add.l	d6,d7
 	lea	($020C00C1).l,a3
@@ -1482,6 +2490,18 @@ ra9:
 	dc.w	$FE4C,$9C2F	; pcmpgtw 9,28
 	lea	($020C0093).l,a4
 	dc.w	$FE24,$7309	; por 7,3
+	bra.s	p50wa
+p50wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p50wc
+	cnop	0,64
+p50wa:	bra.s	p50wb
+p50wc:
 	dc.w	$FFCE,$2021	; pcmpeqw 18,16
 	dc.w	$FEC5,$4130	; pminsb 20,17
 	dc.w	$FE4D,$9937	; pmaxuw 9,25
@@ -1496,6 +2516,18 @@ ra9:
 	dc.w	$FE41,$5B06	; packuswb 5,27
 	lea	($020BFFB7).l,a3
 	dc.w	$FE6B,$7106,$010D	; packuswb 7,17
+	bra.s	p51wa
+p51wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p51wc
+	cnop	0,64
+p51wa:	bra.s	p51wb
+p51wc:
 	lea	($020C0072).l,a2
 	dc.w	$FE1A,$0C25	; storeilm 0,12
 	lea	($020C0114).l,a1
@@ -1514,6 +2546,18 @@ ra9:
 	dc.w	$FE35,$5238,$68F1	; lslq 5,2
 	dc.w	$FE86,$A326	; storem3 26,3
 	add.l	d7,d5
+	bra.s	p52wa
+p52wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p52wc
+	cnop	0,64
+p52wa:	bra.s	p52wb
+p52wc:
 	dc.w	$FF84,$241D	; bflyw 18,4
 	add.l	d5,d6
 	dc.w	$FF46,$821C	; bflyb 8,18
@@ -1528,6 +2572,18 @@ ra9:
 	lea	($020C005F).l,a3
 	dc.w	$FED3,$B209	; por 27,18
 	dc.w	$FF48,$4734	; pmaxsb 4,23
+	bra.s	p53wa
+p53wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p53wc
+	cnop	0,64
+p53wa:	bra.s	p53wb
+p53wc:
 	dc.w	$FE39,$4A1A,$020C,$00A5	; pmulh 4,10
 	dc.w	$FE79,$2029,$020C,$008F	; bsel 2,16
 	lea	($020C0110).l,a2
@@ -1545,12 +2601,24 @@ ra9:
 rb9:
 	lea	($020C0279).l,a3
 	dc.w	$FE93,$7343	; VLOADM 23+4,ind
+	bra.s	q55wa
+q55wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q55wc
+	cnop	0,64
+q55wa:	bra.s	q55wb
+q55wc:
 	lea	($020C02AD).l,a1
 	dc.w	$FE11,$D043	; VLOADM 13+1,ind
 	dc.w	$FE0C,$DD59	; VMULA 12,13,13
 	dc.w	$FE0D,$B64C	; VNOR 13,11,6
 	dc.w	$FE03,$B551	; VADD.W 3,11,5
-	dc.w	$FEFA,$3E56,q20-*	; VSUBUS.B pc,19,30
+	dc.w	$FEFA,$3E56,q56-*	; VSUBUS.B pc,19,30
 	lea	($020C0180).l,a5
 	lea	($020C029D).l,a2
 	dc.w	$0EDA,$D415	; VMOVE16.WM inc,ind
@@ -1563,6 +2631,18 @@ rb9:
 	dc.w	$FEF3,$E847,$265D	; PACKPIX 30,24,idx
 	dc.w	$FE79,$0E4F,$020C,$0217	; P2C abs.l,30,30
 	dc.w	$FE79,$C068,$020C,$0192	; VAVG.B abs.l,12,16
+	bra.s	q57wa
+q57wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q57wc
+	cnop	0,64
+q57wa:	bra.s	q57wb
+q57wc:
 	dc.w	$FFC0,$4048	; VAND 16,20,16
 	dc.w	$FE4F,$0060	; UNPACKPIX 15,16,16
 	lea	($020C0295).l,a3
@@ -1576,13 +2656,25 @@ rb9:
 	dc.w	$FEB9,$5345,$020C,$0231	; VSTOREM 21+4,abs.l
 	dc.w	$FE43,$8C41	; SPLATL 3,28
 	dc.w	$FECD,$035B	; VMULLW 13,16,19
+	bra.s	q58wa
+q58wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q58wc
+	cnop	0,64
+q58wa:	bra.s	q58wb
+q58wc:
 	dc.w	$FEB9,$A144,$020C,$01AB	; STOREMASK 26,1,abs.l
 	dc.w	$FEF9,$3348,$020C,$01D6	; VAND abs.l,19,19
 	dc.w	$FF43,$5348	; VAND 19,5,19
 	dc.w	$FFC3,$B359	; VMULA 19,27,19
 	jmp	(tend).l
 	cnop	0,2
-q20:	dc.b	$00,$FF,$00,$FF,$F8,$1F,$7F,$FF,$00,$FF,$00,$00,$80,$00,$FF,$00
+q56:	dc.b	$00,$FF,$00,$FF,$F8,$1F,$7F,$FF,$00,$FF,$00,$00,$80,$00,$FF,$00
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -1596,6 +2688,18 @@ rd9:
 	bra.w	rd10
 rc10:
 ra10:
+	bra.s	p54wa
+p54wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p54wc
+	cnop	0,64
+p54wa:	bra.s	p54wb
+p54wc:
 	dc.w	$FE0B,$0118	; pmul88 0,1
 	dc.w	$FEC1,$041D	; bflyw 16,20
 	dc.w	$FF40,$0C02	; transhi 0,28
@@ -1608,6 +2712,18 @@ ra10:
 	dc.w	$FE47,$0001	; load 0,16
 	lea	($020C0115).l,a3
 	dc.w	$FEAB,$4922,$FF60	; pcmphib 20,9
+	bra.s	p55wa
+p55wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p55wc
+	cnop	0,64
+p55wa:	bra.s	p55wb
+p55wc:
 	dc.w	$FF8F,$0914	; paddusb 16,9
 	lea	($020C0064).l,a3
 	dc.w	$FE23,$C406	; packuswb 12,4
@@ -1625,6 +2741,18 @@ ra10:
 	lea	($020C00FE).l,a4
 	dc.w	$FE74,$3111,$121C	; paddw 3,17
 	dc.w	$FF83,$4C1A	; pmulh 20,12
+	bra.s	p56wa
+p56wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p56wc
+	cnop	0,64
+p56wa:	bra.s	p56wb
+p56wc:
 	dc.w	$FF4B,$D905	; storem 13,25
 	dc.w	$FE4B,$5012	; psubb 5,16
 	add.l	d7,d7
@@ -1639,6 +2767,18 @@ ra10:
 	dc.w	$FFC7,$F408	; pand 31,20
 	lea	($020C00AD).l,a4
 	dc.w	$FED4,$8C06	; packuswb 24,28
+	bra.s	p57wa
+p57wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p57wc
+	cnop	0,64
+p57wa:	bra.s	p57wb
+p57wc:
 	dc.w	$FF0C,$0A2A	; minterm 0,10
 	dc.w	$FFCE,$D818	; pmul88 29,24
 	move.l	#$D11EFFF8,d3
@@ -1656,6 +2796,18 @@ ra10:
 	add.l	d2,d7
 	dc.w	$FE0C,$0C03	; translo 0,12
 	add.l	d5,d7
+	bra.s	p58wa
+p58wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p58wc
+	cnop	0,64
+p58wa:	bra.s	p58wb
+p58wc:
 	dc.w	$FF06,$F113	; psubw 15,1
 	dc.w	$FF8D,$CC29	; bsel 28,12
 	dc.w	$FECB,$8B37	; pmaxuw 24,27
@@ -1669,6 +2821,18 @@ ra10:
 rb10:
 	lea	($020C01BD).l,a1
 	dc.w	$FE11,$D343	; VLOADM 13+4,ind
+	bra.s	q59wa
+q59wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q59wc
+	cnop	0,64
+q59wa:	bra.s	q59wb
+q59wc:
 	dc.w	$FF4A,$2B64	; MERGEL 26,2,27
 	dc.w	$FEB9,$5143,$020C,$01D3	; VLOADM 21+2,abs.l
 	dc.w	$FEC6,$E255	; VADDUS.W 6,30,18
@@ -1685,9 +2849,21 @@ rb10:
 	lea	($020C0296).l,a0
 	dc.w	$FEF0,$1959,$3667	; VMULA idx,17,25
 	dc.w	$FEC5,$994D	; BSEL 5,25,25
+	bra.s	q60wa
+q60wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q60wc
+	cnop	0,64
+q60wa:	bra.s	q60wb
+q60wc:
 	lea	($020C01C5).l,a4
 	dc.w	$FE14,$004E	; C2P ind,25,0
-	dc.w	$FEBA,$C34B,q21-*	; VANDN pc,28,3
+	dc.w	$FEBA,$C34B,q61-*	; VANDN pc,28,3
 	dc.w	$FE03,$A748	; VAND 3,10,7
 	dc.w	$FE3C,$7750,$ADCC,$41EA,$A1E2,$0518	; VADD.B imm,7,7
 	dc.w	$FE07,$074E	; C2P 7,20,7
@@ -1698,6 +2874,18 @@ rb10:
 	dc.w	$FFC7,$EC48	; VAND 23,30,28
 	dc.w	$FE7C,$4456,$0A3A,$BDF0,$22F4,$45AE	; VSUBUS.B imm,4,20
 	dc.w	$FF4A,$5E5B	; VMULLW 26,5,30
+	bra.s	q64wa
+q64wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q64wc
+	cnop	0,64
+q64wa:	bra.s	q64wb
+q64wc:
 	lea	($020C01AF).l,a5
 	lea	($020C019D).l,a0
 	dc.w	$0ED8,$D415	; VMOVE16.WM inc,ind
@@ -1720,6 +2908,18 @@ rb10:
 	dc.w	$FE18,$F668	; VAVG.B inc,15,6
 	lea	($020C0286).l,a5
 	dc.w	$FE95,$7364	; MERGEL ind,23,3
+	bra.s	q66wa
+q66wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q66wc
+	cnop	0,64
+q66wa:	bra.s	q66wb
+q66wc:
 	dc.w	$FF09,$835B	; VMULLW 25,8,3
 	lea	($020C0272).l,a1
 	dc.w	$FEE9,$975B,$FFD8	; VMULLW dis,25,23
@@ -1739,15 +2939,27 @@ rb10:
 	dc.w	$FE30,$FE51,$1288	; VADD.W idx,15,14
 	lea	($020C0208).l,a2
 	dc.w	$FE1A,$F644	; STOREMASK 15,6,inc
+	bra.s	q67wa
+q67wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q67wc
+	cnop	0,64
+q67wa:	bra.s	q67wb
+q67wc:
 	dc.w	$FE0E,$044F	; P2C 14,14,4
-	dc.w	$FEFA,$A048,q25-*	; VAND pc,26,16
+	dc.w	$FEFA,$A048,q68-*	; VAND pc,26,16
 	dc.w	$4B79,$020C,$01A0	; lea ($020C01A0).l,b5
 	dc.w	$FF9D,$87C2	; ADDRLDM 8+8,inc
 	jmp	(tend).l
 	cnop	0,2
-q21:	dc.b	$EF,$44,$F6,$8F,$CC,$48,$63,$64,$80,$DB,$A3,$2B,$FF,$55,$63,$A9
+q61:	dc.b	$EF,$44,$F6,$8F,$CC,$48,$63,$64,$80,$DB,$A3,$2B,$FF,$55,$63,$A9
 	cnop	0,2
-q25:	dc.b	$00,$7F,$01,$FE,$00,$FF,$80,$FF,$7F,$00,$FE,$01,$FF,$FE,$7F,$FE
+q68:	dc.b	$00,$7F,$01,$FE,$00,$FF,$80,$FF,$7F,$00,$FE,$01,$FF,$FE,$7F,$FE
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -1761,6 +2973,18 @@ rd10:
 	bra.w	rd11
 rc11:
 ra11:
+	bra.s	p59wa
+p59wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p59wc
+	cnop	0,64
+p59wa:	bra.s	p59wb
+p59wc:
 	lea	($020C00FC).l,a5
 	dc.w	$FE65,$AC0C	; pavgb 10,28
 	dc.w	$FF0C,$0C03	; translo 0,12
@@ -1776,6 +3000,18 @@ ra11:
 	move.l	#$485EFFE7,d3
 	lea	($020C0076).l,a4
 	dc.w	$FEB4,$1719,$3466	; pmula 17,7
+	bra.s	p60wa
+p60wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p60wc
+	cnop	0,64
+p60wa:	bra.s	p60wb
+p60wc:
 	dc.w	$FF40,$0802	; transhi 0,24
 	dc.w	$FE02,$9334	; pmaxsb 9,3
 	move.l	#$FFFFFFEA,d1
@@ -1791,6 +3027,18 @@ ra11:
 	dc.w	$FE9B,$5917	; psubusw 21,9
 	dc.w	$FF41,$C717	; psubusw 12,23
 	add.l	d5,d0
+	bra.s	p61wa
+p61wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p61wc
+	cnop	0,64
+p61wa:	bra.s	p61wb
+p61wc:
 	lea	($020C00FE).l,a5
 	dc.w	$FE9D,$BC18	; pmul88 27,12
 	add.l	d3,d1
@@ -1801,6 +3049,18 @@ ra11:
 rb11:
 	lea	($020C0277).l,a2
 	dc.w	$FE12,$1343	; VLOADM 1+4,ind
+	bra.s	q69wa
+q69wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q69wc
+	cnop	0,64
+q69wa:	bra.s	q69wb
+q69wc:
 	lea	($020C023E).l,a3
 	dc.w	$FE53,$6D4C	; VNOR ind,6,29
 	dc.w	$FE03,$4341	; SPLATB 3,3
@@ -1817,6 +3077,18 @@ rb11:
 	lea	($020C021B).l,a2
 	dc.w	$0EDA,$5425	; VMOVE16 inc,dec
 	dc.w	$FEC8,$885A	; VMULHW 8,24,24
+	bra.s	q70wa
+q70wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q70wc
+	cnop	0,64
+q70wa:	bra.s	q70wb
+q70wc:
 	lea	($020C0274).l,a4
 	dc.w	$FE9C,$8964	; MERGEL inc,24,9
 	dc.w	$FE79,$8782,$020C,$01DF	; ADDRLDM 8+8,abs.l
@@ -1830,11 +3102,23 @@ rb11:
 	lea	($020C019B).l,a4
 	dc.w	$FE1C,$1E4C	; VNOR inc,1,14
 	dc.w	$FF46,$E363	; MERGEW 22,14,19
+	bra.s	q72wa
+q72wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q72wc
+	cnop	0,64
+q72wa:	bra.s	q72wb
+q72wc:
 	lea	($020C034D).l,a1
 	dc.w	$FEE9,$CC46,$FF48	; PACKUSWB 28,28,dis
 	dc.w	$FF43,$1470	; VLSR1 19,20,20
 	dc.w	$FECE,$6452	; VSUB.B 14,22,20
-	dc.w	$FEFA,$4457,q27-*	; VSUBUS.W pc,20,20
+	dc.w	$FEFA,$4457,q73-*	; VSUBUS.W pc,20,20
 	dc.w	$FFC1,$B458	; VMUL88 17,27,20
 	lea	($020C00A3).l,a5
 	dc.w	$FEAD,$4E51,$00DE	; VADD.W dis,20,14
@@ -1844,7 +3128,19 @@ rb11:
 	dc.w	$FEC8,$D062	; MERGEB 8,29,16
 	lea	($020C028F).l,a3
 	dc.w	$FE6B,$D04D,$FEF2	; BSEL dis,13,16
-	dc.w	$FEFA,$004D,q28-*	; BSEL pc,16,16
+	dc.w	$FEFA,$004D,q74-*	; BSEL pc,16,16
+	bra.s	q75wa
+q75wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q75wc
+	cnop	0,64
+q75wa:	bra.s	q75wb
+q75wc:
 	dc.w	$FF00,$0C60	; UNPACKPIX 16,13,12
 	lea	($020C01C5).l,a0
 	dc.w	$FE18,$D655	; VADDUS.W inc,13,6
@@ -1861,12 +3157,24 @@ rb11:
 	lea	($020C024C).l,a2
 	dc.w	$FE12,$2544	; STOREMASK 2,5,ind
 	dc.w	$FE39,$1A47,$020C,$0291	; PACKPIX 1,10,abs.l
+	bra.s	q76wa
+q76wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q76wc
+	cnop	0,64
+q76wa:	bra.s	q76wb
+q76wc:
 	dc.w	$FE46,$A158	; VMUL88 6,10,17
 	jmp	(tend).l
 	cnop	0,2
-q27:	dc.b	$B0,$3E,$2D,$FF,$78,$DD,$F0,$F7,$FE,$9D,$CF,$32,$F8,$C1,$DE,$90
+q73:	dc.b	$B0,$3E,$2D,$FF,$78,$DD,$F0,$F7,$FE,$9D,$CF,$32,$F8,$C1,$DE,$90
 	cnop	0,2
-q28:	dc.b	$F8,$5B,$40,$80,$BF,$5A,$49,$FC,$81,$5A,$B6,$97,$A0,$F7,$1D,$74
+q74:	dc.b	$F8,$5B,$40,$80,$BF,$5A,$49,$FC,$81,$5A,$B6,$97,$A0,$F7,$1D,$74
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -1880,6 +3188,18 @@ rd11:
 	bra.w	rd12
 rc12:
 ra12:
+	bra.s	p62wa
+p62wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p62wc
+	cnop	0,64
+p62wa:	bra.s	p62wb
+p62wc:
 	dc.w	$FF48,$0601	; load 0,22
 	dc.w	$FE03,$F922	; pcmphib 15,9
 	dc.w	$FE82,$7C37	; pmaxuw 23,12
@@ -1895,6 +3215,18 @@ ra12:
 	dc.w	$FE95,$6921	; pcmpeqw 22,9
 	lea	($020C00FD).l,a3
 	dc.w	$FE2B,$2135,$FF55	; pmaxsw 2,1
+	bra.s	p63wa
+p63wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p63wc
+	cnop	0,64
+p63wa:	bra.s	p63wb
+p63wc:
 	dc.w	$FE48,$0603	; translo 0,22
 	add.l	d6,d0
 	lea	($020C00BB).l,a1
@@ -1910,6 +3242,18 @@ ra12:
 	lea	($020C00EE).l,a3
 	dc.w	$FE6B,$5518,$FFE3	; pmul88 5,21
 	dc.w	$FF8F,$222F	; pcmpgtw 18,2
+	bra.s	p64wa
+p64wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p64wc
+	cnop	0,64
+p64wa:	bra.s	p64wb
+p64wc:
 	lea	($020C008E).l,a3
 	dc.w	$FE23,$0228	; c2p 0,2
 	dc.w	$FE4C,$022A	; minterm 0,18
@@ -1925,6 +3269,18 @@ ra12:
 rb12:
 	lea	($020C01F1).l,a1
 	dc.w	$FE11,$C343	; VLOADM 12+4,ind
+	bra.s	q77wa
+q77wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q77wc
+	cnop	0,64
+q77wa:	bra.s	q77wb
+q77wc:
 	dc.w	$FE00,$744A	; VEOR 0,7,4
 	lea	($020C0299).l,a5
 	lea	($020C0293).l,a1
@@ -1940,11 +3296,23 @@ rb12:
 	dc.w	$FE39,$CF46,$020C,$0201	; PACKUSWB 12,15,abs.l
 	lea	($020C02A4).l,a4
 	dc.w	$0CF9,$4414,$020C,$021E	; VMOVE16C.WM abs.l,ind
-	dc.w	$FE3A,$1F71,q29-*	; VLSL1 pc,4,15
+	dc.w	$FE3A,$1F71,q78-*	; VLSL1 pc,4,15
 	dc.w	$FE8F,$7057	; VSUBUS.W 15,23,0
 	move.l	#$FFFFFFF9,d0
 	dc.w	$4F79,$020C,$02B6	; lea ($020C02B6).l,b7
 	dc.w	$FF77,$87C2,$0CCE	; ADDRLDM 8+8,idx
+	bra.s	q79wa
+q79wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q79wc
+	cnop	0,64
+q79wa:	bra.s	q79wb
+q79wc:
 	dc.w	$FE02,$204D	; BSEL 2,2,0
 	dc.w	$FE00,$0264	; MERGEL 0,0,2
 	dc.w	$FE82,$134D	; BSEL 2,17,3
@@ -1961,6 +3329,18 @@ rb12:
 	move.l	#$D3570007,d7
 	dc.w	$4D79,$020C,$01D2	; lea ($020C01D2).l,b6
 	dc.w	$FF36,$87C2,$7250	; ADDRLDM 8+8,idx
+	bra.s	q81wa
+q81wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q81wc
+	cnop	0,64
+q81wa:	bra.s	q81wb
+q81wc:
 	dc.w	$FE8C,$EE56	; VSUBUS.B 12,30,14
 	lea	($020C02DD).l,a5
 	dc.w	$FE2D,$0360,$FF78	; UNPACKPIX dis,24,3
@@ -1977,6 +3357,18 @@ rb12:
 	dc.w	$FF0F,$D35A	; VMULHW 31,13,3
 	lea	($020C027D).l,a0
 	dc.w	$FE60,$014F	; P2C dec,6,17
+	bra.s	q83wa
+q83wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q83wc
+	cnop	0,64
+q83wa:	bra.s	q83wb
+q83wc:
 	dc.w	$FF81,$315A	; VMULHW 17,19,1
 	move.l	#$6B25FFDE,d2
 	lea	($020C01EE).l,a0
@@ -1991,7 +3383,7 @@ rb12:
 	dc.w	$FE46,$B751	; VADD.W 6,11,23
 	jmp	(tend).l
 	cnop	0,2
-q29:	dc.b	$B0,$C9,$9F,$F4,$25,$7D,$C6,$6C,$32,$A6,$10,$8D,$AE,$A3,$1E,$0A
+q78:	dc.b	$B0,$C9,$9F,$F4,$25,$7D,$C6,$6C,$32,$A6,$10,$8D,$AE,$A3,$1E,$0A
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -2005,6 +3397,18 @@ rd12:
 	bra.w	rd13
 rc13:
 ra13:
+	bra.s	p65wa
+p65wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p65wc
+	cnop	0,64
+p65wa:	bra.s	p65wb
+p65wc:
 	add.l	d1,d7
 	add.l	d4,d4
 	lea	($020C0132).l,a3
@@ -2021,6 +3425,18 @@ ra13:
 	dc.w	$FEC5,$B02E	; pcmpgtb 27,16
 	dc.w	$FE09,$0004	; store 0,0
 	dc.w	$FEBF,$8A0A,$5BC2,$1633	; vperm
+	bra.s	p66wa
+p66wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p66wc
+	cnop	0,64
+p66wa:	bra.s	p66wb
+p66wc:
 	move.l	#$FFFFFFF1,d7
 	lea	($020C016C).l,a0
 	dc.w	$FE70,$B810,$7EDD	; paddb 11,24
@@ -2039,6 +3455,18 @@ ra13:
 	dc.w	$FEBF,$7A01,$B126,$6327	; vperm
 	lea	($020C00FC).l,a4
 	dc.w	$FE1C,$0001	; load 0,0
+	bra.s	p67wa
+p67wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p67wc
+	cnop	0,64
+p67wa:	bra.s	p67wb
+p67wc:
 	dc.w	$FE3F,$160F,$7E16,$8F73	; vperm
 	dc.w	$FEC5,$0B07	; pack3216 16,27
 	move.l	#$AFF2FFFB,d1
@@ -2053,6 +3481,18 @@ ra13:
 	dc.w	$FF0C,$C023	; pcmphiw 12,0
 	dc.w	$FFC5,$5623	; pcmphiw 21,22
 	dc.w	$FE0C,$0403	; translo 0,4
+	bra.s	p68wa
+p68wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p68wc
+	cnop	0,64
+p68wa:	bra.s	p68wb
+p68wc:
 	add.l	d4,d2
 	lea	($020C0121).l,a4
 	dc.w	$FE14,$892D	; pcmpgew 8,9
@@ -2068,6 +3508,18 @@ ra13:
 	lea	($020C013D).l,a4
 	dc.w	$FE2C,$4407,$FFA0	; pack3216 4,4
 	add.l	d0,d7
+	bra.s	p69wa
+p69wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p69wc
+	cnop	0,64
+p69wa:	bra.s	p69wb
+p69wc:
 	lea	($020C01AA).l,a0
 	dc.w	$FE28,$3735,$FF5D	; pmaxsw 3,7
 	dc.w	$FF06,$0C1E	; unpack1632 0,12
@@ -2081,12 +3533,36 @@ ra13:
 	dc.w	$FE2D,$0A23,$FF00	; pcmphiw 0,10
 	dc.w	$FFC0,$3506	; packuswb 19,21
 	dc.w	$FEC0,$CC16	; psubusb 28,28
+	bra.s	p70wa
+p70wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p70wc
+	cnop	0,64
+p70wa:	bra.s	p70wb
+p70wc:
 	dc.w	$FE40,$082A	; minterm 0,24
 	dc.w	$FF08,$0E02	; transhi 0,14
 	jmp	(tend).l
 rb13:
 	lea	($020C01DC).l,a2
 	dc.w	$FE92,$8343	; VLOADM 24+4,ind
+	bra.s	q84wa
+q84wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q84wc
+	cnop	0,64
+q84wa:	bra.s	q84wb
+q84wc:
 	lea	($020C020E).l,a5
 	dc.w	$FE25,$4553	; VSUB.W dec,4,5
 	lea	($020C0263).l,a4
@@ -2107,6 +3583,18 @@ rb13:
 	lea	($020C01DE).l,a5
 	dc.w	$0EF9,$4415,$020C,$0277	; VMOVE8 abs.l,ind
 	dc.w	$FF86,$0064	; MERGEL 22,16,0
+	bra.s	q85wa
+q85wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q85wc
+	cnop	0,64
+q85wa:	bra.s	q85wb
+q85wc:
 	dc.w	$FE40,$4141	; SPLATB 0,17
 	lea	($020C01C6).l,a5
 	lea	($020C021D).l,a2
@@ -2114,7 +3602,7 @@ rb13:
 	lea	($020C0234).l,a3
 	dc.w	$FE1B,$C145	; VSTOREM 12+2,inc
 	dc.w	$FE4C,$1971	; VLSL1 12,13,25
-	dc.w	$FEFA,$9950,q32-*	; VADD.B pc,25,25
+	dc.w	$FEFA,$9950,q86-*	; VADD.B pc,25,25
 	dc.w	$FE45,$6346	; PACKUSWB 6,19,5
 	lea	($020C0211).l,a1
 	dc.w	$FE29,$7544,$0033	; STOREMASK 7,5,dis
@@ -2123,7 +3611,19 @@ rb13:
 	lea	($020C0199).l,a4
 	dc.w	$FE34,$7045,$603A	; VSTOREM 7+1,idx
 	dc.w	$FE07,$F74A	; VEOR 7,15,7
-	dc.w	$FE7A,$7753,q33-*	; VSUB.W pc,7,23
+	dc.w	$FE7A,$7753,q87-*	; VSUB.W pc,7,23
+	bra.s	q88wa
+q88wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q88wc
+	cnop	0,64
+q88wa:	bra.s	q88wb
+q88wc:
 	lea	($020C0255).l,a5
 	dc.w	$FEDD,$7446	; PACKUSWB 23,20,inc
 	dc.w	$FFCB,$7763	; MERGEW 27,23,23
@@ -2131,9 +3631,9 @@ rb13:
 	dc.w	$FED9,$A847	; PACKPIX 26,24,inc
 	jmp	(tend).l
 	cnop	0,2
-q32:	dc.b	$7F,$FE,$FE,$FF,$80,$FF,$7F,$FE,$FE,$01,$01,$80,$00,$FE,$80,$FF
+q86:	dc.b	$7F,$FE,$FE,$FF,$80,$FF,$7F,$FE,$FE,$01,$01,$80,$00,$FE,$80,$FF
 	cnop	0,2
-q33:	dc.b	$20,$47,$87,$D0,$3B,$37,$0A,$01,$29,$11,$80,$70,$63,$18,$DB,$9D
+q87:	dc.b	$20,$47,$87,$D0,$3B,$37,$0A,$01,$29,$11,$80,$70,$63,$18,$DB,$9D
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -2147,6 +3647,18 @@ rd13:
 	bra.w	rd14
 rc14:
 ra14:
+	bra.s	p71wa
+p71wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p71wc
+	cnop	0,64
+p71wa:	bra.s	p71wb
+p71wc:
 	dc.w	$FE3F,$520F,$ADFD,$D64F	; vperm
 	dc.w	$FF0A,$B317	; psubusw 11,3
 	dc.w	$FE4F,$B522	; pcmphib 11,21
@@ -2158,6 +3670,18 @@ ra14:
 	dc.w	$FE79,$081E,$020C,$0056	; unpack1632 0,24
 	dc.w	$FF83,$9206	; packuswb 25,2
 	dc.w	$FF00,$0802	; transhi 0,8
+	bra.s	p72wa
+p72wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p72wc
+	cnop	0,64
+p72wa:	bra.s	p72wb
+p72wc:
 	move.l	#$FFFFFFF4,d1
 	lea	($020C00D0).l,a0
 	dc.w	$FEB0,$521A,$1847	; pmulh 21,2
@@ -2171,6 +3695,18 @@ ra14:
 	add.l	d0,d7
 	dc.w	$FE0A,$0628	; c2p 0,6
 	dc.w	$FF02,$AC1C	; bflyb 10,12
+	bra.s	p73wa
+p73wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p73wc
+	cnop	0,64
+p73wa:	bra.s	p73wb
+p73wc:
 	lea	($020C004C).l,a3
 	dc.w	$FEE3,$6732	; pminub 22,23
 	dc.w	$FF04,$0803	; translo 0,8
@@ -2185,6 +3721,18 @@ ra14:
 	dc.w	$FECC,$CD06	; packuswb 28,29
 	lea	($020C0092).l,a2
 	dc.w	$FE1A,$9337	; pmaxuw 9,3
+	bra.s	p74wa
+p74wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p74wc
+	cnop	0,64
+p74wa:	bra.s	p74wb
+p74wc:
 	add.l	d3,d7
 	lea	($020C01F9).l,a0
 	dc.w	$FE28,$0215,$FEE8	; paddusw 0,2
@@ -2199,6 +3747,18 @@ ra14:
 	dc.w	$FE25,$8039	; lsrq 8,0
 	add.l	d1,d0
 	add.l	d1,d0
+	bra.s	p75wa
+p75wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p75wc
+	cnop	0,64
+p75wa:	bra.s	p75wb
+p75wc:
 	dc.w	$FECC,$DD0A	; peor 29,29
 	lea	($020C0072).l,a5
 	dc.w	$FE65,$461C	; bflyb 4,22
@@ -2210,6 +3770,18 @@ ra14:
 rb14:
 	lea	($020C0186).l,a1
 	dc.w	$FE91,$3343	; VLOADM 19+4,ind
+	bra.s	q89wa
+q89wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q89wc
+	cnop	0,64
+q89wa:	bra.s	q89wb
+q89wc:
 	dc.w	$FE39,$004E,$020C,$0256	; C2P abs.l,30,0
 	lea	($020C0184).l,a5
 	dc.w	$FE2D,$A047,$0076	; PACKPIX 10,0,dis
@@ -2223,6 +3795,18 @@ rb14:
 	dc.w	$FE0D,$FF54	; VADDUS.B 13,15,15
 	dc.w	$FE05,$044E	; C2P 5,15,4
 	dc.w	$FF03,$1470	; VLSR1 19,0,4
+	bra.s	q90wa
+q90wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q90wc
+	cnop	0,64
+q90wa:	bra.s	q90wb
+q90wc:
 	dc.w	$FE39,$B558,$020C,$01E6	; VMUL88 abs.l,11,5
 	dc.w	$FE05,$1E70	; VLSR1 5,6,14
 	move.l	#$4219FFDD,d5
@@ -2240,6 +3824,18 @@ rb14:
 	lea	($020C019B).l,a1
 	dc.w	$FED1,$4A47	; PACKPIX 20,26,ind
 	dc.w	$FFCE,$BB4C	; VNOR 30,27,27
+	bra.s	q92wa
+q92wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q92wc
+	cnop	0,64
+q92wa:	bra.s	q92wb
+q92wc:
 	dc.w	$FE02,$0660	; UNPACKPIX 2,17,6
 	lea	($020C0288).l,a3
 	dc.w	$FE5B,$8446	; PACKUSWB 8,20,inc
@@ -2250,14 +3846,26 @@ rb14:
 	dc.w	$FF0F,$DD5A	; VMULHW 31,13,13
 	dc.w	$FE0D,$DD64	; MERGEL 13,13,13
 	dc.w	$FF8C,$B55B	; VMULLW 28,27,5
-	dc.w	$FEFA,$4350,q35-*	; VADD.B pc,20,19
+	dc.w	$FEFA,$4350,q93-*	; VADD.B pc,20,19
 	dc.w	$FEC3,$DE56	; VSUBUS.B 3,29,30
 	dc.w	$FEC0,$EE55	; VADDUS.W 0,30,30
 	dc.w	$FECF,$6E52	; VSUB.B 15,22,30
+	bra.s	q94wa
+q94wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q94wc
+	cnop	0,64
+q94wa:	bra.s	q94wb
+q94wc:
 	dc.w	$FFCE,$ED53	; VSUB.W 30,30,29
 	jmp	(tend).l
 	cnop	0,2
-q35:	dc.b	$80,$00,$02,$E3,$00,$F0,$69,$AD,$00,$5C,$A4,$33,$FF,$8B,$AE,$3C
+q93:	dc.b	$80,$00,$02,$E3,$00,$F0,$69,$AD,$00,$5C,$A4,$33,$FF,$8B,$AE,$3C
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -2271,6 +3879,18 @@ rd14:
 	bra.w	rd15
 rc15:
 ra15:
+	bra.s	p76wa
+p76wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p76wc
+	cnop	0,64
+p76wa:	bra.s	p76wb
+p76wc:
 	dc.w	$FE86,$B532	; pminub 27,5
 	dc.w	$FE79,$2539,$020C,$0116	; lsrq 2,21
 	dc.w	$FE4A,$8107	; pack3216 8,17
@@ -2284,6 +3904,18 @@ ra15:
 	dc.w	$FE68,$C917,$FEF6	; psubusw 12,25
 	dc.w	$FF42,$8323	; pcmphiw 8,19
 	dc.w	$FE79,$3515,$020C,$0057	; paddusw 3,21
+	bra.s	p77wa
+p77wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p77wc
+	cnop	0,64
+p77wa:	bra.s	p77wb
+p77wc:
 	dc.w	$FF7F,$5400,$F3A7,$3083	; vperm
 	dc.w	$FE43,$3B17	; psubusw 3,27
 	dc.w	$FF0E,$DE11	; paddw 13,14
@@ -2298,6 +3930,18 @@ ra15:
 	lea	($020C0060).l,a1
 	dc.w	$FEE1,$4519	; pmula 20,21
 	dc.w	$FE39,$D004,$020C,$0126	; store 13,0
+	bra.s	p78wa
+p78wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p78wc
+	cnop	0,64
+p78wa:	bra.s	p78wb
+p78wc:
 	lea	($020C00C9).l,a5
 	dc.w	$FEA5,$CC09	; por 28,12
 	dc.w	$FF0C,$0E1E	; unpack1632 0,14
@@ -2311,6 +3955,18 @@ ra15:
 	dc.w	$FE83,$2A17	; psubusw 18,10
 	dc.w	$FFCF,$9C32	; pminub 25,28
 	dc.w	$FE49,$241D	; bflyw 2,20
+	bra.s	p79wa
+p79wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p79wc
+	cnop	0,64
+p79wa:	bra.s	p79wb
+p79wc:
 	lea	($020C0057).l,a4
 	dc.w	$FE5C,$AD10	; paddb 10,29
 	dc.w	$FEC0,$DC0B	; pandn 29,28
@@ -2326,6 +3982,18 @@ ra15:
 	move.l	#$0B13FFE8,d3
 	lea	($020C01B9).l,a5
 	dc.w	$FE75,$4825,$3482	; storeilm 4,24
+	bra.s	p80wa
+p80wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p80wc
+	cnop	0,64
+p80wa:	bra.s	p80wb
+p80wc:
 	dc.w	$FFFF,$D80F,$C448,$3AA3	; vperm
 	dc.w	$FE79,$4906,$020C,$00C5	; packuswb 4,25
 	dc.w	$FF00,$0E03	; translo 0,14
@@ -2342,6 +4010,18 @@ ra15:
 	dc.w	$FE07,$E718	; pmul88 14,7
 	lea	($020C0127).l,a5
 	dc.w	$FE55,$0C1D	; bflyw 0,28
+	bra.s	p81wa
+p81wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p81wc
+	cnop	0,64
+p81wa:	bra.s	p81wb
+p81wc:
 	lea	($020C0048).l,a5
 	dc.w	$FEDD,$161C	; bflyb 17,22
 	dc.w	$FE4C,$0803	; translo 0,24
@@ -2358,11 +4038,35 @@ ra15:
 	dc.w	$FE54,$B010	; paddb 11,16
 	lea	($020C0095).l,a0
 	dc.w	$FE20,$9117	; psubusw 9,1
+	bra.s	p82wa
+p82wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p82wc
+	cnop	0,64
+p82wa:	bra.s	p82wb
+p82wc:
 	dc.w	$FE48,$0003	; translo 0,16
 	jmp	(tend).l
 rb15:
 	lea	($020C0192).l,a0
 	dc.w	$FE90,$A343	; VLOADM 26+4,ind
+	bra.s	q95wa
+q95wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q95wc
+	cnop	0,64
+q95wa:	bra.s	q95wb
+q95wc:
 	lea	($020C0206).l,a4
 	dc.w	$0AF9,$6414,$020C,$028C	; VMOVE16C.BM abs.l,ind
 	lea	($020C02A7).l,a1
@@ -2377,6 +4081,18 @@ rb15:
 	dc.w	$FE87,$4D49	; VOR 7,20,13
 	dc.w	$FE05,$C341	; SPLATW 5,3
 	dc.w	$FE43,$3654	; VADDUS.B 3,3,22
+	bra.s	q96wa
+q96wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q96wc
+	cnop	0,64
+q96wa:	bra.s	q96wb
+q96wc:
 	dc.w	$FFC6,$6050	; VADD.B 22,22,16
 	lea	($020C022E).l,a0
 	dc.w	$FEE0,$5063	; MERGEW dec,21,16
@@ -2393,6 +4109,18 @@ rb15:
 	dc.w	$FE0E,$E35B	; VMULLW 14,14,3
 	dc.w	$FE03,$0360	; UNPACKPIX 3,3,3
 	dc.w	$FE03,$044E	; C2P 3,2,4
+	bra.s	q97wa
+q97wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q97wc
+	cnop	0,64
+q97wa:	bra.s	q97wb
+q97wc:
 	dc.w	$FE04,$D15A	; VMULHW 4,13,1
 	dc.w	$FE80,$C14A	; VEOR 0,28,1
 	dc.w	$FEBC,$4159,$B6F1,$37DB,$5DAE,$9546	; VMULA imm,20,1
@@ -2408,6 +4136,18 @@ rb15:
 	dc.w	$FF40,$6D47	; PACKPIX 6,29,16
 	dc.w	$FFC0,$0050	; VADD.B 16,16,16
 	dc.w	$FFC0,$0F53	; VSUB.W 16,16,31
+	bra.s	q100wa
+q100wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q100wc
+	cnop	0,64
+q100wa:	bra.s	q100wb
+q100wc:
 	dc.w	$FFC6,$5F52	; VSUB.B 22,21,31
 	dc.w	$FECF,$FF4B	; VANDN 15,31,31
 	lea	($020C012A).l,a1
@@ -2428,6 +4168,18 @@ rd15:
 	bra.w	rd16
 rc16:
 ra16:
+	bra.s	p83wa
+p83wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p83wc
+	cnop	0,64
+p83wa:	bra.s	p83wb
+p83wc:
 	dc.w	$FF87,$3C17	; psubusw 19,12
 	dc.w	$FF02,$3A26	; storem3 3,10
 	dc.w	$FEC4,$082E	; pcmpgtb 16,24
@@ -2441,6 +4193,18 @@ ra16:
 	dc.w	$FF87,$2A06	; packuswb 18,10
 	dc.w	$FF0D,$9004	; store 9,0
 	dc.w	$FE09,$2836	; pmaxub 2,8
+	bra.s	p84wa
+p84wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p84wc
+	cnop	0,64
+p84wa:	bra.s	p84wb
+p84wc:
 	dc.w	$FE43,$C717	; psubusw 12,23
 	dc.w	$FE81,$F21C	; bflyb 31,2
 	lea	($020C00F8).l,a0
@@ -2455,6 +4219,18 @@ ra16:
 	lea	($020C0066).l,a2
 	dc.w	$FE9A,$2004	; store 18,0
 	dc.w	$FF8A,$AA26	; storem3 26,10
+	bra.s	p85wa
+p85wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p85wc
+	cnop	0,64
+p85wa:	bra.s	p85wb
+p85wc:
 	lea	($020C00E3).l,a2
 	dc.w	$FEE2,$C921	; pcmpeqw 28,25
 	dc.w	$FE04,$4B2D	; pcmpgew 4,11
@@ -2470,6 +4246,18 @@ ra16:
 	dc.w	$FE02,$F733	; pminuw 15,7
 	dc.w	$FF40,$0403	; translo 0,20
 	dc.w	$FF44,$0003	; translo 0,16
+	bra.s	p86wa
+p86wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p86wc
+	cnop	0,64
+p86wa:	bra.s	p86wb
+p86wc:
 	dc.w	$FFC2,$A72D	; pcmpgew 26,23
 	dc.w	$FF3F,$F90A,$6390,$8BBE	; vperm
 	move.l	#$4329FFDB,d1
@@ -2484,6 +4272,18 @@ ra16:
 	add.l	d0,d5
 	add.l	d7,d2
 	add.l	d3,d4
+	bra.s	p87wa
+p87wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p87wc
+	cnop	0,64
+p87wa:	bra.s	p87wb
+p87wc:
 	dc.w	$FE0D,$0001	; load 0,0
 	lea	($020C0109).l,a0
 	dc.w	$FE60,$5310	; paddb 5,19
@@ -2497,12 +4297,36 @@ ra16:
 	add.l	d0,d2
 	dc.w	$FF01,$0E01	; load 0,14
 	add.l	d7,d7
+	bra.s	p88wa
+p88wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p88wc
+	cnop	0,64
+p88wa:	bra.s	p88wb
+p88wc:
 	dc.w	$FFCA,$F707	; pack3216 31,23
 	dc.w	$FF8C,$4238	; lslq 20,2
 	jmp	(tend).l
 rb16:
 	lea	($020C024F).l,a5
 	dc.w	$FE95,$4343	; VLOADM 20+4,ind
+	bra.s	q101wa
+q101wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q101wc
+	cnop	0,64
+q101wa:	bra.s	q101wb
+q101wc:
 	dc.w	$FF0F,$0F46	; PACKUSWB 0,15,31
 	dc.w	$FECF,$CF55	; VADDUS.W 15,28,31
 	move.l	#$FFFFFFE9,d6
@@ -2510,7 +4334,7 @@ rb16:
 	dc.w	$FE32,$3345,$6E27	; VSTOREM 3+4,idx
 	lea	($020C01C1).l,a0
 	dc.w	$FE58,$5147	; PACKPIX 5,17,inc
-	dc.w	$FE3A,$535B,q38-*	; VMULLW pc,5,3
+	dc.w	$FE3A,$535B,q102-*	; VMULLW pc,5,3
 	lea	($020C01B1).l,a2
 	dc.w	$FE2A,$3152,$0047	; VSUB.B dis,3,1
 	lea	($020C01BE).l,a3
@@ -2522,6 +4346,18 @@ rb16:
 	dc.w	$FEF1,$5068,$5698	; VAVG.B idx,21,16
 	dc.w	$FE06,$4B41	; SPLATB 6,11
 	dc.w	$FE00,$7251	; VADD.W 0,7,2
+	bra.s	q103wa
+q103wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q103wc
+	cnop	0,64
+q103wa:	bra.s	q103wb
+q103wc:
 	dc.w	$FF48,$1871	; VLSL1 24,2,24
 	dc.w	$FEC5,$885A	; VMULHW 5,24,24
 	dc.w	$FF08,$0660	; UNPACKPIX 24,11,6
@@ -2536,13 +4372,25 @@ rb16:
 	lea	($020C02C0).l,a5
 	dc.w	$FEAD,$4345,$FF61	; VSTOREM 20+4,dis
 	dc.w	$FEC5,$E353	; VSUB.W 5,30,19
+	bra.s	q104wa
+q104wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q104wc
+	cnop	0,64
+q104wa:	bra.s	q104wb
+q104wc:
 	lea	($020C029B).l,a4
 	lea	($020C0170).l,a0
 	dc.w	$0AE8,$2414,$00B3	; VMOVE16C.BM dis,ind
 	dc.w	$FEC9,$3351	; VADD.W 9,19,19
 	jmp	(tend).l
 	cnop	0,2
-q38:	dc.b	$FF,$00,$01,$FF,$01,$7F,$80,$FF,$00,$FF,$80,$00,$80,$00,$00,$FE
+q102:	dc.b	$FF,$00,$01,$FF,$01,$7F,$80,$FF,$00,$FF,$80,$00,$80,$00,$00,$FE
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -2556,6 +4404,18 @@ rd16:
 	bra.w	rd17
 rc17:
 ra17:
+	bra.s	p89wa
+p89wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p89wc
+	cnop	0,64
+p89wa:	bra.s	p89wb
+p89wc:
 	dc.w	$FFC7,$5C29	; bsel 21,28
 	dc.w	$FE0F,$8C1C	; bflyb 8,12
 	move.l	#$9EB2FFEF,d2
@@ -2574,6 +4434,18 @@ ra17:
 	lea	($020C00A6).l,a3
 	dc.w	$FE5B,$0D11	; paddw 0,29
 	dc.w	$FF00,$9436	; pmaxub 9,4
+	bra.s	p90wa
+p90wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p90wc
+	cnop	0,64
+p90wa:	bra.s	p90wb
+p90wc:
 	dc.w	$FF0F,$500A	; peor 5,0
 	dc.w	$FFCA,$260A	; peor 18,22
 	dc.w	$FEF9,$0313,$020C,$0040	; psubw 16,19
@@ -2587,6 +4459,18 @@ ra17:
 	dc.w	$FFC2,$442E	; pcmpgtb 20,20
 	add.l	d1,d3
 	dc.w	$FEC0,$9D2E	; pcmpgtb 25,29
+	bra.s	p91wa
+p91wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p91wc
+	cnop	0,64
+p91wa:	bra.s	p91wb
+p91wc:
 	lea	($020C0076).l,a3
 	dc.w	$FEDB,$5218	; pmul88 21,18
 	dc.w	$FF4A,$A318	; pmul88 10,19
@@ -2601,6 +4485,18 @@ ra17:
 	dc.w	$FE4A,$1029	; bsel 1,16
 	dc.w	$FE43,$861C	; bflyb 8,22
 	dc.w	$FE00,$0402	; transhi 0,4
+	bra.s	p92wa
+p92wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p92wc
+	cnop	0,64
+p92wa:	bra.s	p92wb
+p92wc:
 	lea	($020C00AE).l,a5
 	dc.w	$FE15,$8107	; pack3216 8,1
 	lea	($020C0081).l,a2
@@ -2617,6 +4513,18 @@ ra17:
 	lea	($020C0104).l,a5
 	dc.w	$FE5D,$D838	; lslq 13,24
 	dc.w	$FEB9,$B307,$020C,$00D0	; pack3216 27,3
+	bra.s	p93wa
+p93wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p93wc
+	cnop	0,64
+p93wa:	bra.s	p93wb
+p93wc:
 	lea	($020C0087).l,a2
 	dc.w	$FE12,$EA17	; psubusw 14,10
 	dc.w	$FE3F,$BB0B,$99AD,$33E9	; vperm
@@ -2632,6 +4540,18 @@ ra17:
 	add.l	d2,d3
 	add.l	d3,d6
 	dc.w	$FE3F,$0F0B,$9AAF,$CF26	; vperm
+	bra.s	p94wa
+p94wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p94wc
+	cnop	0,64
+p94wa:	bra.s	p94wb
+p94wc:
 	dc.w	$FE8B,$B538	; lslq 27,5
 	add.l	d0,d4
 	dc.w	$FEBF,$B50C,$9709,$2506	; vperm
@@ -2648,6 +4568,18 @@ ra17:
 rb17:
 	lea	($020C0251).l,a5
 	dc.w	$FE95,$1343	; VLOADM 17+4,ind
+	bra.s	q105wa
+q105wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q105wc
+	cnop	0,64
+q105wa:	bra.s	q105wb
+q105wc:
 	dc.w	$FF02,$0260	; UNPACKPIX 18,1,2
 	dc.w	$FF00,$0360	; UNPACKPIX 16,10,3
 	lea	($020C0262).l,a2
@@ -2667,6 +4599,18 @@ rb17:
 	lea	($020C02BC).l,a1
 	dc.w	$0EE1,$D424	; VMOVE16.WM dec,dec
 	dc.w	$FE43,$4346	; PACKUSWB 4,19,3
+	bra.s	q106wa
+q106wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q106wc
+	cnop	0,64
+q106wa:	bra.s	q106wb
+q106wc:
 	dc.w	$FF4A,$CB57	; VSUBUS.W 26,12,27
 	dc.w	$FF4B,$5946	; PACKUSWB 5,25,27
 	lea	($020C0183).l,a3
@@ -2680,6 +4624,18 @@ rb17:
 	dc.w	$FE8D,$D346	; PACKUSWB 29,3,13
 	dc.w	$FF41,$DD49	; VOR 17,13,29
 	dc.w	$FFC8,$DC50	; VADD.B 24,29,28
+	bra.s	q107wa
+q107wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q107wc
+	cnop	0,64
+q107wa:	bra.s	q107wb
+q107wc:
 	lea	($020C01A1).l,a4
 	dc.w	$FE9C,$C244	; STOREMASK 28,2,inc
 	move.l	#$0EACFFDE,d3
@@ -2699,6 +4655,18 @@ rb17:
 	dc.w	$FE81,$B768	; VAVG.B 1,27,7
 	lea	($020C0253).l,a1
 	dc.w	$FE11,$0760	; UNPACKPIX ind,30,7
+	bra.s	q108wa
+q108wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q108wc
+	cnop	0,64
+q108wa:	bra.s	q108wb
+q108wc:
 	dc.w	$FE07,$0860	; UNPACKPIX 7,8,8
 	dc.w	$FF49,$8A5A	; VMULHW 25,8,26
 	dc.w	$FE09,$1359	; VMULA 9,1,3
@@ -2723,6 +4691,18 @@ rd17:
 	bra.w	rd18
 rc18:
 ra18:
+	bra.s	p95wa
+p95wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p95wc
+	cnop	0,64
+p95wa:	bra.s	p95wb
+p95wc:
 	dc.w	$FF42,$4838	; lslq 4,24
 	dc.w	$FF4A,$0E1E	; unpack1632 0,30
 	dc.w	$FF87,$5135	; pmaxsw 21,1
@@ -2734,6 +4714,18 @@ ra18:
 	add.l	d2,d3
 	dc.w	$FECC,$E333	; pminuw 30,19
 	add.l	d3,d4
+	bra.s	p96wa
+p96wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p96wc
+	cnop	0,64
+p96wa:	bra.s	p96wb
+p96wc:
 	dc.w	$FF0C,$D004	; store 13,0
 	dc.w	$FF08,$0003	; translo 0,0
 	add.l	d4,d1
@@ -2747,6 +4739,18 @@ ra18:
 	dc.w	$FE0C,$0E02	; transhi 0,14
 	lea	($020C004C).l,a2
 	dc.w	$FEDA,$3A29	; bsel 19,26
+	bra.s	p97wa
+p97wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p97wc
+	cnop	0,64
+p97wa:	bra.s	p97wb
+p97wc:
 	dc.w	$FE40,$0C1E	; unpack1632 0,28
 	lea	($020C0109).l,a5
 	dc.w	$FE1D,$A724	; storec 10,7
@@ -2763,6 +4767,18 @@ ra18:
 	lea	($020C00CD).l,a5
 	dc.w	$FE1D,$3D11	; paddw 3,13
 	dc.w	$FE06,$AE2D	; pcmpgew 10,14
+	bra.s	p98wa
+p98wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p98wc
+	cnop	0,64
+p98wa:	bra.s	p98wb
+p98wc:
 	lea	($020C00AA).l,a1
 	dc.w	$FED9,$F506	; packuswb 31,21
 	dc.w	$FF08,$0203	; translo 0,2
@@ -2776,6 +4792,18 @@ ra18:
 	dc.w	$FEA1,$AD31	; pminsw 26,13
 	dc.w	$FF07,$B229	; bsel 11,2
 	dc.w	$FE4C,$FC1C	; bflyb 15,28
+	bra.s	p99wa
+p99wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p99wc
+	cnop	0,64
+p99wa:	bra.s	p99wb
+p99wc:
 	dc.w	$FFBF,$D709,$F8A6,$FC15	; vperm
 	dc.w	$FF4C,$0802	; transhi 0,24
 	dc.w	$FE07,$8A35	; pmaxsw 8,10
@@ -2783,6 +4811,18 @@ ra18:
 rb18:
 	lea	($020C025B).l,a2
 	dc.w	$FE92,$3343	; VLOADM 19+4,ind
+	bra.s	q109wa
+q109wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q109wc
+	cnop	0,64
+q109wa:	bra.s	q109wb
+q109wc:
 	lea	($020C01EE).l,a2
 	dc.w	$FE2A,$4145,$000B	; VSTOREM 4+2,dis
 	move.l	#$00000003,d4
@@ -2804,6 +4844,18 @@ rb18:
 	lea	($020C02C0).l,a4
 	dc.w	$FE34,$5246,$268C	; PACKUSWB 5,2,idx
 	dc.w	$FE39,$7045,$020C,$01EF	; VSTOREM 7+1,abs.l
+	bra.s	q110wa
+q110wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q110wc
+	cnop	0,64
+q110wa:	bra.s	q110wb
+q110wc:
 	dc.w	$FE47,$1F71	; VLSL1 7,24,31
 	dc.w	$FE79,$6253,$020C,$01A2	; VSUB.W abs.l,6,18
 	dc.w	$FF0E,$E861	; UNPACKBUSW 30,14,8
@@ -2819,6 +4871,18 @@ rb18:
 	lea	($020C021F).l,a4
 	dc.w	$FE64,$87C2	; ADDRLDM 8+8,dec
 	dc.w	$FE0B,$7B50	; VADD.B 11,7,11
+	bra.s	q112wa
+q112wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q112wc
+	cnop	0,64
+q112wa:	bra.s	q112wb
+q112wc:
 	move.l	#$FFFFFFF4,d7
 	lea	($020C020B).l,a2
 	dc.w	$FE72,$BC47,$7EFE	; PACKPIX 11,28,idx
@@ -2834,6 +4898,18 @@ rb18:
 	dc.w	$FF4E,$6751	; VADD.W 30,6,23
 	lea	($020C01E1).l,a4
 	dc.w	$FE24,$4345	; VSTOREM 4+4,dec
+	bra.s	q113wa
+q113wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q113wc
+	cnop	0,64
+q113wa:	bra.s	q113wb
+q113wc:
 	dc.w	$FF4D,$6250	; VADD.B 29,6,18
 	jmp	(tend).l
 	cnop	0,2
@@ -2849,6 +4925,18 @@ rd18:
 	bra.w	rd19
 rc19:
 ra19:
+	bra.s	p100wa
+p100wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p100wc
+	cnop	0,64
+p100wa:	bra.s	p100wb
+p100wc:
 	dc.w	$FE39,$9313,$020C,$0106	; psubw 9,3
 	dc.w	$FF7F,$3403,$0D93,$BC14	; vperm
 	dc.w	$FF8E,$1724	; storec 17,7
@@ -2863,6 +4951,18 @@ ra19:
 	move.l	#$02A5001F,d5
 	lea	($020C0099).l,a2
 	dc.w	$FEB2,$5004,$50B3	; store 21,0
+	bra.s	p101wa
+p101wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p101wc
+	cnop	0,64
+p101wa:	bra.s	p101wb
+p101wc:
 	dc.w	$FF0C,$8126	; storem3 8,1
 	dc.w	$FEC5,$5D07	; pack3216 21,29
 	dc.w	$FFC6,$F70A	; peor 31,23
@@ -2877,6 +4977,18 @@ ra19:
 	add.l	d1,d1
 	dc.w	$FEBF,$4A00,$50DE,$1BC7	; vperm
 	add.l	d7,d0
+	bra.s	p102wa
+p102wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p102wc
+	cnop	0,64
+p102wa:	bra.s	p102wb
+p102wc:
 	dc.w	$FF08,$0802	; transhi 0,8
 	move.l	#$277AFFF2,d0
 	lea	($020C00B2).l,a3
@@ -2892,6 +5004,18 @@ ra19:
 	lea	($020C0049).l,a3
 	dc.w	$FE23,$2F1A	; pmulh 2,15
 	dc.w	$FFC6,$1707	; pack3216 17,23
+	bra.s	p103wa
+p103wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p103wc
+	cnop	0,64
+p103wa:	bra.s	p103wb
+p103wc:
 	dc.w	$FF8B,$401D	; bflyw 20,0
 	dc.w	$FF40,$0328	; c2p 0,19
 	dc.w	$FE0D,$3625	; storeilm 3,6
@@ -2904,6 +5028,18 @@ ra19:
 	dc.w	$FF41,$CE1D	; bflyw 12,30
 	add.l	d5,d4
 	dc.w	$FE0E,$B62C	; pcmpgeb 11,6
+	bra.s	p104wa
+p104wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p104wc
+	cnop	0,64
+p104wa:	bra.s	p104wb
+p104wc:
 	dc.w	$FE40,$0003	; translo 0,16
 	dc.w	$FE0B,$0201	; load 0,2
 	dc.w	$FE08,$0802	; transhi 0,8
@@ -2915,6 +5051,18 @@ ra19:
 rb19:
 	lea	($020C01EA).l,a0
 	dc.w	$FE90,$8343	; VLOADM 24+4,ind
+	bra.s	q114wa
+q114wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q114wc
+	cnop	0,64
+q114wa:	bra.s	q114wb
+q114wc:
 	move.l	#$0000001F,d2
 	lea	($020C0253).l,a2
 	dc.w	$FE32,$0168,$2825	; VAVG.B idx,0,1
@@ -2930,10 +5078,22 @@ rb19:
 	dc.w	$FE69,$EA63,$FF08	; MERGEW dis,14,26
 	lea	($020C01A8).l,a4
 	dc.w	$0CF9,$4414,$020C,$01FE	; VMOVE16C.WM abs.l,ind
-	dc.w	$FE7A,$9868,q40-*	; VAVG.B pc,9,24
+	dc.w	$FE7A,$9868,q115-*	; VAVG.B pc,9,24
 	lea	($020C0164).l,a5
 	dc.w	$FEED,$8858,$00E7	; VMUL88 dis,24,24
 	dc.w	$FFC8,$884D	; BSEL 24,24,24
+	bra.s	q116wa
+q116wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q116wc
+	cnop	0,64
+q116wa:	bra.s	q116wb
+q116wc:
 	lea	($020C02B7).l,a4
 	dc.w	$FEAC,$C859,$FF10	; VMULA dis,28,8
 	lea	($020C02A5).l,a4
@@ -2950,6 +5110,18 @@ rb19:
 	dc.w	$FF05,$1E4A	; VEOR 21,1,14
 	dc.w	$FE0E,$EE48	; VAND 14,14,14
 	dc.w	$FE0E,$094E	; C2P 14,26,9
+	bra.s	q117wa
+q117wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q117wc
+	cnop	0,64
+q117wa:	bra.s	q117wb
+q117wc:
 	lea	($020C0204).l,a4
 	lea	($020C022C).l,a1
 	dc.w	$0ED1,$4424	; VMOVE8 ind,dec
@@ -2968,6 +5140,18 @@ rb19:
 	dc.w	$FE2D,$0044,$0074	; STOREMASK 0,0,dis
 	dc.w	$FEC2,$775B	; VMULLW 2,23,23
 	dc.w	$FF0E,$714D	; BSEL 30,7,1
+	bra.s	q118wa
+q118wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q118wc
+	cnop	0,64
+q118wa:	bra.s	q118wb
+q118wc:
 	dc.w	$FE02,$4441	; SPLATB 2,4
 	dc.w	$FE79,$474D,$020C,$0254	; BSEL abs.l,4,23
 	dc.w	$FE80,$C24D	; BSEL 0,28,2
@@ -2982,12 +5166,24 @@ rb19:
 	dc.w	$FE22,$8782	; ADDRLDM 8+8,dec
 	dc.w	$FFC4,$7949	; VOR 20,23,25
 	dc.w	$FE4A,$9A63	; MERGEW 10,9,26
+	bra.s	q119wa
+q119wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q119wc
+	cnop	0,64
+q119wa:	bra.s	q119wb
+q119wc:
 	move.l	#$00000009,d2
 	lea	($020C02A1).l,a5
 	dc.w	$FEB5,$294C,$2E85	; VNOR idx,18,9
 	jmp	(tend).l
 	cnop	0,2
-q40:	dc.b	$99,$B9,$F1,$BB,$EB,$28,$CB,$C7,$8D,$50,$5B,$EF,$1C,$A0,$8F,$A7
+q115:	dc.b	$99,$B9,$F1,$BB,$EB,$28,$CB,$C7,$8D,$50,$5B,$EF,$1C,$A0,$8F,$A7
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -3001,6 +5197,18 @@ rd19:
 	bra.w	rd20
 rc20:
 ra20:
+	bra.s	p105wa
+p105wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p105wc
+	cnop	0,64
+p105wa:	bra.s	p105wb
+p105wc:
 	lea	($020C00B6).l,a1
 	dc.w	$FEA1,$CA2D	; pcmpgew 28,10
 	add.l	d7,d5
@@ -3019,6 +5227,18 @@ ra20:
 	lea	($020C00E7).l,a1
 	dc.w	$FE61,$C813	; psubw 12,24
 	dc.w	$FE44,$B539	; lsrq 11,21
+	bra.s	p106wa
+p106wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p106wc
+	cnop	0,64
+p106wa:	bra.s	p106wb
+p106wc:
 	add.l	d5,d4
 	dc.w	$FF0A,$0C01	; load 0,12
 	lea	($020C0078).l,a2
@@ -3031,6 +5251,18 @@ ra20:
 	dc.w	$FEF9,$6623,$020C,$00B1	; pcmphiw 22,22
 	dc.w	$FEC9,$B01D	; bflyw 27,16
 	dc.w	$FFC9,$0314	; paddusb 16,19
+	bra.s	p107wa
+p107wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p107wc
+	cnop	0,64
+p107wa:	bra.s	p107wb
+p107wc:
 	dc.w	$FF8E,$E836	; pmaxub 30,8
 	lea	($020C00C7).l,a4
 	dc.w	$FE14,$6004	; store 6,0
@@ -3045,6 +5277,18 @@ ra20:
 	move.l	#$F6CF0023,d2
 	lea	($020C009F).l,a2
 	dc.w	$FE72,$2E1C,$24E1	; bflyb 2,30
+	bra.s	p108wa
+p108wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p108wc
+	cnop	0,64
+p108wa:	bra.s	p108wb
+p108wc:
 	dc.w	$FE43,$0A29	; bsel 0,26
 	move.l	#$00000021,d3
 	lea	($020BFFEC).l,a0
@@ -3061,6 +5305,18 @@ ra20:
 	dc.w	$FED8,$2B14	; paddusb 18,27
 	dc.w	$FFC9,$0418	; pmul88 16,20
 	add.l	d4,d6
+	bra.s	p109wa
+p109wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p109wc
+	cnop	0,64
+p109wa:	bra.s	p109wb
+p109wc:
 	lea	($020BFFE7).l,a2
 	dc.w	$FE6A,$6B07,$0121	; pack3216 6,27
 	dc.w	$FE06,$5004	; store 5,0
@@ -3076,6 +5332,18 @@ ra20:
 rb20:
 	lea	($020C020F).l,a2
 	dc.w	$FE12,$3343	; VLOADM 3+4,ind
+	bra.s	q120wa
+q120wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q120wc
+	cnop	0,64
+q120wa:	bra.s	q120wb
+q120wc:
 	lea	($020C01EC).l,a5
 	dc.w	$FE9D,$015A	; VMULHW inc,16,1
 	dc.w	$FE01,$1363	; MERGEW 1,1,3
@@ -3089,6 +5357,18 @@ rb20:
 	dc.w	$FF48,$084F	; P2C 24,1,24
 	lea	($020C02B2).l,a5
 	dc.w	$FEA5,$7753	; VSUB.W dec,23,7
+	bra.s	q122wa
+q122wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q122wc
+	cnop	0,64
+q122wa:	bra.s	q122wb
+q122wc:
 	move.l	#$22470010,d5
 	lea	($020C0285).l,a2
 	dc.w	$FE32,$7744,$548F	; STOREMASK 7,7,idx
@@ -3121,6 +5401,18 @@ rd20:
 	bra.w	rd21
 rc21:
 ra21:
+	bra.s	p110wa
+p110wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p110wc
+	cnop	0,64
+p110wa:	bra.s	p110wb
+p110wc:
 	dc.w	$FF02,$D80C	; pavgb 13,8
 	lea	($020C00C5).l,a4
 	dc.w	$FE64,$5310	; paddb 5,19
@@ -3139,6 +5431,18 @@ ra21:
 	dc.w	$FE2A,$4439,$001F	; lsrq 4,4
 	add.l	d7,d5
 	dc.w	$FE4B,$DB06	; packuswb 13,27
+	bra.s	p111wa
+p111wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p111wc
+	cnop	0,64
+p111wa:	bra.s	p111wb
+p111wc:
 	dc.w	$FE08,$4C33	; pminuw 4,12
 	add.l	d3,d3
 	dc.w	$FF4C,$8B34	; pmaxsb 8,27
@@ -3154,6 +5458,18 @@ ra21:
 	lea	($020C010B).l,a0
 	dc.w	$FE70,$A630,$0A97	; pminsb 10,22
 	add.l	d3,d5
+	bra.s	p112wa
+p112wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p112wc
+	cnop	0,64
+p112wa:	bra.s	p112wb
+p112wc:
 	dc.w	$FE4B,$0E1E	; unpack1632 0,30
 	move.l	#$0000001F,d7
 	lea	($020C0090).l,a5
@@ -3172,6 +5488,18 @@ ra21:
 	lea	($020C0106).l,a5
 	dc.w	$FE2D,$5320,$FF7A	; pcmpeqb 5,3
 	dc.w	$FF3F,$D00E,$0392,$8D2E	; vperm
+	bra.s	p113wa
+p113wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p113wc
+	cnop	0,64
+p113wa:	bra.s	p113wb
+p113wc:
 	add.l	d0,d6
 	add.l	d1,d3
 	lea	($020C0087).l,a0
@@ -3184,6 +5512,18 @@ ra21:
 rb21:
 	lea	($020C0225).l,a1
 	dc.w	$FE11,$A343	; VLOADM 10+4,ind
+	bra.s	q123wa
+q123wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q123wc
+	cnop	0,64
+q123wa:	bra.s	q123wb
+q123wc:
 	lea	($020C01B2).l,a5
 	lea	($020C01B5).l,a1
 	dc.w	$0ED9,$5425	; VMOVE16 inc,dec
@@ -3202,6 +5542,18 @@ rb21:
 	dc.w	$FF08,$FE59	; VMULA 24,15,14
 	lea	($020C02AB).l,a1
 	dc.w	$FE99,$A246	; PACKUSWB 26,2,inc
+	bra.s	q124wa
+q124wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q124wc
+	cnop	0,64
+q124wa:	bra.s	q124wb
+q124wc:
 	lea	($020C0222).l,a1
 	dc.w	$FE51,$0F4E	; C2P ind,18,31
 	dc.w	$FF8A,$F75B	; VMULLW 26,31,7
@@ -3219,6 +5571,18 @@ rb21:
 	lea	($020C01AF).l,a1
 	dc.w	$FE11,$E344	; STOREMASK 14,3,ind
 	dc.w	$FE39,$EF46,$020C,$02AD	; PACKUSWB 14,15,abs.l
+	bra.s	q126wa
+q126wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q126wc
+	cnop	0,64
+q126wa:	bra.s	q126wb
+q126wc:
 	dc.w	$FE39,$E764,$020C,$023D	; MERGEL abs.l,14,7
 	dc.w	$FF04,$8856	; VSUBUS.B 20,8,8
 	move.l	#$B3A20022,d2
@@ -3251,6 +5615,18 @@ rd21:
 	bra.w	rd22
 rc22:
 ra22:
+	bra.s	p114wa
+p114wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p114wc
+	cnop	0,64
+p114wa:	bra.s	p114wb
+p114wc:
 	add.l	d5,d1
 	lea	($020C00DF).l,a2
 	dc.w	$FEA2,$4930	; pminsb 20,9
@@ -3265,6 +5641,18 @@ ra22:
 	add.l	d5,d6
 	dc.w	$FF44,$0A03	; translo 0,26
 	dc.w	$FF7F,$E20F,$B393,$CFFF	; vperm
+	bra.s	p115wa
+p115wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p115wc
+	cnop	0,64
+p115wa:	bra.s	p115wb
+p115wc:
 	dc.w	$FEF9,$A329,$020C,$0079	; bsel 26,19
 	add.l	d2,d0
 	lea	($020C00D1).l,a0
@@ -3277,6 +5665,18 @@ ra22:
 	add.l	d7,d7
 	dc.w	$FF46,$ED11	; paddw 14,29
 	dc.w	$FE0D,$7C1A	; pmulh 7,12
+	bra.s	p116wa
+p116wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p116wc
+	cnop	0,64
+p116wa:	bra.s	p116wb
+p116wc:
 	lea	($020C005F).l,a0
 	dc.w	$FEA0,$A626	; storem3 26,6
 	dc.w	$FEC2,$9531	; pminsw 25,21
@@ -3291,6 +5691,18 @@ ra22:
 	dc.w	$FE93,$E208	; pand 30,2
 	lea	($020C012D).l,a1
 	dc.w	$FE99,$0320	; pcmpeqb 16,3
+	bra.s	p117wa
+p117wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p117wc
+	cnop	0,64
+p117wa:	bra.s	p117wb
+p117wc:
 	dc.w	$FF00,$0403	; translo 0,4
 	lea	($020C013C).l,a0
 	dc.w	$FE20,$0E1E	; unpack1632 0,14
@@ -3307,6 +5719,18 @@ ra22:
 	dc.w	$FE24,$7B37	; pmaxuw 7,11
 	lea	($020C0071).l,a4
 	dc.w	$FEAC,$BC23,$FFF7	; pcmphiw 27,12
+	bra.s	p118wa
+p118wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p118wc
+	cnop	0,64
+p118wa:	bra.s	p118wb
+p118wc:
 	add.l	d6,d4
 	dc.w	$FFFF,$ED06,$DD35,$65EE	; vperm
 	dc.w	$FE84,$9507	; pack3216 25,5
@@ -3321,11 +5745,35 @@ ra22:
 	dc.w	$FF4E,$A914	; paddusb 10,25
 	add.l	d3,d6
 	dc.w	$FFCD,$3B09	; por 19,27
+	bra.s	p119wa
+p119wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p119wc
+	cnop	0,64
+p119wa:	bra.s	p119wb
+p119wc:
 	dc.w	$FF04,$0402	; transhi 0,4
 	jmp	(tend).l
 rb22:
 	lea	($020C023F).l,a0
 	dc.w	$FE10,$E343	; VLOADM 14+4,ind
+	bra.s	q127wa
+q127wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q127wc
+	cnop	0,64
+q127wa:	bra.s	q127wb
+q127wc:
 	dc.w	$FF4B,$4150	; VADD.B 27,4,17
 	dc.w	$FF41,$9151	; VADD.W 17,9,17
 	dc.w	$FEB9,$1544,$020C,$028E	; STOREMASK 17,5,abs.l
@@ -3338,15 +5786,27 @@ rb22:
 	dc.w	$FE44,$4847	; PACKPIX 4,24,4
 	dc.w	$FF85,$F362	; MERGEB 21,31,3
 	dc.w	$FE79,$0860,$020C,$0283	; UNPACKPIX abs.l,28,24
+	bra.s	q128wa
+q128wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q128wc
+	cnop	0,64
+q128wa:	bra.s	q128wb
+q128wc:
 	dc.w	$FF44,$1870	; VLSR1 20,26,24
-	dc.w	$FEFA,$8853,q43-*	; VSUB.W pc,24,24
+	dc.w	$FEFA,$8853,q129-*	; VSUB.W pc,24,24
 	dc.w	$FF49,$A851	; VADD.W 25,10,24
 	lea	($020C0195).l,a4
 	dc.w	$FEAC,$8855,$0107	; VADDUS.W dis,24,8
 	dc.w	$FE88,$E149	; VOR 8,30,1
 	dc.w	$FF06,$B164	; MERGEL 22,11,1
 	dc.w	$FE04,$CF41	; SPLATW 4,15
-	dc.w	$FEBA,$CC64,q44-*	; MERGEL pc,28,12
+	dc.w	$FEBA,$CC64,q130-*	; MERGEL pc,28,12
 	lea	($020C0220).l,a5
 	lea	($020C02AE).l,a0
 	dc.w	$0CD0,$3415	; VMOVE16C.WM ind,ind
@@ -3354,6 +5814,18 @@ rb22:
 	move.l	#$FFFFFFDF,d7
 	lea	($020C02FE).l,a5
 	dc.w	$FEB5,$184A,$7CAE	; VEOR idx,17,8
+	bra.s	q131wa
+q131wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q131wc
+	cnop	0,64
+q131wa:	bra.s	q131wb
+q131wc:
 	move.l	#$52B20008,d0
 	lea	($020C020B).l,a2
 	dc.w	$FE32,$8244,$00B4	; STOREMASK 8,2,idx
@@ -3371,14 +5843,26 @@ rb22:
 	dc.w	$FFC2,$2161	; UNPACKBUSW 18,18,17
 	dc.w	$FEFC,$2A61,$9B83,$9B83,$9B83,$9B83	; UNPACKBUSW imm,18,26
 	dc.w	$FEF9,$B764,$020C,$01F3	; MERGEL abs.l,27,23
+	bra.s	q133wa
+q133wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q133wc
+	cnop	0,64
+q133wa:	bra.s	q133wb
+q133wc:
 	lea	($020C0229).l,a3
 	lea	($020C0224).l,a1
 	dc.w	$0ED9,$D413	; VMOVE16.WM inc,ind
 	jmp	(tend).l
 	cnop	0,2
-q43:	dc.b	$00,$FF,$00,$FF,$00,$00,$01,$00,$80,$00,$7F,$FF,$00,$01,$01,$00
+q129:	dc.b	$00,$FF,$00,$FF,$00,$00,$01,$00,$80,$00,$7F,$FF,$00,$01,$01,$00
 	cnop	0,2
-q44:	dc.b	$80,$F0,$7D,$BC,$00,$47,$97,$C6,$00,$DC,$14,$38,$00,$8E,$11,$F2
+q130:	dc.b	$80,$F0,$7D,$BC,$00,$47,$97,$C6,$00,$DC,$14,$38,$00,$8E,$11,$F2
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -3392,6 +5876,18 @@ rd22:
 	bra.w	rd23
 rc23:
 ra23:
+	bra.s	p120wa
+p120wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p120wc
+	cnop	0,64
+p120wa:	bra.s	p120wb
+p120wc:
 	lea	($020C0135).l,a0
 	dc.w	$FE18,$6123	; pcmphiw 6,1
 	dc.w	$FE39,$0726,$020C,$0086	; storem3 0,7
@@ -3406,6 +5902,18 @@ ra23:
 	dc.w	$FFFF,$310E,$BD70,$C520	; vperm
 	lea	($020C012E).l,a2
 	dc.w	$FE1A,$D004	; store 13,0
+	bra.s	p121wa
+p121wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p121wc
+	cnop	0,64
+p121wa:	bra.s	p121wb
+p121wc:
 	add.l	d7,d0
 	dc.w	$FE0B,$0F12	; psubb 0,15
 	dc.w	$FE46,$081E	; unpack1632 0,24
@@ -3419,6 +5927,18 @@ ra23:
 	dc.w	$FE61,$3B12	; psubb 3,27
 	add.l	d4,d4
 	dc.w	$FF41,$001E	; unpack1632 0,16
+	bra.s	p122wa
+p122wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p122wc
+	cnop	0,64
+p122wa:	bra.s	p122wb
+p122wc:
 	lea	($020C0021).l,a5
 	dc.w	$FEED,$A21A,$00F0	; pmulh 26,18
 	add.l	d2,d1
@@ -3434,9 +5954,21 @@ ra23:
 rb23:
 	lea	($020C0275).l,a3
 	dc.w	$FE13,$0343	; VLOADM 0+4,ind
+	bra.s	q134wa
+q134wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q134wc
+	cnop	0,64
+q134wa:	bra.s	q134wb
+q134wc:
 	lea	($020C01D6).l,a3
 	dc.w	$0EF9,$4423,$020C,$01F6	; VMOVE8 abs.l,dec
-	dc.w	$FE3A,$1953,q46-*	; VSUB.W pc,1,9
+	dc.w	$FE3A,$1953,q135-*	; VSUB.W pc,1,9
 	dc.w	$FE09,$9050	; VADD.B 9,9,0
 	dc.w	$FF0E,$A059	; VMULA 30,10,0
 	lea	($020C0197).l,a2
@@ -3453,6 +5985,18 @@ rb23:
 	lea	($020C01B7).l,a0
 	dc.w	$FE10,$8782	; ADDRLDM 8+8,ind
 	dc.w	$FFCE,$E04B	; VANDN 30,30,16
+	bra.s	q136wa
+q136wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q136wc
+	cnop	0,64
+q136wa:	bra.s	q136wb
+q136wc:
 	lea	($020C0270).l,a5
 	dc.w	$FEED,$0646,$FF87	; PACKUSWB 16,22,dis
 	dc.w	$FE39,$4044,$020C,$024D	; STOREMASK 4,0,abs.l
@@ -3461,7 +6005,7 @@ rb23:
 	lea	($020C0323).l,a0
 	dc.w	$FEE8,$8946,$FF27	; PACKUSWB 24,25,dis
 	dc.w	$FF48,$885A	; VMULHW 24,8,24
-	dc.w	$FE7A,$124A,q47-*	; VEOR pc,1,18
+	dc.w	$FE7A,$124A,q137-*	; VEOR pc,1,18
 	lea	($020C023F).l,a4
 	dc.w	$FEA4,$3343	; VLOADM 19+4,dec
 	dc.w	$FFC4,$6558	; VMUL88 20,22,21
@@ -3470,14 +6014,26 @@ rb23:
 	dc.w	$FEB3,$5658,$1CED	; VMUL88 idx,21,6
 	lea	($020C0296).l,a3
 	dc.w	$FE1B,$6446	; PACKUSWB 6,4,inc
+	bra.s	q138wa
+q138wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q138wc
+	cnop	0,64
+q138wa:	bra.s	q138wb
+q138wc:
 	dc.w	$FF0D,$1670	; VLSR1 29,6,6
 	dc.w	$FE46,$655A	; VMULHW 6,6,21
 	dc.w	$FFCE,$554D	; BSEL 30,21,21
 	jmp	(tend).l
 	cnop	0,2
-q46:	dc.b	$22,$D4,$97,$E0,$5A,$FE,$1C,$52,$4F,$D6,$9F,$6F,$D3,$41,$1A,$B4
+q135:	dc.b	$22,$D4,$97,$E0,$5A,$FE,$1C,$52,$4F,$D6,$9F,$6F,$D3,$41,$1A,$B4
 	cnop	0,2
-q47:	dc.b	$FF,$00,$00,$00,$00,$00,$80,$00,$00,$FF,$01,$00,$00,$01,$F8,$1F
+q137:	dc.b	$FF,$00,$00,$00,$00,$00,$80,$00,$00,$FF,$01,$00,$00,$01,$F8,$1F
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -3491,6 +6047,18 @@ rd23:
 	bra.w	rd24
 rc24:
 ra24:
+	bra.s	p123wa
+p123wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p123wc
+	cnop	0,64
+p123wa:	bra.s	p123wb
+p123wc:
 	dc.w	$FF00,$0002	; transhi 0,0
 	lea	($020C00F3).l,a2
 	dc.w	$FE9A,$F525	; storeilm 31,5
@@ -3507,6 +6075,18 @@ ra24:
 	dc.w	$FF87,$3616	; psubusb 19,6
 	lea	($020C0126).l,a4
 	dc.w	$FEA4,$8F09	; por 24,15
+	bra.s	p124wa
+p124wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p124wc
+	cnop	0,64
+p124wa:	bra.s	p124wb
+p124wc:
 	add.l	d3,d0
 	dc.w	$FF88,$F417	; psubusw 31,4
 	add.l	d4,d0
@@ -3520,6 +6100,18 @@ ra24:
 	dc.w	$FEBF,$B40D,$7D0C,$BFB7	; vperm
 	dc.w	$FF40,$081E	; unpack1632 0,24
 	add.l	d4,d4
+	bra.s	p125wa
+p125wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p125wc
+	cnop	0,64
+p125wa:	bra.s	p125wb
+p125wc:
 	dc.w	$FF0C,$E629	; bsel 14,6
 	lea	($020C0075).l,a2
 	dc.w	$FEAA,$C032,$0028	; pminub 28,0
@@ -3539,6 +6131,18 @@ ra24:
 	dc.w	$FF40,$4232	; pminub 4,18
 	lea	($020BFFEF).l,a4
 	dc.w	$FEEC,$5707,$005E	; pack3216 21,23
+	bra.s	p126wa
+p126wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p126wc
+	cnop	0,64
+p126wa:	bra.s	p126wb
+p126wc:
 	dc.w	$FE00,$5826	; storem3 5,8
 	dc.w	$FEF9,$E311,$020C,$0114	; paddw 30,19
 	dc.w	$FFCB,$DD18	; pmul88 29,29
@@ -3551,6 +6155,18 @@ ra24:
 	dc.w	$FE82,$5004	; store 21,0
 	lea	($020C00FC).l,a5
 	dc.w	$FE5D,$0028	; c2p 0,16
+	bra.s	p127wa
+p127wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p127wc
+	cnop	0,64
+p127wa:	bra.s	p127wb
+p127wc:
 	lea	($020C001C).l,a3
 	dc.w	$FE2B,$6111,$0024	; paddw 6,1
 	dc.w	$FF43,$4237	; pmaxuw 4,18
@@ -3571,11 +6187,23 @@ ra24:
 rb24:
 	lea	($020C01FD).l,a3
 	dc.w	$FE13,$5343	; VLOADM 5+4,ind
+	bra.s	q139wa
+q139wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q139wc
+	cnop	0,64
+q139wa:	bra.s	q139wb
+q139wc:
 	dc.w	$FE40,$0661	; UNPACKBUSW 0,0,22
 	dc.w	$FFC5,$C663	; MERGEW 21,28,22
 	lea	($020C02AD).l,a2
 	dc.w	$FE9A,$704A	; VEOR inc,23,0
-	dc.w	$FEBA,$304C,q48-*	; VNOR pc,19,0
+	dc.w	$FEBA,$304C,q140-*	; VNOR pc,19,0
 	lea	($020C0217).l,a3
 	lea	($020C01F4).l,a1
 	dc.w	$0ED9,$D413	; VMOVE16.WM inc,ind
@@ -3591,6 +6219,18 @@ rb24:
 	lea	($020C02A8).l,a5
 	lea	($020C027E).l,a0
 	dc.w	$04D0,$4415	; VMOVE16C ind,ind
+	bra.s	q141wa
+q141wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q141wc
+	cnop	0,64
+q141wa:	bra.s	q141wb
+q141wc:
 	dc.w	$FE0D,$1D52	; VSUB.B 13,1,13
 	lea	($020C0182).l,a3
 	lea	($020C02B2).l,a0
@@ -3606,6 +6246,18 @@ rb24:
 	dc.w	$FEA1,$8782	; ADDRLDM 8+8,dec
 	dc.w	$FF41,$F450	; VADD.B 17,15,20
 	dc.w	$FE41,$B05B	; VMULLW 1,11,16
+	bra.s	q142wa
+q142wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q142wc
+	cnop	0,64
+q142wa:	bra.s	q142wb
+q142wc:
 	dc.w	$FE80,$0F59	; VMULA 0,16,15
 	lea	($020C02B3).l,a1
 	dc.w	$FE61,$EA46	; PACKUSWB 14,26,dec
@@ -3616,7 +6268,7 @@ rb24:
 	dc.w	$FEC6,$4252	; VSUB.B 6,20,18
 	jmp	(tend).l
 	cnop	0,2
-q48:	dc.b	$01,$00,$00,$FF,$80,$00,$FF,$FF,$80,$00,$00,$FF,$80,$00,$7F,$FF
+q140:	dc.b	$01,$00,$00,$FF,$80,$00,$FF,$FF,$80,$00,$00,$FF,$80,$00,$7F,$FF
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -3630,6 +6282,18 @@ rd24:
 	bra.w	rd25
 rc25:
 ra25:
+	bra.s	p128wa
+p128wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p128wc
+	cnop	0,64
+p128wa:	bra.s	p128wb
+p128wc:
 	lea	($020C0124).l,a5
 	dc.w	$FE55,$EE1D	; bflyw 14,30
 	lea	($020C01B7).l,a3
@@ -3648,6 +6312,18 @@ ra25:
 	add.l	d7,d5
 	lea	($020C0075).l,a3
 	dc.w	$FE23,$5D09	; por 5,13
+	bra.s	p129wa
+p129wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p129wc
+	cnop	0,64
+p129wa:	bra.s	p129wb
+p129wc:
 	lea	($020C0072).l,a1
 	dc.w	$FE99,$661D	; bflyw 22,6
 	add.l	d2,d5
@@ -3664,6 +6340,18 @@ ra25:
 	dc.w	$FE5A,$0201	; load 0,18
 	lea	($020C00D5).l,a2
 	dc.w	$FE1A,$3007	; pack3216 3,0
+	bra.s	p130wa
+p130wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p130wc
+	cnop	0,64
+p130wa:	bra.s	p130wb
+p130wc:
 	dc.w	$FE40,$0C2A	; minterm 0,28
 	move.l	#$00000017,d4
 	lea	($020C0038).l,a2
@@ -3678,6 +6366,18 @@ ra25:
 	dc.w	$FE8D,$6E21	; pcmpeqw 22,14
 	add.l	d7,d4
 	dc.w	$FF08,$4D07	; pack3216 4,13
+	bra.s	p131wa
+p131wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p131wc
+	cnop	0,64
+p131wa:	bra.s	p131wb
+p131wc:
 	dc.w	$FE03,$FD14	; paddusb 15,13
 	lea	($020C0104).l,a3
 	dc.w	$FED3,$EE09	; por 30,30
@@ -3687,6 +6387,18 @@ ra25:
 rb25:
 	lea	($020C0221).l,a5
 	dc.w	$FE15,$9343	; VLOADM 9+4,ind
+	bra.s	q143wa
+q143wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q143wc
+	cnop	0,64
+q143wa:	bra.s	q143wb
+q143wc:
 	dc.w	$FE0C,$284D	; BSEL 12,2,8
 	dc.w	$FE39,$885A,$020C,$01CE	; VMULHW abs.l,8,8
 	dc.w	$FE08,$1871	; VLSL1 8,8,8
@@ -3703,6 +6415,18 @@ rb25:
 	dc.w	$FE3C,$884C,$3FF3,$6432,$AAA1,$AD6A	; VNOR imm,8,8
 	dc.w	$FE05,$485A	; VMULHW 5,4,8
 	dc.w	$FEBC,$1857,$79FC,$846A,$E9CB,$96D0	; VSUBUS.W imm,17,8
+	bra.s	q146wa
+q146wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q146wc
+	cnop	0,64
+q146wa:	bra.s	q146wb
+q146wc:
 	dc.w	$FE39,$054E,$020C,$0244	; C2P abs.l,8,5
 	lea	($020C01C7).l,a5
 	dc.w	$04F9,$0415,$020C,$01BE	; VMOVE16C abs.l,ind
@@ -3718,6 +6442,18 @@ rb25:
 	dc.w	$0EE2,$5413	; VMOVE16 dec,ind
 	dc.w	$FEBC,$C34B,$3D2A,$E308,$354E,$0994	; VANDN imm,28,3
 	dc.w	$FE0E,$6354	; VADDUS.B 14,6,3
+	bra.s	q148wa
+q148wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q148wc
+	cnop	0,64
+q148wa:	bra.s	q148wb
+q148wc:
 	dc.w	$FF83,$1361	; UNPACKBUSW 19,17,3
 	dc.w	$FE39,$4346,$020C,$0192	; PACKUSWB 4,3,abs.l
 	dc.w	$4D79,$020C,$007E	; lea ($020C007E).l,b6
@@ -3734,6 +6470,18 @@ rb25:
 	dc.w	$FEE2,$0446	; PACKUSWB 16,20,dec
 	dc.w	$FF88,$7656	; VSUBUS.B 24,23,6
 	dc.w	$FE85,$1647	; PACKPIX 17,6,5
+	bra.s	q149wa
+q149wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q149wc
+	cnop	0,64
+q149wa:	bra.s	q149wb
+q149wc:
 	dc.w	$FE05,$CA49	; VOR 5,12,10
 	dc.w	$FE8A,$DB56	; VSUBUS.B 10,29,11
 	dc.w	$FE0B,$1252	; VSUB.B 11,1,2
@@ -3762,6 +6510,18 @@ rd25:
 	bra.w	rd26
 rc26:
 ra26:
+	bra.s	p132wa
+p132wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p132wc
+	cnop	0,64
+p132wa:	bra.s	p132wb
+p132wc:
 	dc.w	$FF06,$2709	; por 2,7
 	dc.w	$FF01,$7718	; pmul88 7,7
 	lea	($020C0137).l,a0
@@ -3779,6 +6539,18 @@ ra26:
 	dc.w	$FF3F,$6C0C,$DD35,$FBA5	; vperm
 	lea	($020C00A5).l,a0
 	dc.w	$FE18,$E419	; pmula 14,4
+	bra.s	p133wa
+p133wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p133wc
+	cnop	0,64
+p133wa:	bra.s	p133wb
+p133wc:
 	dc.w	$FF4A,$7833	; pminuw 7,24
 	dc.w	$FE39,$3004,$020C,$00AA	; store 3,0
 	lea	($020C0103).l,a0
@@ -3798,6 +6570,18 @@ ra26:
 	move.l	#$9F2EFFEE,d7
 	lea	($020C003D).l,a1
 	dc.w	$FE71,$881D,$7053	; bflyw 8,24
+	bra.s	p134wa
+p134wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p134wc
+	cnop	0,64
+p134wa:	bra.s	p134wb
+p134wc:
 	dc.w	$FF88,$0306	; packuswb 16,3
 	dc.w	$FF48,$F915	; paddusw 15,25
 	lea	($020C004B).l,a4
@@ -3811,6 +6595,18 @@ ra26:
 	dc.w	$FF09,$352F	; pcmpgtw 3,5
 	dc.w	$FFCE,$E606	; packuswb 30,22
 	dc.w	$FF88,$C209	; por 28,2
+	bra.s	p135wa
+p135wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p135wc
+	cnop	0,64
+p135wa:	bra.s	p135wb
+p135wc:
 	dc.w	$FE79,$E211,$020C,$007A	; paddw 14,18
 	dc.w	$FF08,$0A03	; translo 0,10
 	lea	($020C0080).l,a4
@@ -3825,6 +6621,18 @@ ra26:
 	dc.w	$FE1C,$0F07	; pack3216 0,15
 	dc.w	$FEBF,$610C,$E47F,$B1FA	; vperm
 	dc.w	$FE8C,$021D	; bflyw 16,2
+	bra.s	p136wa
+p136wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p136wc
+	cnop	0,64
+p136wa:	bra.s	p136wb
+p136wc:
 	lea	($020C00B2).l,a1
 	dc.w	$FE51,$CC0A	; peor 12,28
 	dc.w	$FF03,$F004	; store 15,0
@@ -3841,6 +6649,18 @@ ra26:
 	lea	($020C0041).l,a0
 	dc.w	$FE18,$F01C	; bflyb 15,0
 	dc.w	$FE0A,$0004	; store 0,0
+	bra.s	p137wa
+p137wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p137wc
+	cnop	0,64
+p137wa:	bra.s	p137wb
+p137wc:
 	add.l	d3,d7
 	dc.w	$FE79,$3D10,$020C,$00F6	; paddb 3,29
 	move.l	#$00000024,d0
@@ -3854,6 +6674,18 @@ ra26:
 	add.l	d3,d7
 	dc.w	$FE05,$721C	; bflyb 7,2
 	dc.w	$FF8E,$2B21	; pcmpeqw 18,11
+	bra.s	p138wa
+p138wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p138wc
+	cnop	0,64
+p138wa:	bra.s	p138wb
+p138wc:
 	move.l	#$FFFFFFFA,d4
 	lea	($020C016B).l,a3
 	dc.w	$FE73,$AB14,$4C89	; paddusb 10,27
@@ -3864,6 +6696,18 @@ ra26:
 rb26:
 	lea	($020C0187).l,a3
 	dc.w	$FE13,$C343	; VLOADM 12+4,ind
+	bra.s	q150wa
+q150wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q150wc
+	cnop	0,64
+q150wa:	bra.s	q150wb
+q150wc:
 	dc.w	$FE81,$1D59	; VMULA 1,17,13
 	move.l	#$85FD0009,d4
 	lea	($020C013F).l,a4
@@ -3880,6 +6724,18 @@ rb26:
 	lea	($020C0259).l,a3
 	dc.w	$FEEB,$8782,$FFDD	; ADDRLDM 8+8,dis
 	dc.w	$FE40,$CE41	; SPLATW 0,30
+	bra.s	q152wa
+q152wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q152wc
+	cnop	0,64
+q152wa:	bra.s	q152wb
+q152wc:
 	dc.w	$FFCE,$094C	; VNOR 30,16,25
 	dc.w	$FE02,$8641	; SPLATL 2,6
 	move.l	#$C03FFFF0,d1
@@ -3897,6 +6753,18 @@ rb26:
 	lea	($020C0273).l,a4
 	dc.w	$FE24,$7D5A	; VMULHW dec,7,13
 	dc.w	$FF8A,$2D49	; VOR 26,18,13
+	bra.s	q154wa
+q154wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q154wc
+	cnop	0,64
+q154wa:	bra.s	q154wb
+q154wc:
 	dc.w	$4D79,$020C,$02BD	; lea ($020C02BD).l,b6
 	dc.w	$FFA6,$87C2	; ADDRLDM 8+8,dec
 	dc.w	$FE39,$D148,$020C,$0222	; VAND abs.l,13,1
@@ -3910,6 +6778,18 @@ rb26:
 	dc.w	$FE02,$784D	; BSEL 2,7,8
 	dc.w	$FF04,$8864	; MERGEL 20,8,8
 	dc.w	$FE49,$894C	; VNOR 9,8,25
+	bra.s	q155wa
+q155wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q155wc
+	cnop	0,64
+q155wa:	bra.s	q155wb
+q155wc:
 	dc.w	$FF09,$0B4E	; C2P 25,25,11
 	dc.w	$FF47,$8E5A	; VMULHW 23,8,30
 	dc.w	$FEF9,$8B50,$020C,$01C7	; VADD.B abs.l,24,27
@@ -3922,6 +6802,18 @@ rb26:
 	dc.w	$FF8D,$0C56	; VSUBUS.B 29,16,12
 	dc.w	$FE0B,$1C71	; VLSL1 11,12,12
 	dc.w	$FE05,$4841	; SPLATB 5,8
+	bra.s	q157wa
+q157wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q157wc
+	cnop	0,64
+q157wa:	bra.s	q157wb
+q157wc:
 	lea	($020C0284).l,a2
 	dc.w	$FE22,$7F63	; MERGEW dec,7,15
 	dc.w	$FEB9,$0144,$020C,$01BF	; STOREMASK 16,1,abs.l
@@ -3939,6 +6831,18 @@ rd26:
 	bra.w	rd27
 rc27:
 ra27:
+	bra.s	p139wa
+p139wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p139wc
+	cnop	0,64
+p139wa:	bra.s	p139wb
+p139wc:
 	lea	($020C0116).l,a0
 	dc.w	$FE50,$4A06	; packuswb 4,26
 	dc.w	$FE7F,$E70F,$CBBF,$1A07	; vperm
@@ -3951,6 +6855,18 @@ ra27:
 	dc.w	$FFC1,$2732	; pminub 18,23
 	dc.w	$FE79,$1107,$020C,$007A	; pack3216 1,17
 	add.l	d7,d7
+	bra.s	p140wa
+p140wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p140wc
+	cnop	0,64
+p140wa:	bra.s	p140wb
+p140wc:
 	dc.w	$FF82,$C02E	; pcmpgtb 28,0
 	dc.w	$FE05,$6B26	; storem3 6,11
 	dc.w	$FFFF,$3F02,$79B9,$C7DF	; vperm
@@ -3967,6 +6883,18 @@ ra27:
 	lea	($020C0063).l,a1
 	dc.w	$FE91,$D537	; pmaxuw 29,5
 	dc.w	$FFC9,$000B	; pandn 16,16
+	bra.s	p141wa
+p141wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p141wc
+	cnop	0,64
+p141wa:	bra.s	p141wb
+p141wc:
 	lea	($020C0111).l,a5
 	dc.w	$FE55,$0C1E	; unpack1632 0,28
 	lea	($020BFFFA).l,a2
@@ -3986,6 +6914,18 @@ ra27:
 rb27:
 	lea	($020C0251).l,a4
 	dc.w	$FE94,$9343	; VLOADM 25+4,ind
+	bra.s	q158wa
+q158wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q158wc
+	cnop	0,64
+q158wa:	bra.s	q158wb
+q158wc:
 	dc.w	$FE88,$C063	; MERGEW 8,28,0
 	dc.w	$FE00,$1062	; MERGEB 0,1,0
 	dc.w	$FF46,$0F5B	; VMULLW 22,0,31
@@ -4000,6 +6940,18 @@ rb27:
 	dc.w	$FE04,$004F	; P2C 4,0,0
 	lea	($020C022C).l,a2
 	dc.w	$FE1A,$0D46	; PACKUSWB 0,13,inc
+	bra.s	q159wa
+q159wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q159wc
+	cnop	0,64
+q159wa:	bra.s	q159wb
+q159wc:
 	dc.w	$FE03,$C141	; SPLATW 3,1
 	dc.w	$FEC4,$FC51	; VADD.W 4,31,28
 	lea	($020C0297).l,a3
@@ -4015,6 +6967,18 @@ rb27:
 	dc.w	$FE43,$9D48	; VAND 3,9,29
 	lea	($020C0198).l,a1
 	dc.w	$FE61,$054F	; P2C dec,29,21
+	bra.s	q160wa
+q160wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q160wc
+	cnop	0,64
+q160wa:	bra.s	q160wb
+q160wc:
 	dc.w	$FE44,$4141	; SPLATB 4,17
 	dc.w	$FFC1,$2151	; VADD.W 17,18,17
 	dc.w	$FFCA,$115B	; VMULLW 26,17,17
@@ -4032,6 +6996,18 @@ rb27:
 	dc.w	$FE95,$1144	; STOREMASK 17,1,ind
 	lea	($020C01BF).l,a5
 	dc.w	$FED5,$1151	; VADD.W ind,17,17
+	bra.s	q161wa
+q161wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q161wc
+	cnop	0,64
+q161wa:	bra.s	q161wb
+q161wc:
 	dc.w	$FE4C,$0B4F	; P2C 12,17,27
 	lea	($020C01A7).l,a1
 	dc.w	$FEA1,$B957	; VSUBUS.W dec,27,9
@@ -4054,6 +7030,18 @@ rd27:
 	bra.w	rd28
 rc28:
 ra28:
+	bra.s	p142wa
+p142wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p142wc
+	cnop	0,64
+p142wa:	bra.s	p142wb
+p142wc:
 	dc.w	$FE40,$0202	; transhi 0,18
 	dc.w	$FE4D,$DB13	; psubw 13,27
 	lea	($020C00B2).l,a3
@@ -4073,6 +7061,18 @@ ra28:
 	move.l	#$7EB9FFF2,d1
 	lea	($020C0125).l,a2
 	dc.w	$FEF2,$BE13,$120F	; psubw 27,30
+	bra.s	p143wa
+p143wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p143wc
+	cnop	0,64
+p143wa:	bra.s	p143wb
+p143wc:
 	dc.w	$FE8A,$1426	; storem3 17,4
 	dc.w	$FE84,$7121	; pcmpeqw 23,1
 	dc.w	$FE81,$5221	; pcmpeqw 21,2
@@ -4086,6 +7086,18 @@ ra28:
 	dc.w	$FEB9,$D004,$020C,$00EB	; store 29,0
 	lea	($020C0097).l,a2
 	dc.w	$FEA2,$9A2C	; pcmpgeb 25,10
+	bra.s	p144wa
+p144wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p144wc
+	cnop	0,64
+p144wa:	bra.s	p144wb
+p144wc:
 	dc.w	$FE46,$1D08	; pand 1,29
 	dc.w	$FF4C,$0003	; translo 0,16
 	dc.w	$FF85,$2226	; storem3 18,2
@@ -4100,6 +7112,18 @@ ra28:
 	dc.w	$FE33,$061E,$0EE1	; unpack1632 0,6
 	dc.w	$FE8B,$AD0B	; pandn 26,13
 	dc.w	$FE4D,$262F	; pcmpgtw 2,22
+	bra.s	p145wa
+p145wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p145wc
+	cnop	0,64
+p145wa:	bra.s	p145wb
+p145wc:
 	move.l	#$B47FFFEC,d7
 	lea	($020C003C).l,a3
 	dc.w	$FE73,$5219,$746D	; pmula 5,18
@@ -4116,6 +7140,18 @@ ra28:
 rb28:
 	lea	($020C022B).l,a2
 	dc.w	$FE12,$3343	; VLOADM 3+4,ind
+	bra.s	q163wa
+q163wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q163wc
+	cnop	0,64
+q163wa:	bra.s	q163wb
+q163wc:
 	dc.w	$FEC0,$BC4B	; VANDN 0,27,28
 	dc.w	$FE79,$DC54,$020C,$0246	; VADDUS.B abs.l,13,28
 	dc.w	$FE00,$4F41	; SPLATB 0,15
@@ -4129,34 +7165,58 @@ rb28:
 	dc.w	$FE01,$C741	; SPLATW 1,7
 	dc.w	$FF4D,$FD4A	; VEOR 29,15,29
 	dc.w	$FE48,$4F59	; VMULA 8,4,31
+	bra.s	q164wa
+q164wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q164wc
+	cnop	0,64
+q164wa:	bra.s	q164wb
+q164wc:
 	lea	($020C01A2).l,a5
 	dc.w	$FE55,$3F5B	; VMULLW ind,3,31
 	dc.w	$FEF9,$FF51,$020C,$01D7	; VADD.W abs.l,31,31
-	dc.w	$FE7A,$1F70,q56-*	; VLSR1 pc,16,31
+	dc.w	$FE7A,$1F70,q165-*	; VLSR1 pc,16,31
 	dc.w	$FF8C,$5656	; VSUBUS.B 28,21,6
 	dc.w	$FE79,$8782,$020C,$020D	; ADDRLDM 8+8,abs.l
 	dc.w	$FF09,$C64C	; VNOR 25,12,6
-	dc.w	$FE3A,$A653,q57-*	; VSUB.W pc,10,6
+	dc.w	$FE3A,$A653,q166-*	; VSUB.W pc,10,6
 	dc.w	$FF0D,$D64B	; VANDN 29,13,6
 	dc.w	$FE02,$9148	; VAND 2,9,1
 	dc.w	$FE39,$ED47,$020C,$0237	; PACKPIX 14,13,abs.l
-	dc.w	$FEFA,$ED50,q58-*	; VADD.B pc,30,29
+	dc.w	$FEFA,$ED50,q167-*	; VADD.B pc,30,29
+	bra.s	q168wa
+q168wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q168wc
+	cnop	0,64
+q168wa:	bra.s	q168wb
+q168wc:
 	dc.w	$FE3C,$C249,$0591,$0591,$0591,$0591	; VOR imm,12,2
 	lea	($020C01D5).l,a0
 	dc.w	$FE18,$1A46	; PACKUSWB 1,10,inc
-	dc.w	$FE7A,$2B61,q60-*	; UNPACKBUSW pc,2,27
+	dc.w	$FE7A,$2B61,q170-*	; UNPACKBUSW pc,2,27
 	dc.w	$FE43,$4141	; SPLATB 3,17
 	lea	($020C0181).l,a0
 	dc.w	$FE10,$E044	; STOREMASK 14,0,ind
 	jmp	(tend).l
 	cnop	0,2
-q56:	dc.b	$00,$FE,$FE,$80,$FE,$00,$01,$FF,$00,$FE,$FE,$80,$80,$80,$80,$80
+q165:	dc.b	$00,$FE,$FE,$80,$FE,$00,$01,$FF,$00,$FE,$FE,$80,$80,$80,$80,$80
 	cnop	0,2
-q57:	dc.b	$F8,$1F,$80,$00,$00,$01,$00,$00,$00,$00,$FF,$FF,$7F,$FF,$00,$00
+q166:	dc.b	$F8,$1F,$80,$00,$00,$01,$00,$00,$00,$00,$FF,$FF,$7F,$FF,$00,$00
 	cnop	0,2
-q58:	dc.b	$91,$11,$01,$F1,$31,$2C,$83,$63,$B5,$5B,$E7,$48,$22,$CC,$93,$FA
+q167:	dc.b	$91,$11,$01,$F1,$31,$2C,$83,$63,$B5,$5B,$E7,$48,$22,$CC,$93,$FA
 	cnop	0,2
-q60:	dc.b	$68,$8E,$17,$EE,$3B,$EF,$EC,$C6,$E8,$6B,$ED,$D4,$02,$F4,$51,$73
+q170:	dc.b	$68,$8E,$17,$EE,$3B,$EF,$EC,$C6,$E8,$6B,$ED,$D4,$02,$F4,$51,$73
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -4170,6 +7230,18 @@ rd28:
 	bra.w	rd29
 rc29:
 ra29:
+	bra.s	p146wa
+p146wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p146wc
+	cnop	0,64
+p146wa:	bra.s	p146wb
+p146wc:
 	dc.w	$FE41,$172D	; pcmpgew 1,23
 	lea	($020C00AF).l,a5
 	dc.w	$FE5D,$8718	; pmul88 8,23
@@ -4186,6 +7258,18 @@ ra29:
 	add.l	d2,d5
 	dc.w	$FF4C,$0402	; transhi 0,20
 	add.l	d2,d2
+	bra.s	p147wa
+p147wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p147wc
+	cnop	0,64
+p147wa:	bra.s	p147wb
+p147wc:
 	lea	($020C0087).l,a5
 	dc.w	$FEA5,$3A09	; por 19,10
 	dc.w	$FEFF,$9501,$34B2,$B3F8	; vperm
@@ -4199,6 +7283,18 @@ ra29:
 	dc.w	$FF02,$0001	; load 0,0
 	dc.w	$FFC2,$DE11	; paddw 29,30
 	dc.w	$FE88,$1722	; pcmphib 17,7
+	bra.s	p148wa
+p148wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p148wc
+	cnop	0,64
+p148wa:	bra.s	p148wb
+p148wc:
 	dc.w	$FF0E,$0606	; packuswb 0,6
 	dc.w	$FE7F,$5D0A,$4A9A,$A9F3	; vperm
 	add.l	d1,d2
@@ -4212,6 +7308,18 @@ ra29:
 	lea	($020C00B4).l,a5
 	dc.w	$FE2D,$660B,$0006	; pandn 6,6
 	dc.w	$FF04,$DF13	; psubw 13,15
+	bra.s	p149wa
+p149wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p149wc
+	cnop	0,64
+p149wa:	bra.s	p149wb
+p149wc:
 	lea	($020C0074).l,a2
 	dc.w	$FE6A,$7107,$008D	; pack3216 7,17
 	move.l	#$A6740000,d1
@@ -4236,6 +7344,18 @@ ra29:
 rb29:
 	lea	($020C021C).l,a2
 	dc.w	$FE12,$8343	; VLOADM 8+4,ind
+	bra.s	q171wa
+q171wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q171wc
+	cnop	0,64
+q171wa:	bra.s	q171wb
+q171wc:
 	dc.w	$FE00,$074F	; P2C 0,17,7
 	dc.w	$FE04,$4841	; SPLATB 4,8
 	dc.w	$FE41,$8449	; VOR 1,8,20
@@ -4251,6 +7371,18 @@ rb29:
 	dc.w	$FF01,$1971	; VLSL1 17,9,9
 	dc.w	$FE42,$4650	; VADD.B 2,4,22
 	dc.w	$FF8A,$6050	; VADD.B 26,22,0
+	bra.s	q172wa
+q172wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q172wc
+	cnop	0,64
+q172wa:	bra.s	q172wb
+q172wc:
 	dc.w	$FE0F,$0B4F	; P2C 15,7,11
 	lea	($020C01F7).l,a3
 	dc.w	$FEA3,$FB55	; VADDUS.W dec,31,11
@@ -4263,10 +7395,22 @@ rb29:
 	dc.w	$FE39,$2A5A,$020C,$0286	; VMULHW abs.l,2,10
 	lea	($020C02A3).l,a2
 	dc.w	$FEA2,$3A47	; PACKPIX 19,10,dec
-	dc.w	$FE3A,$0A50,q62-*	; VADD.B pc,0,10
+	dc.w	$FE3A,$0A50,q174-*	; VADD.B pc,0,10
 	lea	($020C028E).l,a5
 	lea	($020C0089).l,a0
 	dc.w	$0EE8,$4415,$00FE	; VMOVE8 dis,ind
+	bra.s	q175wa
+q175wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q175wc
+	cnop	0,64
+q175wa:	bra.s	q175wb
+q175wc:
 	dc.w	$FE8A,$6A5A	; VMULHW 10,22,10
 	dc.w	$FE0A,$AA58	; VMUL88 10,10,10
 	dc.w	$FE88,$6F5B	; VMULLW 8,22,15
@@ -4279,20 +7423,44 @@ rb29:
 	dc.w	$FF86,$6C49	; VOR 22,22,12
 	dc.w	$FE39,$CC47,$020C,$0256	; PACKPIX 12,12,abs.l
 	dc.w	$FE02,$C851	; VADD.W 2,12,8
+	bra.s	q176wa
+q176wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q176wc
+	cnop	0,64
+q176wa:	bra.s	q176wb
+q176wc:
 	dc.w	$FE46,$8041	; SPLATL 6,16
 	dc.w	$FF4B,$004F	; P2C 27,16,16
-	dc.w	$FE3A,$0060,q63-*	; UNPACKPIX pc,14,0
+	dc.w	$FE3A,$0060,q177-*	; UNPACKPIX pc,14,0
 	dc.w	$FFC0,$0462	; MERGEB 16,16,20
 	dc.w	$FFC2,$4F53	; VSUB.W 18,20,31
 	lea	($020C0242).l,a0
 	dc.w	$FED0,$FF52	; VSUB.B ind,31,31
 	dc.w	$FFC2,$0F4A	; VEOR 18,16,31
-	dc.w	$FE3A,$B268,q64-*	; VAVG.B pc,11,2
+	dc.w	$FE3A,$B268,q178-*	; VAVG.B pc,11,2
 	dc.w	$FF81,$824A	; VEOR 17,24,2
 	move.l	#$CABEFFEA,d6
 	lea	($020C0236).l,a3
 	dc.w	$FE33,$2144,$62C5	; STOREMASK 2,1,idx
 	dc.w	$FE03,$2251	; VADD.W 3,2,2
+	bra.s	q179wa
+q179wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q179wc
+	cnop	0,64
+q179wa:	bra.s	q179wb
+q179wc:
 	dc.w	$FE42,$675A	; VMULHW 2,6,23
 	dc.w	$FF8A,$7157	; VSUBUS.W 26,23,1
 	dc.w	$FEC7,$DA4C	; VNOR 7,29,26
@@ -4301,11 +7469,11 @@ rb29:
 	dc.w	$FECE,$9358	; VMUL88 14,25,19
 	jmp	(tend).l
 	cnop	0,2
-q62:	dc.b	$96,$D7,$7C,$74,$71,$10,$72,$71,$06,$39,$0B,$5C,$8A,$8A,$72,$8F
+q174:	dc.b	$96,$D7,$7C,$74,$71,$10,$72,$71,$06,$39,$0B,$5C,$8A,$8A,$72,$8F
 	cnop	0,2
-q63:	dc.b	$AF,$48,$4D,$A0,$52,$BB,$8F,$07,$7F,$1B,$85,$07,$E8,$A7,$2C,$77
+q177:	dc.b	$AF,$48,$4D,$A0,$52,$BB,$8F,$07,$7F,$1B,$85,$07,$E8,$A7,$2C,$77
 	cnop	0,2
-q64:	dc.b	$FF,$46,$C4,$AA,$00,$84,$AA,$2E,$DD,$C9,$22,$FA,$89,$FB,$3B,$9F
+q178:	dc.b	$FF,$46,$C4,$AA,$00,$84,$AA,$2E,$DD,$C9,$22,$FA,$89,$FB,$3B,$9F
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -4319,6 +7487,18 @@ rd29:
 	bra.w	rd30
 rc30:
 ra30:
+	bra.s	p150wa
+p150wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p150wc
+	cnop	0,64
+p150wa:	bra.s	p150wb
+p150wc:
 	dc.w	$FF08,$0203	; translo 0,2
 	dc.w	$FF05,$742D	; pcmpgew 7,4
 	move.l	#$00000013,d1
@@ -4337,6 +7517,18 @@ ra30:
 	dc.w	$FEA0,$4D17	; psubusw 20,13
 	dc.w	$FE08,$0402	; transhi 0,4
 	add.l	d6,d4
+	bra.s	p151wa
+p151wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p151wc
+	cnop	0,64
+p151wa:	bra.s	p151wb
+p151wc:
 	dc.w	$FE00,$072A	; minterm 0,7
 	add.l	d5,d7
 	dc.w	$FF83,$2323	; pcmphiw 18,3
@@ -4350,6 +7542,18 @@ ra30:
 	dc.w	$FE4D,$221B	; pmull 2,18
 	lea	($020C00DC).l,a1
 	dc.w	$FE19,$A229	; bsel 10,2
+	bra.s	p152wa
+p152wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p152wc
+	cnop	0,64
+p152wa:	bra.s	p152wb
+p152wc:
 	dc.w	$FE8E,$FF13	; psubw 31,15
 	dc.w	$FF48,$022A	; minterm 0,18
 	lea	($020C0114).l,a3
@@ -4365,6 +7569,18 @@ ra30:
 	dc.w	$FE25,$6125	; storeilm 6,1
 	dc.w	$FE82,$1716	; psubusb 17,7
 	dc.w	$FECC,$7F19	; pmula 23,31
+	bra.s	p153wa
+p153wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p153wc
+	cnop	0,64
+p153wa:	bra.s	p153wb
+p153wc:
 	dc.w	$FE00,$0003	; translo 0,0
 	dc.w	$FE4A,$4C29	; bsel 4,28
 	dc.w	$FE07,$D40C	; pavgb 13,4
@@ -4378,6 +7594,18 @@ ra30:
 rb30:
 	lea	($020C0253).l,a5
 	dc.w	$FE15,$3343	; VLOADM 3+4,ind
+	bra.s	q180wa
+q180wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q180wc
+	cnop	0,64
+q180wa:	bra.s	q180wb
+q180wc:
 	dc.w	$FE39,$1171,$020C,$01EC	; VLSL1 abs.l,18,1
 	dc.w	$FF81,$7159	; VMULA 17,23,1
 	dc.w	$FE07,$124D	; BSEL 7,1,2
@@ -4390,6 +7618,18 @@ rb30:
 	dc.w	$FE86,$BA4C	; VNOR 6,27,10
 	dc.w	$FE81,$6A52	; VSUB.B 1,22,10
 	dc.w	$FE0A,$F259	; VMULA 10,15,2
+	bra.s	q181wa
+q181wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q181wc
+	cnop	0,64
+q181wa:	bra.s	q181wb
+q181wc:
 	dc.w	$FF09,$245A	; VMULHW 25,2,4
 	dc.w	$FF09,$4E50	; VADD.B 25,4,14
 	move.l	#$B4350025,d1
@@ -4406,6 +7646,18 @@ rb30:
 	move.l	#$0000001D,d0
 	lea	($020C01AC).l,a5
 	dc.w	$FEF5,$F063,$0E03	; MERGEW idx,31,16
+	bra.s	q182wa
+q182wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q182wc
+	cnop	0,64
+q182wa:	bra.s	q182wb
+q182wc:
 	dc.w	$FE89,$1458	; VMUL88 9,17,4
 	lea	($020C0253).l,a5
 	dc.w	$FE95,$4343	; VLOADM 20+4,ind
@@ -4423,6 +7675,18 @@ rb30:
 	dc.w	$FE01,$4941	; SPLATB 1,9
 	lea	($020C029D).l,a5
 	dc.w	$FEAD,$E846,$FF24	; PACKUSWB 30,8,dis
+	bra.s	q183wa
+q183wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q183wc
+	cnop	0,64
+q183wa:	bra.s	q183wb
+q183wc:
 	lea	($020C0309).l,a4
 	dc.w	$FE2C,$9947,$FF1F	; PACKPIX 9,9,dis
 	dc.w	$FE02,$8541	; SPLATL 2,5
@@ -4440,6 +7704,18 @@ rd30:
 	bra.w	rd31
 rc31:
 ra31:
+	bra.s	p154wa
+p154wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p154wc
+	cnop	0,64
+p154wa:	bra.s	p154wb
+p154wc:
 	dc.w	$FE79,$7F36,$020C,$0078	; pmaxub 7,31
 	lea	($020C004F).l,a2
 	dc.w	$FE52,$9906	; packuswb 9,25
@@ -4454,6 +7730,18 @@ ra31:
 	dc.w	$FF4D,$8C18	; pmul88 8,28
 	add.l	d7,d4
 	add.l	d7,d1
+	bra.s	p155wa
+p155wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p155wc
+	cnop	0,64
+p155wa:	bra.s	p155wb
+p155wc:
 	move.l	#$00000024,d7
 	lea	($020C00B9).l,a5
 	dc.w	$FEF5,$F107,$7A1B	; pack3216 31,17
@@ -4469,6 +7757,18 @@ ra31:
 	dc.w	$FEE1,$B611	; paddw 27,22
 	add.l	d0,d0
 	dc.w	$FE87,$C232	; pminub 28,2
+	bra.s	p156wa
+p156wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p156wc
+	cnop	0,64
+p156wa:	bra.s	p156wb
+p156wc:
 	dc.w	$FE4C,$0603	; translo 0,22
 	dc.w	$FFCE,$3D32	; pminub 19,29
 	move.l	#$FFFFFFE2,d1
@@ -4487,6 +7787,18 @@ ra31:
 	lea	($020C00CC).l,a3
 	dc.w	$FED3,$2511	; paddw 18,21
 	add.l	d3,d5
+	bra.s	p157wa
+p157wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p157wc
+	cnop	0,64
+p157wa:	bra.s	p157wb
+p157wc:
 	dc.w	$FF04,$9221	; pcmpeqw 9,2
 	dc.w	$FEBF,$4709,$F31C,$2F29	; vperm
 	lea	($020C0010).l,a1
@@ -4502,6 +7814,18 @@ ra31:
 	dc.w	$FEFF,$6409,$D3C1,$E9D1	; vperm
 	lea	($020C0106).l,a3
 	dc.w	$FE93,$2004	; store 18,0
+	bra.s	p158wa
+p158wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p158wc
+	cnop	0,64
+p158wa:	bra.s	p158wb
+p158wc:
 	move.l	#$00000019,d3
 	lea	($020C00AE).l,a4
 	dc.w	$FEB4,$441A,$3C00	; pmulh 20,4
@@ -4522,6 +7846,18 @@ ra31:
 rb31:
 	lea	($020C01D3).l,a4
 	dc.w	$FE94,$8343	; VLOADM 24+4,ind
+	bra.s	q184wa
+q184wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q184wc
+	cnop	0,64
+q184wa:	bra.s	q184wb
+q184wc:
 	lea	($020C01B9).l,a3
 	lea	($020C01D0).l,a1
 	dc.w	$0ED1,$C423	; VMOVE16.BM ind,dec
@@ -4538,7 +7874,19 @@ rb31:
 	lea	($020C0302).l,a4
 	dc.w	$FEF4,$1F47,$688C	; PACKPIX 17,31,idx
 	dc.w	$FE43,$1F71	; VLSL1 3,31,31
-	dc.w	$FEFA,$6F57,q65-*	; VSUBUS.W pc,22,31
+	dc.w	$FEFA,$6F57,q185-*	; VSUBUS.W pc,22,31
+	bra.s	q186wa
+q186wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q186wc
+	cnop	0,64
+q186wa:	bra.s	q186wb
+q186wc:
 	lea	($020C02AF).l,a5
 	lea	($020C0261).l,a0
 	dc.w	$0ED0,$5425	; VMOVE16 ind,dec
@@ -4554,13 +7902,25 @@ rb31:
 	dc.w	$FF4F,$1D70	; VLSR1 31,31,29
 	dc.w	$FE46,$C641	; SPLATW 6,22
 	dc.w	$FE79,$87C2,$020C,$01C4	; ADDRLDM 8+8,abs.l
+	bra.s	q188wa
+q188wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q188wc
+	cnop	0,64
+q188wa:	bra.s	q188wb
+q188wc:
 	dc.w	$FFC4,$CC55	; VADDUS.W 20,28,28
 	lea	($020C02D0).l,a3
 	dc.w	$FEEB,$CC46,$FFCE	; PACKUSWB 28,28,dis
 	dc.w	$FEC3,$8C62	; MERGEB 3,24,28
 	dc.w	$FE3C,$1071,$4F6B,$A17E,$D449,$1621	; VLSL1 imm,14,0
 	dc.w	$FE39,$9345,$020C,$0260	; VSTOREM 9+4,abs.l
-	dc.w	$FE3A,$AA51,q68-*	; VADD.W pc,10,10
+	dc.w	$FE3A,$AA51,q190-*	; VADD.W pc,10,10
 	lea	($020C0273).l,a3
 	dc.w	$0EF9,$441B,$020C,$01F8	; VMOVE8 abs.l,inc
 	dc.w	$FE0A,$A263	; MERGEW 10,10,2
@@ -4568,6 +7928,18 @@ rb31:
 	dc.w	$FEA5,$3847	; PACKPIX 19,8,dec
 	dc.w	$FE4B,$B356	; VSUBUS.B 11,11,19
 	dc.w	$FFCC,$864A	; VEOR 28,24,22
+	bra.s	q191wa
+q191wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q191wc
+	cnop	0,64
+q191wa:	bra.s	q191wb
+q191wc:
 	lea	($020C0257).l,a5
 	lea	($020C0279).l,a2
 	dc.w	$04EA,$1415,$FF72	; VMOVE16C dis,ind
@@ -4584,14 +7956,26 @@ rb31:
 	dc.w	$FEFC,$264C,$8E22,$77B0,$5F1D,$2AF7	; VNOR imm,18,22
 	dc.w	$FFC1,$C84D	; BSEL 17,28,24
 	dc.w	$FE8D,$8C53	; VSUB.W 13,24,12
+	bra.s	q193wa
+q193wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q193wc
+	cnop	0,64
+q193wa:	bra.s	q193wb
+q193wc:
 	move.l	#$8DF70010,d1
 	lea	($020C0167).l,a0
 	dc.w	$FE30,$E847,$1026	; PACKPIX 14,8,idx
 	jmp	(tend).l
 	cnop	0,2
-q65:	dc.b	$7B,$7E,$B2,$AC,$55,$F8,$C9,$95,$80,$41,$8E,$EF,$07,$91,$76,$75
+q185:	dc.b	$7B,$7E,$B2,$AC,$55,$F8,$C9,$95,$80,$41,$8E,$EF,$07,$91,$76,$75
 	cnop	0,2
-q68:	dc.b	$CC,$71,$C4,$B9,$67,$1F,$3B,$23,$37,$BC,$5D,$D8,$E6,$77,$FE,$57
+q190:	dc.b	$CC,$71,$C4,$B9,$67,$1F,$3B,$23,$37,$BC,$5D,$D8,$E6,$77,$FE,$57
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -4605,6 +7989,18 @@ rd31:
 	bra.w	rd32
 rc32:
 ra32:
+	bra.s	p159wa
+p159wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p159wc
+	cnop	0,64
+p159wa:	bra.s	p159wb
+p159wc:
 	dc.w	$FF0C,$D41A	; pmulh 13,4
 	lea	($020C014B).l,a1
 	dc.w	$FE29,$061E,$FFA1	; unpack1632 0,6
@@ -4622,6 +8018,18 @@ ra32:
 	add.l	d4,d5
 	lea	($020C00A1).l,a3
 	dc.w	$FE1B,$3033	; pminuw 3,0
+	bra.s	p160wa
+p160wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p160wc
+	cnop	0,64
+p160wa:	bra.s	p160wb
+p160wc:
 	lea	($020C0101).l,a4
 	dc.w	$FEEC,$9A2E,$FF69	; pcmpgtb 25,26
 	lea	($020C0121).l,a3
@@ -4637,6 +8045,18 @@ ra32:
 	dc.w	$FF46,$A41C	; bflyb 10,20
 	lea	($020C004A).l,a0
 	dc.w	$FE90,$1906	; packuswb 17,9
+	bra.s	p161wa
+p161wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p161wc
+	cnop	0,64
+p161wa:	bra.s	p161wb
+p161wc:
 	dc.w	$FE09,$7C22	; pcmphib 7,12
 	dc.w	$FEC1,$C508	; pand 28,21
 	dc.w	$FE80,$7131	; pminsw 23,1
@@ -4653,6 +8073,18 @@ ra32:
 	lea	($020C00A4).l,a2
 	dc.w	$FE52,$BF1B	; pmull 11,31
 	add.l	d1,d6
+	bra.s	p162wa
+p162wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p162wc
+	cnop	0,64
+p162wa:	bra.s	p162wb
+p162wc:
 	lea	($020C018F).l,a5
 	dc.w	$FEAD,$B813,$FEDE	; psubw 27,8
 	dc.w	$FECA,$521C	; bflyb 21,18
@@ -4667,6 +8099,18 @@ ra32:
 	dc.w	$FE0C,$0603	; translo 0,6
 	lea	($020C00D9).l,a4
 	dc.w	$FE5C,$CC06	; packuswb 12,28
+	bra.s	p163wa
+p163wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p163wc
+	cnop	0,64
+p163wa:	bra.s	p163wb
+p163wc:
 	add.l	d3,d4
 	dc.w	$FF0A,$102E	; pcmpgtb 1,0
 	dc.w	$FE0F,$421B	; pmull 4,2
@@ -4681,6 +8125,18 @@ ra32:
 	dc.w	$FE8F,$1C35	; pmaxsw 17,12
 	lea	($020C00A3).l,a2
 	dc.w	$FE1A,$0001	; load 0,0
+	bra.s	p164wa
+p164wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p164wc
+	cnop	0,64
+p164wa:	bra.s	p164wb
+p164wc:
 	dc.w	$FF48,$032A	; minterm 0,19
 	dc.w	$FE79,$D738,$020C,$0087	; lslq 13,23
 	dc.w	$FF01,$B638	; lslq 11,6
@@ -4697,11 +8153,23 @@ ra32:
 rb32:
 	lea	($020C0197).l,a1
 	dc.w	$FE11,$5343	; VLOADM 5+4,ind
+	bra.s	q194wa
+q194wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q194wc
+	cnop	0,64
+q194wa:	bra.s	q194wb
+q194wc:
 	dc.w	$FE00,$0159	; VMULA 0,0,1
 	lea	($020C02B7).l,a2
 	dc.w	$FEE2,$8782	; ADDRLDM 8+8,dec
 	dc.w	$FF8C,$F268	; VAVG.B 28,31,2
-	dc.w	$FEFA,$0E52,q70-*	; VSUB.B pc,16,30
+	dc.w	$FEFA,$0E52,q195-*	; VSUB.B pc,16,30
 	lea	($020C020D).l,a4
 	dc.w	$FE1C,$0160	; UNPACKPIX inc,15,1
 	dc.w	$FE01,$214D	; BSEL 1,2,1
@@ -4712,6 +8180,18 @@ rb32:
 	move.l	#$00000018,d7
 	lea	($020C0261).l,a5
 	dc.w	$FE35,$E544,$7CB6	; STOREMASK 14,5,idx
+	bra.s	q196wa
+q196wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q196wc
+	cnop	0,64
+q196wa:	bra.s	q196wb
+q196wc:
 	dc.w	$FE44,$4941	; SPLATB 4,25
 	dc.w	$FEB9,$9244,$020C,$0260	; STOREMASK 25,2,abs.l
 	lea	($020C02A0).l,a5
@@ -4728,6 +8208,18 @@ rb32:
 	lea	($020C021A).l,a3
 	dc.w	$FEDB,$0C5B	; VMULLW inc,16,28
 	dc.w	$FFCC,$2C54	; VADDUS.B 28,18,28
+	bra.s	q197wa
+q197wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q197wc
+	cnop	0,64
+q197wa:	bra.s	q197wb
+q197wc:
 	lea	($020C0242).l,a3
 	dc.w	$FE9B,$C544	; STOREMASK 28,5,inc
 	lea	($020C036C).l,a4
@@ -4750,6 +8242,18 @@ rb32:
 	dc.w	$FE32,$D147,$2014	; PACKPIX 13,1,idx
 	lea	($020C0244).l,a3
 	dc.w	$FE53,$5846	; PACKUSWB 5,24,ind
+	bra.s	q198wa
+q198wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q198wc
+	cnop	0,64
+q198wa:	bra.s	q198wb
+q198wc:
 	dc.w	$FE0D,$5D5A	; VMULHW 13,5,13
 	dc.w	$FE8D,$AD58	; VMUL88 13,26,13
 	move.l	#$FFFFFFE4,d3
@@ -4767,7 +8271,7 @@ rb32:
 	dc.w	$FF04,$0360	; UNPACKPIX 20,2,3
 	jmp	(tend).l
 	cnop	0,2
-q70:	dc.b	$5C,$C5,$23,$83,$ED,$E9,$F9,$05,$FF,$21,$43,$39,$80,$0A,$AB,$89
+q195:	dc.b	$5C,$C5,$23,$83,$ED,$E9,$F9,$05,$FF,$21,$43,$39,$80,$0A,$AB,$89
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -4781,6 +8285,18 @@ rd32:
 	bra.w	rd33
 rc33:
 ra33:
+	bra.s	p165wa
+p165wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p165wc
+	cnop	0,64
+p165wa:	bra.s	p165wb
+p165wc:
 	dc.w	$FE05,$1F05	; storem 1,15
 	move.l	#$96F90013,d6
 	lea	($020C002B).l,a1
@@ -4800,6 +8316,18 @@ ra33:
 	lea	($020C00A0).l,a2
 	dc.w	$FE22,$B21A	; pmulh 11,2
 	dc.w	$FFBF,$000F,$17DB,$2BE1	; vperm
+	bra.s	p166wa
+p166wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p166wc
+	cnop	0,64
+p166wa:	bra.s	p166wb
+p166wc:
 	lea	($020C0185).l,a4
 	dc.w	$FEEC,$E036,$FF60	; pmaxub 30,16
 	add.l	d4,d7
@@ -4818,6 +8346,18 @@ ra33:
 	dc.w	$FF08,$0802	; transhi 0,8
 	lea	($020C003E).l,a2
 	dc.w	$FE6A,$4622,$001F	; pcmphib 4,22
+	bra.s	p167wa
+p167wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p167wc
+	cnop	0,64
+p167wa:	bra.s	p167wb
+p167wc:
 	dc.w	$FE79,$001E,$020C,$00FF	; unpack1632 0,16
 	lea	($020BFF82).l,a0
 	dc.w	$FEA8,$0537,$00F9	; pmaxuw 16,5
@@ -4834,6 +8374,18 @@ ra33:
 	move.l	#$F1F8FFDF,d7
 	lea	($020C020D).l,a2
 	dc.w	$FEF2,$2F31,$760F	; pminsw 18,31
+	bra.s	p168wa
+p168wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p168wc
+	cnop	0,64
+p168wa:	bra.s	p168wb
+p168wc:
 	lea	($020C011E).l,a4
 	dc.w	$FEE4,$171B	; pmull 17,23
 	lea	($020C00BC).l,a3
@@ -4845,6 +8397,18 @@ ra33:
 rb33:
 	lea	($020C01F6).l,a4
 	dc.w	$FE94,$7343	; VLOADM 23+4,ind
+	bra.s	q199wa
+q199wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q199wc
+	cnop	0,64
+q199wa:	bra.s	q199wb
+q199wc:
 	dc.w	$FE40,$0C53	; VSUB.W 0,0,28
 	lea	($020C025B).l,a5
 	dc.w	$FE55,$6C46	; PACKUSWB 6,28,ind
@@ -4860,6 +8424,18 @@ rb33:
 	lea	($020C017E).l,a3
 	dc.w	$FEEB,$7247,$00C0	; PACKPIX 23,18,dis
 	dc.w	$FF4E,$F74A	; VEOR 30,15,23
+	bra.s	q200wa
+q200wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q200wc
+	cnop	0,64
+q200wa:	bra.s	q200wb
+q200wc:
 	dc.w	$FE3C,$4358,$A627,$A627,$A627,$A627	; VMUL88 imm,4,3
 	dc.w	$FE43,$094E	; C2P 3,2,25
 	dc.w	$FEB9,$6F52,$020C,$0253	; VSUB.B abs.l,22,15
@@ -4874,6 +8450,18 @@ rb33:
 	dc.w	$FF0F,$D55B	; VMULLW 31,13,5
 	dc.w	$FE85,$C853	; VSUB.W 5,28,8
 	dc.w	$FE08,$884C	; VNOR 8,8,8
+	bra.s	q202wa
+q202wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q202wc
+	cnop	0,64
+q202wa:	bra.s	q202wb
+q202wc:
 	lea	($020C01B3).l,a1
 	dc.w	$FE11,$4857	; VSUBUS.W ind,4,8
 	dc.w	$FEC3,$A463	; MERGEW 3,26,20
@@ -4905,6 +8493,18 @@ rd33:
 	bra.w	rd34
 rc34:
 ra34:
+	bra.s	p169wa
+p169wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p169wc
+	cnop	0,64
+p169wa:	bra.s	p169wb
+p169wc:
 	dc.w	$FF0D,$5525	; storeilm 5,5
 	dc.w	$FEC1,$6732	; pminub 22,23
 	dc.w	$FF0C,$7420	; pcmpeqb 7,4
@@ -4919,6 +8519,18 @@ ra34:
 	lea	($020C00CA).l,a4
 	dc.w	$FE9C,$F811	; paddw 31,8
 	dc.w	$FF44,$3414	; paddusb 3,20
+	bra.s	p170wa
+p170wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p170wc
+	cnop	0,64
+p170wa:	bra.s	p170wb
+p170wc:
 	dc.w	$FE0F,$0F01	; load 0,15
 	lea	($020C0069).l,a4
 	dc.w	$FEDC,$A219	; pmula 26,18
@@ -4935,6 +8547,18 @@ ra34:
 	lea	($020C0129).l,a0
 	dc.w	$FEB0,$1F33,$1643	; pminuw 17,15
 	dc.w	$FE87,$6E2F	; pcmpgtw 22,14
+	bra.s	p171wa
+p171wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p171wc
+	cnop	0,64
+p171wa:	bra.s	p171wb
+p171wc:
 	dc.w	$FF46,$922E	; pcmpgtb 9,18
 	dc.w	$FECA,$5824	; storec 21,24
 	dc.w	$FF05,$2C1D	; bflyw 2,12
@@ -4945,6 +8569,18 @@ ra34:
 rb34:
 	lea	($020C01F9).l,a1
 	dc.w	$FE91,$2343	; VLOADM 18+4,ind
+	bra.s	q203wa
+q203wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q203wc
+	cnop	0,64
+q203wa:	bra.s	q203wb
+q203wc:
 	dc.w	$FE81,$7757	; VSUBUS.W 1,23,7
 	dc.w	$FEC7,$AD54	; VADDUS.B 7,26,29
 	dc.w	$FEF9,$3246,$020C,$0273	; PACKUSWB 19,18,abs.l
@@ -4958,6 +8594,18 @@ rb34:
 	dc.w	$FE65,$4647	; PACKPIX 4,22,dec
 	dc.w	$FE8F,$3562	; MERGEB 15,19,5
 	dc.w	$FF4F,$6164	; MERGEL 31,6,17
+	bra.s	q204wa
+q204wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q204wc
+	cnop	0,64
+q204wa:	bra.s	q204wb
+q204wc:
 	dc.w	$FE4A,$014F	; P2C 10,10,17
 	dc.w	$FEB9,$1D57,$020C,$0247	; VSUBUS.W abs.l,17,13
 	dc.w	$FE0A,$614C	; VNOR 10,6,1
@@ -4967,18 +8615,30 @@ rb34:
 	dc.w	$FF0C,$1754	; VADDUS.B 28,1,7
 	lea	($020C0292).l,a5
 	dc.w	$FE1D,$034E	; C2P inc,0,3
-	dc.w	$FEFA,$B64C,q72-*	; VNOR pc,27,22
+	dc.w	$FEFA,$B64C,q205-*	; VNOR pc,27,22
 	dc.w	$FF46,$0646	; PACKUSWB 0,22,22
-	dc.w	$FEBA,$6A63,q73-*	; MERGEW pc,22,10
+	dc.w	$FEBA,$6A63,q206-*	; MERGEW pc,22,10
 	lea	($020C0228).l,a2
 	dc.w	$FE9A,$8444	; STOREMASK 24,4,inc
 	move.l	#$EC12FFFC,d4
 	lea	($020C01B3).l,a5
 	dc.w	$FE75,$BA46,$4441	; PACKUSWB 11,26,idx
+	bra.s	q207wa
+q207wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q207wc
+	cnop	0,64
+q207wa:	bra.s	q207wb
+q207wc:
 	dc.w	$FECA,$B164	; MERGEL 10,27,17
 	lea	($020C0205).l,a4
 	dc.w	$FE54,$E349	; VOR ind,14,19
-	dc.w	$FEFA,$384B,q74-*	; VANDN pc,19,24
+	dc.w	$FEFA,$384B,q208-*	; VANDN pc,19,24
 	lea	($020C02B1).l,a3
 	dc.w	$FEE3,$8846	; PACKUSWB 24,24,dec
 	dc.w	$FE3C,$1670,$F5C1,$F5C1,$F5C1,$F5C1	; VLSR1 imm,20,6
@@ -4993,10 +8653,22 @@ rb34:
 	move.l	#$FFFFFFDA,d1
 	lea	($020C01F2).l,a5
 	dc.w	$FEB5,$E744,$1C60	; STOREMASK 30,7,idx
+	bra.s	q210wa
+q210wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q210wc
+	cnop	0,64
+q210wa:	bra.s	q210wb
+q210wc:
 	dc.w	$FFC2,$8852	; VSUB.B 18,24,24
 	dc.w	$FF88,$895A	; VMULHW 24,24,9
 	dc.w	$FE01,$9F4B	; VANDN 1,9,15
-	dc.w	$FEBA,$D748,q76-*	; VAND pc,29,7
+	dc.w	$FEBA,$D748,q211-*	; VAND pc,29,7
 	lea	($020C026D).l,a1
 	dc.w	$FE11,$7B46	; PACKUSWB 7,11,ind
 	lea	($020C021F).l,a0
@@ -5010,19 +8682,31 @@ rb34:
 	lea	($020C0245).l,a5
 	dc.w	$FED5,$3958	; VMUL88 ind,19,25
 	dc.w	$FE4F,$2C4C	; VNOR 15,2,28
+	bra.s	q212wa
+q212wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q212wc
+	cnop	0,64
+q212wa:	bra.s	q212wb
+q212wc:
 	lea	($020C029D).l,a4
 	lea	($020C01AE).l,a2
 	dc.w	$0EDA,$C41C	; VMOVE16.BM inc,inc
 	dc.w	$FEC9,$CC51	; VADD.W 9,28,28
 	jmp	(tend).l
 	cnop	0,2
-q72:	dc.b	$80,$FE,$7F,$00,$80,$00,$FE,$FF,$01,$7F,$FE,$80,$01,$00,$7F,$FF
+q205:	dc.b	$80,$FE,$7F,$00,$80,$00,$FE,$FF,$01,$7F,$FE,$80,$01,$00,$7F,$FF
 	cnop	0,2
-q73:	dc.b	$71,$90,$57,$1E,$B3,$94,$43,$3D,$34,$E5,$DD,$6F,$13,$1F,$4B,$60
+q206:	dc.b	$71,$90,$57,$1E,$B3,$94,$43,$3D,$34,$E5,$DD,$6F,$13,$1F,$4B,$60
 	cnop	0,2
-q74:	dc.b	$72,$BD,$0E,$81,$D4,$E4,$75,$D5,$1D,$2A,$FC,$4E,$E2,$38,$BC,$DE
+q208:	dc.b	$72,$BD,$0E,$81,$D4,$E4,$75,$D5,$1D,$2A,$FC,$4E,$E2,$38,$BC,$DE
 	cnop	0,2
-q76:	dc.b	$00,$00,$FE,$80,$01,$01,$00,$FF,$01,$FF,$01,$FE,$00,$7F,$FF,$7F
+q211:	dc.b	$00,$00,$FE,$80,$01,$01,$00,$FF,$01,$FF,$01,$FE,$00,$7F,$FF,$7F
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -5036,6 +8720,18 @@ rd34:
 	bra.w	rd35
 rc35:
 ra35:
+	bra.s	p172wa
+p172wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p172wc
+	cnop	0,64
+p172wa:	bra.s	p172wb
+p172wc:
 	add.l	d6,d2
 	add.l	d0,d2
 	lea	($020C0098).l,a2
@@ -5050,6 +8746,18 @@ ra35:
 	dc.w	$FEB9,$9026,$020C,$0112	; storem3 25,0
 	add.l	d0,d0
 	dc.w	$FF44,$0C02	; transhi 0,28
+	bra.s	p173wa
+p173wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p173wc
+	cnop	0,64
+p173wa:	bra.s	p173wb
+p173wc:
 	dc.w	$FF04,$0E02	; transhi 0,14
 	move.l	#$FFFFFFDA,d2
 	lea	($020C0279).l,a1
@@ -5065,6 +8773,18 @@ ra35:
 	lea	($020C00C7).l,a3
 	dc.w	$FEA3,$D913	; psubw 29,9
 	dc.w	$FE7F,$BF04,$9369,$1C85	; vperm
+	bra.s	p174wa
+p174wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p174wc
+	cnop	0,64
+p174wa:	bra.s	p174wb
+p174wc:
 	lea	($020C011A).l,a5
 	dc.w	$FE9D,$2910	; paddb 18,9
 	dc.w	$FEF9,$D11B,$020C,$00C1	; pmull 29,17
@@ -5079,6 +8799,18 @@ ra35:
 	dc.w	$FF4B,$DD34	; pmaxsb 13,29
 	dc.w	$FE39,$0F01,$020C,$00B2	; load 0,15
 	dc.w	$FE06,$D60A	; peor 13,6
+	bra.s	p175wa
+p175wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p175wc
+	cnop	0,64
+p175wa:	bra.s	p175wb
+p175wc:
 	dc.w	$FE79,$AF38,$020C,$00A5	; lslq 10,31
 	add.l	d0,d0
 	dc.w	$FE0F,$7623	; pcmphiw 7,6
@@ -5091,6 +8823,18 @@ ra35:
 	add.l	d6,d0
 	lea	($020C0113).l,a3
 	dc.w	$FE53,$9018	; pmul88 9,16
+	bra.s	p176wa
+p176wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p176wc
+	cnop	0,64
+p176wa:	bra.s	p176wb
+p176wc:
 	dc.w	$FF03,$0004	; store 0,0
 	add.l	d0,d6
 	move.l	#$2B100022,d1
@@ -5106,6 +8850,18 @@ ra35:
 rb35:
 	lea	($020C022C).l,a1
 	dc.w	$FE91,$9343	; VLOADM 25+4,ind
+	bra.s	q213wa
+q213wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q213wc
+	cnop	0,64
+q213wa:	bra.s	q213wb
+q213wc:
 	dc.w	$FE08,$1657	; VSUBUS.W 8,1,6
 	dc.w	$FE7C,$6C5B,$A0E2,$46EA,$A02F,$8266	; VMULLW imm,6,28
 	lea	($020C01D1).l,a2
@@ -5117,12 +8873,24 @@ rb35:
 	dc.w	$FE07,$7753	; VSUB.W 7,7,7
 	lea	($020C01E6).l,a1
 	dc.w	$FEE9,$3A46,$009E	; PACKUSWB 19,26,dis
-	dc.w	$FEBA,$1752,q78-*	; VSUB.B pc,17,7
+	dc.w	$FEBA,$1752,q215-*	; VSUB.B pc,17,7
 	dc.w	$FE39,$7746,$020C,$018D	; PACKUSWB 7,7,abs.l
 	dc.w	$FE46,$0160	; UNPACKPIX 6,0,17
 	lea	($020C0287).l,a3
 	lea	($020C01B5).l,a2
 	dc.w	$0ED2,$D423	; VMOVE16.WM ind,dec
+	bra.s	q216wa
+q216wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q216wc
+	cnop	0,64
+q216wa:	bra.s	q216wb
+q216wc:
 	lea	($020C019C).l,a5
 	dc.w	$FE9D,$1B46	; PACKUSWB 17,11,inc
 	lea	($020C02A3).l,a3
@@ -5141,7 +8909,7 @@ rb35:
 	dc.w	$FE94,$B244	; STOREMASK 27,2,ind
 	jmp	(tend).l
 	cnop	0,2
-q78:	dc.b	$84,$0F,$76,$2A,$36,$53,$D5,$4B,$E2,$FD,$48,$D0,$9B,$2A,$37,$21
+q215:	dc.b	$84,$0F,$76,$2A,$36,$53,$D5,$4B,$E2,$FD,$48,$D0,$9B,$2A,$37,$21
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -5155,6 +8923,18 @@ rd35:
 	bra.w	rd36
 rc36:
 ra36:
+	bra.s	p177wa
+p177wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p177wc
+	cnop	0,64
+p177wa:	bra.s	p177wb
+p177wc:
 	dc.w	$FF0E,$B634	; pmaxsb 11,6
 	dc.w	$FE83,$D916	; psubusb 29,9
 	dc.w	$FE88,$FB19	; pmula 31,11
@@ -5171,6 +8951,18 @@ ra36:
 	move.l	#$FFFFFFE5,d0
 	lea	($020C00F8).l,a1
 	dc.w	$FE31,$4807,$0887	; pack3216 4,8
+	bra.s	p178wa
+p178wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p178wc
+	cnop	0,64
+p178wa:	bra.s	p178wb
+p178wc:
 	dc.w	$FF00,$0232	; pminub 0,2
 	add.l	d0,d5
 	dc.w	$FE48,$0803	; translo 0,24
@@ -5185,6 +8977,18 @@ ra36:
 	dc.w	$FE39,$441C,$020C,$0118	; bflyb 4,4
 	add.l	d0,d4
 	add.l	d5,d5
+	bra.s	p179wa
+p179wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p179wc
+	cnop	0,64
+p179wa:	bra.s	p179wb
+p179wc:
 	lea	($020BFF91).l,a4
 	dc.w	$FE2C,$FF33,$0129	; pminuw 15,15
 	dc.w	$FF0C,$0A03	; translo 0,10
@@ -5200,6 +9004,18 @@ ra36:
 	dc.w	$FEDB,$2F18	; pmul88 18,31
 	dc.w	$FF85,$6633	; pminuw 22,6
 	dc.w	$FF4E,$982F	; pcmpgtw 9,24
+	bra.s	p180wa
+p180wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p180wc
+	cnop	0,64
+p180wa:	bra.s	p180wb
+p180wc:
 	dc.w	$FFC2,$B21C	; bflyb 27,18
 	add.l	d2,d4
 	dc.w	$FEB9,$0F11,$020C,$00CA	; paddw 16,15
@@ -5216,6 +9032,18 @@ ra36:
 	dc.w	$FEE0,$8609	; por 24,22
 	dc.w	$FE0C,$0203	; translo 0,2
 	dc.w	$FF04,$8004	; store 8,0
+	bra.s	p181wa
+p181wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p181wc
+	cnop	0,64
+p181wa:	bra.s	p181wb
+p181wc:
 	dc.w	$FE01,$222C	; pcmpgeb 2,2
 	lea	($020C0170).l,a0
 	dc.w	$FE28,$2011,$FEDD	; paddw 2,0
@@ -5231,6 +9059,18 @@ ra36:
 	add.l	d7,d5
 	lea	($020BFFA5).l,a4
 	dc.w	$FEAC,$E129,$00FA	; bsel 30,1
+	bra.s	p182wa
+p182wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p182wc
+	cnop	0,64
+p182wa:	bra.s	p182wb
+p182wc:
 	dc.w	$FE80,$2417	; psubusw 18,4
 	dc.w	$FE44,$0203	; translo 0,18
 	dc.w	$FE83,$9F33	; pminuw 25,15
@@ -5246,6 +9086,18 @@ ra36:
 rb36:
 	lea	($020C0197).l,a0
 	dc.w	$FE10,$5343	; VLOADM 5+4,ind
+	bra.s	q218wa
+q218wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q218wc
+	cnop	0,64
+q218wa:	bra.s	q218wb
+q218wc:
 	lea	($020C01CD).l,a1
 	dc.w	$FE11,$5544	; STOREMASK 5,5,ind
 	lea	($020C0309).l,a4
@@ -5266,8 +9118,20 @@ rb36:
 	lea	($020C01E6).l,a4
 	dc.w	$FE74,$5E50,$40EF	; VADD.B idx,5,30
 	dc.w	$FE48,$BB4A	; VEOR 8,11,27
+	bra.s	q219wa
+q219wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q219wc
+	cnop	0,64
+q219wa:	bra.s	q219wb
+q219wc:
 	dc.w	$FFCB,$7B4A	; VEOR 27,23,27
-	dc.w	$FEBA,$BE57,q80-*	; VSUBUS.W pc,27,14
+	dc.w	$FEBA,$BE57,q220-*	; VSUBUS.W pc,27,14
 	lea	($020C0293).l,a4
 	dc.w	$FE24,$A043	; VLOADM 10+1,dec
 	dc.w	$FF8A,$CB47	; PACKPIX 28,11,26
@@ -5280,6 +9144,18 @@ rb36:
 	lea	($020C024A).l,a5
 	dc.w	$FE65,$CD50	; VADD.B dec,12,29
 	dc.w	$FF8D,$274D	; BSEL 29,18,7
+	bra.s	q221wa
+q221wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q221wc
+	cnop	0,64
+q221wa:	bra.s	q221wb
+q221wc:
 	lea	($020C01E1).l,a5
 	dc.w	$FE2D,$675A,$006B	; VMULHW dis,6,7
 	dc.w	$FE39,$87C2,$020C,$0264	; ADDRLDM 8+8,abs.l
@@ -5297,7 +9173,7 @@ rb36:
 	dc.w	$FE9D,$6247	; PACKPIX 22,2,inc
 	jmp	(tend).l
 	cnop	0,2
-q80:	dc.b	$00,$2A,$C7,$5A,$80,$31,$94,$96,$FF,$2E,$F6,$73,$FF,$B4,$D0,$B4
+q220:	dc.b	$00,$2A,$C7,$5A,$80,$31,$94,$96,$FF,$2E,$F6,$73,$FF,$B4,$D0,$B4
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -5311,6 +9187,18 @@ rd36:
 	bra.w	rd37
 rc37:
 ra37:
+	bra.s	p183wa
+p183wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p183wc
+	cnop	0,64
+p183wa:	bra.s	p183wb
+p183wc:
 	move.l	#$00000013,d1
 	lea	($020C0090).l,a5
 	dc.w	$FE35,$1004,$1802	; store 1,0
@@ -5329,6 +9217,18 @@ ra37:
 	lea	($020C0136).l,a1
 	dc.w	$FEE9,$781D,$FF50	; bflyw 23,24
 	dc.w	$FF02,$A133	; pminuw 10,1
+	bra.s	p184wa
+p184wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p184wc
+	cnop	0,64
+p184wa:	bra.s	p184wb
+p184wc:
 	lea	($020BFFF2).l,a5
 	dc.w	$FE6D,$E822,$00D4	; pcmphib 14,24
 	dc.w	$FEC6,$B138	; lslq 27,17
@@ -5346,6 +9246,18 @@ ra37:
 	dc.w	$FEAB,$EF36,$00E5	; pmaxub 30,15
 	lea	($020C00F6).l,a0
 	dc.w	$FE10,$4B23	; pcmphiw 4,11
+	bra.s	p185wa
+p185wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p185wc
+	cnop	0,64
+p185wa:	bra.s	p185wb
+p185wc:
 	lea	($020C00C7).l,a4
 	dc.w	$FEA4,$CF20	; pcmpeqb 28,15
 	dc.w	$FF01,$4B13	; psubw 4,11
@@ -5360,6 +9272,18 @@ ra37:
 	dc.w	$FE3F,$F402,$C8C5,$169A	; vperm
 	dc.w	$FE80,$F60C	; pavgb 31,6
 	dc.w	$FECE,$F920	; pcmpeqb 31,25
+	bra.s	p186wa
+p186wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p186wc
+	cnop	0,64
+p186wa:	bra.s	p186wb
+p186wc:
 	add.l	d3,d1
 	dc.w	$FF0D,$6032	; pminub 6,0
 	dc.w	$FEF9,$B835,$020C,$0103	; pmaxsw 27,24
@@ -5378,6 +9302,18 @@ ra37:
 	move.l	#$6958FFFA,d5
 	lea	($020C005A).l,a4
 	dc.w	$FEB4,$9B32,$5255	; pminub 25,11
+	bra.s	p187wa
+p187wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p187wc
+	cnop	0,64
+p187wa:	bra.s	p187wb
+p187wc:
 	lea	($020C0050).l,a0
 	dc.w	$FE58,$6738	; lslq 6,23
 	dc.w	$FE40,$0A02	; transhi 0,26
@@ -5393,6 +9329,18 @@ ra37:
 	add.l	d3,d6
 	lea	($020C0126).l,a3
 	dc.w	$FE9B,$0004	; store 16,0
+	bra.s	p188wa
+p188wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p188wc
+	cnop	0,64
+p188wa:	bra.s	p188wb
+p188wc:
 	dc.w	$FE4A,$A21C	; bflyb 10,18
 	dc.w	$FE41,$7D13	; psubw 7,29
 	lea	($020C007A).l,a5
@@ -5401,6 +9349,18 @@ ra37:
 rb37:
 	lea	($020C01FC).l,a1
 	dc.w	$FE91,$B343	; VLOADM 27+4,ind
+	bra.s	q223wa
+q223wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q223wc
+	cnop	0,64
+q223wa:	bra.s	q223wb
+q223wc:
 	move.l	#$FFFFFFF8,d7
 	lea	($020C030A).l,a3
 	dc.w	$FE33,$C045,$7EB8	; VSTOREM 12+1,idx
@@ -5414,12 +9374,24 @@ rb37:
 	dc.w	$FE32,$095A,$5E99	; VMULHW idx,0,9
 	lea	($020C026D).l,a5
 	dc.w	$FE1D,$014E	; C2P inc,15,1
-	dc.w	$FE3A,$1163,q82-*	; MERGEW pc,1,1
+	dc.w	$FE3A,$1163,q224-*	; MERGEW pc,1,1
 	dc.w	$FE44,$264B	; VANDN 4,2,22
 	lea	($020C01D3).l,a1
 	dc.w	$FE21,$C644	; STOREMASK 12,6,dec
 	dc.w	$FE06,$8C41	; SPLATL 6,12
-	dc.w	$FEBA,$2E4A,q83-*	; VEOR pc,18,14
+	bra.s	q225wa
+q225wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q225wc
+	cnop	0,64
+q225wa:	bra.s	q225wb
+q225wc:
+	dc.w	$FEBA,$2E4A,q226-*	; VEOR pc,18,14
 	lea	($020C0231).l,a2
 	dc.w	$FE1A,$8043	; VLOADM 8+1,inc
 	move.l	#$6890FFD8,d7
@@ -5430,16 +9402,16 @@ rb37:
 	lea	($020C0134).l,a4
 	dc.w	$FE2C,$A648,$00B8	; VAND dis,10,6
 	dc.w	$FF05,$2353	; VSUB.W 21,2,3
-	dc.w	$FEFA,$294D,q84-*	; BSEL pc,18,25
+	dc.w	$FEFA,$294D,q227-*	; BSEL pc,18,25
 	dc.w	$FE09,$7F4A	; VEOR 9,7,15
 	dc.w	$FE39,$7D58,$020C,$0246	; VMUL88 abs.l,7,13
 	jmp	(tend).l
 	cnop	0,2
-q82:	dc.b	$27,$89,$E0,$5D,$14,$B3,$F8,$AE,$6B,$65,$4A,$C3,$C9,$AA,$A5,$3E
+q224:	dc.b	$27,$89,$E0,$5D,$14,$B3,$F8,$AE,$6B,$65,$4A,$C3,$C9,$AA,$A5,$3E
 	cnop	0,2
-q83:	dc.b	$75,$71,$55,$52,$41,$A4,$55,$E3,$5B,$02,$C0,$2E,$C2,$1A,$C3,$16
+q226:	dc.b	$75,$71,$55,$52,$41,$A4,$55,$E3,$5B,$02,$C0,$2E,$C2,$1A,$C3,$16
 	cnop	0,2
-q84:	dc.b	$00,$00,$F8,$1F,$00,$FF,$00,$01,$00,$00,$FF,$00,$00,$00,$FF,$FF
+q227:	dc.b	$00,$00,$F8,$1F,$00,$FF,$00,$01,$00,$00,$FF,$00,$00,$00,$FF,$FF
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -5453,6 +9425,18 @@ rd37:
 	bra.w	rd38
 rc38:
 ra38:
+	bra.s	p189wa
+p189wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p189wc
+	cnop	0,64
+p189wa:	bra.s	p189wb
+p189wc:
 	lea	($020C0122).l,a2
 	dc.w	$FED2,$5916	; psubusb 21,25
 	dc.w	$FF40,$0A03	; translo 0,26
@@ -5469,6 +9453,18 @@ ra38:
 	move.l	#$C060FFF3,d7
 	lea	($020C005D).l,a1
 	dc.w	$FEB1,$D515,$726B	; paddusw 29,5
+	bra.s	p190wa
+p190wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p190wc
+	cnop	0,64
+p190wa:	bra.s	p190wb
+p190wc:
 	dc.w	$FE01,$9E07	; pack3216 9,14
 	dc.w	$FF0C,$0A02	; transhi 0,10
 	lea	($020C012E).l,a4
@@ -5483,6 +9479,18 @@ ra38:
 	dc.w	$FEAA,$5339,$0093	; lsrq 21,3
 	dc.w	$FE0C,$0C02	; transhi 0,12
 	dc.w	$FF8C,$2004	; store 18,0
+	bra.s	p191wa
+p191wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p191wc
+	cnop	0,64
+p191wa:	bra.s	p191wb
+p191wc:
 	dc.w	$FE39,$190C,$020C,$00BF	; pavgb 1,9
 	dc.w	$FEC9,$D833	; pminuw 29,24
 	dc.w	$FF43,$5137	; pmaxuw 5,17
@@ -5497,6 +9505,18 @@ ra38:
 	add.l	d1,d3
 	lea	($020C00C8).l,a1
 	dc.w	$FE11,$CE07	; pack3216 12,14
+	bra.s	p192wa
+p192wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p192wc
+	cnop	0,64
+p192wa:	bra.s	p192wb
+p192wc:
 	add.l	d3,d1
 	dc.w	$FEC9,$DA05	; storem 29,26
 	dc.w	$FF4F,$1419	; pmula 1,20
@@ -5511,6 +9531,18 @@ ra38:
 	dc.w	$FE0B,$701C	; bflyb 7,0
 	dc.w	$FE82,$8911	; paddw 24,9
 	dc.w	$FE01,$5414	; paddusb 5,4
+	bra.s	p193wa
+p193wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p193wc
+	cnop	0,64
+p193wa:	bra.s	p193wb
+p193wc:
 	dc.w	$FF0C,$0E01	; load 0,14
 	lea	($020C0073).l,a4
 	dc.w	$FEDC,$D01C	; bflyb 29,16
@@ -5524,6 +9556,18 @@ ra38:
 	lea	($020BFFC1).l,a1
 	dc.w	$FEE9,$3922,$009E	; pcmphib 19,25
 	dc.w	$FECE,$6F18	; pmul88 22,31
+	bra.s	p194wa
+p194wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p194wc
+	cnop	0,64
+p194wa:	bra.s	p194wb
+p194wc:
 	dc.w	$FF02,$E004	; store 14,0
 	dc.w	$FFBF,$2D00,$59FD,$8D34	; vperm
 	add.l	d7,d4
@@ -5538,6 +9582,18 @@ ra38:
 rb38:
 	lea	($020C01B1).l,a5
 	dc.w	$FE15,$B343	; VLOADM 11+4,ind
+	bra.s	q228wa
+q228wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q228wc
+	cnop	0,64
+q228wa:	bra.s	q228wb
+q228wc:
 	dc.w	$FE03,$6657	; VSUBUS.W 3,6,6
 	dc.w	$FFC4,$724C	; VNOR 20,23,18
 	dc.w	$FEF9,$2146,$020C,$01EF	; PACKUSWB 18,17,abs.l
@@ -5551,6 +9607,18 @@ rb38:
 	dc.w	$FEC5,$D249	; VOR 5,29,18
 	dc.w	$FFC2,$2262	; MERGEB 18,18,18
 	dc.w	$FEBC,$3556,$D724,$6757,$9480,$E24F	; VSUBUS.B imm,19,5
+	bra.s	q231wa
+q231wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q231wc
+	cnop	0,64
+q231wa:	bra.s	q231wb
+q231wc:
 	lea	($020C01A5).l,a1
 	dc.w	$FE11,$2045	; VSTOREM 2+1,ind
 	dc.w	$4979,$020C,$03AA	; lea ($020C03AA).l,b4
@@ -5568,6 +9636,18 @@ rb38:
 	dc.w	$FEB9,$1544,$020C,$01E9	; STOREMASK 17,5,abs.l
 	lea	($020C019C).l,a3
 	dc.w	$FE23,$DD62	; MERGEB dec,13,13
+	bra.s	q232wa
+q232wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q232wc
+	cnop	0,64
+q232wa:	bra.s	q232wb
+q232wc:
 	move.l	#$FFFFFFDB,d6
 	lea	($020C0266).l,a5
 	dc.w	$FE35,$DE55,$6A54	; VADDUS.W idx,13,14
@@ -5577,7 +9657,7 @@ rb38:
 	dc.w	$FEF2,$3954,$7058	; VADDUS.B idx,19,25
 	lea	($020C01F9).l,a3
 	dc.w	$FE93,$9855	; VADDUS.W ind,25,8
-	dc.w	$FE3A,$885A,q87-*	; VMULHW pc,8,8
+	dc.w	$FE3A,$885A,q233-*	; VMULHW pc,8,8
 	lea	($020C0306).l,a1
 	dc.w	$FE29,$8145,$FF94	; VSTOREM 8+2,dis
 	lea	($020C01B7).l,a3
@@ -5588,7 +9668,7 @@ rb38:
 	dc.w	$FFC5,$5549	; VOR 21,21,21
 	jmp	(tend).l
 	cnop	0,2
-q87:	dc.b	$49,$C2,$43,$D7,$80,$0A,$BC,$F8,$FD,$8B,$57,$80,$FF,$12,$01,$D8
+q233:	dc.b	$49,$C2,$43,$D7,$80,$0A,$BC,$F8,$FD,$8B,$57,$80,$FF,$12,$01,$D8
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -5602,6 +9682,18 @@ rd38:
 	bra.w	rd39
 rc39:
 ra39:
+	bra.s	p195wa
+p195wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p195wc
+	cnop	0,64
+p195wa:	bra.s	p195wb
+p195wc:
 	dc.w	$FF00,$0803	; translo 0,8
 	dc.w	$FF4E,$4311	; paddw 4,19
 	add.l	d1,d6
@@ -5615,6 +9707,18 @@ ra39:
 	dc.w	$FE21,$1C39	; lsrq 1,12
 	lea	($020C012E).l,a0
 	dc.w	$FEE0,$DC0C	; pavgb 29,28
+	bra.s	p196wa
+p196wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p196wc
+	cnop	0,64
+p196wa:	bra.s	p196wb
+p196wc:
 	dc.w	$FE84,$9A32	; pminub 25,10
 	dc.w	$FEC6,$921B	; pmull 25,18
 	dc.w	$FF04,$4015	; paddusw 4,0
@@ -5630,6 +9734,18 @@ ra39:
 	lea	($020C004D).l,a4
 	dc.w	$FE9C,$6731	; pminsw 22,7
 	dc.w	$FE7F,$A90B,$63AB,$1C6F	; vperm
+	bra.s	p197wa
+p197wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p197wc
+	cnop	0,64
+p197wa:	bra.s	p197wb
+p197wc:
 	dc.w	$FE8E,$3506	; packuswb 19,5
 	add.l	d7,d1
 	dc.w	$FE8B,$3E1B	; pmull 19,14
@@ -5649,6 +9765,18 @@ ra39:
 rb39:
 	lea	($020C0221).l,a0
 	dc.w	$FE90,$3343	; VLOADM 19+4,ind
+	bra.s	q234wa
+q234wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q234wc
+	cnop	0,64
+q234wa:	bra.s	q234wb
+q234wc:
 	dc.w	$FEB9,$D050,$020C,$01AD	; VADD.B abs.l,29,0
 	lea	($020C026D).l,a2
 	dc.w	$FE5A,$0258	; VMUL88 inc,0,18
@@ -5663,6 +9791,18 @@ rb39:
 	dc.w	$FE0D,$D549	; VOR 13,13,5
 	lea	($020C024B).l,a3
 	dc.w	$FE93,$4744	; STOREMASK 20,7,ind
+	bra.s	q235wa
+q235wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q235wc
+	cnop	0,64
+q235wa:	bra.s	q235wb
+q235wc:
 	dc.w	$FE45,$5A50	; VADD.B 5,5,26
 	dc.w	$FFCA,$AC54	; VADDUS.B 26,26,28
 	lea	($020C0187).l,a4
@@ -5689,6 +9829,18 @@ rd39:
 	bra.w	rd40
 rc40:
 ra40:
+	bra.s	p198wa
+p198wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p198wc
+	cnop	0,64
+p198wa:	bra.s	p198wb
+p198wc:
 	dc.w	$FF4B,$A533	; pminuw 10,21
 	lea	($020C012E).l,a0
 	dc.w	$FED0,$8E1D	; bflyw 24,30
@@ -5706,6 +9858,18 @@ ra40:
 	lea	($020C00CF).l,a1
 	dc.w	$FE31,$0501,$22D6	; load 0,5
 	dc.w	$FEFF,$580F,$1E4A,$0319	; vperm
+	bra.s	p199wa
+p199wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p199wc
+	cnop	0,64
+p199wa:	bra.s	p199wb
+p199wc:
 	dc.w	$FF08,$0803	; translo 0,8
 	lea	($020C011B).l,a4
 	dc.w	$FE94,$4723	; pcmphiw 20,7
@@ -5723,6 +9887,18 @@ ra40:
 	lea	($020C00DB).l,a4
 	dc.w	$FE54,$122D	; pcmpgew 1,18
 	dc.w	$FF88,$4F11	; paddw 20,15
+	bra.s	p200wa
+p200wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p200wc
+	cnop	0,64
+p200wa:	bra.s	p200wb
+p200wc:
 	lea	($020C012B).l,a1
 	dc.w	$FE91,$7518	; pmul88 23,5
 	lea	($020C010F).l,a3
@@ -5741,6 +9917,18 @@ ra40:
 	dc.w	$FE94,$6A29	; bsel 22,10
 	lea	($020BFFD5).l,a0
 	dc.w	$FE68,$B31B,$00FD	; pmull 11,19
+	bra.s	p201wa
+p201wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p201wc
+	cnop	0,64
+p201wa:	bra.s	p201wb
+p201wc:
 	lea	($020C0108).l,a2
 	dc.w	$FE5A,$EB07	; pack3216 14,27
 	add.l	d7,d3
@@ -5756,6 +9944,18 @@ ra40:
 	dc.w	$FE08,$0603	; translo 0,6
 	lea	($020C004A).l,a4
 	dc.w	$FE24,$9921	; pcmpeqw 9,9
+	bra.s	p202wa
+p202wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p202wc
+	cnop	0,64
+p202wa:	bra.s	p202wb
+p202wc:
 	lea	($020C00FE).l,a3
 	dc.w	$FE1B,$970B	; pandn 9,7
 	dc.w	$FE46,$BB0B	; pandn 11,27
@@ -5770,9 +9970,21 @@ ra40:
 rb40:
 	lea	($020C026E).l,a0
 	dc.w	$FE10,$4343	; VLOADM 4+4,ind
+	bra.s	q236wa
+q236wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q236wc
+	cnop	0,64
+q236wa:	bra.s	q236wb
+q236wc:
 	dc.w	$FE43,$084C	; VNOR 3,0,24
 	dc.w	$FFC8,$8853	; VSUB.W 24,24,24
-	dc.w	$FEFA,$4868,q88-*	; VAVG.B pc,20,24
+	dc.w	$FEFA,$4868,q237-*	; VAVG.B pc,20,24
 	dc.w	$FEF9,$8247,$020C,$022A	; PACKPIX 24,18,abs.l
 	lea	($020C0196).l,a5
 	dc.w	$FE95,$7E63	; MERGEW ind,23,14
@@ -5785,6 +9997,18 @@ rb40:
 	lea	($020C01AD).l,a4
 	dc.w	$FE74,$3147,$06C4	; PACKPIX 3,17,idx
 	dc.w	$FE05,$555A	; VMULHW 5,5,5
+	bra.s	q238wa
+q238wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q238wc
+	cnop	0,64
+q238wa:	bra.s	q238wb
+q238wc:
 	dc.w	$FE05,$5362	; MERGEB 5,5,3
 	dc.w	$FE0F,$3357	; VSUBUS.W 15,3,3
 	dc.w	$FE8C,$834A	; VEOR 12,24,3
@@ -5800,11 +10024,23 @@ rb40:
 	dc.w	$FFCD,$D052	; VSUB.B 29,29,16
 	lea	($020C0266).l,a1
 	dc.w	$FE11,$E045	; VSTOREM 14+1,ind
+	bra.s	q239wa
+q239wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q239wc
+	cnop	0,64
+q239wa:	bra.s	q239wb
+q239wc:
 	dc.w	$FE0A,$BE68	; VAVG.B 10,11,14
 	dc.w	$FE79,$EE47,$020C,$0192	; PACKPIX 14,30,abs.l
 	jmp	(tend).l
 	cnop	0,2
-q88:	dc.b	$0E,$34,$18,$B0,$C4,$50,$9E,$A3,$D7,$96,$47,$EE,$0E,$29,$5E,$A1
+q237:	dc.b	$0E,$34,$18,$B0,$C4,$50,$9E,$A3,$D7,$96,$47,$EE,$0E,$29,$5E,$A1
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -5818,6 +10054,18 @@ rd40:
 	bra.w	rd41
 rc41:
 ra41:
+	bra.s	p203wa
+p203wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p203wc
+	cnop	0,64
+p203wa:	bra.s	p203wb
+p203wc:
 	add.l	d1,d0
 	dc.w	$FE8B,$1B06	; packuswb 17,11
 	move.l	#$03CCFFEA,d3
@@ -5833,6 +10081,18 @@ ra41:
 	dc.w	$FE4D,$6C06	; packuswb 6,28
 	dc.w	$FEF9,$6223,$020C,$010F	; pcmphiw 22,18
 	dc.w	$FE42,$A42E	; pcmpgtb 10,20
+	bra.s	p204wa
+p204wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p204wc
+	cnop	0,64
+p204wa:	bra.s	p204wb
+p204wc:
 	lea	($020C00EA).l,a1
 	dc.w	$FED9,$3318	; pmul88 19,19
 	lea	($020C0121).l,a4
@@ -5847,6 +10107,18 @@ ra41:
 	dc.w	$FE4B,$361C	; bflyb 3,22
 	dc.w	$FE4A,$162D	; pcmpgew 1,22
 	dc.w	$FF00,$0602	; transhi 0,6
+	bra.s	p205wa
+p205wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p205wc
+	cnop	0,64
+p205wa:	bra.s	p205wb
+p205wc:
 	dc.w	$FF8E,$C922	; pcmphib 28,9
 	lea	($020C00CC).l,a5
 	dc.w	$FE9D,$8004	; store 24,0
@@ -5861,6 +10133,18 @@ ra41:
 	dc.w	$FF0C,$0B01	; load 0,11
 	lea	($020C009A).l,a3
 	dc.w	$FEAB,$0004,$0042	; store 16,0
+	bra.s	p206wa
+p206wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p206wc
+	cnop	0,64
+p206wa:	bra.s	p206wb
+p206wc:
 	dc.w	$FE79,$5533,$020C,$008A	; pminuw 5,21
 	dc.w	$FE07,$BD34	; pmaxsb 11,13
 	dc.w	$FE45,$1A16	; psubusb 1,26
@@ -5876,6 +10160,18 @@ ra41:
 	dc.w	$FF46,$3813	; psubw 3,24
 	dc.w	$FE04,$0301	; load 0,3
 	dc.w	$FEC4,$E019	; pmula 30,16
+	bra.s	p207wa
+p207wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p207wc
+	cnop	0,64
+p207wa:	bra.s	p207wb
+p207wc:
 	dc.w	$FE01,$0139	; lsrq 0,1
 	lea	($020C004B).l,a1
 	dc.w	$FEA1,$E820	; pcmpeqb 30,8
@@ -5892,6 +10188,18 @@ ra41:
 	lea	($020C0080).l,a1
 	dc.w	$FE19,$E911	; paddw 14,9
 	dc.w	$FF42,$2C13	; psubw 2,28
+	bra.s	p208wa
+p208wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p208wc
+	cnop	0,64
+p208wa:	bra.s	p208wb
+p208wc:
 	dc.w	$FEC6,$7024	; storec 23,16
 	lea	($020C00CC).l,a1
 	dc.w	$FE29,$0E01,$0036	; load 0,14
@@ -5900,6 +10208,18 @@ ra41:
 rb41:
 	lea	($020C018F).l,a2
 	dc.w	$FE12,$E343	; VLOADM 14+4,ind
+	bra.s	q240wa
+q240wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q240wc
+	cnop	0,64
+q240wa:	bra.s	q240wb
+q240wc:
 	dc.w	$FE40,$0A4C	; VNOR 0,0,26
 	dc.w	$FFCB,$7A59	; VMULA 27,23,26
 	lea	($020C0256).l,a5
@@ -5912,12 +10232,24 @@ rb41:
 	dc.w	$FE79,$3848,$020C,$01D4	; VAND abs.l,3,24
 	dc.w	$FFC8,$845B	; VMULLW 24,24,20
 	dc.w	$FF04,$0A4F	; P2C 20,6,10
+	bra.s	q241wa
+q241wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q241wc
+	cnop	0,64
+q241wa:	bra.s	q241wb
+q241wc:
 	dc.w	$FEC3,$BE57	; VSUBUS.W 3,27,30
 	dc.w	$FE79,$AE46,$020C,$026D	; PACKUSWB 10,30,abs.l
 	dc.w	$FFCE,$E650	; VADD.B 30,30,22
 	lea	($020C01C1).l,a3
 	dc.w	$FE93,$8782	; ADDRLDM 8+8,ind
-	dc.w	$FE7A,$DB61,q89-*	; UNPACKBUSW pc,13,27
+	dc.w	$FE7A,$DB61,q242-*	; UNPACKBUSW pc,13,27
 	dc.w	$FFC9,$CE5A	; VMULHW 25,28,30
 	dc.w	$FE42,$4E41	; SPLATB 2,30
 	lea	($020C01CD).l,a5
@@ -5927,6 +10259,18 @@ rb41:
 	lea	($020C0196).l,a4
 	dc.w	$FE34,$8782,$7670	; ADDRLDM 8+8,idx
 	dc.w	$FF44,$1A4A	; VEOR 20,1,26
+	bra.s	q243wa
+q243wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q243wc
+	cnop	0,64
+q243wa:	bra.s	q243wb
+q243wc:
 	dc.w	$FFC6,$7050	; VADD.B 22,23,16
 	dc.w	$FE42,$5952	; VSUB.B 2,5,25
 	dc.w	$FE05,$8841	; SPLATL 5,8
@@ -5942,6 +10286,18 @@ rb41:
 	lea	($020C02BB).l,a1
 	dc.w	$FE21,$3344	; STOREMASK 3,3,dec
 	dc.w	$FF0F,$0360	; UNPACKPIX 31,22,3
+	bra.s	q244wa
+q244wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q244wc
+	cnop	0,64
+q244wa:	bra.s	q244wb
+q244wc:
 	dc.w	$FE03,$4361	; UNPACKBUSW 3,4,3
 	dc.w	$FE08,$1871	; VLSL1 8,4,8
 	lea	($020C028E).l,a5
@@ -5958,10 +10314,22 @@ rb41:
 	move.l	#$F49BFFF8,d6
 	lea	($020C02C2).l,a2
 	dc.w	$FE32,$0053,$60D2	; VSUB.W idx,0,0
+	bra.s	q245wa
+q245wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q245wc
+	cnop	0,64
+q245wa:	bra.s	q245wb
+q245wc:
 	dc.w	$FE45,$C141	; SPLATW 5,17
 	jmp	(tend).l
 	cnop	0,2
-q89:	dc.b	$00,$42,$E5,$2F,$00,$34,$08,$B0,$00,$AD,$F1,$1F,$80,$83,$97,$89
+q242:	dc.b	$00,$42,$E5,$2F,$00,$34,$08,$B0,$00,$AD,$F1,$1F,$80,$83,$97,$89
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -5975,6 +10343,18 @@ rd41:
 	bra.w	rd42
 rc42:
 ra42:
+	bra.s	p209wa
+p209wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p209wc
+	cnop	0,64
+p209wa:	bra.s	p209wb
+p209wc:
 	dc.w	$FFC2,$FA07	; pack3216 31,26
 	lea	($020C00AD).l,a2
 	dc.w	$FE22,$AD24	; storec 10,13
@@ -5995,6 +10375,18 @@ ra42:
 	lea	($020C005C).l,a2
 	dc.w	$FE92,$1C07	; pack3216 17,12
 	dc.w	$FE01,$0A1E	; unpack1632 0,10
+	bra.s	p210wa
+p210wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p210wc
+	cnop	0,64
+p210wa:	bra.s	p210wb
+p210wc:
 	dc.w	$FE80,$7F29	; bsel 23,15
 	dc.w	$FF08,$0603	; translo 0,6
 	dc.w	$FE39,$021E,$020C,$00A3	; unpack1632 0,2
@@ -6007,6 +10399,18 @@ ra42:
 	dc.w	$FF09,$9018	; pmul88 9,0
 	dc.w	$FEC5,$F230	; pminsb 31,18
 	dc.w	$FE4D,$622D	; pcmpgew 6,18
+	bra.s	p211wa
+p211wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p211wc
+	cnop	0,64
+p211wa:	bra.s	p211wb
+p211wc:
 	dc.w	$FEC3,$5708	; pand 21,23
 	dc.w	$FF8A,$5E25	; storeilm 21,14
 	dc.w	$FFCA,$1316	; psubusb 17,19
@@ -6023,6 +10427,18 @@ ra42:
 	dc.w	$FE32,$F918,$38C6	; pmul88 15,9
 	add.l	d6,d7
 	add.l	d0,d3
+	bra.s	p212wa
+p212wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p212wc
+	cnop	0,64
+p212wa:	bra.s	p212wb
+p212wc:
 	dc.w	$FEF9,$221D,$020C,$00BD	; bflyw 18,18
 	dc.w	$FE44,$0203	; translo 0,18
 	lea	($020C006C).l,a2
@@ -6036,12 +10452,36 @@ ra42:
 	dc.w	$FEBF,$F604,$F84B,$0327	; vperm
 	add.l	d6,d0
 	add.l	d1,d4
+	bra.s	p213wa
+p213wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p213wc
+	cnop	0,64
+p213wa:	bra.s	p213wb
+p213wc:
 	lea	($020C005A).l,a0
 	dc.w	$FE10,$7729	; bsel 7,7
 	jmp	(tend).l
 rb42:
 	lea	($020C01DD).l,a2
 	dc.w	$FE12,$E343	; VLOADM 14+4,ind
+	bra.s	q246wa
+q246wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q246wc
+	cnop	0,64
+q246wa:	bra.s	q246wb
+q246wc:
 	dc.w	$FF04,$3B51	; VADD.W 20,3,11
 	move.l	#$B4E90023,d3
 	lea	($020C0242).l,a3
@@ -6061,6 +10501,18 @@ rb42:
 	move.l	#$FFFFFFF9,d5
 	lea	($020C0234).l,a4
 	dc.w	$FE74,$4D64,$5C53	; MERGEL idx,4,29
+	bra.s	q247wa
+q247wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q247wc
+	cnop	0,64
+q247wa:	bra.s	q247wb
+q247wc:
 	dc.w	$FFC7,$DE4A	; VEOR 23,29,30
 	dc.w	$FF0F,$0F60	; UNPACKPIX 31,30,15
 	move.l	#$00000010,d0
@@ -6078,6 +10530,18 @@ rb42:
 	move.l	#$E732FFFE,d2
 	lea	($020C0294).l,a3
 	dc.w	$FEB3,$2246,$249F	; PACKUSWB 18,2,idx
+	bra.s	q248wa
+q248wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q248wc
+	cnop	0,64
+q248wa:	bra.s	q248wb
+q248wc:
 	lea	($020C01FD).l,a2
 	dc.w	$FEDA,$2752	; VSUB.B inc,18,23
 	dc.w	$4979,$020C,$0248	; lea ($020C0248).l,b4
@@ -6111,6 +10575,18 @@ rd42:
 	bra.w	rd43
 rc43:
 ra43:
+	bra.s	p214wa
+p214wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p214wc
+	cnop	0,64
+p214wa:	bra.s	p214wb
+p214wc:
 	dc.w	$FE82,$2F31	; pminsw 18,15
 	dc.w	$FE47,$B111	; paddw 11,17
 	lea	($020C00A3).l,a1
@@ -6125,6 +10601,18 @@ ra43:
 	add.l	d2,d2
 	dc.w	$FE41,$4139	; lsrq 4,17
 	add.l	d4,d2
+	bra.s	p215wa
+p215wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p215wc
+	cnop	0,64
+p215wa:	bra.s	p215wb
+p215wc:
 	lea	($020C0117).l,a1
 	dc.w	$FE61,$D12E	; pcmpgtb 13,17
 	dc.w	$FEC2,$3D16	; psubusb 19,29
@@ -6142,6 +10630,18 @@ ra43:
 	lea	($020C00C7).l,a0
 	dc.w	$FE98,$8329	; bsel 24,3
 	dc.w	$FF4B,$F510	; paddb 15,21
+	bra.s	p216wa
+p216wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p216wc
+	cnop	0,64
+p216wa:	bra.s	p216wb
+p216wc:
 	dc.w	$FF8E,$1534	; pmaxsb 17,5
 	dc.w	$FECE,$BF30	; pminsb 27,31
 	dc.w	$FE06,$2D24	; storec 2,13
@@ -6156,6 +10656,18 @@ ra43:
 	lea	($020C00F5).l,a1
 	dc.w	$FE19,$BB15	; paddusw 11,11
 	dc.w	$FF3F,$1302,$4260,$88BB	; vperm
+	bra.s	p217wa
+p217wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p217wc
+	cnop	0,64
+p217wa:	bra.s	p217wb
+p217wc:
 	lea	($020C006F).l,a5
 	dc.w	$FE2D,$1E09,$FFF3	; por 1,14
 	lea	($020C0071).l,a4
@@ -6174,6 +10686,18 @@ ra43:
 rb43:
 	lea	($020C0234).l,a0
 	dc.w	$FE90,$0343	; VLOADM 16+4,ind
+	bra.s	q249wa
+q249wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q249wc
+	cnop	0,64
+q249wa:	bra.s	q249wb
+q249wc:
 	dc.w	$FE06,$1154	; VADDUS.B 6,1,1
 	lea	($020C026F).l,a3
 	dc.w	$0CF9,$1413,$020C,$01AD	; VMOVE16C.WM abs.l,ind
@@ -6189,6 +10713,18 @@ rb43:
 	dc.w	$FE04,$CE41	; SPLATW 4,14
 	lea	($020C0246).l,a2
 	dc.w	$FE9A,$4043	; VLOADM 20+1,inc
+	bra.s	q251wa
+q251wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q251wc
+	cnop	0,64
+q251wa:	bra.s	q251wb
+q251wc:
 	dc.w	$FF02,$DB48	; VAND 18,13,11
 	lea	($020C010F).l,a4
 	dc.w	$FE2C,$DB48,$011B	; VAND dis,13,11
@@ -6208,6 +10744,18 @@ rb43:
 	dc.w	$FFC1,$3F4A	; VEOR 17,19,31
 	lea	($020C019E).l,a3
 	dc.w	$FE13,$87C2	; ADDRLDM 8+8,ind
+	bra.s	q253wa
+q253wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q253wc
+	cnop	0,64
+q253wa:	bra.s	q253wb
+q253wc:
 	lea	($020C0183).l,a5
 	lea	($020C0232).l,a2
 	dc.w	$0ED2,$D41D	; VMOVE16.WM ind,inc
@@ -6231,6 +10779,18 @@ rb43:
 	lea	($020C0139).l,a5
 	dc.w	$FE35,$9858,$6042	; VMUL88 idx,9,8
 	dc.w	$FE02,$CE41	; SPLATW 2,14
+	bra.s	q255wa
+q255wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q255wc
+	cnop	0,64
+q255wa:	bra.s	q255wb
+q255wc:
 	dc.w	$FE03,$8141	; SPLATL 3,1
 	lea	($020C0227).l,a2
 	dc.w	$FE12,$C152	; VSUB.B ind,12,1
@@ -6258,6 +10818,18 @@ rd43:
 	bra.w	rd44
 rc44:
 ra44:
+	bra.s	p218wa
+p218wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p218wc
+	cnop	0,64
+p218wa:	bra.s	p218wb
+p218wc:
 	add.l	d4,d6
 	dc.w	$FE09,$6520	; pcmpeqb 6,5
 	lea	($020C008E).l,a4
@@ -6273,6 +10845,18 @@ ra44:
 	dc.w	$FF07,$AE09	; por 10,14
 	dc.w	$FE80,$0826	; storem3 16,8
 	dc.w	$FE87,$4313	; psubw 20,3
+	bra.s	p219wa
+p219wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p219wc
+	cnop	0,64
+p219wa:	bra.s	p219wb
+p219wc:
 	dc.w	$FF0A,$0A1E	; unpack1632 0,10
 	dc.w	$FF40,$0803	; translo 0,24
 	dc.w	$FFBF,$B205,$8B08,$CB7C	; vperm
@@ -6286,6 +10870,18 @@ ra44:
 	dc.w	$FE1C,$F407	; pack3216 15,4
 	dc.w	$FF0C,$021E	; unpack1632 0,2
 	dc.w	$FE80,$3026	; storem3 19,0
+	bra.s	p220wa
+p220wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p220wc
+	cnop	0,64
+p220wa:	bra.s	p220wb
+p220wc:
 	dc.w	$FE45,$1007	; pack3216 1,16
 	move.l	#$FFFFFFDF,d4
 	lea	($020C0054).l,a1
@@ -6306,6 +10902,18 @@ ra44:
 	lea	($020C0132).l,a1
 	dc.w	$FE99,$5C2D	; pcmpgew 21,12
 	dc.w	$FE04,$0C03	; translo 0,12
+	bra.s	p221wa
+p221wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p221wc
+	cnop	0,64
+p221wa:	bra.s	p221wb
+p221wc:
 	lea	($020C0112).l,a3
 	dc.w	$FE93,$A517	; psubusw 26,5
 	move.l	#$00000012,d1
@@ -6324,6 +10932,18 @@ ra44:
 	dc.w	$FE09,$AB29	; bsel 10,11
 	dc.w	$FE40,$3E33	; pminuw 3,30
 	dc.w	$FF4C,$D917	; psubusw 13,25
+	bra.s	p222wa
+p222wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p222wc
+	cnop	0,64
+p222wa:	bra.s	p222wb
+p222wc:
 	move.l	#$D366FFE3,d5
 	lea	($020C00D2).l,a0
 	dc.w	$FEB0,$9010,$5033	; paddb 25,0
@@ -6342,6 +10962,18 @@ ra44:
 	dc.w	$FE08,$2004	; store 2,0
 	dc.w	$FF84,$2506	; packuswb 18,5
 	dc.w	$FF3F,$240B,$55A9,$BE5D	; vperm
+	bra.s	p223wa
+p223wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p223wc
+	cnop	0,64
+p223wa:	bra.s	p223wb
+p223wc:
 	lea	($020C0081).l,a2
 	dc.w	$FE9A,$D810	; paddb 29,8
 	dc.w	$FEC6,$0411	; paddw 16,20
@@ -6350,8 +10982,20 @@ ra44:
 rb44:
 	lea	($020C01C0).l,a2
 	dc.w	$FE12,$7343	; VLOADM 7+4,ind
+	bra.s	q257wa
+q257wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q257wc
+	cnop	0,64
+q257wa:	bra.s	q257wb
+q257wc:
 	dc.w	$FECB,$054A	; VEOR 11,16,21
-	dc.w	$FE3A,$0E4E,q94-*	; C2P pc,21,14
+	dc.w	$FE3A,$0E4E,q258-*	; C2P pc,21,14
 	dc.w	$FE0E,$0E4E	; C2P 14,12,14
 	dc.w	$FF86,$2161	; UNPACKBUSW 22,18,1
 	dc.w	$4579,$020C,$029F	; lea ($020C029F).l,b2
@@ -6359,12 +11003,24 @@ rb44:
 	dc.w	$FEB9,$4847,$020C,$021E	; PACKPIX 20,8,abs.l
 	dc.w	$FE06,$0C53	; VSUB.W 6,0,12
 	dc.w	$FE05,$C963	; MERGEW 5,12,9
-	dc.w	$FE3A,$9953,q95-*	; VSUB.W pc,9,9
+	dc.w	$FE3A,$9953,q259-*	; VSUB.W pc,9,9
 	lea	($020C01F8).l,a3
 	lea	($020C02B7).l,a0
 	dc.w	$0EE0,$5413	; VMOVE16 dec,ind
 	lea	($020C01E9).l,a1
 	dc.w	$FE11,$0960	; UNPACKPIX ind,9,9
+	bra.s	q260wa
+q260wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q260wc
+	cnop	0,64
+q260wa:	bra.s	q260wb
+q260wc:
 	dc.w	$FE49,$9F57	; VSUBUS.W 9,9,31
 	move.l	#$00000009,d4
 	lea	($020C0200).l,a3
@@ -6383,6 +11039,18 @@ rb44:
 	lea	($020C021D).l,a1
 	dc.w	$0CD1,$7415	; VMOVE16C.WM ind,ind
 	dc.w	$FF01,$844D	; BSEL 17,8,4
+	bra.s	q262wa
+q262wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q262wc
+	cnop	0,64
+q262wa:	bra.s	q262wb
+q262wc:
 	dc.w	$FE07,$0D4E	; C2P 7,25,13
 	dc.w	$FE4D,$064D	; BSEL 13,0,22
 	dc.w	$FF43,$064E	; C2P 19,22,22
@@ -6391,9 +11059,9 @@ rb44:
 	dc.w	$FE4D,$1A71	; VLSL1 13,26,26
 	jmp	(tend).l
 	cnop	0,2
-q94:	dc.b	$CC,$CF,$D4,$05,$66,$75,$19,$31,$5F,$66,$2B,$6F,$43,$1C,$E3,$BF
+q258:	dc.b	$CC,$CF,$D4,$05,$66,$75,$19,$31,$5F,$66,$2B,$6F,$43,$1C,$E3,$BF
 	cnop	0,2
-q95:	dc.b	$00,$01,$FE,$FE,$7F,$80,$01,$FE,$00,$FF,$FF,$01,$FE,$FF,$FF,$01
+q259:	dc.b	$00,$01,$FE,$FE,$7F,$80,$01,$FE,$00,$FF,$FF,$01,$FE,$FF,$FF,$01
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -6407,6 +11075,18 @@ rd44:
 	bra.w	rd45
 rc45:
 ra45:
+	bra.s	p224wa
+p224wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p224wc
+	cnop	0,64
+p224wa:	bra.s	p224wb
+p224wc:
 	dc.w	$FE39,$9F1A,$020C,$00E8	; pmulh 9,15
 	add.l	d4,d3
 	dc.w	$FEC7,$7F07	; pack3216 23,31
@@ -6420,6 +11100,18 @@ ra45:
 	dc.w	$FE34,$081E,$7AEB	; unpack1632 0,8
 	add.l	d4,d1
 	dc.w	$FEC2,$0816	; psubusb 16,24
+	bra.s	p225wa
+p225wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p225wc
+	cnop	0,64
+p225wa:	bra.s	p225wb
+p225wc:
 	lea	($020C00F2).l,a1
 	dc.w	$FE11,$0A01	; load 0,10
 	lea	($020C00DA).l,a1
@@ -6435,6 +11127,18 @@ ra45:
 	dc.w	$FE62,$8E1D	; bflyw 8,30
 	dc.w	$FE0C,$0003	; translo 0,0
 	dc.w	$FF84,$141D	; bflyw 17,4
+	bra.s	p226wa
+p226wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p226wc
+	cnop	0,64
+p226wa:	bra.s	p226wb
+p226wc:
 	dc.w	$FE44,$C434	; pmaxsb 12,20
 	add.l	d0,d6
 	dc.w	$FE00,$6E1C	; bflyb 6,14
@@ -6452,6 +11156,18 @@ ra45:
 	add.l	d0,d1
 	dc.w	$FE4C,$0C1E	; unpack1632 0,28
 	dc.w	$FE86,$3830	; pminsb 19,8
+	bra.s	p227wa
+p227wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p227wc
+	cnop	0,64
+p227wa:	bra.s	p227wb
+p227wc:
 	dc.w	$FE8C,$A61D	; bflyw 26,6
 	dc.w	$FF44,$2109	; por 2,17
 	dc.w	$FF4B,$221C	; bflyb 2,18
@@ -6463,13 +11179,25 @@ ra45:
 rb45:
 	lea	($020C018F).l,a4
 	dc.w	$FE94,$7343	; VLOADM 23+4,ind
+	bra.s	q263wa
+q263wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q263wc
+	cnop	0,64
+q263wa:	bra.s	q263wb
+q263wc:
 	dc.w	$FF09,$094F	; P2C 25,0,9
 	dc.w	$FE3C,$494B,$23CC,$23CC,$23CC,$23CC	; VANDN imm,4,9
 	dc.w	$FE44,$0160	; UNPACKPIX 4,9,17
 	dc.w	$FEC1,$2268	; VAVG.B 1,18,18
 	lea	($020C0248).l,a2
 	dc.w	$FE1A,$1870	; VLSR1 inc,6,8
-	dc.w	$FE7A,$8556,q98-*	; VSUBUS.B pc,8,21
+	dc.w	$FE7A,$8556,q265-*	; VSUBUS.B pc,8,21
 	dc.w	$FEF9,$5858,$020C,$028B	; VMUL88 abs.l,21,24
 	lea	($020C0271).l,a4
 	dc.w	$FEEC,$8C46,$FFB1	; PACKUSWB 24,28,dis
@@ -6477,9 +11205,21 @@ rb45:
 	dc.w	$FFC1,$6B4D	; BSEL 17,22,27
 	lea	($020C01A2).l,a2
 	dc.w	$FEDA,$CB57	; VSUBUS.W inc,28,27
+	bra.s	q266wa
+q266wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q266wc
+	cnop	0,64
+q266wa:	bra.s	q266wb
+q266wc:
 	lea	($020C00FB).l,a4
 	dc.w	$FE6C,$DC68,$00A4	; VAVG.B dis,13,28
-	dc.w	$FEBA,$0057,q99-*	; VSUBUS.W pc,16,0
+	dc.w	$FEBA,$0057,q267-*	; VSUBUS.W pc,16,0
 	dc.w	$FE48,$E157	; VSUBUS.W 8,14,17
 	lea	($020C031A).l,a2
 	dc.w	$FEAA,$115A,$FF14	; VMULHW dis,17,1
@@ -6490,16 +11230,28 @@ rb45:
 	dc.w	$0EE1,$541D	; VMOVE16 dec,inc
 	lea	($020C0246).l,a5
 	dc.w	$FE15,$2153	; VSUB.W ind,2,1
-	dc.w	$FE3A,$014F,q100-*	; P2C pc,19,1
-	dc.w	$FE3A,$1759,q101-*	; VMULA pc,1,7
+	dc.w	$FE3A,$014F,q268-*	; P2C pc,19,1
+	dc.w	$FE3A,$1759,q269-*	; VMULA pc,1,7
 	dc.w	$FE47,$1071	; VLSL1 7,30,16
 	dc.w	$FEF9,$3055,$020C,$0233	; VADDUS.W abs.l,19,16
+	bra.s	q270wa
+q270wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q270wc
+	cnop	0,64
+q270wa:	bra.s	q270wb
+q270wc:
 	dc.w	$FF80,$085B	; VMULLW 16,16,8
 	dc.w	$FE48,$8B48	; VAND 8,8,27
 	lea	($020C023F).l,a5
 	dc.w	$FE95,$A644	; STOREMASK 26,6,ind
 	dc.w	$FF42,$0B46	; PACKUSWB 0,27,18
-	dc.w	$FEBA,$344B,q102-*	; VANDN pc,19,4
+	dc.w	$FEBA,$344B,q271-*	; VANDN pc,19,4
 	move.l	#$B234FFE9,d5
 	lea	($020C025E).l,a4
 	dc.w	$FE34,$4744,$504C	; STOREMASK 4,7,idx
@@ -6512,6 +11264,18 @@ rb45:
 	dc.w	$FE89,$D348	; VAND 9,29,3
 	lea	($020C0265).l,a2
 	dc.w	$FE92,$5045	; VSTOREM 21+1,ind
+	bra.s	q272wa
+q272wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q272wc
+	cnop	0,64
+q272wa:	bra.s	q272wb
+q272wc:
 	move.l	#$FFFFFFE8,d1
 	lea	($020C0319).l,a5
 	dc.w	$FEF5,$5555,$1CC4	; VADDUS.W idx,21,21
@@ -6520,15 +11284,15 @@ rb45:
 	dc.w	$FFC5,$6554	; VADDUS.B 21,22,21
 	jmp	(tend).l
 	cnop	0,2
-q98:	dc.b	$6E,$16,$C8,$0E,$0C,$51,$04,$EB,$2F,$AA,$E5,$69,$A3,$82,$CE,$A4
+q265:	dc.b	$6E,$16,$C8,$0E,$0C,$51,$04,$EB,$2F,$AA,$E5,$69,$A3,$82,$CE,$A4
 	cnop	0,2
-q99:	dc.b	$C6,$FD,$3C,$2C,$47,$6F,$B3,$1A,$39,$39,$27,$8C,$93,$20,$A9,$9D
+q267:	dc.b	$C6,$FD,$3C,$2C,$47,$6F,$B3,$1A,$39,$39,$27,$8C,$93,$20,$A9,$9D
 	cnop	0,2
-q100:	dc.b	$49,$B6,$69,$74,$00,$79,$12,$CB,$FF,$EC,$23,$82,$FF,$6F,$E6,$C8
+q268:	dc.b	$49,$B6,$69,$74,$00,$79,$12,$CB,$FF,$EC,$23,$82,$FF,$6F,$E6,$C8
 	cnop	0,2
-q101:	dc.b	$3E,$F7,$93,$9F,$CE,$26,$22,$D9,$F2,$CF,$37,$49,$A9,$31,$51,$EE
+q269:	dc.b	$3E,$F7,$93,$9F,$CE,$26,$22,$D9,$F2,$CF,$37,$49,$A9,$31,$51,$EE
 	cnop	0,2
-q102:	dc.b	$7F,$FE,$7F,$01,$FF,$00,$01,$FF,$01,$01,$FF,$7F,$FE,$01,$80,$7F
+q271:	dc.b	$7F,$FE,$7F,$01,$FF,$00,$01,$FF,$01,$01,$FF,$7F,$FE,$01,$80,$7F
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -6542,6 +11306,18 @@ rd45:
 	bra.w	rd46
 rc46:
 ra46:
+	bra.s	p228wa
+p228wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p228wc
+	cnop	0,64
+p228wa:	bra.s	p228wb
+p228wc:
 	dc.w	$FF00,$0602	; transhi 0,6
 	lea	($020C00A1).l,a5
 	dc.w	$FEDD,$3E07	; pack3216 19,30
@@ -6555,6 +11331,18 @@ ra46:
 	add.l	d7,d3
 	dc.w	$FF0D,$EB37	; pmaxuw 14,11
 	dc.w	$FEC5,$C633	; pminuw 28,22
+	bra.s	p229wa
+p229wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p229wc
+	cnop	0,64
+p229wa:	bra.s	p229wb
+p229wc:
 	dc.w	$FEF9,$7C18,$020C,$0118	; pmul88 23,28
 	lea	($020C00CE).l,a5
 	dc.w	$FE15,$061E	; unpack1632 0,6
@@ -6570,6 +11358,18 @@ ra46:
 	dc.w	$FF4E,$3E35	; pmaxsw 3,30
 	dc.w	$FE4B,$6611	; paddw 6,22
 	dc.w	$FE01,$0A1E	; unpack1632 0,10
+	bra.s	p230wa
+p230wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p230wc
+	cnop	0,64
+p230wa:	bra.s	p230wb
+p230wc:
 	lea	($020C00F0).l,a2
 	dc.w	$FE9A,$012D	; pcmpgew 16,1
 	add.l	d5,d2
@@ -6587,6 +11387,18 @@ ra46:
 	dc.w	$FE39,$5639,$020C,$00C9	; lsrq 5,6
 	lea	($020C00A6).l,a0
 	dc.w	$FE58,$061E	; unpack1632 0,22
+	bra.s	p231wa
+p231wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p231wc
+	cnop	0,64
+p231wa:	bra.s	p231wb
+p231wc:
 	dc.w	$FE7F,$F00B,$4355,$8793	; vperm
 	dc.w	$FF4D,$5033	; pminuw 5,16
 	dc.w	$FE0C,$0E02	; transhi 0,14
@@ -6599,6 +11411,18 @@ ra46:
 	dc.w	$FE48,$BE07	; pack3216 11,30
 	dc.w	$FF43,$5D08	; pand 5,29
 	dc.w	$FF0B,$0D01	; load 0,13
+	bra.s	p232wa
+p232wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p232wc
+	cnop	0,64
+p232wa:	bra.s	p232wb
+p232wc:
 	lea	($020C0063).l,a0
 	dc.w	$FEA8,$1A21,$00A4	; pcmpeqw 17,10
 	dc.w	$FE48,$0203	; translo 0,18
@@ -6615,6 +11439,18 @@ ra46:
 	lea	($020C0168).l,a2
 	dc.w	$FEB2,$8106,$4C86	; packuswb 24,1
 	dc.w	$FF80,$CA11	; paddw 28,10
+	bra.s	p233wa
+p233wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p233wc
+	cnop	0,64
+p233wa:	bra.s	p233wb
+p233wc:
 	dc.w	$FE43,$0F01	; load 0,31
 	dc.w	$FE0A,$2117	; psubusw 2,1
 	dc.w	$FFC7,$8E32	; pminub 24,30
@@ -6634,13 +11470,25 @@ ra46:
 rb46:
 	lea	($020C027B).l,a3
 	dc.w	$FE93,$5343	; VLOADM 21+4,ind
+	bra.s	q273wa
+q273wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q273wc
+	cnop	0,64
+q273wa:	bra.s	q273wb
+q273wc:
 	dc.w	$FF07,$084F	; P2C 23,7,8
 	lea	($020C01B6).l,a5
 	dc.w	$FE65,$875A	; VMULHW dec,8,23
 	lea	($020C00D0).l,a1
 	dc.w	$FEE9,$764B,$010E	; VANDN dis,23,22
 	dc.w	$FE48,$0660	; UNPACKPIX 8,14,22
-	dc.w	$FEFA,$7256,q103-*	; VSUBUS.B pc,23,18
+	dc.w	$FEFA,$7256,q274-*	; VSUBUS.B pc,23,18
 	lea	($020C01A0).l,a5
 	dc.w	$FEA5,$8782	; ADDRLDM 8+8,dec
 	lea	($020C0208).l,a3
@@ -6651,6 +11499,18 @@ rb46:
 	lea	($020C026E).l,a2
 	dc.w	$FE32,$E646,$5CBD	; PACKUSWB 14,6,idx
 	dc.w	$FE0E,$FF62	; MERGEB 14,15,15
+	bra.s	q275wa
+q275wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q275wc
+	cnop	0,64
+q275wa:	bra.s	q275wb
+q275wc:
 	lea	($020C0126).l,a3
 	dc.w	$FE2B,$F444,$010D	; STOREMASK 15,4,dis
 	dc.w	$FFC8,$0064	; MERGEL 24,16,16
@@ -6658,7 +11518,7 @@ rb46:
 	dc.w	$FE63,$0C4E	; C2P dec,23,28
 	dc.w	$FF8E,$C361	; UNPACKBUSW 30,28,3
 	dc.w	$FE06,$3350	; VADD.B 6,3,3
-	dc.w	$FE3A,$3362,q104-*	; MERGEB pc,3,3
+	dc.w	$FE3A,$3362,q276-*	; MERGEB pc,3,3
 	dc.w	$FE3C,$4348,$7887,$C591,$096F,$2412	; VAND imm,4,3
 	lea	($020C0242).l,a1
 	dc.w	$FE19,$3347	; PACKPIX 3,3,inc
@@ -6666,9 +11526,9 @@ rb46:
 	dc.w	$FE39,$1770,$020C,$0193	; VLSR1 abs.l,6,7
 	jmp	(tend).l
 	cnop	0,2
-q103:	dc.b	$FF,$16,$1F,$8F,$00,$44,$AE,$FC,$B6,$06,$D8,$A5,$05,$DD,$81,$5F
+q274:	dc.b	$FF,$16,$1F,$8F,$00,$44,$AE,$FC,$B6,$06,$D8,$A5,$05,$DD,$81,$5F
 	cnop	0,2
-q104:	dc.b	$48,$D4,$89,$0B,$84,$B8,$5E,$99,$E6,$17,$7F,$3D,$49,$B6,$1D,$7D
+q276:	dc.b	$48,$D4,$89,$0B,$84,$B8,$5E,$99,$E6,$17,$7F,$3D,$49,$B6,$1D,$7D
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -6682,6 +11542,18 @@ rd46:
 	bra.w	rd47
 rc47:
 ra47:
+	bra.s	p234wa
+p234wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p234wc
+	cnop	0,64
+p234wa:	bra.s	p234wb
+p234wc:
 	dc.w	$FE03,$9123	; pcmphiw 9,1
 	add.l	d0,d0
 	dc.w	$FF44,$0C03	; translo 0,28
@@ -6695,6 +11567,18 @@ ra47:
 	lea	($020C00AD).l,a5
 	dc.w	$FEB5,$6004,$58C6	; store 22,0
 	dc.w	$FF8F,$3115	; paddusw 19,1
+	bra.s	p235wa
+p235wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p235wc
+	cnop	0,64
+p235wa:	bra.s	p235wb
+p235wc:
 	dc.w	$FEB9,$2F2D,$020C,$00DE	; pcmpgew 18,15
 	dc.w	$FE08,$0A03	; translo 0,10
 	add.l	d7,d5
@@ -6711,6 +11595,18 @@ ra47:
 	dc.w	$FE29,$0601,$002E	; load 0,6
 	lea	($020C00BD).l,a4
 	dc.w	$FE5C,$9624	; storec 9,22
+	bra.s	p236wa
+p236wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p236wc
+	cnop	0,64
+p236wa:	bra.s	p236wb
+p236wc:
 	dc.w	$FECA,$7C0B	; pandn 23,28
 	dc.w	$FF01,$AC06	; packuswb 10,12
 	dc.w	$FE81,$262C	; pcmpgeb 18,6
@@ -6722,6 +11618,18 @@ ra47:
 	add.l	d1,d3
 	add.l	d2,d5
 	dc.w	$FF4E,$0E1E	; unpack1632 0,30
+	bra.s	p237wa
+p237wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p237wc
+	cnop	0,64
+p237wa:	bra.s	p237wb
+p237wc:
 	dc.w	$FE8D,$AA1C	; bflyb 26,10
 	move.l	#$9B3EFFFA,d3
 	lea	($020C0040).l,a3
@@ -6741,6 +11649,18 @@ ra47:
 	add.l	d4,d6
 	lea	($020C00E1).l,a5
 	dc.w	$FEA5,$1004	; store 17,0
+	bra.s	p238wa
+p238wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p238wc
+	cnop	0,64
+p238wa:	bra.s	p238wb
+p238wc:
 	add.l	d5,d1
 	add.l	d7,d5
 	dc.w	$FE39,$001B,$020C,$00EE	; pmull 0,0
@@ -6756,6 +11676,18 @@ ra47:
 rb47:
 	lea	($020C0267).l,a5
 	dc.w	$FE15,$C343	; VLOADM 12+4,ind
+	bra.s	q278wa
+q278wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q278wc
+	cnop	0,64
+q278wa:	bra.s	q278wb
+q278wc:
 	dc.w	$FE0A,$1058	; VMUL88 10,1,0
 	lea	($020C0203).l,a5
 	dc.w	$FE95,$AB61	; UNPACKBUSW ind,26,11
@@ -6774,6 +11706,18 @@ rb47:
 	lea	($020C01E8).l,a3
 	lea	($020C0224).l,a1
 	dc.w	$0ED9,$C423	; VMOVE16.BM inc,dec
+	bra.s	q280wa
+q280wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q280wc
+	cnop	0,64
+q280wa:	bra.s	q280wb
+q280wc:
 	lea	($020C024E).l,a5
 	dc.w	$FE15,$0045	; VSTOREM 0+1,ind
 	lea	($020C01AC).l,a4
@@ -6787,9 +11731,21 @@ rb47:
 	dc.w	$FF00,$6652	; VSUB.B 16,6,6
 	dc.w	$FF0D,$0E61	; UNPACKBUSW 29,0,14
 	dc.w	$FE4E,$FD4B	; VANDN 14,15,29
-	dc.w	$FE3A,$8463,q108-*	; MERGEW pc,8,4
+	dc.w	$FE3A,$8463,q282-*	; MERGEW pc,8,4
 	lea	($020C019A).l,a2
 	dc.w	$FEE2,$0A46	; PACKUSWB 16,26,dec
+	bra.s	q283wa
+q283wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q283wc
+	cnop	0,64
+q283wa:	bra.s	q283wb
+q283wc:
 	lea	($020C0298).l,a5
 	dc.w	$FE1D,$4558	; VMUL88 inc,4,5
 	dc.w	$FE45,$D24C	; VNOR 5,13,18
@@ -6799,7 +11755,7 @@ rb47:
 	dc.w	$0ED0,$D41B	; VMOVE16.WM ind,inc
 	jmp	(tend).l
 	cnop	0,2
-q108:	dc.b	$01,$FE,$FE,$FE,$80,$FE,$01,$80,$00,$7F,$FE,$FF,$FF,$7F,$FF,$7F
+q282:	dc.b	$01,$FE,$FE,$FE,$80,$FE,$01,$80,$00,$7F,$FE,$FF,$FF,$7F,$FF,$7F
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -6813,6 +11769,18 @@ rd47:
 	bra.w	rd48
 rc48:
 ra48:
+	bra.s	p239wa
+p239wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p239wc
+	cnop	0,64
+p239wa:	bra.s	p239wb
+p239wc:
 	dc.w	$FE8E,$3B30	; pminsb 19,11
 	dc.w	$FE81,$7B37	; pmaxuw 23,11
 	add.l	d1,d7
@@ -6824,6 +11792,18 @@ ra48:
 	add.l	d6,d6
 	add.l	d6,d6
 	dc.w	$FF83,$0E36	; pmaxub 16,14
+	bra.s	p240wa
+p240wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p240wc
+	cnop	0,64
+p240wa:	bra.s	p240wb
+p240wc:
 	dc.w	$FE8F,$1405	; storem 17,4
 	dc.w	$FF02,$D723	; pcmphiw 13,7
 	dc.w	$FFCB,$0534	; pmaxsb 16,21
@@ -6838,6 +11818,18 @@ ra48:
 	dc.w	$FE81,$3613	; psubw 19,6
 	lea	($020C00EC).l,a0
 	dc.w	$FE20,$212C	; pcmpgeb 2,1
+	bra.s	p241wa
+p241wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p241wc
+	cnop	0,64
+p241wa:	bra.s	p241wb
+p241wc:
 	add.l	d3,d2
 	dc.w	$FE79,$0D01,$020C,$0101	; load 0,29
 	add.l	d4,d0
@@ -6850,6 +11842,18 @@ ra48:
 	dc.w	$FE4B,$1A2D	; pcmpgew 1,26
 	lea	($020C00A2).l,a0
 	dc.w	$FE50,$8A35	; pmaxsw 8,26
+	bra.s	p242wa
+p242wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p242wc
+	cnop	0,64
+p242wa:	bra.s	p242wb
+p242wc:
 	add.l	d0,d5
 	dc.w	$FF4C,$0202	; transhi 0,18
 	lea	($020C00C4).l,a5
@@ -6870,6 +11874,18 @@ ra48:
 	dc.w	$FE8F,$9211	; paddw 25,2
 	lea	($020C011F).l,a2
 	dc.w	$FEDA,$CA22	; pcmphib 28,26
+	bra.s	p243wa
+p243wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p243wc
+	cnop	0,64
+p243wa:	bra.s	p243wb
+p243wc:
 	dc.w	$FECB,$F02E	; pcmpgtb 31,16
 	dc.w	$FFBF,$960E,$E685,$134C	; vperm
 	dc.w	$FF0C,$0202	; transhi 0,2
@@ -6879,7 +11895,19 @@ ra48:
 rb48:
 	lea	($020C026B).l,a2
 	dc.w	$FE12,$B343	; VLOADM 11+4,ind
-	dc.w	$FEBA,$314A,q109-*	; VEOR pc,19,1
+	bra.s	q284wa
+q284wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q284wc
+	cnop	0,64
+q284wa:	bra.s	q284wb
+q284wc:
+	dc.w	$FEBA,$314A,q285-*	; VEOR pc,19,1
 	dc.w	$FE01,$0846	; PACKUSWB 0,8,1
 	lea	($020C028B).l,a3
 	dc.w	$FE13,$5C54	; VADDUS.B ind,5,12
@@ -6896,7 +11924,19 @@ rb48:
 	move.l	#$E8C7000F,d3
 	lea	($020C0117).l,a3
 	dc.w	$FEB3,$C061,$3679	; UNPACKBUSW idx,28,0
-	dc.w	$FE3A,$3056,q110-*	; VSUBUS.B pc,3,0
+	dc.w	$FE3A,$3056,q286-*	; VSUBUS.B pc,3,0
+	bra.s	q287wa
+q287wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q287wc
+	cnop	0,64
+q287wa:	bra.s	q287wb
+q287wc:
 	dc.w	$FE00,$015A	; VMULHW 0,0,1
 	dc.w	$FE81,$4559	; VMULA 1,20,5
 	dc.w	$FE45,$4A41	; SPLATB 5,26
@@ -6910,6 +11950,18 @@ rb48:
 	lea	($020C021F).l,a4
 	dc.w	$FE74,$1E71,$1E43	; VLSL1 idx,15,30
 	dc.w	$FEB9,$E846,$020C,$01C8	; PACKUSWB 30,8,abs.l
+	bra.s	q288wa
+q288wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q288wc
+	cnop	0,64
+q288wa:	bra.s	q288wb
+q288wc:
 	lea	($020C01A3).l,a2
 	dc.w	$FE9A,$E550	; VADD.B inc,30,5
 	move.l	#$58C9000A,d4
@@ -6928,6 +11980,18 @@ rb48:
 	dc.w	$FE23,$0060	; UNPACKPIX dec,30,0
 	dc.w	$4979,$020C,$025B	; lea ($020C025B).l,b4
 	dc.w	$FF24,$8782	; ADDRLDM 8+8,dec
+	bra.s	q289wa
+q289wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q289wc
+	cnop	0,64
+q289wa:	bra.s	q289wb
+q289wc:
 	lea	($020C01D9).l,a5
 	dc.w	$FE25,$1259	; VMULA dec,1,2
 	lea	($020C027F).l,a0
@@ -6949,15 +12013,27 @@ rb48:
 	dc.w	$FF41,$1171	; VLSL1 17,11,17
 	lea	($020C028C).l,a3
 	dc.w	$FE93,$1544	; STOREMASK 17,5,ind
+	bra.s	q290wa
+q290wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q290wc
+	cnop	0,64
+q290wa:	bra.s	q290wb
+q290wc:
 	lea	($020C01FA).l,a3
 	dc.w	$FE23,$A94B	; VANDN dec,10,9
 	dc.w	$FE04,$4F41	; SPLATB 4,15
 	dc.w	$FE02,$4D41	; SPLATB 2,13
 	jmp	(tend).l
 	cnop	0,2
-q109:	dc.b	$AB,$1D,$C4,$70,$EE,$61,$EA,$22,$3C,$51,$72,$93,$91,$77,$A3,$F5
+q285:	dc.b	$AB,$1D,$C4,$70,$EE,$61,$EA,$22,$3C,$51,$72,$93,$91,$77,$A3,$F5
 	cnop	0,2
-q110:	dc.b	$E5,$09,$33,$95,$9F,$FC,$BF,$1F,$74,$12,$CE,$73,$7D,$2B,$D2,$21
+q286:	dc.b	$E5,$09,$33,$95,$9F,$FC,$BF,$1F,$74,$12,$CE,$73,$7D,$2B,$D2,$21
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -6971,6 +12047,18 @@ rd48:
 	bra.w	rd49
 rc49:
 ra49:
+	bra.s	p244wa
+p244wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p244wc
+	cnop	0,64
+p244wa:	bra.s	p244wb
+p244wc:
 	dc.w	$FE7F,$9A0B,$01BF,$D44C	; vperm
 	dc.w	$FE4E,$FE31	; pminsw 15,30
 	dc.w	$FE7F,$6500,$4CA8,$34C6	; vperm
@@ -6986,6 +12074,18 @@ ra49:
 	add.l	d7,d6
 	dc.w	$FEC4,$5F13	; psubw 21,31
 	dc.w	$FE42,$0F01	; load 0,31
+	bra.s	p245wa
+p245wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p245wc
+	cnop	0,64
+p245wa:	bra.s	p245wb
+p245wc:
 	move.l	#$FFFFFFD8,d1
 	lea	($020C01B8).l,a5
 	dc.w	$FEF5,$9F15,$1CA3	; paddusw 25,31
@@ -7004,6 +12104,18 @@ ra49:
 	dc.w	$FE69,$9605,$FFE3	; storem 9,22
 	dc.w	$FF0A,$CF15	; paddusw 12,15
 	dc.w	$FE42,$001E	; unpack1632 0,16
+	bra.s	p246wa
+p246wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p246wc
+	cnop	0,64
+p246wa:	bra.s	p246wb
+p246wc:
 	move.l	#$B1660024,d7
 	lea	($020BFF14).l,a0
 	dc.w	$FEF0,$761C,$761D	; bflyb 23,22
@@ -7022,6 +12134,18 @@ ra49:
 	dc.w	$FE33,$0601,$3858	; load 0,6
 	lea	($020C0093).l,a3
 	dc.w	$FE13,$F911	; paddw 15,9
+	bra.s	p247wa
+p247wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p247wc
+	cnop	0,64
+p247wa:	bra.s	p247wb
+p247wc:
 	lea	($020C0044).l,a4
 	dc.w	$FE9C,$F806	; packuswb 31,8
 	dc.w	$FEF9,$5C1C,$020C,$00BA	; bflyb 21,28
@@ -7035,6 +12159,18 @@ ra49:
 rb49:
 	lea	($020C0251).l,a3
 	dc.w	$FE93,$5343	; VLOADM 21+4,ind
+	bra.s	q291wa
+q291wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q291wc
+	cnop	0,64
+q291wa:	bra.s	q291wb
+q291wc:
 	dc.w	$FE00,$0B4E	; C2P 0,0,11
 	dc.w	$FE4B,$B653	; VSUB.W 11,11,22
 	dc.w	$FE47,$8041	; SPLATL 7,16
@@ -7049,11 +12185,23 @@ rb49:
 	dc.w	$FE00,$0060	; UNPACKPIX 0,17,0
 	dc.w	$FE3C,$8150,$A11A,$A11A,$A11A,$A11A	; VADD.B imm,8,1
 	dc.w	$FE39,$914A,$020C,$0201	; VEOR abs.l,9,1
+	bra.s	q293wa
+q293wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q293wc
+	cnop	0,64
+q293wa:	bra.s	q293wb
+q293wc:
 	lea	($020C024D).l,a0
 	dc.w	$FE18,$6144	; STOREMASK 6,1,inc
 	dc.w	$FF83,$A152	; VSUB.B 19,26,1
 	dc.w	$FEB9,$2345,$020C,$0236	; VSTOREM 18+4,abs.l
-	dc.w	$FE3A,$0060,q112-*	; UNPACKPIX pc,19,0
+	dc.w	$FE3A,$0060,q294-*	; UNPACKPIX pc,19,0
 	lea	($020C01BB).l,a4
 	dc.w	$FE1C,$4455	; VADDUS.W inc,4,4
 	dc.w	$FF82,$6352	; VSUB.B 18,22,3
@@ -7066,11 +12214,23 @@ rb49:
 	lea	($020C0159).l,a0
 	dc.w	$FE70,$1946,$7048	; PACKUSWB 1,25,idx
 	dc.w	$FEC1,$465A	; VMULHW 1,20,22
+	bra.s	q295wa
+q295wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q295wc
+	cnop	0,64
+q295wa:	bra.s	q295wb
+q295wc:
 	lea	($020C019D).l,a2
 	dc.w	$FED2,$9653	; VSUB.W ind,25,22
 	jmp	(tend).l
 	cnop	0,2
-q112:	dc.b	$F8,$1F,$7F,$FF,$00,$00,$00,$FF,$00,$FF,$F8,$1F,$01,$00,$7F,$FF
+q294:	dc.b	$F8,$1F,$7F,$FF,$00,$00,$00,$FF,$00,$FF,$F8,$1F,$01,$00,$7F,$FF
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -7084,6 +12244,18 @@ rd49:
 	bra.w	rd50
 rc50:
 ra50:
+	bra.s	p248wa
+p248wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p248wc
+	cnop	0,64
+p248wa:	bra.s	p248wb
+p248wc:
 	add.l	d4,d6
 	add.l	d1,d6
 	dc.w	$FE43,$E906	; packuswb 14,25
@@ -7102,6 +12274,18 @@ ra50:
 	lea	($020C00FC).l,a4
 	dc.w	$FE94,$7619	; pmula 23,6
 	dc.w	$FFCF,$6D0C	; pavgb 22,29
+	bra.s	p249wa
+p249wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p249wc
+	cnop	0,64
+p249wa:	bra.s	p249wb
+p249wc:
 	dc.w	$FF3F,$6308,$98D6,$397E	; vperm
 	dc.w	$FF0F,$8631	; pminsw 8,6
 	add.l	d4,d0
@@ -7115,6 +12299,18 @@ ra50:
 	lea	($020C00AC).l,a2
 	dc.w	$FEAA,$C004,$0040	; store 28,0
 	dc.w	$FF0F,$081E	; unpack1632 0,8
+	bra.s	p250wa
+p250wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p250wc
+	cnop	0,64
+p250wa:	bra.s	p250wb
+p250wc:
 	dc.w	$FEB9,$7C08,$020C,$00EB	; pand 23,12
 	lea	($020C006B).l,a4
 	dc.w	$FEEC,$071A,$006C	; pmulh 16,23
@@ -7127,6 +12323,18 @@ ra50:
 	add.l	d5,d4
 	dc.w	$FEC3,$7120	; pcmpeqb 23,17
 	dc.w	$FF04,$0C02	; transhi 0,12
+	bra.s	p251wa
+p251wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p251wc
+	cnop	0,64
+p251wa:	bra.s	p251wb
+p251wc:
 	dc.w	$FE0C,$0B2A	; minterm 0,11
 	dc.w	$FF85,$B814	; paddusb 27,8
 	dc.w	$FE39,$081E,$020C,$005F	; unpack1632 0,8
@@ -7134,6 +12342,18 @@ ra50:
 rb50:
 	lea	($020C0215).l,a3
 	dc.w	$FE93,$9343	; VLOADM 25+4,ind
+	bra.s	q296wa
+q296wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q296wc
+	cnop	0,64
+q296wa:	bra.s	q296wb
+q296wc:
 	dc.w	$FF03,$104B	; VANDN 19,1,0
 	dc.w	$FF03,$E04D	; BSEL 19,14,0
 	dc.w	$FE00,$4341	; SPLATB 0,3
@@ -7149,12 +12369,24 @@ rb50:
 	dc.w	$FE79,$3059,$020C,$01E3	; VMULA abs.l,3,16
 	dc.w	$FECE,$0063	; MERGEW 14,16,16
 	dc.w	$FE47,$4541	; SPLATB 7,21
+	bra.s	q297wa
+q297wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q297wc
+	cnop	0,64
+q297wa:	bra.s	q297wb
+q297wc:
 	dc.w	$FF85,$5959	; VMULA 21,21,9
 	dc.w	$FE04,$994B	; VANDN 4,9,9
 	move.l	#$0FA90005,d4
 	dc.w	$4379,$020C,$0165	; lea ($020C0165).l,b1
 	dc.w	$FFF1,$87C2,$4057	; ADDRLDM 8+8,idx
-	dc.w	$FE3A,$3956,q113-*	; VSUBUS.B pc,3,9
+	dc.w	$FE3A,$3956,q298-*	; VSUBUS.B pc,3,9
 	dc.w	$FFC1,$A750	; VADD.B 17,26,23
 	dc.w	$FF0E,$DF56	; VSUBUS.B 30,13,15
 	lea	($020C029E).l,a3
@@ -7165,6 +12397,18 @@ rb50:
 	move.l	#$00000010,d1
 	lea	($020C01D1).l,a0
 	dc.w	$FEB0,$2446,$1C35	; PACKUSWB 18,4,idx
+	bra.s	q299wa
+q299wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q299wc
+	cnop	0,64
+q299wa:	bra.s	q299wb
+q299wc:
 	move.l	#$FFFFFFE3,d2
 	lea	($020C02CE).l,a3
 	dc.w	$FE33,$4347,$2E74	; PACKPIX 4,3,idx
@@ -7176,7 +12420,7 @@ rb50:
 	dc.w	$0AE9,$7414,$FF9B	; VMOVE16C.BM dis,ind
 	jmp	(tend).l
 	cnop	0,2
-q113:	dc.b	$00,$00,$01,$FF,$7F,$FE,$80,$FF,$FF,$00,$7F,$00,$80,$FF,$00,$80
+q298:	dc.b	$00,$00,$01,$FF,$7F,$FE,$80,$FF,$FF,$00,$7F,$00,$80,$FF,$00,$80
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -7190,6 +12434,18 @@ rd50:
 	bra.w	rd51
 rc51:
 ra51:
+	bra.s	p252wa
+p252wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p252wc
+	cnop	0,64
+p252wa:	bra.s	p252wb
+p252wc:
 	lea	($020C009B).l,a3
 	dc.w	$FEE3,$D238	; lslq 29,18
 	lea	($020C009F).l,a0
@@ -7206,6 +12462,18 @@ ra51:
 	add.l	d1,d0
 	lea	($020C012B).l,a5
 	dc.w	$FE65,$AA07	; pack3216 10,26
+	bra.s	p253wa
+p253wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p253wc
+	cnop	0,64
+p253wa:	bra.s	p253wb
+p253wc:
 	move.l	#$2B10FFE0,d5
 	lea	($020C00E8).l,a3
 	dc.w	$FEF3,$1C1D,$5479	; bflyw 17,28
@@ -7223,6 +12491,18 @@ ra51:
 	lea	($020C00FE).l,a2
 	dc.w	$FED2,$C331	; pminsw 28,19
 	add.l	d1,d2
+	bra.s	p254wa
+p254wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p254wc
+	cnop	0,64
+p254wa:	bra.s	p254wb
+p254wc:
 	dc.w	$FE80,$5509	; por 21,5
 	lea	($020C00FF).l,a5
 	dc.w	$FEE5,$F538	; lslq 31,21
@@ -7237,6 +12517,18 @@ ra51:
 	lea	($020C0093).l,a4
 	dc.w	$FE54,$950B	; pandn 9,21
 	dc.w	$FE3F,$F90F,$C9D9,$01D2	; vperm
+	bra.s	p255wa
+p255wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p255wc
+	cnop	0,64
+p255wa:	bra.s	p255wb
+p255wc:
 	lea	($020C00B1).l,a5
 	dc.w	$FEAD,$A033,$002D	; pminuw 26,0
 	dc.w	$FF4A,$0A01	; load 0,26
@@ -7254,6 +12546,18 @@ ra51:
 rb51:
 	lea	($020C0274).l,a0
 	dc.w	$FE90,$8343	; VLOADM 24+4,ind
+	bra.s	q300wa
+q300wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q300wc
+	cnop	0,64
+q300wa:	bra.s	q300wb
+q300wc:
 	lea	($020C01C7).l,a5
 	dc.w	$FE95,$434D	; BSEL ind,20,3
 	dc.w	$FE0F,$3364	; MERGEL 15,3,3
@@ -7265,10 +12569,22 @@ rb51:
 	dc.w	$FF82,$2F5B	; VMULLW 18,18,15
 	lea	($020C0262).l,a3
 	dc.w	$FE63,$F247	; PACKPIX 15,18,dec
-	dc.w	$FE3A,$FF5A,q114-*	; VMULHW pc,15,15
+	dc.w	$FE3A,$FF5A,q301-*	; VMULHW pc,15,15
 	dc.w	$FE39,$4F47,$020C,$019B	; PACKPIX 4,15,abs.l
 	dc.w	$FE4F,$F055	; VADDUS.W 15,15,16
 	dc.w	$FFC3,$3452	; VSUB.B 19,19,20
+	bra.s	q302wa
+q302wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q302wc
+	cnop	0,64
+q302wa:	bra.s	q302wb
+q302wc:
 	lea	($020C0138).l,a4
 	dc.w	$FE6C,$F45A,$00A9	; VMULHW dis,15,20
 	lea	($020C026A).l,a3
@@ -7285,7 +12601,19 @@ rb51:
 	dc.w	$FE1A,$5547	; PACKPIX 5,5,inc
 	lea	($020C0157).l,a5
 	dc.w	$FEAD,$2552,$00D0	; VSUB.B dis,18,5
-	dc.w	$FE7A,$DE53,q115-*	; VSUB.W pc,13,30
+	dc.w	$FE7A,$DE53,q303-*	; VSUB.W pc,13,30
+	bra.s	q304wa
+q304wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q304wc
+	cnop	0,64
+q304wa:	bra.s	q304wb
+q304wc:
 	lea	($020C02AD).l,a0
 	dc.w	$FEE0,$2E48	; VAND dec,18,30
 	move.l	#$2B5EFFFD,d5
@@ -7305,12 +12633,24 @@ rb51:
 	dc.w	$FF12,$8782	; ADDRLDM 8+8,ind
 	lea	($020C0292).l,a3
 	dc.w	$FED3,$6659	; VMULA ind,22,22
+	bra.s	q305wa
+q305wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q305wc
+	cnop	0,64
+q305wa:	bra.s	q305wb
+q305wc:
 	dc.w	$FF4C,$0F4F	; P2C 28,14,31
 	jmp	(tend).l
 	cnop	0,2
-q114:	dc.b	$D3,$D7,$0D,$73,$33,$C1,$0A,$1E,$72,$10,$96,$00,$E5,$E2,$00,$1F
+q301:	dc.b	$D3,$D7,$0D,$73,$33,$C1,$0A,$1E,$72,$10,$96,$00,$E5,$E2,$00,$1F
 	cnop	0,2
-q115:	dc.b	$01,$7F,$7F,$80,$01,$FE,$FE,$80,$7F,$7F,$80,$01,$00,$80,$FF,$00
+q303:	dc.b	$01,$7F,$7F,$80,$01,$FE,$FE,$80,$7F,$7F,$80,$01,$00,$80,$FF,$00
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -7324,6 +12664,18 @@ rd51:
 	bra.w	rd52
 rc52:
 ra52:
+	bra.s	p256wa
+p256wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p256wc
+	cnop	0,64
+p256wa:	bra.s	p256wb
+p256wc:
 	add.l	d6,d2
 	dc.w	$FE86,$D70B	; pandn 29,7
 	lea	($020C0107).l,a1
@@ -7339,6 +12691,18 @@ ra52:
 	dc.w	$FEF9,$6111,$020C,$0040	; paddw 22,17
 	dc.w	$FEF9,$7A1D,$020C,$00A1	; bflyw 23,26
 	dc.w	$FE49,$D911	; paddw 13,25
+	bra.s	p257wa
+p257wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p257wc
+	cnop	0,64
+p257wa:	bra.s	p257wb
+p257wc:
 	dc.w	$FF4C,$0003	; translo 0,16
 	dc.w	$FF00,$B605	; storem 11,6
 	dc.w	$FF4A,$A219	; pmula 10,18
@@ -7355,6 +12719,18 @@ ra52:
 	move.l	#$FFFFFFF1,d4
 	lea	($020C012E).l,a1
 	dc.w	$FEB1,$FF38,$4EA2	; lslq 31,15
+	bra.s	p258wa
+p258wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p258wc
+	cnop	0,64
+p258wa:	bra.s	p258wb
+p258wc:
 	dc.w	$FE09,$041E	; unpack1632 0,4
 	lea	($020C0049).l,a3
 	dc.w	$FE23,$0101	; load 0,1
@@ -7369,6 +12745,18 @@ ra52:
 	dc.w	$FE06,$4919	; pmula 4,9
 	dc.w	$FEC8,$AC35	; pmaxsw 26,28
 	dc.w	$FE05,$A435	; pmaxsw 10,4
+	bra.s	p259wa
+p259wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p259wc
+	cnop	0,64
+p259wa:	bra.s	p259wb
+p259wc:
 	dc.w	$FFBF,$7A04,$AD9B,$F5BE	; vperm
 	lea	($020BFF85).l,a1
 	dc.w	$FE69,$921C,$0103	; bflyb 9,18
@@ -7386,6 +12774,18 @@ ra52:
 	lea	($020C010E).l,a2
 	dc.w	$FE1A,$081E	; unpack1632 0,8
 	dc.w	$FE05,$6B18	; pmul88 6,11
+	bra.s	p260wa
+p260wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p260wc
+	cnop	0,64
+p260wa:	bra.s	p260wb
+p260wc:
 	dc.w	$FF7F,$9D06,$BC99,$DD5A	; vperm
 	move.l	#$1D3E0019,d4
 	lea	($020C0023).l,a3
@@ -7402,6 +12802,18 @@ ra52:
 	dc.w	$FE72,$E329,$36AB	; bsel 14,19
 	dc.w	$FEC4,$F41C	; bflyb 31,20
 	dc.w	$FF09,$3004	; store 3,0
+	bra.s	p261wa
+p261wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p261wc
+	cnop	0,64
+p261wa:	bra.s	p261wb
+p261wc:
 	dc.w	$FF40,$0A03	; translo 0,26
 	dc.w	$FF80,$BE11	; paddw 27,14
 	dc.w	$FE00,$0A1E	; unpack1632 0,10
@@ -7420,6 +12832,18 @@ ra52:
 rb52:
 	lea	($020C01E7).l,a2
 	dc.w	$FE92,$8343	; VLOADM 24+4,ind
+	bra.s	q306wa
+q306wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q306wc
+	cnop	0,64
+q306wa:	bra.s	q306wb
+q306wc:
 	dc.w	$FE39,$1343,$020C,$0256	; VLOADM 1+4,abs.l
 	dc.w	$FF0A,$2246	; PACKUSWB 2,2,26
 	lea	($020C0288).l,a3
@@ -7438,6 +12862,18 @@ rb52:
 	lea	($020C01C6).l,a5
 	dc.w	$FE95,$944D	; BSEL ind,25,4
 	dc.w	$FE4C,$4B49	; VOR 12,4,27
+	bra.s	q307wa
+q307wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q307wc
+	cnop	0,64
+q307wa:	bra.s	q307wb
+q307wc:
 	dc.w	$FE0D,$094F	; P2C 13,15,9
 	dc.w	$FF48,$D358	; VMUL88 24,13,19
 	dc.w	$4579,$020C,$0233	; lea ($020C0233).l,b2
@@ -7453,6 +12889,18 @@ rb52:
 	dc.w	$FF08,$FF57	; VSUBUS.W 24,15,15
 	lea	($020C025F).l,a3
 	dc.w	$FEA3,$1343	; VLOADM 17+4,dec
+	bra.s	q308wa
+q308wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q308wc
+	cnop	0,64
+q308wa:	bra.s	q308wb
+q308wc:
 	lea	($020C022A).l,a4
 	dc.w	$FE2C,$9744,$FFF5	; STOREMASK 9,7,dis
 	dc.w	$FFC2,$044A	; VEOR 18,16,20
@@ -7468,6 +12916,18 @@ rb52:
 	dc.w	$FF8A,$B263	; MERGEW 26,27,2
 	dc.w	$FE09,$3358	; VMUL88 9,3,3
 	dc.w	$FE0C,$0C4F	; P2C 12,3,12
+	bra.s	q309wa
+q309wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q309wc
+	cnop	0,64
+q309wa:	bra.s	q309wb
+q309wc:
 	dc.w	$FE39,$C146,$020C,$0214	; PACKUSWB 12,1,abs.l
 	dc.w	$FFC6,$1F4C	; VNOR 22,17,31
 	dc.w	$FF0A,$F853	; VSUB.W 26,15,8
@@ -7485,6 +12945,18 @@ rb52:
 	move.l	#$1862FFDB,d3
 	lea	($020C02A6).l,a3
 	dc.w	$FEF3,$CC5A,$34A0	; VMULHW idx,28,28
+	bra.s	q310wa
+q310wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q310wc
+	cnop	0,64
+q310wa:	bra.s	q310wb
+q310wc:
 	move.l	#$0000001F,d6
 	lea	($020C01F1).l,a0
 	dc.w	$FEB0,$C344,$6ADB	; STOREMASK 28,3,idx
@@ -7505,6 +12977,18 @@ rd52:
 	bra.w	rd53
 rc53:
 ra53:
+	bra.s	p262wa
+p262wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p262wc
+	cnop	0,64
+p262wa:	bra.s	p262wb
+p262wc:
 	dc.w	$FF49,$4E06	; packuswb 4,30
 	dc.w	$FE43,$0001	; load 0,16
 	dc.w	$FF89,$F913	; psubw 31,9
@@ -7516,6 +13000,18 @@ ra53:
 	dc.w	$FEB9,$9438,$020C,$0127	; lslq 25,4
 	dc.w	$FF0C,$0002	; transhi 0,0
 	dc.w	$FF48,$7E06	; packuswb 7,30
+	bra.s	p263wa
+p263wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p263wc
+	cnop	0,64
+p263wa:	bra.s	p263wb
+p263wc:
 	lea	($020C00EA).l,a5
 	dc.w	$FE1D,$7004	; store 7,0
 	dc.w	$FE79,$3030,$020C,$009C	; pminsb 3,16
@@ -7531,6 +13027,18 @@ ra53:
 	dc.w	$FECC,$360C	; pavgb 19,22
 	dc.w	$FF00,$4B2E	; pcmpgtb 4,11
 	dc.w	$FE0F,$4E13	; psubw 4,14
+	bra.s	p264wa
+p264wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p264wc
+	cnop	0,64
+p264wa:	bra.s	p264wb
+p264wc:
 	add.l	d3,d1
 	dc.w	$FEFF,$BF00,$315B,$BC9F	; vperm
 	move.l	#$9DCAFFF0,d3
@@ -7549,6 +13057,18 @@ ra53:
 rb53:
 	lea	($020C01B7).l,a2
 	dc.w	$FE92,$A343	; VLOADM 26+4,ind
+	bra.s	q311wa
+q311wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q311wc
+	cnop	0,64
+q311wa:	bra.s	q311wb
+q311wc:
 	dc.w	$FF45,$0A53	; VSUB.W 21,0,26
 	move.l	#$FFFFFFE7,d0
 	lea	($020C02A2).l,a4
@@ -7565,6 +13085,18 @@ rb53:
 	lea	($020C025E).l,a4
 	dc.w	$FE6C,$BD46,$FFEE	; PACKUSWB 11,29,dis
 	dc.w	$FF8D,$D156	; VSUBUS.B 29,29,1
+	bra.s	q312wa
+q312wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q312wc
+	cnop	0,64
+q312wa:	bra.s	q312wb
+q312wc:
 	dc.w	$FE41,$094E	; C2P 1,1,25
 	lea	($020C0263).l,a2
 	dc.w	$FED2,$9846	; PACKUSWB 25,24,ind
@@ -7581,6 +13113,18 @@ rb53:
 	dc.w	$FE87,$4661	; UNPACKBUSW 7,20,6
 	lea	($020C0199).l,a2
 	dc.w	$FE9A,$5B5A	; VMULHW inc,21,11
+	bra.s	q314wa
+q314wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q314wc
+	cnop	0,64
+q314wa:	bra.s	q314wb
+q314wc:
 	dc.w	$FE07,$4141	; SPLATB 7,1
 	lea	($020C0277).l,a0
 	dc.w	$FEA0,$E159	; VMULA dec,30,1
@@ -7605,6 +13149,18 @@ rd53:
 	bra.w	rd54
 rc54:
 ra54:
+	bra.s	p265wa
+p265wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p265wc
+	cnop	0,64
+p265wa:	bra.s	p265wb
+p265wc:
 	add.l	d4,d5
 	dc.w	$FE02,$6004	; store 6,0
 	lea	($020C00C9).l,a3
@@ -7618,6 +13174,18 @@ ra54:
 	dc.w	$FF40,$0403	; translo 0,20
 	dc.w	$FE4E,$5734	; pmaxsb 5,23
 	add.l	d5,d2
+	bra.s	p266wa
+p266wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p266wc
+	cnop	0,64
+p266wa:	bra.s	p266wb
+p266wc:
 	dc.w	$FEFF,$280A,$24F7,$5BB2	; vperm
 	dc.w	$FF48,$0C02	; transhi 0,28
 	move.l	#$0000000E,d6
@@ -7636,6 +13204,18 @@ ra54:
 	lea	($020C007B).l,a4
 	dc.w	$FEDC,$932F	; pcmpgtw 25,19
 	add.l	d0,d1
+	bra.s	p267wa
+p267wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p267wc
+	cnop	0,64
+p267wa:	bra.s	p267wb
+p267wc:
 	dc.w	$FFBF,$1E0D,$9EE6,$41F5	; vperm
 	dc.w	$FF00,$0E03	; translo 0,14
 	lea	($020BFFAC).l,a5
@@ -7650,6 +13230,18 @@ ra54:
 	dc.w	$FF0E,$0301	; load 0,3
 	dc.w	$FE79,$0001,$020C,$00E0	; load 0,16
 	dc.w	$FEFF,$BF04,$7DF1,$43C8	; vperm
+	bra.s	p268wa
+p268wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p268wc
+	cnop	0,64
+p268wa:	bra.s	p268wb
+p268wc:
 	add.l	d7,d4
 	dc.w	$FE79,$F414,$020C,$00CA	; paddusb 15,20
 	dc.w	$FE79,$9706,$020C,$008B	; packuswb 9,23
@@ -7665,6 +13257,18 @@ ra54:
 	dc.w	$FF04,$0E03	; translo 0,14
 	lea	($020C00FC).l,a1
 	dc.w	$FE69,$8313,$001E	; psubw 8,19
+	bra.s	p269wa
+p269wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p269wc
+	cnop	0,64
+p269wa:	bra.s	p269wb
+p269wc:
 	dc.w	$FE84,$EE1C	; bflyb 30,14
 	dc.w	$FE89,$AF21	; pcmpeqw 26,15
 	lea	($020C015A).l,a5
@@ -7681,6 +13285,18 @@ ra54:
 	dc.w	$FE73,$1C1D,$3483	; bflyw 1,28
 	dc.w	$FE4C,$0C03	; translo 0,28
 	dc.w	$FF02,$BD19	; pmula 11,13
+	bra.s	p270wa
+p270wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p270wc
+	cnop	0,64
+p270wa:	bra.s	p270wb
+p270wc:
 	dc.w	$FE0B,$061E	; unpack1632 0,6
 	dc.w	$FE43,$8B21	; pcmpeqw 8,27
 	lea	($020C01F0).l,a0
@@ -7696,6 +13312,18 @@ ra54:
 rb54:
 	lea	($020C0268).l,a1
 	dc.w	$FE11,$7343	; VLOADM 7+4,ind
+	bra.s	q315wa
+q315wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q315wc
+	cnop	0,64
+q315wa:	bra.s	q315wb
+q315wc:
 	dc.w	$FE79,$4761,$020C,$01AA	; UNPACKBUSW abs.l,4,23
 	dc.w	$FEF9,$5847,$020C,$0280	; PACKPIX 21,24,abs.l
 	lea	($020C025C).l,a0
@@ -7713,10 +13341,22 @@ rb54:
 	move.l	#$00000016,d4
 	lea	($020C0172).l,a3
 	dc.w	$FEF3,$AA46,$4C16	; PACKUSWB 26,26,idx
+	bra.s	q317wa
+q317wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q317wc
+	cnop	0,64
+q317wa:	bra.s	q317wb
+q317wc:
 	lea	($020C0257).l,a4
 	dc.w	$FEE4,$AA4A	; VEOR dec,26,26
 	dc.w	$FEC7,$A447	; PACKPIX 26,20,7
-	dc.w	$FE3A,$0F4F,q118-*	; P2C pc,18,15
+	dc.w	$FE3A,$0F4F,q318-*	; P2C pc,18,15
 	move.l	#$FFFFFFD9,d7
 	lea	($020C01B1).l,a0
 	dc.w	$FE30,$8848,$7A52	; VAND idx,8,8
@@ -7729,6 +13369,18 @@ rb54:
 	dc.w	$FE40,$7253	; VSUB.W 0,7,18
 	dc.w	$FF82,$804D	; BSEL 18,24,0
 	dc.w	$FF03,$0050	; VADD.B 19,0,0
+	bra.s	q319wa
+q319wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q319wc
+	cnop	0,64
+q319wa:	bra.s	q319wb
+q319wc:
 	lea	($020C0210).l,a4
 	dc.w	$FE5C,$124A	; VEOR inc,1,18
 	dc.w	$FFCD,$224C	; VNOR 29,18,18
@@ -7739,7 +13391,7 @@ rb54:
 	dc.w	$FECF,$8851	; VADD.W 15,24,24
 	jmp	(tend).l
 	cnop	0,2
-q118:	dc.b	$00,$44,$A6,$B9,$FF,$99,$C9,$B2,$FF,$E4,$5A,$72,$80,$66,$9F,$F4
+q318:	dc.b	$00,$44,$A6,$B9,$FF,$99,$C9,$B2,$FF,$E4,$5A,$72,$80,$66,$9F,$F4
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -7753,6 +13405,18 @@ rd54:
 	bra.w	rd55
 rc55:
 ra55:
+	bra.s	p271wa
+p271wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p271wc
+	cnop	0,64
+p271wa:	bra.s	p271wb
+p271wc:
 	dc.w	$FEB9,$4330,$020C,$00DD	; pminsb 20,3
 	dc.w	$FEC3,$D712	; psubb 29,23
 	lea	($020C00A0).l,a2
@@ -7766,6 +13430,18 @@ ra55:
 	dc.w	$FECC,$C636	; pmaxub 28,22
 	add.l	d3,d0
 	dc.w	$FE39,$021E,$020C,$00CB	; unpack1632 0,2
+	bra.s	p272wa
+p272wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p272wc
+	cnop	0,64
+p272wa:	bra.s	p272wb
+p272wc:
 	dc.w	$FF08,$C004	; store 12,0
 	move.l	#$FFFFFFFB,d7
 	lea	($020C0088).l,a2
@@ -7782,6 +13458,18 @@ ra55:
 	lea	($020C012A).l,a4
 	dc.w	$FEDC,$2007	; pack3216 18,16
 	dc.w	$FFC7,$8618	; pmul88 24,22
+	bra.s	p273wa
+p273wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p273wc
+	cnop	0,64
+p273wa:	bra.s	p273wb
+p273wc:
 	add.l	d1,d7
 	dc.w	$FF45,$FA1D	; bflyw 15,26
 	lea	($020C0104).l,a0
@@ -7798,6 +13486,18 @@ ra55:
 	add.l	d7,d1
 	lea	($020C00DD).l,a1
 	dc.w	$FEA1,$3831	; pminsw 19,8
+	bra.s	p274wa
+p274wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p274wc
+	cnop	0,64
+p274wa:	bra.s	p274wb
+p274wc:
 	add.l	d2,d7
 	dc.w	$FECD,$101B	; pmull 17,16
 	dc.w	$FF43,$6830	; pminsb 6,24
@@ -7809,6 +13509,18 @@ ra55:
 	dc.w	$FE83,$612F	; pcmpgtw 22,1
 	dc.w	$FE45,$C220	; pcmpeqb 12,18
 	dc.w	$FE00,$1112	; psubb 1,1
+	bra.s	p275wa
+p275wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p275wc
+	cnop	0,64
+p275wa:	bra.s	p275wb
+p275wc:
 	dc.w	$FF4B,$281D	; bflyw 2,24
 	dc.w	$FF7F,$CA08,$7880,$BFF8	; vperm
 	dc.w	$FF83,$C60B	; pandn 28,6
@@ -7819,6 +13531,18 @@ ra55:
 rb55:
 	lea	($020C0202).l,a3
 	dc.w	$FE13,$9343	; VLOADM 9+4,ind
+	bra.s	q320wa
+q320wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q320wc
+	cnop	0,64
+q320wa:	bra.s	q320wb
+q320wc:
 	lea	($020C023A).l,a4
 	dc.w	$FE9C,$2949	; VOR inc,18,9
 	lea	($020C0292).l,a1
@@ -7830,12 +13554,24 @@ rb55:
 	dc.w	$FF4C,$0454	; VADDUS.B 28,0,20
 	lea	($020C01DE).l,a2
 	dc.w	$FE62,$9447	; PACKPIX 9,20,dec
-	dc.w	$FEBA,$4B49,q119-*	; VOR pc,20,11
-	dc.w	$FE7A,$0960,q120-*	; UNPACKPIX pc,13,25
+	dc.w	$FEBA,$4B49,q321-*	; VOR pc,20,11
+	dc.w	$FE7A,$0960,q322-*	; UNPACKPIX pc,13,25
 	lea	($020C020F).l,a1
 	dc.w	$FE21,$0460	; UNPACKPIX dec,7,4
 	lea	($020C019E).l,a0
 	dc.w	$FE58,$5047	; PACKPIX 5,16,inc
+	bra.s	q323wa
+q323wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q323wc
+	cnop	0,64
+q323wa:	bra.s	q323wb
+q323wc:
 	dc.w	$FE07,$C456	; VSUBUS.B 7,12,4
 	dc.w	$FE04,$E34D	; BSEL 4,14,3
 	dc.w	$FE0C,$3355	; VADDUS.W 12,3,3
@@ -7850,6 +13586,18 @@ rb55:
 	dc.w	$FE1D,$8847	; PACKPIX 8,8,inc
 	dc.w	$FE08,$024E	; C2P 8,8,2
 	dc.w	$FE39,$2254,$020C,$01F9	; VADDUS.B abs.l,2,2
+	bra.s	q324wa
+q324wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q324wc
+	cnop	0,64
+q324wa:	bra.s	q324wb
+q324wc:
 	dc.w	$FEFC,$034A,$ADDB,$ADDB,$ADDB,$ADDB	; VEOR imm,16,19
 	dc.w	$FF86,$B646	; PACKUSWB 27,6,22
 	lea	($020C020F).l,a3
@@ -7869,6 +13617,18 @@ rb55:
 	lea	($020C02AF).l,a3
 	dc.w	$FE2B,$8857,$FED9	; VSUBUS.W dis,8,8
 	dc.w	$FF06,$A84A	; VEOR 22,10,8
+	bra.s	q326wa
+q326wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q326wc
+	cnop	0,64
+q326wa:	bra.s	q326wb
+q326wc:
 	dc.w	$FE08,$6559	; VMULA 8,6,5
 	lea	($020C0193).l,a1
 	dc.w	$FE11,$C344	; STOREMASK 12,3,ind
@@ -7876,9 +13636,9 @@ rb55:
 	dc.w	$FEA5,$0546	; PACKUSWB 16,5,dec
 	jmp	(tend).l
 	cnop	0,2
-q119:	dc.b	$AE,$56,$9D,$3A,$D5,$A4,$72,$70,$6A,$65,$1B,$5E,$7D,$BE,$34,$D9
+q321:	dc.b	$AE,$56,$9D,$3A,$D5,$A4,$72,$70,$6A,$65,$1B,$5E,$7D,$BE,$34,$D9
 	cnop	0,2
-q120:	dc.b	$65,$76,$8C,$2B,$77,$D5,$1B,$7D,$7D,$57,$73,$E9,$FB,$B9,$C9,$D2
+q322:	dc.b	$65,$76,$8C,$2B,$77,$D5,$1B,$7D,$7D,$57,$73,$E9,$FB,$B9,$C9,$D2
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -7892,6 +13652,18 @@ rd55:
 	bra.w	rd56
 rc56:
 ra56:
+	bra.s	p276wa
+p276wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p276wc
+	cnop	0,64
+p276wa:	bra.s	p276wb
+p276wc:
 	dc.w	$FFCC,$B738	; lslq 27,23
 	lea	($020C0095).l,a0
 	dc.w	$FE50,$A615	; paddusw 10,22
@@ -7907,6 +13679,18 @@ ra56:
 	move.l	#$EA85001C,d0
 	lea	($020C0022).l,a2
 	dc.w	$FE32,$2318,$0424	; pmul88 2,3
+	bra.s	p277wa
+p277wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p277wc
+	cnop	0,64
+p277wa:	bra.s	p277wb
+p277wc:
 	add.l	d5,d6
 	add.l	d3,d2
 	move.l	#$FFFFFFFE,d0
@@ -7925,6 +13709,18 @@ ra56:
 	move.l	#$0000000F,d1
 	lea	($020C005D).l,a2
 	dc.w	$FEF2,$C506,$1A00	; packuswb 28,21
+	bra.s	p278wa
+p278wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p278wc
+	cnop	0,64
+p278wa:	bra.s	p278wb
+p278wc:
 	add.l	d4,d0
 	lea	($020C0137).l,a2
 	dc.w	$FE1A,$5A11	; paddw 5,10
@@ -7935,6 +13731,18 @@ ra56:
 rb56:
 	lea	($020C027B).l,a2
 	dc.w	$FE12,$D343	; VLOADM 13+4,ind
+	bra.s	q327wa
+q327wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q327wc
+	cnop	0,64
+q327wa:	bra.s	q327wb
+q327wc:
 	lea	($020C0236).l,a0
 	dc.w	$FE28,$1447,$FF6F	; PACKPIX 1,4,dis
 	lea	($020C0266).l,a4
@@ -7946,12 +13754,24 @@ rb56:
 	dc.w	$FE41,$064F	; P2C 1,15,22
 	lea	($020C028B).l,a0
 	dc.w	$FEE0,$6747	; PACKPIX 22,23,dec
-	dc.w	$FEFA,$B655,q122-*	; VADDUS.W pc,27,22
+	dc.w	$FEFA,$B655,q328-*	; VADDUS.W pc,27,22
 	dc.w	$FE8E,$6451	; VADD.W 14,22,4
 	dc.w	$FE40,$8D41	; SPLATL 0,29
 	dc.w	$FE41,$5D4A	; VEOR 1,5,29
 	lea	($020C022E).l,a3
 	dc.w	$FE2B,$DD47,$FF63	; PACKPIX 13,13,dis
+	bra.s	q329wa
+q329wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q329wc
+	cnop	0,64
+q329wa:	bra.s	q329wb
+q329wc:
 	dc.w	$FF4D,$ED52	; VSUB.B 29,14,29
 	lea	($020C023A).l,a4
 	dc.w	$FE94,$4345	; VSTOREM 20+4,ind
@@ -7973,7 +13793,7 @@ rb56:
 	dc.w	$FECC,$6654	; VADDUS.B 12,22,22
 	jmp	(tend).l
 	cnop	0,2
-q122:	dc.b	$15,$70,$E3,$95,$7D,$A2,$A1,$FD,$3B,$A5,$6B,$9F,$DB,$37,$1E,$11
+q328:	dc.b	$15,$70,$E3,$95,$7D,$A2,$A1,$FD,$3B,$A5,$6B,$9F,$DB,$37,$1E,$11
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -7987,6 +13807,18 @@ rd56:
 	bra.w	rd57
 rc57:
 ra57:
+	bra.s	p279wa
+p279wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p279wc
+	cnop	0,64
+p279wa:	bra.s	p279wb
+p279wc:
 	add.l	d5,d5
 	move.l	#$4579FFED,d0
 	lea	($020C0031).l,a0
@@ -8003,6 +13835,18 @@ ra57:
 	dc.w	$FF05,$061E	; unpack1632 0,6
 	dc.w	$FE08,$0E02	; transhi 0,14
 	dc.w	$FE0E,$0701	; load 0,7
+	bra.s	p280wa
+p280wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p280wc
+	cnop	0,64
+p280wa:	bra.s	p280wb
+p280wc:
 	lea	($020C00ED).l,a0
 	dc.w	$FE60,$4530	; pminsb 4,21
 	lea	($020C00A6).l,a1
@@ -8018,6 +13862,18 @@ ra57:
 	lea	($020C0114).l,a3
 	dc.w	$FE73,$DC29,$7498	; bsel 13,28
 	dc.w	$FE4C,$A511	; paddw 10,21
+	bra.s	p281wa
+p281wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p281wc
+	cnop	0,64
+p281wa:	bra.s	p281wb
+p281wc:
 	lea	($020C010B).l,a0
 	dc.w	$FE10,$6E38	; lslq 6,14
 	dc.w	$FECC,$9620	; pcmpeqb 25,22
@@ -8033,6 +13889,18 @@ ra57:
 	dc.w	$FEF3,$C718,$5C3C	; pmul88 28,23
 	dc.w	$FFC1,$4C09	; por 20,28
 	dc.w	$FF4B,$EC12	; psubb 14,28
+	bra.s	p282wa
+p282wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p282wc
+	cnop	0,64
+p282wa:	bra.s	p282wb
+p282wc:
 	dc.w	$FF4A,$F033	; pminuw 15,16
 	dc.w	$FE79,$0A01,$020C,$010B	; load 0,26
 	dc.w	$FE05,$0C1E	; unpack1632 0,12
@@ -8047,6 +13915,18 @@ ra57:
 	dc.w	$FE9D,$E532	; pminub 30,5
 	dc.w	$FE85,$0004	; store 16,0
 	dc.w	$FE8F,$E732	; pminub 30,7
+	bra.s	p283wa
+p283wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p283wc
+	cnop	0,64
+p283wa:	bra.s	p283wb
+p283wc:
 	dc.w	$FEBF,$A803,$590F,$35E9	; vperm
 	add.l	d1,d5
 	move.l	#$0AE60000,d1
@@ -8066,6 +13946,18 @@ ra57:
 rb57:
 	lea	($020C01E0).l,a3
 	dc.w	$FE13,$7343	; VLOADM 7+4,ind
+	bra.s	q330wa
+q330wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q330wc
+	cnop	0,64
+q330wa:	bra.s	q330wb
+q330wc:
 	dc.w	$FE06,$D149	; VOR 6,13,1
 	lea	($020C026E).l,a1
 	dc.w	$FE99,$BA47	; PACKPIX 27,10,inc
@@ -8086,6 +13978,18 @@ rb57:
 	move.l	#$73860014,d0
 	lea	($020C01FC).l,a4
 	dc.w	$FEB4,$1143,$0221	; VLOADM 17+2,idx
+	bra.s	q331wa
+q331wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q331wc
+	cnop	0,64
+q331wa:	bra.s	q331wb
+q331wc:
 	dc.w	$FF82,$9B4C	; VNOR 18,25,11
 	dc.w	$FE00,$0B4E	; C2P 0,3,11
 	dc.w	$FF02,$0B60	; UNPACKPIX 18,11,11
@@ -8103,11 +14007,23 @@ rb57:
 	lea	($020C026A).l,a4
 	lea	($020C021D).l,a1
 	dc.w	$0ED9,$C41C	; VMOVE16.BM inc,inc
+	bra.s	q332wa
+q332wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q332wc
+	cnop	0,64
+q332wa:	bra.s	q332wb
+q332wc:
 	dc.w	$FE48,$834A	; VEOR 8,8,19
 	dc.w	$FFC3,$835B	; VMULLW 19,24,19
 	lea	($020C0203).l,a1
 	dc.w	$FE59,$6346	; PACKUSWB 6,19,inc
-	dc.w	$FEFA,$3453,q123-*	; VSUB.W pc,19,20
+	dc.w	$FEFA,$3453,q333-*	; VSUB.W pc,19,20
 	dc.w	$FEF9,$8782,$020C,$01D3	; ADDRLDM 8+8,abs.l
 	dc.w	$FF44,$1971	; VLSL1 20,28,25
 	lea	($020C01CC).l,a0
@@ -8117,6 +14033,18 @@ rb57:
 	dc.w	$FFCC,$C162	; MERGEB 28,28,17
 	dc.w	$FE39,$1D70,$020C,$01BA	; VLSR1 abs.l,14,13
 	dc.w	$FE0D,$0D60	; UNPACKPIX 13,13,13
+	bra.s	q334wa
+q334wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q334wc
+	cnop	0,64
+q334wa:	bra.s	q334wb
+q334wc:
 	dc.w	$FE05,$DD5B	; VMULLW 5,13,13
 	lea	($020C0186).l,a0
 	dc.w	$FE58,$E146	; PACKUSWB 14,17,inc
@@ -8132,14 +14060,26 @@ rb57:
 	dc.w	$FE45,$0D4F	; P2C 5,31,29
 	lea	($020C018D).l,a1
 	dc.w	$FE91,$D144	; STOREMASK 29,1,ind
-	dc.w	$FEBA,$DC59,q124-*	; VMULA pc,29,12
+	dc.w	$FEBA,$DC59,q335-*	; VMULA pc,29,12
+	bra.s	q336wa
+q336wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q336wc
+	cnop	0,64
+q336wa:	bra.s	q336wb
+q336wc:
 	lea	($020C02AD).l,a4
 	dc.w	$FE9C,$BF58	; VMUL88 inc,27,15
 	jmp	(tend).l
 	cnop	0,2
-q123:	dc.b	$01,$FE,$FF,$80,$FF,$01,$FF,$7F,$FF,$80,$80,$01,$FF,$00,$7F,$FF
+q333:	dc.b	$01,$FE,$FF,$80,$FF,$01,$FF,$7F,$FF,$80,$80,$01,$FF,$00,$7F,$FF
 	cnop	0,2
-q124:	dc.b	$01,$00,$00,$7F,$FE,$00,$01,$01,$00,$80,$FF,$FE,$FF,$00,$FE,$01
+q335:	dc.b	$01,$00,$00,$7F,$FE,$00,$01,$01,$00,$80,$FF,$FE,$FF,$00,$FE,$01
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -8153,6 +14093,18 @@ rd57:
 	bra.w	rd58
 rc58:
 ra58:
+	bra.s	p284wa
+p284wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p284wc
+	cnop	0,64
+p284wa:	bra.s	p284wb
+p284wc:
 	add.l	d2,d6
 	add.l	d5,d1
 	add.l	d6,d4
@@ -8168,6 +14120,18 @@ ra58:
 	dc.w	$FF09,$1E1D	; bflyw 1,14
 	lea	($020C00C6).l,a5
 	dc.w	$FE25,$161C	; bflyb 1,6
+	bra.s	p285wa
+p285wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p285wc
+	cnop	0,64
+p285wa:	bra.s	p285wb
+p285wc:
 	dc.w	$FE0D,$3B10	; paddb 3,11
 	move.l	#$9FF80014,d0
 	lea	($020C00B0).l,a5
@@ -8184,6 +14148,18 @@ ra58:
 	dc.w	$FE33,$C122,$2030	; pcmphib 12,1
 	lea	($020C0093).l,a1
 	dc.w	$FE11,$C632	; pminub 12,6
+	bra.s	p286wa
+p286wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p286wc
+	cnop	0,64
+p286wa:	bra.s	p286wb
+p286wc:
 	dc.w	$FE05,$971A	; pmulh 9,7
 	dc.w	$FF04,$1004	; store 1,0
 	lea	($020BFF57).l,a1
@@ -8203,6 +14179,18 @@ ra58:
 	dc.w	$FE70,$5E07,$16ED	; pack3216 5,30
 	lea	($020C0041).l,a2
 	dc.w	$FE12,$B235	; pmaxsw 11,2
+	bra.s	p287wa
+p287wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p287wc
+	cnop	0,64
+p287wa:	bra.s	p287wb
+p287wc:
 	add.l	d4,d6
 	dc.w	$FFC2,$4120	; pcmpeqb 20,17
 	add.l	d7,d6
@@ -8217,6 +14205,18 @@ ra58:
 	lea	($020C015A).l,a0
 	dc.w	$FEE8,$4E18,$FFD6	; pmul88 20,30
 	add.l	d7,d3
+	bra.s	p288wa
+p288wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p288wc
+	cnop	0,64
+p288wa:	bra.s	p288wb
+p288wc:
 	dc.w	$FF00,$0E03	; translo 0,14
 	dc.w	$FF0F,$6837	; pmaxuw 6,8
 	dc.w	$FE04,$7337	; pmaxuw 7,3
@@ -8233,11 +14233,35 @@ ra58:
 	dc.w	$FEF9,$3614,$020C,$00D0	; paddusb 19,22
 	lea	($020C00F2).l,a5
 	dc.w	$FEA5,$911A	; pmulh 25,1
+	bra.s	p289wa
+p289wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p289wc
+	cnop	0,64
+p289wa:	bra.s	p289wb
+p289wc:
 	dc.w	$FEC5,$0B0B	; pandn 16,27
 	jmp	(tend).l
 rb58:
 	lea	($020C0271).l,a3
 	dc.w	$FE13,$9343	; VLOADM 9+4,ind
+	bra.s	q337wa
+q337wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q337wc
+	cnop	0,64
+q337wa:	bra.s	q337wb
+q337wc:
 	lea	($020C0265).l,a3
 	lea	($020C021A).l,a1
 	dc.w	$0CD1,$0413	; VMOVE16C.WM ind,ind
@@ -8256,6 +14280,18 @@ rb58:
 	lea	($020C00C6).l,a2
 	dc.w	$FEAA,$8F47,$00D1	; PACKPIX 24,15,dis
 	dc.w	$FE04,$1070	; VLSR1 4,15,0
+	bra.s	q338wa
+q338wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q338wc
+	cnop	0,64
+q338wa:	bra.s	q338wb
+q338wc:
 	dc.w	$FEC0,$9249	; VOR 0,25,18
 	dc.w	$FEB9,$2E48,$020C,$0297	; VAND abs.l,18,14
 	dc.w	$FE0E,$9E64	; MERGEL 14,9,14
@@ -8270,6 +14306,18 @@ rb58:
 	lea	($020C026C).l,a5
 	dc.w	$FE5D,$4D63	; MERGEW inc,4,29
 	dc.w	$FFCE,$ED62	; MERGEB 30,30,29
+	bra.s	q339wa
+q339wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q339wc
+	cnop	0,64
+q339wa:	bra.s	q339wb
+q339wc:
 	dc.w	$FE39,$9D46,$020C,$0284	; PACKUSWB 9,13,abs.l
 	lea	($020C024E).l,a4
 	dc.w	$FE64,$ED46	; PACKUSWB 14,29,dec
@@ -8286,6 +14334,18 @@ rb58:
 	lea	($020C0232).l,a3
 	dc.w	$FE73,$87C2,$38EA	; ADDRLDM 8+8,idx
 	dc.w	$FE01,$4E41	; SPLATB 1,14
+	bra.s	q340wa
+q340wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q340wc
+	cnop	0,64
+q340wa:	bra.s	q340wb
+q340wc:
 	dc.w	$FEF9,$8782,$020C,$021F	; ADDRLDM 8+8,abs.l
 	jmp	(tend).l
 	cnop	0,2
@@ -8301,6 +14361,18 @@ rd58:
 	bra.w	rd59
 rc59:
 ra59:
+	bra.s	p290wa
+p290wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p290wc
+	cnop	0,64
+p290wa:	bra.s	p290wb
+p290wc:
 	move.l	#$35140004,d6
 	lea	($020C001A).l,a4
 	dc.w	$FE74,$A60B,$6245	; pandn 10,22
@@ -8318,6 +14390,18 @@ ra59:
 	dc.w	$FE04,$0002	; transhi 0,0
 	dc.w	$FE0A,$7424	; storec 7,4
 	dc.w	$FF4E,$EF18	; pmul88 14,31
+	bra.s	p291wa
+p291wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p291wc
+	cnop	0,64
+p291wa:	bra.s	p291wb
+p291wc:
 	dc.w	$FE8C,$4C34	; pmaxsb 20,12
 	add.l	d1,d3
 	dc.w	$FECC,$381C	; bflyb 19,24
@@ -8330,6 +14414,18 @@ ra59:
 	add.l	d6,d4
 	dc.w	$FECE,$D629	; bsel 29,22
 	add.l	d0,d3
+	bra.s	p292wa
+p292wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p292wc
+	cnop	0,64
+p292wa:	bra.s	p292wb
+p292wc:
 	dc.w	$FF01,$AE19	; pmula 10,14
 	dc.w	$FE4C,$0937	; pmaxuw 0,25
 	add.l	d5,d6
@@ -8347,6 +14443,18 @@ ra59:
 	move.l	#$E6A90024,d2
 	lea	($020C0036).l,a0
 	dc.w	$FEF0,$3322,$22D7	; pcmphib 19,19
+	bra.s	p293wa
+p293wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p293wc
+	cnop	0,64
+p293wa:	bra.s	p293wb
+p293wc:
 	dc.w	$FEBF,$A30B,$CBE6,$FD85	; vperm
 	lea	($020C0039).l,a2
 	dc.w	$FE6A,$3330,$00AC	; pminsb 3,19
@@ -8362,6 +14470,18 @@ ra59:
 	lea	($020C012A).l,a2
 	dc.w	$FEA2,$3726	; storem3 19,7
 	dc.w	$FE42,$0E1E	; unpack1632 0,30
+	bra.s	p294wa
+p294wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p294wc
+	cnop	0,64
+p294wa:	bra.s	p294wb
+p294wc:
 	dc.w	$FF4A,$1323	; pcmphiw 1,19
 	dc.w	$FECC,$C711	; paddw 28,23
 	dc.w	$FE40,$0203	; translo 0,18
@@ -8374,11 +14494,35 @@ ra59:
 	dc.w	$FEA1,$FC06	; packuswb 31,12
 	dc.w	$FE01,$5510	; paddb 5,5
 	dc.w	$FF88,$7217	; psubusw 23,2
+	bra.s	p295wa
+p295wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p295wc
+	cnop	0,64
+p295wa:	bra.s	p295wb
+p295wc:
 	dc.w	$FE4B,$B005	; storem 11,16
 	jmp	(tend).l
 rb59:
 	lea	($020C01FF).l,a3
 	dc.w	$FE93,$5343	; VLOADM 21+4,ind
+	bra.s	q341wa
+q341wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q341wc
+	cnop	0,64
+q341wa:	bra.s	q341wb
+q341wc:
 	lea	($020C020D).l,a5
 	dc.w	$FEA5,$5046	; PACKUSWB 21,0,dec
 	dc.w	$FF0F,$0658	; VMUL88 31,0,6
@@ -8396,6 +14540,18 @@ rb59:
 	dc.w	$FEB5,$7F47,$6E82	; PACKPIX 23,15,idx
 	dc.w	$FE79,$0160,$020C,$0256	; UNPACKPIX abs.l,17,17
 	dc.w	$FFC1,$2B56	; VSUBUS.B 17,18,27
+	bra.s	q343wa
+q343wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q343wc
+	cnop	0,64
+q343wa:	bra.s	q343wb
+q343wc:
 	lea	($020C0216).l,a1
 	dc.w	$FE19,$4E46	; PACKUSWB 4,14,inc
 	dc.w	$FE47,$4A41	; SPLATB 7,26
@@ -8425,6 +14581,18 @@ rd59:
 	bra.w	rd60
 rc60:
 ra60:
+	bra.s	p296wa
+p296wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p296wc
+	cnop	0,64
+p296wa:	bra.s	p296wb
+p296wc:
 	add.l	d4,d2
 	dc.w	$FFFF,$5707,$3622,$858B	; vperm
 	dc.w	$FE0F,$0201	; load 0,2
@@ -8441,6 +14609,18 @@ ra60:
 	dc.w	$FE64,$1C21	; pcmpeqw 1,28
 	lea	($020C007E).l,a2
 	dc.w	$FE1A,$FF37	; pmaxuw 15,15
+	bra.s	p297wa
+p297wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p297wc
+	cnop	0,64
+p297wa:	bra.s	p297wb
+p297wc:
 	dc.w	$FF44,$0402	; transhi 0,20
 	dc.w	$FE79,$D618,$020C,$004C	; pmul88 13,22
 	add.l	d0,d2
@@ -8456,6 +14636,18 @@ ra60:
 	dc.w	$FE83,$0004	; store 16,0
 	add.l	d0,d1
 	dc.w	$FE4E,$BD37	; pmaxuw 11,29
+	bra.s	p298wa
+p298wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p298wc
+	cnop	0,64
+p298wa:	bra.s	p298wb
+p298wc:
 	dc.w	$FFCF,$661C	; bflyb 22,22
 	dc.w	$FE48,$042A	; minterm 0,20
 	add.l	d6,d4
@@ -8468,6 +14660,18 @@ ra60:
 	lea	($020C014C).l,a4
 	dc.w	$FE2C,$CE39,$FFAA	; lsrq 12,14
 	dc.w	$FE05,$F62D	; pcmpgew 15,6
+	bra.s	p299wa
+p299wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p299wc
+	cnop	0,64
+p299wa:	bra.s	p299wb
+p299wc:
 	dc.w	$FEB9,$732F,$020C,$009B	; pcmpgtw 23,3
 	add.l	d2,d0
 	dc.w	$FE79,$502D,$020C,$005F	; pcmpgew 5,16
@@ -8482,6 +14686,18 @@ ra60:
 	dc.w	$FEED,$D309,$003D	; por 29,19
 	dc.w	$FEB9,$8004,$020C,$00F3	; store 24,0
 	dc.w	$FF8A,$8311	; paddw 24,3
+	bra.s	p300wa
+p300wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p300wc
+	cnop	0,64
+p300wa:	bra.s	p300wb
+p300wc:
 	dc.w	$FFC5,$7518	; pmul88 23,21
 	lea	($020C012A).l,a1
 	dc.w	$FED1,$4F1A	; pmulh 20,31
@@ -8492,6 +14708,18 @@ ra60:
 rb60:
 	lea	($020C0234).l,a2
 	dc.w	$FE12,$D343	; VLOADM 13+4,ind
+	bra.s	q344wa
+q344wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q344wc
+	cnop	0,64
+q344wa:	bra.s	q344wb
+q344wc:
 	dc.w	$FF08,$AD4A	; VEOR 24,10,13
 	lea	($020C026B).l,a5
 	dc.w	$FE15,$DD46	; PACKUSWB 13,13,ind
@@ -8511,9 +14739,21 @@ rb60:
 	lea	($020C0189).l,a3
 	lea	($020C018E).l,a1
 	dc.w	$0CE9,$7413,$00EB	; VMOVE16C.WM dis,ind
+	bra.s	q346wa
+q346wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q346wc
+	cnop	0,64
+q346wa:	bra.s	q346wb
+q346wc:
 	dc.w	$FF00,$094E	; C2P 16,13,9
 	dc.w	$FE89,$F955	; VADDUS.W 9,31,9
-	dc.w	$FE3A,$D463,q127-*	; MERGEW pc,13,4
+	dc.w	$FE3A,$D463,q347-*	; MERGEW pc,13,4
 	lea	($020C019A).l,a5
 	dc.w	$FE25,$C544	; STOREMASK 12,5,dec
 	dc.w	$FE04,$4958	; VMUL88 4,4,9
@@ -8527,6 +14767,18 @@ rb60:
 	lea	($020C0290).l,a2
 	dc.w	$FE52,$EA57	; VSUBUS.W ind,14,26
 	dc.w	$FEF9,$AA68,$020C,$0238	; VAVG.B abs.l,26,26
+	bra.s	q348wa
+q348wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q348wc
+	cnop	0,64
+q348wa:	bra.s	q348wb
+q348wc:
 	dc.w	$FE39,$1171,$020C,$0203	; VLSL1 abs.l,12,1
 	dc.w	$FE41,$1671	; VLSL1 1,1,22
 	dc.w	$FEFC,$1455,$D6A0,$8D35,$ADC0,$19F7	; VADDUS.W imm,17,20
@@ -8543,7 +14795,7 @@ rb60:
 	dc.w	$FE39,$0744,$020C,$01F4	; STOREMASK 0,7,abs.l
 	jmp	(tend).l
 	cnop	0,2
-q127:	dc.b	$07,$DE,$FF,$D1,$22,$31,$17,$32,$9A,$16,$B2,$67,$AD,$41,$D3,$0B
+q347:	dc.b	$07,$DE,$FF,$D1,$22,$31,$17,$32,$9A,$16,$B2,$67,$AD,$41,$D3,$0B
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -8557,6 +14809,18 @@ rd60:
 	bra.w	rd61
 rc61:
 ra61:
+	bra.s	p301wa
+p301wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p301wc
+	cnop	0,64
+p301wa:	bra.s	p301wb
+p301wc:
 	lea	($020C0061).l,a5
 	dc.w	$FEDD,$D631	; pminsw 29,22
 	lea	($020C007C).l,a0
@@ -8575,6 +14839,18 @@ ra61:
 	dc.w	$FE91,$8038	; lslq 24,0
 	dc.w	$FEBF,$2C0C,$BFD8,$7D8A	; vperm
 	dc.w	$FF84,$1004	; store 17,0
+	bra.s	p302wa
+p302wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p302wc
+	cnop	0,64
+p302wa:	bra.s	p302wb
+p302wc:
 	dc.w	$FF48,$0402	; transhi 0,20
 	add.l	d5,d3
 	dc.w	$FE3F,$D202,$C68E,$490D	; vperm
@@ -8591,6 +14867,18 @@ ra61:
 	dc.w	$FE90,$9D17	; psubusw 25,13
 	dc.w	$FE44,$0602	; transhi 0,22
 	dc.w	$FE79,$1219,$020C,$00DB	; pmula 1,18
+	bra.s	p303wa
+p303wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p303wc
+	cnop	0,64
+p303wa:	bra.s	p303wb
+p303wc:
 	add.l	d5,d6
 	add.l	d5,d0
 	dc.w	$FEC1,$7D34	; pmaxsb 23,29
@@ -8605,6 +14893,18 @@ ra61:
 	move.l	#$0000000C,d0
 	lea	($020C0138).l,a5
 	dc.w	$FEB5,$ED26,$0888	; storem3 30,13
+	bra.s	p304wa
+p304wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p304wc
+	cnop	0,64
+p304wa:	bra.s	p304wb
+p304wc:
 	dc.w	$FE40,$0E02	; transhi 0,30
 	lea	($020C017B).l,a3
 	dc.w	$FEAB,$9618,$FF47	; pmul88 25,6
@@ -8622,6 +14922,18 @@ ra61:
 	dc.w	$FE5D,$F607	; pack3216 15,22
 	lea	($020BFFF6).l,a1
 	dc.w	$FE69,$CD39,$0086	; lsrq 12,29
+	bra.s	p305wa
+p305wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p305wc
+	cnop	0,64
+p305wa:	bra.s	p305wb
+p305wc:
 	dc.w	$FE89,$F120	; pcmpeqb 31,1
 	dc.w	$FF08,$5B11	; paddw 5,11
 	dc.w	$FF09,$0001	; load 0,0
@@ -8636,6 +14948,18 @@ ra61:
 	lea	($020C00D9).l,a2
 	dc.w	$FE72,$0301,$10C5	; load 0,19
 	dc.w	$FE03,$7524	; storec 7,5
+	bra.s	p306wa
+p306wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p306wc
+	cnop	0,64
+p306wa:	bra.s	p306wb
+p306wc:
 	add.l	d6,d0
 	move.l	#$24060018,d7
 	lea	($020C0117).l,a2
@@ -8653,11 +14977,23 @@ ra61:
 rb61:
 	lea	($020C01FE).l,a2
 	dc.w	$FE92,$5343	; VLOADM 21+4,ind
+	bra.s	q350wa
+q350wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q350wc
+	cnop	0,64
+q350wa:	bra.s	q350wb
+q350wc:
 	dc.w	$FE00,$BB4B	; VANDN 0,11,11
 	dc.w	$FECB,$7D53	; VSUB.W 11,23,29
 	lea	($020C020A).l,a2
 	dc.w	$FEEA,$D748,$0093	; VAND dis,29,23
-	dc.w	$FE3A,$6156,q129-*	; VSUBUS.B pc,6,1
+	dc.w	$FE3A,$6156,q351-*	; VSUBUS.B pc,6,1
 	dc.w	$FF00,$E548	; VAND 16,14,5
 	dc.w	$FE39,$5B58,$020C,$0298	; VMUL88 abs.l,5,11
 	dc.w	$FE3C,$B550,$FF61,$FF61,$FF61,$FF61	; VADD.B imm,11,5
@@ -8668,6 +15004,18 @@ rb61:
 	dc.w	$FEA2,$1547	; PACKPIX 17,5,dec
 	dc.w	$FE05,$2151	; VADD.W 5,2,1
 	dc.w	$FE01,$024E	; C2P 1,1,2
+	bra.s	q353wa
+q353wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q353wc
+	cnop	0,64
+q353wa:	bra.s	q353wb
+q353wc:
 	dc.w	$FE39,$D247,$020C,$0284	; PACKPIX 13,2,abs.l
 	dc.w	$FE02,$E262	; MERGEB 2,14,2
 	dc.w	$FE82,$D24D	; BSEL 2,29,2
@@ -8685,6 +15033,18 @@ rb61:
 	dc.w	$FE20,$CF64	; MERGEL dec,12,15
 	lea	($020C0259).l,a1
 	dc.w	$FE21,$3F54	; VADDUS.B dec,3,15
+	bra.s	q355wa
+q355wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q355wc
+	cnop	0,64
+q355wa:	bra.s	q355wb
+q355wc:
 	dc.w	$FE89,$FB55	; VADDUS.W 9,31,11
 	dc.w	$FE0B,$BB48	; VAND 11,11,11
 	dc.w	$FE06,$0A55	; VADDUS.W 6,0,10
@@ -8698,12 +15058,24 @@ rb61:
 	dc.w	$FE8E,$2C4B	; VANDN 14,18,12
 	dc.w	$FE4C,$1770	; VLSR1 12,3,23
 	dc.w	$FE01,$8D41	; SPLATL 1,13
+	bra.s	q356wa
+q356wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q356wc
+	cnop	0,64
+q356wa:	bra.s	q356wb
+q356wc:
 	dc.w	$FE07,$4741	; SPLATB 7,7
 	lea	($020C01AC).l,a1
 	dc.w	$FE59,$3D47	; PACKPIX 3,29,inc
 	jmp	(tend).l
 	cnop	0,2
-q129:	dc.b	$00,$80,$FF,$80,$00,$7F,$FF,$80,$FE,$FE,$01,$7F,$FF,$7F,$00,$01
+q351:	dc.b	$00,$80,$FF,$80,$00,$7F,$FF,$80,$FE,$FE,$01,$7F,$FF,$7F,$00,$01
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -8717,6 +15089,18 @@ rd61:
 	bra.w	rd62
 rc62:
 ra62:
+	bra.s	p307wa
+p307wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p307wc
+	cnop	0,64
+p307wa:	bra.s	p307wb
+p307wc:
 	move.l	#$70D5FFF1,d2
 	lea	($020C0198).l,a2
 	dc.w	$FE32,$0106,$24D0	; packuswb 0,1
@@ -8733,6 +15117,18 @@ ra62:
 	lea	($020C0130).l,a3
 	dc.w	$FE53,$841C	; bflyb 8,20
 	dc.w	$FE7F,$2200,$78DB,$E1CA	; vperm
+	bra.s	p308wa
+p308wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p308wc
+	cnop	0,64
+p308wa:	bra.s	p308wb
+p308wc:
 	add.l	d4,d5
 	dc.w	$FF0C,$9004	; store 9,0
 	dc.w	$FEC1,$261D	; bflyw 18,22
@@ -8748,6 +15144,18 @@ ra62:
 	dc.w	$FF86,$8E16	; psubusb 24,14
 	lea	($020C0081).l,a1
 	dc.w	$FE19,$0F31	; pminsw 0,15
+	bra.s	p309wa
+p309wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p309wc
+	cnop	0,64
+p309wa:	bra.s	p309wb
+p309wc:
 	dc.w	$FF48,$0203	; translo 0,18
 	dc.w	$FEB9,$9004,$020C,$0137	; store 25,0
 	dc.w	$FE39,$6519,$020C,$004A	; pmula 6,5
@@ -8760,6 +15168,18 @@ ra62:
 	add.l	d5,d6
 	add.l	d7,d2
 	dc.w	$FE79,$6A31,$020C,$0050	; pminsw 6,26
+	bra.s	p310wa
+p310wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p310wc
+	cnop	0,64
+p310wa:	bra.s	p310wb
+p310wc:
 	add.l	d6,d4
 	add.l	d2,d5
 	move.l	#$FFFFFFF1,d4
@@ -8777,6 +15197,18 @@ ra62:
 	add.l	d7,d7
 	dc.w	$FFCD,$A81C	; bflyb 26,24
 	dc.w	$FFC5,$941B	; pmull 25,20
+	bra.s	p311wa
+p311wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p311wc
+	cnop	0,64
+p311wa:	bra.s	p311wb
+p311wc:
 	lea	($020C0185).l,a0
 	dc.w	$FEA8,$C006,$FFA6	; packuswb 28,0
 	dc.w	$FE06,$190B	; pandn 1,9
@@ -8792,6 +15224,18 @@ ra62:
 	dc.w	$FF4F,$DD36	; pmaxub 13,29
 	dc.w	$FE81,$7B13	; psubw 23,11
 	dc.w	$FF0C,$042A	; minterm 0,4
+	bra.s	p312wa
+p312wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p312wc
+	cnop	0,64
+p312wa:	bra.s	p312wb
+p312wc:
 	dc.w	$FF45,$0E01	; load 0,30
 	add.l	d2,d5
 	dc.w	$FE45,$980A	; peor 9,24
@@ -8800,7 +15244,19 @@ ra62:
 rb62:
 	lea	($020C027B).l,a0
 	dc.w	$FE10,$2343	; VLOADM 2+4,ind
-	dc.w	$FE3A,$125A,q132-*	; VMULHW pc,1,2
+	bra.s	q357wa
+q357wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q357wc
+	cnop	0,64
+q357wa:	bra.s	q357wb
+q357wc:
+	dc.w	$FE3A,$125A,q358-*	; VMULHW pc,1,2
 	dc.w	$FE0C,$A264	; MERGEL 12,10,2
 	lea	($020C022C).l,a5
 	dc.w	$FE1D,$3346	; PACKUSWB 3,3,inc
@@ -8816,6 +15272,18 @@ rb62:
 	dc.w	$FED3,$2F46	; PACKUSWB 18,31,ind
 	dc.w	$FE44,$6F52	; VSUB.B 4,6,31
 	dc.w	$FFCF,$FE64	; MERGEL 31,31,30
+	bra.s	q359wa
+q359wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q359wc
+	cnop	0,64
+q359wa:	bra.s	q359wb
+q359wc:
 	dc.w	$FF04,$1270	; VLSR1 20,6,2
 	dc.w	$FE3C,$024F,$C442,$C442,$C442,$C442	; P2C imm,11,2
 	dc.w	$FE45,$C641	; SPLATW 5,22
@@ -8832,6 +15300,18 @@ rb62:
 	dc.w	$FE02,$C241	; SPLATW 2,2
 	lea	($020C02A4).l,a3
 	dc.w	$FE93,$C249	; VOR ind,28,2
+	bra.s	q361wa
+q361wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q361wc
+	cnop	0,64
+q361wa:	bra.s	q361wb
+q361wc:
 	move.l	#$FFFFFFEA,d3
 	lea	($020C028A).l,a4
 	dc.w	$FEF4,$B462,$3E7F	; MERGEB idx,27,20
@@ -8849,6 +15329,18 @@ rb62:
 	dc.w	$0ED1,$441C	; VMOVE8 ind,inc
 	dc.w	$FFC2,$6558	; VMUL88 18,22,21
 	dc.w	$FF86,$204D	; BSEL 22,18,0
+	bra.s	q362wa
+q362wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q362wc
+	cnop	0,64
+q362wa:	bra.s	q362wb
+q362wc:
 	dc.w	$FE80,$5D49	; VOR 0,21,13
 	dc.w	$FE7C,$C05B,$A527,$A527,$A527,$A527	; VMULLW imm,12,16
 	move.l	#$0000000B,d6
@@ -8856,15 +15348,27 @@ rb62:
 	dc.w	$FEB0,$0144,$6ECF	; STOREMASK 16,1,idx
 	lea	($020C020B).l,a0
 	dc.w	$FE58,$3055	; VADDUS.W inc,3,16
-	dc.w	$FEFA,$0D4A,q135-*	; VEOR pc,16,29
+	dc.w	$FEFA,$0D4A,q364-*	; VEOR pc,16,29
 	lea	($020C01CF).l,a2
 	dc.w	$FE62,$9B68	; VAVG.B dec,9,27
-	dc.w	$FE7A,$6B48,q136-*	; VAND pc,6,27
+	dc.w	$FE7A,$6B48,q365-*	; VAND pc,6,27
 	dc.w	$FFC2,$BA53	; VSUB.W 18,27,26
 	dc.w	$FFCA,$CE55	; VADDUS.W 26,28,30
 	lea	($020C0267).l,a5
 	dc.w	$FE55,$3B4D	; BSEL ind,3,27
 	dc.w	$FEF9,$CB54,$020C,$0211	; VADDUS.B abs.l,28,27
+	bra.s	q366wa
+q366wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q366wc
+	cnop	0,64
+q366wa:	bra.s	q366wb
+q366wc:
 	move.l	#$FFFFFFD8,d7
 	lea	($020C03C5).l,a0
 	dc.w	$FEF0,$8B47,$7EA6	; PACKPIX 24,27,idx
@@ -8875,11 +15379,11 @@ rb62:
 	dc.w	$FEEA,$6B46,$FEF4	; PACKUSWB 22,27,dis
 	jmp	(tend).l
 	cnop	0,2
-q132:	dc.b	$9F,$3D,$7F,$C0,$48,$FA,$DD,$8E,$AD,$76,$6F,$22,$F7,$87,$10,$6A
+q358:	dc.b	$9F,$3D,$7F,$C0,$48,$FA,$DD,$8E,$AD,$76,$6F,$22,$F7,$87,$10,$6A
 	cnop	0,2
-q135:	dc.b	$80,$00,$00,$01,$00,$00,$01,$00,$00,$00,$F8,$1F,$80,$00,$80,$00
+q364:	dc.b	$80,$00,$00,$01,$00,$00,$01,$00,$00,$00,$F8,$1F,$80,$00,$80,$00
 	cnop	0,2
-q136:	dc.b	$C8,$3F,$B8,$BB,$F2,$AD,$2F,$A1,$5C,$63,$E8,$09,$3C,$87,$F8,$12
+q365:	dc.b	$C8,$3F,$B8,$BB,$F2,$AD,$2F,$A1,$5C,$63,$E8,$09,$3C,$87,$F8,$12
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -8893,6 +15397,18 @@ rd62:
 	bra.w	rd63
 rc63:
 ra63:
+	bra.s	p313wa
+p313wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p313wc
+	cnop	0,64
+p313wa:	bra.s	p313wb
+p313wc:
 	lea	($020C00A7).l,a3
 	dc.w	$FEE3,$8A06	; packuswb 24,26
 	add.l	d7,d3
@@ -8908,6 +15424,18 @@ ra63:
 	lea	($020C0032).l,a4
 	dc.w	$FE2C,$061E,$00B1	; unpack1632 0,6
 	dc.w	$FEB9,$F833,$020C,$0062	; pminuw 31,8
+	bra.s	p314wa
+p314wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p314wc
+	cnop	0,64
+p314wa:	bra.s	p314wb
+p314wc:
 	dc.w	$FF88,$A41C	; bflyb 26,4
 	dc.w	$FFCE,$3818	; pmul88 19,24
 	dc.w	$FFCB,$EE30	; pminsb 30,30
@@ -8921,6 +15449,18 @@ ra63:
 	dc.w	$FEE1,$3F20	; pcmpeqb 19,31
 	add.l	d4,d5
 	dc.w	$FE43,$8024	; storec 8,16
+	bra.s	p315wa
+p315wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p315wc
+	cnop	0,64
+p315wa:	bra.s	p315wb
+p315wc:
 	lea	($020C0163).l,a3
 	dc.w	$FE6B,$0C11,$FEFF	; paddw 0,28
 	dc.w	$FECE,$3F08	; pand 19,31
@@ -8937,6 +15477,18 @@ ra63:
 rb63:
 	lea	($020C022F).l,a4
 	dc.w	$FE14,$2343	; VLOADM 2+4,ind
+	bra.s	q367wa
+q367wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q367wc
+	cnop	0,64
+q367wa:	bra.s	q367wb
+q367wc:
 	lea	($020C01BE).l,a4
 	dc.w	$FEA4,$A544	; STOREMASK 26,5,dec
 	dc.w	$FE00,$F046	; PACKUSWB 15,0,0
@@ -8951,8 +15503,20 @@ rb63:
 	dc.w	$FF04,$3F4B	; VANDN 20,3,15
 	lea	($020C01FA).l,a1
 	dc.w	$FE19,$F446	; PACKUSWB 15,4,inc
-	dc.w	$FEBA,$294B,q137-*	; VANDN pc,18,9
+	dc.w	$FEBA,$294B,q368-*	; VANDN pc,18,9
 	dc.w	$FE09,$094E	; C2P 9,9,9
+	bra.s	q369wa
+q369wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q369wc
+	cnop	0,64
+q369wa:	bra.s	q369wb
+q369wc:
 	dc.w	$FE4A,$8F68	; VAVG.B 10,8,31
 	dc.w	$FFCF,$7F4B	; VANDN 31,23,31
 	dc.w	$FF0F,$1370	; VLSR1 31,27,3
@@ -8966,6 +15530,18 @@ rb63:
 	lea	($020C0197).l,a5
 	dc.w	$FE95,$3144	; STOREMASK 19,1,ind
 	dc.w	$FF8E,$DC61	; UNPACKBUSW 30,29,12
+	bra.s	q370wa
+q370wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q370wc
+	cnop	0,64
+q370wa:	bra.s	q370wb
+q370wc:
 	dc.w	$FE87,$E168	; VAVG.B 7,30,1
 	lea	($020C02C2).l,a3
 	dc.w	$FEEB,$1361,$FF91	; UNPACKBUSW dis,17,19
@@ -8982,7 +15558,19 @@ rb63:
 	dc.w	$FE23,$E251	; VADD.W dec,14,2
 	lea	($020C0298).l,a5
 	dc.w	$FEE5,$B354	; VADDUS.B dec,27,19
-	dc.w	$FEBA,$CA5B,q139-*	; VMULLW pc,28,10
+	dc.w	$FEBA,$CA5B,q372-*	; VMULLW pc,28,10
+	bra.s	q373wa
+q373wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q373wc
+	cnop	0,64
+q373wa:	bra.s	q373wb
+q373wc:
 	dc.w	$FF0D,$AA5A	; VMULHW 29,10,10
 	dc.w	$FE3C,$1A70,$2950,$2950,$2950,$2950	; VLSR1 imm,10,10
 	dc.w	$FE47,$854C	; VNOR 7,8,21
@@ -8994,6 +15582,18 @@ rb63:
 	dc.w	$FF8D,$3656	; VSUBUS.B 29,19,6
 	dc.w	$FE01,$0E61	; UNPACKBUSW 1,0,14
 	dc.w	$FE79,$D557,$020C,$01A7	; VSUBUS.W abs.l,13,21
+	bra.s	q376wa
+q376wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q376wc
+	cnop	0,64
+q376wa:	bra.s	q376wb
+q376wc:
 	lea	($020C0297).l,a4
 	dc.w	$FEE4,$87C2	; ADDRLDM 8+8,dec
 	lea	($020C02A8).l,a3
@@ -9004,9 +15604,9 @@ rb63:
 	dc.w	$FE47,$1D70	; VLSR1 7,2,29
 	jmp	(tend).l
 	cnop	0,2
-q137:	dc.b	$14,$64,$A8,$66,$5B,$F9,$7E,$48,$35,$15,$A4,$E4,$D2,$D3,$90,$C5
+q368:	dc.b	$14,$64,$A8,$66,$5B,$F9,$7E,$48,$35,$15,$A4,$E4,$D2,$D3,$90,$C5
 	cnop	0,2
-q139:	dc.b	$80,$8F,$CA,$A4,$B7,$9A,$F4,$95,$FF,$6B,$CE,$FE,$FF,$39,$17,$A1
+q372:	dc.b	$80,$8F,$CA,$A4,$B7,$9A,$F4,$95,$FF,$6B,$CE,$FE,$FF,$39,$17,$A1
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -9020,6 +15620,18 @@ rd63:
 	bra.w	rd64
 rc64:
 ra64:
+	bra.s	p316wa
+p316wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p316wc
+	cnop	0,64
+p316wa:	bra.s	p316wb
+p316wc:
 	dc.w	$FFCB,$921C	; bflyb 25,18
 	dc.w	$FE39,$4506,$020C,$0068	; packuswb 4,5
 	lea	($020C0040).l,a4
@@ -9036,6 +15648,18 @@ ra64:
 	dc.w	$FF80,$8D39	; lsrq 24,13
 	dc.w	$FFC5,$9021	; pcmpeqw 25,16
 	dc.w	$FE8C,$D606	; packuswb 29,6
+	bra.s	p317wa
+p317wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p317wc
+	cnop	0,64
+p317wa:	bra.s	p317wb
+p317wc:
 	dc.w	$FFC0,$821C	; bflyb 24,18
 	lea	($020C0078).l,a4
 	dc.w	$FE24,$0501	; load 0,5
@@ -9050,6 +15674,18 @@ ra64:
 	dc.w	$FECC,$EF07	; pack3216 30,31
 	dc.w	$FE7F,$D50B,$B056,$ADC3	; vperm
 	dc.w	$FF00,$0202	; transhi 0,2
+	bra.s	p318wa
+p318wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p318wc
+	cnop	0,64
+p318wa:	bra.s	p318wb
+p318wc:
 	dc.w	$FF85,$CC2C	; pcmpgeb 28,12
 	dc.w	$FF0D,$0901	; load 0,9
 	dc.w	$FF47,$F01D	; bflyw 15,16
@@ -9063,6 +15699,18 @@ ra64:
 	dc.w	$FE6A,$9C34,$0103	; pmaxsb 9,28
 	add.l	d5,d5
 	dc.w	$FF08,$0E02	; transhi 0,14
+	bra.s	p319wa
+p319wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p319wc
+	cnop	0,64
+p319wa:	bra.s	p319wb
+p319wc:
 	dc.w	$FE05,$0801	; load 0,8
 	dc.w	$FF89,$A004	; store 26,0
 	dc.w	$FE08,$7A2C	; pcmpgeb 7,10
@@ -9078,6 +15726,18 @@ ra64:
 	dc.w	$FE34,$7236,$426A	; pmaxub 7,2
 	dc.w	$FE0C,$0603	; translo 0,6
 	dc.w	$FE02,$9020	; pcmpeqb 9,0
+	bra.s	p320wa
+p320wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p320wc
+	cnop	0,64
+p320wa:	bra.s	p320wb
+p320wc:
 	dc.w	$FF04,$0C03	; translo 0,12
 	dc.w	$FEB9,$212F,$020C,$00C7	; pcmpgtw 18,1
 	dc.w	$FE0E,$4C0B	; pandn 4,12
@@ -9092,6 +15752,18 @@ ra64:
 	dc.w	$FE14,$FE14	; paddusb 15,14
 	lea	($020C0091).l,a5
 	dc.w	$FE65,$B21C	; bflyb 11,18
+	bra.s	p321wa
+p321wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p321wc
+	cnop	0,64
+p321wa:	bra.s	p321wb
+p321wc:
 	lea	($020C0059).l,a2
 	dc.w	$FE22,$FC26	; storem3 15,12
 	add.l	d3,d0
@@ -9102,6 +15774,18 @@ ra64:
 rb64:
 	lea	($020C024D).l,a4
 	dc.w	$FE14,$1343	; VLOADM 1+4,ind
+	bra.s	q377wa
+q377wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q377wc
+	cnop	0,64
+q377wa:	bra.s	q377wb
+q377wc:
 	dc.w	$FE81,$6E50	; VADD.B 1,22,14
 	lea	($020C01FB).l,a4
 	dc.w	$FE14,$8E53	; VSUB.W ind,8,14
@@ -9109,7 +15793,7 @@ rb64:
 	lea	($020C01B8).l,a2
 	dc.w	$FE32,$0F60,$3A3B	; UNPACKPIX idx,14,15
 	dc.w	$FF4C,$F062	; MERGEB 28,15,16
-	dc.w	$FEFA,$2152,q142-*	; VSUB.B pc,18,17
+	dc.w	$FEFA,$2152,q378-*	; VSUB.B pc,18,17
 	dc.w	$FEB9,$1044,$020C,$0299	; STOREMASK 17,0,abs.l
 	dc.w	$FFC1,$B151	; VADD.W 17,27,17
 	lea	($020C01CC).l,a4
@@ -9119,6 +15803,18 @@ rb64:
 	dc.w	$FE44,$8F41	; SPLATL 4,31
 	lea	($020C01F8).l,a2
 	dc.w	$FEE2,$DF54	; VADDUS.B dec,29,31
+	bra.s	q379wa
+q379wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q379wc
+	cnop	0,64
+q379wa:	bra.s	q379wb
+q379wc:
 	dc.w	$FFCF,$C547	; PACKPIX 28,21,31
 	lea	($020C01E1).l,a1
 	dc.w	$FED9,$D459	; VMULA inc,29,20
@@ -9129,12 +15825,24 @@ rb64:
 	move.l	#$FFFFFFE2,d6
 	lea	($020C0274).l,a3
 	dc.w	$FEB3,$5544,$6855	; STOREMASK 21,5,idx
-	dc.w	$FE7A,$D649,q143-*	; VOR pc,13,22
+	dc.w	$FE7A,$D649,q380-*	; VOR pc,13,22
 	lea	($020C0231).l,a5
 	lea	($020C0143).l,a1
 	dc.w	$04E9,$7415,$00B0	; VMOVE16C dis,ind
 	dc.w	$FE43,$B648	; VAND 3,11,22
 	dc.w	$FF06,$7249	; VOR 22,7,2
+	bra.s	q381wa
+q381wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q381wc
+	cnop	0,64
+q381wa:	bra.s	q381wb
+q381wc:
 	lea	($020C0216).l,a4
 	lea	($020C0286).l,a0
 	dc.w	$0CE8,$5414,$FF14	; VMOVE16C.WM dis,ind
@@ -9152,6 +15860,18 @@ rb64:
 	dc.w	$FF01,$2268	; VAVG.B 17,2,2
 	dc.w	$FE0D,$8262	; MERGEB 13,8,2
 	dc.w	$FEC2,$BE68	; VAVG.B 2,27,30
+	bra.s	q382wa
+q382wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q382wc
+	cnop	0,64
+q382wa:	bra.s	q382wb
+q382wc:
 	lea	($020C0194).l,a3
 	lea	($020C0214).l,a0
 	dc.w	$0ED8,$D41B	; VMOVE16.WM inc,inc
@@ -9168,6 +15888,18 @@ rb64:
 	lea	($020C01DA).l,a0
 	dc.w	$FED8,$C44D	; BSEL inc,28,20
 	dc.w	$FECB,$445B	; VMULLW 11,20,20
+	bra.s	q383wa
+q383wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q383wc
+	cnop	0,64
+q383wa:	bra.s	q383wb
+q383wc:
 	lea	($020C01FB).l,a0
 	dc.w	$FEA8,$F451,$FF89	; VADD.W dis,31,4
 	dc.w	$FE88,$E864	; MERGEL 8,30,8
@@ -9175,9 +15907,9 @@ rb64:
 	dc.w	$FE03,$984B	; VANDN 3,9,8
 	jmp	(tend).l
 	cnop	0,2
-q142:	dc.b	$19,$61,$A5,$B4,$18,$09,$C5,$03,$0F,$F6,$72,$90,$12,$23,$0C,$43
+q378:	dc.b	$19,$61,$A5,$B4,$18,$09,$C5,$03,$0F,$F6,$72,$90,$12,$23,$0C,$43
 	cnop	0,2
-q143:	dc.b	$80,$1A,$23,$D0,$00,$D6,$0B,$D0,$80,$E0,$0C,$B9,$00,$EA,$A1,$A9
+q380:	dc.b	$80,$1A,$23,$D0,$00,$D6,$0B,$D0,$80,$E0,$0C,$B9,$00,$EA,$A1,$A9
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -9191,6 +15923,18 @@ rd64:
 	bra.w	rd65
 rc65:
 ra65:
+	bra.s	p322wa
+p322wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p322wc
+	cnop	0,64
+p322wa:	bra.s	p322wb
+p322wc:
 	lea	($020BFFD9).l,a4
 	dc.w	$FE2C,$A814,$0101	; paddusb 10,8
 	dc.w	$FF4C,$6708	; pand 6,23
@@ -9205,6 +15949,18 @@ ra65:
 	dc.w	$FEED,$A339,$00ED	; lsrq 26,19
 	add.l	d1,d6
 	dc.w	$FE7F,$2D04,$A87F,$EF6C	; vperm
+	bra.s	p323wa
+p323wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p323wc
+	cnop	0,64
+p323wa:	bra.s	p323wb
+p323wc:
 	lea	($020C00AA).l,a2
 	dc.w	$FEEA,$4F08,$FF96	; pand 20,31
 	dc.w	$FE8D,$CC38	; lslq 28,12
@@ -9218,6 +15974,18 @@ ra65:
 	dc.w	$FEC9,$CE1D	; bflyw 28,30
 	dc.w	$FE82,$A811	; paddw 26,8
 	dc.w	$FF08,$260C	; pavgb 2,6
+	bra.s	p324wa
+p324wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p324wc
+	cnop	0,64
+p324wa:	bra.s	p324wb
+p324wc:
 	lea	($020C0057).l,a1
 	dc.w	$FE19,$E238	; lslq 14,2
 	dc.w	$FF0A,$1934	; pmaxsb 1,9
@@ -9236,6 +16004,18 @@ ra65:
 rb65:
 	lea	($020C01DC).l,a3
 	dc.w	$FE13,$8343	; VLOADM 8+4,ind
+	bra.s	q384wa
+q384wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q384wc
+	cnop	0,64
+q384wa:	bra.s	q384wb
+q384wc:
 	lea	($020C0202).l,a3
 	dc.w	$FE13,$D043	; VLOADM 13+1,ind
 	dc.w	$FE0C,$DD58	; VMUL88 12,13,13
@@ -9245,11 +16025,23 @@ rb65:
 	dc.w	$FE39,$A757,$020C,$0250	; VSUBUS.W abs.l,10,7
 	lea	($020C0239).l,a5
 	dc.w	$FEA5,$2A4A	; VEOR dec,18,10
-	dc.w	$FE3A,$A14A,q144-*	; VEOR pc,10,1
+	dc.w	$FE3A,$A14A,q385-*	; VEOR pc,10,1
 	dc.w	$FF83,$6156	; VSUBUS.B 19,22,1
 	dc.w	$FE4F,$0B4F	; P2C 15,9,27
 	dc.w	$4D79,$020C,$018B	; lea ($020C018B).l,b6
 	dc.w	$FF5E,$87C2	; ADDRLDM 8+8,inc
+	bra.s	q386wa
+q386wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q386wc
+	cnop	0,64
+q386wa:	bra.s	q386wb
+q386wc:
 	dc.w	$FF4B,$2B56	; VSUBUS.B 27,2,27
 	move.l	#$07EA0008,d3
 	lea	($020C011C).l,a3
@@ -9271,6 +16063,18 @@ rb65:
 	lea	($020C01B2).l,a5
 	lea	($020C02A6).l,a0
 	dc.w	$0ED0,$4415	; VMOVE8 ind,ind
+	bra.s	q387wa
+q387wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q387wc
+	cnop	0,64
+q387wa:	bra.s	q387wb
+q387wc:
 	dc.w	$FEC9,$BA55	; VADDUS.W 9,27,26
 	dc.w	$FFC0,$CA46	; PACKUSWB 28,26,16
 	dc.w	$FF4B,$C04A	; VEOR 27,12,16
@@ -9289,6 +16093,18 @@ rb65:
 	lea	($020C01AF).l,a1
 	dc.w	$FEA1,$F644	; STOREMASK 31,6,dec
 	dc.w	$FF0C,$CC52	; VSUB.B 28,12,12
+	bra.s	q388wa
+q388wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q388wc
+	cnop	0,64
+q388wa:	bra.s	q388wb
+q388wc:
 	dc.w	$FE39,$0D4E,$020C,$023A	; C2P abs.l,12,13
 	dc.w	$FE39,$8D46,$020C,$0241	; PACKUSWB 8,13,abs.l
 	dc.w	$FE8D,$0D53	; VSUB.W 13,16,13
@@ -9301,10 +16117,22 @@ rb65:
 	dc.w	$FE39,$87C2,$020C,$01D6	; ADDRLDM 8+8,abs.l
 	dc.w	$FF0A,$E452	; VSUB.B 26,14,4
 	dc.w	$FE04,$A459	; VMULA 4,10,4
+	bra.s	q389wa
+q389wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q389wc
+	cnop	0,64
+q389wa:	bra.s	q389wb
+q389wc:
 	dc.w	$FE44,$9E54	; VADDUS.B 4,9,30
 	jmp	(tend).l
 	cnop	0,2
-q144:	dc.b	$FF,$FF,$00,$01,$01,$00,$7F,$FF,$00,$00,$00,$00,$00,$FF,$FF,$FF
+q385:	dc.b	$FF,$FF,$00,$01,$01,$00,$7F,$FF,$00,$00,$00,$00,$00,$FF,$FF,$FF
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -9318,6 +16146,18 @@ rd65:
 	bra.w	rd66
 rc66:
 ra66:
+	bra.s	p325wa
+p325wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p325wc
+	cnop	0,64
+p325wa:	bra.s	p325wb
+p325wc:
 	dc.w	$FE4F,$6D22	; pcmphib 6,29
 	dc.w	$FE7F,$2103,$6EA2,$58CB	; vperm
 	move.l	#$E652FFEF,d6
@@ -9335,6 +16175,18 @@ ra66:
 	lea	($020C012C).l,a0
 	dc.w	$FE58,$8938	; lslq 8,25
 	add.l	d0,d0
+	bra.s	p326wa
+p326wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p326wc
+	cnop	0,64
+p326wa:	bra.s	p326wb
+p326wc:
 	lea	($020C01DF).l,a2
 	dc.w	$FE6A,$141D,$FEF8	; bflyw 1,20
 	add.l	d5,d5
@@ -9352,6 +16204,18 @@ ra66:
 	dc.w	$FF03,$720A	; peor 7,2
 	lea	($020C007A).l,a4
 	dc.w	$FEDC,$7B37	; pmaxuw 23,27
+	bra.s	p327wa
+p327wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p327wc
+	cnop	0,64
+p327wa:	bra.s	p327wb
+p327wc:
 	dc.w	$FE8D,$0C18	; pmul88 16,12
 	dc.w	$FF00,$9F06	; packuswb 9,15
 	move.l	#$FFFFFFF9,d5
@@ -9366,6 +16230,18 @@ ra66:
 	add.l	d1,d4
 	dc.w	$FF06,$0F01	; load 0,15
 	dc.w	$FEF9,$ED0B,$020C,$0044	; pandn 30,29
+	bra.s	p328wa
+p328wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p328wc
+	cnop	0,64
+p328wa:	bra.s	p328wb
+p328wc:
 	dc.w	$FE07,$B01A	; pmulh 11,0
 	dc.w	$FF45,$8E38	; lslq 8,30
 	lea	($020C00F3).l,a0
@@ -9384,6 +16260,18 @@ ra66:
 	dc.w	$FEE4,$1C1D	; bflyw 17,28
 	lea	($020C011A).l,a4
 	dc.w	$FE24,$DE07	; pack3216 13,14
+	bra.s	p329wa
+p329wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p329wc
+	cnop	0,64
+p329wa:	bra.s	p329wb
+p329wc:
 	dc.w	$FE8F,$B821	; pcmpeqw 27,8
 	lea	($020C001B).l,a0
 	dc.w	$FEA8,$D004,$0082	; store 29,0
@@ -9405,6 +16293,18 @@ ra66:
 rb66:
 	lea	($020C0223).l,a4
 	dc.w	$FE94,$B343	; VLOADM 27+4,ind
+	bra.s	q390wa
+q390wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q390wc
+	cnop	0,64
+q390wa:	bra.s	q390wb
+q390wc:
 	dc.w	$FE08,$0E5B	; VMULLW 8,0,14
 	dc.w	$FE39,$1143,$020C,$01BF	; VLOADM 1+2,abs.l
 	dc.w	$FE07,$8141	; SPLATL 7,1
@@ -9421,6 +16321,18 @@ rb66:
 	lea	($020C0239).l,a2
 	dc.w	$FE32,$9247,$5214	; PACKPIX 9,2,idx
 	dc.w	$FE03,$284C	; VNOR 3,2,8
+	bra.s	q391wa
+q391wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q391wc
+	cnop	0,64
+q391wa:	bra.s	q391wb
+q391wc:
 	dc.w	$FEF9,$5755,$020C,$0198	; VADDUS.W abs.l,21,23
 	dc.w	$FE7C,$1770,$1C26,$3536,$F2A9,$0702	; VLSR1 imm,23,23
 	dc.w	$FEB9,$7644,$020C,$01DB	; STOREMASK 23,6,abs.l
@@ -9435,6 +16347,18 @@ rb66:
 	dc.w	$FF49,$9956	; VSUBUS.B 25,9,25
 	dc.w	$FFC1,$694A	; VEOR 17,22,25
 	dc.w	$FE47,$8941	; SPLATL 7,25
+	bra.s	q393wa
+q393wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q393wc
+	cnop	0,64
+q393wa:	bra.s	q393wb
+q393wc:
 	lea	($020C027D).l,a2
 	dc.w	$FEAA,$8782,$FFE9	; ADDRLDM 8+8,dis
 	lea	($020C01BD).l,a3
@@ -9454,6 +16378,18 @@ rd66:
 	bra.w	rd67
 rc67:
 ra67:
+	bra.s	p330wa
+p330wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p330wc
+	cnop	0,64
+p330wa:	bra.s	p330wb
+p330wc:
 	lea	($020C00AC).l,a5
 	dc.w	$FE2D,$FD26,$FF95	; storem3 15,13
 	move.l	#$7A270025,d0
@@ -9472,6 +16408,18 @@ ra67:
 	dc.w	$FEF9,$C618,$020C,$0122	; pmul88 28,22
 	dc.w	$FE0A,$9015	; paddusw 9,0
 	dc.w	$FEC4,$E11A	; pmulh 30,17
+	bra.s	p331wa
+p331wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p331wc
+	cnop	0,64
+p331wa:	bra.s	p331wb
+p331wc:
 	dc.w	$FE4D,$9C07	; pack3216 9,28
 	add.l	d3,d3
 	dc.w	$FE00,$2004	; store 2,0
@@ -9485,6 +16433,18 @@ ra67:
 	dc.w	$FF00,$0002	; transhi 0,0
 	dc.w	$FE41,$4C38	; lslq 4,28
 	dc.w	$FE0D,$081E	; unpack1632 0,8
+	bra.s	p332wa
+p332wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p332wc
+	cnop	0,64
+p332wa:	bra.s	p332wb
+p332wc:
 	lea	($020C012E).l,a0
 	dc.w	$FE58,$F218	; pmul88 15,18
 	add.l	d4,d1
@@ -9499,6 +16459,18 @@ ra67:
 	dc.w	$FE45,$4A11	; paddw 4,26
 	dc.w	$FE79,$E01C,$020C,$00D4	; bflyb 14,16
 	dc.w	$FF4E,$0D01	; load 0,29
+	bra.s	p333wa
+p333wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p333wc
+	cnop	0,64
+p333wa:	bra.s	p333wb
+p333wc:
 	move.l	#$790E0012,d3
 	lea	($020C0035).l,a2
 	dc.w	$FEB2,$552C,$307A	; pcmpgeb 21,5
@@ -9515,15 +16487,39 @@ ra67:
 	dc.w	$FEF2,$BB10,$263B	; paddb 27,27
 	dc.w	$FE0C,$6F07	; pack3216 6,15
 	add.l	d4,d7
+	bra.s	p334wa
+p334wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p334wc
+	cnop	0,64
+p334wa:	bra.s	p334wb
+p334wc:
 	dc.w	$FFC4,$E914	; paddusb 30,25
 	jmp	(tend).l
 rb67:
 	lea	($020C01A2).l,a0
 	dc.w	$FE90,$1343	; VLOADM 17+4,ind
+	bra.s	q394wa
+q394wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q394wc
+	cnop	0,64
+q394wa:	bra.s	q394wb
+q394wc:
 	dc.w	$FF8E,$AB4C	; VNOR 30,26,11
 	dc.w	$FE0B,$BB57	; VSUBUS.W 11,11,11
 	dc.w	$FE4B,$B564	; MERGEL 11,11,21
-	dc.w	$FE7A,$0563,q146-*	; MERGEW pc,0,21
+	dc.w	$FE7A,$0563,q395-*	; MERGEW pc,0,21
 	dc.w	$FE46,$0560	; UNPACKPIX 6,21,21
 	lea	($020C0196).l,a3
 	lea	($020C01CD).l,a2
@@ -9535,6 +16531,18 @@ rb67:
 	dc.w	$FE79,$3652,$020C,$01FE	; VSUB.B abs.l,3,22
 	dc.w	$FFC6,$6E63	; MERGEW 22,22,30
 	dc.w	$FF0E,$DC62	; MERGEB 30,13,12
+	bra.s	q396wa
+q396wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q396wc
+	cnop	0,64
+q396wa:	bra.s	q396wb
+q396wc:
 	dc.w	$FFC2,$6E4D	; BSEL 18,22,30
 	dc.w	$FECE,$1E5B	; VMULLW 14,17,30
 	lea	($020C01E2).l,a1
@@ -9547,8 +16555,20 @@ rb67:
 	dc.w	$FE22,$1171	; VLSL1 dec,10,1
 	dc.w	$FEF9,$F456,$020C,$0275	; VSUBUS.B abs.l,31,20
 	dc.w	$FF44,$F84A	; VEOR 20,15,24
-	dc.w	$FEBA,$5449,q147-*	; VOR pc,21,4
+	dc.w	$FEBA,$5449,q397-*	; VOR pc,21,4
 	dc.w	$FE39,$0160,$020C,$0279	; UNPACKPIX abs.l,11,1
+	bra.s	q398wa
+q398wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q398wc
+	cnop	0,64
+q398wa:	bra.s	q398wb
+q398wc:
 	lea	($020C01C4).l,a2
 	dc.w	$FE22,$6345	; VSTOREM 6+4,dec
 	dc.w	$FE08,$0060	; UNPACKPIX 8,9,0
@@ -9565,6 +16585,18 @@ rb67:
 	lea	($020C02A3).l,a2
 	dc.w	$FE92,$7045	; VSTOREM 23+1,ind
 	dc.w	$FF4A,$C762	; MERGEB 26,12,23
+	bra.s	q399wa
+q399wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q399wc
+	cnop	0,64
+q399wa:	bra.s	q399wb
+q399wc:
 	dc.w	$FE82,$8A4A	; VEOR 2,24,10
 	dc.w	$FE06,$8241	; SPLATL 6,2
 	lea	($020C022E).l,a5
@@ -9579,9 +16611,9 @@ rb67:
 	dc.w	$FF05,$CC64	; MERGEL 21,12,12
 	jmp	(tend).l
 	cnop	0,2
-q146:	dc.b	$C1,$B8,$89,$E9,$48,$48,$55,$38,$48,$D3,$2C,$CE,$D9,$2C,$45,$17
+q395:	dc.b	$C1,$B8,$89,$E9,$48,$48,$55,$38,$48,$D3,$2C,$CE,$D9,$2C,$45,$17
 	cnop	0,2
-q147:	dc.b	$00,$60,$D6,$74,$80,$BC,$28,$B3,$FF,$4F,$E1,$05,$00,$0B,$7F,$52
+q397:	dc.b	$00,$60,$D6,$74,$80,$BC,$28,$B3,$FF,$4F,$E1,$05,$00,$0B,$7F,$52
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -9595,6 +16627,18 @@ rd67:
 	bra.w	rd68
 rc68:
 ra68:
+	bra.s	p335wa
+p335wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p335wc
+	cnop	0,64
+p335wa:	bra.s	p335wb
+p335wc:
 	dc.w	$FE03,$0004	; store 0,0
 	dc.w	$FF85,$BF18	; pmul88 27,15
 	dc.w	$FE40,$2436	; pmaxub 2,20
@@ -9607,6 +16651,18 @@ ra68:
 	lea	($020C008F).l,a5
 	dc.w	$FEAD,$6004,$005B	; store 22,0
 	dc.w	$FEFF,$CC0E,$90AE,$FFEE	; vperm
+	bra.s	p336wa
+p336wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p336wc
+	cnop	0,64
+p336wa:	bra.s	p336wb
+p336wc:
 	dc.w	$FF42,$0C28	; c2p 0,28
 	lea	($020C00BF).l,a4
 	dc.w	$FE24,$0B01	; load 0,11
@@ -9623,6 +16679,18 @@ ra68:
 	dc.w	$FE4C,$F10A	; peor 15,17
 	lea	($020C00BB).l,a4
 	dc.w	$FED4,$FD11	; paddw 31,29
+	bra.s	p337wa
+p337wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p337wc
+	cnop	0,64
+p337wa:	bra.s	p337wb
+p337wc:
 	dc.w	$FE09,$081E	; unpack1632 0,8
 	lea	($020C0127).l,a1
 	dc.w	$FED1,$8C35	; pmaxsw 24,28
@@ -9632,6 +16700,18 @@ ra68:
 rb68:
 	lea	($020C0263).l,a3
 	dc.w	$FE13,$4343	; VLOADM 4+4,ind
+	bra.s	q400wa
+q400wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q400wc
+	cnop	0,64
+q400wa:	bra.s	q400wb
+q400wc:
 	dc.w	$FE01,$1557	; VSUBUS.W 1,1,5
 	dc.w	$FE40,$8941	; SPLATL 0,25
 	dc.w	$FF89,$9D55	; VADDUS.W 25,25,13
@@ -9652,6 +16732,18 @@ rb68:
 	move.l	#$49C6FFEC,d2
 	lea	($020C03AC).l,a5
 	dc.w	$FE35,$4149,$269F	; VOR idx,4,1
+	bra.s	q401wa
+q401wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q401wc
+	cnop	0,64
+q401wa:	bra.s	q401wb
+q401wc:
 	dc.w	$FEB9,$B043,$020C,$0282	; VLOADM 27+1,abs.l
 	dc.w	$FFCB,$BB54	; VADDUS.B 27,27,27
 	dc.w	$FF8B,$5D59	; VMULA 27,21,13
@@ -9667,6 +16759,18 @@ rb68:
 	dc.w	$FEAC,$8146,$FF7E	; PACKUSWB 24,1,dis
 	dc.w	$FE03,$CC47	; PACKPIX 12,12,3
 	dc.w	$FF06,$1371	; VLSL1 22,2,3
+	bra.s	q402wa
+q402wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q402wc
+	cnop	0,64
+q402wa:	bra.s	q402wb
+q402wc:
 	dc.w	$FE83,$0368	; VAVG.B 3,16,3
 	dc.w	$FE3C,$7255,$D4A3,$A91D,$E3CC,$8747	; VADDUS.W imm,7,2
 	dc.w	$FE39,$224A,$020C,$01E6	; VEOR abs.l,2,2
@@ -9678,10 +16782,10 @@ rb68:
 	dc.w	$FE9C,$8045	; VSTOREM 24+1,inc
 	dc.w	$FF4E,$D850	; VADD.B 30,13,24
 	dc.w	$FE8F,$2F50	; VADD.B 15,18,15
-	dc.w	$FE7A,$2757,q149-*	; VSUBUS.W pc,2,23
+	dc.w	$FE7A,$2757,q404-*	; VSUBUS.W pc,2,23
 	jmp	(tend).l
 	cnop	0,2
-q149:	dc.b	$A4,$84,$3B,$80,$0F,$1D,$99,$08,$41,$F2,$18,$EA,$0E,$AB,$98,$DF
+q404:	dc.b	$A4,$84,$3B,$80,$0F,$1D,$99,$08,$41,$F2,$18,$EA,$0E,$AB,$98,$DF
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -9695,6 +16799,18 @@ rd68:
 	bra.w	rd69
 rc69:
 ra69:
+	bra.s	p338wa
+p338wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p338wc
+	cnop	0,64
+p338wa:	bra.s	p338wb
+p338wc:
 	dc.w	$FE47,$0117	; psubusw 0,17
 	add.l	d3,d4
 	dc.w	$FF08,$0202	; transhi 0,2
@@ -9707,6 +16823,18 @@ ra69:
 	dc.w	$FE44,$0202	; transhi 0,18
 	add.l	d4,d0
 	add.l	d3,d0
+	bra.s	p339wa
+p339wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p339wc
+	cnop	0,64
+p339wa:	bra.s	p339wb
+p339wc:
 	lea	($020C00EC).l,a2
 	dc.w	$FED2,$4C07	; pack3216 20,28
 	move.l	#$0000000F,d4
@@ -9724,6 +16852,18 @@ ra69:
 	lea	($020C0083).l,a2
 	dc.w	$FEDA,$5130	; pminsb 21,17
 	dc.w	$FE88,$7A15	; paddusw 23,10
+	bra.s	p340wa
+p340wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p340wc
+	cnop	0,64
+p340wa:	bra.s	p340wb
+p340wc:
 	dc.w	$FE4E,$A929	; bsel 10,25
 	dc.w	$FE84,$5622	; pcmphib 21,6
 	dc.w	$FF4F,$4638	; lslq 4,22
@@ -9739,6 +16879,18 @@ ra69:
 	dc.w	$FE25,$CA06	; packuswb 12,10
 	lea	($020C00F3).l,a1
 	dc.w	$FEA1,$8036	; pmaxub 24,0
+	bra.s	p341wa
+p341wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p341wc
+	cnop	0,64
+p341wa:	bra.s	p341wb
+p341wc:
 	lea	($020C0101).l,a4
 	dc.w	$FE14,$BA29	; bsel 11,10
 	dc.w	$FFC6,$7F39	; lsrq 23,31
@@ -9753,6 +16905,18 @@ ra69:
 	add.l	d1,d5
 	lea	($020C00B9).l,a5
 	dc.w	$FE65,$6532	; pminub 6,21
+	bra.s	p342wa
+p342wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p342wc
+	cnop	0,64
+p342wa:	bra.s	p342wb
+p342wc:
 	add.l	d6,d6
 	lea	($020C0118).l,a5
 	dc.w	$FEAD,$3233,$0002	; pminuw 19,2
@@ -9769,6 +16933,18 @@ ra69:
 	dc.w	$FE14,$6818	; pmul88 6,8
 	dc.w	$FF89,$C114	; paddusb 28,1
 	dc.w	$FFC3,$DF20	; pcmpeqb 29,31
+	bra.s	p343wa
+p343wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p343wc
+	cnop	0,64
+p343wa:	bra.s	p343wb
+p343wc:
 	add.l	d0,d3
 	dc.w	$FF0C,$0B2A	; minterm 0,11
 	move.l	#$E0C8FFF1,d3
@@ -9785,6 +16961,18 @@ ra69:
 	dc.w	$FE4B,$EB15	; paddusw 14,27
 	dc.w	$FE8D,$E004	; store 30,0
 	dc.w	$FF7F,$6C0F,$1707,$FEFD	; vperm
+	bra.s	p344wa
+p344wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p344wc
+	cnop	0,64
+p344wa:	bra.s	p344wb
+p344wc:
 	dc.w	$FECB,$CD2C	; pcmpgeb 28,29
 	add.l	d4,d7
 	dc.w	$FF48,$400C	; pavgb 4,16
@@ -9792,6 +16980,18 @@ ra69:
 rb69:
 	lea	($020C01D8).l,a0
 	dc.w	$FE90,$5343	; VLOADM 21+4,ind
+	bra.s	q405wa
+q405wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q405wc
+	cnop	0,64
+q405wa:	bra.s	q405wb
+q405wc:
 	lea	($020C01F5).l,a2
 	dc.w	$FE9A,$5247	; PACKPIX 21,2,inc
 	lea	($020C0203).l,a0
@@ -9806,6 +17006,18 @@ rb69:
 	lea	($020C01B4).l,a5
 	dc.w	$FE15,$5B61	; UNPACKBUSW ind,5,11
 	dc.w	$FE8B,$054D	; BSEL 11,16,5
+	bra.s	q406wa
+q406wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q406wc
+	cnop	0,64
+q406wa:	bra.s	q406wb
+q406wc:
 	lea	($020C01F5).l,a5
 	dc.w	$0EC0,$5425	; VMOVE16 0,dec
 	dc.w	$FE45,$1D71	; VLSL1 5,5,29
@@ -9817,10 +17029,22 @@ rb69:
 	lea	($020C01A0).l,a3
 	dc.w	$FEB3,$6F4C,$1249	; VNOR idx,22,15
 	dc.w	$FE4E,$1371	; VLSL1 14,3,19
-	dc.w	$FEBA,$3264,q150-*	; MERGEL pc,19,2
+	dc.w	$FEBA,$3264,q407-*	; MERGEL pc,19,2
 	dc.w	$FF0D,$2257	; VSUBUS.W 29,2,2
 	dc.w	$4F79,$020C,$025B	; lea ($020C025B).l,b7
 	dc.w	$FF1F,$8782	; ADDRLDM 8+8,inc
+	bra.s	q408wa
+q408wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q408wc
+	cnop	0,64
+q408wa:	bra.s	q408wb
+q408wc:
 	dc.w	$FF05,$224D	; BSEL 21,2,2
 	move.l	#$10EBFFEC,d4
 	lea	($020C02DE).l,a0
@@ -9831,12 +17055,24 @@ rb69:
 	lea	($020C01E4).l,a2
 	dc.w	$FE92,$E244	; STOREMASK 30,2,ind
 	dc.w	$FFC6,$6661	; UNPACKBUSW 22,22,22
-	dc.w	$FEFA,$6656,q151-*	; VSUBUS.B pc,22,22
+	dc.w	$FEFA,$6656,q409-*	; VSUBUS.B pc,22,22
 	dc.w	$FE43,$9656	; VSUBUS.B 3,9,22
 	dc.w	$FE02,$4641	; SPLATB 2,6
 	dc.w	$FE06,$6055	; VADDUS.W 6,6,0
 	lea	($020C01BC).l,a5
 	dc.w	$FE25,$0047	; PACKPIX 0,0,dec
+	bra.s	q410wa
+q410wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q410wc
+	cnop	0,64
+q410wa:	bra.s	q410wb
+q410wc:
 	lea	($020C02AA).l,a5
 	dc.w	$0EC7,$5415	; VMOVE16 7,ind
 	lea	($020C018A).l,a0
@@ -9856,16 +17092,28 @@ rb69:
 	dc.w	$FEA9,$0361,$FF3E	; UNPACKBUSW dis,16,3
 	dc.w	$FE04,$3461	; UNPACKBUSW 4,3,4
 	dc.w	$FE39,$A544,$020C,$027D	; STOREMASK 10,5,abs.l
+	bra.s	q412wa
+q412wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q412wc
+	cnop	0,64
+q412wa:	bra.s	q412wb
+q412wc:
 	dc.w	$FE39,$1047,$020C,$01C4	; PACKPIX 1,0,abs.l
 	dc.w	$FF49,$5A4D	; BSEL 25,5,26
-	dc.w	$FEFA,$AA55,q153-*	; VADDUS.W pc,26,26
+	dc.w	$FEFA,$AA55,q413-*	; VADDUS.W pc,26,26
 	jmp	(tend).l
 	cnop	0,2
-q150:	dc.b	$FF,$46,$C7,$70,$80,$A9,$94,$00,$2C,$FE,$B2,$86,$FF,$CA,$16,$AE
+q407:	dc.b	$FF,$46,$C7,$70,$80,$A9,$94,$00,$2C,$FE,$B2,$86,$FF,$CA,$16,$AE
 	cnop	0,2
-q151:	dc.b	$F8,$8F,$52,$C8,$1C,$86,$BB,$53,$85,$A9,$68,$DD,$D1,$8B,$C3,$0C
+q409:	dc.b	$F8,$8F,$52,$C8,$1C,$86,$BB,$53,$85,$A9,$68,$DD,$D1,$8B,$C3,$0C
 	cnop	0,2
-q153:	dc.b	$09,$06,$35,$20,$75,$C3,$FB,$60,$1A,$DE,$10,$B6,$EC,$74,$26,$95
+q413:	dc.b	$09,$06,$35,$20,$75,$C3,$FB,$60,$1A,$DE,$10,$B6,$EC,$74,$26,$95
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -9879,6 +17127,18 @@ rd69:
 	bra.w	rd70
 rc70:
 ra70:
+	bra.s	p345wa
+p345wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p345wc
+	cnop	0,64
+p345wa:	bra.s	p345wb
+p345wc:
 	dc.w	$FE8C,$C930	; pminsb 28,9
 	dc.w	$FF43,$581A	; pmulh 5,24
 	add.l	d0,d7
@@ -9891,6 +17151,18 @@ ra70:
 	lea	($020C00AD).l,a3
 	dc.w	$FEE3,$1329	; bsel 17,19
 	dc.w	$FF80,$F222	; pcmphib 31,2
+	bra.s	p346wa
+p346wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p346wc
+	cnop	0,64
+p346wa:	bra.s	p346wb
+p346wc:
 	dc.w	$FE79,$A21C,$020C,$012C	; bflyb 10,18
 	dc.w	$FE0A,$AE0A	; peor 10,14
 	dc.w	$FE0F,$0C05	; storem 0,12
@@ -9903,6 +17175,18 @@ ra70:
 	dc.w	$FF04,$0C02	; transhi 0,12
 	dc.w	$FF09,$B506	; packuswb 11,5
 	dc.w	$FE07,$8C11	; paddw 8,12
+	bra.s	p347wa
+p347wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p347wc
+	cnop	0,64
+p347wa:	bra.s	p347wb
+p347wc:
 	lea	($020C013A).l,a0
 	dc.w	$FE60,$7418	; pmul88 7,20
 	dc.w	$FEF9,$AD09,$020C,$012C	; por 26,29
@@ -9918,6 +17202,18 @@ ra70:
 	dc.w	$FE5A,$2F07	; pack3216 2,31
 	dc.w	$FE4F,$B834	; pmaxsb 11,24
 	dc.w	$FF04,$0802	; transhi 0,8
+	bra.s	p348wa
+p348wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p348wc
+	cnop	0,64
+p348wa:	bra.s	p348wb
+p348wc:
 	dc.w	$FF8D,$C004	; store 28,0
 	dc.w	$FE07,$0301	; load 0,3
 	dc.w	$FE03,$8322	; pcmphib 8,3
@@ -9932,6 +17228,18 @@ ra70:
 rb70:
 	lea	($020C027B).l,a0
 	dc.w	$FE10,$4343	; VLOADM 4+4,ind
+	bra.s	q414wa
+q414wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q414wc
+	cnop	0,64
+q414wa:	bra.s	q414wb
+q414wc:
 	dc.w	$FE41,$0B57	; VSUBUS.W 1,0,27
 	dc.w	$FFCB,$B746	; PACKUSWB 27,23,27
 	dc.w	$FE04,$4841	; SPLATB 4,8
@@ -9952,6 +17260,18 @@ rb70:
 	move.l	#$F5370010,d2
 	lea	($020C0222).l,a5
 	dc.w	$FE75,$054D,$204F	; BSEL idx,0,21
+	bra.s	q416wa
+q416wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q416wc
+	cnop	0,64
+q416wa:	bra.s	q416wb
+q416wc:
 	dc.w	$FF85,$944D	; BSEL 21,25,4
 	lea	($020C0181).l,a1
 	dc.w	$FED1,$8782	; ADDRLDM 8+8,ind
@@ -9964,11 +17284,23 @@ rb70:
 	dc.w	$FF40,$715B	; VMULLW 16,7,17
 	lea	($020C0223).l,a1
 	dc.w	$FED1,$1154	; VADDUS.B ind,17,17
-	dc.w	$FEFA,$1E4A,q155-*	; VEOR pc,17,30
+	dc.w	$FEFA,$1E4A,q417-*	; VEOR pc,17,30
 	move.l	#$14A8FFE1,d2
 	lea	($020C0310).l,a0
 	dc.w	$FE70,$1246,$2634	; PACKUSWB 1,18,idx
 	dc.w	$FF4E,$1271	; VLSL1 30,30,18
+	bra.s	q418wa
+q418wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q418wc
+	cnop	0,64
+q418wa:	bra.s	q418wb
+q418wc:
 	dc.w	$FE82,$2254	; VADDUS.B 2,18,2
 	lea	($020C0238).l,a0
 	dc.w	$FE98,$625B	; VMULLW inc,22,2
@@ -9982,6 +17314,18 @@ rb70:
 	dc.w	$FF08,$0D4F	; P2C 24,9,13
 	lea	($020C024F).l,a3
 	dc.w	$FE2B,$5344,$FF7A	; STOREMASK 5,3,dis
+	bra.s	q420wa
+q420wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q420wc
+	cnop	0,64
+q420wa:	bra.s	q420wb
+q420wc:
 	lea	($020C0233).l,a4
 	dc.w	$0EF9,$4424,$020C,$01D1	; VMOVE8 abs.l,dec
 	dc.w	$FE39,$2346,$020C,$01C9	; PACKUSWB 2,3,abs.l
@@ -9989,7 +17333,7 @@ rb70:
 	dc.w	$FE39,$EF47,$020C,$0263	; PACKPIX 14,15,abs.l
 	jmp	(tend).l
 	cnop	0,2
-q155:	dc.b	$00,$FF,$80,$00,$FF,$FF,$00,$FF,$00,$FF,$01,$00,$00,$FF,$F8,$1F
+q417:	dc.b	$00,$FF,$80,$00,$FF,$FF,$00,$FF,$00,$FF,$01,$00,$00,$FF,$F8,$1F
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -10003,6 +17347,18 @@ rd70:
 	bra.w	rd71
 rc71:
 ra71:
+	bra.s	p349wa
+p349wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p349wc
+	cnop	0,64
+p349wa:	bra.s	p349wb
+p349wc:
 	lea	($020C0071).l,a2
 	dc.w	$FE62,$3E39	; lsrq 3,30
 	dc.w	$FE06,$B906	; packuswb 11,9
@@ -10017,6 +17373,18 @@ ra71:
 	dc.w	$FE18,$0D2E	; pcmpgtb 0,13
 	add.l	d0,d6
 	dc.w	$FE40,$0C03	; translo 0,28
+	bra.s	p350wa
+p350wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p350wc
+	cnop	0,64
+p350wa:	bra.s	p350wb
+p350wc:
 	lea	($020C00E7).l,a5
 	dc.w	$FED5,$1B2D	; pcmpgew 17,27
 	dc.w	$FE4B,$3507	; pack3216 3,21
@@ -10030,6 +17398,18 @@ ra71:
 	dc.w	$FFCB,$A22D	; pcmpgew 26,18
 	lea	($020C0074).l,a2
 	dc.w	$FE2A,$0301,$00C2	; load 0,3
+	bra.s	p351wa
+p351wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p351wc
+	cnop	0,64
+p351wa:	bra.s	p351wb
+p351wc:
 	dc.w	$FE08,$0A1E	; unpack1632 0,10
 	lea	($020C013E).l,a4
 	dc.w	$FEEC,$B033,$FF1B	; pminuw 27,16
@@ -10044,6 +17424,18 @@ ra71:
 	lea	($020C010B).l,a3
 	dc.w	$FEDB,$FE10	; paddb 31,30
 	add.l	d7,d3
+	bra.s	p352wa
+p352wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p352wc
+	cnop	0,64
+p352wa:	bra.s	p352wb
+p352wc:
 	dc.w	$FF84,$4910	; paddb 20,9
 	dc.w	$FEBF,$3C0D,$4C30,$6DB1	; vperm
 	lea	($020C008A).l,a2
@@ -10065,6 +17457,18 @@ ra71:
 rb71:
 	lea	($020C022D).l,a3
 	dc.w	$FE13,$2343	; VLOADM 2+4,ind
+	bra.s	q421wa
+q421wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q421wc
+	cnop	0,64
+q421wa:	bra.s	q421wb
+q421wc:
 	dc.w	$FF4A,$1B50	; VADD.B 26,1,27
 	move.l	#$ECB7FFF2,d2
 	lea	($020C0283).l,a2
@@ -10079,6 +17483,18 @@ rb71:
 	dc.w	$FF0E,$0D4F	; P2C 30,25,13
 	lea	($020C01A9).l,a1
 	dc.w	$FE19,$D349	; VOR inc,13,3
+	bra.s	q422wa
+q422wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q422wc
+	cnop	0,64
+q422wa:	bra.s	q422wb
+q422wc:
 	dc.w	$FE01,$8141	; SPLATL 1,1
 	dc.w	$FF43,$164A	; VEOR 19,1,22
 	move.l	#$FFFFFFD9,d1
@@ -10100,6 +17516,18 @@ rb71:
 	dc.w	$0AD1,$4414	; VMOVE16C.BM ind,ind
 	lea	($020C0225).l,a0
 	dc.w	$FE10,$1A5B	; VMULLW ind,1,10
+	bra.s	q423wa
+q423wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q423wc
+	cnop	0,64
+q423wa:	bra.s	q423wb
+q423wc:
 	dc.w	$FE8A,$2A49	; VOR 10,18,10
 	lea	($020C0279).l,a2
 	dc.w	$FE1A,$AA5A	; VMULHW inc,10,10
@@ -10118,6 +17546,18 @@ rd71:
 	bra.w	rd72
 rc72:
 ra72:
+	bra.s	p353wa
+p353wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p353wc
+	cnop	0,64
+p353wa:	bra.s	p353wb
+p353wc:
 	add.l	d1,d4
 	lea	($020C002F).l,a4
 	dc.w	$FEEC,$4A1C,$0078	; bflyb 20,26
@@ -10132,6 +17572,18 @@ ra72:
 	dc.w	$FE5B,$5B18	; pmul88 5,27
 	add.l	d0,d2
 	dc.w	$FE44,$0A03	; translo 0,26
+	bra.s	p354wa
+p354wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p354wc
+	cnop	0,64
+p354wa:	bra.s	p354wb
+p354wc:
 	dc.w	$FF8A,$BD17	; psubusw 27,13
 	dc.w	$FF84,$2A12	; psubb 18,10
 	dc.w	$FE00,$0C03	; translo 0,12
@@ -10146,6 +17598,18 @@ ra72:
 	dc.w	$FED9,$AF1A	; pmulh 26,31
 	dc.w	$FF0C,$0E02	; transhi 0,14
 	dc.w	$FF7F,$AB0E,$6C88,$6448	; vperm
+	bra.s	p355wa
+p355wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p355wc
+	cnop	0,64
+p355wa:	bra.s	p355wb
+p355wc:
 	add.l	d6,d7
 	lea	($020C00D3).l,a5
 	dc.w	$FEDD,$2C30	; pminsb 18,28
@@ -10159,6 +17623,18 @@ ra72:
 	dc.w	$FE40,$0002	; transhi 0,16
 	lea	($020C006F).l,a4
 	dc.w	$FE9C,$2406	; packuswb 18,4
+	bra.s	p356wa
+p356wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p356wc
+	cnop	0,64
+p356wa:	bra.s	p356wb
+p356wc:
 	dc.w	$FF8B,$2318	; pmul88 18,3
 	dc.w	$FF8A,$3126	; storem3 19,1
 	dc.w	$FF8B,$7004	; store 23,0
@@ -10173,11 +17649,35 @@ ra72:
 	dc.w	$FEE8,$8D19,$00DF	; pmula 24,29
 	add.l	d5,d4
 	add.l	d6,d6
+	bra.s	p357wa
+p357wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p357wc
+	cnop	0,64
+p357wa:	bra.s	p357wb
+p357wc:
 	dc.w	$FF4C,$092A	; minterm 0,25
 	jmp	(tend).l
 rb72:
 	lea	($020C01FA).l,a2
 	dc.w	$FE12,$1343	; VLOADM 1+4,ind
+	bra.s	q424wa
+q424wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q424wc
+	cnop	0,64
+q424wa:	bra.s	q424wb
+q424wc:
 	move.l	#$1273FFF5,d0
 	lea	($020C030F).l,a5
 	dc.w	$FE35,$0047,$04B9	; PACKPIX 0,0,idx
@@ -10197,6 +17697,18 @@ rb72:
 	lea	($020C01A9).l,a4
 	dc.w	$FE74,$0C60,$1A69	; UNPACKPIX idx,29,28
 	dc.w	$FFC0,$1C4D	; BSEL 16,17,28
+	bra.s	q425wa
+q425wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q425wc
+	cnop	0,64
+q425wa:	bra.s	q425wb
+q425wc:
 	lea	($020C01B6).l,a3
 	dc.w	$04F9,$6413,$020C,$018A	; VMOVE16C abs.l,ind
 	dc.w	$FF46,$B754	; VADDUS.B 22,11,23
@@ -10230,6 +17742,18 @@ rd72:
 	bra.w	rd73
 rc73:
 ra73:
+	bra.s	p358wa
+p358wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p358wc
+	cnop	0,64
+p358wa:	bra.s	p358wb
+p358wc:
 	add.l	d3,d4
 	dc.w	$FE02,$0E1E	; unpack1632 0,14
 	dc.w	$FE40,$0402	; transhi 0,20
@@ -10246,6 +17770,18 @@ ra73:
 	lea	($020C0017).l,a5
 	dc.w	$FEAD,$F004,$0091	; store 31,0
 	add.l	d4,d2
+	bra.s	p359wa
+p359wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p359wc
+	cnop	0,64
+p359wa:	bra.s	p359wb
+p359wc:
 	dc.w	$FE04,$8004	; store 8,0
 	move.l	#$00000009,d1
 	lea	($020C00AE).l,a4
@@ -10262,6 +17798,18 @@ ra73:
 	lea	($020C00C0).l,a0
 	dc.w	$FE18,$0521	; pcmpeqw 0,5
 	dc.w	$FE39,$ED29,$020C,$00F2	; bsel 14,13
+	bra.s	p360wa
+p360wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p360wc
+	cnop	0,64
+p360wa:	bra.s	p360wb
+p360wc:
 	lea	($020C008A).l,a5
 	dc.w	$FE25,$0401	; load 0,4
 	lea	($020BFFD6).l,a3
@@ -10280,16 +17828,28 @@ ra73:
 rb73:
 	lea	($020C0217).l,a0
 	dc.w	$FE10,$0343	; VLOADM 0+4,ind
+	bra.s	q426wa
+q426wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q426wc
+	cnop	0,64
+q426wa:	bra.s	q426wb
+q426wc:
 	dc.w	$FE81,$C168	; VAVG.B 1,28,1
 	lea	($020C02B1).l,a0
 	dc.w	$FEA0,$9E51	; VADD.W dec,25,14
 	lea	($020C0275).l,a1
 	dc.w	$FE11,$F044	; STOREMASK 15,0,ind
-	dc.w	$FE3A,$0C4F,q157-*	; P2C pc,14,12
+	dc.w	$FE3A,$0C4F,q427-*	; P2C pc,14,12
 	move.l	#$0000000B,d3
 	lea	($020C01DD).l,a0
 	dc.w	$FEB0,$5045,$3A56	; VSTOREM 21+1,idx
-	dc.w	$FEFA,$554D,q158-*	; BSEL pc,21,21
+	dc.w	$FEFA,$554D,q428-*	; BSEL pc,21,21
 	move.l	#$FFFFFFE4,d5
 	dc.w	$4179,$020C,$02E1	; lea ($020C02E1).l,b0
 	dc.w	$FFB0,$8782,$5CA0	; ADDRLDM 8+8,idx
@@ -10301,6 +17861,18 @@ rb73:
 	dc.w	$FF96,$87C2	; ADDRLDM 8+8,ind
 	lea	($020C01D3).l,a0
 	dc.w	$FED0,$9959	; VMULA ind,25,25
+	bra.s	q429wa
+q429wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q429wc
+	cnop	0,64
+q429wa:	bra.s	q429wb
+q429wc:
 	dc.w	$FE07,$4D41	; SPLATB 7,13
 	dc.w	$FE41,$8E41	; SPLATL 1,30
 	move.l	#$195B0025,d6
@@ -10320,6 +17892,18 @@ rb73:
 	lea	($020C0192).l,a5
 	dc.w	$FE55,$AC47	; PACKPIX 10,28,ind
 	dc.w	$FE41,$8341	; SPLATL 1,19
+	bra.s	q430wa
+q430wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q430wc
+	cnop	0,64
+q430wa:	bra.s	q430wb
+q430wc:
 	dc.w	$FE4D,$034F	; P2C 13,27,19
 	dc.w	$FEC7,$3059	; VMULA 7,19,16
 	lea	($020C02EF).l,a4
@@ -10330,12 +17914,24 @@ rb73:
 	lea	($020C0071).l,a1
 	dc.w	$0EE9,$441B,$0117	; VMOVE8 dis,inc
 	dc.w	$FE80,$8046	; PACKUSWB 24,0,0
-	dc.w	$FE7A,$0250,q159-*	; VADD.B pc,0,18
-	dc.w	$FEBA,$235A,q160-*	; VMULHW pc,18,3
+	dc.w	$FE7A,$0250,q431-*	; VADD.B pc,0,18
+	dc.w	$FEBA,$235A,q432-*	; VMULHW pc,18,3
 	lea	($020C01F0).l,a0
 	dc.w	$FE10,$1970	; VLSR1 ind,3,9
 	lea	($020C029F).l,a4
 	dc.w	$FE24,$9652	; VSUB.B dec,9,6
+	bra.s	q433wa
+q433wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q433wc
+	cnop	0,64
+q433wa:	bra.s	q433wb
+q433wc:
 	dc.w	$FE88,$464C	; VNOR 8,20,6
 	dc.w	$FEC6,$F961	; UNPACKBUSW 6,31,25
 	lea	($020C023D).l,a4
@@ -10355,6 +17951,18 @@ rb73:
 	dc.w	$FEC4,$1357	; VSUBUS.W 4,17,19
 	lea	($020C01C5).l,a2
 	dc.w	$FE2A,$0B4F,$00DC	; P2C dis,6,11
+	bra.s	q434wa
+q434wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q434wc
+	cnop	0,64
+q434wa:	bra.s	q434wb
+q434wc:
 	lea	($020C027F).l,a1
 	dc.w	$FE19,$8782	; ADDRLDM 8+8,inc
 	lea	($020C019D).l,a2
@@ -10364,13 +17972,13 @@ rb73:
 	dc.w	$FE0C,$BB62	; MERGEB 12,11,11
 	jmp	(tend).l
 	cnop	0,2
-q157:	dc.b	$01,$00,$FE,$01,$FF,$7F,$FF,$FF,$7F,$FE,$80,$00,$FE,$7F,$FF,$FF
+q427:	dc.b	$01,$00,$FE,$01,$FF,$7F,$FF,$FF,$7F,$FE,$80,$00,$FE,$7F,$FF,$FF
 	cnop	0,2
-q158:	dc.b	$01,$01,$FE,$00,$FF,$FF,$7F,$80,$00,$FF,$FF,$01,$80,$FE,$FF,$01
+q428:	dc.b	$01,$01,$FE,$00,$FF,$FF,$7F,$80,$00,$FF,$FF,$01,$80,$FE,$FF,$01
 	cnop	0,2
-q159:	dc.b	$49,$1E,$E5,$A3,$80,$1D,$3D,$08,$80,$B4,$73,$84,$FF,$4B,$C1,$61
+q431:	dc.b	$49,$1E,$E5,$A3,$80,$1D,$3D,$08,$80,$B4,$73,$84,$FF,$4B,$C1,$61
 	cnop	0,2
-q160:	dc.b	$82,$20,$AE,$A1,$BD,$56,$B3,$F2,$D7,$36,$20,$7C,$78,$28,$F8,$68
+q432:	dc.b	$82,$20,$AE,$A1,$BD,$56,$B3,$F2,$D7,$36,$20,$7C,$78,$28,$F8,$68
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -10384,6 +17992,18 @@ rd73:
 	bra.w	rd74
 rc74:
 ra74:
+	bra.s	p361wa
+p361wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p361wc
+	cnop	0,64
+p361wa:	bra.s	p361wb
+p361wc:
 	dc.w	$FE0F,$0201	; load 0,2
 	dc.w	$FE79,$7B16,$020C,$007A	; psubusb 7,27
 	lea	($020C00A0).l,a4
@@ -10401,6 +18021,18 @@ ra74:
 	dc.w	$FE82,$DE26	; storem3 29,14
 	lea	($020C009C).l,a2
 	dc.w	$FEAA,$F807,$FFB0	; pack3216 31,8
+	bra.s	p362wa
+p362wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p362wc
+	cnop	0,64
+p362wa:	bra.s	p362wb
+p362wc:
 	lea	($020C0098).l,a3
 	dc.w	$FEAB,$3224,$0077	; storec 19,2
 	dc.w	$FF0F,$0401	; load 0,4
@@ -10419,6 +18051,18 @@ ra74:
 	move.l	#$300FFFF8,d7
 	lea	($020C00DE).l,a1
 	dc.w	$FE71,$7305,$7462	; storem 7,19
+	bra.s	p363wa
+p363wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p363wc
+	cnop	0,64
+p363wa:	bra.s	p363wb
+p363wc:
 	dc.w	$FECF,$AE2E	; pcmpgtb 26,30
 	add.l	d2,d1
 	dc.w	$FF3F,$3909,$4D9B,$2282	; vperm
@@ -10431,6 +18075,18 @@ ra74:
 	dc.w	$FF8C,$A906	; packuswb 26,9
 	dc.w	$FF87,$5734	; pmaxsb 21,7
 	add.l	d7,d4
+	bra.s	p364wa
+p364wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p364wc
+	cnop	0,64
+p364wa:	bra.s	p364wb
+p364wc:
 	dc.w	$FE08,$092A	; minterm 0,9
 	dc.w	$FEC1,$7D29	; bsel 23,29
 	dc.w	$FF4B,$3511	; paddw 3,21
@@ -10446,6 +18102,18 @@ ra74:
 	lea	($020C0059).l,a0
 	dc.w	$FE50,$6813	; psubw 6,24
 	dc.w	$FFC1,$6016	; psubusb 22,16
+	bra.s	p365wa
+p365wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p365wc
+	cnop	0,64
+p365wa:	bra.s	p365wb
+p365wc:
 	lea	($020C008C).l,a3
 	dc.w	$FE63,$4812	; psubb 4,24
 	dc.w	$FF03,$0D01	; load 0,13
@@ -10461,6 +18129,18 @@ ra74:
 	lea	($020C00D4).l,a3
 	dc.w	$FED3,$9410	; paddb 25,20
 	dc.w	$FE09,$3D05	; storem 3,13
+	bra.s	p366wa
+p366wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p366wc
+	cnop	0,64
+p366wa:	bra.s	p366wb
+p366wc:
 	lea	($020C00DE).l,a0
 	dc.w	$FED0,$3820	; pcmpeqb 19,24
 	lea	($020C0097).l,a1
@@ -10479,6 +18159,18 @@ ra74:
 rb74:
 	lea	($020C01E2).l,a1
 	dc.w	$FE11,$A343	; VLOADM 10+4,ind
+	bra.s	q435wa
+q435wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q435wc
+	cnop	0,64
+q435wa:	bra.s	q435wb
+q435wc:
 	dc.w	$FF0B,$BB56	; VSUBUS.B 27,11,11
 	dc.w	$FE44,$D457	; VSUBUS.W 4,13,20
 	lea	($020C0204).l,a1
@@ -10491,13 +18183,25 @@ rb74:
 	lea	($020C015E).l,a1
 	dc.w	$FEB1,$CC4B,$005D	; VANDN idx,28,12
 	dc.w	$FE09,$7C4B	; VANDN 9,7,12
-	dc.w	$FEFA,$F358,q161-*	; VMUL88 pc,31,19
+	dc.w	$FEFA,$F358,q436-*	; VMUL88 pc,31,19
 	lea	($020C019E).l,a1
 	dc.w	$FED9,$3F4B	; VANDN inc,19,31
 	move.l	#$00000020,d7
 	lea	($020C0135).l,a3
 	dc.w	$FEB3,$9144,$7C4D	; STOREMASK 25,1,idx
 	dc.w	$FF49,$AF56	; VSUBUS.B 25,10,31
+	bra.s	q437wa
+q437wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q437wc
+	cnop	0,64
+q437wa:	bra.s	q437wb
+q437wc:
 	dc.w	$FF8F,$5457	; VSUBUS.W 31,21,4
 	dc.w	$FE47,$8741	; SPLATL 7,23
 	dc.w	$FFC7,$7753	; VSUB.W 23,23,23
@@ -10511,10 +18215,22 @@ rb74:
 	dc.w	$FEB2,$7043,$50BE	; VLOADM 23+1,idx
 	dc.w	$FE40,$8841	; SPLATL 0,24
 	dc.w	$FE4D,$1870	; VLSR1 13,19,24
-	dc.w	$FEBA,$8149,q162-*	; VOR pc,24,1
+	dc.w	$FEBA,$8149,q438-*	; VOR pc,24,1
 	move.l	#$B1C1001C,d2
 	lea	($020C0218).l,a0
 	dc.w	$FE30,$B14A,$20E5	; VEOR idx,11,1
+	bra.s	q439wa
+q439wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q439wc
+	cnop	0,64
+q439wa:	bra.s	q439wb
+q439wc:
 	lea	($020C0248).l,a3
 	dc.w	$FE13,$E343	; VLOADM 14+4,ind
 	move.l	#$AC070019,d3
@@ -10533,9 +18249,9 @@ rb74:
 	dc.w	$FE41,$FC68	; VAVG.B 1,15,28
 	jmp	(tend).l
 	cnop	0,2
-q161:	dc.b	$7F,$FF,$F8,$1F,$00,$00,$00,$00,$80,$00,$80,$00,$FF,$FF,$FF,$00
+q436:	dc.b	$7F,$FF,$F8,$1F,$00,$00,$00,$00,$80,$00,$80,$00,$FF,$FF,$FF,$00
 	cnop	0,2
-q162:	dc.b	$80,$00,$80,$80,$01,$01,$FE,$FF,$01,$01,$00,$FF,$FE,$80,$80,$01
+q438:	dc.b	$80,$00,$80,$80,$01,$01,$FE,$FF,$01,$01,$00,$FF,$FE,$80,$80,$01
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -10549,6 +18265,18 @@ rd74:
 	bra.w	rd75
 rc75:
 ra75:
+	bra.s	p367wa
+p367wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p367wc
+	cnop	0,64
+p367wa:	bra.s	p367wb
+p367wc:
 	lea	($020C014E).l,a0
 	dc.w	$FEE8,$0311,$FF9E	; paddw 16,19
 	add.l	d2,d7
@@ -10565,6 +18293,18 @@ ra75:
 	add.l	d6,d6
 	dc.w	$FE39,$5513,$020C,$00FF	; psubw 5,5
 	dc.w	$FE48,$0203	; translo 0,18
+	bra.s	p368wa
+p368wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p368wc
+	cnop	0,64
+p368wa:	bra.s	p368wb
+p368wc:
 	lea	($020C007C).l,a5
 	dc.w	$FE65,$AA35	; pmaxsw 10,26
 	dc.w	$FE79,$5321,$020C,$0106	; pcmpeqw 5,19
@@ -10583,6 +18323,18 @@ ra75:
 	lea	($020C0113).l,a0
 	dc.w	$FE58,$8F17	; psubusw 8,31
 	dc.w	$FE7F,$0604,$2E89,$C9EB	; vperm
+	bra.s	p369wa
+p369wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p369wc
+	cnop	0,64
+p369wa:	bra.s	p369wb
+p369wc:
 	lea	($020C0082).l,a3
 	dc.w	$FE13,$B107	; pack3216 11,1
 	dc.w	$FE8F,$500B	; pandn 21,0
@@ -10601,6 +18353,18 @@ ra75:
 	lea	($020C0077).l,a1
 	dc.w	$FE21,$8706	; packuswb 8,7
 	dc.w	$FF3F,$7C0A,$864C,$0FCC	; vperm
+	bra.s	p370wa
+p370wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p370wc
+	cnop	0,64
+p370wa:	bra.s	p370wb
+p370wc:
 	dc.w	$FE79,$B51B,$020C,$00CE	; pmull 11,21
 	dc.w	$FF7F,$870F,$E541,$7E66	; vperm
 	dc.w	$FEC6,$4509	; por 20,21
@@ -10616,6 +18380,18 @@ ra75:
 	dc.w	$FE79,$041E,$020C,$007F	; unpack1632 0,20
 	lea	($020C00FB).l,a4
 	dc.w	$FE64,$8214	; paddusb 8,18
+	bra.s	p371wa
+p371wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p371wc
+	cnop	0,64
+p371wa:	bra.s	p371wb
+p371wc:
 	dc.w	$FEF9,$E420,$020C,$00E1	; pcmpeqb 30,20
 	dc.w	$FE39,$5B34,$020C,$0103	; pmaxsb 5,11
 	add.l	d7,d5
@@ -10628,6 +18404,18 @@ ra75:
 rb75:
 	lea	($020C01EB).l,a2
 	dc.w	$FE92,$3343	; VLOADM 19+4,ind
+	bra.s	q440wa
+q440wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q440wc
+	cnop	0,64
+q440wa:	bra.s	q440wb
+q440wc:
 	dc.w	$FE80,$304B	; VANDN 0,19,0
 	dc.w	$FE3C,$1370,$5A17,$A0E7,$244E,$ECBA	; VLSR1 imm,13,3
 	move.l	#$8016FFE2,d5
@@ -10644,6 +18432,18 @@ rb75:
 	dc.w	$FE3C,$C159,$53F8,$5E02,$1310,$8AAD	; VMULA imm,12,1
 	dc.w	$FF8E,$214C	; VNOR 30,18,1
 	dc.w	$FF8C,$1151	; VADD.W 28,17,1
+	bra.s	q443wa
+q443wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q443wc
+	cnop	0,64
+q443wa:	bra.s	q443wb
+q443wc:
 	lea	($020C0202).l,a3
 	lea	($020C01FD).l,a2
 	dc.w	$0EE2,$C423	; VMOVE16.BM dec,dec
@@ -10661,6 +18461,18 @@ rb75:
 	lea	($020C02E4).l,a5
 	dc.w	$FE75,$87C2,$70AF	; ADDRLDM 8+8,idx
 	dc.w	$FE43,$8741	; SPLATL 3,23
+	bra.s	q445wa
+q445wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q445wc
+	cnop	0,64
+q445wa:	bra.s	q445wb
+q445wc:
 	dc.w	$FF4F,$0260	; UNPACKPIX 31,29,18
 	jmp	(tend).l
 	cnop	0,2
@@ -10676,6 +18488,18 @@ rd75:
 	bra.w	rd76
 rc76:
 ra76:
+	bra.s	p372wa
+p372wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p372wc
+	cnop	0,64
+p372wa:	bra.s	p372wb
+p372wc:
 	dc.w	$FF4C,$0602	; transhi 0,22
 	lea	($020C00CB).l,a2
 	dc.w	$FE92,$CC31	; pminsw 28,12
@@ -10692,6 +18516,18 @@ ra76:
 	dc.w	$FEE9,$9917,$FEE3	; psubusw 25,25
 	dc.w	$FF08,$0203	; translo 0,2
 	dc.w	$FE00,$F50A	; peor 15,5
+	bra.s	p373wa
+p373wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p373wc
+	cnop	0,64
+p373wa:	bra.s	p373wb
+p373wc:
 	add.l	d2,d2
 	lea	($020C0066).l,a1
 	dc.w	$FED9,$FE0C	; pavgb 31,30
@@ -10708,6 +18544,18 @@ ra76:
 	dc.w	$FFCA,$FB11	; paddw 31,27
 	dc.w	$FE3F,$DB00,$2734,$E536	; vperm
 	dc.w	$FE79,$3332,$020C,$0061	; pminub 3,19
+	bra.s	p374wa
+p374wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p374wc
+	cnop	0,64
+p374wa:	bra.s	p374wb
+p374wc:
 	dc.w	$FF4F,$1B1A	; pmulh 1,27
 	dc.w	$FE80,$8F37	; pmaxuw 24,15
 	dc.w	$FF0D,$C312	; psubb 12,3
@@ -10721,6 +18569,18 @@ ra76:
 	dc.w	$FF82,$6806	; packuswb 22,8
 	lea	($020C011A).l,a5
 	dc.w	$FEE5,$F839	; lsrq 31,24
+	bra.s	p375wa
+p375wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p375wc
+	cnop	0,64
+p375wa:	bra.s	p375wb
+p375wc:
 	lea	($020C01CB).l,a5
 	dc.w	$FE2D,$F10C,$FF1A	; pavgb 15,1
 	dc.w	$FF8B,$6207	; pack3216 22,2
@@ -10733,6 +18593,18 @@ ra76:
 rb76:
 	lea	($020C0269).l,a0
 	dc.w	$FE90,$9343	; VLOADM 25+4,ind
+	bra.s	q446wa
+q446wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q446wc
+	cnop	0,64
+q446wa:	bra.s	q446wb
+q446wc:
 	lea	($020C01F2).l,a1
 	dc.w	$FE19,$1070	; VLSR1 inc,3,0
 	dc.w	$FEBC,$2053,$9D81,$55D9,$865E,$FC91	; VSUB.W imm,18,0
@@ -10748,6 +18620,18 @@ rb76:
 	dc.w	$FF8E,$EE55	; VADDUS.W 30,30,14
 	lea	($020C01B3).l,a4
 	dc.w	$FE24,$EE4A	; VEOR dec,14,14
+	bra.s	q449wa
+q449wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q449wc
+	cnop	0,64
+q449wa:	bra.s	q449wb
+q449wc:
 	dc.w	$FE42,$E857	; VSUBUS.W 2,14,24
 	dc.w	$FE0B,$ED68	; VAVG.B 11,14,13
 	dc.w	$FE3C,$DC68,$F520,$358D,$1579,$2657	; VAVG.B imm,13,12
@@ -10764,6 +18648,18 @@ rb76:
 	dc.w	$FE92,$CD59	; VMULA ind,28,13
 	lea	($020C0200).l,a1
 	dc.w	$FEE1,$87C2	; ADDRLDM 8+8,dec
+	bra.s	q451wa
+q451wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q451wc
+	cnop	0,64
+q451wa:	bra.s	q451wb
+q451wc:
 	dc.w	$FEC1,$1263	; MERGEW 1,17,18
 	dc.w	$FFC3,$2548	; VAND 19,18,21
 	dc.w	$FE07,$8963	; MERGEW 7,8,9
@@ -10778,13 +18674,13 @@ rb76:
 	dc.w	$FE07,$CA41	; SPLATW 7,10
 	dc.w	$FF0B,$A150	; VADD.B 27,10,1
 	dc.w	$FE01,$E14A	; VEOR 1,14,1
-	dc.w	$FE3A,$1555,q169-*	; VADDUS.W pc,1,5
+	dc.w	$FE3A,$1555,q452-*	; VADDUS.W pc,1,5
 	lea	($020C02B2).l,a4
 	lea	($020C0336).l,a2
 	dc.w	$0EEA,$4414,$FF5B	; VMOVE8 dis,ind
 	jmp	(tend).l
 	cnop	0,2
-q169:	dc.b	$01,$00,$F8,$1F,$80,$00,$01,$00,$00,$FF,$80,$00,$FF,$FF,$00,$01
+q452:	dc.b	$01,$00,$F8,$1F,$80,$00,$01,$00,$00,$FF,$80,$00,$FF,$FF,$00,$01
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -10798,6 +18694,18 @@ rd76:
 	bra.w	rd77
 rc77:
 ra77:
+	bra.s	p376wa
+p376wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p376wc
+	cnop	0,64
+p376wa:	bra.s	p376wb
+p376wc:
 	dc.w	$FEC9,$3011	; paddw 19,16
 	dc.w	$FE7F,$7407,$5C1E,$F80B	; vperm
 	dc.w	$FF88,$3217	; psubusw 19,2
@@ -10810,6 +18718,18 @@ ra77:
 	dc.w	$FE00,$0002	; transhi 0,0
 	dc.w	$FE40,$0201	; load 0,18
 	add.l	d3,d2
+	bra.s	p377wa
+p377wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p377wc
+	cnop	0,64
+p377wa:	bra.s	p377wb
+p377wc:
 	dc.w	$FF8B,$7C15	; paddusw 23,12
 	dc.w	$FF42,$7D23	; pcmphiw 7,29
 	dc.w	$FF0D,$8139	; lsrq 8,1
@@ -10824,6 +18744,18 @@ ra77:
 	lea	($020C0093).l,a2
 	dc.w	$FEA2,$CC16	; psubusb 28,12
 	dc.w	$FF86,$6F1B	; pmull 22,15
+	bra.s	p378wa
+p378wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p378wc
+	cnop	0,64
+p378wa:	bra.s	p378wb
+p378wc:
 	lea	($020C006E).l,a3
 	dc.w	$FE5B,$CB0C	; pavgb 12,27
 	lea	($020C0081).l,a3
@@ -10838,6 +18770,18 @@ ra77:
 	dc.w	$FE0C,$351A	; pmulh 3,5
 	dc.w	$FE0D,$3520	; pcmpeqb 3,5
 	dc.w	$FE44,$0720	; pcmpeqb 0,23
+	bra.s	p379wa
+p379wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p379wc
+	cnop	0,64
+p379wa:	bra.s	p379wb
+p379wc:
 	dc.w	$FE87,$F81C	; bflyb 31,8
 	lea	($020C017E).l,a4
 	dc.w	$FEAC,$1630,$FF3B	; pminsb 17,6
@@ -10852,12 +18796,36 @@ ra77:
 	dc.w	$FEF9,$9806,$020C,$00E0	; packuswb 25,24
 	add.l	d1,d3
 	dc.w	$FE79,$041E,$020C,$00D0	; unpack1632 0,20
+	bra.s	p380wa
+p380wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p380wc
+	cnop	0,64
+p380wa:	bra.s	p380wb
+p380wc:
 	dc.w	$FF0B,$B511	; paddw 11,5
 	dc.w	$FE4B,$0828	; c2p 0,24
 	jmp	(tend).l
 rb77:
 	lea	($020C026C).l,a4
 	dc.w	$FE94,$7343	; VLOADM 23+4,ind
+	bra.s	q453wa
+q453wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q453wc
+	cnop	0,64
+q453wa:	bra.s	q453wb
+q453wc:
 	move.l	#$ED60001B,d6
 	lea	($020C0263).l,a1
 	dc.w	$FE31,$1171,$64C8	; VLSL1 idx,0,1
@@ -10877,7 +18845,19 @@ rb77:
 	dc.w	$FEB9,$1343,$020C,$023D	; VLOADM 17+4,abs.l
 	lea	($020C01BA).l,a1
 	dc.w	$FE61,$1470	; VLSR1 dec,25,20
-	dc.w	$FEBA,$4163,q171-*	; MERGEW pc,20,1
+	dc.w	$FEBA,$4163,q455-*	; MERGEW pc,20,1
+	bra.s	q456wa
+q456wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q456wc
+	cnop	0,64
+q456wa:	bra.s	q456wb
+q456wc:
 	dc.w	$FE82,$0248	; VAND 2,16,2
 	dc.w	$FE48,$545A	; VMULHW 8,5,20
 	lea	($020C0232).l,a3
@@ -10892,6 +18872,18 @@ rb77:
 	lea	($020C01F2).l,a1
 	dc.w	$FE59,$4D47	; PACKPIX 4,29,inc
 	dc.w	$FE8D,$BE49	; VOR 13,27,14
+	bra.s	q458wa
+q458wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q458wc
+	cnop	0,64
+q458wa:	bra.s	q458wb
+q458wc:
 	dc.w	$FE0E,$EA55	; VADDUS.W 14,14,10
 	dc.w	$FE44,$4841	; SPLATB 4,24
 	dc.w	$FECA,$8859	; VMULA 10,24,24
@@ -10906,6 +18898,18 @@ rb77:
 	dc.w	$FEF9,$8246,$020C,$01E0	; PACKUSWB 24,18,abs.l
 	dc.w	$FF07,$1A70	; VLSR1 23,23,10
 	dc.w	$FEB9,$7A5A,$020C,$0202	; VMULHW abs.l,23,10
+	bra.s	q459wa
+q459wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q459wc
+	cnop	0,64
+q459wa:	bra.s	q459wb
+q459wc:
 	dc.w	$FEBC,$EA59,$51AE,$51AE,$51AE,$51AE	; VMULA imm,30,10
 	lea	($020C0267).l,a4
 	dc.w	$FE1C,$A044	; STOREMASK 10,0,inc
@@ -10920,7 +18924,7 @@ rb77:
 	dc.w	$0ED9,$5424	; VMOVE16 inc,dec
 	jmp	(tend).l
 	cnop	0,2
-q171:	dc.b	$FF,$00,$FE,$FE,$00,$00,$FF,$00,$FF,$00,$7F,$FF,$00,$7F,$7F,$7F
+q455:	dc.b	$FF,$00,$FE,$FE,$00,$00,$FF,$00,$FF,$00,$7F,$FF,$00,$7F,$7F,$7F
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -10934,6 +18938,18 @@ rd77:
 	bra.w	rd78
 rc78:
 ra78:
+	bra.s	p381wa
+p381wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p381wc
+	cnop	0,64
+p381wa:	bra.s	p381wb
+p381wc:
 	add.l	d7,d4
 	lea	($020C00A6).l,a0
 	dc.w	$FE98,$1E10	; paddb 17,14
@@ -10950,6 +18966,18 @@ ra78:
 	dc.w	$FEAA,$C004,$FFDE	; store 28,0
 	dc.w	$FE4E,$7420	; pcmpeqb 7,20
 	dc.w	$FF86,$B811	; paddw 27,8
+	bra.s	p382wa
+p382wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p382wc
+	cnop	0,64
+p382wa:	bra.s	p382wb
+p382wc:
 	add.l	d1,d5
 	dc.w	$FE79,$151A,$020C,$0132	; pmulh 1,21
 	dc.w	$FEB9,$BD35,$020C,$0048	; pmaxsw 27,13
@@ -10961,6 +18989,18 @@ ra78:
 	add.l	d3,d7
 	dc.w	$FF42,$8610	; paddb 8,22
 	add.l	d3,d7
+	bra.s	p383wa
+p383wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p383wc
+	cnop	0,64
+p383wa:	bra.s	p383wb
+p383wc:
 	move.l	#$00000021,d4
 	lea	($020C0026).l,a2
 	dc.w	$FE32,$0E01,$4ADB	; load 0,14
@@ -10971,6 +19011,18 @@ ra78:
 rb78:
 	lea	($020C01D0).l,a3
 	dc.w	$FE13,$F343	; VLOADM 15+4,ind
+	bra.s	q461wa
+q461wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q461wc
+	cnop	0,64
+q461wa:	bra.s	q461wb
+q461wc:
 	dc.w	$FEC1,$4556	; VSUBUS.B 1,20,21
 	dc.w	$FFC5,$4559	; VMULA 21,20,21
 	lea	($020C029F).l,a0
@@ -10985,6 +19037,18 @@ rb78:
 	dc.w	$FEB9,$8458,$020C,$026D	; VMUL88 abs.l,24,4
 	dc.w	$FE44,$4468	; VAVG.B 4,4,20
 	dc.w	$FE80,$9B5B	; VMULLW 0,25,11
+	bra.s	q462wa
+q462wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q462wc
+	cnop	0,64
+q462wa:	bra.s	q462wb
+q462wc:
 	lea	($020C0187).l,a0
 	dc.w	$FE18,$A248	; VAND inc,10,2
 	lea	($020C02A5).l,a1
@@ -11000,6 +19064,18 @@ rb78:
 	dc.w	$FE2A,$995A,$0005	; VMULHW dis,9,9
 	dc.w	$FE89,$F949	; VOR 9,31,9
 	dc.w	$FFC8,$AC52	; VSUB.B 24,26,28
+	bra.s	q463wa
+q463wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q463wc
+	cnop	0,64
+q463wa:	bra.s	q463wb
+q463wc:
 	lea	($020C0289).l,a3
 	dc.w	$FE13,$87C2	; ADDRLDM 8+8,ind
 	dc.w	$FFCB,$C951	; VADD.W 27,28,25
@@ -11014,7 +19090,19 @@ rb78:
 	dc.w	$FFC9,$0046	; PACKUSWB 16,16,25
 	lea	($020C0197).l,a4
 	dc.w	$FE6C,$1970,$001D	; VLSR1 dis,25,25
-	dc.w	$FE7A,$1071,q174-*	; VLSL1 pc,25,16
+	dc.w	$FE7A,$1071,q464-*	; VLSL1 pc,25,16
+	bra.s	q465wa
+q465wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q465wc
+	cnop	0,64
+q465wa:	bra.s	q465wb
+q465wc:
 	dc.w	$FEFC,$0051,$A2A5,$4594,$1278,$58FC	; VADD.W imm,16,16
 	dc.w	$FE49,$F05A	; VMULHW 9,15,16
 	dc.w	$FE01,$BB63	; MERGEW 1,11,11
@@ -11023,15 +19111,15 @@ rb78:
 	move.l	#$0BD10003,d5
 	lea	($020C0264).l,a2
 	dc.w	$FE72,$87C2,$5407	; ADDRLDM 8+8,idx
-	dc.w	$FE7A,$094F,q176-*	; P2C pc,25,25
+	dc.w	$FE7A,$094F,q467-*	; P2C pc,25,25
 	lea	($020C00D9).l,a4
 	dc.w	$FEEC,$1B53,$00CA	; VSUB.W dis,17,27
 	dc.w	$FE79,$87C2,$020C,$026D	; ADDRLDM 8+8,abs.l
 	jmp	(tend).l
 	cnop	0,2
-q174:	dc.b	$74,$74,$BF,$5B,$FF,$47,$20,$2A,$0E,$52,$AB,$2B,$78,$14,$63,$FB
+q464:	dc.b	$74,$74,$BF,$5B,$FF,$47,$20,$2A,$0E,$52,$AB,$2B,$78,$14,$63,$FB
 	cnop	0,2
-q176:	dc.b	$09,$B7,$CD,$A1,$59,$5D,$1A,$6F,$CA,$D1,$6C,$F3,$A1,$72,$1C,$FF
+q467:	dc.b	$09,$B7,$CD,$A1,$59,$5D,$1A,$6F,$CA,$D1,$6C,$F3,$A1,$72,$1C,$FF
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -11045,6 +19133,18 @@ rd78:
 	bra.w	rd79
 rc79:
 ra79:
+	bra.s	p384wa
+p384wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p384wc
+	cnop	0,64
+p384wa:	bra.s	p384wb
+p384wc:
 	dc.w	$FE39,$1318,$020C,$00C1	; pmul88 1,3
 	dc.w	$FF0B,$FD25	; storeilm 15,13
 	dc.w	$FE08,$0203	; translo 0,2
@@ -11056,6 +19156,18 @@ ra79:
 	dc.w	$FE44,$042A	; minterm 0,20
 	dc.w	$FF04,$0802	; transhi 0,8
 	dc.w	$FEF9,$3211,$020C,$0057	; paddw 19,18
+	bra.s	p385wa
+p385wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p385wc
+	cnop	0,64
+p385wa:	bra.s	p385wb
+p385wc:
 	dc.w	$FF4A,$B334	; pmaxsb 11,19
 	dc.w	$FE03,$6913	; psubw 6,9
 	dc.w	$FE8A,$B829	; bsel 27,8
@@ -11071,6 +19183,18 @@ ra79:
 	lea	($020C0063).l,a0
 	dc.w	$FE10,$0A1E	; unpack1632 0,10
 	dc.w	$FFCE,$9A33	; pminuw 25,26
+	bra.s	p386wa
+p386wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p386wc
+	cnop	0,64
+p386wa:	bra.s	p386wb
+p386wc:
 	lea	($020C0128).l,a2
 	dc.w	$FEEA,$E71B,$FFCE	; pmull 30,23
 	lea	($020C0117).l,a1
@@ -11087,6 +19211,18 @@ ra79:
 	dc.w	$FE44,$0203	; translo 0,18
 	dc.w	$FE0C,$0602	; transhi 0,6
 	dc.w	$FF8C,$FA1C	; bflyb 31,10
+	bra.s	p387wa
+p387wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p387wc
+	cnop	0,64
+p387wa:	bra.s	p387wb
+p387wc:
 	dc.w	$FFC8,$F510	; paddb 31,21
 	dc.w	$FE80,$F123	; pcmphiw 31,1
 	lea	($020C0086).l,a0
@@ -11103,6 +19239,18 @@ ra79:
 	add.l	d4,d2
 	lea	($020C00C2).l,a2
 	dc.w	$FE5A,$1B2F	; pcmpgtw 1,27
+	bra.s	p388wa
+p388wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p388wc
+	cnop	0,64
+p388wa:	bra.s	p388wb
+p388wc:
 	dc.w	$FE39,$E41D,$020C,$0061	; bflyw 14,4
 	add.l	d4,d7
 	add.l	d6,d1
@@ -11112,6 +19260,18 @@ ra79:
 rb79:
 	lea	($020C018E).l,a5
 	dc.w	$FE95,$6343	; VLOADM 22+4,ind
+	bra.s	q468wa
+q468wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q468wc
+	cnop	0,64
+q468wa:	bra.s	q468wb
+q468wc:
 	dc.w	$FE03,$8441	; SPLATL 3,4
 	move.l	#$C9C3000F,d1
 	lea	($020C01E2).l,a0
@@ -11130,6 +19290,18 @@ rb79:
 	lea	($020C029D).l,a4
 	dc.w	$FE24,$3144	; STOREMASK 3,1,dec
 	dc.w	$FE05,$8364	; MERGEL 5,8,3
+	bra.s	q469wa
+q469wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q469wc
+	cnop	0,64
+q469wa:	bra.s	q469wb
+q469wc:
 	dc.w	$FE04,$E355	; VADDUS.W 4,14,3
 	dc.w	$FE03,$3356	; VSUBUS.B 3,3,3
 	dc.w	$FF85,$2361	; UNPACKBUSW 21,18,3
@@ -11144,6 +19316,18 @@ rb79:
 	dc.w	$FFC1,$E15B	; VMULLW 17,30,17
 	dc.w	$FE4C,$004E	; C2P 12,1,16
 	dc.w	$FE39,$9648,$020C,$01D0	; VAND abs.l,9,6
+	bra.s	q470wa
+q470wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q470wc
+	cnop	0,64
+q470wa:	bra.s	q470wb
+q470wc:
 	dc.w	$FF01,$0B4F	; P2C 17,6,11
 	dc.w	$FEB9,$CB56,$020C,$0204	; VSUBUS.B abs.l,28,11
 	dc.w	$FF04,$1B70	; VLSR1 20,5,11
@@ -11161,6 +19345,18 @@ rd79:
 	bra.w	rd80
 rc80:
 ra80:
+	bra.s	p389wa
+p389wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p389wc
+	cnop	0,64
+p389wa:	bra.s	p389wb
+p389wc:
 	lea	($020C0060).l,a0
 	dc.w	$FE98,$7237	; pmaxuw 23,2
 	dc.w	$FE41,$0A28	; c2p 0,26
@@ -11177,6 +19373,18 @@ ra80:
 	move.l	#$FFFFFFE1,d7
 	lea	($020C01F8).l,a3
 	dc.w	$FE33,$0501,$7E24	; load 0,5
+	bra.s	p390wa
+p390wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p390wc
+	cnop	0,64
+p390wa:	bra.s	p390wb
+p390wc:
 	move.l	#$7FA70010,d0
 	lea	($020BFFAB).l,a5
 	dc.w	$FEB5,$AF36,$0615	; pmaxub 26,15
@@ -11190,6 +19398,18 @@ ra80:
 	dc.w	$FEB9,$C606,$020C,$005E	; packuswb 28,6
 	dc.w	$FE08,$081E	; unpack1632 0,8
 	dc.w	$FF4F,$A724	; storec 10,23
+	bra.s	p391wa
+p391wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p391wc
+	cnop	0,64
+p391wa:	bra.s	p391wb
+p391wc:
 	dc.w	$FE79,$0E01,$020C,$0057	; load 0,30
 	dc.w	$FF08,$0603	; translo 0,6
 	dc.w	$FE48,$0C02	; transhi 0,28
@@ -11202,6 +19422,18 @@ ra80:
 rb80:
 	lea	($020C01B5).l,a3
 	dc.w	$FE13,$9343	; VLOADM 9+4,ind
+	bra.s	q471wa
+q471wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q471wc
+	cnop	0,64
+q471wa:	bra.s	q471wb
+q471wc:
 	dc.w	$FE42,$1F71	; VLSL1 2,16,31
 	dc.w	$FE40,$4841	; SPLATB 0,24
 	dc.w	$FFC9,$885B	; VMULLW 25,24,24
@@ -11209,19 +19441,31 @@ rb80:
 	dc.w	$FF4F,$8861	; UNPACKBUSW 31,8,24
 	dc.w	$FF48,$694A	; VEOR 24,6,25
 	dc.w	$FF49,$1971	; VLSL1 25,25,25
-	dc.w	$FEFA,$9952,q177-*	; VSUB.B pc,25,25
+	dc.w	$FEFA,$9952,q472-*	; VSUB.B pc,25,25
 	dc.w	$FF43,$1971	; VLSL1 19,10,25
 	lea	($020C022D).l,a3
 	dc.w	$FE53,$1C71	; VLSL1 ind,18,28
 	lea	($020C0232).l,a5
 	dc.w	$FE65,$3C46	; PACKUSWB 3,28,dec
+	bra.s	q473wa
+q473wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q473wc
+	cnop	0,64
+q473wa:	bra.s	q473wb
+q473wc:
 	lea	($020C0215).l,a2
 	dc.w	$FE52,$1A57	; VSUBUS.W ind,1,26
 	dc.w	$FF00,$044E	; C2P 16,24,4
 	dc.w	$FF04,$4868	; VAVG.B 20,4,8
 	dc.w	$FE04,$F051	; VADD.W 4,15,0
 	dc.w	$FE89,$7C63	; MERGEW 9,23,12
-	dc.w	$FE3A,$1D70,q178-*	; VLSR1 pc,13,13
+	dc.w	$FE3A,$1D70,q474-*	; VLSR1 pc,13,13
 	move.l	#$FFFFFFFC,d7
 	lea	($020C01B2).l,a4
 	dc.w	$FEB4,$8D46,$7C53	; PACKUSWB 24,13,idx
@@ -11230,6 +19474,18 @@ rb80:
 	lea	($020C0182).l,a5
 	dc.w	$FEDD,$87C2	; ADDRLDM 8+8,inc
 	dc.w	$FE02,$515A	; VMULHW 2,5,1
+	bra.s	q475wa
+q475wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q475wc
+	cnop	0,64
+q475wa:	bra.s	q475wb
+q475wc:
 	dc.w	$FE79,$87C2,$020C,$01B2	; ADDRLDM 8+8,abs.l
 	dc.w	$4379,$020C,$01BD	; lea ($020C01BD).l,b1
 	dc.w	$FF59,$8782	; ADDRLDM 8+8,inc
@@ -11246,9 +19502,21 @@ rb80:
 	lea	($020C0284).l,a3
 	dc.w	$FE93,$7149	; VOR ind,23,1
 	dc.w	$FE00,$8341	; SPLATL 0,3
+	bra.s	q477wa
+q477wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q477wc
+	cnop	0,64
+q477wa:	bra.s	q477wb
+q477wc:
 	lea	($020C01FF).l,a5
 	dc.w	$FE5D,$3D47	; PACKPIX 3,29,inc
-	dc.w	$FE3A,$BA54,q180-*	; VADDUS.B pc,11,10
+	dc.w	$FE3A,$BA54,q478-*	; VADDUS.B pc,11,10
 	lea	($020C01AA).l,a0
 	dc.w	$FE10,$4A48	; VAND ind,4,10
 	dc.w	$FE41,$8741	; SPLATL 1,23
@@ -11263,6 +19531,18 @@ rb80:
 	lea	($020C0296).l,a5
 	dc.w	$04F9,$6415,$020C,$02A0	; VMOVE16C abs.l,ind
 	dc.w	$FE08,$DF56	; VSUBUS.B 8,13,15
+	bra.s	q479wa
+q479wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q479wc
+	cnop	0,64
+q479wa:	bra.s	q479wb
+q479wc:
 	dc.w	$FE0F,$AF52	; VSUB.B 15,10,15
 	dc.w	$FECF,$DE59	; VMULA 15,29,30
 	dc.w	$FE09,$AE49	; VOR 9,10,14
@@ -11273,11 +19553,11 @@ rb80:
 	dc.w	$FE2D,$6244,$00B0	; STOREMASK 6,2,dis
 	jmp	(tend).l
 	cnop	0,2
-q177:	dc.b	$C7,$D7,$D6,$C7,$45,$2F,$3F,$14,$22,$F9,$F8,$8C,$CC,$9D,$15,$8B
+q472:	dc.b	$C7,$D7,$D6,$C7,$45,$2F,$3F,$14,$22,$F9,$F8,$8C,$CC,$9D,$15,$8B
 	cnop	0,2
-q178:	dc.b	$80,$00,$80,$00,$FF,$FF,$00,$01,$FF,$00,$00,$FF,$00,$01,$F8,$1F
+q474:	dc.b	$80,$00,$80,$00,$FF,$FF,$00,$01,$FF,$00,$00,$FF,$00,$01,$F8,$1F
 	cnop	0,2
-q180:	dc.b	$00,$FF,$00,$01,$7F,$FF,$00,$01,$F8,$1F,$F8,$1F,$FF,$FF,$80,$00
+q478:	dc.b	$00,$FF,$00,$01,$7F,$FF,$00,$01,$F8,$1F,$F8,$1F,$FF,$FF,$80,$00
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -11291,6 +19571,18 @@ rd80:
 	bra.w	rd81
 rc81:
 ra81:
+	bra.s	p392wa
+p392wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p392wc
+	cnop	0,64
+p392wa:	bra.s	p392wb
+p392wc:
 	dc.w	$FE8E,$6004	; store 22,0
 	dc.w	$FECF,$C939	; lsrq 28,25
 	lea	($020C0054).l,a5
@@ -11305,6 +19597,18 @@ ra81:
 	dc.w	$FECE,$1D21	; pcmpeqw 17,29
 	dc.w	$FE7F,$470F,$1570,$A5F9	; vperm
 	dc.w	$FF42,$001C	; bflyb 0,16
+	bra.s	p393wa
+p393wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p393wc
+	cnop	0,64
+p393wa:	bra.s	p393wb
+p393wc:
 	add.l	d7,d0
 	dc.w	$FF0E,$AF06	; packuswb 10,15
 	lea	($020C00C2).l,a2
@@ -11324,6 +19628,18 @@ ra81:
 	add.l	d0,d7
 	lea	($020C008F).l,a0
 	dc.w	$FED0,$6731	; pminsw 22,23
+	bra.s	p394wa
+p394wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p394wc
+	cnop	0,64
+p394wa:	bra.s	p394wb
+p394wc:
 	dc.w	$FE0B,$C432	; pminub 12,4
 	dc.w	$FFFF,$2005,$B810,$EBFF	; vperm
 	add.l	d1,d4
@@ -11337,6 +19653,18 @@ ra81:
 	dc.w	$FEE1,$FF11	; paddw 31,31
 	add.l	d7,d7
 	add.l	d7,d3
+	bra.s	p395wa
+p395wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p395wc
+	cnop	0,64
+p395wa:	bra.s	p395wb
+p395wc:
 	add.l	d6,d4
 	dc.w	$FE49,$0301	; load 0,19
 	dc.w	$FF04,$0E02	; transhi 0,14
@@ -11351,6 +19679,18 @@ ra81:
 	add.l	d2,d4
 	lea	($020C0050).l,a0
 	dc.w	$FE58,$B206	; packuswb 11,18
+	bra.s	p396wa
+p396wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p396wc
+	cnop	0,64
+p396wa:	bra.s	p396wb
+p396wc:
 	move.l	#$407BFFFD,d6
 	lea	($020C0087).l,a3
 	dc.w	$FE73,$6D2C,$620F	; pcmpgeb 6,29
@@ -11372,6 +19712,18 @@ ra81:
 rb81:
 	lea	($020C01D9).l,a2
 	dc.w	$FE12,$9343	; VLOADM 9+4,ind
+	bra.s	q480wa
+q480wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q480wc
+	cnop	0,64
+q480wa:	bra.s	q480wb
+q480wc:
 	dc.w	$FE81,$5149	; VOR 1,21,1
 	lea	($020C022C).l,a4
 	dc.w	$FE54,$8782	; ADDRLDM 8+8,ind
@@ -11387,6 +19739,18 @@ rb81:
 	move.l	#$FFFFFFE1,d1
 	lea	($020C031B).l,a2
 	dc.w	$FE32,$1471,$1E55	; VLSL1 idx,11,4
+	bra.s	q481wa
+q481wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q481wc
+	cnop	0,64
+q481wa:	bra.s	q481wb
+q481wc:
 	dc.w	$FE0A,$1470	; VLSR1 10,21,4
 	move.l	#$F0390016,d1
 	lea	($020C015B).l,a0
@@ -11402,6 +19766,18 @@ rb81:
 	lea	($020C025F).l,a5
 	dc.w	$FE25,$EC47	; PACKPIX 14,12,dec
 	dc.w	$FE01,$2853	; VSUB.W 1,2,8
+	bra.s	q482wa
+q482wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q482wc
+	cnop	0,64
+q482wa:	bra.s	q482wb
+q482wc:
 	dc.w	$FF0D,$8F54	; VADDUS.B 29,8,15
 	dc.w	$FE45,$C341	; SPLATW 5,19
 	dc.w	$FFC3,$B149	; VOR 19,27,17
@@ -11419,6 +19795,18 @@ rb81:
 	dc.w	$FE00,$4356	; VSUBUS.B 0,4,3
 	dc.w	$FEF9,$8782,$020C,$0213	; ADDRLDM 8+8,abs.l
 	dc.w	$FEB9,$EE63,$020C,$0188	; MERGEW abs.l,30,14
+	bra.s	q483wa
+q483wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q483wc
+	cnop	0,64
+q483wa:	bra.s	q483wb
+q483wc:
 	dc.w	$FE39,$3544,$020C,$02A8	; STOREMASK 3,5,abs.l
 	dc.w	$FE0E,$E356	; VSUBUS.B 14,14,3
 	dc.w	$FE39,$E355,$020C,$01C7	; VADDUS.W abs.l,14,3
@@ -11433,6 +19821,18 @@ rb81:
 	dc.w	$0ED9,$C41C	; VMOVE16.BM inc,inc
 	dc.w	$FF4A,$3B59	; VMULA 26,3,27
 	dc.w	$FF8F,$B447	; PACKPIX 27,4,31
+	bra.s	q486wa
+q486wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q486wc
+	cnop	0,64
+q486wa:	bra.s	q486wb
+q486wc:
 	dc.w	$FE46,$0F4F	; P2C 6,7,31
 	lea	($020C0288).l,a3
 	dc.w	$FE53,$87C2	; ADDRLDM 8+8,ind
@@ -11450,6 +19850,18 @@ rd81:
 	bra.w	rd82
 rc82:
 ra82:
+	bra.s	p397wa
+p397wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p397wc
+	cnop	0,64
+p397wa:	bra.s	p397wb
+p397wc:
 	lea	($020C00C2).l,a3
 	dc.w	$FE63,$DD05	; storem 13,29
 	dc.w	$FE79,$1C38,$020C,$00BB	; lslq 1,28
@@ -11468,6 +19880,18 @@ ra82:
 	dc.w	$FEE1,$3B09	; por 19,27
 	lea	($020C009C).l,a1
 	dc.w	$FE91,$C910	; paddb 28,9
+	bra.s	p398wa
+p398wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p398wc
+	cnop	0,64
+p398wa:	bra.s	p398wb
+p398wc:
 	dc.w	$FE39,$0004,$020C,$0070	; store 0,0
 	dc.w	$FF44,$0C02	; transhi 0,28
 	dc.w	$FF0D,$0A01	; load 0,10
@@ -11484,6 +19908,18 @@ ra82:
 	dc.w	$FEDD,$F631	; pminsw 31,22
 	lea	($020C01C7).l,a0
 	dc.w	$FEA8,$7907,$FEE3	; pack3216 23,9
+	bra.s	p399wa
+p399wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p399wc
+	cnop	0,64
+p399wa:	bra.s	p399wb
+p399wc:
 	dc.w	$FF83,$290C	; pavgb 18,9
 	dc.w	$FFC4,$2F22	; pcmphib 18,31
 	dc.w	$FE48,$0203	; translo 0,18
@@ -11497,6 +19933,18 @@ ra82:
 	dc.w	$FF4A,$2D17	; psubusw 2,29
 	lea	($020C00A7).l,a1
 	dc.w	$FE19,$001E	; unpack1632 0,0
+	bra.s	p400wa
+p400wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p400wc
+	cnop	0,64
+p400wa:	bra.s	p400wb
+p400wc:
 	dc.w	$FF40,$0E01	; load 0,30
 	move.l	#$0000000A,d7
 	lea	($020C00E1).l,a4
@@ -11505,13 +19953,25 @@ ra82:
 rb82:
 	lea	($020C0234).l,a1
 	dc.w	$FE91,$A343	; VLOADM 26+4,ind
+	bra.s	q487wa
+q487wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q487wc
+	cnop	0,64
+q487wa:	bra.s	q487wb
+q487wc:
 	dc.w	$FE00,$1C4D	; BSEL 0,1,12
 	move.l	#$00000021,d2
 	lea	($020C0271).l,a2
 	dc.w	$FE32,$0F4F,$28D4	; P2C idx,0,15
 	dc.w	$FF05,$FF50	; VADD.B 21,15,15
 	dc.w	$FF8C,$BF58	; VMUL88 28,27,15
-	dc.w	$FEBA,$9F4C,q183-*	; VNOR pc,25,15
+	dc.w	$FEBA,$9F4C,q488-*	; VNOR pc,25,15
 	dc.w	$FE3C,$FF5B,$6B1F,$853B,$960F,$99C8	; VMULLW imm,15,15
 	dc.w	$FE8F,$FF49	; VOR 15,31,15
 	move.l	#$14E1FFD9,d6
@@ -11523,6 +19983,18 @@ rb82:
 	dc.w	$FEA2,$8F55	; VADDUS.W dec,24,15
 	lea	($020C02A8).l,a5
 	dc.w	$FE15,$B846	; PACKUSWB 11,8,ind
+	bra.s	q490wa
+q490wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q490wc
+	cnop	0,64
+q490wa:	bra.s	q490wb
+q490wc:
 	dc.w	$FE89,$0F4C	; VNOR 9,16,15
 	lea	($020C0286).l,a0
 	dc.w	$FE60,$F855	; VADDUS.W dec,15,24
@@ -11535,10 +20007,22 @@ rb82:
 	dc.w	$FEB2,$F351,$122A	; VADD.W idx,31,3
 	dc.w	$FF09,$EC48	; VAND 25,14,12
 	dc.w	$FE0C,$C65A	; VMULHW 12,12,6
-	dc.w	$FEBA,$8654,q185-*	; VADDUS.B pc,24,6
+	dc.w	$FEBA,$8654,q491-*	; VADDUS.B pc,24,6
 	dc.w	$FE06,$6663	; MERGEW 6,6,6
 	lea	($020C0214).l,a1
 	dc.w	$FE19,$6746	; PACKUSWB 6,7,inc
+	bra.s	q492wa
+q492wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q492wc
+	cnop	0,64
+q492wa:	bra.s	q492wb
+q492wc:
 	dc.w	$FEC6,$0158	; VMUL88 6,16,17
 	dc.w	$FF4C,$015A	; VMULHW 28,0,17
 	dc.w	$FECC,$DF51	; VADD.W 12,29,31
@@ -11557,6 +20041,18 @@ rb82:
 	lea	($020C0254).l,a5
 	dc.w	$FEF5,$CC56,$7E4B	; VSUBUS.B idx,28,28
 	dc.w	$FF0D,$6052	; VSUB.B 29,6,0
+	bra.s	q493wa
+q493wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q493wc
+	cnop	0,64
+q493wa:	bra.s	q493wb
+q493wc:
 	lea	($020C0287).l,a5
 	dc.w	$FEA5,$8544	; STOREMASK 24,5,dec
 	move.l	#$C92AFFDA,d7
@@ -11578,6 +20074,18 @@ rb82:
 	dc.w	$FE75,$3B51,$0C97	; VADD.W idx,3,27
 	lea	($020C0226).l,a4
 	dc.w	$04F9,$5414,$020C,$029F	; VMOVE16C abs.l,ind
+	bra.s	q494wa
+q494wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q494wc
+	cnop	0,64
+q494wa:	bra.s	q494wb
+q494wc:
 	move.l	#$00000008,d3
 	lea	($020C01F8).l,a0
 	dc.w	$FEF0,$BB49,$38FE	; VOR idx,27,27
@@ -11585,9 +20093,9 @@ rb82:
 	dc.w	$FEC4,$0F55	; VADDUS.W 4,16,31
 	jmp	(tend).l
 	cnop	0,2
-q183:	dc.b	$FE,$00,$7F,$00,$7F,$01,$7F,$80,$80,$FE,$FE,$01,$01,$7F,$FE,$FF
+q488:	dc.b	$FE,$00,$7F,$00,$7F,$01,$7F,$80,$80,$FE,$FE,$01,$01,$7F,$FE,$FF
 	cnop	0,2
-q185:	dc.b	$BB,$64,$05,$6C,$FB,$9B,$B0,$0D,$03,$53,$3C,$85,$51,$00,$48,$5D
+q491:	dc.b	$BB,$64,$05,$6C,$FB,$9B,$B0,$0D,$03,$53,$3C,$85,$51,$00,$48,$5D
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -11601,6 +20109,18 @@ rd82:
 	bra.w	rd83
 rc83:
 ra83:
+	bra.s	p401wa
+p401wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p401wc
+	cnop	0,64
+p401wa:	bra.s	p401wb
+p401wc:
 	add.l	d4,d5
 	lea	($020C012F).l,a4
 	dc.w	$FEDC,$B21D	; bflyw 27,18
@@ -11619,6 +20139,18 @@ ra83:
 	dc.w	$FF48,$0A03	; translo 0,26
 	lea	($020C00DA).l,a0
 	dc.w	$FED8,$411A	; pmulh 20,17
+	bra.s	p402wa
+p402wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p402wc
+	cnop	0,64
+p402wa:	bra.s	p402wb
+p402wc:
 	dc.w	$FF80,$2A08	; pand 18,10
 	add.l	d1,d7
 	dc.w	$FF8D,$492C	; pcmpgeb 20,9
@@ -11630,6 +20162,18 @@ ra83:
 	add.l	d3,d2
 	dc.w	$FF40,$951B	; pmull 9,21
 	dc.w	$FF8B,$BB38	; lslq 27,11
+	bra.s	p403wa
+p403wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p403wc
+	cnop	0,64
+p403wa:	bra.s	p403wb
+p403wc:
 	dc.w	$FF0E,$D004	; store 13,0
 	dc.w	$FE39,$0928,$020C,$00A1	; c2p 0,9
 	dc.w	$FE40,$0203	; translo 0,18
@@ -11646,6 +20190,18 @@ ra83:
 	lea	($020C00CA).l,a3
 	dc.w	$FEDB,$4923	; pcmphiw 20,25
 	add.l	d7,d0
+	bra.s	p404wa
+p404wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p404wc
+	cnop	0,64
+p404wa:	bra.s	p404wb
+p404wc:
 	add.l	d5,d5
 	dc.w	$FE7F,$DB0D,$02E1,$0765	; vperm
 	dc.w	$FE00,$0202	; transhi 0,2
@@ -11661,6 +20217,18 @@ ra83:
 	lea	($020C00C9).l,a2
 	dc.w	$FE32,$4E07,$74B9	; pack3216 4,14
 	dc.w	$FE81,$F710	; paddb 31,7
+	bra.s	p405wa
+p405wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p405wc
+	cnop	0,64
+p405wa:	bra.s	p405wb
+p405wc:
 	lea	($020C0100).l,a1
 	dc.w	$FEA1,$C329	; bsel 28,3
 	add.l	d1,d7
@@ -11680,6 +20248,18 @@ ra83:
 rb83:
 	lea	($020C01B1).l,a4
 	dc.w	$FE14,$F343	; VLOADM 15+4,ind
+	bra.s	q495wa
+q495wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q495wc
+	cnop	0,64
+q495wa:	bra.s	q495wb
+q495wc:
 	lea	($020C02A1).l,a5
 	dc.w	$0EF9,$441D,$020C,$0238	; VMOVE8 abs.l,inc
 	lea	($020C01D5).l,a3
@@ -11701,6 +20281,18 @@ rb83:
 	move.l	#$21AF0023,d1
 	lea	($020C0187).l,a1
 	dc.w	$FE71,$B354,$16E4	; VADDUS.B idx,11,19
+	bra.s	q497wa
+q497wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q497wc
+	cnop	0,64
+q497wa:	bra.s	q497wb
+q497wc:
 	lea	($020C01CB).l,a2
 	dc.w	$FEDA,$3362	; MERGEB inc,19,19
 	lea	($020C01B6).l,a5
@@ -11718,6 +20310,18 @@ rb83:
 	dc.w	$FE2D,$4343,$0014	; VLOADM 4+4,dis
 	dc.w	$FE40,$CB41	; SPLATW 0,27
 	dc.w	$FEBC,$715B,$31DA,$5153,$3DEB,$BC97	; VMULLW imm,23,1
+	bra.s	q500wa
+q500wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q500wc
+	cnop	0,64
+q500wa:	bra.s	q500wb
+q500wc:
 	lea	($020C022E).l,a2
 	dc.w	$FE92,$8782	; ADDRLDM 8+8,ind
 	lea	($020C023C).l,a3
@@ -11739,6 +20343,18 @@ rd83:
 	bra.w	rd84
 rc84:
 ra84:
+	bra.s	p406wa
+p406wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p406wc
+	cnop	0,64
+p406wa:	bra.s	p406wb
+p406wc:
 	add.l	d0,d7
 	lea	($020C009E).l,a2
 	dc.w	$FEA2,$F613	; psubw 31,6
@@ -11752,6 +20368,18 @@ ra84:
 	dc.w	$FF48,$0A2A	; minterm 0,26
 	dc.w	$FFC6,$8308	; pand 24,19
 	dc.w	$FF0B,$7C26	; storem3 7,12
+	bra.s	p407wa
+p407wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p407wc
+	cnop	0,64
+p407wa:	bra.s	p407wb
+p407wc:
 	add.l	d3,d1
 	dc.w	$FF06,$6110	; paddb 6,1
 	dc.w	$FE06,$7B32	; pminub 7,11
@@ -11767,6 +20395,18 @@ ra84:
 	dc.w	$FED8,$B013	; psubw 27,16
 	lea	($020C00BC).l,a5
 	dc.w	$FE65,$7718	; pmul88 7,23
+	bra.s	p408wa
+p408wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p408wc
+	cnop	0,64
+p408wa:	bra.s	p408wb
+p408wc:
 	dc.w	$FF4D,$321D	; bflyw 3,18
 	add.l	d6,d5
 	dc.w	$FE8F,$1605	; storem 17,6
@@ -11778,6 +20418,18 @@ ra84:
 	dc.w	$FF40,$F629	; bsel 15,22
 	dc.w	$FF7F,$090E,$2AC4,$1038	; vperm
 	dc.w	$FE05,$B335	; pmaxsw 11,3
+	bra.s	p409wa
+p409wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p409wc
+	cnop	0,64
+p409wa:	bra.s	p409wb
+p409wc:
 	dc.w	$FF83,$9C1D	; bflyw 25,12
 	lea	($020C016D).l,a3
 	dc.w	$FEAB,$8E29,$FF17	; bsel 24,14
@@ -11792,12 +20444,36 @@ ra84:
 	dc.w	$FE41,$681B	; pmull 6,24
 	dc.w	$FE88,$4119	; pmula 20,1
 	dc.w	$FE79,$D21D,$020C,$00A5	; bflyw 13,18
+	bra.s	p410wa
+p410wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p410wc
+	cnop	0,64
+p410wa:	bra.s	p410wb
+p410wc:
 	dc.w	$FFCC,$BA23	; pcmphiw 27,26
 	dc.w	$FF00,$4E1C	; bflyb 4,14
 	jmp	(tend).l
 rb84:
 	lea	($020C01C0).l,a1
 	dc.w	$FE91,$B343	; VLOADM 27+4,ind
+	bra.s	q501wa
+q501wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q501wc
+	cnop	0,64
+q501wa:	bra.s	q501wb
+q501wc:
 	dc.w	$FF8D,$3168	; VAVG.B 29,19,1
 	lea	($020C01B3).l,a5
 	dc.w	$FE15,$C147	; PACKPIX 12,1,ind
@@ -11817,6 +20493,18 @@ rb84:
 	dc.w	$4F79,$020C,$023F	; lea ($020C023F).l,b7
 	dc.w	$FF17,$8782	; ADDRLDM 8+8,ind
 	dc.w	$FF4F,$0A4E	; C2P 31,30,26
+	bra.s	q502wa
+q502wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q502wc
+	cnop	0,64
+q502wa:	bra.s	q502wb
+q502wc:
 	lea	($020C01C4).l,a1
 	dc.w	$FEA1,$A646	; PACKUSWB 26,6,dec
 	lea	($020C02E3).l,a0
@@ -11825,12 +20513,24 @@ rb84:
 	dc.w	$FE8E,$FE5A	; VMULHW 14,31,14
 	dc.w	$FF05,$E44A	; VEOR 21,14,4
 	dc.w	$FE84,$9456	; VSUBUS.B 4,25,4
-	dc.w	$FEBA,$8451,q189-*	; VADD.W pc,24,4
+	dc.w	$FEBA,$8451,q503-*	; VADD.W pc,24,4
 	dc.w	$FEC4,$F855	; VADDUS.W 4,31,24
 	dc.w	$FFC8,$2057	; VSUBUS.W 24,18,16
 	lea	($020C0245).l,a0
 	dc.w	$FE10,$4044	; STOREMASK 4,0,ind
 	dc.w	$FF41,$1571	; VLSL1 17,30,21
+	bra.s	q504wa
+q504wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q504wc
+	cnop	0,64
+q504wa:	bra.s	q504wb
+q504wc:
 	dc.w	$FFC5,$5554	; VADDUS.B 21,21,21
 	lea	($020C027E).l,a4
 	lea	($020C0269).l,a0
@@ -11846,6 +20546,18 @@ rb84:
 	lea	($020C0295).l,a3
 	dc.w	$FE1B,$6448	; VAND inc,6,4
 	dc.w	$FE80,$E45B	; VMULLW 0,30,4
+	bra.s	q505wa
+q505wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q505wc
+	cnop	0,64
+q505wa:	bra.s	q505wb
+q505wc:
 	dc.w	$FE43,$4341	; SPLATB 3,19
 	dc.w	$4579,$020C,$00A0	; lea ($020C00A0).l,b2
 	dc.w	$FF6A,$8782,$0122	; ADDRLDM 8+8,dis
@@ -11857,16 +20569,28 @@ rb84:
 	dc.w	$FF87,$105B	; VMULLW 23,17,0
 	dc.w	$FE89,$904C	; VNOR 9,25,0
 	dc.w	$FE04,$4441	; SPLATB 4,4
-	dc.w	$FE3A,$7868,q190-*	; VAVG.B pc,7,8
+	dc.w	$FE3A,$7868,q506-*	; VAVG.B pc,7,8
+	bra.s	q507wa
+q507wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q507wc
+	cnop	0,64
+q507wa:	bra.s	q507wb
+q507wc:
 	dc.w	$FE0E,$8155	; VADDUS.W 14,8,1
 	dc.w	$FE01,$1149	; VOR 1,1,1
 	lea	($020C025A).l,a1
 	dc.w	$FE19,$E143	; VLOADM 14+2,inc
 	jmp	(tend).l
 	cnop	0,2
-q189:	dc.b	$75,$B8,$C3,$B6,$BF,$4E,$90,$14,$A5,$43,$1E,$40,$9A,$D1,$DA,$C8
+q503:	dc.b	$75,$B8,$C3,$B6,$BF,$4E,$90,$14,$A5,$43,$1E,$40,$9A,$D1,$DA,$C8
 	cnop	0,2
-q190:	dc.b	$EF,$FD,$53,$25,$54,$F0,$98,$17,$63,$EF,$34,$40,$8C,$36,$52,$93
+q506:	dc.b	$EF,$FD,$53,$25,$54,$F0,$98,$17,$63,$EF,$34,$40,$8C,$36,$52,$93
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -11880,6 +20604,18 @@ rd84:
 	bra.w	rd85
 rc85:
 ra85:
+	bra.s	p411wa
+p411wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p411wc
+	cnop	0,64
+p411wa:	bra.s	p411wb
+p411wc:
 	dc.w	$FFCA,$E025	; storeilm 30,16
 	dc.w	$FECF,$3E39	; lsrq 19,30
 	dc.w	$FE47,$A424	; storec 10,20
@@ -11892,6 +20628,18 @@ ra85:
 	dc.w	$FE0C,$0802	; transhi 0,8
 	dc.w	$FE4D,$EB38	; lslq 14,27
 	dc.w	$FE0B,$061E	; unpack1632 0,6
+	bra.s	p412wa
+p412wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p412wc
+	cnop	0,64
+p412wa:	bra.s	p412wb
+p412wc:
 	dc.w	$FFCF,$2916	; psubusb 18,25
 	lea	($020C009D).l,a5
 	dc.w	$FE6D,$6738,$0011	; lslq 6,23
@@ -11909,6 +20657,18 @@ ra85:
 	lea	($020C00F0).l,a5
 	dc.w	$FE65,$8114	; paddusb 8,17
 	dc.w	$FEB9,$901D,$020C,$00FB	; bflyw 25,0
+	bra.s	p413wa
+p413wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p413wc
+	cnop	0,64
+p413wa:	bra.s	p413wb
+p413wc:
 	lea	($020C011B).l,a2
 	dc.w	$FED2,$262E	; pcmpgtb 18,22
 	dc.w	$FE8D,$DC16	; psubusb 29,12
@@ -11922,6 +20682,18 @@ ra85:
 rb85:
 	lea	($020C022A).l,a5
 	dc.w	$FE95,$7343	; VLOADM 23+4,ind
+	bra.s	q508wa
+q508wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q508wc
+	cnop	0,64
+q508wa:	bra.s	q508wb
+q508wc:
 	dc.w	$FF06,$014E	; C2P 22,25,1
 	dc.w	$FE41,$1A4A	; VEOR 1,1,26
 	dc.w	$FF8A,$AC50	; VADD.B 26,26,12
@@ -11938,12 +20710,24 @@ rb85:
 	dc.w	$0ED1,$4415	; VMOVE8 ind,ind
 	dc.w	$FE06,$7768	; VAVG.B 6,7,7
 	dc.w	$FE4F,$7D62	; MERGEB 15,7,29
+	bra.s	q509wa
+q509wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q509wc
+	cnop	0,64
+q509wa:	bra.s	q509wb
+q509wc:
 	lea	($020C0210).l,a3
 	dc.w	$FE93,$D044	; STOREMASK 29,0,ind
 	dc.w	$FF4E,$7B61	; UNPACKBUSW 30,7,27
 	lea	($020C021B).l,a0
 	dc.w	$FE18,$EF47	; PACKPIX 14,15,inc
-	dc.w	$FE3A,$1271,q191-*	; VLSL1 pc,27,2
+	dc.w	$FE3A,$1271,q510-*	; VLSL1 pc,27,2
 	lea	($020C0216).l,a3
 	lea	($020C022E).l,a0
 	dc.w	$0AD0,$6413	; VMOVE16C.BM ind,ind
@@ -11957,6 +20741,18 @@ rb85:
 	dc.w	$FE47,$C641	; SPLATW 7,22
 	lea	($020C0284).l,a0
 	dc.w	$FE20,$B043	; VLOADM 11+1,dec
+	bra.s	q511wa
+q511wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q511wc
+	cnop	0,64
+q511wa:	bra.s	q511wb
+q511wc:
 	dc.w	$FF0C,$0B60	; UNPACKPIX 28,11,11
 	dc.w	$FF43,$B662	; MERGEB 19,11,22
 	dc.w	$FF07,$2E55	; VADDUS.W 23,2,14
@@ -11970,6 +20766,18 @@ rb85:
 	lea	($020C01BF).l,a2
 	dc.w	$FE1A,$F644	; STOREMASK 15,6,inc
 	dc.w	$FEBC,$1453,$6BFE,$6BFE,$6BFE,$6BFE	; VSUB.W imm,17,4
+	bra.s	q514wa
+q514wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q514wc
+	cnop	0,64
+q514wa:	bra.s	q514wb
+q514wc:
 	lea	($020C01F8).l,a3
 	dc.w	$FEE3,$3A63	; MERGEW dec,19,26
 	lea	($020C0253).l,a5
@@ -11988,6 +20796,18 @@ rb85:
 	dc.w	$FE45,$1C71	; VLSL1 5,5,28
 	lea	($020C0225).l,a0
 	dc.w	$FEE8,$CC46,$0055	; PACKUSWB 28,28,dis
+	bra.s	q515wa
+q515wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q515wc
+	cnop	0,64
+q515wa:	bra.s	q515wb
+q515wc:
 	dc.w	$FE4F,$1C70	; VLSR1 15,20,28
 	dc.w	$FF4C,$BC5B	; VMULLW 28,11,28
 	dc.w	$FF8C,$7E62	; MERGEB 28,23,14
@@ -11995,7 +20815,7 @@ rb85:
 	dc.w	$FE02,$4D49	; VOR 2,4,13
 	jmp	(tend).l
 	cnop	0,2
-q191:	dc.b	$54,$AF,$C0,$F3,$37,$D5,$25,$65,$1C,$01,$81,$A1,$87,$3E,$0E,$0C
+q510:	dc.b	$54,$AF,$C0,$F3,$37,$D5,$25,$65,$1C,$01,$81,$A1,$87,$3E,$0E,$0C
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -12009,6 +20829,18 @@ rd85:
 	bra.w	rd86
 rc86:
 ra86:
+	bra.s	p414wa
+p414wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p414wc
+	cnop	0,64
+p414wa:	bra.s	p414wb
+p414wc:
 	add.l	d6,d3
 	dc.w	$FF0D,$531B	; pmull 5,3
 	lea	($020C0122).l,a4
@@ -12023,6 +20855,18 @@ ra86:
 	add.l	d0,d3
 	add.l	d5,d0
 	dc.w	$FF06,$9938	; lslq 9,9
+	bra.s	p415wa
+p415wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p415wc
+	cnop	0,64
+p415wa:	bra.s	p415wb
+p415wc:
 	lea	($020C00D3).l,a2
 	dc.w	$FEA2,$2920	; pcmpeqb 18,9
 	dc.w	$FF42,$EC24	; storec 14,28
@@ -12038,6 +20882,18 @@ ra86:
 	add.l	d1,d5
 	dc.w	$FE07,$8C35	; pmaxsw 8,12
 	dc.w	$FEC9,$AF1B	; pmull 26,31
+	bra.s	p416wa
+p416wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p416wc
+	cnop	0,64
+p416wa:	bra.s	p416wb
+p416wc:
 	dc.w	$FE79,$9D05,$020C,$011F	; storem 9,29
 	dc.w	$FF04,$EC11	; paddw 14,12
 	dc.w	$FF01,$8909	; por 8,9
@@ -12050,6 +20906,18 @@ ra86:
 	lea	($020C010A).l,a2
 	dc.w	$FE9A,$782C	; pcmpgeb 23,8
 	dc.w	$FE0C,$2433	; pminuw 2,4
+	bra.s	p417wa
+p417wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p417wc
+	cnop	0,64
+p417wa:	bra.s	p417wb
+p417wc:
 	add.l	d5,d0
 	dc.w	$FE79,$7E1D,$020C,$0131	; bflyw 7,30
 	dc.w	$FF8C,$5217	; psubusw 21,2
@@ -12066,6 +20934,18 @@ ra86:
 	dc.w	$FF8D,$DB31	; pminsw 29,11
 	lea	($020C005B).l,a4
 	dc.w	$FE14,$0928	; c2p 0,9
+	bra.s	p418wa
+p418wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p418wc
+	cnop	0,64
+p418wa:	bra.s	p418wb
+p418wc:
 	add.l	d2,d0
 	add.l	d6,d0
 	add.l	d0,d1
@@ -12082,6 +20962,18 @@ ra86:
 	dc.w	$FF0D,$1004	; store 1,0
 	lea	($020C0087).l,a4
 	dc.w	$FEEC,$670A,$00A8	; peor 22,23
+	bra.s	p419wa
+p419wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p419wc
+	cnop	0,64
+p419wa:	bra.s	p419wb
+p419wc:
 	dc.w	$FF43,$0C1E	; unpack1632 0,28
 	lea	($020C0134).l,a0
 	dc.w	$FED8,$3C2F	; pcmpgtw 19,28
@@ -12093,6 +20985,18 @@ ra86:
 rb86:
 	lea	($020C01B2).l,a5
 	dc.w	$FE95,$0343	; VLOADM 16+4,ind
+	bra.s	q516wa
+q516wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q516wc
+	cnop	0,64
+q516wa:	bra.s	q516wb
+q516wc:
 	lea	($020C01DA).l,a3
 	dc.w	$FE9B,$6043	; VLOADM 22+1,inc
 	dc.w	$FF46,$064F	; P2C 22,19,22
@@ -12108,9 +21012,21 @@ rb86:
 	dc.w	$FE43,$CB41	; SPLATW 3,27
 	dc.w	$FF8B,$B355	; VADDUS.W 27,27,3
 	dc.w	$FE0B,$5349	; VOR 11,5,3
+	bra.s	q517wa
+q517wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q517wc
+	cnop	0,64
+q517wa:	bra.s	q517wb
+q517wc:
 	lea	($020C019A).l,a2
 	dc.w	$FE1A,$D143	; VLOADM 13+2,inc
-	dc.w	$FEFA,$2655,q194-*	; VADDUS.W pc,18,22
+	dc.w	$FEFA,$2655,q518-*	; VADDUS.W pc,18,22
 	dc.w	$FECD,$0663	; MERGEW 13,16,22
 	lea	($020C0277).l,a3
 	dc.w	$FED3,$674B	; VANDN ind,22,23
@@ -12120,12 +21036,24 @@ rb86:
 	dc.w	$0EC4,$5423	; VMOVE16 4,dec
 	lea	($020C01D5).l,a4
 	dc.w	$FE1C,$3E56	; VSUBUS.B inc,3,14
-	dc.w	$FEBA,$FE64,q195-*	; MERGEL pc,31,14
+	dc.w	$FEBA,$FE64,q519-*	; MERGEL pc,31,14
 	lea	($020C01DD).l,a2
 	dc.w	$FE52,$3946	; PACKUSWB 3,25,ind
 	dc.w	$FE09,$0E4F	; P2C 9,22,14
 	lea	($020C0211).l,a1
 	dc.w	$FE19,$E853	; VSUB.W inc,14,8
+	bra.s	q520wa
+q520wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q520wc
+	cnop	0,64
+q520wa:	bra.s	q520wb
+q520wc:
 	dc.w	$FE39,$8B54,$020C,$0230	; VADDUS.B abs.l,8,11
 	dc.w	$FE8B,$B755	; VADDUS.W 11,27,7
 	lea	($020C01F6).l,a0
@@ -12142,6 +21070,18 @@ rb86:
 	dc.w	$FECF,$D257	; VSUBUS.W 15,29,18
 	lea	($020C01C5).l,a2
 	dc.w	$FE22,$0F60	; UNPACKPIX dec,18,15
+	bra.s	q521wa
+q521wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q521wc
+	cnop	0,64
+q521wa:	bra.s	q521wb
+q521wc:
 	dc.w	$4579,$020C,$0135	; lea ($020C0135).l,b2
 	dc.w	$FFEA,$87C2,$0123	; ADDRLDM 8+8,dis
 	dc.w	$FE47,$8041	; SPLATL 7,16
@@ -12150,9 +21090,9 @@ rb86:
 	dc.w	$FF4D,$0E4F	; P2C 29,24,30
 	jmp	(tend).l
 	cnop	0,2
-q194:	dc.b	$00,$00,$80,$00,$FE,$7F,$80,$FE,$FE,$FF,$7F,$80,$01,$00,$FE,$FF
+q518:	dc.b	$00,$00,$80,$00,$FE,$7F,$80,$FE,$FE,$FF,$7F,$80,$01,$00,$FE,$FF
 	cnop	0,2
-q195:	dc.b	$00,$FF,$00,$FF,$00,$FF,$FF,$FF,$7F,$FF,$F8,$1F,$00,$01,$00,$00
+q519:	dc.b	$00,$FF,$00,$FF,$00,$FF,$FF,$FF,$7F,$FF,$F8,$1F,$00,$01,$00,$00
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -12166,6 +21106,18 @@ rd86:
 	bra.w	rd87
 rc87:
 ra87:
+	bra.s	p420wa
+p420wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p420wc
+	cnop	0,64
+p420wa:	bra.s	p420wb
+p420wc:
 	add.l	d4,d3
 	dc.w	$FF49,$4525	; storeilm 4,21
 	lea	($020C00F8).l,a1
@@ -12180,6 +21132,18 @@ ra87:
 	add.l	d2,d7
 	dc.w	$FFC0,$772E	; pcmpgtb 23,23
 	dc.w	$FF44,$0202	; transhi 0,18
+	bra.s	p421wa
+p421wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p421wc
+	cnop	0,64
+p421wa:	bra.s	p421wb
+p421wc:
 	lea	($020C0056).l,a4
 	dc.w	$FEDC,$750A	; peor 23,21
 	add.l	d4,d4
@@ -12192,6 +21156,18 @@ ra87:
 	dc.w	$FF44,$061E	; unpack1632 0,22
 	dc.w	$FE0C,$0402	; transhi 0,4
 	dc.w	$FF44,$8409	; por 8,20
+	bra.s	p422wa
+p422wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p422wc
+	cnop	0,64
+p422wa:	bra.s	p422wb
+p422wc:
 	move.l	#$16FF0012,d1
 	lea	($020C00AD).l,a5
 	dc.w	$FEB5,$6535,$16BB	; pmaxsw 22,5
@@ -12207,6 +21183,18 @@ ra87:
 rb87:
 	lea	($020C01B9).l,a3
 	dc.w	$FE13,$3343	; VLOADM 3+4,ind
+	bra.s	q522wa
+q522wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q522wc
+	cnop	0,64
+q522wa:	bra.s	q522wb
+q522wc:
 	dc.w	$FE39,$0A4F,$020C,$01C3	; P2C abs.l,0,10
 	lea	($020C01AA).l,a5
 	dc.w	$FE55,$4653	; VSUB.W ind,4,22
@@ -12222,12 +21210,24 @@ rb87:
 	dc.w	$FE95,$6345	; VSTOREM 22+4,ind
 	dc.w	$FFC1,$0656	; VSUBUS.B 17,16,22
 	dc.w	$FF46,$1170	; VLSR1 22,22,17
+	bra.s	q523wa
+q523wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q523wc
+	cnop	0,64
+q523wa:	bra.s	q523wb
+q523wc:
 	lea	($020C0299).l,a4
 	dc.w	$0EC6,$C414	; VMOVE16.BM 6,ind
 	lea	($020C0230).l,a5
 	dc.w	$FEA5,$D75B	; VMULLW dec,29,7
 	dc.w	$FE07,$1A70	; VLSR1 7,7,10
-	dc.w	$FE3A,$A34D,q196-*	; BSEL pc,10,3
+	dc.w	$FE3A,$A34D,q524-*	; BSEL pc,10,3
 	dc.w	$FE03,$314B	; VANDN 3,3,1
 	dc.w	$FE01,$1470	; VLSR1 1,1,4
 	dc.w	$FE46,$4049	; VOR 6,4,16
@@ -12238,6 +21238,18 @@ rb87:
 	dc.w	$FEB1,$8782,$52C5	; ADDRLDM 8+8,idx
 	dc.w	$FE89,$B963	; MERGEW 9,27,9
 	dc.w	$FE89,$D352	; VSUB.B 9,29,3
+	bra.s	q525wa
+q525wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q525wc
+	cnop	0,64
+q525wa:	bra.s	q525wb
+q525wc:
 	dc.w	$FF89,$5156	; VSUBUS.B 25,21,1
 	dc.w	$FE39,$AD50,$020C,$01AB	; VADD.B abs.l,10,13
 	dc.w	$FE82,$0D5A	; VMULHW 2,16,13
@@ -12252,7 +21264,19 @@ rb87:
 	move.l	#$79DB0026,d6
 	lea	($020C0261).l,a2
 	dc.w	$FE32,$2255,$6086	; VADDUS.W idx,2,2
-	dc.w	$FEFA,$954B,q197-*	; VANDN pc,25,21
+	dc.w	$FEFA,$954B,q526-*	; VANDN pc,25,21
+	bra.s	q527wa
+q527wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q527wc
+	cnop	0,64
+q527wa:	bra.s	q527wb
+q527wc:
 	lea	($020C024C).l,a5
 	lea	($020C0192).l,a2
 	dc.w	$0AD2,$7415	; VMOVE16C.BM ind,ind
@@ -12267,20 +21291,32 @@ rb87:
 	dc.w	$FF07,$7659	; VMULA 23,7,6
 	dc.w	$FE46,$3062	; MERGEB 6,3,16
 	dc.w	$FEF9,$1754,$020C,$021E	; VADDUS.B abs.l,17,23
+	bra.s	q528wa
+q528wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q528wc
+	cnop	0,64
+q528wa:	bra.s	q528wb
+q528wc:
 	dc.w	$FF4B,$1771	; VLSL1 27,0,23
 	dc.w	$FF00,$EB51	; VADD.W 16,14,11
 	dc.w	$FE39,$BB54,$020C,$029D	; VADDUS.B abs.l,11,11
-	dc.w	$FE3A,$7450,q198-*	; VADD.B pc,7,4
+	dc.w	$FE3A,$7450,q529-*	; VADD.B pc,7,4
 	move.l	#$0352FFE0,d5
 	lea	($020C026E).l,a5
 	dc.w	$FEB5,$1446,$52EF	; PACKUSWB 17,4,idx
 	jmp	(tend).l
 	cnop	0,2
-q196:	dc.b	$80,$7F,$01,$FF,$FE,$80,$7F,$80,$00,$80,$7F,$FE,$FE,$7F,$7F,$7F
+q524:	dc.b	$80,$7F,$01,$FF,$FE,$80,$7F,$80,$00,$80,$7F,$FE,$FE,$7F,$7F,$7F
 	cnop	0,2
-q197:	dc.b	$80,$00,$FF,$00,$FF,$FF,$01,$00,$7F,$FF,$00,$01,$80,$00,$00,$00
+q526:	dc.b	$80,$00,$FF,$00,$FF,$FF,$01,$00,$7F,$FF,$00,$01,$80,$00,$00,$00
 	cnop	0,2
-q198:	dc.b	$F8,$1F,$FF,$00,$00,$FF,$00,$01,$80,$00,$00,$01,$80,$00,$FF,$FF
+q529:	dc.b	$F8,$1F,$FF,$00,$00,$FF,$00,$01,$80,$00,$00,$01,$80,$00,$FF,$FF
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -12294,6 +21330,18 @@ rd87:
 	bra.w	rd88
 rc88:
 ra88:
+	bra.s	p423wa
+p423wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p423wc
+	cnop	0,64
+p423wa:	bra.s	p423wb
+p423wc:
 	move.l	#$4DE9FFFF,d6
 	lea	($020C00CC).l,a1
 	dc.w	$FEF1,$7E18,$6259	; pmul88 23,30
@@ -12308,6 +21356,18 @@ ra88:
 	dc.w	$FE04,$0403	; translo 0,4
 	add.l	d1,d2
 	dc.w	$FFC5,$5B07	; pack3216 21,27
+	bra.s	p424wa
+p424wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p424wc
+	cnop	0,64
+p424wa:	bra.s	p424wb
+p424wc:
 	move.l	#$00000016,d6
 	lea	($020C007A).l,a5
 	dc.w	$FEF5,$4522,$6C24	; pcmphib 20,21
@@ -12326,6 +21386,18 @@ ra88:
 	add.l	d5,d1
 	add.l	d3,d7
 	dc.w	$FF4B,$F512	; psubb 15,21
+	bra.s	p425wa
+p425wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p425wc
+	cnop	0,64
+p425wa:	bra.s	p425wb
+p425wc:
 	dc.w	$FF46,$5E18	; pmul88 5,30
 	lea	($020C0048).l,a3
 	dc.w	$FEDB,$DD29	; bsel 29,29
@@ -12341,6 +21413,18 @@ ra88:
 	move.l	#$05C00004,d4
 	lea	($020C0170).l,a5
 	dc.w	$FEB5,$8409,$40B1	; por 24,4
+	bra.s	p426wa
+p426wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p426wc
+	cnop	0,64
+p426wa:	bra.s	p426wb
+p426wc:
 	add.l	d5,d3
 	add.l	d1,d6
 	dc.w	$FEB9,$4C06,$020C,$0059	; packuswb 20,12
@@ -12356,6 +21440,18 @@ ra88:
 	dc.w	$FE4D,$0C1E	; unpack1632 0,28
 	dc.w	$FEF9,$CE11,$020C,$00BC	; paddw 28,30
 	dc.w	$FF45,$1533	; pminuw 1,21
+	bra.s	p427wa
+p427wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p427wc
+	cnop	0,64
+p427wa:	bra.s	p427wb
+p427wc:
 	dc.w	$FEF9,$5038,$020C,$00A7	; lslq 21,16
 	move.l	#$B980FFDE,d7
 	lea	($020C01B0).l,a5
@@ -12370,6 +21466,18 @@ ra88:
 	dc.w	$FE64,$8114	; paddusb 8,17
 	dc.w	$FE09,$3636	; pmaxub 3,6
 	dc.w	$FE40,$0E2A	; minterm 0,30
+	bra.s	p428wa
+p428wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p428wc
+	cnop	0,64
+p428wa:	bra.s	p428wb
+p428wc:
 	add.l	d1,d4
 	lea	($020C0108).l,a0
 	dc.w	$FE50,$6E29	; bsel 6,30
@@ -12381,7 +21489,19 @@ ra88:
 rb88:
 	lea	($020C0273).l,a2
 	dc.w	$FE92,$4343	; VLOADM 20+4,ind
-	dc.w	$FEFA,$8549,q199-*	; VOR pc,24,21
+	bra.s	q530wa
+q530wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q530wc
+	cnop	0,64
+q530wa:	bra.s	q530wb
+q530wc:
+	dc.w	$FEFA,$8549,q531-*	; VOR pc,24,21
 	lea	($020C01C7).l,a2
 	dc.w	$FE9A,$D045	; VSTOREM 29+1,inc
 	dc.w	$FE05,$2554	; VADDUS.B 5,2,5
@@ -12399,6 +21519,18 @@ rb88:
 	dc.w	$FFF0,$87C2,$0E4F	; ADDRLDM 8+8,idx
 	lea	($020C01A8).l,a4
 	dc.w	$FE9C,$DE5B	; VMULLW inc,29,14
+	bra.s	q532wa
+q532wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q532wc
+	cnop	0,64
+q532wa:	bra.s	q532wb
+q532wc:
 	lea	($020C029E).l,a2
 	dc.w	$FE12,$EE47	; PACKPIX 14,14,ind
 	lea	($020C0275).l,a3
@@ -12417,6 +21549,18 @@ rb88:
 	dc.w	$FFC3,$1049	; VOR 19,17,16
 	lea	($020C02C7).l,a2
 	dc.w	$FEEA,$0046,$FF52	; PACKUSWB 16,16,dis
+	bra.s	q535wa
+q535wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q535wc
+	cnop	0,64
+q535wa:	bra.s	q535wb
+q535wc:
 	dc.w	$FE89,$5552	; VSUB.B 9,21,5
 	dc.w	$FF0E,$5562	; MERGEB 30,5,5
 	lea	($020C01E6).l,a0
@@ -12433,12 +21577,24 @@ rb88:
 	dc.w	$FEE0,$CA49	; VOR dec,28,26
 	lea	($020C0209).l,a0
 	dc.w	$FED0,$A855	; VADDUS.W ind,26,24
-	dc.w	$FEBA,$8D49,q202-*	; VOR pc,24,13
+	dc.w	$FEBA,$8D49,q536-*	; VOR pc,24,13
+	bra.s	q537wa
+q537wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q537wc
+	cnop	0,64
+q537wa:	bra.s	q537wb
+q537wc:
 	dc.w	$FE47,$8C41	; SPLATL 7,28
 	lea	($020C0216).l,a1
 	dc.w	$FEA1,$C864	; MERGEL dec,28,8
 	dc.w	$FE07,$9959	; VMULA 7,9,9
-	dc.w	$FE3A,$8952,q203-*	; VSUB.B pc,8,9
+	dc.w	$FE3A,$8952,q538-*	; VSUB.B pc,8,9
 	lea	($020C029E).l,a4
 	dc.w	$FE14,$994B	; VANDN ind,9,9
 	lea	($020C00C9).l,a2
@@ -12448,15 +21604,27 @@ rb88:
 	dc.w	$FF0A,$0053	; VSUB.W 26,0,0
 	dc.w	$FE0A,$0360	; UNPACKPIX 10,0,3
 	dc.w	$FE05,$3346	; PACKUSWB 3,3,5
+	bra.s	q539wa
+q539wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q539wc
+	cnop	0,64
+q539wa:	bra.s	q539wb
+q539wc:
 	dc.w	$FE05,$3256	; VSUBUS.B 5,3,2
 	dc.w	$FE40,$4941	; SPLATB 0,25
 	jmp	(tend).l
 	cnop	0,2
-q199:	dc.b	$80,$00,$01,$7F,$00,$FE,$80,$FF,$01,$80,$00,$01,$FF,$80,$80,$80
+q531:	dc.b	$80,$00,$01,$7F,$00,$FE,$80,$FF,$01,$80,$00,$01,$FF,$80,$80,$80
 	cnop	0,2
-q202:	dc.b	$8A,$0F,$B0,$6C,$F0,$A5,$6E,$39,$A5,$88,$2C,$5E,$9D,$92,$CA,$EE
+q536:	dc.b	$8A,$0F,$B0,$6C,$F0,$A5,$6E,$39,$A5,$88,$2C,$5E,$9D,$92,$CA,$EE
 	cnop	0,2
-q203:	dc.b	$F7,$BC,$E8,$7C,$CC,$58,$CD,$36,$29,$CC,$D3,$0D,$54,$66,$10,$04
+q538:	dc.b	$F7,$BC,$E8,$7C,$CC,$58,$CD,$36,$29,$CC,$D3,$0D,$54,$66,$10,$04
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -12470,6 +21638,18 @@ rd88:
 	bra.w	rd89
 rc89:
 ra89:
+	bra.s	p429wa
+p429wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p429wc
+	cnop	0,64
+p429wa:	bra.s	p429wb
+p429wc:
 	dc.w	$FE02,$7004	; store 7,0
 	lea	($020C0091).l,a4
 	dc.w	$FEE4,$6220	; pcmpeqb 22,18
@@ -12483,6 +21663,18 @@ ra89:
 	add.l	d7,d6
 	dc.w	$FFCA,$5709	; por 21,23
 	dc.w	$FE79,$F637,$020C,$0121	; pmaxuw 15,22
+	bra.s	p430wa
+p430wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p430wc
+	cnop	0,64
+p430wa:	bra.s	p430wb
+p430wc:
 	dc.w	$FEF9,$9D25,$020C,$00DD	; storeilm 25,29
 	lea	($020C0114).l,a0
 	dc.w	$FE10,$0C1E	; unpack1632 0,12
@@ -12496,6 +21688,18 @@ ra89:
 	dc.w	$FF0E,$E230	; pminsb 14,2
 	dc.w	$FE79,$142E,$020C,$00A0	; pcmpgtb 1,20
 	dc.w	$FE02,$E004	; store 14,0
+	bra.s	p431wa
+p431wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p431wc
+	cnop	0,64
+p431wa:	bra.s	p431wb
+p431wc:
 	dc.w	$FF08,$0603	; translo 0,6
 	dc.w	$FFCA,$BF24	; storec 27,31
 	dc.w	$FF44,$072A	; minterm 0,23
@@ -12509,11 +21713,35 @@ ra89:
 	dc.w	$FF8A,$C004	; store 28,0
 	dc.w	$FF0C,$0E02	; transhi 0,14
 	dc.w	$FF06,$7629	; bsel 7,6
+	bra.s	p432wa
+p432wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p432wc
+	cnop	0,64
+p432wa:	bra.s	p432wb
+p432wc:
 	add.l	d6,d2
 	jmp	(tend).l
 rb89:
 	lea	($020C01D1).l,a2
 	dc.w	$FE12,$A343	; VLOADM 10+4,ind
+	bra.s	q540wa
+q540wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q540wc
+	cnop	0,64
+q540wa:	bra.s	q540wb
+q540wc:
 	dc.w	$FEBC,$9052,$E22A,$E22A,$E22A,$E22A	; VSUB.B imm,25,0
 	lea	($020C01A0).l,a0
 	dc.w	$FEE8,$8782,$00A2	; ADDRLDM 8+8,dis
@@ -12534,6 +21762,18 @@ rb89:
 	dc.w	$FF72,$8782,$1460	; ADDRLDM 8+8,idx
 	lea	($020C0203).l,a3
 	dc.w	$FE13,$1870	; VLSR1 ind,8,8
+	bra.s	q543wa
+q543wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q543wc
+	cnop	0,64
+q543wa:	bra.s	q543wb
+q543wc:
 	lea	($020C021A).l,a2
 	dc.w	$FE12,$1144	; STOREMASK 1,1,ind
 	lea	($020C0250).l,a4
@@ -12551,6 +21791,18 @@ rb89:
 	lea	($020C0288).l,a3
 	lea	($020C01E4).l,a0
 	dc.w	$0ED0,$5413	; VMOVE16 ind,ind
+	bra.s	q544wa
+q544wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q544wc
+	cnop	0,64
+q544wa:	bra.s	q544wb
+q544wc:
 	dc.w	$FE0D,$FB62	; MERGEB 13,15,11
 	dc.w	$FF09,$C748	; VAND 25,12,7
 	dc.w	$FE0C,$1770	; VLSR1 12,18,7
@@ -12576,6 +21828,18 @@ rd89:
 	bra.w	rd90
 rc90:
 ra90:
+	bra.s	p433wa
+p433wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p433wc
+	cnop	0,64
+p433wa:	bra.s	p433wb
+p433wc:
 	dc.w	$FE4E,$6231	; pminsw 6,18
 	add.l	d3,d2
 	dc.w	$FE40,$B70A	; peor 11,23
@@ -12589,6 +21853,18 @@ ra90:
 	dc.w	$FF8C,$C911	; paddw 28,9
 	dc.w	$FE39,$1207,$020C,$0060	; pack3216 1,2
 	add.l	d4,d4
+	bra.s	p434wa
+p434wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p434wc
+	cnop	0,64
+p434wa:	bra.s	p434wb
+p434wc:
 	dc.w	$FE88,$FC0C	; pavgb 31,12
 	lea	($020C0048).l,a0
 	dc.w	$FE90,$C82C	; pcmpgeb 28,8
@@ -12608,6 +21884,18 @@ ra90:
 	dc.w	$FEF5,$1829,$0E22	; bsel 17,24
 	lea	($020C008F).l,a2
 	dc.w	$FEDA,$7136	; pmaxub 23,17
+	bra.s	p435wa
+p435wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p435wc
+	cnop	0,64
+p435wa:	bra.s	p435wb
+p435wc:
 	dc.w	$FF04,$0A03	; translo 0,10
 	dc.w	$FF08,$172C	; pcmpgeb 1,7
 	lea	($020C0132).l,a1
@@ -12623,6 +21911,18 @@ ra90:
 	move.l	#$C86AFFE7,d6
 	lea	($020C00CE).l,a3
 	dc.w	$FE73,$0D11,$603C	; paddw 0,29
+	bra.s	p436wa
+p436wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p436wc
+	cnop	0,64
+p436wa:	bra.s	p436wb
+p436wc:
 	add.l	d4,d6
 	lea	($020C019C).l,a3
 	dc.w	$FE6B,$B321,$FEF8	; pcmpeqw 11,19
@@ -12637,6 +21937,18 @@ ra90:
 rb90:
 	lea	($020C018D).l,a1
 	dc.w	$FE11,$D343	; VLOADM 13+4,ind
+	bra.s	q545wa
+q545wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q545wc
+	cnop	0,64
+q545wa:	bra.s	q545wb
+q545wc:
 	lea	($020C019D).l,a2
 	dc.w	$FE1A,$D644	; STOREMASK 13,6,inc
 	lea	($020C0240).l,a0
@@ -12652,6 +21964,18 @@ rb90:
 	dc.w	$FE01,$C741	; SPLATW 1,7
 	dc.w	$FE07,$5753	; VSUB.W 7,5,7
 	dc.w	$FE39,$7C62,$020C,$02A3	; MERGEB abs.l,7,12
+	bra.s	q546wa
+q546wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q546wc
+	cnop	0,64
+q546wa:	bra.s	q546wb
+q546wc:
 	dc.w	$FE8D,$9C59	; VMULA 13,25,12
 	dc.w	$FE8D,$905B	; VMULLW 13,25,0
 	dc.w	$FE00,$1062	; MERGEB 0,1,0
@@ -12664,6 +21988,18 @@ rb90:
 	dc.w	$FE1B,$C846	; PACKUSWB 12,8,inc
 	dc.w	$FE09,$C54B	; VANDN 9,12,5
 	dc.w	$FE00,$4441	; SPLATB 0,4
+	bra.s	q547wa
+q547wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q547wc
+	cnop	0,64
+q547wa:	bra.s	q547wb
+q547wc:
 	move.l	#$25BF000E,d2
 	lea	($020C022A).l,a4
 	dc.w	$FEB4,$7746,$2606	; PACKUSWB 23,7,idx
@@ -12686,6 +22022,18 @@ rb90:
 	dc.w	$FEF0,$2846,$4CDF	; PACKUSWB 18,24,idx
 	lea	($020C019D).l,a3
 	dc.w	$FE9B,$C244	; STOREMASK 28,2,inc
+	bra.s	q548wa
+q548wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q548wc
+	cnop	0,64
+q548wa:	bra.s	q548wb
+q548wc:
 	dc.w	$FE80,$D762	; MERGEB 0,29,7
 	jmp	(tend).l
 	cnop	0,2
@@ -12701,6 +22049,18 @@ rd90:
 	bra.w	rd91
 rc91:
 ra91:
+	bra.s	p437wa
+p437wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p437wc
+	cnop	0,64
+p437wa:	bra.s	p437wb
+p437wc:
 	dc.w	$FF8E,$8004	; store 24,0
 	lea	($020C0096).l,a3
 	dc.w	$FE9B,$3717	; psubusw 19,7
@@ -12715,6 +22075,18 @@ ra91:
 	dc.w	$FE82,$8222	; pcmphib 24,2
 	dc.w	$FFCB,$0208	; pand 16,18
 	dc.w	$FE88,$B829	; bsel 27,8
+	bra.s	p438wa
+p438wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p438wc
+	cnop	0,64
+p438wa:	bra.s	p438wb
+p438wc:
 	lea	($020C0130).l,a1
 	dc.w	$FE59,$8438	; lslq 8,20
 	add.l	d5,d6
@@ -12730,6 +22102,18 @@ ra91:
 	dc.w	$FE80,$CB11	; paddw 28,11
 	dc.w	$FF44,$5718	; pmul88 5,23
 	add.l	d1,d2
+	bra.s	p439wa
+p439wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p439wc
+	cnop	0,64
+p439wa:	bra.s	p439wb
+p439wc:
 	dc.w	$FEBF,$0505,$914C,$BEBA	; vperm
 	dc.w	$FE8F,$0B18	; pmul88 16,11
 	lea	($020BFFF6).l,a4
@@ -12744,6 +22128,18 @@ ra91:
 	dc.w	$FEEA,$2125,$FF46	; storeilm 18,17
 	dc.w	$FF40,$0C02	; transhi 0,28
 	dc.w	$FE03,$0628	; c2p 0,6
+	bra.s	p440wa
+p440wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p440wc
+	cnop	0,64
+p440wa:	bra.s	p440wb
+p440wc:
 	dc.w	$FE86,$7C1C	; bflyb 23,12
 	dc.w	$FE80,$7A34	; pmaxsb 23,10
 	dc.w	$FEFF,$3D0D,$6EB6,$CAA9	; vperm
@@ -12758,6 +22154,18 @@ ra91:
 	lea	($020C00AE).l,a2
 	dc.w	$FE92,$0821	; pcmpeqw 16,8
 	dc.w	$FF8F,$8C0B	; pandn 24,12
+	bra.s	p441wa
+p441wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p441wc
+	cnop	0,64
+p441wa:	bra.s	p441wb
+p441wc:
 	dc.w	$FE8C,$C519	; pmula 28,5
 	dc.w	$FE40,$0C03	; translo 0,28
 	add.l	d2,d5
@@ -12772,6 +22180,18 @@ ra91:
 rb91:
 	lea	($020C01FA).l,a4
 	dc.w	$FE14,$B343	; VLOADM 11+4,ind
+	bra.s	q549wa
+q549wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q549wc
+	cnop	0,64
+q549wa:	bra.s	q549wb
+q549wc:
 	dc.w	$4579,$020C,$01E5	; lea ($020C01E5).l,b2
 	dc.w	$FF92,$87C2	; ADDRLDM 8+8,ind
 	lea	($020C020D).l,a2
@@ -12793,6 +22213,18 @@ rb91:
 	dc.w	$04D0,$1415	; VMOVE16C ind,ind
 	lea	($020C02B6).l,a0
 	dc.w	$FEE8,$344C,$FF22	; VNOR dis,19,20
+	bra.s	q550wa
+q550wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q550wc
+	cnop	0,64
+q550wa:	bra.s	q550wb
+q550wc:
 	dc.w	$FE02,$465A	; VMULHW 2,4,6
 	dc.w	$FE0B,$5649	; VOR 11,5,6
 	lea	($020C0191).l,a3
@@ -12809,6 +22241,18 @@ rb91:
 	dc.w	$FF4D,$0D4E	; C2P 29,7,29
 	lea	($020C029F).l,a5
 	dc.w	$FE9D,$D344	; STOREMASK 29,3,inc
+	bra.s	q551wa
+q551wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q551wc
+	cnop	0,64
+q551wa:	bra.s	q551wb
+q551wc:
 	dc.w	$FE39,$0043,$020C,$0292	; VLOADM 0+1,abs.l
 	dc.w	$FE00,$D059	; VMULA 0,13,0
 	lea	($020C00DC).l,a4
@@ -12823,6 +22267,18 @@ rb91:
 	dc.w	$FE39,$5361,$020C,$0242	; UNPACKBUSW abs.l,5,3
 	lea	($020C01F6).l,a5
 	dc.w	$FEAD,$8F46,$001B	; PACKUSWB 24,15,dis
+	bra.s	q552wa
+q552wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q552wc
+	cnop	0,64
+q552wa:	bra.s	q552wb
+q552wc:
 	dc.w	$FE39,$4455,$020C,$020B	; VADDUS.W abs.l,4,4
 	move.l	#$445B0016,d7
 	dc.w	$4779,$020C,$0269	; lea ($020C0269).l,b3
@@ -12840,6 +22296,18 @@ rb91:
 	dc.w	$FFC7,$B651	; VADD.W 23,27,22
 	lea	($020C024F).l,a4
 	dc.w	$FEE4,$6C49	; VOR dec,22,28
+	bra.s	q553wa
+q553wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q553wc
+	cnop	0,64
+q553wa:	bra.s	q553wb
+q553wc:
 	dc.w	$FF07,$E24B	; VANDN 23,14,2
 	dc.w	$FE47,$0E5A	; VMULHW 7,0,30
 	dc.w	$FFCE,$E746	; PACKUSWB 30,23,30
@@ -12860,6 +22328,18 @@ rd91:
 	bra.w	rd92
 rc92:
 ra92:
+	bra.s	p442wa
+p442wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p442wc
+	cnop	0,64
+p442wa:	bra.s	p442wb
+p442wc:
 	move.l	#$F7A20010,d2
 	lea	($020BFFF6).l,a2
 	dc.w	$FEB2,$1211,$2653	; paddw 17,2
@@ -12876,6 +22356,18 @@ ra92:
 	dc.w	$FF4A,$C40B	; pandn 12,20
 	lea	($020C013D).l,a5
 	dc.w	$FE6D,$5038,$FF6C	; lslq 5,16
+	bra.s	p443wa
+p443wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p443wc
+	cnop	0,64
+p443wa:	bra.s	p443wb
+p443wc:
 	dc.w	$FF8A,$9006	; packuswb 25,0
 	dc.w	$FE79,$FF2C,$020C,$0057	; pcmpgeb 15,31
 	add.l	d6,d5
@@ -12888,6 +22380,18 @@ ra92:
 	dc.w	$FEFF,$F008,$38C5,$38BE	; vperm
 	dc.w	$FE40,$0202	; transhi 0,18
 	dc.w	$FE42,$241B	; pmull 2,20
+	bra.s	p444wa
+p444wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p444wc
+	cnop	0,64
+p444wa:	bra.s	p444wb
+p444wc:
 	lea	($020C0197).l,a0
 	dc.w	$FEA8,$2E1D,$FFA0	; bflyw 18,14
 	dc.w	$FEF9,$7716,$020C,$0056	; psubusb 23,23
@@ -12900,6 +22404,18 @@ ra92:
 rb92:
 	lea	($020C0275).l,a0
 	dc.w	$FE90,$8343	; VLOADM 24+4,ind
+	bra.s	q554wa
+q554wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q554wc
+	cnop	0,64
+q554wa:	bra.s	q554wb
+q554wc:
 	move.l	#$BB17FFD8,d5
 	lea	($020C0251).l,a5
 	dc.w	$FE75,$1346,$508F	; PACKUSWB 1,19,idx
@@ -12916,6 +22432,18 @@ rb92:
 	dc.w	$FE1C,$EE56	; VSUBUS.B inc,14,14
 	dc.w	$FEF9,$8782,$020C,$01D0	; ADDRLDM 8+8,abs.l
 	dc.w	$FF8E,$AE52	; VSUB.B 30,26,14
+	bra.s	q556wa
+q556wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q556wc
+	cnop	0,64
+q556wa:	bra.s	q556wb
+q556wc:
 	lea	($020C0222).l,a5
 	lea	($020C0212).l,a1
 	dc.w	$0ED1,$5415	; VMOVE16 ind,ind
@@ -12937,6 +22465,18 @@ rb92:
 	lea	($020C0255).l,a3
 	dc.w	$FE53,$E04D	; BSEL ind,14,16
 	dc.w	$FF80,$D464	; MERGEL 16,29,4
+	bra.s	q557wa
+q557wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q557wc
+	cnop	0,64
+q557wa:	bra.s	q557wb
+q557wc:
 	move.l	#$FFFFFFDF,d1
 	dc.w	$4779,$020C,$0279	; lea ($020C0279).l,b3
 	dc.w	$FF73,$8782,$1C9E	; ADDRLDM 8+8,idx
@@ -12955,6 +22495,18 @@ rb92:
 	dc.w	$FF08,$1B70	; VLSR1 24,16,11
 	dc.w	$FE0A,$BB61	; UNPACKBUSW 10,11,11
 	dc.w	$FE8C,$EB4D	; BSEL 12,30,11
+	bra.s	q558wa
+q558wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q558wc
+	cnop	0,64
+q558wa:	bra.s	q558wb
+q558wc:
 	dc.w	$FF09,$BB58	; VMUL88 25,11,11
 	lea	($020C015C).l,a0
 	dc.w	$FE28,$B34A,$0070	; VEOR dis,11,3
@@ -12966,13 +22518,25 @@ rb92:
 	move.l	#$FFFFFFFB,d7
 	lea	($020C012E).l,a5
 	dc.w	$FE35,$6846,$7A6D	; PACKUSWB 6,8,idx
-	dc.w	$FE7A,$1271,q208-*	; VLSL1 pc,29,18
+	dc.w	$FE7A,$1271,q560-*	; VLSL1 pc,29,18
 	dc.w	$FFC2,$264B	; VANDN 18,18,22
 	dc.w	$FEFC,$1649,$FD0A,$FD0A,$FD0A,$FD0A	; VOR imm,17,22
+	bra.s	q562wa
+q562wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q562wc
+	cnop	0,64
+q562wa:	bra.s	q562wb
+q562wc:
 	dc.w	$FF81,$6C4A	; VEOR 17,22,12
 	jmp	(tend).l
 	cnop	0,2
-q208:	dc.b	$80,$00,$7F,$FF,$80,$00,$FF,$FF,$00,$FF,$01,$00,$80,$00,$01,$00
+q560:	dc.b	$80,$00,$7F,$FF,$80,$00,$FF,$FF,$00,$FF,$01,$00,$80,$00,$01,$00
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -12986,6 +22550,18 @@ rd92:
 	bra.w	rd93
 rc93:
 ra93:
+	bra.s	p445wa
+p445wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p445wc
+	cnop	0,64
+p445wa:	bra.s	p445wb
+p445wc:
 	dc.w	$FE01,$001E	; unpack1632 0,0
 	dc.w	$FFFF,$9E0D,$613E,$E5AB	; vperm
 	lea	($020C00D1).l,a2
@@ -12999,6 +22575,18 @@ ra93:
 	lea	($020C00E9).l,a1
 	dc.w	$FE21,$D004	; store 13,0
 	dc.w	$FF0C,$061E	; unpack1632 0,6
+	bra.s	p446wa
+p446wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p446wc
+	cnop	0,64
+p446wa:	bra.s	p446wb
+p446wc:
 	dc.w	$FEC8,$B909	; por 27,25
 	dc.w	$FF4F,$CB11	; paddw 12,27
 	lea	($020C0107).l,a4
@@ -13018,6 +22606,18 @@ ra93:
 	add.l	d5,d0
 	lea	($020C00E1).l,a2
 	dc.w	$FE92,$7C11	; paddw 23,12
+	bra.s	p447wa
+p447wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p447wc
+	cnop	0,64
+p447wa:	bra.s	p447wb
+p447wc:
 	lea	($020BFFDB).l,a1
 	dc.w	$FE29,$4915,$011E	; paddusw 4,9
 	add.l	d5,d7
@@ -13031,6 +22631,18 @@ ra93:
 	dc.w	$FEB9,$4E1B,$020C,$008D	; pmull 20,14
 	lea	($020C00D7).l,a1
 	dc.w	$FE61,$0A1E	; unpack1632 0,26
+	bra.s	p448wa
+p448wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p448wc
+	cnop	0,64
+p448wa:	bra.s	p448wb
+p448wc:
 	dc.w	$FE84,$1635	; pmaxsw 17,6
 	dc.w	$FE8E,$D237	; pmaxuw 29,2
 	add.l	d7,d7
@@ -13047,6 +22659,18 @@ ra93:
 rb93:
 	lea	($020C0196).l,a0
 	dc.w	$FE90,$B343	; VLOADM 27+4,ind
+	bra.s	q563wa
+q563wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q563wc
+	cnop	0,64
+q563wa:	bra.s	q563wb
+q563wc:
 	lea	($020C01D8).l,a3
 	dc.w	$FE13,$3343	; VLOADM 3+4,ind
 	lea	($020C0246).l,a2
@@ -13063,6 +22687,18 @@ rb93:
 	dc.w	$FE03,$BB50	; VADD.B 3,11,11
 	dc.w	$FE04,$BF58	; VMUL88 4,11,15
 	dc.w	$FE83,$6F68	; VAVG.B 3,22,15
+	bra.s	q564wa
+q564wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q564wc
+	cnop	0,64
+q564wa:	bra.s	q564wb
+q564wc:
 	lea	($020C0273).l,a5
 	dc.w	$FE15,$8A47	; PACKPIX 8,10,ind
 	lea	($020C0261).l,a4
@@ -13081,6 +22717,18 @@ rb93:
 	dc.w	$4379,$020C,$0279	; lea ($020C0279).l,b1
 	dc.w	$FF99,$87C2	; ADDRLDM 8+8,inc
 	dc.w	$FF45,$2556	; VSUBUS.B 21,2,21
+	bra.s	q565wa
+q565wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q565wc
+	cnop	0,64
+q565wa:	bra.s	q565wb
+q565wc:
 	dc.w	$FE8E,$A656	; VSUBUS.B 14,26,6
 	lea	($020C0306).l,a2
 	dc.w	$FE6A,$6056,$FF80	; VSUBUS.B dis,6,16
@@ -13101,6 +22749,18 @@ rd93:
 	bra.w	rd94
 rc94:
 ra94:
+	bra.s	p449wa
+p449wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p449wc
+	cnop	0,64
+p449wa:	bra.s	p449wb
+p449wc:
 	dc.w	$FF4F,$2329	; bsel 2,19
 	add.l	d7,d5
 	lea	($020C01B9).l,a3
@@ -13115,6 +22775,18 @@ ra94:
 	dc.w	$FF01,$C626	; storem3 12,6
 	lea	($020C0103).l,a2
 	dc.w	$FE6A,$5C11,$0018	; paddw 5,28
+	bra.s	p450wa
+p450wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p450wc
+	cnop	0,64
+p450wa:	bra.s	p450wb
+p450wc:
 	dc.w	$FF04,$C507	; pack3216 12,5
 	dc.w	$FE04,$C737	; pmaxuw 12,7
 	dc.w	$FE80,$F832	; pminub 31,8
@@ -13129,6 +22801,18 @@ ra94:
 	dc.w	$FF05,$1329	; bsel 1,3
 	dc.w	$FF86,$C10A	; peor 28,1
 	dc.w	$FE8C,$5712	; psubb 21,7
+	bra.s	p451wa
+p451wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p451wc
+	cnop	0,64
+p451wa:	bra.s	p451wb
+p451wc:
 	add.l	d7,d6
 	dc.w	$FFC8,$7417	; psubusw 23,20
 	dc.w	$FE40,$0602	; transhi 0,22
@@ -13145,6 +22829,18 @@ ra94:
 	add.l	d5,d5
 	lea	($020C00BE).l,a2
 	dc.w	$FE12,$0501	; load 0,5
+	bra.s	p452wa
+p452wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p452wc
+	cnop	0,64
+p452wa:	bra.s	p452wb
+p452wc:
 	add.l	d2,d5
 	lea	($020C00EC).l,a1
 	dc.w	$FE51,$C935	; pmaxsw 12,25
@@ -13159,6 +22855,18 @@ ra94:
 	lea	($020C0106).l,a1
 	dc.w	$FE91,$DD06	; packuswb 29,13
 	dc.w	$FE79,$D711,$020C,$011C	; paddw 13,23
+	bra.s	p453wa
+p453wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p453wc
+	cnop	0,64
+p453wa:	bra.s	p453wb
+p453wc:
 	lea	($020C009A).l,a1
 	dc.w	$FE91,$E533	; pminuw 30,5
 	lea	($020C0093).l,a0
@@ -13174,6 +22882,18 @@ ra94:
 	lea	($020C000D).l,a0
 	dc.w	$FE68,$392C,$0060	; pcmpgeb 3,25
 	dc.w	$FF0B,$590C	; pavgb 5,9
+	bra.s	p454wa
+p454wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p454wc
+	cnop	0,64
+p454wa:	bra.s	p454wb
+p454wc:
 	dc.w	$FE39,$5036,$020C,$006D	; pmaxub 5,0
 	lea	($020C0122).l,a4
 	dc.w	$FEA4,$1113	; psubw 17,1
@@ -13188,6 +22908,18 @@ ra94:
 	dc.w	$FF43,$5506	; packuswb 5,21
 	lea	($020C00B8).l,a2
 	dc.w	$FE12,$2415	; paddusw 2,4
+	bra.s	p455wa
+p455wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p455wc
+	cnop	0,64
+p455wa:	bra.s	p455wb
+p455wc:
 	dc.w	$FE79,$8234,$020C,$00BE	; pmaxsb 8,18
 	lea	($020C00C4).l,a4
 	dc.w	$FEE4,$920A	; peor 25,18
@@ -13195,6 +22927,18 @@ ra94:
 rb94:
 	lea	($020C027C).l,a4
 	dc.w	$FE94,$9343	; VLOADM 25+4,ind
+	bra.s	q566wa
+q566wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q566wc
+	cnop	0,64
+q566wa:	bra.s	q566wb
+q566wc:
 	dc.w	$FECC,$2058	; VMUL88 12,18,16
 	lea	($020C0288).l,a3
 	dc.w	$FEAB,$87C2,$FF5D	; ADDRLDM 8+8,dis
@@ -13213,6 +22957,18 @@ rb94:
 	dc.w	$FEE9,$CC61,$008E	; UNPACKBUSW dis,28,28
 	lea	($020C024E).l,a5
 	dc.w	$FEDD,$CD46	; PACKUSWB 28,29,inc
+	bra.s	q567wa
+q567wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q567wc
+	cnop	0,64
+q567wa:	bra.s	q567wb
+q567wc:
 	dc.w	$FFCC,$4D49	; VOR 28,20,29
 	dc.w	$FF4D,$6D49	; VOR 29,6,29
 	dc.w	$FF0D,$9556	; VSUBUS.B 29,9,5
@@ -13228,6 +22984,18 @@ rb94:
 	lea	($020C0247).l,a0
 	dc.w	$0AE8,$3415,$FF79	; VMOVE16C.BM dis,ind
 	dc.w	$FF8B,$D848	; VAND 27,29,8
+	bra.s	q569wa
+q569wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q569wc
+	cnop	0,64
+q569wa:	bra.s	q569wb
+q569wc:
 	dc.w	$FECA,$0657	; VSUBUS.W 10,16,22
 	dc.w	$FE44,$C541	; SPLATW 4,21
 	lea	($020C0260).l,a0
@@ -13246,6 +23014,18 @@ rb94:
 	lea	($020C0260).l,a3
 	lea	($020C0228).l,a2
 	dc.w	$0CD2,$2413	; VMOVE16C.WM ind,ind
+	bra.s	q570wa
+q570wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q570wc
+	cnop	0,64
+q570wa:	bra.s	q570wb
+q570wc:
 	lea	($020C0252).l,a5
 	dc.w	$FEAD,$6646,$0015	; PACKUSWB 22,6,dis
 	move.l	#$00000025,d1
@@ -13272,6 +23052,18 @@ rd94:
 	bra.w	rd95
 rc95:
 ra95:
+	bra.s	p456wa
+p456wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p456wc
+	cnop	0,64
+p456wa:	bra.s	p456wb
+p456wc:
 	lea	($020C00DB).l,a5
 	dc.w	$FE2D,$0832,$FFE3	; pminub 0,8
 	dc.w	$FF3F,$3D07,$E1C3,$E8E2	; vperm
@@ -13289,6 +23081,18 @@ ra95:
 	lea	($020C00B8).l,a4
 	dc.w	$FE34,$4406,$7E6E	; packuswb 4,4
 	dc.w	$FF4C,$0A03	; translo 0,26
+	bra.s	p457wa
+p457wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p457wc
+	cnop	0,64
+p457wa:	bra.s	p457wb
+p457wc:
 	dc.w	$FE08,$1606	; packuswb 1,6
 	dc.w	$FE4C,$1C11	; paddw 1,28
 	add.l	d7,d2
@@ -13302,6 +23106,18 @@ ra95:
 	dc.w	$FFC0,$041C	; bflyb 16,20
 	dc.w	$FE87,$B611	; paddw 27,6
 	dc.w	$FFCA,$2E36	; pmaxub 18,30
+	bra.s	p458wa
+p458wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p458wc
+	cnop	0,64
+p458wa:	bra.s	p458wb
+p458wc:
 	add.l	d1,d2
 	dc.w	$FF04,$0C03	; translo 0,12
 	dc.w	$FFCA,$D42C	; pcmpgeb 29,20
@@ -13316,6 +23132,18 @@ ra95:
 	dc.w	$FE39,$6C24,$020C,$0102	; storec 6,12
 	lea	($020BFFCF).l,a3
 	dc.w	$FEAB,$6F2E,$007D	; pcmpgtb 22,15
+	bra.s	p459wa
+p459wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p459wc
+	cnop	0,64
+p459wa:	bra.s	p459wb
+p459wc:
 	dc.w	$FF01,$170B	; pandn 1,7
 	dc.w	$FE0C,$0E02	; transhi 0,14
 	dc.w	$FF4C,$092A	; minterm 0,25
@@ -13332,6 +23160,18 @@ ra95:
 rb95:
 	lea	($020C0264).l,a5
 	dc.w	$FE15,$2343	; VLOADM 2+4,ind
+	bra.s	q571wa
+q571wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q571wc
+	cnop	0,64
+q571wa:	bra.s	q571wb
+q571wc:
 	dc.w	$FF0D,$0E52	; VSUB.B 29,0,14
 	move.l	#$0000001E,d0
 	lea	($020C01ED).l,a3
@@ -13347,6 +23187,18 @@ rb95:
 	dc.w	$FFC7,$A757	; VSUBUS.W 23,26,23
 	dc.w	$FE05,$8241	; SPLATL 5,2
 	dc.w	$FECD,$C854	; VADDUS.B 13,28,24
+	bra.s	q572wa
+q572wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q572wc
+	cnop	0,64
+q572wa:	bra.s	q572wb
+q572wc:
 	dc.w	$FF0F,$1E71	; VLSL1 31,12,14
 	dc.w	$FECE,$094A	; VEOR 14,16,25
 	dc.w	$FF06,$0B4F	; P2C 22,5,11
@@ -13358,10 +23210,22 @@ rb95:
 	dc.w	$FE2A,$5344,$00D6	; STOREMASK 5,3,dis
 	dc.w	$FEB9,$3F52,$020C,$0284	; VSUB.B abs.l,19,15
 	dc.w	$FE8A,$1C54	; VADDUS.B 10,17,12
-	dc.w	$FE3A,$1D71,q211-*	; VLSL1 pc,12,13
+	dc.w	$FE3A,$1D71,q573-*	; VLSL1 pc,12,13
 	lea	($020C01FA).l,a5
 	lea	($020C027A).l,a2
 	dc.w	$0AD2,$5415	; VMOVE16C.BM ind,ind
+	bra.s	q574wa
+q574wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q574wc
+	cnop	0,64
+q574wa:	bra.s	q574wb
+q574wc:
 	lea	($020C021C).l,a2
 	dc.w	$FEAA,$CD47,$0055	; PACKPIX 28,13,dis
 	lea	($020C01F2).l,a4
@@ -13382,6 +23246,18 @@ rb95:
 	dc.w	$FE0F,$1D71	; VLSL1 15,30,13
 	lea	($020C0287).l,a0
 	dc.w	$FE20,$87C2	; ADDRLDM 8+8,dec
+	bra.s	q576wa
+q576wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q576wc
+	cnop	0,64
+q576wa:	bra.s	q576wb
+q576wc:
 	lea	($020C0220).l,a3
 	lea	($020C028F).l,a1
 	dc.w	$0ED1,$4423	; VMOVE8 ind,dec
@@ -13398,14 +23274,26 @@ rb95:
 	dc.w	$FEB0,$B244,$4A19	; STOREMASK 27,2,idx
 	dc.w	$FFCF,$BB5B	; VMULLW 31,27,27
 	dc.w	$FF4B,$0B60	; UNPACKPIX 27,27,27
-	dc.w	$FEFA,$9148,q213-*	; VAND pc,25,17
+	dc.w	$FEFA,$9148,q577-*	; VAND pc,25,17
 	dc.w	$FE41,$8141	; SPLATL 1,17
+	bra.s	q578wa
+q578wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q578wc
+	cnop	0,64
+q578wa:	bra.s	q578wb
+q578wc:
 	dc.w	$FF82,$1F54	; VADDUS.B 18,17,15
 	jmp	(tend).l
 	cnop	0,2
-q211:	dc.b	$C7,$B0,$07,$3E,$E4,$04,$30,$62,$A0,$A7,$BB,$75,$69,$2F,$4D,$D0
+q573:	dc.b	$C7,$B0,$07,$3E,$E4,$04,$30,$62,$A0,$A7,$BB,$75,$69,$2F,$4D,$D0
 	cnop	0,2
-q213:	dc.b	$DD,$81,$E4,$B2,$3F,$EF,$69,$A1,$A1,$25,$7F,$F9,$FF,$F5,$A1,$7B
+q577:	dc.b	$DD,$81,$E4,$B2,$3F,$EF,$69,$A1,$A1,$25,$7F,$F9,$FF,$F5,$A1,$7B
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -13419,6 +23307,18 @@ rd95:
 	bra.w	rd96
 rc96:
 ra96:
+	bra.s	p460wa
+p460wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p460wc
+	cnop	0,64
+p460wa:	bra.s	p460wb
+p460wc:
 	dc.w	$FF48,$0602	; transhi 0,22
 	dc.w	$FEC1,$1E21	; pcmpeqw 17,30
 	add.l	d1,d3
@@ -13432,6 +23332,18 @@ ra96:
 	lea	($020C0154).l,a1
 	dc.w	$FEF1,$5121,$788E	; pcmpeqw 21,17
 	add.l	d6,d2
+	bra.s	p461wa
+p461wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p461wc
+	cnop	0,64
+p461wa:	bra.s	p461wb
+p461wc:
 	move.l	#$FFFFFFD8,d5
 	lea	($020C0159).l,a2
 	dc.w	$FE32,$5339,$5E7B	; lsrq 5,3
@@ -13450,6 +23362,18 @@ ra96:
 	dc.w	$FF4F,$0A1E	; unpack1632 0,26
 	lea	($020C0096).l,a0
 	dc.w	$FE98,$8F11	; paddw 24,15
+	bra.s	p462wa
+p462wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p462wc
+	cnop	0,64
+p462wa:	bra.s	p462wb
+p462wc:
 	dc.w	$FFCF,$181D	; bflyw 17,24
 	dc.w	$FF4C,$0A02	; transhi 0,26
 	dc.w	$FE86,$F936	; pmaxub 31,9
@@ -13462,6 +23386,18 @@ ra96:
 	dc.w	$FE4C,$0C02	; transhi 0,28
 	lea	($020C00F0).l,a4
 	dc.w	$FE14,$9004	; store 9,0
+	bra.s	p463wa
+p463wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p463wc
+	cnop	0,64
+p463wa:	bra.s	p463wb
+p463wc:
 	dc.w	$FF0C,$A70C	; pavgb 10,7
 	dc.w	$FE4F,$A416	; psubusb 10,20
 	dc.w	$FE83,$301C	; bflyb 19,0
@@ -13476,6 +23412,18 @@ ra96:
 	dc.w	$FE04,$0A03	; translo 0,10
 	lea	($020C019E).l,a2
 	dc.w	$FE2A,$3711,$FEFC	; paddw 3,7
+	bra.s	p464wa
+p464wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p464wc
+	cnop	0,64
+p464wa:	bra.s	p464wb
+p464wc:
 	dc.w	$FF84,$D229	; bsel 29,2
 	lea	($020C008C).l,a4
 	dc.w	$FE9C,$3B07	; pack3216 19,11
@@ -13488,6 +23436,18 @@ ra96:
 	add.l	d4,d7
 	dc.w	$FEC0,$1E25	; storeilm 17,30
 	dc.w	$FEF9,$F231,$020C,$007D	; pminsw 31,18
+	bra.s	p465wa
+p465wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p465wc
+	cnop	0,64
+p465wa:	bra.s	p465wb
+p465wc:
 	add.l	d3,d4
 	lea	($020C0062).l,a0
 	dc.w	$FE20,$9C10	; paddb 9,12
@@ -13504,11 +23464,35 @@ ra96:
 	lea	($020C00C1).l,a5
 	dc.w	$FE5D,$C813	; psubw 12,24
 	add.l	d6,d6
+	bra.s	p466wa
+p466wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p466wc
+	cnop	0,64
+p466wa:	bra.s	p466wb
+p466wc:
 	dc.w	$FE4C,$0202	; transhi 0,18
 	jmp	(tend).l
 rb96:
 	lea	($020C0191).l,a4
 	dc.w	$FE14,$4343	; VLOADM 4+4,ind
+	bra.s	q579wa
+q579wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q579wc
+	cnop	0,64
+q579wa:	bra.s	q579wb
+q579wc:
 	dc.w	$FE00,$5B64	; MERGEL 0,5,11
 	lea	($020C020F).l,a2
 	dc.w	$FE12,$044E	; C2P ind,12,4
@@ -13525,6 +23509,18 @@ rb96:
 	dc.w	$FE06,$C141	; SPLATW 6,1
 	dc.w	$FF06,$1147	; PACKPIX 1,1,22
 	dc.w	$FFC6,$6A5B	; VMULLW 22,22,26
+	bra.s	q580wa
+q580wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q580wc
+	cnop	0,64
+q580wa:	bra.s	q580wb
+q580wc:
 	dc.w	$FF8A,$6F52	; VSUB.B 26,22,15
 	dc.w	$FE4F,$FF50	; VADD.B 15,15,31
 	lea	($020C0285).l,a1
@@ -13543,6 +23539,18 @@ rb96:
 	dc.w	$FE94,$4043	; VLOADM 20+1,ind
 	lea	($020C02C8).l,a0
 	dc.w	$FEE8,$B453,$FF33	; VSUB.W dis,27,20
+	bra.s	q581wa
+q581wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q581wc
+	cnop	0,64
+q581wa:	bra.s	q581wb
+q581wc:
 	lea	($020C019C).l,a3
 	lea	($020C025A).l,a0
 	dc.w	$0EE0,$C413	; VMOVE16.BM dec,ind
@@ -13570,6 +23578,18 @@ rd96:
 	bra.w	rd97
 rc97:
 ra97:
+	bra.s	p467wa
+p467wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p467wc
+	cnop	0,64
+p467wa:	bra.s	p467wb
+p467wc:
 	move.l	#$E79B0014,d4
 	lea	($020BFFA8).l,a4
 	dc.w	$FE34,$0E1E,$467F	; unpack1632 0,14
@@ -13588,6 +23608,18 @@ ra97:
 	dc.w	$FF07,$5236	; pmaxub 5,2
 	dc.w	$FECD,$A335	; pmaxsw 26,19
 	dc.w	$FE83,$F32F	; pcmpgtw 31,3
+	bra.s	p468wa
+p468wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p468wc
+	cnop	0,64
+p468wa:	bra.s	p468wb
+p468wc:
 	dc.w	$FF81,$300A	; peor 19,0
 	lea	($020C0034).l,a1
 	dc.w	$FEE9,$9813,$005D	; psubw 25,24
@@ -13603,6 +23635,18 @@ ra97:
 	add.l	d7,d6
 	lea	($020BFFCC).l,a0
 	dc.w	$FE68,$2312,$00AC	; psubb 2,19
+	bra.s	p469wa
+p469wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p469wc
+	cnop	0,64
+p469wa:	bra.s	p469wb
+p469wc:
 	lea	($020C01A3).l,a3
 	dc.w	$FE6B,$C625,$FF36	; storeilm 12,22
 	add.l	d2,d4
@@ -13617,6 +23661,18 @@ ra97:
 	dc.w	$FE05,$161D	; bflyw 1,6
 	dc.w	$FEC5,$4E1D	; bflyw 20,30
 	dc.w	$FE86,$4822	; pcmphib 20,8
+	bra.s	p470wa
+p470wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p470wc
+	cnop	0,64
+p470wa:	bra.s	p470wb
+p470wc:
 	dc.w	$FF0B,$2506	; packuswb 2,5
 	lea	($020C00BE).l,a0
 	dc.w	$FEE0,$4E11	; paddw 20,30
@@ -13634,6 +23690,18 @@ ra97:
 rb97:
 	lea	($020C01FF).l,a3
 	dc.w	$FE13,$1343	; VLOADM 1+4,ind
+	bra.s	q583wa
+q583wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q583wc
+	cnop	0,64
+q583wa:	bra.s	q583wb
+q583wc:
 	dc.w	$FE01,$1161	; UNPACKBUSW 1,1,1
 	lea	($020C01F9).l,a4
 	dc.w	$FEA4,$0263	; MERGEW dec,16,2
@@ -13648,6 +23716,18 @@ rb97:
 	lea	($020C0263).l,a5
 	dc.w	$0EC1,$C415	; VMOVE16.BM 1,ind
 	dc.w	$FE01,$D662	; MERGEB 1,13,6
+	bra.s	q584wa
+q584wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q584wc
+	cnop	0,64
+q584wa:	bra.s	q584wb
+q584wc:
 	lea	($020C0236).l,a4
 	lea	($020C0222).l,a0
 	dc.w	$0EE0,$D424	; VMOVE16.WM dec,dec
@@ -13667,6 +23747,18 @@ rb97:
 	dc.w	$FE82,$BA49	; VOR 2,27,10
 	dc.w	$FF4E,$A755	; VADDUS.W 30,10,23
 	dc.w	$FEBC,$C059,$3B20,$9545,$FC3C,$B111	; VMULA imm,28,0
+	bra.s	q586wa
+q586wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q586wc
+	cnop	0,64
+q586wa:	bra.s	q586wb
+q586wc:
 	dc.w	$FF8C,$E068	; VAVG.B 28,30,0
 	lea	($020C0142).l,a1
 	dc.w	$FE69,$0763,$00BB	; MERGEW dis,0,23
@@ -13684,6 +23776,18 @@ rb97:
 	dc.w	$FE79,$87C2,$020C,$018A	; ADDRLDM 8+8,abs.l
 	lea	($020C0214).l,a3
 	dc.w	$FED3,$8782	; ADDRLDM 8+8,ind
+	bra.s	q588wa
+q588wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q588wc
+	cnop	0,64
+q588wa:	bra.s	q588wb
+q588wc:
 	lea	($020C026F).l,a3
 	lea	($020C035D).l,a1
 	dc.w	$0EE9,$4423,$FF37	; VMOVE8 dis,dec
@@ -13701,6 +23805,18 @@ rb97:
 	dc.w	$FF4A,$014E	; C2P 26,26,17
 	lea	($020C025C).l,a4
 	dc.w	$FE94,$1650	; VADD.B ind,17,6
+	bra.s	q589wa
+q589wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q589wc
+	cnop	0,64
+q589wa:	bra.s	q589wb
+q589wc:
 	dc.w	$FF85,$3661	; UNPACKBUSW 21,19,6
 	lea	($020C01FB).l,a3
 	dc.w	$FE93,$5244	; STOREMASK 21,2,ind
@@ -13719,6 +23835,18 @@ rd97:
 	bra.w	rd98
 rc98:
 ra98:
+	bra.s	p471wa
+p471wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p471wc
+	cnop	0,64
+p471wa:	bra.s	p471wb
+p471wc:
 	dc.w	$FF8A,$8D06	; packuswb 24,13
 	dc.w	$FEC9,$1B21	; pcmpeqw 17,27
 	add.l	d1,d7
@@ -13734,6 +23862,18 @@ ra98:
 	dc.w	$FF0D,$0029	; bsel 0,0
 	add.l	d0,d5
 	dc.w	$FE4C,$092A	; minterm 0,25
+	bra.s	p472wa
+p472wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p472wc
+	cnop	0,64
+p472wa:	bra.s	p472wb
+p472wc:
 	dc.w	$FF0B,$F620	; pcmpeqb 15,6
 	dc.w	$FF08,$0203	; translo 0,2
 	dc.w	$FE02,$8F15	; paddusw 8,15
@@ -13749,6 +23889,18 @@ ra98:
 	dc.w	$FE64,$A91A	; pmulh 10,25
 	lea	($020C00C8).l,a2
 	dc.w	$FE1A,$1430	; pminsb 1,4
+	bra.s	p473wa
+p473wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p473wc
+	cnop	0,64
+p473wa:	bra.s	p473wb
+p473wc:
 	dc.w	$FFCD,$8434	; pmaxsb 24,20
 	dc.w	$FE79,$7C21,$020C,$00F1	; pcmpeqw 7,28
 	dc.w	$FF08,$6420	; pcmpeqb 6,4
@@ -13762,6 +23914,18 @@ ra98:
 rb98:
 	lea	($020C0239).l,a5
 	dc.w	$FE15,$B343	; VLOADM 11+4,ind
+	bra.s	q590wa
+q590wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q590wc
+	cnop	0,64
+q590wa:	bra.s	q590wb
+q590wc:
 	dc.w	$FE00,$2647	; PACKPIX 2,6,0
 	dc.w	$FE3C,$015A,$EC1E,$6A69,$CBDD,$591F	; VMULHW imm,0,1
 	dc.w	$FE39,$1147,$020C,$0263	; PACKPIX 1,1,abs.l
@@ -13780,6 +23944,18 @@ rb98:
 	move.l	#$00000017,d7
 	lea	($020C018B).l,a4
 	dc.w	$FE34,$C554,$7E5C	; VADDUS.B idx,12,5
+	bra.s	q593wa
+q593wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q593wc
+	cnop	0,64
+q593wa:	bra.s	q593wb
+q593wc:
 	dc.w	$FE40,$8441	; SPLATL 0,20
 	dc.w	$FF44,$284A	; VEOR 20,2,24
 	lea	($020C00F1).l,a4
@@ -13800,6 +23976,18 @@ rb98:
 	dc.w	$FE06,$1870	; VLSR1 6,6,8
 	dc.w	$4379,$020C,$0158	; lea ($020C0158).l,b1
 	dc.w	$FF69,$8782,$00E7	; ADDRLDM 8+8,dis
+	bra.s	q594wa
+q594wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q594wc
+	cnop	0,64
+q594wa:	bra.s	q594wb
+q594wc:
 	lea	($020C0186).l,a5
 	dc.w	$FE15,$084F	; P2C ind,6,8
 	move.l	#$00000016,d4
@@ -13816,6 +24004,18 @@ rb98:
 	dc.w	$FFCB,$2B4A	; VEOR 27,18,27
 	dc.w	$FF4B,$0948	; VAND 27,0,25
 	dc.w	$FE44,$8641	; SPLATL 4,22
+	bra.s	q595wa
+q595wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q595wc
+	cnop	0,64
+q595wa:	bra.s	q595wb
+q595wc:
 	lea	($020C029F).l,a4
 	dc.w	$FE14,$5544	; STOREMASK 5,5,ind
 	move.l	#$11DA0013,d0
@@ -13836,14 +24036,26 @@ rb98:
 	dc.w	$FE02,$7056	; VSUBUS.B 2,7,0
 	lea	($020C01AA).l,a4
 	dc.w	$FEDC,$1857	; VSUBUS.W inc,17,24
-	dc.w	$FEBA,$9C61,q219-*	; UNPACKBUSW pc,25,12
+	bra.s	q596wa
+q596wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q596wc
+	cnop	0,64
+q596wa:	bra.s	q596wb
+q596wc:
+	dc.w	$FEBA,$9C61,q597-*	; UNPACKBUSW pc,25,12
 	lea	($020C0200).l,a1
 	dc.w	$FE11,$CD51	; VADD.W ind,12,13
 	dc.w	$FE0D,$1471	; VLSL1 13,29,4
 	dc.w	$FE00,$044E	; C2P 0,4,4
 	jmp	(tend).l
 	cnop	0,2
-q219:	dc.b	$57,$A2,$99,$84,$C4,$B5,$56,$95,$75,$15,$63,$95,$DF,$B7,$8E,$43
+q597:	dc.b	$57,$A2,$99,$84,$C4,$B5,$56,$95,$75,$15,$63,$95,$DF,$B7,$8E,$43
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -13857,6 +24069,18 @@ rd98:
 	bra.w	rd99
 rc99:
 ra99:
+	bra.s	p474wa
+p474wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p474wc
+	cnop	0,64
+p474wa:	bra.s	p474wb
+p474wc:
 	lea	($020C0004).l,a0
 	dc.w	$FEE8,$0914,$011D	; paddusb 16,25
 	dc.w	$FE82,$C41C	; bflyb 28,4
@@ -13869,6 +24093,18 @@ ra99:
 	dc.w	$FE39,$AA29,$020C,$012C	; bsel 10,10
 	dc.w	$FFC4,$5C1C	; bflyb 21,28
 	dc.w	$FE40,$0D01	; load 0,29
+	bra.s	p475wa
+p475wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p475wc
+	cnop	0,64
+p475wa:	bra.s	p475wb
+p475wc:
 	lea	($020C0095).l,a2
 	dc.w	$FEE2,$2D09	; por 18,29
 	dc.w	$FE89,$E817	; psubusw 30,8
@@ -13888,6 +24124,18 @@ ra99:
 	dc.w	$FEE8,$ED39,$0048	; lsrq 30,29
 	lea	($020C0129).l,a3
 	dc.w	$FE63,$6922	; pcmphib 6,25
+	bra.s	p476wa
+p476wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p476wc
+	cnop	0,64
+p476wa:	bra.s	p476wb
+p476wc:
 	dc.w	$FFC1,$0921	; pcmpeqw 16,25
 	dc.w	$FE0C,$7038	; lslq 7,0
 	lea	($020C01B4).l,a5
@@ -13900,6 +24148,18 @@ ra99:
 	add.l	d6,d6
 	dc.w	$FFC5,$8636	; pmaxub 24,22
 	add.l	d4,d2
+	bra.s	p477wa
+p477wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p477wc
+	cnop	0,64
+p477wa:	bra.s	p477wb
+p477wc:
 	add.l	d1,d5
 	dc.w	$FE8D,$2625	; storeilm 18,6
 	lea	($020C00D5).l,a4
@@ -13916,6 +24176,18 @@ ra99:
 	lea	($020C012B).l,a3
 	dc.w	$FE2B,$B02E,$FF45	; pcmpgtb 11,0
 	dc.w	$FF85,$DA1C	; bflyb 29,10
+	bra.s	p478wa
+p478wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p478wc
+	cnop	0,64
+p478wa:	bra.s	p478wb
+p478wc:
 	dc.w	$FECA,$7718	; pmul88 23,23
 	dc.w	$FEF9,$2F1B,$020C,$0070	; pmull 18,31
 	dc.w	$FF41,$0B01	; load 0,27
@@ -13932,6 +24204,18 @@ ra99:
 rb99:
 	lea	($020C0268).l,a4
 	dc.w	$FE14,$4343	; VLOADM 4+4,ind
+	bra.s	q598wa
+q598wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q598wc
+	cnop	0,64
+q598wa:	bra.s	q598wb
+q598wc:
 	lea	($020C01F4).l,a5
 	lea	($020C022F).l,a0
 	dc.w	$0ED8,$D415	; VMOVE16.WM inc,ind
@@ -13946,6 +24230,18 @@ rb99:
 	dc.w	$FEF9,$3346,$020C,$0283	; PACKUSWB 19,19,abs.l
 	dc.w	$FFC3,$D347	; PACKPIX 29,19,19
 	dc.w	$FFC3,$5758	; VMUL88 19,21,23
+	bra.s	q599wa
+q599wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q599wc
+	cnop	0,64
+q599wa:	bra.s	q599wb
+q599wc:
 	dc.w	$FE7C,$E751,$861F,$861F,$861F,$861F	; VADD.W imm,14,23
 	dc.w	$FFCF,$1963	; MERGEW 31,17,25
 	dc.w	$FE00,$C741	; SPLATW 0,7
@@ -13962,6 +24258,18 @@ rb99:
 	lea	($020C038C).l,a4
 	dc.w	$FEAC,$9C57,$FF0F	; VSUBUS.W dis,25,12
 	dc.w	$FF41,$054F	; P2C 17,12,21
+	bra.s	q601wa
+q601wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q601wc
+	cnop	0,64
+q601wa:	bra.s	q601wb
+q601wc:
 	dc.w	$FF81,$5F55	; VADDUS.W 17,21,15
 	dc.w	$FE0E,$0F4E	; C2P 14,15,15
 	dc.w	$FF80,$BF4C	; VNOR 16,27,15
@@ -13975,6 +24283,18 @@ rb99:
 	dc.w	$FE41,$C941	; SPLATW 1,25
 	dc.w	$FF09,$2A63	; MERGEW 25,2,10
 	dc.w	$FE39,$A144,$020C,$0287	; STOREMASK 10,1,abs.l
+	bra.s	q602wa
+q602wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q602wc
+	cnop	0,64
+q602wa:	bra.s	q602wb
+q602wc:
 	lea	($020C023C).l,a2
 	dc.w	$FE52,$0B4E	; C2P ind,10,27
 	dc.w	$FF4C,$1B70	; VLSR1 28,27,27
@@ -14001,6 +24321,18 @@ rd99:
 	bra.w	rd100
 rc100:
 ra100:
+	bra.s	p479wa
+p479wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p479wc
+	cnop	0,64
+p479wa:	bra.s	p479wb
+p479wc:
 	dc.w	$FE00,$0C02	; transhi 0,12
 	dc.w	$FE3F,$B30F,$035B,$AA45	; vperm
 	lea	($020C00E0).l,a3
@@ -14019,6 +24351,18 @@ ra100:
 	dc.w	$FF4C,$0802	; transhi 0,24
 	lea	($020C00D2).l,a5
 	dc.w	$FE55,$6437	; pmaxuw 6,20
+	bra.s	p480wa
+p480wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p480wc
+	cnop	0,64
+p480wa:	bra.s	p480wb
+p480wc:
 	lea	($020C00B1).l,a1
 	dc.w	$FED9,$5D20	; pcmpeqb 21,29
 	move.l	#$00000015,d7
@@ -14033,6 +24377,18 @@ ra100:
 	dc.w	$FE4E,$AD09	; por 10,29
 	dc.w	$FE44,$6B14	; paddusb 6,27
 	add.l	d1,d4
+	bra.s	p481wa
+p481wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p481wc
+	cnop	0,64
+p481wa:	bra.s	p481wb
+p481wc:
 	lea	($020C0058).l,a5
 	dc.w	$FE65,$4321	; pcmpeqw 4,19
 	dc.w	$FE41,$1621	; pcmpeqw 1,22
@@ -14048,6 +24404,18 @@ ra100:
 	lea	($020C00D7).l,a5
 	dc.w	$FE15,$9004	; store 9,0
 	dc.w	$FECC,$F62D	; pcmpgew 31,22
+	bra.s	p482wa
+p482wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p482wc
+	cnop	0,64
+p482wa:	bra.s	p482wb
+p482wc:
 	dc.w	$FF40,$0C03	; translo 0,28
 	lea	($020C00A0).l,a4
 	dc.w	$FE5C,$0D01	; load 0,29
@@ -14064,11 +24432,35 @@ ra100:
 	add.l	d3,d6
 	dc.w	$FF04,$0C02	; transhi 0,12
 	dc.w	$FE47,$0A1C	; bflyb 0,26
+	bra.s	p483wa
+p483wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p483wc
+	cnop	0,64
+p483wa:	bra.s	p483wb
+p483wc:
 	dc.w	$FF3F,$890E,$DF5C,$E5C9	; vperm
 	jmp	(tend).l
 rb100:
 	lea	($020C01D4).l,a3
 	dc.w	$FE93,$8343	; VLOADM 24+4,ind
+	bra.s	q603wa
+q603wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q603wc
+	cnop	0,64
+q603wa:	bra.s	q603wb
+q603wc:
 	lea	($020C0269).l,a5
 	lea	($020C02CD).l,a0
 	dc.w	$0AE8,$7415,$FF2F	; VMOVE16C.BM dis,ind
@@ -14088,6 +24480,18 @@ rb100:
 	dc.w	$FE6A,$0F47,$FF03	; PACKPIX 0,31,dis
 	lea	($020C0249).l,a2
 	dc.w	$FEAA,$3259,$FF6B	; VMULA dis,19,2
+	bra.s	q604wa
+q604wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q604wc
+	cnop	0,64
+q604wa:	bra.s	q604wb
+q604wc:
 	dc.w	$FE0C,$2261	; UNPACKBUSW 12,2,2
 	dc.w	$FEBC,$434C,$C887,$303C,$6B24,$C5F8	; VNOR imm,20,3
 	lea	($020C0206).l,a5
@@ -14104,6 +24508,18 @@ rb100:
 	move.l	#$0000001F,d1
 	lea	($020C018F).l,a2
 	dc.w	$FE32,$8846,$1C07	; PACKUSWB 8,8,idx
+	bra.s	q606wa
+q606wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q606wc
+	cnop	0,64
+q606wa:	bra.s	q606wb
+q606wc:
 	dc.w	$FE39,$384C,$020C,$0187	; VNOR abs.l,3,8
 	dc.w	$FE88,$2848	; VAND 8,18,8
 	move.l	#$41C20003,d1
@@ -14132,6 +24548,18 @@ rd100:
 	bra.w	rd101
 rc101:
 ra101:
+	bra.s	p484wa
+p484wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p484wc
+	cnop	0,64
+p484wa:	bra.s	p484wb
+p484wc:
 	dc.w	$FE0A,$E639	; lsrq 14,6
 	lea	($020C0117).l,a4
 	dc.w	$FE64,$2B21	; pcmpeqw 2,27
@@ -14149,6 +24577,18 @@ ra101:
 	dc.w	$FFC8,$F806	; packuswb 31,24
 	lea	($020C012C).l,a1
 	dc.w	$FE19,$2508	; pand 2,5
+	bra.s	p485wa
+p485wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p485wc
+	cnop	0,64
+p485wa:	bra.s	p485wb
+p485wc:
 	dc.w	$FFCD,$2D07	; pack3216 18,29
 	dc.w	$FE40,$6906	; packuswb 6,25
 	dc.w	$FF0E,$FF18	; pmul88 15,15
@@ -14164,6 +24604,18 @@ ra101:
 	lea	($020BFFFC).l,a5
 	dc.w	$FE35,$5F18,$6646	; pmul88 5,15
 	add.l	d7,d2
+	bra.s	p486wa
+p486wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p486wc
+	cnop	0,64
+p486wa:	bra.s	p486wb
+p486wc:
 	dc.w	$FE83,$0004	; store 16,0
 	dc.w	$FE44,$0A03	; translo 0,26
 	lea	($020C0051).l,a4
@@ -14176,6 +24628,18 @@ ra101:
 	dc.w	$FE88,$0C29	; bsel 16,12
 	dc.w	$FFC0,$4E0B	; pandn 20,30
 	dc.w	$FE39,$4C2D,$020C,$011D	; pcmpgew 4,12
+	bra.s	p487wa
+p487wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p487wc
+	cnop	0,64
+p487wa:	bra.s	p487wb
+p487wc:
 	lea	($020C00B1).l,a4
 	dc.w	$FEE4,$7720	; pcmpeqb 23,23
 	dc.w	$FF4D,$FC29	; bsel 15,28
@@ -14195,6 +24659,18 @@ ra101:
 rb101:
 	lea	($020C0256).l,a3
 	dc.w	$FE93,$4343	; VLOADM 20+4,ind
+	bra.s	q607wa
+q607wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q607wc
+	cnop	0,64
+q607wa:	bra.s	q607wb
+q607wc:
 	lea	($020C01E1).l,a4
 	dc.w	$FE14,$F244	; STOREMASK 15,2,ind
 	dc.w	$FE39,$504C,$020C,$021B	; VNOR abs.l,5,0
@@ -14212,6 +24688,18 @@ rb101:
 	dc.w	$FE21,$3B49	; VOR dec,3,11
 	lea	($020C0233).l,a5
 	dc.w	$FE95,$3C4B	; VANDN ind,19,12
+	bra.s	q608wa
+q608wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q608wc
+	cnop	0,64
+q608wa:	bra.s	q608wb
+q608wc:
 	lea	($020C01E7).l,a0
 	dc.w	$FE10,$CC47	; PACKPIX 12,12,ind
 	lea	($020C01D6).l,a0
@@ -14228,6 +24716,18 @@ rb101:
 	dc.w	$FF40,$9A54	; VADDUS.B 16,9,26
 	dc.w	$FEB9,$0145,$020C,$01A1	; VSTOREM 16+2,abs.l
 	dc.w	$FF81,$0A5B	; VMULLW 17,16,10
+	bra.s	q609wa
+q609wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q609wc
+	cnop	0,64
+q609wa:	bra.s	q609wb
+q609wc:
 	lea	($020C019A).l,a3
 	dc.w	$FE9B,$9A47	; PACKPIX 25,10,inc
 	dc.w	$4579,$020C,$027D	; lea ($020C027D).l,b2
@@ -14242,14 +24742,26 @@ rb101:
 	dc.w	$FE0C,$CF68	; VAVG.B 12,12,15
 	dc.w	$FF47,$0253	; VSUB.W 23,0,18
 	dc.w	$FF42,$1870	; VLSR1 18,18,24
-	dc.w	$FEBA,$E558,q222-*	; VMUL88 pc,30,5
+	dc.w	$FEBA,$E558,q610-*	; VMUL88 pc,30,5
+	bra.s	q611wa
+q611wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q611wc
+	cnop	0,64
+q611wa:	bra.s	q611wb
+q611wc:
 	lea	($020C025B).l,a4
 	dc.w	$FE94,$9547	; PACKPIX 25,5,ind
 	dc.w	$FE08,$0560	; UNPACKPIX 8,27,5
 	dc.w	$FECB,$E868	; VAVG.B 11,30,24
 	jmp	(tend).l
 	cnop	0,2
-q222:	dc.b	$5C,$55,$67,$C7,$F7,$83,$96,$97,$C0,$BF,$65,$E6,$A4,$10,$69,$3A
+q610:	dc.b	$5C,$55,$67,$C7,$F7,$83,$96,$97,$C0,$BF,$65,$E6,$A4,$10,$69,$3A
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -14263,6 +24775,18 @@ rd101:
 	bra.w	rd102
 rc102:
 ra102:
+	bra.s	p488wa
+p488wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p488wc
+	cnop	0,64
+p488wa:	bra.s	p488wb
+p488wc:
 	dc.w	$FE40,$0C03	; translo 0,28
 	dc.w	$FE06,$E813	; psubw 14,8
 	add.l	d7,d7
@@ -14277,6 +24801,18 @@ ra102:
 	lea	($020C0087).l,a1
 	dc.w	$FE11,$5735	; pmaxsw 5,7
 	dc.w	$FE0A,$6E11	; paddw 6,14
+	bra.s	p489wa
+p489wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p489wc
+	cnop	0,64
+p489wa:	bra.s	p489wb
+p489wc:
 	dc.w	$FE8D,$E004	; store 30,0
 	dc.w	$FE39,$8035,$020C,$0068	; pmaxsw 8,0
 	add.l	d7,d4
@@ -14290,6 +24826,18 @@ ra102:
 	dc.w	$FF8C,$5C1C	; bflyb 21,12
 	dc.w	$FE4C,$082A	; minterm 0,24
 	dc.w	$FE8B,$1532	; pminub 17,5
+	bra.s	p490wa
+p490wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p490wc
+	cnop	0,64
+p490wa:	bra.s	p490wb
+p490wc:
 	dc.w	$FFCF,$D22D	; pcmpgew 29,18
 	dc.w	$FFC0,$890A	; peor 24,25
 	dc.w	$FEC0,$B01A	; pmulh 27,16
@@ -14306,6 +24854,18 @@ ra102:
 	dc.w	$FEB5,$D605,$60F1	; storem 29,6
 	lea	($020C00DC).l,a2
 	dc.w	$FED2,$1236	; pmaxub 17,18
+	bra.s	p491wa
+p491wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p491wc
+	cnop	0,64
+p491wa:	bra.s	p491wb
+p491wc:
 	dc.w	$FE43,$0E0B	; pandn 0,30
 	lea	($020C00A4).l,a0
 	dc.w	$FEE8,$6D0B,$FF9F	; pandn 22,29
@@ -14322,6 +24882,18 @@ ra102:
 	dc.w	$FEAD,$FA14,$FF1A	; paddusb 31,10
 	dc.w	$FF85,$2129	; bsel 18,1
 	dc.w	$FF46,$2533	; pminuw 2,21
+	bra.s	p492wa
+p492wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p492wc
+	cnop	0,64
+p492wa:	bra.s	p492wb
+p492wc:
 	dc.w	$FE0F,$A733	; pminuw 10,7
 	lea	($020C0059).l,a2
 	dc.w	$FE52,$021E	; unpack1632 0,18
@@ -14340,6 +24912,18 @@ ra102:
 rb102:
 	lea	($020C0273).l,a4
 	dc.w	$FE94,$6343	; VLOADM 22+4,ind
+	bra.s	q612wa
+q612wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q612wc
+	cnop	0,64
+q612wa:	bra.s	q612wb
+q612wc:
 	dc.w	$FE80,$5A4B	; VANDN 0,21,10
 	dc.w	$FECA,$0D64	; MERGEL 10,16,29
 	lea	($020C02B1).l,a5
@@ -14358,6 +24942,18 @@ rb102:
 	move.l	#$FFFFFFE2,d1
 	lea	($020C0317).l,a5
 	dc.w	$FE75,$8E47,$1E83	; PACKPIX 8,30,idx
+	bra.s	q613wa
+q613wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q613wc
+	cnop	0,64
+q613wa:	bra.s	q613wb
+q613wc:
 	dc.w	$FE88,$1863	; MERGEW 8,17,8
 	dc.w	$FE89,$2561	; UNPACKBUSW 9,18,5
 	lea	($020C022F).l,a1
@@ -14368,12 +24964,24 @@ rb102:
 	dc.w	$FE46,$084E	; C2P 6,17,24
 	dc.w	$FFCB,$024A	; VEOR 27,16,18
 	dc.w	$FECB,$284B	; VANDN 11,18,24
-	dc.w	$FEBA,$8756,q223-*	; VSUBUS.B pc,24,7
+	dc.w	$FEBA,$8756,q614-*	; VSUBUS.B pc,24,7
 	lea	($020C027B).l,a2
 	dc.w	$FE2A,$7044,$FF57	; STOREMASK 7,0,dis
 	lea	($020C0119).l,a4
 	dc.w	$FEAC,$B25A,$0086	; VMULHW dis,27,2
 	dc.w	$FE06,$FF4A	; VEOR 6,15,15
+	bra.s	q615wa
+q615wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q615wc
+	cnop	0,64
+q615wa:	bra.s	q615wb
+q615wc:
 	move.l	#$08010002,d1
 	lea	($020C01F0).l,a3
 	dc.w	$FE33,$FF54,$149D	; VADDUS.B idx,15,15
@@ -14395,7 +25003,7 @@ rb102:
 	dc.w	$FFC7,$775B	; VMULLW 23,23,23
 	jmp	(tend).l
 	cnop	0,2
-q223:	dc.b	$7C,$29,$3C,$60,$AF,$13,$A3,$A6,$2A,$99,$A6,$9A,$88,$FC,$CD,$63
+q614:	dc.b	$7C,$29,$3C,$60,$AF,$13,$A3,$A6,$2A,$99,$A6,$9A,$88,$FC,$CD,$63
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -14409,6 +25017,18 @@ rd102:
 	bra.w	rd103
 rc103:
 ra103:
+	bra.s	p493wa
+p493wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p493wc
+	cnop	0,64
+p493wa:	bra.s	p493wb
+p493wc:
 	dc.w	$FF48,$0C03	; translo 0,28
 	move.l	#$0000001E,d7
 	lea	($020C0072).l,a0
@@ -14425,6 +25045,18 @@ ra103:
 	dc.w	$FEA3,$5B29	; bsel 21,11
 	dc.w	$FE45,$5C20	; pcmpeqb 5,28
 	dc.w	$FE44,$8029	; bsel 8,16
+	bra.s	p494wa
+p494wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p494wc
+	cnop	0,64
+p494wa:	bra.s	p494wb
+p494wc:
 	dc.w	$FF85,$7C2D	; pcmpgew 23,12
 	dc.w	$FEB9,$2004,$020C,$0079	; store 18,0
 	add.l	d7,d3
@@ -14440,6 +25072,18 @@ ra103:
 	dc.w	$FE75,$AC35,$26A0	; pmaxsw 10,28
 	add.l	d3,d6
 	add.l	d1,d6
+	bra.s	p495wa
+p495wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p495wc
+	cnop	0,64
+p495wa:	bra.s	p495wb
+p495wc:
 	move.l	#$8647FFF7,d0
 	lea	($020C00FD).l,a4
 	dc.w	$FE74,$9A16,$04B6	; psubusb 9,26
@@ -14455,6 +25099,18 @@ ra103:
 	lea	($020BFFBF).l,a4
 	dc.w	$FE6C,$E01D,$0102	; bflyw 14,16
 	dc.w	$FE44,$0C03	; translo 0,28
+	bra.s	p496wa
+p496wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p496wc
+	cnop	0,64
+p496wa:	bra.s	p496wb
+p496wc:
 	dc.w	$FFFF,$D10B,$3D7C,$0A63	; vperm
 	lea	($020C00C2).l,a3
 	dc.w	$FEA3,$8413	; psubw 24,4
@@ -14469,6 +25125,18 @@ ra103:
 	dc.w	$FE07,$7309	; por 7,3
 	lea	($020C009B).l,a3
 	dc.w	$FE5B,$021E	; unpack1632 0,18
+	bra.s	p497wa
+p497wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p497wc
+	cnop	0,64
+p497wa:	bra.s	p497wb
+p497wc:
 	dc.w	$FEB9,$1004,$020C,$0067	; store 17,0
 	add.l	d6,d6
 	dc.w	$FE40,$7512	; psubb 7,21
@@ -14482,6 +25150,18 @@ ra103:
 	add.l	d3,d4
 	dc.w	$FE04,$0803	; translo 0,8
 	dc.w	$FF00,$0C02	; transhi 0,12
+	bra.s	p498wa
+p498wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p498wc
+	cnop	0,64
+p498wa:	bra.s	p498wb
+p498wc:
 	lea	($020C0084).l,a5
 	dc.w	$FE1D,$F813	; psubw 15,8
 	dc.w	$FF0D,$D038	; lslq 13,0
@@ -14493,6 +25173,18 @@ ra103:
 rb103:
 	lea	($020C0268).l,a0
 	dc.w	$FE90,$4343	; VLOADM 20+4,ind
+	bra.s	q616wa
+q616wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q616wc
+	cnop	0,64
+q616wa:	bra.s	q616wb
+q616wc:
 	dc.w	$FE45,$A958	; VMUL88 5,10,25
 	lea	($020C0319).l,a5
 	dc.w	$FEED,$9961,$FF12	; UNPACKBUSW dis,25,25
@@ -14508,6 +25200,18 @@ rb103:
 	dc.w	$FE3C,$775A,$483C,$483C,$483C,$483C	; VMULHW imm,7,7
 	dc.w	$FE45,$8A41	; SPLATL 5,26
 	dc.w	$FFCA,$AA5B	; VMULLW 26,26,26
+	bra.s	q618wa
+q618wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q618wc
+	cnop	0,64
+q618wa:	bra.s	q618wb
+q618wc:
 	lea	($020C01E3).l,a1
 	dc.w	$FEA9,$A547,$0040	; PACKPIX 26,5,dis
 	dc.w	$FEC8,$1A48	; VAND 8,17,26
@@ -14525,6 +25229,18 @@ rb103:
 	lea	($020C01DF).l,a4
 	lea	($020C0284).l,a1
 	dc.w	$0CD1,$1414	; VMOVE16C.WM ind,ind
+	bra.s	q620wa
+q620wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q620wc
+	cnop	0,64
+q620wa:	bra.s	q620wb
+q620wc:
 	lea	($020C020A).l,a0
 	dc.w	$FE68,$7B47,$FFE4	; PACKPIX 7,27,dis
 	dc.w	$FE39,$2E46,$020C,$02A7	; PACKUSWB 2,14,abs.l
@@ -14541,6 +25257,18 @@ rb103:
 	lea	($020C017D).l,a0
 	dc.w	$FEB0,$F246,$04EC	; PACKUSWB 31,2,idx
 	dc.w	$FE8C,$FC5B	; VMULLW 12,31,12
+	bra.s	q621wa
+q621wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q621wc
+	cnop	0,64
+q621wa:	bra.s	q621wb
+q621wc:
 	dc.w	$FE0C,$8C50	; VADD.B 12,8,12
 	dc.w	$FE0C,$E657	; VSUBUS.W 12,14,6
 	dc.w	$FE42,$1259	; VMULA 2,1,18
@@ -14558,13 +25286,25 @@ rb103:
 	dc.w	$FFCB,$6C52	; VSUB.B 27,22,28
 	lea	($020C0284).l,a2
 	dc.w	$FEEA,$CC68,$FFB8	; VAVG.B dis,28,28
+	bra.s	q622wa
+q622wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q622wc
+	cnop	0,64
+q622wa:	bra.s	q622wb
+q622wc:
 	dc.w	$FFCC,$EC47	; PACKPIX 30,28,28
 	dc.w	$FE45,$C141	; SPLATW 5,17
-	dc.w	$FEBA,$1357,q226-*	; VSUBUS.W pc,17,3
+	dc.w	$FEBA,$1357,q623-*	; VSUBUS.W pc,17,3
 	dc.w	$FFCB,$914D	; BSEL 27,25,17
 	jmp	(tend).l
 	cnop	0,2
-q226:	dc.b	$FE,$09,$39,$09,$B6,$D0,$E8,$CC,$1D,$D8,$02,$51,$09,$0C,$3C,$D4
+q623:	dc.b	$FE,$09,$39,$09,$B6,$D0,$E8,$CC,$1D,$D8,$02,$51,$09,$0C,$3C,$D4
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -14578,6 +25318,18 @@ rd103:
 	bra.w	rd104
 rc104:
 ra104:
+	bra.s	p499wa
+p499wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p499wc
+	cnop	0,64
+p499wa:	bra.s	p499wb
+p499wc:
 	dc.w	$FF49,$D82D	; pcmpgew 13,24
 	dc.w	$FE39,$0801,$020C,$00B1	; load 0,8
 	add.l	d5,d2
@@ -14589,6 +25341,18 @@ ra104:
 	dc.w	$FF4F,$6C07	; pack3216 6,28
 	dc.w	$FF86,$5C0C	; pavgb 21,12
 	dc.w	$FF08,$0603	; translo 0,6
+	bra.s	p500wa
+p500wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p500wc
+	cnop	0,64
+p500wa:	bra.s	p500wb
+p500wc:
 	dc.w	$FF05,$0801	; load 0,8
 	dc.w	$FE0B,$FC06	; packuswb 15,12
 	dc.w	$FFCC,$A408	; pand 26,20
@@ -14602,6 +25366,18 @@ ra104:
 	dc.w	$FF4B,$FA0A	; peor 15,26
 	dc.w	$FF07,$5004	; store 5,0
 	dc.w	$FF3F,$4F0E,$058A,$0531	; vperm
+	bra.s	p501wa
+p501wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p501wc
+	cnop	0,64
+p501wa:	bra.s	p501wb
+p501wc:
 	lea	($020C01FD).l,a2
 	dc.w	$FEAA,$3622,$FEEC	; pcmphib 19,6
 	add.l	d5,d0
@@ -14616,6 +25392,18 @@ ra104:
 	dc.w	$FE44,$3A1D	; bflyw 3,26
 	dc.w	$FF08,$0802	; transhi 0,8
 	dc.w	$FF4C,$0002	; transhi 0,16
+	bra.s	p502wa
+p502wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p502wc
+	cnop	0,64
+p502wa:	bra.s	p502wb
+p502wc:
 	add.l	d4,d3
 	move.l	#$FFFFFFF9,d0
 	lea	($020C018A).l,a0
@@ -14629,6 +25417,18 @@ ra104:
 	add.l	d3,d6
 	dc.w	$FFC8,$B10B	; pandn 27,17
 	dc.w	$FE81,$4A05	; storem 20,10
+	bra.s	p503wa
+p503wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p503wc
+	cnop	0,64
+p503wa:	bra.s	p503wb
+p503wc:
 	dc.w	$FE8D,$4312	; psubb 20,3
 	add.l	d3,d5
 	dc.w	$FF4D,$E71A	; pmulh 14,23
@@ -14641,6 +25441,18 @@ ra104:
 	lea	($020C0103).l,a5
 	dc.w	$FE5D,$2E2E	; pcmpgtb 2,30
 	dc.w	$FF44,$6E2F	; pcmpgtw 6,30
+	bra.s	p504wa
+p504wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p504wc
+	cnop	0,64
+p504wa:	bra.s	p504wb
+p504wc:
 	add.l	d5,d6
 	lea	($020C0101).l,a0
 	dc.w	$FE20,$D306	; packuswb 13,3
@@ -14655,13 +25467,37 @@ ra104:
 	lea	($020C00C9).l,a5
 	dc.w	$FE25,$6F35	; pmaxsw 6,15
 	dc.w	$FE42,$DF2C	; pcmpgeb 13,31
+	bra.s	p505wa
+p505wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p505wc
+	cnop	0,64
+p505wa:	bra.s	p505wb
+p505wc:
 	lea	($020C0128).l,a5
 	dc.w	$FE5D,$0D01	; load 0,29
 	jmp	(tend).l
 rb104:
 	lea	($020C01ED).l,a4
 	dc.w	$FE94,$0343	; VLOADM 16+4,ind
-	dc.w	$FEBA,$8161,q227-*	; UNPACKBUSW pc,24,1
+	bra.s	q624wa
+q624wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q624wc
+	cnop	0,64
+q624wa:	bra.s	q624wb
+q624wc:
+	dc.w	$FEBA,$8161,q625-*	; UNPACKBUSW pc,24,1
 	lea	($020C027E).l,a1
 	dc.w	$FE91,$9143	; VLOADM 25+2,ind
 	lea	($020C02C1).l,a3
@@ -14678,6 +25514,18 @@ rb104:
 	lea	($020C0164).l,a1
 	dc.w	$FEA9,$2145,$0025	; VSTOREM 18+2,dis
 	dc.w	$FE49,$014E	; C2P 9,13,17
+	bra.s	q626wa
+q626wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q626wc
+	cnop	0,64
+q626wa:	bra.s	q626wb
+q626wc:
 	lea	($020C02AD).l,a1
 	dc.w	$FE51,$B153	; VSUB.W ind,11,17
 	dc.w	$FE79,$2A46,$020C,$01D3	; PACKUSWB 2,26,abs.l
@@ -14693,6 +25541,18 @@ rb104:
 	dc.w	$FE0A,$8D53	; VSUB.W 10,8,13
 	dc.w	$FE39,$D143,$020C,$01E2	; VLOADM 13+2,abs.l
 	dc.w	$FE0D,$ED49	; VOR 13,14,13
+	bra.s	q627wa
+q627wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q627wc
+	cnop	0,64
+q627wa:	bra.s	q627wb
+q627wc:
 	lea	($020C0231).l,a0
 	dc.w	$FE18,$9850	; VADD.B inc,9,8
 	dc.w	$FF01,$0860	; UNPACKPIX 17,31,8
@@ -14703,7 +25563,7 @@ rb104:
 	dc.w	$FE79,$7861,$020C,$01FA	; UNPACKBUSW abs.l,7,24
 	jmp	(tend).l
 	cnop	0,2
-q227:	dc.b	$E8,$AE,$2B,$FE,$B1,$49,$77,$46,$B6,$28,$C0,$59,$E7,$35,$53,$4C
+q625:	dc.b	$E8,$AE,$2B,$FE,$B1,$49,$77,$46,$B6,$28,$C0,$59,$E7,$35,$53,$4C
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -14717,6 +25577,18 @@ rd104:
 	bra.w	rd105
 rc105:
 ra105:
+	bra.s	p506wa
+p506wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p506wc
+	cnop	0,64
+p506wa:	bra.s	p506wb
+p506wc:
 	dc.w	$FEB9,$6626,$020C,$00BE	; storem3 22,6
 	dc.w	$FEC9,$B72C	; pcmpgeb 27,23
 	dc.w	$FF0D,$0004	; store 0,0
@@ -14732,6 +25604,18 @@ ra105:
 	dc.w	$FE33,$1004,$5688	; store 1,0
 	dc.w	$FE79,$4325,$020C,$011D	; storeilm 4,19
 	add.l	d7,d1
+	bra.s	p507wa
+p507wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p507wc
+	cnop	0,64
+p507wa:	bra.s	p507wb
+p507wc:
 	dc.w	$FF03,$3004	; store 3,0
 	add.l	d2,d3
 	dc.w	$FE46,$F917	; psubusw 15,25
@@ -14747,6 +25631,18 @@ ra105:
 	lea	($020C00A1).l,a5
 	dc.w	$FE15,$AA29	; bsel 10,10
 	dc.w	$FE8E,$5930	; pminsb 21,9
+	bra.s	p508wa
+p508wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p508wc
+	cnop	0,64
+p508wa:	bra.s	p508wb
+p508wc:
 	dc.w	$FFCC,$4129	; bsel 20,17
 	dc.w	$FF4C,$0603	; translo 0,22
 	lea	($020C00C4).l,a1
@@ -14761,6 +25657,18 @@ ra105:
 	lea	($020C00D1).l,a2
 	dc.w	$FE5A,$F532	; pminub 15,21
 	dc.w	$FF47,$0A1E	; unpack1632 0,26
+	bra.s	p509wa
+p509wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p509wc
+	cnop	0,64
+p509wa:	bra.s	p509wb
+p509wc:
 	dc.w	$FE42,$DF39	; lsrq 13,31
 	lea	($020C010D).l,a0
 	dc.w	$FE60,$C213	; psubw 12,18
@@ -14774,6 +25682,18 @@ ra105:
 	dc.w	$FF4F,$0001	; load 0,16
 	add.l	d1,d1
 	dc.w	$FF00,$0A03	; translo 0,10
+	bra.s	p510wa
+p510wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p510wc
+	cnop	0,64
+p510wa:	bra.s	p510wb
+p510wc:
 	lea	($020C0095).l,a2
 	dc.w	$FE2A,$E607,$0094	; pack3216 14,6
 	dc.w	$FEC2,$3C18	; pmul88 19,28
@@ -14782,6 +25702,18 @@ ra105:
 rb105:
 	lea	($020C018D).l,a1
 	dc.w	$FE11,$F343	; VLOADM 15+4,ind
+	bra.s	q628wa
+q628wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q628wc
+	cnop	0,64
+q628wa:	bra.s	q628wb
+q628wc:
 	dc.w	$FE80,$4461	; UNPACKBUSW 0,20,4
 	move.l	#$FFFFFFF4,d2
 	lea	($020C023E).l,a0
@@ -14796,6 +25728,18 @@ rb105:
 	dc.w	$FF87,$F14D	; BSEL 23,31,1
 	dc.w	$FECA,$9E62	; MERGEB 10,25,30
 	dc.w	$FE4C,$3E62	; MERGEB 12,3,30
+	bra.s	q629wa
+q629wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q629wc
+	cnop	0,64
+q629wa:	bra.s	q629wb
+q629wc:
 	dc.w	$FFCE,$F363	; MERGEW 30,31,19
 	move.l	#$FFFFFFFE,d0
 	lea	($020C01CE).l,a3
@@ -14826,6 +25770,18 @@ rd105:
 	bra.w	rd106
 rc106:
 ra106:
+	bra.s	p511wa
+p511wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p511wc
+	cnop	0,64
+p511wa:	bra.s	p511wb
+p511wc:
 	add.l	d1,d6
 	move.l	#$DF8DFFF3,d0
 	lea	($020C007B).l,a1
@@ -14845,6 +25801,18 @@ ra106:
 	dc.w	$FE13,$6B09	; por 6,11
 	lea	($020C004A).l,a5
 	dc.w	$FE1D,$0701	; load 0,7
+	bra.s	p512wa
+p512wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p512wc
+	cnop	0,64
+p512wa:	bra.s	p512wb
+p512wc:
 	add.l	d6,d2
 	dc.w	$FE45,$5132	; pminub 5,17
 	lea	($020C0082).l,a3
@@ -14859,6 +25827,18 @@ ra106:
 	dc.w	$FF09,$0E1E	; unpack1632 0,14
 	add.l	d3,d0
 	dc.w	$FE39,$262E,$020C,$00A5	; pcmpgtb 2,6
+	bra.s	p513wa
+p513wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p513wc
+	cnop	0,64
+p513wa:	bra.s	p513wb
+p513wc:
 	lea	($020C0103).l,a1
 	dc.w	$FEA1,$AB34	; pmaxsb 26,11
 	add.l	d4,d4
@@ -14881,6 +25861,18 @@ ra106:
 rb106:
 	lea	($020C0225).l,a2
 	dc.w	$FE12,$B343	; VLOADM 11+4,ind
+	bra.s	q630wa
+q630wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q630wc
+	cnop	0,64
+q630wa:	bra.s	q630wb
+q630wc:
 	dc.w	$FEC0,$4D4D	; BSEL 0,20,29
 	dc.w	$FE3C,$0C60,$951A,$8603,$E29B,$E8B6	; UNPACKPIX imm,30,12
 	lea	($020C0184).l,a3
@@ -14898,6 +25890,18 @@ rb106:
 	lea	($020C0269).l,a3
 	lea	($020C02F2).l,a2
 	dc.w	$0CEA,$3413,$FF8B	; VMOVE16C.WM dis,ind
+	bra.s	q632wa
+q632wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q632wc
+	cnop	0,64
+q632wa:	bra.s	q632wb
+q632wc:
 	dc.w	$FEC0,$FF50	; VADD.B 0,31,31
 	dc.w	$FE79,$CC47,$020C,$020E	; PACKPIX 12,28,abs.l
 	lea	($020C0266).l,a4
@@ -14915,6 +25919,18 @@ rb106:
 	dc.w	$FE39,$5045,$020C,$0203	; VSTOREM 5+1,abs.l
 	lea	($020C018A).l,a2
 	dc.w	$FED2,$6562	; MERGEB ind,22,21
+	bra.s	q633wa
+q633wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q633wc
+	cnop	0,64
+q633wa:	bra.s	q633wb
+q633wc:
 	lea	($020C01D8).l,a2
 	dc.w	$FE52,$0854	; VADDUS.B ind,0,24
 	dc.w	$FE45,$E853	; VSUB.W 5,14,24
@@ -14934,6 +25950,18 @@ rb106:
 	dc.w	$FEF9,$7961,$020C,$0257	; UNPACKBUSW abs.l,23,25
 	lea	($020C0279).l,a4
 	dc.w	$FE24,$6045	; VSTOREM 6+1,dec
+	bra.s	q635wa
+q635wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q635wc
+	cnop	0,64
+q635wa:	bra.s	q635wb
+q635wc:
 	dc.w	$FF09,$0A51	; VADD.W 25,0,10
 	dc.w	$FE45,$4541	; SPLATB 5,21
 	dc.w	$FF45,$1570	; VLSR1 21,3,21
@@ -14951,6 +25979,18 @@ rb106:
 	lea	($020C01C2).l,a2
 	dc.w	$FEDA,$6946	; PACKUSWB 22,25,inc
 	dc.w	$FF09,$DC4B	; VANDN 25,13,12
+	bra.s	q636wa
+q636wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q636wc
+	cnop	0,64
+q636wa:	bra.s	q636wb
+q636wc:
 	dc.w	$FE0C,$1C58	; VMUL88 12,1,12
 	dc.w	$FE3C,$4C4C,$D4E3,$4C14,$F638,$E9D2	; VNOR imm,4,12
 	dc.w	$FE84,$FC4B	; VANDN 4,31,12
@@ -14968,6 +26008,18 @@ rd106:
 	bra.w	rd107
 rc107:
 ra107:
+	bra.s	p514wa
+p514wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p514wc
+	cnop	0,64
+p514wa:	bra.s	p514wb
+p514wc:
 	dc.w	$FE79,$0F38,$020C,$006D	; lslq 0,31
 	dc.w	$FF4C,$7409	; por 7,20
 	move.l	#$2FD9FFFD,d2
@@ -14983,6 +26035,18 @@ ra107:
 	dc.w	$FF0F,$5004	; store 5,0
 	dc.w	$FF4C,$EC07	; pack3216 14,28
 	dc.w	$FF0F,$0004	; store 0,0
+	bra.s	p515wa
+p515wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p515wc
+	cnop	0,64
+p515wa:	bra.s	p515wb
+p515wc:
 	dc.w	$FE84,$5107	; pack3216 21,1
 	add.l	d0,d2
 	dc.w	$FE7F,$E50F,$17F6,$0536	; vperm
@@ -14996,6 +26060,18 @@ ra107:
 	lea	($020C0105).l,a2
 	dc.w	$FE52,$5E19	; pmula 5,30
 	dc.w	$FF4C,$0E03	; translo 0,30
+	bra.s	p516wa
+p516wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p516wc
+	cnop	0,64
+p516wa:	bra.s	p516wb
+p516wc:
 	dc.w	$FFCD,$4113	; psubw 20,17
 	add.l	d0,d6
 	dc.w	$FF4A,$9A1C	; bflyb 9,26
@@ -15011,6 +26087,18 @@ ra107:
 	lea	($020C0003).l,a5
 	dc.w	$FE2D,$CC1C,$00F1	; bflyb 12,12
 	dc.w	$FEF9,$5506,$020C,$00D3	; packuswb 21,21
+	bra.s	p517wa
+p517wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p517wc
+	cnop	0,64
+p517wa:	bra.s	p517wb
+p517wc:
 	lea	($020C00B2).l,a3
 	dc.w	$FE2B,$6105,$0026	; storem 6,1
 	add.l	d7,d7
@@ -15026,6 +26114,18 @@ ra107:
 	lea	($020C012C).l,a2
 	dc.w	$FE5A,$1E16	; psubusb 1,30
 	dc.w	$FECA,$F729	; bsel 31,23
+	bra.s	p518wa
+p518wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p518wc
+	cnop	0,64
+p518wa:	bra.s	p518wb
+p518wc:
 	add.l	d6,d5
 	add.l	d7,d6
 	lea	($020C0067).l,a4
@@ -15038,6 +26138,18 @@ ra107:
 	dc.w	$FF04,$EB33	; pminuw 14,11
 	add.l	d2,d1
 	dc.w	$FE39,$0A1E,$020C,$00F4	; unpack1632 0,10
+	bra.s	p519wa
+p519wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p519wc
+	cnop	0,64
+p519wa:	bra.s	p519wb
+p519wc:
 	dc.w	$FF3F,$850A,$A157,$FA63	; vperm
 	lea	($020C00BC).l,a5
 	dc.w	$FEE5,$9E1D	; bflyw 25,30
@@ -15055,12 +26167,36 @@ ra107:
 	move.l	#$BD0B001A,d2
 	lea	($020BFFF8).l,a1
 	dc.w	$FEF1,$4624,$2259	; storec 20,22
+	bra.s	p520wa
+p520wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p520wc
+	cnop	0,64
+p520wa:	bra.s	p520wb
+p520wc:
 	dc.w	$FE8F,$001A	; pmulh 16,0
 	jmp	(tend).l
 rb107:
 	lea	($020C01A5).l,a4
 	dc.w	$FE94,$3343	; VLOADM 19+4,ind
-	dc.w	$FE3A,$1050,q231-*	; VADD.B pc,1,0
+	bra.s	q638wa
+q638wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q638wc
+	cnop	0,64
+q638wa:	bra.s	q638wb
+q638wc:
+	dc.w	$FE3A,$1050,q639-*	; VADD.B pc,1,0
 	lea	($020C023A).l,a2
 	dc.w	$FED2,$955B	; VMULLW ind,25,21
 	lea	($020C01C9).l,a4
@@ -15076,6 +26212,18 @@ rb107:
 	dc.w	$FF1E,$8782	; ADDRLDM 8+8,inc
 	dc.w	$FEB9,$8782,$020C,$021F	; ADDRLDM 8+8,abs.l
 	dc.w	$FE01,$4449	; VOR 1,4,4
+	bra.s	q640wa
+q640wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q640wc
+	cnop	0,64
+q640wa:	bra.s	q640wb
+q640wc:
 	dc.w	$FF8B,$2747	; PACKPIX 18,7,27
 	dc.w	$FF8B,$5450	; VADD.B 27,21,4
 	lea	($020C01E5).l,a3
@@ -15088,10 +26236,22 @@ rb107:
 	dc.w	$FE53,$C447	; PACKPIX 12,20,ind
 	dc.w	$FFC5,$1764	; MERGEL 21,17,23
 	dc.w	$FFCD,$F861	; UNPACKBUSW 29,31,24
-	dc.w	$FE7A,$0860,q232-*	; UNPACKPIX pc,28,24
+	dc.w	$FE7A,$0860,q641-*	; UNPACKPIX pc,28,24
 	dc.w	$FF48,$4668	; VAVG.B 24,4,22
 	lea	($020C01DC).l,a3
 	dc.w	$FE5B,$0B4E	; C2P inc,5,27
+	bra.s	q642wa
+q642wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q642wc
+	cnop	0,64
+q642wa:	bra.s	q642wb
+q642wc:
 	dc.w	$FF0B,$094F	; P2C 27,23,9
 	dc.w	$FE09,$B964	; MERGEL 9,11,9
 	dc.w	$FF05,$FA5B	; VMULLW 21,15,10
@@ -15105,6 +26265,18 @@ rb107:
 	dc.w	$FEBC,$B653,$609B,$275C,$6CC9,$7BD6	; VSUB.W imm,27,6
 	dc.w	$FEF9,$5046,$020C,$0182	; PACKUSWB 21,16,abs.l
 	dc.w	$FFC3,$5561	; UNPACKBUSW 19,21,21
+	bra.s	q644wa
+q644wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q644wc
+	cnop	0,64
+q644wa:	bra.s	q644wb
+q644wc:
 	lea	($020C0259).l,a5
 	dc.w	$FE9D,$6444	; STOREMASK 22,4,inc
 	dc.w	$FE4A,$4651	; VADD.W 10,4,22
@@ -15120,12 +26292,24 @@ rb107:
 	dc.w	$FF02,$8848	; VAND 18,8,8
 	dc.w	$FF0E,$1470	; VLSR1 30,29,4
 	dc.w	$FF8D,$3050	; VADD.B 29,19,0
+	bra.s	q646wa
+q646wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q646wc
+	cnop	0,64
+q646wa:	bra.s	q646wb
+q646wc:
 	dc.w	$FE41,$CD41	; SPLATW 1,29
 	jmp	(tend).l
 	cnop	0,2
-q231:	dc.b	$45,$8E,$B9,$BC,$F0,$2A,$59,$D3,$79,$DB,$47,$E0,$ED,$E0,$C0,$99
+q639:	dc.b	$45,$8E,$B9,$BC,$F0,$2A,$59,$D3,$79,$DB,$47,$E0,$ED,$E0,$C0,$99
 	cnop	0,2
-q232:	dc.b	$3C,$70,$C7,$C1,$5D,$A9,$E1,$26,$0D,$FD,$7A,$4F,$49,$E3,$EE,$EF
+q641:	dc.b	$3C,$70,$C7,$C1,$5D,$A9,$E1,$26,$0D,$FD,$7A,$4F,$49,$E3,$EE,$EF
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -15139,6 +26323,18 @@ rd107:
 	bra.w	rd108
 rc108:
 ra108:
+	bra.s	p521wa
+p521wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p521wc
+	cnop	0,64
+p521wa:	bra.s	p521wb
+p521wc:
 	add.l	d3,d4
 	dc.w	$FF4C,$0A02	; transhi 0,26
 	dc.w	$FEC4,$C434	; pmaxsb 28,20
@@ -15152,6 +26348,18 @@ ra108:
 	dc.w	$FE44,$041E	; unpack1632 0,20
 	dc.w	$FE04,$0603	; translo 0,6
 	dc.w	$FF46,$E60C	; pavgb 14,22
+	bra.s	p522wa
+p522wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p522wc
+	cnop	0,64
+p522wa:	bra.s	p522wb
+p522wc:
 	dc.w	$FE82,$9705	; storem 25,7
 	dc.w	$FF0A,$061A	; pmulh 0,6
 	dc.w	$FE87,$2E1C	; bflyb 18,14
@@ -15167,6 +26375,18 @@ ra108:
 	dc.w	$FF8B,$4506	; packuswb 20,5
 	dc.w	$FF83,$4708	; pand 20,7
 	dc.w	$FEB9,$F726,$020C,$0085	; storem3 31,7
+	bra.s	p523wa
+p523wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p523wc
+	cnop	0,64
+p523wa:	bra.s	p523wb
+p523wc:
 	lea	($020C0040).l,a2
 	dc.w	$FE2A,$9B1A,$0099	; pmulh 9,11
 	add.l	d2,d5
@@ -15182,6 +26402,18 @@ ra108:
 	lea	($020C00D2).l,a3
 	dc.w	$FE13,$8D12	; psubb 8,13
 	dc.w	$FF8F,$B838	; lslq 27,8
+	bra.s	p524wa
+p524wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p524wc
+	cnop	0,64
+p524wa:	bra.s	p524wb
+p524wc:
 	lea	($020C0111).l,a3
 	dc.w	$FE23,$B438	; lslq 11,4
 	lea	($020C0125).l,a4
@@ -15205,6 +26437,18 @@ ra108:
 rb108:
 	lea	($020C0211).l,a1
 	dc.w	$FE91,$0343	; VLOADM 16+4,ind
+	bra.s	q647wa
+q647wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q647wc
+	cnop	0,64
+q647wa:	bra.s	q647wb
+q647wc:
 	dc.w	$FE4C,$0B60	; UNPACKPIX 12,20,27
 	lea	($020C0240).l,a5
 	dc.w	$FEDD,$9C46	; PACKUSWB 25,28,inc
@@ -15224,6 +26468,18 @@ rb108:
 	dc.w	$FE2B,$EF47,$00D3	; PACKPIX 14,15,dis
 	lea	($020C03C7).l,a4
 	dc.w	$FEAC,$7F58,$FEDD	; VMUL88 dis,23,15
+	bra.s	q648wa
+q648wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q648wc
+	cnop	0,64
+q648wa:	bra.s	q648wb
+q648wc:
 	dc.w	$FE88,$AF64	; MERGEL 8,26,15
 	dc.w	$FE79,$1471,$020C,$01E1	; VLSL1 abs.l,19,20
 	dc.w	$FEC9,$A35A	; VMULHW 9,26,19
@@ -15240,6 +26496,18 @@ rb108:
 	dc.w	$FEDB,$3364	; MERGEL inc,19,19
 	dc.w	$FFC5,$3C59	; VMULA 21,19,28
 	dc.w	$FEFC,$CC4B,$1D1F,$1D1F,$1D1F,$1D1F	; VANDN imm,28,28
+	bra.s	q650wa
+q650wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q650wc
+	cnop	0,64
+q650wa:	bra.s	q650wb
+q650wc:
 	dc.w	$FEF9,$C550,$020C,$029D	; VADD.B abs.l,28,21
 	dc.w	$FE40,$9856	; VSUBUS.B 0,9,24
 	lea	($020C0201).l,a5
@@ -15263,6 +26531,18 @@ rd108:
 	bra.w	rd109
 rc109:
 ra109:
+	bra.s	p525wa
+p525wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p525wc
+	cnop	0,64
+p525wa:	bra.s	p525wb
+p525wc:
 	move.l	#$00000015,d7
 	lea	($020C000B).l,a0
 	dc.w	$FEB0,$7821,$7CF1	; pcmpeqw 23,8
@@ -15277,6 +26557,18 @@ ra109:
 	add.l	d3,d6
 	lea	($020C004B).l,a4
 	dc.w	$FEA4,$BC18	; pmul88 27,12
+	bra.s	p526wa
+p526wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p526wc
+	cnop	0,64
+p526wa:	bra.s	p526wb
+p526wc:
 	lea	($020C00C2).l,a2
 	dc.w	$FEDA,$5223	; pcmphiw 21,18
 	add.l	d0,d5
@@ -15291,6 +26583,18 @@ ra109:
 	add.l	d0,d2
 	dc.w	$FF47,$D106	; packuswb 13,17
 	add.l	d1,d0
+	bra.s	p527wa
+p527wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p527wc
+	cnop	0,64
+p527wa:	bra.s	p527wb
+p527wc:
 	dc.w	$FEFF,$360B,$0744,$3B5F	; vperm
 	lea	($020C00C5).l,a3
 	dc.w	$FE6B,$0E1E,$003F	; unpack1632 0,30
@@ -15306,6 +26610,18 @@ ra109:
 	lea	($020C012F).l,a5
 	dc.w	$FE5D,$0518	; pmul88 0,21
 	dc.w	$FEFF,$660E,$D907,$0CFB	; vperm
+	bra.s	p528wa
+p528wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p528wc
+	cnop	0,64
+p528wa:	bra.s	p528wb
+p528wc:
 	dc.w	$FE4F,$F011	; paddw 15,16
 	dc.w	$FE3F,$D809,$E372,$BE2C	; vperm
 	dc.w	$FE42,$3623	; pcmphiw 3,22
@@ -15321,6 +26637,18 @@ ra109:
 	dc.w	$FE40,$0203	; translo 0,18
 	add.l	d4,d5
 	add.l	d3,d3
+	bra.s	p529wa
+p529wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p529wc
+	cnop	0,64
+p529wa:	bra.s	p529wb
+p529wc:
 	dc.w	$FEF9,$3309,$020C,$011F	; por 19,19
 	move.l	#$662D0015,d3
 	lea	($020BFFED).l,a5
@@ -15340,13 +26668,37 @@ ra109:
 	dc.w	$FE9C,$6018	; pmul88 22,0
 	dc.w	$FF86,$6E1C	; bflyb 22,14
 	dc.w	$FF8C,$F513	; psubw 31,5
+	bra.s	p530wa
+p530wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p530wc
+	cnop	0,64
+p530wa:	bra.s	p530wb
+p530wc:
 	dc.w	$FF04,$032A	; minterm 0,3
 	dc.w	$FE79,$9733,$020C,$00BD	; pminuw 9,23
 	jmp	(tend).l
 rb109:
 	lea	($020C0210).l,a2
 	dc.w	$FE92,$B343	; VLOADM 27+4,ind
-	dc.w	$FE3A,$0C60,q236-*	; UNPACKPIX pc,29,12
+	bra.s	q651wa
+q651wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q651wc
+	cnop	0,64
+q651wa:	bra.s	q651wb
+q651wc:
+	dc.w	$FE3A,$0C60,q652-*	; UNPACKPIX pc,29,12
 	dc.w	$FE4C,$155A	; VMULHW 12,1,21
 	dc.w	$FEC8,$5552	; VSUB.B 8,21,21
 	dc.w	$FE47,$0556	; VSUBUS.B 7,0,21
@@ -15363,6 +26715,18 @@ rb109:
 	lea	($020C00FE).l,a2
 	dc.w	$FE32,$4363,$3432	; MERGEW idx,4,3
 	dc.w	$FF01,$044F	; P2C 17,25,4
+	bra.s	q653wa
+q653wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q653wc
+	cnop	0,64
+q653wa:	bra.s	q653wb
+q653wc:
 	dc.w	$FE04,$4F63	; MERGEW 4,4,15
 	lea	($020C0206).l,a3
 	dc.w	$FE2B,$1846,$FF7F	; PACKUSWB 1,8,dis
@@ -15381,6 +26745,18 @@ rb109:
 	dc.w	$FE25,$3D55	; VADDUS.W dec,3,13
 	lea	($020C01FC).l,a1
 	dc.w	$FE91,$6043	; VLOADM 22+1,ind
+	bra.s	q654wa
+q654wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q654wc
+	cnop	0,64
+q654wa:	bra.s	q654wb
+q654wc:
 	lea	($020C01B0).l,a4
 	dc.w	$FEE4,$6D47	; PACKPIX 22,29,dec
 	dc.w	$FE06,$8841	; SPLATL 6,8
@@ -15400,6 +26776,18 @@ rb109:
 	dc.w	$FE22,$1C71	; VLSL1 dec,8,12
 	lea	($020C020A).l,a3
 	dc.w	$FE1B,$CE47	; PACKPIX 12,14,inc
+	bra.s	q655wa
+q655wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q655wc
+	cnop	0,64
+q655wa:	bra.s	q655wb
+q655wc:
 	lea	($020C0200).l,a4
 	dc.w	$FE54,$8C5A	; VMULHW ind,8,28
 	dc.w	$FEC5,$BA63	; MERGEW 5,27,26
@@ -15408,7 +26796,7 @@ rb109:
 	dc.w	$FE91,$1145	; VSTOREM 17+2,ind
 	jmp	(tend).l
 	cnop	0,2
-q236:	dc.b	$FE,$80,$80,$7F,$01,$00,$80,$7F,$FE,$00,$00,$FF,$7F,$01,$FF,$FF
+q652:	dc.b	$FE,$80,$80,$7F,$01,$00,$80,$7F,$FE,$00,$00,$FF,$7F,$01,$FF,$FF
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -15422,6 +26810,18 @@ rd109:
 	bra.w	rd110
 rc110:
 ra110:
+	bra.s	p531wa
+p531wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p531wc
+	cnop	0,64
+p531wa:	bra.s	p531wb
+p531wc:
 	lea	($020C0078).l,a1
 	dc.w	$FE91,$8E06	; packuswb 24,14
 	dc.w	$FEF9,$4F07,$020C,$0114	; pack3216 20,31
@@ -15437,6 +26837,18 @@ ra110:
 	add.l	d3,d0
 	lea	($020C006C).l,a0
 	dc.w	$FE20,$E70A	; peor 14,7
+	bra.s	p532wa
+p532wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p532wc
+	cnop	0,64
+p532wa:	bra.s	p532wb
+p532wc:
 	dc.w	$FECC,$B72F	; pcmpgtw 27,23
 	add.l	d7,d4
 	dc.w	$FF0C,$0E18	; pmul88 0,14
@@ -15449,6 +26861,18 @@ ra110:
 	dc.w	$FED8,$D809	; por 29,24
 	add.l	d3,d4
 	dc.w	$FF83,$C136	; pmaxub 28,1
+	bra.s	p533wa
+p533wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p533wc
+	cnop	0,64
+p533wa:	bra.s	p533wb
+p533wc:
 	lea	($020C00F3).l,a1
 	dc.w	$FE19,$DF1A	; pmulh 13,15
 	lea	($020C0057).l,a0
@@ -15462,6 +26886,18 @@ ra110:
 	dc.w	$FE01,$A611	; paddw 10,6
 	dc.w	$FE39,$3436,$020C,$011E	; pmaxub 3,4
 	dc.w	$FF0A,$C405	; storem 12,4
+	bra.s	p534wa
+p534wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p534wc
+	cnop	0,64
+p534wa:	bra.s	p534wb
+p534wc:
 	dc.w	$FF4B,$041E	; unpack1632 0,20
 	dc.w	$FE01,$0201	; load 0,2
 	dc.w	$FE01,$0301	; load 0,3
@@ -15474,12 +26910,24 @@ ra110:
 rb110:
 	lea	($020C0250).l,a3
 	dc.w	$FE13,$5343	; VLOADM 5+4,ind
+	bra.s	q656wa
+q656wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q656wc
+	cnop	0,64
+q656wa:	bra.s	q656wb
+q656wc:
 	dc.w	$FE41,$4C41	; SPLATB 1,28
 	dc.w	$FFCE,$BC46	; PACKUSWB 27,28,30
 	dc.w	$FF4E,$1A70	; VLSR1 30,18,26
 	dc.w	$FE42,$C641	; SPLATW 2,22
 	dc.w	$FFC6,$465A	; VMULHW 22,20,22
-	dc.w	$FEBA,$6468,q237-*	; VAVG.B pc,22,4
+	dc.w	$FEBA,$6468,q657-*	; VAVG.B pc,22,4
 	lea	($020C0182).l,a3
 	lea	($020C01C4).l,a1
 	dc.w	$0EE1,$D41B	; VMOVE16.WM dec,inc
@@ -15489,6 +26937,18 @@ rb110:
 	dc.w	$FE33,$1859,$3671	; VMULA idx,1,8
 	dc.w	$FEB9,$C043,$020C,$025F	; VLOADM 28+1,abs.l
 	dc.w	$FFCA,$C64C	; VNOR 26,28,22
+	bra.s	q659wa
+q659wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q659wc
+	cnop	0,64
+q659wa:	bra.s	q659wb
+q659wc:
 	move.l	#$9D250027,d1
 	lea	($020C00A6).l,a2
 	dc.w	$FE32,$C152,$1470	; VSUB.B idx,12,1
@@ -15505,7 +26965,19 @@ rb110:
 	dc.w	$0AD1,$3413	; VMOVE16C.BM ind,ind
 	lea	($020C01FD).l,a2
 	dc.w	$FE1A,$444A	; VEOR inc,4,4
-	dc.w	$FE3A,$4456,q239-*	; VSUBUS.B pc,4,4
+	dc.w	$FE3A,$4456,q660-*	; VSUBUS.B pc,4,4
+	bra.s	q661wa
+q661wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q661wc
+	cnop	0,64
+q661wa:	bra.s	q661wb
+q661wc:
 	lea	($020C01EE).l,a5
 	lea	($020C03B6).l,a1
 	dc.w	$0EE9,$441D,$FEEA	; VMOVE8 dis,inc
@@ -15528,6 +27000,18 @@ rb110:
 	dc.w	$FEAC,$4E46,$00DA	; PACKUSWB 20,14,dis
 	lea	($020C0291).l,a4
 	dc.w	$FE24,$4143	; VLOADM 4+2,dec
+	bra.s	q662wa
+q662wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q662wc
+	cnop	0,64
+q662wa:	bra.s	q662wb
+q662wc:
 	lea	($020C0200).l,a5
 	dc.w	$FE2D,$C143,$0050	; VLOADM 12+2,dis
 	lea	($020C01AE).l,a0
@@ -15542,9 +27026,9 @@ rb110:
 	dc.w	$FEA9,$0D47,$001A	; PACKPIX 16,13,dis
 	jmp	(tend).l
 	cnop	0,2
-q237:	dc.b	$E0,$43,$C7,$6A,$A6,$AB,$11,$65,$D9,$5E,$D6,$DA,$29,$F0,$80,$A9
+q657:	dc.b	$E0,$43,$C7,$6A,$A6,$AB,$11,$65,$D9,$5E,$D6,$DA,$29,$F0,$80,$A9
 	cnop	0,2
-q239:	dc.b	$FF,$FE,$80,$80,$7F,$01,$80,$FE,$01,$7F,$01,$7F,$7F,$80,$FF,$00
+q660:	dc.b	$FF,$FE,$80,$80,$7F,$01,$80,$FE,$01,$7F,$01,$7F,$7F,$80,$FF,$00
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -15558,6 +27042,18 @@ rd110:
 	bra.w	rd111
 rc111:
 ra111:
+	bra.s	p535wa
+p535wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p535wc
+	cnop	0,64
+p535wa:	bra.s	p535wb
+p535wc:
 	dc.w	$FE87,$CD19	; pmula 28,13
 	dc.w	$FE8F,$F018	; pmul88 31,0
 	add.l	d2,d6
@@ -15571,6 +27067,18 @@ ra111:
 	add.l	d6,d2
 	dc.w	$FECB,$DC1D	; bflyw 29,28
 	dc.w	$FE39,$EF26,$020C,$0113	; storem3 14,15
+	bra.s	p536wa
+p536wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p536wc
+	cnop	0,64
+p536wa:	bra.s	p536wb
+p536wc:
 	dc.w	$FF45,$E730	; pminsb 14,23
 	dc.w	$FFC5,$8409	; por 24,20
 	dc.w	$FEC2,$A136	; pmaxub 26,17
@@ -15584,6 +27092,18 @@ ra111:
 	dc.w	$FEE2,$7B12	; psubb 23,27
 	add.l	d6,d5
 	dc.w	$FEB9,$A834,$020C,$00C8	; pmaxsb 26,8
+	bra.s	p537wa
+p537wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p537wc
+	cnop	0,64
+p537wa:	bra.s	p537wb
+p537wc:
 	dc.w	$FE8C,$5E11	; paddw 21,14
 	dc.w	$FE39,$5705,$020C,$0041	; storem 5,7
 	dc.w	$FF3F,$6D04,$FD71,$3E34	; vperm
@@ -15598,6 +27118,18 @@ ra111:
 	dc.w	$FE10,$1408	; pand 1,4
 	add.l	d1,d2
 	add.l	d0,d1
+	bra.s	p538wa
+p538wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p538wc
+	cnop	0,64
+p538wa:	bra.s	p538wb
+p538wc:
 	dc.w	$FF07,$0D01	; load 0,13
 	dc.w	$FFFF,$8003,$8D1A,$0B2A	; vperm
 	lea	($020BFF8F).l,a1
@@ -15614,6 +27146,18 @@ ra111:
 	dc.w	$FE79,$8715,$020C,$00D1	; paddusw 8,23
 	dc.w	$FE00,$0A03	; translo 0,10
 	dc.w	$FFCF,$B034	; pmaxsb 27,16
+	bra.s	p539wa
+p539wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p539wc
+	cnop	0,64
+p539wa:	bra.s	p539wb
+p539wc:
 	dc.w	$FF04,$0301	; load 0,3
 	lea	($020C0122).l,a2
 	dc.w	$FE6A,$7E05,$FF2D	; storem 7,30
@@ -15628,6 +27172,18 @@ ra111:
 rb111:
 	lea	($020C0267).l,a2
 	dc.w	$FE92,$A343	; VLOADM 26+4,ind
+	bra.s	q663wa
+q663wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q663wc
+	cnop	0,64
+q663wa:	bra.s	q663wb
+q663wc:
 	lea	($020C020A).l,a1
 	dc.w	$FE91,$B146	; PACKUSWB 27,1,ind
 	dc.w	$FE01,$005A	; VMULHW 1,0,0
@@ -15643,6 +27199,18 @@ rb111:
 	dc.w	$FF8D,$3751	; VADD.W 29,19,7
 	dc.w	$FE06,$8763	; MERGEW 6,8,7
 	dc.w	$FF08,$1856	; VSUBUS.B 24,1,8
+	bra.s	q664wa
+q664wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q664wc
+	cnop	0,64
+q664wa:	bra.s	q664wb
+q664wc:
 	dc.w	$FE39,$8044,$020C,$028B	; STOREMASK 8,0,abs.l
 	lea	($020C028E).l,a2
 	dc.w	$FED2,$6A47	; PACKPIX 22,26,ind
@@ -15659,6 +27227,18 @@ rb111:
 	move.l	#$C67A0013,d1
 	lea	($020C0219).l,a0
 	dc.w	$FEB0,$8846,$16C0	; PACKUSWB 24,8,idx
+	bra.s	q665wa
+q665wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q665wc
+	cnop	0,64
+q665wa:	bra.s	q665wb
+q665wc:
 	lea	($020C0297).l,a5
 	dc.w	$FEDD,$1257	; VSUBUS.W inc,17,18
 	move.l	#$54B9000E,d6
@@ -15679,6 +27259,18 @@ rd111:
 	bra.w	rd112
 rc112:
 ra112:
+	bra.s	p540wa
+p540wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p540wc
+	cnop	0,64
+p540wa:	bra.s	p540wb
+p540wc:
 	lea	($020C008D).l,a5
 	dc.w	$FE1D,$0001	; load 0,0
 	lea	($020C012A).l,a1
@@ -15694,6 +27286,18 @@ ra112:
 	dc.w	$FEC6,$CE09	; por 28,30
 	dc.w	$FE06,$0901	; load 0,9
 	dc.w	$FFCD,$4B16	; psubusb 20,27
+	bra.s	p541wa
+p541wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p541wc
+	cnop	0,64
+p541wa:	bra.s	p541wb
+p541wc:
 	add.l	d0,d0
 	dc.w	$FE4C,$012A	; minterm 0,17
 	dc.w	$FEB9,$7221,$020C,$0081	; pcmpeqw 23,2
@@ -15710,6 +27314,18 @@ ra112:
 	dc.w	$FF4C,$0402	; transhi 0,20
 	add.l	d7,d5
 	dc.w	$FFC4,$E407	; pack3216 30,20
+	bra.s	p542wa
+p542wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p542wc
+	cnop	0,64
+p542wa:	bra.s	p542wb
+p542wc:
 	lea	($020C00A5).l,a2
 	dc.w	$FE62,$4011	; paddw 4,16
 	dc.w	$FE04,$002A	; minterm 0,0
@@ -15726,6 +27342,18 @@ ra112:
 	lea	($020C0108).l,a2
 	dc.w	$FE5A,$0315	; paddusw 0,19
 	dc.w	$FF48,$510A	; peor 5,17
+	bra.s	p543wa
+p543wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p543wc
+	cnop	0,64
+p543wa:	bra.s	p543wb
+p543wc:
 	move.l	#$FFFFFFED,d6
 	lea	($020C01EA).l,a1
 	dc.w	$FE71,$5439,$6E9E	; lsrq 5,20
@@ -15734,6 +27362,18 @@ ra112:
 rb112:
 	lea	($020C0223).l,a1
 	dc.w	$FE11,$6343	; VLOADM 6+4,ind
+	bra.s	q666wa
+q666wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q666wc
+	cnop	0,64
+q666wa:	bra.s	q666wb
+q666wc:
 	dc.w	$FF09,$0047	; PACKPIX 0,0,25
 	dc.w	$FFC9,$9957	; VSUBUS.W 25,25,25
 	dc.w	$FF87,$8D4A	; VEOR 23,24,13
@@ -15747,6 +27387,18 @@ rb112:
 	dc.w	$FE50,$854B	; VANDN ind,8,21
 	dc.w	$FE4B,$A548	; VAND 11,10,21
 	dc.w	$FFCD,$554D	; BSEL 29,21,21
+	bra.s	q667wa
+q667wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q667wc
+	cnop	0,64
+q667wa:	bra.s	q667wb
+q667wc:
 	move.l	#$FFFFFFE8,d4
 	lea	($020C0263).l,a3
 	dc.w	$FEF3,$5246,$4A93	; PACKUSWB 21,18,idx
@@ -15765,6 +27417,18 @@ rb112:
 	dc.w	$FE5D,$1670	; VLSR1 inc,21,22
 	lea	($020C02A2).l,a3
 	dc.w	$FEE3,$5647	; PACKPIX 21,22,dec
+	bra.s	q668wa
+q668wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q668wc
+	cnop	0,64
+q668wa:	bra.s	q668wb
+q668wc:
 	move.l	#$9763FFF7,d3
 	lea	($020C020C).l,a1
 	dc.w	$FE71,$87C2,$30A0	; ADDRLDM 8+8,idx
@@ -15781,6 +27445,18 @@ rb112:
 	dc.w	$FE08,$334C	; VNOR 8,3,3
 	dc.w	$FEF9,$87C2,$020C,$01F7	; ADDRLDM 8+8,abs.l
 	dc.w	$FF02,$1F71	; VLSL1 18,13,15
+	bra.s	q669wa
+q669wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q669wc
+	cnop	0,64
+q669wa:	bra.s	q669wb
+q669wc:
 	move.l	#$79940016,d5
 	lea	($020C0158).l,a2
 	dc.w	$FEF2,$9157,$5016	; VSUBUS.W idx,25,17
@@ -15811,6 +27487,18 @@ rd112:
 	bra.w	rd113
 rc113:
 ra113:
+	bra.s	p544wa
+p544wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p544wc
+	cnop	0,64
+p544wa:	bra.s	p544wb
+p544wc:
 	lea	($020C00DF).l,a2
 	dc.w	$FE2A,$DD29,$FFA0	; bsel 13,13
 	add.l	d4,d0
@@ -15825,6 +27513,18 @@ ra113:
 	lea	($020C00FC).l,a3
 	dc.w	$FE93,$AA2E	; pcmpgtb 26,10
 	dc.w	$FE43,$5F18	; pmul88 5,31
+	bra.s	p545wa
+p545wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p545wc
+	cnop	0,64
+p545wa:	bra.s	p545wb
+p545wc:
 	add.l	d1,d7
 	dc.w	$FEB9,$B02D,$020C,$0105	; pcmpgew 27,0
 	dc.w	$FE03,$0928	; c2p 0,9
@@ -15837,6 +27537,18 @@ ra113:
 	dc.w	$FFCB,$1D32	; pminub 17,29
 	dc.w	$FEC7,$5011	; paddw 21,16
 	dc.w	$FFC6,$6737	; pmaxuw 22,23
+	bra.s	p546wa
+p546wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p546wc
+	cnop	0,64
+p546wa:	bra.s	p546wb
+p546wc:
 	add.l	d7,d7
 	lea	($020C00BE).l,a5
 	dc.w	$FE5D,$401B	; pmull 4,16
@@ -15851,6 +27563,18 @@ ra113:
 	dc.w	$FEF9,$D406,$020C,$0041	; packuswb 29,20
 	add.l	d7,d6
 	add.l	d1,d7
+	bra.s	p547wa
+p547wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p547wc
+	cnop	0,64
+p547wa:	bra.s	p547wb
+p547wc:
 	dc.w	$FE0F,$6510	; paddb 6,5
 	dc.w	$FECB,$9B1B	; pmull 25,27
 	dc.w	$FF48,$0C02	; transhi 0,28
@@ -15869,6 +27593,18 @@ ra113:
 	move.l	#$13A9FFE9,d7
 	lea	($020C00AF).l,a1
 	dc.w	$FEB1,$9B2E,$767E	; pcmpgtb 25,11
+	bra.s	p548wa
+p548wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p548wc
+	cnop	0,64
+p548wa:	bra.s	p548wb
+p548wc:
 	lea	($020C008C).l,a3
 	dc.w	$FE93,$C210	; paddb 28,2
 	move.l	#$026AFFF9,d1
@@ -15893,7 +27629,19 @@ ra113:
 rb113:
 	lea	($020C01E6).l,a1
 	dc.w	$FE11,$1343	; VLOADM 1+4,ind
-	dc.w	$FE7A,$1A59,q240-*	; VMULA pc,1,26
+	bra.s	q670wa
+q670wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q670wc
+	cnop	0,64
+q670wa:	bra.s	q670wb
+q670wc:
+	dc.w	$FE7A,$1A59,q671-*	; VMULA pc,1,26
 	lea	($020C01FA).l,a5
 	dc.w	$FEE5,$AA47	; PACKPIX 26,26,dec
 	lea	($020C01F3).l,a5
@@ -15910,6 +27658,18 @@ rb113:
 	lea	($020C01D3).l,a0
 	dc.w	$FE18,$3455	; VADDUS.W inc,3,4
 	dc.w	$FE44,$C751	; VADD.W 4,12,23
+	bra.s	q672wa
+q672wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q672wc
+	cnop	0,64
+q672wa:	bra.s	q672wb
+q672wc:
 	lea	($020C0182).l,a0
 	dc.w	$FE58,$124A	; VEOR inc,1,18
 	move.l	#$FFFFFFFF,d1
@@ -15921,12 +27681,24 @@ rb113:
 	dc.w	$FE42,$7A51	; VADD.W 2,7,26
 	dc.w	$FEB9,$AD46,$020C,$01DB	; PACKUSWB 26,13,abs.l
 	dc.w	$FF83,$A655	; VADDUS.W 19,26,6
-	dc.w	$FE7A,$4B54,q241-*	; VADDUS.B pc,4,27
+	dc.w	$FE7A,$4B54,q673-*	; VADDUS.B pc,4,27
 	dc.w	$FF4B,$9B57	; VSUBUS.W 27,9,27
 	lea	($020C020D).l,a3
 	dc.w	$FE13,$7145	; VSTOREM 7+2,ind
 	lea	($020C0295).l,a5
 	dc.w	$FED5,$AF51	; VADD.W ind,26,31
+	bra.s	q674wa
+q674wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q674wc
+	cnop	0,64
+q674wa:	bra.s	q674wb
+q674wc:
 	lea	($020C0182).l,a3
 	dc.w	$FE93,$4143	; VLOADM 20+2,ind
 	dc.w	$FEC9,$3561	; UNPACKBUSW 9,19,21
@@ -15935,9 +27707,9 @@ rb113:
 	dc.w	$FE39,$8B47,$020C,$02A0	; PACKPIX 8,11,abs.l
 	jmp	(tend).l
 	cnop	0,2
-q240:	dc.b	$17,$F7,$AC,$90,$62,$A6,$C9,$1F,$6D,$F0,$BC,$75,$BE,$C0,$6C,$26
+q671:	dc.b	$17,$F7,$AC,$90,$62,$A6,$C9,$1F,$6D,$F0,$BC,$75,$BE,$C0,$6C,$26
 	cnop	0,2
-q241:	dc.b	$28,$E5,$B6,$D9,$FB,$E0,$1A,$00,$AD,$5F,$28,$77,$7F,$45,$16,$A0
+q673:	dc.b	$28,$E5,$B6,$D9,$FB,$E0,$1A,$00,$AD,$5F,$28,$77,$7F,$45,$16,$A0
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -15951,6 +27723,18 @@ rd113:
 	bra.w	rd114
 rc114:
 ra114:
+	bra.s	p549wa
+p549wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p549wc
+	cnop	0,64
+p549wa:	bra.s	p549wb
+p549wc:
 	dc.w	$FF8D,$F631	; pminsw 31,6
 	dc.w	$FF89,$9F2D	; pcmpgew 25,15
 	add.l	d0,d3
@@ -15964,6 +27748,18 @@ ra114:
 	dc.w	$FF4D,$C506	; packuswb 12,21
 	lea	($020C00B7).l,a3
 	dc.w	$FEE3,$EC1C	; bflyb 30,28
+	bra.s	p550wa
+p550wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p550wc
+	cnop	0,64
+p550wa:	bra.s	p550wb
+p550wc:
 	dc.w	$FF4F,$2A1C	; bflyb 2,26
 	lea	($020BFFF9).l,a0
 	dc.w	$FEE8,$2105,$012A	; storem 18,17
@@ -15981,6 +27777,18 @@ ra114:
 	lea	($020C00F2).l,a1
 	dc.w	$FE59,$AD36	; pmaxub 10,29
 	dc.w	$FE4D,$1230	; pminsb 1,18
+	bra.s	p551wa
+p551wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p551wc
+	cnop	0,64
+p551wa:	bra.s	p551wb
+p551wc:
 	lea	($020C01CA).l,a3
 	dc.w	$FEAB,$6C0C,$FF13	; pavgb 22,12
 	dc.w	$FECF,$2129	; bsel 18,17
@@ -15998,6 +27806,18 @@ ra114:
 	dc.w	$FE03,$0920	; pcmpeqb 0,9
 	lea	($020C00BD).l,a3
 	dc.w	$FE13,$6809	; por 6,8
+	bra.s	p552wa
+p552wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p552wc
+	cnop	0,64
+p552wa:	bra.s	p552wb
+p552wc:
 	dc.w	$FF40,$092A	; minterm 0,25
 	lea	($020C007A).l,a1
 	dc.w	$FE51,$5C0B	; pandn 5,28
@@ -16005,6 +27825,18 @@ ra114:
 rb114:
 	lea	($020C027A).l,a1
 	dc.w	$FE11,$9343	; VLOADM 9+4,ind
+	bra.s	q675wa
+q675wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q675wc
+	cnop	0,64
+q675wa:	bra.s	q675wb
+q675wc:
 	dc.w	$FE01,$1170	; VLSR1 1,0,1
 	lea	($020C036F).l,a3
 	dc.w	$FE2B,$A14A,$FF17	; VEOR dis,10,1
@@ -16022,6 +27854,18 @@ rb114:
 	dc.w	$FE04,$1070	; VLSR1 4,29,0
 	lea	($020C024A).l,a0
 	dc.w	$FE50,$B146	; PACKUSWB 11,17,ind
+	bra.s	q676wa
+q676wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q676wc
+	cnop	0,64
+q676wa:	bra.s	q676wb
+q676wc:
 	move.l	#$00000020,d5
 	lea	($020C0212).l,a3
 	dc.w	$FE33,$204C,$5C83	; VNOR idx,2,0
@@ -16040,6 +27884,18 @@ rb114:
 	lea	($020C01BD).l,a0
 	dc.w	$0ED8,$541B	; VMOVE16 inc,inc
 	dc.w	$FE44,$064F	; P2C 4,0,22
+	bra.s	q677wa
+q677wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q677wc
+	cnop	0,64
+q677wa:	bra.s	q677wb
+q677wc:
 	dc.w	$FF41,$014E	; C2P 17,22,17
 	dc.w	$4D79,$020C,$0211	; lea ($020C0211).l,b6
 	dc.w	$FFDE,$8782	; ADDRLDM 8+8,inc
@@ -16047,7 +27903,7 @@ rb114:
 	lea	($020C0237).l,a0
 	dc.w	$FE18,$1F70	; VLSR1 inc,16,15
 	dc.w	$FE01,$0A60	; UNPACKPIX 1,15,10
-	dc.w	$FE7A,$0A4F,q242-*	; P2C pc,15,26
+	dc.w	$FE7A,$0A4F,q678-*	; P2C pc,15,26
 	dc.w	$FFCA,$A64A	; VEOR 26,26,22
 	dc.w	$FF4B,$0A4F	; P2C 27,8,26
 	dc.w	$FF4A,$9A68	; VAVG.B 26,9,26
@@ -16055,6 +27911,18 @@ rb114:
 	lea	($020C024D).l,a0
 	dc.w	$0CD0,$2414	; VMOVE16C.WM ind,ind
 	dc.w	$FFC6,$6A4D	; BSEL 22,22,26
+	bra.s	q679wa
+q679wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q679wc
+	cnop	0,64
+q679wa:	bra.s	q679wb
+q679wc:
 	dc.w	$FE8C,$A24D	; BSEL 12,26,2
 	dc.w	$FE42,$2562	; MERGEB 2,2,21
 	dc.w	$FE79,$87C2,$020C,$01BB	; ADDRLDM 8+8,abs.l
@@ -16071,6 +27939,18 @@ rb114:
 	dc.w	$FF45,$9854	; VADDUS.B 21,9,24
 	lea	($020C0273).l,a0
 	dc.w	$FED0,$8846	; PACKUSWB 24,24,ind
+	bra.s	q680wa
+q680wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q680wc
+	cnop	0,64
+q680wa:	bra.s	q680wb
+q680wc:
 	lea	($020C01DD).l,a4
 	lea	($020C0153).l,a1
 	dc.w	$0AE9,$2414,$0079	; VMOVE16C.BM dis,ind
@@ -16080,7 +27960,7 @@ rb114:
 	dc.w	$FE25,$9043	; VLOADM 9+1,dec
 	jmp	(tend).l
 	cnop	0,2
-q242:	dc.b	$FF,$FE,$FE,$FF,$80,$FF,$FF,$7F,$01,$00,$00,$00,$FF,$80,$7F,$00
+q678:	dc.b	$FF,$FE,$FE,$FF,$80,$FF,$FF,$7F,$01,$00,$00,$00,$FF,$80,$7F,$00
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -16094,6 +27974,18 @@ rd114:
 	bra.w	rd115
 rc115:
 ra115:
+	bra.s	p553wa
+p553wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p553wc
+	cnop	0,64
+p553wa:	bra.s	p553wb
+p553wc:
 	move.l	#$E493FFF9,d3
 	lea	($020C009A).l,a5
 	dc.w	$FE35,$0A1E,$3239	; unpack1632 0,10
@@ -16111,6 +28003,18 @@ ra115:
 	lea	($020C0105).l,a2
 	dc.w	$FE12,$EE06	; packuswb 14,14
 	dc.w	$FE7F,$CF0A,$A8D3,$7788	; vperm
+	bra.s	p554wa
+p554wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p554wc
+	cnop	0,64
+p554wa:	bra.s	p554wb
+p554wc:
 	dc.w	$FF81,$AF36	; pmaxub 26,15
 	dc.w	$FF7F,$5F00,$D477,$7192	; vperm
 	lea	($020C0083).l,a5
@@ -16124,6 +28028,18 @@ ra115:
 	add.l	d4,d4
 	dc.w	$FF3F,$CF09,$54D6,$9758	; vperm
 	dc.w	$FE7F,$A403,$C235,$51FC	; vperm
+	bra.s	p555wa
+p555wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p555wc
+	cnop	0,64
+p555wa:	bra.s	p555wb
+p555wc:
 	dc.w	$FF0C,$602C	; pcmpgeb 6,0
 	lea	($020C00A9).l,a5
 	dc.w	$FEA5,$CB0A	; peor 28,11
@@ -16141,7 +28057,19 @@ ra115:
 rb115:
 	lea	($020C0196).l,a2
 	dc.w	$FE12,$B343	; VLOADM 11+4,ind
-	dc.w	$FE3A,$1F64,q243-*	; MERGEL pc,1,15
+	bra.s	q681wa
+q681wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q681wc
+	cnop	0,64
+q681wa:	bra.s	q681wb
+q681wc:
+	dc.w	$FE3A,$1F64,q682-*	; MERGEL pc,1,15
 	dc.w	$FF80,$164D	; BSEL 16,17,6
 	dc.w	$FE04,$6650	; VADD.B 4,6,6
 	dc.w	$FE06,$1670	; VLSR1 6,6,6
@@ -16156,6 +28084,18 @@ rb115:
 	dc.w	$FF09,$2551	; VADD.W 25,2,5
 	lea	($020C01E5).l,a3
 	dc.w	$FE5B,$5068	; VAVG.B inc,5,16
+	bra.s	q683wa
+q683wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q683wc
+	cnop	0,64
+q683wa:	bra.s	q683wb
+q683wc:
 	lea	($020C01D4).l,a3
 	dc.w	$FE5B,$8056	; VSUBUS.B inc,8,16
 	dc.w	$FE80,$045A	; VMULHW 0,16,4
@@ -16173,6 +28113,18 @@ rb115:
 	dc.w	$FE19,$D344	; STOREMASK 13,3,inc
 	dc.w	$FE3C,$4561,$615C,$615C,$615C,$615C	; UNPACKBUSW imm,4,5
 	dc.w	$FE46,$0260	; UNPACKPIX 6,5,18
+	bra.s	q685wa
+q685wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q685wc
+	cnop	0,64
+q685wa:	bra.s	q685wb
+q685wc:
 	move.l	#$50CFFFF5,d4
 	lea	($020C01EF).l,a2
 	dc.w	$FEF2,$B24B,$4209	; VANDN idx,27,18
@@ -16180,7 +28132,7 @@ rb115:
 	dc.w	$FE1C,$7B54	; VADDUS.B inc,7,11
 	dc.w	$FE09,$AB51	; VADD.W 9,10,11
 	dc.w	$FE8A,$6B4C	; VNOR 10,22,11
-	dc.w	$FEFA,$8254,q245-*	; VADDUS.B pc,24,18
+	dc.w	$FEFA,$8254,q686-*	; VADDUS.B pc,24,18
 	lea	($020C01B2).l,a3
 	dc.w	$FEE3,$6B54	; VADDUS.B dec,22,27
 	lea	($020C0297).l,a1
@@ -16193,9 +28145,9 @@ rb115:
 	dc.w	$FE5C,$3853	; VSUB.W inc,3,24
 	jmp	(tend).l
 	cnop	0,2
-q243:	dc.b	$C2,$4B,$05,$17,$79,$03,$D5,$FB,$02,$7F,$02,$37,$BA,$BF,$24,$53
+q682:	dc.b	$C2,$4B,$05,$17,$79,$03,$D5,$FB,$02,$7F,$02,$37,$BA,$BF,$24,$53
 	cnop	0,2
-q245:	dc.b	$54,$BF,$40,$3A,$A7,$07,$AF,$43,$4F,$4C,$2E,$3F,$5E,$54,$6C,$CE
+q686:	dc.b	$54,$BF,$40,$3A,$A7,$07,$AF,$43,$4F,$4C,$2E,$3F,$5E,$54,$6C,$CE
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -16209,6 +28161,18 @@ rd115:
 	bra.w	rd116
 rc116:
 ra116:
+	bra.s	p556wa
+p556wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p556wc
+	cnop	0,64
+p556wa:	bra.s	p556wb
+p556wc:
 	dc.w	$FE48,$0802	; transhi 0,24
 	dc.w	$FFCB,$4611	; paddw 20,22
 	lea	($020C0119).l,a3
@@ -16224,6 +28188,18 @@ ra116:
 	lea	($020C00EF).l,a2
 	dc.w	$FED2,$980A	; peor 25,24
 	dc.w	$FE43,$0428	; c2p 0,20
+	bra.s	p557wa
+p557wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p557wc
+	cnop	0,64
+p557wa:	bra.s	p557wb
+p557wc:
 	add.l	d1,d3
 	dc.w	$FFC0,$CE29	; bsel 28,30
 	lea	($020C0122).l,a5
@@ -16239,6 +28215,18 @@ ra116:
 	dc.w	$FE79,$232D,$020C,$0052	; pcmpgew 2,19
 	dc.w	$FE85,$6B05	; storem 22,11
 	dc.w	$FE46,$851A	; pmulh 8,21
+	bra.s	p558wa
+p558wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p558wc
+	cnop	0,64
+p558wa:	bra.s	p558wb
+p558wc:
 	move.l	#$87A4FFDE,d2
 	lea	($020C01B3).l,a5
 	dc.w	$FEB5,$8111,$26AF	; paddw 24,1
@@ -16256,6 +28244,18 @@ ra116:
 	dc.w	$FEA4,$D106	; packuswb 29,1
 	lea	($020C007A).l,a0
 	dc.w	$FED0,$5E19	; pmula 21,30
+	bra.s	p559wa
+p559wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p559wc
+	cnop	0,64
+p559wa:	bra.s	p559wb
+p559wc:
 	dc.w	$FF89,$FB11	; paddw 31,11
 	dc.w	$FE0E,$CD21	; pcmpeqw 12,13
 	dc.w	$FE47,$1E34	; pmaxsb 1,30
@@ -16274,12 +28274,36 @@ ra116:
 	move.l	#$FFFFFFDC,d6
 	lea	($020C010C).l,a4
 	dc.w	$FEB4,$6B22,$6A0E	; pcmphib 22,11
+	bra.s	p560wa
+p560wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p560wc
+	cnop	0,64
+p560wa:	bra.s	p560wb
+p560wc:
 	dc.w	$FE39,$0401,$020C,$0120	; load 0,4
 	dc.w	$FE39,$0901,$020C,$010B	; load 0,9
 	jmp	(tend).l
 rb116:
 	lea	($020C027A).l,a2
 	dc.w	$FE12,$2343	; VLOADM 2+4,ind
+	bra.s	q687wa
+q687wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q687wc
+	cnop	0,64
+q687wa:	bra.s	q687wb
+q687wc:
 	dc.w	$FF48,$C55A	; VMULHW 24,12,21
 	lea	($020C01A1).l,a5
 	dc.w	$FEDD,$0546	; PACKUSWB 16,21,inc
@@ -16296,6 +28320,18 @@ rb116:
 	dc.w	$FE65,$87C2	; ADDRLDM 8+8,dec
 	dc.w	$FF0F,$674C	; VNOR 31,6,7
 	dc.w	$FE0A,$7764	; MERGEL 10,7,7
+	bra.s	q688wa
+q688wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q688wc
+	cnop	0,64
+q688wa:	bra.s	q688wb
+q688wc:
 	dc.w	$FE3C,$B951,$3CB9,$138E,$0E14,$720C	; VADD.W imm,11,9
 	dc.w	$FE09,$CE48	; VAND 9,12,14
 	dc.w	$FF4A,$EB49	; VOR 26,14,27
@@ -16309,10 +28345,22 @@ rb116:
 	dc.w	$FE60,$8746	; PACKUSWB 8,23,dec
 	dc.w	$FE39,$7143,$020C,$01F1	; VLOADM 7+2,abs.l
 	dc.w	$FE00,$7649	; VOR 0,7,6
+	bra.s	q690wa
+q690wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q690wc
+	cnop	0,64
+q690wa:	bra.s	q690wb
+q690wc:
 	dc.w	$FE05,$665B	; VMULLW 5,6,6
 	lea	($020C0272).l,a4
 	dc.w	$FE1C,$6862	; MERGEB inc,6,8
-	dc.w	$FEBA,$B955,q247-*	; VADDUS.W pc,27,9
+	dc.w	$FEBA,$B955,q691-*	; VADDUS.W pc,27,9
 	lea	($020C0296).l,a3
 	dc.w	$FE9B,$B045	; VSTOREM 27+1,inc
 	lea	($020C019E).l,a5
@@ -16324,7 +28372,7 @@ rb116:
 	dc.w	$FFC3,$3552	; VSUB.B 19,19,21
 	jmp	(tend).l
 	cnop	0,2
-q247:	dc.b	$CB,$53,$C3,$9C,$BE,$17,$EC,$51,$0E,$75,$D2,$9F,$61,$B6,$3F,$0F
+q691:	dc.b	$CB,$53,$C3,$9C,$BE,$17,$EC,$51,$0E,$75,$D2,$9F,$61,$B6,$3F,$0F
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -16338,6 +28386,18 @@ rd116:
 	bra.w	rd117
 rc117:
 ra117:
+	bra.s	p561wa
+p561wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p561wc
+	cnop	0,64
+p561wa:	bra.s	p561wb
+p561wc:
 	dc.w	$FF86,$7004	; store 23,0
 	dc.w	$FE0F,$0728	; c2p 0,7
 	add.l	d5,d3
@@ -16352,6 +28412,18 @@ ra117:
 	move.l	#$00000025,d3
 	lea	($020C00AD).l,a1
 	dc.w	$FEB1,$CA1C,$3A09	; bflyb 28,10
+	bra.s	p562wa
+p562wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p562wc
+	cnop	0,64
+p562wa:	bra.s	p562wb
+p562wc:
 	dc.w	$FF0A,$B739	; lsrq 11,7
 	dc.w	$FE00,$0C2A	; minterm 0,12
 	dc.w	$FE49,$3037	; pmaxuw 3,16
@@ -16365,6 +28437,18 @@ ra117:
 	add.l	d2,d5
 	dc.w	$FF48,$0203	; translo 0,18
 	dc.w	$FF03,$9F10	; paddb 9,15
+	bra.s	p563wa
+p563wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p563wc
+	cnop	0,64
+p563wa:	bra.s	p563wb
+p563wc:
 	move.l	#$FFFFFFE6,d5
 	lea	($020C003D).l,a4
 	dc.w	$FE34,$0101,$585D	; load 0,1
@@ -16376,10 +28460,22 @@ ra117:
 rb117:
 	lea	($020C0242).l,a5
 	dc.w	$FE95,$A343	; VLOADM 26+4,ind
+	bra.s	q692wa
+q692wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q692wc
+	cnop	0,64
+q692wa:	bra.s	q692wb
+q692wc:
 	move.l	#$242F001C,d4
 	lea	($020C01F3).l,a0
 	dc.w	$FE70,$FF47,$42C5	; PACKPIX 15,31,idx
-	dc.w	$FE3A,$B161,q248-*	; UNPACKBUSW pc,11,1
+	dc.w	$FE3A,$B161,q693-*	; UNPACKBUSW pc,11,1
 	dc.w	$FE41,$1E58	; VMUL88 1,1,30
 	lea	($020C0182).l,a0
 	dc.w	$FE10,$8E59	; VMULA ind,8,14
@@ -16392,6 +28488,18 @@ rb117:
 	dc.w	$FE0B,$BB55	; VADDUS.W 11,11,11
 	lea	($020C01D1).l,a3
 	dc.w	$04F9,$7413,$020C,$0237	; VMOVE16C abs.l,ind
+	bra.s	q694wa
+q694wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q694wc
+	cnop	0,64
+q694wa:	bra.s	q694wb
+q694wc:
 	dc.w	$FE07,$0B4F	; P2C 7,11,11
 	dc.w	$FF43,$1271	; VLSL1 19,17,18
 	lea	($020C018F).l,a4
@@ -16407,6 +28515,18 @@ rb117:
 	dc.w	$FFC6,$BC50	; VADD.B 22,27,28
 	dc.w	$FEC0,$DC5B	; VMULLW 0,29,28
 	dc.w	$FFC3,$CC59	; VMULA 19,28,28
+	bra.s	q695wa
+q695wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q695wc
+	cnop	0,64
+q695wa:	bra.s	q695wb
+q695wc:
 	lea	($020C01DC).l,a0
 	dc.w	$FEA0,$CE68	; VAVG.B dec,28,14
 	dc.w	$FE0E,$3E5A	; VMULHW 14,3,14
@@ -16423,6 +28543,18 @@ rb117:
 	dc.w	$FE6B,$9552,$008D	; VSUB.B dis,9,21
 	dc.w	$FFC5,$5464	; MERGEL 21,21,20
 	dc.w	$FE09,$0A50	; VADD.B 9,0,10
+	bra.s	q696wa
+q696wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q696wc
+	cnop	0,64
+q696wa:	bra.s	q696wb
+q696wc:
 	lea	($020C026E).l,a5
 	dc.w	$FE25,$F043	; VLOADM 15+1,dec
 	dc.w	$FE0F,$FE4B	; VANDN 15,15,14
@@ -16439,7 +28571,7 @@ rb117:
 	dc.w	$FF05,$CD4D	; BSEL 21,12,13
 	jmp	(tend).l
 	cnop	0,2
-q248:	dc.b	$0E,$B0,$E8,$13,$6C,$04,$F6,$7B,$E2,$E3,$EA,$8C,$1B,$8A,$24,$CB
+q693:	dc.b	$0E,$B0,$E8,$13,$6C,$04,$F6,$7B,$E2,$E3,$EA,$8C,$1B,$8A,$24,$CB
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -16453,6 +28585,18 @@ rd117:
 	bra.w	rd118
 rc118:
 ra118:
+	bra.s	p564wa
+p564wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p564wc
+	cnop	0,64
+p564wa:	bra.s	p564wb
+p564wc:
 	lea	($020BFFA8).l,a2
 	dc.w	$FE2A,$8D22,$0102	; pcmphib 8,13
 	dc.w	$FF8E,$3F33	; pminuw 19,15
@@ -16467,6 +28611,18 @@ ra118:
 	lea	($020C0104).l,a3
 	dc.w	$FE1B,$021E	; unpack1632 0,2
 	dc.w	$FEF9,$CB20,$020C,$007D	; pcmpeqb 28,27
+	bra.s	p565wa
+p565wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p565wc
+	cnop	0,64
+p565wa:	bra.s	p565wb
+p565wc:
 	dc.w	$FEC3,$720B	; pandn 23,18
 	dc.w	$FE48,$EC14	; paddusb 14,28
 	dc.w	$FE8A,$4434	; pmaxsb 20,4
@@ -16482,6 +28638,18 @@ ra118:
 	dc.w	$FEA1,$F429	; bsel 31,4
 	dc.w	$FE0A,$0719	; pmula 0,7
 	dc.w	$FFCC,$3129	; bsel 19,17
+	bra.s	p566wa
+p566wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p566wc
+	cnop	0,64
+p566wa:	bra.s	p566wb
+p566wc:
 	lea	($020C003D).l,a0
 	dc.w	$FE28,$9D18,$0048	; pmul88 9,13
 	add.l	d0,d6
@@ -16495,10 +28663,22 @@ ra118:
 rb118:
 	lea	($020C0216).l,a4
 	dc.w	$FE94,$3343	; VLOADM 19+4,ind
+	bra.s	q698wa
+q698wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q698wc
+	cnop	0,64
+q698wa:	bra.s	q698wb
+q698wc:
 	lea	($020C01C2).l,a0
 	dc.w	$FE10,$F044	; STOREMASK 15,0,ind
 	dc.w	$FE00,$645A	; VMULHW 0,6,4
-	dc.w	$FE3A,$044F,q250-*	; P2C pc,11,4
+	dc.w	$FE3A,$044F,q699-*	; P2C pc,11,4
 	dc.w	$FE04,$CD41	; SPLATW 4,13
 	dc.w	$FE05,$1D70	; VLSR1 5,16,13
 	dc.w	$FF07,$DD53	; VSUB.W 23,13,13
@@ -16510,6 +28690,18 @@ rb118:
 	lea	($020C0267).l,a5
 	dc.w	$FE55,$87C2	; ADDRLDM 8+8,ind
 	dc.w	$FECA,$C346	; PACKUSWB 28,19,10
+	bra.s	q700wa
+q700wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q700wc
+	cnop	0,64
+q700wa:	bra.s	q700wb
+q700wc:
 	lea	($020C028B).l,a0
 	dc.w	$FE20,$4A4A	; VEOR dec,4,10
 	lea	($020C02D9).l,a3
@@ -16529,8 +28721,20 @@ rb118:
 	lea	($020C020B).l,a5
 	dc.w	$FEDD,$8058	; VMUL88 inc,24,16
 	dc.w	$FFC2,$0068	; VAVG.B 18,16,16
+	bra.s	q701wa
+q701wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q701wc
+	cnop	0,64
+q701wa:	bra.s	q701wb
+q701wc:
 	dc.w	$FF00,$1C70	; VLSR1 16,7,12
-	dc.w	$FE3A,$0C4F,q251-*	; P2C pc,12,12
+	dc.w	$FE3A,$0C4F,q702-*	; P2C pc,12,12
 	dc.w	$FECC,$8D53	; VSUB.W 12,24,29
 	dc.w	$FECF,$DD52	; VSUB.B 15,29,29
 	dc.w	$FFC9,$AF5B	; VMULLW 25,26,31
@@ -16544,6 +28748,18 @@ rb118:
 	lea	($020C0210).l,a1
 	dc.w	$0CD1,$0415	; VMOVE16C.WM ind,ind
 	dc.w	$FF42,$5547	; PACKPIX 5,21,18
+	bra.s	q703wa
+q703wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q703wc
+	cnop	0,64
+q703wa:	bra.s	q703wb
+q703wc:
 	dc.w	$FF42,$924C	; VNOR 18,9,18
 	dc.w	$FEF9,$124B,$020C,$01CF	; VANDN abs.l,17,18
 	move.l	#$0000001A,d1
@@ -16555,9 +28771,9 @@ rb118:
 	dc.w	$FE46,$6D63	; MERGEW 6,6,29
 	jmp	(tend).l
 	cnop	0,2
-q250:	dc.b	$0C,$3F,$07,$05,$B8,$22,$01,$1C,$0F,$D5,$D3,$64,$3D,$B5,$93,$71
+q699:	dc.b	$0C,$3F,$07,$05,$B8,$22,$01,$1C,$0F,$D5,$D3,$64,$3D,$B5,$93,$71
 	cnop	0,2
-q251:	dc.b	$9D,$1D,$08,$4D,$A9,$A0,$91,$22,$98,$12,$2A,$6B,$EA,$F7,$A2,$B1
+q702:	dc.b	$9D,$1D,$08,$4D,$A9,$A0,$91,$22,$98,$12,$2A,$6B,$EA,$F7,$A2,$B1
 	cnop	0,2
 	cnop	0,2
 	cnop	0,2
@@ -16571,6 +28787,18 @@ rd118:
 	bra.w	rd119
 rc119:
 ra119:
+	bra.s	p567wa
+p567wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p567wc
+	cnop	0,64
+p567wa:	bra.s	p567wb
+p567wc:
 	lea	($020C0096).l,a1
 	dc.w	$FE21,$0D17	; psubusw 0,13
 	dc.w	$FF0A,$4004	; store 4,0
@@ -16586,6 +28814,18 @@ ra119:
 	lea	($020C0003).l,a1
 	dc.w	$FE29,$A036,$006F	; pmaxub 10,0
 	add.l	d5,d4
+	bra.s	p568wa
+p568wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p568wc
+	cnop	0,64
+p568wa:	bra.s	p568wb
+p568wc:
 	dc.w	$FE79,$2B2E,$020C,$0070	; pcmpgtb 2,27
 	add.l	d6,d3
 	dc.w	$FF48,$B01C	; bflyb 11,16
@@ -16600,6 +28840,18 @@ ra119:
 	dc.w	$FFC9,$7A34	; pmaxsb 23,26
 	dc.w	$FEB9,$A729,$020C,$0099	; bsel 26,7
 	dc.w	$FF08,$0003	; translo 0,0
+	bra.s	p569wa
+p569wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p569wc
+	cnop	0,64
+p569wa:	bra.s	p569wb
+p569wc:
 	add.l	d1,d1
 	dc.w	$FEFF,$C102,$36D1,$69C6	; vperm
 	lea	($020C010B).l,a3
@@ -16614,6 +28866,18 @@ ra119:
 	dc.w	$FE75,$B01C,$1A60	; bflyb 11,16
 	add.l	d0,d2
 	dc.w	$FE0B,$1004	; store 1,0
+	bra.s	p570wa
+p570wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p570wc
+	cnop	0,64
+p570wa:	bra.s	p570wb
+p570wc:
 	dc.w	$FE0C,$2111	; paddw 2,1
 	add.l	d1,d6
 	dc.w	$FFBF,$6A0E,$10D6,$2C6A	; vperm
@@ -16627,6 +28891,18 @@ ra119:
 	lea	($020C0053).l,a3
 	dc.w	$FEEB,$4329,$007D	; bsel 20,19
 	dc.w	$FF44,$022A	; minterm 0,18
+	bra.s	p571wa
+p571wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p571wc
+	cnop	0,64
+p571wa:	bra.s	p571wb
+p571wc:
 	add.l	d7,d4
 	add.l	d6,d5
 	dc.w	$FE84,$1334	; pmaxsb 17,3
@@ -16644,6 +28920,18 @@ ra119:
 rb119:
 	lea	($020C0209).l,a4
 	dc.w	$FE94,$9343	; VLOADM 25+4,ind
+	bra.s	q704wa
+q704wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q704wc
+	cnop	0,64
+q704wa:	bra.s	q704wb
+q704wc:
 	dc.w	$FF02,$0060	; UNPACKPIX 18,22,0
 	lea	($020C01AE).l,a4
 	dc.w	$FE94,$B145	; VSTOREM 27+2,ind
@@ -16663,6 +28951,18 @@ rb119:
 	dc.w	$FE58,$FA46	; PACKUSWB 15,26,inc
 	lea	($020C037E).l,a2
 	dc.w	$FE6A,$DA54,$FF18	; VADDUS.B dis,13,26
+	bra.s	q705wa
+q705wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q705wc
+	cnop	0,64
+q705wa:	bra.s	q705wb
+q705wc:
 	dc.w	$FF4A,$1A71	; VLSL1 26,26,26
 	dc.w	$FF4A,$4A49	; VOR 26,4,26
 	dc.w	$FEF9,$AA52,$020C,$028E	; VSUB.B abs.l,26,26
@@ -16678,6 +28978,18 @@ rb119:
 	lea	($020C01D0).l,a2
 	dc.w	$FE22,$2046	; PACKUSWB 2,0,dec
 	dc.w	$FE46,$C441	; SPLATW 6,20
+	bra.s	q706wa
+q706wb:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	q706wc
+	cnop	0,64
+q706wa:	bra.s	q706wb
+q706wc:
 	lea	($020C02B1).l,a5
 	dc.w	$FE25,$E644	; STOREMASK 14,6,dec
 	dc.w	$FFC4,$4453	; VSUB.W 20,20,20

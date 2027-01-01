@@ -108,8 +108,8 @@ module ap68080_fpu
 	output logic  [2:0] fstate_stag,
 	output logic  [2:0] fstate_dtag,
 	output logic  [2:0] fstate_flags, // {E1,E3,T}
-	output logic [95:0] fstate_fpt,
-	output logic [95:0] fstate_et,
+	output wire  [95:0] fstate_fpt,
+	output wire  [95:0] fstate_et,
 	input  wire         fsave_ack,
 	input  wire         frestore_idle,
 	input  wire         frestore_unimp,
@@ -123,7 +123,7 @@ module ap68080_fpu
 	output logic  [2:0] fstate_grs,
 	output logic        fstate_wbte15,
 	output logic        fstate_busy,
-	output logic [95:0] fstate_wbt,
+	output wire  [95:0] fstate_wbt,
 	output logic [31:0] fstate_fpiar_c,
 	input  wire         frestore_busy,
 	input  wire         frestore_we,
@@ -329,6 +329,14 @@ logic [52:0] w_m;
 logic  [2:0] w_g;
 // (the round bit is shown in the sticky one: a quotient below 1 has only one true bit after its 53)
 wire  [95:0] w_img = {w_s, w_e[14:0], 16'd0, w_m, w_g[2], 1'b0, |w_g[1:0], 7'd0, w_up};
+
+// A state frame's operands and WBTEMP have no registers of their own: they stay in the shadow and the result above
+// until FSAVE has read them, and FRESTORE writes them there. Every command that changes these also ends the frame
+// (fstate_unimp) when it is taken in, and both frames FRESTORE knows write all the words they have.
+logic  [7:0] w_x;                  // WBTEMP's bits 9 and 7 to 1: zero unless FRESTORE wrote them
+assign fstate_et  = sh_src;
+assign fstate_fpt = sh_dst;
+assign fstate_wbt = {w_img[95:10], w_x[7], w_img[8], w_x[6:0], w_img[0]};
 
 // what S_INJ loads into P2
 logic        x_s, x_near, x_st, x_sgl;
@@ -772,15 +780,12 @@ end
 (* use_dsp = "yes" *) logic [40:0] m00, m01, m02, m10, m11, m12;
 (* use_dsp = "yes" *) logic [21:0] m20, m21, m22;
 logic [54:0]  m3;
-logic [105:0] ps1;
-logic [88:24] ps2;
+// the three products of each 24 bits of mul_x are summed in their blocks' own adders, the part above 17 bits going to the next block
+(* use_dsp = "yes" *) wire  [40:0] a01 = m01 + {17'd0, m00[40:17]};
+(* use_dsp = "yes" *) wire  [40:0] a11 = m11 + {17'd0, m10[40:17]};
+(* use_dsp = "yes" *) logic [40:0] a02, a12;
+logic [33:0]  a0l, a1l;
 logic [105:48] ps3;
-wire  [105:0] ma = {2'd0, m22, m11, m00};
-wire  [105:0] mb = {7'd0, m12, m01, 17'd0};
-wire  [88:24] mc = {2'd0, m21, m10};
-wire  [88:24] md = {14'd0, m02, 10'd0};
-wire  [105:48] me = {36'd0, m20};
-wire  [105:48] mf = {m3, 3'd0};
 always_ff @(posedge clk) if (ce) begin
 	m00 <= mul_x[23:0]  * mul_y[16:0];
 	m01 <= mul_x[23:0]  * mul_y[33:17];
@@ -792,11 +797,13 @@ always_ff @(posedge clk) if (ce) begin
 	m21 <= mul_x[52:48] * mul_y[33:17];
 	m22 <= mul_x[52:48] * mul_y[50:34];
 	m3  <= {2'd0, mul_x & {53{mul_y[51]}}} + {1'b0, mul_x & {53{mul_y[52]}}, 1'b0};
-	ps1 <= ma + mb;
-	ps2 <= mc + md;
-	ps3 <= me + mf;
+	a02 <= m02 + {17'd0, a01[40:17]};
+	a0l <= {a01[16:0], m00[16:0]};
+	a12 <= m12 + {17'd0, a11[40:17]};
+	a1l <= {a11[16:0], m10[16:0]};
+	ps3 <= {2'd0, m22, 12'd0, m20} + {19'd0, m21, 17'd0} + {m3, 3'd0};
 end
-wire  [105:0] prod = ps1 + {17'd0, ps2, 24'd0} + {ps3, 48'd0};
+wire  [105:0] prod = {31'd0, a02, a0l} + {7'd0, a12, a1l, 24'd0} + {ps3, 48'd0};
 
 //------------------------------------------------------------------------------------------------ P2 to P4: add
 
@@ -984,8 +991,8 @@ always_ff @(posedge clk) begin : fsm
 		fpcr <= 32'd0; fpsr <= 32'd0; fpiar <= 32'd0; en0 <= 1'b1; fpu_used <= 1'b0;
 		fstate_unimp <= 1'b0; fstate_e1 <= 1'b0; fstate_busy <= 1'b0; fstate_wbte15 <= 1'b0;
 		fstate_cmd1 <= 16'd0; fstate_cmd3 <= 16'd0; fstate_stag <= 3'd0; fstate_dtag <= 3'd0;
-		fstate_flags <= 3'd0; fstate_fpt <= 96'd0; fstate_et <= 96'd0; fstate_grs <= 3'd0;
-		fstate_wbt <= 96'd0; fstate_fpiar_c <= 32'd0;
+		fstate_flags <= 3'd0; fstate_grs <= 3'd0;
+		fstate_fpiar_c <= 32'd0;
 		p1_x <= 1'b0; pcap_q <= 1'b0; r_res <= 1'b0; i_st <= 4'd0; st_n <= 2'd0;
 		r_tr <= 1'b0; r_c <= 1'b0; r_prog <= 1'b0; tr_on <= 1'b0; rm_q <= 2'd0; dv_run <= 1'b0;
 	end
@@ -1033,26 +1040,23 @@ always_ff @(posedge clk) begin : fsm
 			fstate_cmd1 <= frame_cmd1(sh_cmd);
 			fstate_cmd3 <= frame_cmd3(frame_cmd1(sh_cmd));
 			fstate_stag <= sh_stag;
-			fstate_et   <= sh_src;
-			fstate_fpt  <= 96'd0;
+			w_x         <= 8'd0;
 			fstate_dtag <= 3'd0;
 			if (st || sn || !arith5(sh_cmd[6:0])) begin
 				fstate_flags <= {1'b1, 1'b0, st};
-				if (st || (sn && (sh_cmd[5:4] == 2'b10 || sh_cmd[6:0] == 7'h38))) begin
-					fstate_fpt <= sh_dst; fstate_dtag <= sh_dtag;
-				end
-				else if (!sn && !is_fint(sh_cmd[6:0]) && !is_trans(sh_cmd[6:0])) fstate_fpt <= w_img;
-				if (st && pcap_v == 8'd54) fstate_et[62] <= 1'b1;
+				if (st || (sn && (sh_cmd[5:4] == 2'b10 || sh_cmd[6:0] == 7'h38))) fstate_dtag <= sh_dtag;
+				else sh_dst <= (!sn && !is_fint(sh_cmd[6:0]) && !is_trans(sh_cmd[6:0])) ? w_img : 96'd0;
+				if (st && pcap_v == 8'd54) sh_src[62] <= 1'b1;
 				fstate_grs    <= (pcap_v == 8'd54) ? 3'd7 : 3'd1;
 				fstate_wbte15 <= (pcap_v == 8'd54) || (st && pcap_v == 8'd51);
 				fstate_busy   <= 1'b0;
 			end
 			else begin
-				if (sh_cmd[5:4] == 2'b10) begin fstate_fpt <= sh_dst; fstate_dtag <= sh_dtag; end
+				if (sh_cmd[5:4] == 2'b10) fstate_dtag <= sh_dtag;
+				else sh_dst <= 96'd0;
 				fstate_flags   <= 3'b010;
 				fstate_grs     <= 3'd0;              // (WBTEMP's low bits hold guard, round and sticky)
 				fstate_wbte15  <= pcap_v == 8'd51;
-				fstate_wbt     <= w_img;
 				fstate_fpiar_c <= fpiar;
 				fstate_busy    <= 1'b1;
 			end
@@ -1064,21 +1068,24 @@ always_ff @(posedge clk) begin : fsm
 		if (fsave_ack) fstate_unimp <= 1'b0;
 		if (frestore_idle) begin fpu_used <= 1'b1; fstate_unimp <= 1'b0; end
 		if (frestore_we) case (frestore_wf)
-			4'd0:  fstate_wbt[95:64] <= frestore_wd;
-			4'd1:  fstate_wbt[63:32] <= frestore_wd;
-			4'd2:  fstate_wbt[31:0]  <= frestore_wd;
+			4'd0:  begin w_s <= frestore_wd[31]; w_e[14:0] <= frestore_wd[30:16]; end
+			4'd1:  w_m[52:21] <= frestore_wd;
+			4'd2:  begin
+				w_m[20:0] <= frestore_wd[31:11]; w_g <= {frestore_wd[10], frestore_wd[8], 1'b0}; w_up <= frestore_wd[0];
+				w_x <= {frestore_wd[9], frestore_wd[7:1]};
+			end
 			4'd3:  fstate_fpiar_c    <= frestore_wd;
 			4'd4:  fstate_cmd3       <= frestore_wd[31:16];
 			4'd5:  begin fstate_stag <= frestore_wd[31:29]; fstate_grs <= frestore_wd[25:23]; end
 			4'd6:  fstate_cmd1       <= frestore_wd[31:16];
 			4'd7:  begin fstate_dtag <= frestore_wd[31:29]; fstate_wbte15 <= frestore_wd[20]; end
 			4'd8:  fstate_flags      <= {frestore_wd[26], frestore_wd[25], frestore_wd[20]};
-			4'd9:  fstate_fpt[95:64] <= frestore_wd;
-			4'd10: fstate_fpt[63:32] <= frestore_wd;
-			4'd11: fstate_fpt[31:0]  <= frestore_wd;
-			4'd12: fstate_et[95:64]  <= frestore_wd;
-			4'd13: fstate_et[63:32]  <= frestore_wd;
-			4'd14: fstate_et[31:0]   <= frestore_wd;
+			4'd9:  sh_dst[95:64] <= frestore_wd;
+			4'd10: sh_dst[63:32] <= frestore_wd;
+			4'd11: sh_dst[31:0]  <= frestore_wd;
+			4'd12: sh_src[95:64]  <= frestore_wd;
+			4'd13: sh_src[63:32]  <= frestore_wd;
+			4'd14: sh_src[31:0]   <= frestore_wd;
 			default: ;
 		endcase
 		if (frestore_unimp) begin
@@ -1424,9 +1431,7 @@ always_ff @(posedge clk) begin : fsm
 				fstate_cmd3  <= frame_cmd3(frame_cmd1(sh_cmd));
 				fstate_stag  <= sh_stag;
 				fstate_dtag  <= sh_dtag;
-				fstate_fpt   <= sh_dst;
-				fstate_et    <= sh_src;
-				if (!cap_unimp && sh_stag == 3'd5) fstate_et[80] <= 1'b0;      // $3F80, $3C00 (the FPSP puts in its own)
+				if (!cap_unimp && sh_stag == 3'd5) sh_src[80] <= 1'b0;      // $3F80, $3C00 (the FPSP puts in its own)
 				fstate_grs   <= 3'd0;
 				fstate_wbte15 <= 1'b0;
 				fstate_unimp <= 1'b1;
@@ -1440,7 +1445,7 @@ always_ff @(posedge clk) begin : fsm
 				else begin
 					fstate_flags   <= {cap_e1, 1'b0, cap_t};
 					fstate_e1      <= cap_e1;
-					fstate_wbt     <= 96'd0;
+					w_s <= 1'b0; w_e[14:0] <= 15'd0; w_m <= 53'd0; w_g <= 3'd0; w_up <= 1'b0; w_x <= 8'd0;   // (WBTEMP)
 					fstate_fpiar_c <= ia_we ? ia_wdata : fpiar;
 					fstate_busy    <= 1'b1;
 					unsupp         <= 1'b1;
@@ -1452,8 +1457,9 @@ always_ff @(posedge clk) begin : fsm
 			// them, normalised and rounded into P1, and shifted back
 			S_RS0: begin
 				r_nrm <= 1'b0;
-				sh_src <= {fstate_et[95], (rs_na != 7'd0) ? 15'd0 : fstate_et[94:80], 16'd0, fstate_et[63:0]};
-				sh_dst <= {fstate_fpt[95], (rs_nb != 7'd0) ? 15'd0 : fstate_fpt[94:80], 16'd0, fstate_fpt[63:0]};
+				if (rs_na != 7'd0) sh_src[94:80] <= 15'd0;
+				if (rs_nb != 7'd0) sh_dst[94:80] <= 15'd0;
+				sh_src[79:64] <= 16'd0; sh_dst[79:64] <= 16'd0;
 				rs_ca <= rs_na; rs_cb <= rs_nb;
 				w_m <= 53'd0; w_g <= 3'd0; x_sh <= 6'd0; x_sgl <= 1'b0;
 				nst = S_RSH;
