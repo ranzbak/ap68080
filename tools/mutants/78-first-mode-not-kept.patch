@@ -1,0 +1,7 @@
+fault: the mode that switches the screen on is not kept: the same one again pushes everything once more
+test: DEFS="$DEFS +define+EXT_WRITER=1 +define+EXT_SCREEN=1 +define+EXT_MAP=1" prog t_map +wait=0 +timeout=20000000
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -1455 +1455 @@
+-						if (mw.a.io[1]) md <= {mw.a.be[4:5] == '1, rot[31:16]};
++						if (mw.a.io[1]) md <= {mw.a.be[4:5] == '1 && ext_scr, rot[31:16]};

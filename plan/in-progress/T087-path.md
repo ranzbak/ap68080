@@ -204,6 +204,11 @@ Block RAM: data the same 16 tiles; tags +2 tiles. DSPs: none. First savings if s
 | Loads compared with waiting stores by line only | about -100 | every load near a waiting store to its line comes again, about 10 clocks: do not |
 | Way select by the reset of the block RAMs' output registers | -128 (Y), and 64 FFs | no clocks; the tag compare then ends at 64 pins all over the chip: try it alone |
 
+**What the walker of the register lists could give back** (`ap68080_vlist`, not built; estimates of 2027-01-01). Image i15t has 327 LUT cells and 23 FFs under `g_vl.walk`, but most of them are not the walker's: Vivado put MOVEM's mask there (17),
+the choice of the issue stage's uop, the address of the microcode RAM and a part of the queue's reads. The walker's own counters `n`, `left`, `off` are 18 LUTs and FFs.
+- One offset register for MOVEM (`mv_off`, 7 bits) and the lists (`off`, 8 bits, in long words): only one of them runs at a time. About -15 LUTs (an adder, and the choice between the two in front of the uop) and -7 FFs, no clocks.
+- `left` goes: the last register's number is kept for the record, and compared with `n`. About -3 LUTs, no FFs less: not worth it alone.
+
 **Timing at 113 MHz, most dangerous first**
 1. DC2: tag RAM without an output register, compare, and now "which line" for 16 x 4 way selects. Way out: two sets of way selects in registers, joined in DC3.
 2. DC1: the row + 1 and + 2, the lane's choice and the port's choice in front of 32 block RAMs spread over the chip: 3 levels (Y) and long wires; today none. Way out: make the next row in AG beside the address.

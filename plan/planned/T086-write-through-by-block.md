@@ -75,6 +75,7 @@ Changed after the design:
 
 - **A new mode of the screen unit keeps everything write-through until the CPU flips.** First it ended when the length was known. Then a program whose Copper flips has dirty lines at the Copper's first one (`sim/kick`, `eaga.c` step 16). The same mode again costs nothing.
 - **The same mode is the same only while the screen stays on**: a `RESET` clears the unit's registers, and a driver's screen may open before the program writes the mode of before (`t_map` 31, 38).
+  The mode that switches the screen on counts, for it stores while `ext_scr` is still low. Until 2027-01-01 it did not: its first repetition pushed everything once more, and stores stayed write-through until the next flip (speed only).
 - An interrupt between a start's question and its second pass asks again; without it the handler's own job could use up the answer (`t_map` 15).
 - A start that passes because everything was write-through for a picture, while the unit's reach is not known, now keeps it so.
 
