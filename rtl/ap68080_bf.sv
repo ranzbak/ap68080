@@ -6,7 +6,8 @@
 //   BF              cond 2:0 as in the operation word (TST EXTU CHG EXTS CLR FFO SET INS).  cond 3: the field is in memory, b has the
 //                   nb bytes that hold it, right-justified, the last one of 3 or 5 in `tail`; else in the register b
 //
-// {b, tail} is a ring: 40 bits for memory, the upper 32 for a register.  One rotator to the left works on it, one turn a clock:
+// {b, tail} is a ring: 40 bits for memory, the upper 32 for a register.  One rotator to the left works on it, one turn a clock, by
+// bytes and then by bits.  For a register its lowest byte is the top one once more, so the turn by bits knows one ring only:
 //   phase 0   BFINS only: the new field to the top
 //   phase 1   the field to the top
 //   phase 2   the field changed and everything back to its place, or the field on to the bottom (BFEXTU, BFEXTS); flags, leading zeros
@@ -31,7 +32,7 @@ module ap68080_bf
 );
 	logic [31:0] off, top, ins;                   // top: ones where the field is once it is at the top
 	logic  [4:0] w;                               // 0: 32
-	logic  [5:0] mf, mb;                          // memory: to the top, back
+	logic  [5:0] mf;                              // memory: to the top
 	logic  [5:0] n;
 	logic  [1:0] ph;
 	logic        r40, neg, zero;
@@ -41,16 +42,27 @@ module ap68080_bf
 	wire logic   ext = !cond[2] && cond[0];       // EXTU, EXTS
 	wire logic   is_ins = cond[2:0] == 3'd7;
 
-	function automatic logic [39:0] rotl(input logic [39:0] v, input logic [5:0] k, input logic r);
-		rotl = v;
-		for (int s = 0; s < 6; s++) if (k[s]) begin
-			logic [39:0] p;
-			p = rotl;
-			for (int i = 0; i < 40; i++) begin
-				if (r)           rotl[i] = p[(i + 40 - (1 << s)) % 40];
-				else if (i >= 8) rotl[i] = p[8 + (i + 24 - (1 << s) % 32) % 32];
-			end
-		end
+	function automatic logic [39:0] rotl(input logic [39:0] v, input logic [5:0] k, input logic r);     // r: the ring of 40
+		logic [0:4][7:0] i, o;
+		logic [47:1] oo;
+		logic [40:0] t;
+		i = v;
+		if (!r) i[4] = i[0];
+		case (k[5:3])
+			3'd1:    o = r ? {i[1], i[2], i[3], i[4], i[0]} : {i[1], i[2], i[3], i[4], i[1]};
+			3'd2:    o = r ? {i[2], i[3], i[4], i[0], i[1]} : {i[2], i[3], i[4], i[1], i[2]};
+			3'd3:    o = r ? {i[3], i[4], i[0], i[1], i[2]} : {i[3], i[4], i[1], i[2], i[3]};
+			3'd4:    o = {i[4], i[0], i[1], i[2], i[3]};
+			default: o = i;
+		endcase
+		oo = {o, o[0][7:1]};
+		case (k[2:1])
+			2'd0:    t = oo[47:7];
+			2'd1:    t = oo[45:5];
+			2'd2:    t = oo[43:3];
+			default: t = oo[41:1];
+		endcase
+		rotl = k[0] ? t[39:0] : t[40:1];
 	endfunction
 
 	always_ff @(posedge clk) begin
@@ -61,7 +73,6 @@ module ap68080_bf
 			for (int i = 0; i < 32; i++) top[31-i] <= b[4:0] == 5'd0 || 5'(i) < b[4:0];
 		end
 		mf <= {1'b0, nb == 3'd1 || nb == 3'd2 || nb == 3'd3, nb == 3'd1, off[2:0]};
-		mb <= 6'd40 - mf;
 	end
 	always_ff @(posedge clk) begin
 		logic [1:0] p;
@@ -74,21 +85,17 @@ module ap68080_bf
 		case (p)
 			2'd0:    n <= {1'b0, 5'd0 - w};
 			2'd1:    n <= m ? mf : {1'b0, off[4:0]};
-			default: n <= e ? {1'b0, w} : m ? mb : {1'b0, 5'd0 - off[4:0]};
+			default: n <= e ? {1'b0, w} : m ? 6'd40 - mf : {1'b0, 5'd0 - off[4:0]};
 		endcase
 	end
+	// In phase 2 `ins` has for every operation what goes into the field (chg: what the field is turned by).  EXTU and EXTS fill
+	// the rest here, before the field goes to the bottom
+	wire logic   chg  = !cond[2] || cond[2:0] == 3'd5;
+	wire logic   fill = cond[1] && x[39];
 	always_comb begin
-		y = ph == 2'd0 ? {a, 8'd0} : {b, tail};
-		if (ph[1]) begin
-			y = x;
-			for (int i = 0; i < 32; i++) case (cond[2:0])
-				3'd2:    y[i+8] = x[i+8] ^ top[i];
-				3'd4:    y[i+8] = x[i+8] && !top[i];
-				3'd6:    y[i+8] = x[i+8] || top[i];
-				3'd7:    y[i+8] = top[i] ? ins[i] : x[i+8];
-				default: ;
-			endcase
-		end
+		for (int i = 0; i < 32; i++) y[i+8] = top[i] ? ins[i] ^ (chg && x[i+8]) : ext ? fill : x[i+8];
+		y[7:0] = x[7:0];
+		if (!ph[1]) y = {ph[0] ? b : a, tail};
 	end
 
 	// leading zeros of the field, by nibbles
@@ -97,7 +104,7 @@ module ap68080_bf
 	logic  [7:0][1:0] np;
 	logic  [4:0] pos;
 	always_comb begin
-		f   = (is_ins ? ins : x[39:8]) & top;
+		f   = x[39:8] & top;
 		pos = 5'd0;
 		for (int k = 0; k < 8; k++) begin
 			nz[k] = |f[31-4*k -: 4];
@@ -107,19 +114,16 @@ module ap68080_bf
 	end
 	always_ff @(posedge clk) begin
 		if (ph != 2'd3) x <= rotl(y, n, r40);
-		if (ph == 2'd1) ins <= x[39:8];
-		if (ph == 2'd2) begin
-			neg  <= is_ins ? ins[31] : x[39];
+		if (ph == 2'd1) ins <= is_ins ? x[39:8] : {32{cond[1:0] == 2'd2}};
+		if (ph == (is_ins ? 2'd1 : 2'd2)) begin      // BFINS: the flags are the new field's
+			neg  <= x[39];
 			zero <= nz == 8'd0;
 			lz   <= nz == 8'd0 ? {w == 5'd0, w} : {1'b0, pos};
 		end
 		if (ph == 2'd3 && !set && cond[3]) lo <= x[7:0];
 	end
-	always_comb begin
-		if (set)                   res = cond[0] ? {24'd0, lo} : {{3{a[31]}}, a[31:3]};
-		else if (cond[2:0] == 3'd5) res = off + {26'd0, lz};
-		else for (int i = 0; i < 32; i++) res[i] = ext && !top[31-i] ? cond[1] && neg : x[i+8];
-		fl = {neg, zero, 2'b00};
-	end
+	wire logic ffo = !set && cond[2:0] == 3'd5;
+	assign res = (set ? (cond[0] ? {24'd0, lo} : {{3{a[31]}}, a[31:3]}) : ffo ? off : x[39:8]) + (ffo ? {26'd0, lz} : 32'd0);
+	assign fl  = {neg, zero, 2'b00};
 endmodule
 `default_nettype wire

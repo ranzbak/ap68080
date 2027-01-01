@@ -1,5 +1,7 @@
 # Programs of tb/asm/ that tb/run_tests.sh does not run, with the reason read from the program (T002).
 # <name> <reason>.  "Checked": on tb/ref040/ it passes with the MMU and fails without.
+# tb/run_same.sh may run them: two cores that are the same fail the same way.  Without an MMU, other pins and another master, 9 of the 32 pass (audit_bf3_1, _bf3_cache_1, _bf5_1, _bf5_cache_1,
+# _cas2_1, _cas2_cache_1, _negx_mmufault, _roxl_mmufault, t_snstress), t_snirq and t_snoop have no end, the other 21 report a failure; no plusarg changes that (T087).
 audit_bf3_1 MMU: the page at $8000 is write protected by its descriptor; audit_bf3_0 is the same without the fault
 audit_bf3_cache_1 MMU: the same with a copyback page; audit_bf3_cache_0 runs
 audit_bf5_1 MMU: the page at $8000 is write protected by its descriptor; audit_bf5_0 runs

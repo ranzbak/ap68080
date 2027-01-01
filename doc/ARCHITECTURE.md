@@ -251,7 +251,7 @@ Slot 1 goes with slot 0 only if all of these hold; otherwise it waits one clock 
 Which first uops qualify, and what they read and write, comes from the microcode: `tools/ucode.py` writes `gen/ap68080_pair.svh`. The registers and the
 rest are worked out when a record enters its queue (`pat_t`, a few bits beside the record), so at the heads only the compares of rule 4 are left.
 
-**The way of two instructions through D1 to I2.** D1 gives out a second instruction only if the predecoder allows it (`lane1()` in `ap68080_predec.sv`): at most three
+**The way of two instructions through D1 to I2.** D1 gives out a second instruction only if the predecoder allows it (`lane1()` in `tools/ucode.py`): at most three
 words, no full extension word, none that takes an exception in D2, none of the FPU, AMMX or the wide registers, no PC-relative operand, and none that a BANK prefix may be in front of.
 That covers all that can be in a pair but some long ones, and lane 1 of D2 is a small decoder. The others go into lane 0 a clock later. The four predecode
 bits of a word say it too (`pd_enc`): lengths go to 5, so codes are left. Lane 1 runs one clock behind lane 0: its table address is a register then. So lane 1's record is the
@@ -379,7 +379,7 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 |---|---|---|
 | `ap68080_pkg.sv` | new, with the uop struct of `ap68040_pkg.sv` | fields for the E and B registers, 64-bit size, fused forms |
 | `ap68080_fetch.sv` | new (trial: `study/rtl/x_ifq.sv`, `x_btc.sv`) | F1..F4, I-cache 32 KB (the ways of a set in turn: `MEMORY.md` section 2), predecode at line fill, BTC, gshare, return stack 16, register-call prediction (the AP68040's `predict-fpu` findings) |
-| `ap68080_predec.sv` | `ap68040_predec.sv` | run at line fill, 4 bits per word: length (3) and "branch" (1); with two pipes also "lane 1 of D2 can do it", in the codes that are left |
+| `ap68080_predec.sv` | `ap68040_predec.sv` | run at line fill, from a block RAM of 1024 x 36 that `tools/ucode.py` makes (`emit_predec`, with `AMMX128` a pair of tables of its own; `tb/unit/tb_predec.sv` compares all operation words with the decoder's table), 4 bits per word: length (3) and "branch" (1); with two pipes also "lane 1 of D2 can do it", in the codes that are left |
 | `ap68080_decode.sv` | `ap68040_decode.sv`, `tools/isa.py`, `tools/ucode.py` | D2; the decoder itself, once for each lane, is `ap68080_dlane.sv`. The attribute ROM has a register behind it (the AP68040's worst path starts in this RAM: E9); a table of its own (`rtl/gen/ap68080_pd_rom.svh`); no MMU instructions. Reference of `tb/tb_decode.sv` and `tb/unit/tb_useq.sv` |
 | `ap68080_issue.sv` | `ap68040_useq.sv` (trial: `study/rtl/x_join.sv`) | D3 with the microcode sequencer; the microcode is kept. No update of an address register is delayed into a later uop, and MOVEM loads its registers in order from a copy of the address. Groups: section 4. I1 and I2 of one slot are `ap68080_iuop.sv` |
 | `ap68080_rf.sv` | new (trial: `study/rtl/x_rf.sv`) | section 8 |

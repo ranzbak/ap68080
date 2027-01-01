@@ -24,15 +24,15 @@ module v128dec
 	end
 	typedef struct packed {logic v, part; logic [15:0] op, x;} in_t;
 	in_t                 p [3];
-	ap68080_pkg::pdl_t   pdl;
+	ap68080_pkg::pdl_t   pdl [2];
 	ap68080_pkg::pd_t    pd;
 	ap68080_pkg::pdw_t   len;
 	ap68080_pkg::dslot_t d1 [1];
 	ap68080_pkg::drec_t [0:0] r;
 	logic [0:0]          rv;
 	always_ff @(posedge clk) begin p[0] <= '{v, part, op, x}; p[1] <= p[0]; p[2] <= p[1]; len <= ap68080_pkg::pd_dec(pd); end
-	ap68080_predec #(.PIPES(1), .AMMX128(AMMX128)) pdc (.clk, .en(1'b1), .iw(op), .q(pdl));
-	ap68080_pdlen  #(.PIPES(1)) pl (.d(pdl), .w({32'd0, p[1].x}), .wv(3'b111), .pre(1'b0), .pd);
+	ap68080_predec #(.PIPES(1), .AMMX128(AMMX128)) pdc (.clk, .en(1'b1), .iw({16'd0, op}), .q(pdl));
+	ap68080_pdlen  #(.PIPES(1)) pl (.d(pdl[0]), .w({32'd0, p[1].x}), .wv(3'b111), .pre(1'b0), .pd);
 	wire logic two = len.len == 3'd0;              // (6 words: #imm.Q)
 	always_comb begin
 		d1[0] = '0; d1[0].pc = 31'h800;
