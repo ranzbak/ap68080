@@ -957,11 +957,12 @@ module ap68080_dcache
 		logic [SB_N-1:0][0:15][7:0] sbw;          // by address modulo 16
 		logic [SB_N-1:0][0:15] sbm;               // every store: the bytes to write, in its line
 		logic [SB_N-1:0][3:0]  spm;               // ... the long words of the operand with such a byte; none: the entry goes without a request
-		logic [SB_N-1:0][3:0]  sbk;               // ... the 16-byte blocks from the first to the last byte.  (One may be marked dirty of which a store leaves out every byte)
-		logic [3:0]        lo;
+		logic [SB_N-1:0][3:0]  sbk;               // ... the 16-byte blocks with such a byte: no other may be marked dirty, for memory may be newer there
+		logic [5:0]        lo;
 		logic [0:15][7:0]  sw_x, sw_r;            // turned by the lower two bits of the address, by all four
 		logic [0:15]       be_x, be_r;
-		logic [1:0][3:0]   pm_r;                  // ... in the first, the second line
+		logic [1:0][3:0]   wr_r, pm_r;            // ... up to the next multiple of 16, behind it; in the first, the second line
+		logic [1:0][3:0]   bk_r;                  // the blocks in the first, the second line
 		logic [15:0]       nb;
 		logic              l8;
 		assign nb = {8'hFF, {8{!l8}}};
@@ -974,18 +975,21 @@ module ap68080_dcache
 				sw_r[a] = '0; be_r[a] = 1'b0;
 				for (int k = 0; k < 4; k++) if (lo[3:2] == 2'(k)) begin sw_r[a] = sw_x[(a + 16 - 4 * k) % 16]; be_r[a] = be_x[(a + 16 - 4 * k) % 16]; end
 			end
-			pm_r = '0;
-			for (int i = 0; i < 16; i++) if (st_be[15 - i] && nb[15 - i]) pm_r[late_x && {1'b0, lo} + 5'(i) > 5'd15][i / 4] = 1'b1;
+			wr_r = '0;
+			for (int i = 0; i < 16; i++) if (st_be[15 - i] && nb[15 - i]) wr_r[{1'b0, lo[3:0]} + 5'(i) > 5'd15][i / 4] = 1'b1;
+			pm_r = {wr_r[1], wr_r[0] | (wr_r[1] & {4{!late_x}})};
+			bk_r[0] = 4'(wr_r[0] != '0) << lo[5:4] | 4'(wr_r[1] != '0 && !late_x) << 2'(lo[5:4] + 2'd1);
+			bk_r[1] = 4'(wr_r[1] != '0);
 		end
 		always_ff @(posedge clk) begin
-			late <= st_push && mw.w != 2'd0 && !rst; late_i <= sw; late_x <= mw.xline; lo <= mw.a.o[3:0]; l8 <= !mw.w[1];
+			late <= st_push && mw.w != 2'd0 && !rst; late_i <= sw; late_x <= mw.xline; lo <= mw.a.o; l8 <= !mw.w[1];
 			for (int i = 0; i < SB_N; i++) begin
 				logic one_, two_;
 				one_ = late && late_i == SW'(i); two_ = late && late_x && SW'(late_i + 1'b1) == SW'(i);
 				if (one_ || two_) begin sbw[i] <= sw_r; shol[i] <= (st_be | ~nb) != '1; end
 				sbm[i] <= (push && sw == SW'(i) ? span(push_e.a) : sbm[i]) & (one_ || two_ ? be_r : '1);
 				if (one_ || two_) spm[i] <= pm_r[two_]; else if (push && sw == SW'(i)) spm[i] <= push_e.a.pm;
-				if (push && sw == SW'(i)) sbk[i] <= 4'd1 << push_e.a.t[5:4] | 4'd1 << (push_e.a.o[5:4] & {2{!push_e.a.sec}});
+				if (one_ || two_) sbk[i] <= bk_r[two_]; else if (push && sw == SW'(i)) sbk[i] <= 4'd1 << push_e.a.t[5:4] | 4'd1 << (push_e.a.o[5:4] & {2{!push_e.a.sec}});
 			end
 		end
 
@@ -1118,6 +1122,12 @@ module ap68080_dcache
 			if (pop && ks inside {K_RD, K_WR}) begin $display("FAIL: dcache: a store leaves while a line is read for a push"); $finish; end
 			if (filling && dr_done && fp_v && !fp_w) begin $display("FAIL: dcache: the tag is ahead of the data"); $finish; end
 			if (fbeat && dr_word[0] && fp_v && !fp_w) begin $display("FAIL: dcache: a pair of a fill is lost"); $finish; end
+			if (pop && he.loc) begin
+				logic [3:0] bw;
+				bw = '0;
+				for (int a = 0; a < 16; a++) if (h_be[a]) bw[2'(h_f[5:4] + 2'(h_lt[a]))] = 1'b1;
+				if (bw != st_blk) begin $display("FAIL: dcache: blocks %b are marked changed, a store writes into %b", st_blk, bw); $finish; end
+			end
 			if (dw_v && !kv && dw.be == '0) begin $display("FAIL: dcache: nothing to send"); $finish; end
 		end
 `endif

@@ -28,6 +28,7 @@ second_store||s/ || (x \&\& s.ln == {l.ln\[31:IW+6\], set} \&\& sf <= {2'd0, t2}
 border||s/ \&\& set1 != '0;/;/
 drop_one_copy||s/tag2 (.clk, .we(twe\[g\])/tag2 (.clk, .we(twe[g] \&\& !k_tag)/
 dirty_one||s/sbk\[i\] <= 4'd1 << push_e.a.t\[5:4\] |/sbk[i] <=/
+dirty_hole||s/if (one_ || two_) sbk\[i\] <= bk_r\[two_\]; else //
 half_sent||s/assign hd_last = .*/assign hd_last = 1'b1;/
 sent_twice||s/pdone <= pdone | (hm/pdone <= (hm/
 forward_16||s/ow.all \&\& !push_e.wide) \&\& !m1.w\[1\]/ow.all \&\& !push_e.wide)/
