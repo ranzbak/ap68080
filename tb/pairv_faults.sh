@@ -20,7 +20,7 @@ one() {
 }
 export -f one
 mkdir -p build
-tr '\n' '\0' <<'L' | sed -z '/^$/d' | xargs -0 -P "${J:-2}" -I{} bash -c 'one "$1"' _ {} | tee build/pairv_faults.log
+tr '\n' '\0' <<'L' | sed -z '/^$/d' | xargs -0 -P "${J:-2}" -I{} bash -c 'n=${1%%|*}; (one "$1"); rm -rf "build/pairv/${n:?}"' _ {} | tee build/pairv_faults.log
 none|issue|
 target_not_from_a|exec|s/ || (PAIR_V \&\& g != 0 \&\& ex_x\[g\].v)//
 way_on_in_alt|agen|s/if (PAIR_V \&\& p != 0 \&\& rr.x\[p\].v)/if (1'b0)/
