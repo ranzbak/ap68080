@@ -140,7 +140,8 @@ is used once. Kickstart adds up its ROM that way: 111 ms instead of 960 (M, Kick
   to 8 bytes. A store of 16 bytes needs both ports, so it writes in a clock without a load. Neither the tag nor the "block is here" bit of a fill is ever set before the data is written; if a load of 16 bytes holds port B
   for too long, it is issued again.
 - A load over a line's end looks up both lines at once (`TWO_LN`: a second copy of the tags, always written with the first). Across a 16 KB border, or if the second line is not here, it takes two passes as with `LSW=4`.
-- The store buffer's entry has the first and the last byte in its line, and a mask of the bytes that are written (STOREM and its kind). Its data come a clock after the entry; until then it neither leaves nor forwards. An entry that
+- The store buffer's entry has the first and the last byte in its line, and a mask of the bytes that are written (STOREM and its kind). Its data come a clock after the entry (they are in LUT RAM, in two copies); until then it neither leaves nor forwards. A store
+  marks only those 16-byte blocks of a copyback line changed of which it writes a byte: memory may be newer in the others (a driver that reads into a buffer beside). An entry that
   leaves bytes out is never forwarded, and one without any makes no bus access. Loads of 16 bytes wait for every store that shares a byte with them.
 - On the bus an entry becomes long words, lowest address first, each once; a noncachable load too. The frame of a fault is that of the first long word that failed, as if the operand were long words.
 - **A store of 8 or 16 bytes into `$DFF240` to `$DFF27F` or `$DFF1C0` to `$DFF1FF`** (the registers that name what a unit reads or writes, section 4) is right but slow: all dirty lines are written first, and every store is write-through

@@ -17,15 +17,22 @@ pair_lost||s/fp_v \&\& ((fbeat \&\& dr_word\[0\]) || /fp_v \&\& (/
 got_early||s/if (W16 \&\& fp_w \&\& fp_a\[0\] \&\& fp_ok) got\[fp_a\[2:1\]\]/if (W16 \&\& fbeat \&\& dr_word[1:0] == 2'd3) got[dr_word[3:2]]/
 sent_before_ram||s/assign hd_ok   = .*/assign hd_ok   = !wait_d;/
 data_late||s/wire logic wait_d = .*/wire logic wait_d = 1'b0;/
-forward_late||s/(late \&\& (late_i == SW'(i) || late_x))/1'b0/
-forward_hole||s/(shol\[i\] || /(1'b0 || /
-send_hole||s/piece(he.a, hk, h_be)/piece(he.a, hk, '1)/
+forward_late||s/late \&\& late_i == SW'(i) ? hole : shol\[i\]/shol[i]/
+forward_hole||s/hole : shol\[i\]/hole : 1'b0/
+forward_hole1||s/? hole : shol/? 1'b0 : shol/
+send_hole||s/h_be | {16{!dw_pend}}/'1/
+write_hole||s/ \& (one_ || two_ ? be_r : '1);/;/
+read_piece||s/dw_pend ? hk : rk/hk/
 send_empty||s/assign hd_none = .*/assign hd_none = 1'b0;/
 port_lost||s/lost  <= ldw \&\& fp_must;/lost  <= 1'b0;/
 second_store||s/ || (x \&\& s.ln == {l.ln\[31:IW+6\], set} \&\& sf <= {2'd0, t2})//
 border||s/ \&\& set1 != '0;/;/
 drop_one_copy||s/tag2 (.clk, .we(twe\[g\])/tag2 (.clk, .we(twe[g] \&\& !k_tag)/
-dirty_one||s/st_blk\[2'(h_f\[5:4\] + 2'(h_lt\[a\]))\]/st_blk[h_f[5:4]]/
+dirty_one||s/sbk\[i\] <= 4'd1 << push_e.a.t\[5:4\] |/sbk[i] <=/
+dirty_hole||s/if (one_ || two_) sbk\[i\] <= bk_r\[two_\]; else //
+wide_same_clock||s/ow.all \&\& !push_e.wide)/ow.all)/
+two_slots||s/h_a = sr + SW'(sx\[sr\])/h_a = sr/
+forward_slot||s/f_a = fi + SW'(sx\[fi\])/f_a = fi/
 half_sent||s/assign hd_last = .*/assign hd_last = 1'b1;/
 sent_twice||s/pdone <= pdone | (hm/pdone <= (hm/
 forward_16||s/ow.all \&\& !push_e.wide) \&\& !m1.w\[1\]/ow.all \&\& !push_e.wide)/
