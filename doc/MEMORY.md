@@ -140,10 +140,24 @@ is used once. Kickstart adds up its ROM that way: 111 ms instead of 960 (M, Kick
   to 8 bytes. A store of 16 bytes needs both ports, so it writes in a clock without a load. Neither the tag nor the "block is here" bit of a fill is ever set before the data is written; if a load of 16 bytes holds port B
   for too long, it is issued again.
 - A load over a line's end looks up both lines at once (`TWO_LN`: a second copy of the tags, always written with the first). Across a 16 KB border, or if the second line is not here, it takes two passes as with `LSW=4`.
+- A store over a line's end finds both lines at once too, but the store buffer and the question "is this line code?" take one line a clock. So its first pass remembers the second line (`xs2`) and it is issued again once, without a pass of its own
+  for that line. What follows leaves RR 3 clocks later (`solo3`), not when it has committed; a load of the second line that comes before its entry is in the buffer is issued again (`px`). The same exceptions as for the load, and a store that loads too.
 - The store buffer's entry has the first and the last byte in its line, and a mask of the bytes that are written (STOREM and its kind). Its data come a clock after the entry (they are in LUT RAM, in two copies); until then it neither leaves nor forwards. A store
   marks only those 16-byte blocks of a copyback line changed of which it writes a byte: memory may be newer in the others (a driver that reads into a buffer beside). An entry that
   leaves bytes out is never forwarded, and one without any makes no bus access. Loads of 16 bytes wait for every store that shares a byte with them.
 - On the bus an entry becomes long words, lowest address first, each once; a noncachable load too. The frame of a fault is that of the first long word that failed, as if the operand were long words.
+- **Blocks** (`BLOCK_ST`, with `LINE_WB=1`): a store of 16 bytes at a multiple of 16 that goes to the bus leaves as one block of 16 bytes, by the job that section 5 has for dirty blocks; so do two stores of 8 bytes, one behind the
+  other, that fill such a block. Up to four blocks that follow on each other in a 64-byte line leave in one job. Nothing waits for that: a job ends when the next store is not in the buffer yet, leaves bytes out, or is another kind of store.
+  The order is that of the program, also against everything else on the bus; what joins are stores that are neighbours in the program. It is done for memory that data may be cached from (`region()`), in every page mode but one:
+
+  | DTT0/1, bits 6-5 | Stores of 8 and 16 bytes |
+  |---|---|
+  | 00 write-through, or no match | blocks |
+  | 01 copyback | into the cache; blocks if the cache is off or the page is the card's (`z3ram_rtg`) |
+  | 10 not cachable, serialized | long words, in order, as with `BLOCK_ST=0` |
+  | 11 not cachable | blocks |
+
+  Long words too: whatever the memory refuses (`mem_lno`), a store with bytes left out, at another address, or into a line that the cache holds. The function code of a job is its first store's.
 - **A store of 8 or 16 bytes into `$DFF240` to `$DFF27F` or `$DFF1C0` to `$DFF1FF`** (the registers that name what a unit reads or writes, section 4) is right but slow: all dirty lines are written first, and every store is write-through
   until the unit has been idle for 2^`EXT_IDLE` clocks. Use `MOVE.L` and `MOVE.W` there.
 

@@ -10,6 +10,7 @@
 //   +snoop=<n>       a snoop_stb about every n clocks, at a random long word of the first 64 KB (the memory keeps its value)
 //   +gap16=<n>       with mem_blk: n clocks more before each further 16 bytes of the line
 //   +lno=<n>         LINE_WB: one line in n is refused, at random (0, the default: none; 1: all).  Always refused with +noburst, with +berr in the line, outside the memory, and with ltea_req
+//   +lgap=<n>        ... the clocks between two rooms at least: 4 is the least the port allows (5)
 //   +seed=<n>        for the random modes
 // It also checks the core's side of the handshake: each violation prints a FAIL line and counts in `bad`.
 //
@@ -95,7 +96,8 @@ wire         linmem = EXT || (mirror8 && mem_addr < 32'h0090_0000) || (mem_addr 
 wire         lbad = noburst || ltea_req || (berr_on && mem_addr[31:6] == berr_a[31:6]) || !linmem;
 logic        lqv = 1'b0, lqv_q = 1'b0;             // (lqv_q: ev_* has the last long word)
 logic [63:0] lqh = '0;
-int          lno_n = 0;
+int          lno_n = 0, lgap = 5;
+initial void'($value$plusargs("lgap=%d", lgap));
 initial void'($value$plusargs("lno=%d", lno_n));
 assign lq_busy   = lqv || lqv_q || lcnt != 0 || owed != 0;
 assign xfer_v    = nreset && (lqv || (mem_req && !lq_busy && !fin && !fin_d));
@@ -205,7 +207,7 @@ always_ff @(posedge clk) begin
 		else if (mem_lreq && !lref && gap == 0 && owed + lq.size() <= 4) begin
 			if (!lone && (lbad || (lno_n != 0 && $urandom % lno_n == 0))) begin mem_lno <= 1'b1; lref = 1'b1; end
 			else begin mem_lroom <= 1'b1; owed += 4; end
-			lone = 1'b1; gap = 5 + pick_wait();
+			lone = 1'b1; gap = lgap + pick_wait();
 		end
 		age = owed == 0 || mem_wv ? 0 : age + 1;
 		if (age == 20) violation("a long word that had room does not come");

@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# Planted faults of the core's side of the wide path to the data cache (T087, LSW=16): t_lsw, or the program named, must find each (*two_passes: with TWO_LN=0).  Works on copies (build/lsw).
+# Planted faults of the core's side of the wide path to the data cache (T087, LSW=16): t_lsw, or the program named, must find each (*two_passes: with TWO_LN=0; *_v128: with AMMX128=1).  Works on copies (build/lsw).
 # Not in the list, for no program can show them:
 #   ag.wide not cleared under mnt: a push takes the four bytes at mnt_a only, and those come from the same lanes of a wide access;
 #   own_am a clock longer (s < 4): at distance 4 the integer file has the late result already, so the store does not wait anyway;
@@ -16,6 +16,7 @@ one() {
 	[ -z "$sedx" ] || { sed -i "$sedx" "$f"; ! cmp -s "$f" "rtl/ap68080_$file.sv" || { echo "$name: NO PLACE for the fault"; return; }; }
 	[[ $name != *two_passes ]] || sed -i 's/TWO_LN   = 1/TWO_LN   = 0/' "$d/rtl/ap68080_pkg.sv"
 	"$d/tb/build_asm.sh" "$prog" > /dev/null 2>&1
+	[[ $name != *_v128 ]] || XDEFS="$XDEFS +define+AMMX128=1"
 	sim=$(cd "$d" && DEFS="+define+LSW=16 $XDEFS" tb/build_sim.sh 2>&1 | tail -n 1)
 	[ -x "$sim" ] || { echo "$name: NOT FOUND (does not build)"; return; }
 	for m in "+wait=0" "+wait=rand +noburst +slowack=6" "+wait=0 +irq=rand"; do
@@ -34,6 +35,8 @@ none_two_passes@t_lsw@agen@
 second_pass_plus_4@t_lsw@agen@s/LSW == 16 ? rr.a.disp + 32'd64 : disp4/disp4/
 next_row@t_lsw@agen@s/: rr.a.disp\[13:0\]) + 14'd8;/: rr.a.disp[13:0]) + 14'd4;/
 distance_1_not_held@t_lsw@agen@s/|| (rr.a.wb.v && hr\[0\] == rr.a.wb.r)/|| (rr.a.wb.v \&\& !rr.a.wst \&\& hr[0] == rr.a.wb.r)/
+none_v128@t_v128_mask@agen@
+own_am_for_a_mask_v128@t_v128_mask@agen@s/ && (rr.a.wb.r >> 3) == '0//
 own_other_maker@t_lsw@agen@s/hv\[s\] && hr\[s\] == rr.a.wb.r) own_am/lv[s] \&\& lr[s][2:0] == rr.a.wb.r[2:0]) own_am/
 store_not_from_r@t_lsw@ammx@s/v3 && we3\[low ? 1 : h\] && d3 == st_ra\[4:0\]/1'b0/
 store_not_from_wq@t_lsw@ammx@s/: wq_we\[low ? 1 : h\] && wq_d == st_ra\[4:0\]/: 1'b0/
