@@ -4599,7 +4599,9 @@ k90:
 pass:	move.w	#$2700,sr
 	move.w	#$600D,(DONEREG).l
 	stop	#$2700
-unexp:	moveq	#9,d7
+unexp:	move.l	(tpc).l,(LOGREG).l	; the trap that was expected: where, its vector (0 none)
+	move.l	(tvec).l,(LOGREG).l
+	moveq	#9,d7
 fail:	move.w	#$2700,sr
 	move.w	d7,(FAILREG).l
 	move.w	#$BAD0,(DONEREG).l

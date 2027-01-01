@@ -17,7 +17,7 @@
 The model is written from Apollo's pages (ApolloKnowledgeBase 3d0baf5) and plan/in-progress/T087-contract.md, not from ref/ or the RTL:
 two models that agree are worth more than one that is shared.  Only the opcodes come from the one table, tools/v128.py.
 Failure number: 1 a result, 2 CCR, 3 to 8 the state at the end of a block (V, E, D, A, B, memory), 9 a trap that is wrong, missing or not expected;
-logged: the address behind the call that checks, and what differs.
+logged: the address behind the call that checks, and what differs; for 9 where a trap is due and its vector.
 """
 import os
 import random
@@ -169,7 +169,9 @@ start:	move.l	(OPTS).l,d0
 TAIL = """pass:	move.w	#$2700,sr
 	move.w	#$600D,(DONEREG).l
 	stop	#$2700
-unexp:	moveq	#9,d7
+unexp:	move.l	(tpc).l,(LOGREG).l	; the trap that was expected: where, its vector (0 none)
+	move.l	(tvec).l,(LOGREG).l
+	moveq	#9,d7
 fail:	move.w	#$2700,sr
 	move.w	d7,(FAILREG).l
 	move.w	#$BAD0,(DONEREG).l
