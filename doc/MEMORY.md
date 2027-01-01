@@ -140,6 +140,8 @@ is used once. Kickstart adds up its ROM that way: 111 ms instead of 960 (M, Kick
   to 8 bytes. A store of 16 bytes needs both ports, so it writes in a clock without a load. Neither the tag nor the "block is here" bit of a fill is ever set before the data is written; if a load of 16 bytes holds port B
   for too long, it is issued again.
 - A load over a line's end looks up both lines at once (`TWO_LN`: a second copy of the tags, always written with the first). Across a 16 KB border, or if the second line is not here, it takes two passes as with `LSW=4`.
+- A store over a line's end finds both lines at once too, but the store buffer and the question "is this line code?" take one line a clock. So its first pass remembers the second line (`xs2`) and it is issued again once, without a pass of its own
+  for that line. What follows leaves RR 3 clocks later (`solo3`), not when it has committed; a load of the second line that comes before its entry is in the buffer is issued again (`px`). The same exceptions as for the load, and a store that loads too.
 - The store buffer's entry has the first and the last byte in its line, and a mask of the bytes that are written (STOREM and its kind). Its data come a clock after the entry (they are in LUT RAM, in two copies); until then it neither leaves nor forwards. A store
   marks only those 16-byte blocks of a copyback line changed of which it writes a byte: memory may be newer in the others (a driver that reads into a buffer beside). An entry that
   leaves bytes out is never forwarded, and one without any makes no bus access. Loads of 16 bytes wait for every store that shares a byte with them.
