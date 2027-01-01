@@ -456,7 +456,7 @@ module ap68080_dlane
 		// 68080: MOVE from SR, ORI #$800,SR, ANDI #$F7FF,SR and MOVEC Rc,Rn are not privileged
 		user = X080 && (op[15:6] == 10'b0100_0000_11 || (op == 16'h007C && w1 == 16'h0800) || (op == 16'h027C && w1 == 16'hF7FF) || (mvr && mvx) || r_x.user);
 		if (r_pre && !r_pd.legal) sn.exc = 8'd4;
-		else if (v_mv.v && !v_mv.ill) ;
+		else if (v_mv.v && !v_mv.ill && !r_pre) ;      // (behind a BANK prefix: r_x.ill)
 		else if (!r_pd.legal) sn.exc = (op[15:12] == 4'hA) ? 8'd10 : (op[15:12] == 4'hF) ? 8'd11 : 8'd4;
 		else if (r_x.ill || v_mv.ill || (r_x.noi && w2[8] && w2[2:0] != 3'd0 && (r_pd.i0 == EM_AX || r_pd.i0 == EM_PCX)) ||
 		         (m16u && !(op[5:3] == 3'd3 && w1[9:3] == 7'd3))) sn.exc = 8'd4;
