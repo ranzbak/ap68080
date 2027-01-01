@@ -67,6 +67,9 @@ VMOVE = [
     ('VMOVE16C.BM',  0x02B, 'ccccc1', 16, 1),
     ('VMOVE16C.WM',  0x033, 'ccccc1', 16, 2),
 ]
+# The fields that name a data register: D0-D7 are in the low file, D8-D31 (E0-E23) in the wide file of the AMMX unit, so the number tells
+# which one is read (T087-contract.md)
+DREG = {'SPLAT': 'ea', 'MASK': 'd', 'LIST_D': 'b', 'TEX': 'b d'}
 KINDS = ['EA_B_D', 'EA_D', 'PAIR', 'STORE', 'LIST_V', 'LIST_D', 'LIST_A', 'SPLAT', 'MASK', 'TEX']
 OPS = list(dict.fromkeys(r[4] for r in V128))
 NOTE = 'Written by tools/v128.py: do not edit'
@@ -95,9 +98,10 @@ def svh():
     o = ['// ' + NOTE,
          '// v128_dec({B, second word}): ok 0: not in the table, or a fixed field with another value (line F).  Not checked here: the <ea> mode, StartReg + Count,',
          '// d = 31 of a pair, the third word of TEX.  rb, rd: reads V[b], V[d] (STOREMask, TEX and the lists name other registers there); bytes: in memory.',
+         '// dn_ea, dn_b, dn_d: this field names a data register: number 0-7 is read from (DATALDM, TEX: written to) the low file, 8-31 the wide file.',
          'typedef enum logic [%d:0] { %s } v128_kind_e;' % (kb - 1, ', '.join('VK_%s = %d' % (k, i) for i, k in enumerate(KINDS))),
          'typedef enum logic [%d:0] { %s } v128_op_e;' % (ob - 1, ', '.join('VO_%s = %d' % (k, i) for i, k in enumerate(OPS))),
-         'typedef struct packed {', '\tlogic ok;', '\tv128_kind_e kind;', '\tv128_op_e op;', '\tlogic rb, rd;', '\tlogic [4:0] bytes;', '} v128_t;',
+         'typedef struct packed {', '\tlogic ok;', '\tv128_kind_e kind;', '\tv128_op_e op;', '\tlogic rb, rd, dn_ea, dn_b, dn_d;', '\tlogic [4:0] bytes;', '} v128_t;',
          'function automatic v128_t v128_dec(input logic [16:0] x);', '\tcasez (x)']
     for r in V128:
         name, _, b, kind, op, n = r
@@ -105,10 +109,11 @@ def svh():
         rb = b == 'b' and kind in ('EA_B_D', 'PAIR', 'STORE', 'MASK')
         rd = kind == 'STORE' or op == 'BSEL'
         pats = ["17'b%s_????_%s" % (fix, format(c, '08b')) for c in codes(r)]
-        o.append("\t\t%s: v128_dec = {1'b1, VK_%s, VO_%s, 1'b%d, 1'b%d, 5'd%d};  // %s" % (', '.join(pats), kind, op, rb, rd, n, name))
-    o += ["\t\tdefault: v128_dec = {1'b0, VK_EA_B_D, VO_%s, 1'b0, 1'b0, 5'd0};" % OPS[0], '\tendcase', 'endfunction']
+        o.append("\t\t%s: v128_dec = {1'b1, VK_%s, VO_%s, 1'b%d, 1'b%d, 3'b%s, 5'd%d};  // %s" %
+                 (', '.join(pats), kind, op, rb, rd, ''.join(str(int(f in DREG.get(kind, '').split())) for f in ('ea', 'b', 'd')), n, name))
+    o += ["\t\tdefault: v128_dec = {1'b0, VK_EA_B_D, VO_%s, 1'b0, 1'b0, 3'b0, 5'd0};" % OPS[0], '\tendcase', 'endfunction']
     o += ['// vmove_dec(first word, second word): one of the moves between CAS and CMP2.  Not checked here: the modes.',
-          'typedef struct packed {', '\tlogic ok, cnt;          // cnt: counted, by the data register {w2[11], w2[15:12]}', '\tlogic [1:0] mask;       // 1: bytes that are 0, 2: words that are F81F are not written',
+          'typedef struct packed {', '\tlogic ok, cnt;          // cnt: counted, by the data register {w2[11], w2[15:12]}: 0-7 low file, 8-31 wide file', '\tlogic [1:0] mask;       // 1: bytes that are 0, 2: words that are F81F are not written',
           '\tlogic [4:0] bytes;', '} vmove_t;', 'function automatic vmove_t vmove_dec(input logic [15:0] w1, w2);',
           "\tif (w1[5:0] == 6'h3C) vmove_dec = '0;     // CAS2", '\telse casez ({w1[15:6], w2[15:10]})']
     for name, w1, w2, n, m in VMOVE:
