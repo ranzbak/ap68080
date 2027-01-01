@@ -18,7 +18,8 @@
 | `ld_q` | 32 | as today, always the first 4 bytes of the operand |
 | `ld_w` (new) | 128 | EX, with `ld_q`: the operand's first byte in bits 127-120. 8 bytes: bits 63-0 undefined |
 | `ld_ex`, `ld_wb` | 1 | never for a wide load |
-| `st_w` (new) | 128 | WB: a wide store's data, first byte in bits 127-120, from DC2 or from the unit |
+| `st_w` (new) | 128 | a wide store's data, first byte in bits 127-120, from a register, ONE CLOCK AFTER `st_push` |
+| `st_be` (new) | 16 | byte enables of a wide store, bit 15 = first byte, from a register, in the same clock as `st_w`; driven for every wide store. Until then the entry counts as touching all its bytes, covers no load and does not leave; an entry without a byte is taken out without a request |
 | `ex_half` (new) | 2 | with a fault: number of the first long word that failed; FA = `ea` + 4 x it |
 | `dw_w` (new) | 128 | the store that leaves, first byte of the 16-byte block on top |
 | `dw_ln` | 1 | now also: one block of 16 bytes out of the buffer |
