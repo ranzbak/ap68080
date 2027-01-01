@@ -238,7 +238,7 @@ The path's own list is in `T087-path.md` section 11.
 |---|---|---|---:|---|
 | P1 | Path: lanes, both ports, buffer, tags | `ap68080_dcache.sv`, `ap68080_ram.sv`, `acc_t` in `ap68080_pkg.sv`, `tb/unit/` cache bench | 8 to 12 | |
 | P2 | Path, core side: 64-bit forms in one step, store data in WB, PACK to memory, FP doubles | AMMX and FPU routines in `tools/ucode.py`, `ap68080_iuop.sv`, `ap68080_agen.sv`, `ap68080_units.sv`, `ap68080_ammx.sv`, `ap68080_exec.sv` | 5 to 7 | its tests: P1's stop 1 |
-| P3 | 16-byte requests to the card: jobs of 1 to 4 neighbouring blocks of one line (critic: one block a job costs about 17 clocks against 24 today, so 1.4 times at best). First step: measure it in the wrapper | `ap68080_biu.sv` and `ap68080_werr.sv` after P1's stop 2 (P1 owns them until then), and the front of the DDR3 in the superproject | 3 to 4 | P1 |
+| P3 | 16-byte requests to the card: jobs of 1 to 4 neighbouring blocks of one line (critic: one block a job costs about 17 clocks against 24 today, so 1.4 times at best). **Measured 2027-01-01 (T087-p3.md): 16 bytes take 24 clocks today, 16 as one block a job, 9.7 to 11.2 with four; about 110 LUTs, all in ap68080_dcache.sv; to be built after P1's stop 2, with two 8-byte stores joined** | `ap68080_biu.sv` and `ap68080_werr.sv` after P1's stop 2 (P1 owns them until then), and the front of the DDR3 in the superproject | 3 to 4 | P1 |
 | A | The opcode table, model, emulator | `tools/v128.py`, `rtl/gen/`, `ref/` | 3 to 4 | |
 | B | The unit with its bench, out of context | `ap68080_ammx.sv`, `tb/unit/tb_ammx128.sv` | 5 to 7 | A; P2 merged |
 | C | Decoding, waiting rules, lists, traps | `ap68080_dlane.sv`, `ap68080_issue.sv`, `ap68080_agen.sv`, `tools/isa.py`, `tools/ucode.py` | 5 to 7 | A; P2 merged |
