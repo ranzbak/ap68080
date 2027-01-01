@@ -153,7 +153,7 @@
 `ifndef EXT_MAP
 `define EXT_MAP 0
 `endif
-`ifndef HI1                                      // the memory at $1xxxxxxx; in lock step 0, the reference has none there
+`ifndef HI1                                      // the memory at $1xxxxxxx, repeated; in lock step 0, the reference has none there
 `define HI1 `EXT_MAP
 `endif
 `ifndef LINE_WB
@@ -309,7 +309,7 @@ logic  [2:0] ev_fc;
 mem_port_model #(.AW(`MEM_AW), .MIRROR01(1), .DEVICE(1)) mem (
 	.clk(clk), .nreset(rst_n),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_blk(mem_blk), .mem_size(mem_size),
-	.mem_addr(`HI1 && mem_addr[31:28] == 4'd1 ? {4'd0, mem_addr[27:0]} : mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
+	.mem_addr(`HI1 && mem_addr[31:28] == 4'd1 ? 32'(mem_addr[`MEM_AW-1:0]) : mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_berr(mem_berr), .mem_rdata(mem_rdata), .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .lq_busy, .ltea_req,
 	.snoop_stb(mem_snoop_stb), .snoop_addr(mem_snoop_addr),
 	.hold(hold), .tea_req(tea_req), .ext_rdata(32'd0),
