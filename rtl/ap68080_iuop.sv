@@ -308,8 +308,9 @@ module ap68080_iuop
 				if (am) begin
 					mn.op  = OP_AM;
 					mn.cnd = lv ? (ld ? AM_EXM : AM_STL) : sq.vl.rs ? AM_STR : AM_EX1;
-					mn.opw = {8'hFE, {2{sq.vl.n[4]}}, 6'd0};
-					mn.ext1 = {{2{sq.vl.n[3:0]}}, lv ? h.ext1[7:0] : 8'h81};
+					wn  = h.ext1[7] ? {2'd0, sq.vl.n[2:0]} : sq.vl.n;           // (B0-B7 are 0 to 7 in the wide file)
+					mn.opw = {8'hFE, {2{wn[4]}}, 6'd0};
+					mn.ext1 = {{2{wn[3:0]}}, lv ? h.ext1[7:0] : 8'h81};
 				end
 				if (lv) begin mn.vx = 1'b1; mn.msz = 2'd3; end
 			end
