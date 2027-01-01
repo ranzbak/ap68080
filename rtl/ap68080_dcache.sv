@@ -298,7 +298,21 @@ module ap68080_dcache
 			                ((sb[sr].a.ie[2:1] == 2'(h) && sb[sr].a.be[0:3] != '0) || (sb[sr].a.io[2:1] == 2'(h) && sb[sr].a.be[4:7] != '0));
 			ap68080_lutram #(.AW(IW), .DW(1)) d (.clk, .we(st || (k_end && (kw[g] || (kcut && kc[g] && !kd[h])))), .wa(k_end ? kln[IW+5:6] : sb[sr].a.ln[IW+5:6]),
 				.wd(!k_end), .ra(kln[IW+5:6]), .q(dirty[g][h]));
+`ifndef SYNTHESIS
+			always_ff @(posedge clk) if (!rst && dp_go && dp[g] && d.mem[dp_set]) begin $display("FAIL: dcache: a line with dirty blocks is dropped"); $finish; end
+`endif
 		end
+`ifndef SYNTHESIS
+		// What the way holds, from its fills alone: no drop can change it.  A dirty line goes to this address and no other, and a store goes into no other line
+		logic [31:IW+6] own [1 << IW];
+		wire logic      sloc = pop && sb[sr].loc && sb[sr].way[g];
+		wire logic [IW-1:0] sset = sb[sr].a.ln[IW+5:6];
+		always_ff @(posedge clk) if (!rst) begin
+			if (twe[g] && !k_end && !dp_go) own[twa] <= fl_ln[31:IW+6];
+			if (ks == K_RD && kc[g] && kln[31:IW+6] != own[kln[IW+5:6]]) begin $display("FAIL: dcache: a line is pushed to a wrong address"); $finish; end
+			if (sloc && (sb[sr].a.ln[31:IW+6] != own[sset] || !(tag.mem[sset][TW] || (filling && vic[g])))) begin $display("FAIL: dcache: a copyback store into a line that is not there"); $finish; end
+		end
+`endif
 	end endgenerate
 
 	ap68080_lutram #(.AW(IW), .DW(2)) turns (.clk, .we(pick), .wa(kln[IW+5:6]), .wd(turn + 2'd1), .ra(mw.a.ln[IW+5:6]), .q(turn_d));
@@ -573,7 +587,7 @@ module ap68080_dcache
 				else if (EXT_SOUND && want && kop.all && kc != '0) begin ks <= K_PART; kw <= kw & ~kq; end
 				else begin
 					kq <= kq & ~ks_w; kc <= ks_w; kd <= ks_d;
-					kln[31:IW+6] <= ks_t;
+					if (kop.vic || kop.all) kln[31:IW+6] <= ks_t;      // (found by its tag: kln has it, and a page goes on with it; a drop may have written the way's tag since)
 					if (ks_d != '0) ks <= K_RD;
 				end
 			end
@@ -646,6 +660,11 @@ module ap68080_dcache
 		end
 		if (rst || !LINE_WB) begin kon <= 1'b0; krun <= 1'b0; kref <= 1'b0; end
 	end
+`ifndef SYNTHESIS
+	always_ff @(posedge clk) if (!rst && ks == K_END && kcm && !(EXT_SOUND && ins) && kop.page && !kop.all && kln[31:12] != cm_addr[31:12]) begin
+		$display("FAIL: dcache: a push of one page has gone on in another"); $finish;
+	end
+`endif
 	// a fill, when the stores have left: at once if the victim has nothing to write
 	logic wf, ra_end;                         // the access that waits: wants a line; needs all of it
 	// EXT_SOUND: the CPU is held: it waits for a read, for room in the store buffer, for a miss (not for a line that must leave: `ks` has only the set of kln again then), or stands still.  Nothing enters the store buffer

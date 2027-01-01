@@ -187,7 +187,8 @@ costs 2 clocks a miss; only when a line of the same set is dirty does issue stop
   goes. 900 dirty lines took 173,000 clocks (1.5 ms) with a memory like the board's (E: measured as a CPUSHA). An interrupt ends the push behind 16 bytes, and is taken in front of the store.
 - *Later stores there* are plain device stores. A job costs what its register writes cost, and what write-through costs around it.
 - *The unit's writes* (`ext_stb`, `ext_addr`) drop the line, also one that is being filled. `ext_addr` is the address modulo 4 MB, which is the same on the Amiga's side and in the DDR3 chip; lines 4 MB apart are taken for
-  each other, which costs a fill now and then. No line is dirty then, so nothing can be lost.
+  each other, which costs a fill now and then. No line is dirty then, so nothing can be lost. The tag that a drop leaves is not the line's own (that of the last fill): a push takes the tag of a dirty way only, which no drop has touched, and keeps the
+  address of its page.
 - *2**`EXT_IDLE` clocks* (17: 1.2 ms) after the last store there and after `ext_busy` has fallen stores are copyback again. The next store there pushes again.
 
 What the wrapper does: (1) the write that starts a job is acknowledged only when memory has every store that was posted before it (`wr_idle` of `ddr3_fastram`; no new one can come, the port is held by this very write).
