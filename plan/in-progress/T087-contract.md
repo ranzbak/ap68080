@@ -46,11 +46,29 @@ Rules
 | `AM_2M` | LDH, EXM, SEC | EXM, wide 1; SEC |
 | `AM_ST` | STH, STL | STQ, wide 1 |
 | `AM_PS` | STH, STL | PKL (to the unit's store register), STQ from it |
+| `AM_PR` | STH, STR | STR |
 | `FPU_K_LD8` | LD, LAST | LAST, wide 1: a = bits 127-96 of `ld_w`, b = 95-64; `cond 10` with it |
 
 `AM_SM` (STOREC, STOREM, STOREM3) stays.
 
 **Distances that issue keeps** (between leaving RR): AMMX result to AMMX 2; to store data 5 with `LSW=4`, 2 with `LSW=16`; to D0-D7 read by an integer instruction 4. The unit's result must lie in a register at the start of the store's WB when the store left RR 2 clocks later.
+
+**Store data, `LSW=16`.** A uop that leaves RR in clock r is in EX in T = r + 5 and in WB in r + 6. The store's register is read in WB and goes into `st_w` at the end of that clock:
+
+| Store behind the step that makes the value | The value is in |
+|---|---|
+| 1 | nowhere yet: held for a clock in RR, as any AMMX step that reads it |
+| 2 | the unit's result, T + 3 (`r`) |
+| 3 | the register behind it, T + 4 (`wq_r`) |
+| 4 and more | the register file |
+| 1, a store of PKL's result | the value on its way into the latch; later the latch. So no hold |
+
+The lower half of D0-D7 is in the integer file and comes through EX; at 2 and 3 it is taken from the unit too, and the store does not wait for the late result.
+
+**PACK.** 64-bit form: port a = register b (bits 15-12), port b = register d; 128-bit form: port a = register d, port b = register b. The first half in memory is pack(a) in both (64 bits: b's words first; 128 bits: d's). PACKPIX: two pixels each of a, b, a, b.
+STH and STR with a PACK are one step for a and b. STR also writes the register `<ea>`; STH only leaves the result for `st_pk`. It may lie in the result register, held until the next AMMX step: PKL and its store are neighbours in the routine, and nothing can come between them (a store issued again comes alone).
+
+**Ports of the unit** (`ap68080_ammx.sv`, `ap68080_ammxv.sv`): in T `sub_n`, `opw_n`, `ext_n`, `ldw_n` (a load comes with the step), `v_n` (128-bit form); in T + 1 `ex_v`, `sub`, `opw`, `ext`, `av`, `bv`, `ldw`; in WB of a store `st_ra`, `st_pk`, `st_lo` (the integer file's half of D0-D7) and out `st_rd`; one clock later `st_be`, from a register. `res` in T + 3.
 
 ## One table of opcodes
 `tools/v128.py` is the only place with 128-bit opcodes. A line: name, code (word 2 bits 7-0), B and the b field (a register, ignored, or the one value allowed), kind (`EA_B_D`, `EA_D`, `PAIR`, `STORE`, `LIST_V`, `LIST_D`, `LIST_A`, `SPLAT`, `MASK`, `TEX`), operation, bytes in memory.
