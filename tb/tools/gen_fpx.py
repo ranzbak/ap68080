@@ -5,7 +5,7 @@ Read back through the cache and from memory.   gen_fpx.py [SEED (5)] > tb/asm/t_
 import random, sys
 R = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 5)
 print('''; FPU stores over a line's end that wait in EX for their conversion: written by tb/tools/gen_fpx.py
-W	equ	16
+W	equ	8
 VEC_AE	equ	unexp
 VEC_IRQ	equ	unexp
 	include	"t_path.i"

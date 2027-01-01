@@ -1,5 +1,5 @@
 ; FPU stores over a line's end that wait in EX for their conversion: written by tb/tools/gen_fpx.py
-W	equ	16
+W	equ	8
 VEC_AE	equ	unexp
 VEC_IRQ	equ	unexp
 	include	"t_path.i"
