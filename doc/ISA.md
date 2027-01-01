@@ -152,26 +152,50 @@ set real software uses (survey of released programs in the AP68040's `doc/AMMX.m
 
 ### 3.2a AMMX in 64 and in 128 bits
 
-Status: in work (T087). The core has the instructions behind the parameter `AMMX128`, default 0 (it needs `LSW=16`); with 0 their codes are line F. Not built: TEX and REX (line F).
+Status: in work (T087). The core has the instructions behind the parameter `AMMX128`, default 0 (it needs `X080` and `LSW=16`); with 0 their codes are line F, but those of the moves (VMOVE8, VMOVE16 and the others below) stay CAS, CMP2, CHK2
+or vector 4, as the end of 3.1 says. Not built: TEX and REX (line F).
 
 **How a program finds out.** On the bench bit 17 of the long word `$F2E8` is `AMMX128`. That word is the bench's memory, not a register of the core, and the core has no register with such a bit, for Apollo's documents name none for this form. On a
-board a program runs one instruction of this form (`VAND V0,V0,V0`, `$FE00 $0048`) with a line F handler of its own.
+board a program runs `VAND V0,V0,V0` (`$FE00 $0048`, which changes nothing) with a line F handler of its own: if the handler runs, the form is not there. Never a move for this: without the form it is a CAS or CMP2, and runs.
 
 **AMMX in 64 and in 128 bits.** The core runs both forms. The 64-bit form, on E0-E23 and D0-D7, is the one that existing programs use (RiVA, mpega.library, DOpus). The 128-bit form, on V0-V31, is
-Apollo's new one, here as its alpha core 13012 describes it. Apollo removes the 64-bit form from its new cores.
+Apollo's new one, here as its documents describe it for the alpha core 13012 (Apollo's own test results there come from core 12991). Apollo has removed the 64-bit form from its new cores.
 
-**Do not use both in one program.** The two forms share adders, multipliers and the way to the cache, so mixing them gains nothing. Such a program would run on no Apollo core: each has one form or
+**Do not use 64-bit and 128-bit AMMX in one program.** The two forms share adders, multipliers and the way to the cache, so mixing them gains nothing. Such a program would run on no Apollo core: each has one form or
 the other. And the 128-bit codes may still change until Apollo releases a core with them.
 
-Two programs, one in each form, can run at the same time, and an interrupt may use either one: the registers are separate, and nothing stays in the unit between two instructions. AmigaOS does not save
-V0-V31 at a task switch, nor E0-E23.
+Two programs, one in each form, can run at the same time, and an interrupt may use either one: the registers are separate, and nothing stays in the unit between two instructions. **AmigaOS does not save
+V0-V31 at a task switch**, nor E0-E23: a program that runs beside others which use them saves its own (`tc_Switch`, `tc_Launch`).
 
-**Register lists.** Each of the six list instructions is one instruction for an interrupt: it waits for the whole list, which for 32 V registers takes about 5 us from cached memory and about 73 us to or from
-chip RAM (calculated). After an access error the instruction starts again from its beginning; what gives the address, and A7, still have their old values then. D8-D31 and B0-B7 are stored at one
+**The order of a PACK's halves is not the same.** What the store gets, from the lowest address on:
+
+| | 64-bit form | 128-bit form |
+|---|---|---|
+| PACKUSWB | the words of b, then those of d | the words of **d, then those of b** |
+| PACK3216, PACKPIX | the pixels of b, then those of d | 2 pixels of d, 2 of b, 2 of d, 2 of b (high halves first) |
+
+So a loop that is rewritten for V registers cannot keep its b and d (`t_v128_ops`, `t_v128_add32`).
+
+**Lists and interrupts.** Each of the six list instructions is one instruction for an interrupt, which waits for the whole list. 32 V registers, measured in simulation at 56.7 MHz (`tb/asm/bench_vlist.s`; what an interrupt costs
+anyway is not in it):
+
+| The 512 bytes | The interrupt waits |
+|---|---|
+| in the data cache | under 1 us |
+| in the DDR3, not in the cache (load) | 5 us |
+| the same, with changed lines that must be written back first | 15 us |
+| in chip RAM (7.03 MB/s), load or store | 72 us |
+
+MOVEM of 15 registers to chip RAM: 9 us. So a program that uses chip RAM and needs short waits moves a few registers at a time.
+
+**A full `#imm`** (8 bytes behind the two words) costs 10 clocks, each time: a constant belongs in a register (`ARCHITECTURE.md`, the table of the 128-bit form).
+
+**Register lists.** After an access error the instruction starts again from its beginning; what gives the address, and A7, still have their old values then. D8-D31 and B0-B7 are stored at one
 register in 5 clocks (they pass through the integer side), D0-D7, A0-A7 and V registers at one a clock.
 
 **VMOVE8, VMOVE16, VMOVE16.bm, .wm, VMOVE16C and its masked forms** lie between CAS, CMP2 and CHK2; bit 10 of their second word is 1, which these leave 0. Every other word there is what it was. The whole operand is read before the first byte is
-written. Both addresses come from the registers as they were; if both are of the same register, it moves once, for the destination. An instruction that is stopped (a bus error, an interrupt) has moved no register. A bus error of the load of VMOVE16
+written. Both addresses come from the registers as they were; if both are of the same register, it moves once, for the destination
+(our choice: Apollo's page says nothing about it). So with (An)+ and -(An) of one register the 16 bytes at An go to An - 16, and An ends there. An instruction that is stopped (a bus error, an interrupt) has moved no register. A bus error of the load of VMOVE16
 between two places in memory names the line, as MOVE16's does, all others the long word. VMOVE8 with a V register, and a counted move to one: vector 4.
 
 The codes are in `tools/v128.py` and nowhere else; the instructions, their modes, what traps and what Apollo leaves open in `plan/in-progress/T087-design.md` section 2.

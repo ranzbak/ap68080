@@ -12,8 +12,12 @@
   gen_v128.py trap        > asm/t_v128_trap.s   what must be line F or illegal, and changes nothing
   gen_v128.py cas         > asm/t_v128_cas.s    CAS, CAS2, CMP2, CHK2 beside the moves that share their words
   gen_v128.py add32       > asm/t_v128_add32.s  32-bit sums from 16-bit lanes; PACK in the 64- and the 128-bit form right behind each other
-  gen_v128.py rand SEED   > build/x.s           random: everything above among integer code and 64-bit AMMX, with interrupts
+  gen_v128.py rand SEED   > build/x.s           random: everything above among integer code, FPU and 64-bit AMMX, with interrupts that also save the FPU
   gen_v128.py mix SEED    > build/x.s           two random programs, 64 and 128 bits, switched by interrupts (10: integer registers of the second)
+
+Code that runs once comes out of a cold instruction cache, and the wait for it hides most distances between two instructions: each sequence that is about
+distances has its line in the cache before it runs (warm), or runs in a loop.
+Two operands of one instruction, each made by something else a few places in front (T087: STOREMask with an old mask): gen_v128two.py; not by chance.
 
 The model is written from Apollo's pages (ApolloKnowledgeBase 3d0baf5) and plan/in-progress/T087-contract.md, not from ref/ or the RTL:
 two models that agree are worth more than one that is shared.  Only the opcodes come from the one table, tools/v128.py.
@@ -21,6 +25,8 @@ Failure number: 1 a result, 2 CCR, 3 to 8 the state at the end of a block (V, E,
 logged: the address behind the call that checks, and what differs; for 9 where a trap is due and its vector.
 """
 import os
+import struct
+from fractions import Fraction
 import random
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools'))
@@ -149,7 +155,7 @@ start:	move.l	(OPTS).l,d0
 	btst	#17,d0			; the bench says that the form is there; if not, an instruction tells
 	bne.s	.have
 	move.l	#pass,($2C).w
-	dc.w	$FE00,$004A
+	dc.w	$FE00,$0048
 	move.l	#h_lf,($2C).w
 .have:
 	move.l	#$%08X,d0
@@ -218,6 +224,7 @@ class P:
         self.mem = {BUF: bytearray(r.randbytes(BUFN)), LOW: bytearray(r.randbytes(LOWN))}
         self.init = [bytes(self.mem[BUF]), bytes(self.mem[LOW])]
         self.o, self.n, self.pool, self.labels, self.lo, self.hi, self.px = [], 0, [], 0, 64, BUFN - 64, 'p'
+        self.F = [0.0] * 8
         self.cc, self.was = None, -1                                          # flags to set before the next instruction; what chk expects
 
     def val(self):
@@ -380,7 +387,11 @@ class P:
         _, hi, lo2, n, mask = next(x for x in VMOVE if x[0] == name)
         sa = self.r.randrange(3); da = sa if same else 3 + self.r.randrange(3)
         eb, _, dst, du = (dv & 7, [], None, None) if dm == 'reg' else self.ea(dm, n, an=da)
-        ea, ext, src, su = (sv & 7, [], None, None) if sm == 'reg' else (eb, [], dst, du) if same else self.ea(sm, n, an=sa)
+        if same:                                                             # both addresses from the register as it is, which then has the destination's step, if that has one
+            x = self.A[da]; d = self.r.randrange(-40, 40)
+            ea, ext, src, su = {'ind': (0x10, [], x, None), 'inc': (0x18, [], x, (da, x + n)), 'dec': (0x20, [], x - n, (da, x - n)), 'dis': (0x28, [d & 0xFFFF], x + d, None)}[sm]
+            ea |= da
+        else: ea, ext, src, su = (sv & 7, [], None, None) if sm == 'reg' else self.ea(sm, n, an=sa)
         v = self.V[sv] if sm == 'reg' else self.rd(src, n)
         c = 16 if cnt is None else min(16, self.D[cnt] & M32)
         en = [i < c for i in range(n)]
@@ -395,6 +406,29 @@ class P:
         for u in (su, du):
             if u: self.A[u[0]] = u[1]
         return [dv] if dm == 'reg' else []
+
+    def fint(self, n, v):
+        self.p('fmove.l\t#%d,fp%d' % (v, n)); self.F[n] = float(v)
+
+    def fst(self, mode, n):
+        e, ext, at, up = self.ea(mode, 8)
+        self.dcw([0xF200 | e, 0x7400 | n << 7] + ext, 'fmove.d fp%d,%s' % (n, mode)); self.wr(at, int.from_bytes(struct.pack('>d', self.F[n]), 'big'), 8)
+        if up: self.A[up[0]] = up[1]
+
+    def fp(self, modes):
+        """FMOVE.D from and to memory, FADD, FSUB, FMUL where a double has the result exactly; F: what FP0-FP7 hold"""
+        r = self.r; k, m, n = r.random(), r.randrange(8), r.randrange(8)
+        if k < .4: return self.fst(r.choice(modes), n)
+        if k < .75:
+            e, ext, at, up = self.ea(r.choice(modes), 8); v = self.rd(at, 8)
+            if 0 < v >> 52 & 0x7FF < 0x7FF:
+                self.dcw([0xF200 | e, 0x5400 | n << 7] + ext, 'fmove.d ,fp%d' % n); self.F[n] = struct.unpack('>d', v.to_bytes(8, 'big'))[0]
+                if up: self.A[up[0]] = up[1]
+                return
+        a, b = self.F[n], self.F[m]
+        op, c, x = r.choice([('fadd', a + b, lambda p, q: p + q), ('fsub', a - b, lambda p, q: p - q), ('fmul', a * b, lambda p, q: p * q)])
+        if 1e-300 < abs(c) < 1e300 and x(Fraction(a), Fraction(b)) == Fraction(c): self.p('%s.x\tfp%d,fp%d' % (op, m, n)); self.F[n] = c
+        else: self.fint(n, r.randrange(-1000, 1000))
 
     def old(self):
         """an instruction of the 64-bit form on D0-D7, E0-E23 (gen_ammx.py's model)"""
@@ -539,7 +573,20 @@ h_irq:	move.w	#0,(IPLREG).l
 	dc.w	$FE0F,$FF1B		; pmull e7,e7,e7
 	dc.w	$FE1F,$0F01		; load (a7)+,d15
 	dc.w	$FE1F,$7143		; vloadm (a7)+,v7-v8
-	rte
+	not.w	(fsv).l			; every other time the FPU, too
+	beq.s	.x
+	fsave	-(sp)
+	fmovem.x fp0-fp7,-(sp)
+	fmovem.l fpcr/fpsr/fpiar,-(sp)
+	fmove.l	#7,fp3
+	fmul.x	fp3,fp3
+	fmove.d	fp3,-(sp)
+	fmove.d	(sp)+,fp4
+	fmovem.l (sp)+,fpcr/fpsr/fpiar
+	fmovem.x (sp)+,fp0-fp7
+	frestore (sp)+
+.x:	rte
+fsv:	dc.w	0
 ; line F (11), illegal (4): at the address that is expected, and go on behind it
 h_lf:	move.l	#$B,(-4,sp)
 	bra.s	h_tr
@@ -902,7 +949,9 @@ def t_haz(part='haz'):
                     if name == 'VMOVE8' and 'reg' in (sm, dm): continue
                     holes(g)
                     g.move(name, sm, dm, r.randrange(32) if sm == 'reg' else 0, r.randrange(32) if dm == 'reg' else 0); g.all()
-            g.move(name, 'inc', 'inc', same=True); g.all()
+            for sm in ('ind', 'inc', 'dec', 'dis'):
+                for dm in ('ind', 'inc', 'dec'):
+                    for _ in range(2): holes(g); g.move(name, sm, dm, same=True); g.all()
         for name in ('VMOVE16C', 'VMOVE16C.BM', 'VMOVE16C.WM'):
             for c in range(32):
                 holes(g)
@@ -1000,41 +1049,48 @@ def t_move(): return t_haz('move')
 
 def t_rand(seed, blocks=90):
     g = P('rand %d' % seed, 1000 + seed, dtt0=[0x0200C020, 0x0200C000, 0x0200C020, 0x0200C040][seed % 4]); r = g.r
-    g.start(); last = [0, 1]
+    g.start(); last = [0, 1]; lastd = [0]
+    for n in range(8): g.fint(n, r.randrange(-1000, 1000))
     def reg(top=32):                                                         # often one that has just been written
         return min(r.choice(last), top - 1) if r.random() < .45 else r.randrange(top)
+    def dreg(top=32):                                                        # a mask, a count, a source of SPLAT: the same for D and E registers
+        x = r.choice(lastd); return x if r.random() < .5 and x < top else r.randrange(top)
     for blk in range(blocks):
         g.list('VLOADM', 'ind', r.randrange(28), 4)
         if r.random() < .6: g.p('move.w\t#$2000,sr'); g.p('move.w\t#%d,(IRQIN).l' % r.randrange(1, 120))
         for i in range(r.randrange(8, 26)):
             if i % 9 == 0: g.o += g.warm()
-            k = r.random(); w = []
+            if r.random() < .12: g.fp(P.MEM); continue
+            k = r.random(); w = []; D0 = list(g.D)
             if k < .46:
                 n = r.choice(LANEOPS); m = r.choice(['reg'] * 3 + [r.choice(P.RDM + ['imm'])])
                 w = g.op(n, m, reg(), reg(31 if ROW[n][3] == 'PAIR' else 32), a=reg())
             elif k < .54: w = g.store(r.choice(['PACKUSWB', 'PACKPIX']), r.choice(P.MEM + ['reg']), reg(), reg(), a=reg())
-            elif k < .59: w = g.store('STOREMASK', r.choice(P.MEM), reg(), r.randrange(32))
-            elif k < .65: w = g.splat(r.choice(['SPLATB', 'SPLATW', 'SPLATL']), *((lambda m: (m, r.randrange(32), r.randrange(32)))(r.choice(['reg', 'reg'] + P.RDM))))
+            elif k < .59: w = g.store('STOREMASK', r.choice(P.MEM), reg(), dreg())
+            elif k < .65: w = g.splat(r.choice(['SPLATB', 'SPLATW', 'SPLATL']), *((lambda m: (m, r.randrange(32), dreg()))(r.choice(['reg', 'reg'] + P.RDM))))
             elif k < .78: w = g.list(r.choice(['VLOADM', 'VSTOREM']), r.choice(P.MEM), *(lambda c: (r.randrange(33 - c), c))(r.choice([1, 1, 1, 2, 3, 6])))
             elif k < .81: g.list(r.choice(['DATALDM', 'DATASTM']), r.choice(P.MEM), *(lambda c: (r.randrange(33 - c), c))(r.choice([1, 2, 5])))
             elif k < .83: g.list(r.choice(['ADDRLDM', 'ADDRSTM']), r.choice(P.MEM), *r.choice([(0, 3), (8, 8), (11, 2), (4, 2)]))
             elif k < .90:
                 n = r.choice(['VMOVE8', 'VMOVE16', 'VMOVE16.BM', 'VMOVE16.WM', 'VMOVE16C', 'VMOVE16C.BM', 'VMOVE16C.WM'])
                 c = n.startswith('VMOVE16C')
-                g.move(n, r.choice(['ind', 'dis', 'abs.l'] + [] if c or n == 'VMOVE8' else ['ind', 'inc', 'dec', 'reg']), 'ind' if c else r.choice(['ind', 'inc', 'dec']), r.randrange(8), cnt=r.randrange(32) if c else None)
+                if not c and r.random() < .2: g.move(n, r.choice(['ind', 'inc', 'dec', 'dis']), r.choice(['ind', 'inc', 'dec']), same=True)
+                else: g.move(n, r.choice(['ind', 'dis', 'abs.l'] + [] if c or n == 'VMOVE8' else ['ind', 'inc', 'dec', 'reg']), 'ind' if c else r.choice(['ind', 'inc', 'dec']), r.randrange(8), cnt=dreg() if c else None)
             elif k < .96: g.old()
             else:
-                x, y = r.randrange(8), r.randrange(8); g.p('add.l\td%d,d%d' % (x, y)); g.D[y] = g.D[y] & ~M32 | (g.D[x] + g.D[y]) & M32
+                x, y = dreg(8), r.randrange(8); g.p('add.l\td%d,d%d' % (x, y)); g.D[y] = g.D[y] & ~M32 | (g.D[x] + g.D[y]) & M32
             if w: last = w
+            lastd = [n for n in range(32) if g.D[n] != D0[n]] or lastd
             if r.random() < .06:                                             # a path that is not taken, in front of it a wrong guess
                 g.labels += 1; l = 'w%d' % g.labels; g.p('cmp.l\td0,d0'); g.p('beq.s\t' + l)
                 x = g.r.randrange(32); g.dcw(w12('VADD.B', x & 15, x >> 4, x, r.randrange(32))); g.dcw(w12('PACKUSWB', 0x10 | r.randrange(6), 0, x, x)); g.o.append(l + ':')
+        for n in range(8): g.fst('abs.l', n)
         g.p('move.w\t#$2700,sr'); g.all()
     return g
 
 
 def t_mix(seed, rounds=120):
-    """two programs, one in the 64-bit and one in the 128-bit form, and an interrupt that goes from one to the other.  The switch saves the integer registers only:
+    """two programs, one in the 64-bit and one in the 128-bit form, and an interrupt that goes from one to the other.  The switch saves the integer registers and the FPU (FSAVE, FMOVEM) only:
     what circuits both forms share must keep the E registers and the V registers apart.  Expected is what each one gives alone."""
     g = P('mix %d' % seed, 5000 + seed, dtt0=[0x0200C020, 0x0200C000, 0x0200C020, 0x0200C040][seed % 4]); r = g.r
     g.start()
@@ -1046,16 +1102,21 @@ def t_mix(seed, rounds=120):
     for rnd in range(rounds):
         g.p('jsr\t(go).l'); g.p('dc.l\tra%d,rb%d' % (rnd, rnd)); mark = len(g.o)
         g.o.append('ra%d:' % rnd)
+        for n in range(8): g.fint(n, r.randrange(-1000, 1000))                # (FP0-FP7 do not outlast a round)
         for i in range(r.randrange(25, 70)):
             if i % 11 == 0: g.o += g.warm()
-            if r.random() < .85: g.old()
+            if r.random() < .15: g.fp([m for m in P.M64])
+            elif r.random() < .85: g.old()
             else: x, y = r.randrange(8), r.randrange(8); g.p('add.l\td%d,d%d' % (x, y)); g.D[y] = g.D[y] & ~M32 | (g.D[x] + g.D[y]) & M32
+        for n in range(8): g.fst('abs.l', n)
         g.p('jmp\t(tend).l')
         h.o.append('rb%d:' % rnd); last = [0, 1]
+        for n in range(8): h.fint(n, r.randrange(-1000, 1000))
         reg = lambda top=32: min(r.choice(last), top - 1) if r.random() < .4 else r.randrange(top)
         h.list('VLOADM', 'ind', r.randrange(28), 4)
         for i in range(r.randrange(20, 50)):
             if i % 11 == 0: h.o += h.warm()
+            if r.random() < .12: h.fp(MEM); continue
             k, w = r.random(), []
             if k < .7: n = r.choice(LANEOPS); w = h.op(n, r.choice(['reg', 'reg', r.choice(MEM + ['pc', 'imm'])]), reg(), reg(31 if ROW[n][3] == 'PAIR' else 32), a=reg())
             elif k < .8: w = h.store(r.choice(['PACKUSWB', 'PACKPIX']), r.choice(MEM + ['reg']), reg(), reg(), a=reg())
@@ -1064,10 +1125,12 @@ def t_mix(seed, rounds=120):
             elif k < .93:
                 n = r.choice(['VMOVE8', 'VMOVE16', 'VMOVE16.BM', 'VMOVE16.WM', 'VMOVE16C', 'VMOVE16C.BM', 'VMOVE16C.WM'])
                 c = n.startswith('VMOVE16C')
-                h.move(n, r.choice(['ind', 'dis', 'abs.l'] + [] if c or n == 'VMOVE8' else ['ind', 'inc', 'dec', 'reg']), 'ind' if c else r.choice(['ind', 'inc', 'dec']), r.randrange(8), cnt=r.randrange(8) if c else None)
+                if not c and r.random() < .2: h.move(n, r.choice(['ind', 'inc', 'dec', 'dis']), r.choice(['ind', 'inc', 'dec']), same=True)
+                else: h.move(n, r.choice(['ind', 'dis', 'abs.l'] + [] if c or n == 'VMOVE8' else ['ind', 'inc', 'dec', 'reg']), 'ind' if c else r.choice(['ind', 'inc', 'dec']), r.randrange(8), cnt=r.randrange(8) if c else None)
             elif k < .97: w = h.list(r.choice(['VLOADM', 'VSTOREM']), r.choice(MEM), *(lambda c: (r.randrange(33 - c), c))(r.choice([1, 1, 2, 4])))
             else: h.list('ADDRLDM', r.choice(MEM), 8, 8)
             if w: last = w
+        for n in range(8): h.fst('abs.l', n)
         h.p('jmp\t(tend).l'); h.pools()
         g.o += h.o; h.o = []; g.pools(); g.o.append('\tcnop\t0,2')
         g.A[8:] = h.A[8:]
@@ -1095,6 +1158,10 @@ go:	movem.l	(sp)+,a0
 	moveq	#14,d0
 .c:	move.l	-(a0),-(sp)
 	dbra	d0,.c
+	clr.l	-(sp)			; the FPU as after a reset
+	moveq	#26,d0
+.f:	clr.l	-(sp)
+	dbra	d0,.f
 	move.l	sp,(tcb).l
 	lea	(STK-256).l,sp
 	move.l	a1,-(sp)
@@ -1116,10 +1183,16 @@ h_irq:	move.w	#0,(IPLREG).l
 	tst.w	(done).l
 	bne.s	.back
 	addq.l	#1,(nsw).l
+	fsave	-(sp)
+	fmovem.x fp0-fp7,-(sp)
+	fmovem.l fpcr/fpsr/fpiar,-(sp)
 	move.l	(tcb).l,d0		; the other one's stack
 	move.l	sp,(tcb).l
 	move.l	d0,sp
 	eor.w	#1,(cur).l
+	fmovem.l (sp)+,fpcr/fpsr/fpiar
+	fmovem.x (sp)+,fp0-fp7
+	frestore (sp)+
 	bsr.s	timer
 .back:	movem.l	(sp)+,d0-d7/a0-a6
 	rte
@@ -1135,6 +1208,9 @@ tend:	move.w	#$2700,sr
 	move.w	#1,(done).l
 	eor.w	#1,(cur).l
 	move.l	(tcb).l,sp
+	fmovem.l (sp)+,fpcr/fpsr/fpiar
+	fmovem.x (sp)+,fp0-fp7
+	frestore (sp)+
 	movem.l	(sp)+,d0-d7/a0-a6
 	rte
 .both:	move.w	#0,(IPLREG).l
