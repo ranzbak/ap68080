@@ -89,7 +89,7 @@ module tb_dcw
 			default: directed = mk(1'b0, k, a);
 		endcase
 	endfunction
-	logic [AW-1:0] near_ = '0; int n_hv = 0; logic [AW-1:0] hv_a = '0;
+	logic [AW-1:0] near_ = '0; int n_hv = 0; bit hv_w = 1'b0; logic [AW-1:0] hv_a = '0;
 	// stores one behind the other up through memory that is not copyback, of 8 or 16 bytes, now and then something else between them
 	// (+ every third run begins with a load: its line is in the cache; behind every third one loads of a cached line, one a clock, as long as the stores take, and then the run's line again)
 	int run_n = 0, run_k = 4, run_g = 0, run_l = 0; logic [AW-1:0] run_a = '0, run_b = '0;
@@ -132,11 +132,11 @@ module tb_dcw
 		k = rnd(3) == 0 ? rnd(3) : LSW == 16 ? rnd(5) : rnd(3);
 		if (storm && rnd(2) == 0) a[17:14] = 4'(7 + rnd(5));                // (stores that wait for the bus)
 		o = mk(rnd(5) < (storm ? 4 : 2), k, a);
-		if (LSW == 16 && !storm) begin                            // a load of 8 bytes and the stores that it can take its halves from: for some accesses at one address
-			if (n_hv == 0 && rnd(30) == 0) begin n_hv = 4 + rnd(9); hv_a = a; if (rnd(3) == 0) hv_a[5:0] = 6'(56 + rnd(8)); hv_a[17:14] = rnd(3) == 0 ? 4'd8 : 4'(1 + rnd(7)); end
+		if (LSW == 16 && !storm) begin                            // a load of 8 bytes and the stores that it can take its halves from, or (hv_w) of 16 and the store of the same bytes: for some accesses at one address
+			if (n_hv == 0 && rnd(30) == 0) begin n_hv = 4 + rnd(9); hv_w = rnd(4) == 0; hv_a = a; if (rnd(3) == 0) hv_a[5:0] = 6'(56 + rnd(8)); hv_a[17:14] = rnd(3) == 0 ? 4'd8 : 4'(1 + rnd(7)); end
 			if (n_hv != 0) begin
 				n_hv--; k = rnd(20);
-				o = k < 7 ? mk(1'b1, 2, hv_a + AW'(4 * rnd(2))) : k < 15 ? mk(1'b0, 3, hv_a) : k == 15 ? mk(1'b1, 3, hv_a) : k == 16 ? mk(1'b1, 2, hv_a + AW'(rnd(9)) - AW'(2)) : k == 17 ? mk(1'b1, rnd(2), hv_a + AW'(rnd(8))) : k == 18 ? mk(1'b1, 2, (hv_a & ~AW'(63)) + AW'(64)) : mk(1'b0, 2, hv_a + AW'(4 * rnd(2)));
+				o = hv_w && k < 16 ? mk(k < 7, 4, hv_a) : k < 7 ? mk(1'b1, 2, hv_a + AW'(4 * rnd(2))) : k < 15 ? mk(1'b0, 3, hv_a) : k == 15 ? mk(1'b1, 3, hv_a) : k == 16 ? mk(1'b1, 2, hv_a + AW'(rnd(9)) - AW'(2)) : k == 17 ? mk(1'b1, rnd(2), hv_a + AW'(rnd(8))) : k == 18 ? mk(1'b1, 2, (hv_a & ~AW'(63)) + AW'(64)) : mk(1'b0, 2, hv_a + AW'(4 * rnd(2)));
 			end
 		end
 		o.nofw = rnd(4) == 0; o.sxw = o.rd && o.size == SZ_W && o.wide == 2'd0 && rnd(2) == 0;
@@ -358,7 +358,7 @@ module tb_dcw
 	end
 
 	//---------------------------------------------------------------- what must have been met
-	localparam int NC = 41, NB = 32;                  // (from NB on with blocks only)
+	localparam int NC = 42, NB = 33;                  // (from NB on with blocks only)
 	logic rst_q = 1'b1;
 	int cov [NC] = '{default: 0};
 	string cname [NC] = '{"both lines in one pass", "a load over a 16 KB border in two passes", "port B taken from a load by a fill", "a pair of a fill waits while a store wants the port", "a store with holes", "a store without a byte",
@@ -368,6 +368,7 @@ module tb_dcw
 		"a push cut by an interrupt", "a load over two lines cut off by a branch", "a unit writes into a line that is here", "... that is on its way",
 		"a load takes its halves from two stores in the buffer", "... one of them from the store in WB", "... one from the data RAMs", "... and an older store has that half too",
 		"a store over two lines without a pass of its own for the second", "... a load of that line while it is on its way to the buffer", "... and never issued again, for an interrupt came",
+		"a load of 16 bytes waits for a store in the buffer that has them all",
 		"a job of 1 block from the store buffer", "... of 2", "... of 3", "... of 4", "a block of two stores of 8 bytes", "a job that the memory refuses", "a job begins while the next store is not here yet", "a wide store with holes does not go as a block", "a reset in a job"};
 	int jn = 0;
 	logic [63:0] off16 = '0, off8 = '0;
@@ -397,12 +398,13 @@ module tb_dcw
 			if (commit && ow.wr && dut.mw.xline && dut.hx) cov[29]++;
 			if (s2.v && !kill && dut.px) cov[30]++;
 			cov[31] = n_dropx;
+			for (int i = 0; i < SB_N; i++) if (d1_v && o1.rd && o1.wide[1] && dut.sbv[i] && dut.os[i].all) cov[32]++;
 			if (dut.jon && mem_lroom) jn++;
-			if (w_end && dut.jon) begin if (jn inside {[1:4]}) cov[31 + jn]++; jn = 0; end
-			if (dut.jon && dut.pop && !dut.sb[dut.sr].dbl && dut.sb[dut.sr].a.o[3]) cov[36]++;
-			if (dut.jon && mem_lno) cov[37]++;
-			if (dut.jon && mem_lroom && dut.l_1 && dut.push) cov[38]++;
-			if (dut.pop && !dut.jon && dut.sb[dut.sr].dbl && dut.shol[dut.sr] && !dut.sb[dut.sr].loc && dut.sb[dut.sr].a.ln[17:14] != 4'd11) cov[39]++;
+			if (w_end && dut.jon) begin if (jn inside {[1:4]}) cov[32 + jn]++; jn = 0; end
+			if (dut.jon && dut.pop && !dut.sb[dut.sr].dbl && dut.sb[dut.sr].a.o[3]) cov[37]++;
+			if (dut.jon && mem_lno) cov[38]++;
+			if (dut.jon && mem_lroom && dut.l_1 && dut.push) cov[39]++;
+			if (dut.pop && !dut.jon && dut.sb[dut.sr].dbl && dut.shol[dut.sr] && !dut.sb[dut.sr].loc && dut.sb[dut.sr].a.ln[17:14] != 4'd11) cov[40]++;
 			if (dut.ks == 3'd1 && cm_on && dut.filling) cov[20]++;
 			if (kill && brk && ((s2.v && dut.m2.xline && op[s2.n % M].rd) || (s3.v && dut.m3.xline && op[s3.n % M].rd))) cov[22]++;
 			if (s1.v && s1.part) begin if (d1.wide[1]) off16[d1.ea[5:0]] = 1'b1; if (d1.wide[0]) off8[d1.ea[5:0]] = 1'b1; end
@@ -413,7 +415,7 @@ module tb_dcw
 				if (dut.late) cov[16]++;
 				if (dut.part_ok && cp != ngen) cov[17]++;
 				if (dut.filling) cov[18]++;
-				if (dut.jon) cov[40]++;
+				if (dut.jon) cov[41]++;
 				jn = 0;
 			end
 			rst_q <= rst;
@@ -559,7 +561,7 @@ module tb_dcw
 		if (LSW == 16) for (int i = 0; i < NC; i++) $display("%7d  %s", cov[i], cname[i]);
 		if (LSW == 16) $display("offsets seen in a second pass: 16 bytes %016x, 8 bytes %016x", off16, off8);
 		if (cover_ && LSW == 16) begin
-			for (int i = 0; i < NC; i++) if (cov[i] == 0 && !(i inside {0, 29, 30, 31} && !TWO_LN) && !(i inside {23, 24} && !(EXT && MAP)) && !(i inside {[15:24], 40} && nocm) && !(i >= NB && !(BLOCK && LWB)) && !(i == 37 && mp.lno_n == 0)) fail({"never met: ", cname[i]});
+			for (int i = 0; i < NC; i++) if (cov[i] == 0 && !(i inside {0, 29, 30, 31} && !TWO_LN) && !(i inside {23, 24} && !(EXT && MAP)) && !(i inside {[15:24], 41} && nocm) && !(i >= NB && !(BLOCK && LWB)) && !(i == 38 && mp.lno_n == 0)) fail({"never met: ", cname[i]});
 			if (off16[63:49] != '1 || off8[63:57] != '1) fail("offsets that no second pass has had");
 		end
 		if (!nocm) $display("%0d CPUSH and CINV, %0d resets, %0d blocks written by a device, %0d long words by the unit", n_cm, n_rst, n_dma, n_unit);
