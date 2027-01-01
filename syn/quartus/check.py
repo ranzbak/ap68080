@@ -17,7 +17,7 @@ WRAPPERS = ("ap68080_lutram", "ap68080_bram", "ap68080_tdp")
 ARRAYS = [("ap68080_decode", "pd_rom", 8192), ("ap68080_decode", "attr_rom", 512), ("ap68080_issue", "urom", 1024),
           ("ap68080_fpu_rf", "bank_a", 32), ("ap68080_fpu_rf", "bank_b", 32),
           ("ap68080_ftrans", "prog", 1024), ("ap68080_ftrans", "crom", 1024),    # FTRANS_HW
-          ("ap68080_div", "rom", 512), ("ap68080_fdiv", "rom", 1024)]
+          ("ap68080_div", "rom", 512), ("ap68080_fdiv", "rom", 1024), ("ap68080_predec", "rom", 1024)]
 
 
 def table(text, title):

@@ -770,15 +770,12 @@ end
 (* use_dsp = "yes" *) logic [40:0] m00, m01, m02, m10, m11, m12;
 (* use_dsp = "yes" *) logic [21:0] m20, m21, m22;
 logic [54:0]  m3;
-logic [105:0] ps1;
-logic [88:24] ps2;
+// the three products of each 24 bits of mul_x are summed in their blocks' own adders, the part above 17 bits going to the next block
+(* use_dsp = "yes" *) wire  [40:0] a01 = m01 + {17'd0, m00[40:17]};
+(* use_dsp = "yes" *) wire  [40:0] a11 = m11 + {17'd0, m10[40:17]};
+(* use_dsp = "yes" *) logic [40:0] a02, a12;
+logic [33:0]  a0l, a1l;
 logic [105:48] ps3;
-wire  [105:0] ma = {2'd0, m22, m11, m00};
-wire  [105:0] mb = {7'd0, m12, m01, 17'd0};
-wire  [88:24] mc = {2'd0, m21, m10};
-wire  [88:24] md = {14'd0, m02, 10'd0};
-wire  [105:48] me = {36'd0, m20};
-wire  [105:48] mf = {m3, 3'd0};
 always_ff @(posedge clk) if (ce) begin
 	m00 <= mul_x[23:0]  * mul_y[16:0];
 	m01 <= mul_x[23:0]  * mul_y[33:17];
@@ -790,11 +787,13 @@ always_ff @(posedge clk) if (ce) begin
 	m21 <= mul_x[52:48] * mul_y[33:17];
 	m22 <= mul_x[52:48] * mul_y[50:34];
 	m3  <= {2'd0, mul_x & {53{mul_y[51]}}} + {1'b0, mul_x & {53{mul_y[52]}}, 1'b0};
-	ps1 <= ma + mb;
-	ps2 <= mc + md;
-	ps3 <= me + mf;
+	a02 <= m02 + {17'd0, a01[40:17]};
+	a0l <= {a01[16:0], m00[16:0]};
+	a12 <= m12 + {17'd0, a11[40:17]};
+	a1l <= {a11[16:0], m10[16:0]};
+	ps3 <= {2'd0, m22, 12'd0, m20} + {19'd0, m21, 17'd0} + {m3, 3'd0};
 end
-wire  [105:0] prod = ps1 + {17'd0, ps2, 24'd0} + {ps3, 48'd0};
+wire  [105:0] prod = {31'd0, a02, a0l} + {7'd0, a12, a1l, 24'd0} + {ps3, 48'd0};
 
 //------------------------------------------------------------------------------------------------ P2 to P4: add
 

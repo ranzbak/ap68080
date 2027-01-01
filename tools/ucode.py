@@ -1226,6 +1226,7 @@ def emit():
                 f.write('%03x\n' % ((idx[id(e)] + 1) | (0x400 if ea_legal(e, op) else 0)))
     emit_pdrom(ents, idx, bits_match)
     emit_pair(ents)
+    emit_predec(bits_match)
     print('ucode: %d words of %d bits, %d routines' % (len(ROM), WIDTH, len(ORDER)))
 
 
@@ -1347,6 +1348,121 @@ def emit_pdrom80(ents, bits_match, word, pack25):
             f.write('\t\t%s: pd_other = {1\'b1, 24\'h%06x};\n' % (', '.join("16'h%04x" % o for o in others[w]), w))
         f.write("\t\tdefault: pd_other = '0;\n\tendcase\nendfunction\n")
     print('ap68080: %d operation words beside the table, %d words' % (sum(map(len, others.values())), len(others)))
+
+
+# The predecoder of the fetch unit (ap68080_predec.sv): what the operation word alone says about the length (pdl_t).  Block RAM
+# has a word for bits 15:6 with, for each output, which pattern over the operand address it has (the few there are, numbered); the
+# column codes of bits 5:0 and these numbers give the output in one or two levels of logic.
+def lane1(o):
+    """What lane 1 of D2 (ap68080_dlane, LONG=0) can do.  A superset of what may go in a group of two (emit_pair); none of them can
+    take an exception in D2, is an FPU or AMMX instruction, or has a B register (tb/tb_decode.sv compares it with lane 0)."""
+    b = lambda n: o >> n & 1
+    s3, bn = (o >> 6 & 3) == 3, (o >> 3 & 7) == 1
+    rr = b(8) and not o >> 4 & 3                                    # Dx,Dy or -(Ax),-(Ay)
+    r, k = o >> 9 & 7, o >> 12
+    if k == 0:       return not bn if b(8) else r != 7 and (o & 63) != 0x3C and (not s3 or r == 4)
+    if k == 1:       return not bn and (o >> 6 & 7) != 1
+    if k in (2, 3, 6): return True
+    if k == 4:       return ((not b(8) and not s3 and (not b(11) or (o >> 8 & 15) == 10)) or          # NEGX, CLR, NEG, NOT, TST
+                             o >> 3 in (0x4840 >> 3, 0x49C0 >> 3) or                                  # SWAP, EXTB
+                             (o >> 7 == 0x4880 >> 7 and not o >> 3 & 7) or ((o >> 6 & 7) == 7 and o >> 4 & 3 != 0) or     # EXT, LEA
+                             o >> 7 == 0x4E80 >> 7 or o == 0x4E75)                                    # JSR, JMP, RTS
+    if k == 5:       return (o >> 3 & 31) != 1 and not ((o >> 3 & 31) == 31 and o >> 1 & 3)
+    if k == 7:       return not b(8)
+    if k in (8, 12): return not s3 and not rr
+    if k in (9, 13): return s3 or not rr
+    if k == 11:      return s3 or not (b(8) and bn)
+    return False
+
+
+PD_F = ('br', 'fpg', 'imm', 'x0', 'x1', 'b2', 'b1', 'b0', 'l0h', 'l0l', 'l1h', 'l1l', 'one')
+
+
+def predec(op, e):
+    """pdl_t of an operation word, e its entry; the fields of PD_F (amw is bit 8 of the word)."""
+    from isa import ea_legal, ea_name
+    n0, n1 = ea_name(op >> 3 & 7, op & 7), ea_name(op >> 6 & 7, op >> 9 & 7)
+    o3 = op >> 3
+    br = (op >> 12 == 6 or op >> 7 == 0x4E80 >> 7 or op in (0x4E74, 0x4E75, 0x4E77) or (op >> 12 == 5 and o3 & 31 == 25) or
+          op >> 7 == 0xF280 >> 7 or o3 == 0xF248 >> 3)
+    d = dict.fromkeys(PD_F, 0)
+    d['br'], d['b0'] = int(br), 1               # an illegal word: one word, and D2's exception
+    if e is None or not ea_legal(e, op):
+        return d
+    l = (op >> 6 & 3) == 2 if SZC[e.sz] == 3 else SZC[e.sz] == 2
+    k = IMMK[e.imm]
+    n = [0, 1 + l, 1, 1, 2, {0: 1, 255: 2}.get(op & 255, 0), {2: 1, 3: 2}.get(op & 7, 0), 2 if op & 64 else 1][k]
+    xl = lambda m: {'Ad16': 1, 'absW': 1, 'pc16': 1, 'Ax': 1, 'pcx': 1, 'absL': 2, 'imm': 1 + l}.get(m, 0)
+    m0, m1 = n0 if e.ea0 is not None else None, n1 if e.ea1 is not None else None
+    w, l0, l1 = 1 + e.nfix + n, xl(m0), xl(m1)
+    d.update(fpg=e.rt == 'FPU_GEN', imm=e.rt in ('FPU_GEN', 'AM_GEN') and m0 == 'imm', x0=m0 in ('Ax', 'pcx'), x1=m1 in ('Ax', 'pcx'),
+             b2=w >> 2 & 1, b1=w >> 1 & 1, b0=w & 1, l0h=l0 >> 1, l0l=l0 & 1, l1h=l1 >> 1, l1l=l1 & 1,
+             one=lane1(op) and m0 not in ('pc16', 'pcx'))     # (lane 1 has no adder for a PC-relative operand)
+    return {k: int(v) for k, v in d.items()}
+
+
+def emit_predec(bits_match):
+    d = [predec(op, bits_match(op)) for op in range(65536)]
+    row = {f: [tuple(d[r << 6 | c][f] for c in range(64)) for r in range(1024)] for f in PD_F}
+    def classes(fs):                # the values of bits 5:0 that no output of fs tells apart
+        key, code = {}, []
+        pats = [sorted(set(row[f])) for f in fs]
+        for c in range(64):
+            code.append(key.setdefault(tuple(p[c] for ps in pats for p in ps), len(key)))
+        return code, len(key)
+    groups = (('c', [f for f in PD_F if f not in ('br', 'one')], 4), ('cb', ['br'], 2), ('co', ['one'], 3))
+    word, pos, funcs, regs = [0] * 1024, 0, [], []
+    for g, fs, w in groups:
+        code, n = classes(fs)
+        assert n <= 1 << w, (g, n)
+        regs.append((g, w, code))
+        for f in fs:
+            pats = sorted(set(row[f]))
+            first = [code.index(c) for c in range(n)]                  # a value of bits 5:0 for each code
+            if f == 'one':                                             # the pattern itself: eight codes, eight bits
+                ib = n
+                num = {p: sum(p[first[c]] << c for c in range(n)) for p in pats}
+                funcs.append((f, None, pos, ib, g, w))
+            else:
+                ib = max(1, (len(pats) - 1).bit_length())
+                num = {p: i for i, p in enumerate(pats)}
+                t = 0
+                for p in pats:
+                    for c in range(n):
+                        t |= p[first[c]] << (num[p] << w | c)
+                funcs.append((f, t, pos, ib, g, w))
+            for r in range(1024):
+                word[r] |= num[row[f][r]] << pos
+            pos += ib
+    assert pos <= 36, pos                       # one RAMB36 with two ports
+    with open(os.path.join(OUT, 'ap68080_predec.svh'), 'w') as f:
+        f.write('// generated by tools/ucode.py (emit_predec) - do not edit\n')
+        f.write('localparam int PW = %d;\n' % pos)
+        f.write('typedef struct packed { %s} pcol_t;     // codes of bits 5:0 of the operation word\n' %
+                ''.join('logic [%d:0] %s; ' % (w - 1, g) for g, w, _ in regs))
+        f.write('function automatic pcol_t pcol(input logic [5:0] ea);    // (a case ends Quartus 20.1 with an internal error)\n')
+        cols = [(g, i, sum((code[c] >> i & 1) << c for c in range(64))) for g, w, code in regs for i in range(w)]
+        for g, i, t in cols:
+            f.write("\tlocalparam logic [63:0] C_%s%d = 64'h%x;\n" % (g.upper(), i, t))
+        for g, i, t in cols:
+            f.write('\tpcol.%s[%d] = C_%s%d[ea];\n' % (g, i, g.upper(), i))
+        f.write('endfunction\n')
+        f.write('function automatic pdl_t ppat(input logic [PW-1:0] r, input pcol_t k);   // r: the word of bits 15:6\n')
+        fld = {'b2': 'b[2]', 'b1': 'b[1]', 'b0': 'b[0]', 'l0h': 'l0[1]', 'l0l': 'l0[0]', 'l1h': 'l1[1]', 'l1l': 'l1[0]'}
+        for n, t, p, ib, g, w in funcs:
+            if t is not None:
+                f.write("\tlocalparam logic [%d:0] T_%s = %d'h%x;\n" % ((1 << ib + w) - 1, n.upper(), 1 << ib + w, t))
+        f.write("\tppat = '0;\n")
+        for n, t, p, ib, g, w in funcs:
+            if t is None:
+                f.write('\tppat.%s = r[%d + 32\'(k.%s)];\n' % (fld.get(n, n), p, g))
+            else:
+                f.write('\tppat.%s = T_%s[{r[%d:%d], k.%s}];\n' % (fld.get(n, n), n.upper(), p + ib - 1, p, g))
+        f.write('endfunction\n')
+    with open(os.path.join(OUT, 'ap68080_predec_rom.svh'), 'w') as f:
+        f.write('// generated by tools/ucode.py (emit_predec) - do not edit\n')
+        for r in range(1024):
+            f.write("rom[%d] = %d'h%x;\n" % (r, pos, word[r]))
 
 
 # What a group of two needs to know about an instruction (ap68080_issue.sv), from the microcode: only routines of one uop that every
