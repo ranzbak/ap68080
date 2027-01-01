@@ -6,7 +6,7 @@
 ## 1. Recommendation
 1. Owner's decision, 2027-01-01: "I would like the full 128-bit pipeline, because 2 64-bit steps would have less performance." So: unit at full width, sharing its circuits with the 64-bit form, **and** 16 bytes a step to and from the cache.
 2. The path first. It is useful alone: 64-bit programs get 64-bit loads and stores in one step (today two) and stores that wait 3 clocks less.
-3. Size together: **3,850 to 4,350 LUTs, 2,100 FFs, 4 DSPs, 2 block RAM tiles** (section 5). That needs space from F02: on paper it fits, by empty slices it does not.
+3. Size together: **3,850 to 4,350 LUTs, 2,100 FFs, 4 DSPs, 2 block RAM tiles** (section 5). The critic expects **4,500 to 5,300 LUTs** (1,400 to 1,600 slices; `T087-critic.md`): plan with that. That needs space from F02: on paper it fits, by empty slices it does not.
 4. Gain: most loops with their data in the cache run 2 to 4 times as fast as 64-bit AMMX today, and about twice as fast as 64-bit code on the new path. Texture look-ups only 1.4 times.
 5. An integer instruction beside a V instruction gains 0 to 1 clock a turn (0 to 17 %): last step, dropped if the issue logic gets too slow.
 
