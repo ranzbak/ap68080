@@ -2,6 +2,7 @@
 // The integer unit, the caches and the exceptions of the reference model (ap68080_ref.h).
 // UM = MC68040UM (MC68040RC25A.PDF), PRM = M68000PRM.
 #include "ap68080_ref.h"
+#include "gen_v128.h"
 #include <algorithm>
 #include <cstring>
 
@@ -615,6 +616,7 @@ void Ref::op0() {
 	};
 	if (kind == 7 && (op & 0xC0) != 0xC0) { moves(); return; }
 	if ((op & 0xC0) == 0xC0) {
+		if (vmove()) return;
 		if (kind < 3) chk2();
 		else if (kind == 3) {                        // ADDIW.L (addiw.md)
 			if (!cfg.x080) illegal();
@@ -1524,6 +1526,17 @@ u32 rgb565_to_888(u32 p) {                           // unpack1632.md: the top b
 	return (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
 }
 u64 rgb888_to_565(u32 p) { return (p >> 8 & 0xF800) | (p >> 5 & 0x7E0) | (p >> 3 & 0x1F); }      // pack3216.md
+const v128::Row *v128_row(int b, int code) {          // b: B and bits 15-12 of the second word; null: no such instruction
+	static const auto first = [] {
+		std::array<u8, 256> t;
+		t.fill(0xFF);
+		for (int i = std::size(v128::rows); i--;) t[v128::rows[i].code] = i;
+		return t;
+	}();
+	for (size_t i = first[code]; i < std::size(v128::rows) && v128::rows[i].code == code; i++)
+		if (v128::rows[i].b < 0 || v128::rows[i].b == b) return &v128::rows[i];
+	return nullptr;
+}
 }
 
 void Ref::store_q(u32 a, u64 v, int m) {
@@ -1537,6 +1550,7 @@ void Ref::store_q(u32 a, u64 v, int m) {
 
 void Ref::ammx() {
 	u16 x = fetch();
+	if (cfg.ammx128 && (op & 0x3F) != 0x3F) if (auto *t = v128_row((op >> 3 & 16) | x >> 12, x & 0xFF)) { ammx128(x, *t); return; }
 	int code = x & 0xFF, mode = op >> 3 & 7, ry = op & 7, bn = (op >> 3 & 16) | x >> 12, dn = (op >> 2 & 16) | (x >> 8 & 15);
 	bool hi = op & 0x100, reg = mode < 2;
 	int vn = hi << 4 | (op & 15);                     // <vea> as a register
@@ -1693,5 +1707,224 @@ void Ref::ammx() {
 	case 0x39: o = b >> (a & 63); break;
 	}
 	set_q(dn, o);
+}
+
+//---------------------------------------------------------------------------------------- 68080: AMMX in 128 bits (T087)
+// ammx-format.md of core 13012 and the page of each instruction; the codes: tools/v128.py.  V registers are 16 bytes, byte 0 at the
+// lowest address.  What traps, and what Apollo leaves open: plan/in-progress/T087-design.md section 2.
+void Ref::rd_v(u32 a, u8 *p, int n) {
+	for (int k = std::min(n, 4); n > 0; n -= k, a += k) for (u32 d = rd(a, k), i = k; i--;) *p++ = d >> 8 * i;
+}
+// bit i of on: byte i is written.  Protection is looked at before the first byte: all bytes or none
+void Ref::wr_v(u32 a, const u8 *p, int n, u32 on) {
+	auto each = [&](auto f) {
+		for (int i = 0; i < n;) {
+			int k = n - i >= 4 && (on >> i & 15) == 15 ? 4 : 1;
+			if (on >> i & 1) f(i, k);
+			i += k;
+		}
+	};
+	each([&](int i, int k) {
+		Acc x{a + i, k, dfcode(), false, false, false, 0};
+		mode_of(x, false);
+		if (int n1 = 16 - (x.a & 15); n1 < k) mode_of(x, false, n1);
+	});
+	each([&](int i, int k) {
+		u32 d = 0;
+		for (int j = 0; j < k; j++) d = d << 8 | p[i + j];
+		wr(a + i, k, d);
+	});
+}
+
+void Ref::ammx128(u16 x, const v128::Row &t) {
+	using namespace v128;
+	const int mode = op >> 3 & 7, ry = op & 7, k = mode < 7 ? mode : 7 + ry;
+	const bool hi = op & 0x100, mem = k >= 2 && k <= 10;
+	int bn = (op >> 3 & 16) | x >> 12, dn = (op >> 2 & 16) | (x >> 8 & 15);
+	const bool list = t.kind == LIST_V || t.kind == LIST_D || t.kind == LIST_A;
+	const bool to_ea = t.kind == STORE || t.op == O_ST;
+	if (t.kind == LIST_A) { bn &= 15; dn &= 15; }           // addrstm.md: the same registers with B = 1 or D = 1
+
+	bool ok = k <= 11 && !(mem && hi && (t.kind != LIST_A || mode == 7)) && !(to_ea && k >= 9) && !(k == 11 && hi);
+	if (list) ok &= mem && bn + dn < (t.kind == LIST_A ? 16 : 32);
+	if (t.kind == MASK) ok &= mem;
+	if (t.kind == SPLAT) ok &= k != 11;
+	if (t.kind == PAIR) ok &= dn < 31;
+	if (t.kind == TEX) ok &= mode == 5 || mode == 6;
+	if (!ok) fline();
+
+	auto data = [](int n) { return n < 8 ? n : n + 8; };    // D0-D7, D8-D31 as gr() and set_d() number them
+	if (t.kind == TEX) {                                    // tex.md
+		const u16 e = fetch();
+		if ((e & 0x8FF8) != 0x8008) fline();
+		auto whole = [&](int n) { return u32(int(r[8 + (n & 7)]) >> 16); };
+		const u32 at = r[8 + ry] + whole(e) + whole(e >> 12) * gr(data(bn));
+		if (t.op == O_LD) set_d(data(dn), 1, rd(at, 1));
+		else wr(at, 1, gr(data(dn)) & 0xFF);
+		return;
+	}
+
+	u32 *base = nullptr, moved = 0;                         // the address register moves last
+	auto address = [&](int n) -> u32 {
+		if (mode == 7) return ea(n, CTRL).a;
+		u32 &an = hi ? w.b[ry] : r[8 + ry];
+		const int by = n == 1 && ry == 7 && !hi ? 2 : n;
+		switch (mode) {
+		case 2: return an;
+		case 3: base = &an; moved = an + by; return an;
+		case 4: base = &an; return moved = an - by;
+		case 5: return an + sext(fetch(), 2);
+		default: return index(an);
+		}
+	};
+	auto done = [&] { if (base) *base = moved; };
+
+	if (list) {                                             // vloadm.md, datastm.md, addrstm.md: the first register at the lowest address
+		const int regs = dn + 1;
+		const u32 at = address(regs * t.bytes);
+		auto num = [&](int i) { return t.kind == LIST_D ? data(bn + i) : bn + i < 8 ? 8 + bn + i : 32 + bn + i; };    // A0-A7, B0-B7
+		if (t.kind == LIST_V) {
+			std::array<Vec, 32> v;
+			if (to_ea) for (int i = 0; i < regs; i++) wr_v(at + 16 * i, vr[bn + i].data(), 16);
+			else {
+				for (int i = 0; i < regs; i++) rd_v(at + 16 * i, v[i].data(), 16);
+				std::copy_n(v.begin(), regs, vr + bn);
+			}
+		} else {
+			u32 v[32];
+			if (to_ea) for (int i = 0; i < regs; i++) wr(at + 4 * i, 4, gr(num(i)));
+			else {
+				for (int i = 0; i < regs; i++) v[i] = rd(at + 4 * i, 4);
+				for (int i = 0; i < regs; i++) set_d(num(i), 4, v[i]);
+			}
+		}
+		done();
+		return;
+	}
+
+	const Vec b = vr[bn], d = vr[dn];
+	const int vn = hi << 4 | (op & 15);                     // <ea> as a register
+	Vec a{}, o{}, o2{};
+	auto word = [](const Vec &v, int i) { return v[2 * i] << 8 | v[2 * i + 1]; };
+	auto set_word = [](Vec &v, int i, int q) { v[2 * i] = q >> 8; v[2 * i + 1] = q; };
+
+	if (t.kind == MASK) {                                   // storemask.md: bit 15 is byte 0's
+		u32 m = gr(data(dn)), on = 0;
+		for (int i = 0; i < 16; i++) on |= (m >> (15 - i) & 1) << i;
+		wr_v(address(16), b.data(), 16, on);
+		done();
+		return;
+	}
+	if (t.kind == STORE) {
+		if (t.op == O_PACKUSWB)                             // packuswb.md: the words of d first
+			for (int i = 0; i < 16; i++) o[i] = std::clamp<int>(int16_t(word(i < 8 ? d : b, i % 8)), 0, 255);
+		else for (int i = 0; i < 8; i++) {                  // packpix.md: two pixels each of d, b, d, b
+			const u8 *p = &(i & 2 ? b : d)[(i & 4 ? 8 : 0) + (i & 1 ? 4 : 0)];
+			set_word(o, i, p[1] >> 3 << 11 | p[2] >> 2 << 5 | p[3] >> 3);
+		}
+		if (!mem) vr[vn] = o;
+		else wr_v(address(16), o.data(), 16);
+		done();
+		return;
+	}
+	if (t.kind == SPLAT) {                                  // splat.md
+		const u32 v = mem ? rd(address(t.bytes), t.bytes) : gr(data(vn));
+		for (int i = 0; i < 16; i++) o[i] = v >> 8 * (t.bytes - 1 - i % t.bytes);
+		vr[dn] = o;
+		done();
+		return;
+	}
+
+	if (k == 11) for (int i = 0; i < 8; i += 2) { const u16 q = fetch(); a[i] = a[i + 8] = q >> 8; a[i + 1] = a[i + 9] = q; }    // both halves
+	else if (mem) rd_v(address(16), a.data(), 16);
+	else a = vr[vn];
+	auto bytes = [&](auto f) { for (int i = 0; i < 16; i++) o[i] = f(int(a[i]), int(b[i])); };
+	auto words = [&](auto f) { for (int i = 0; i < 8; i++) set_word(o, i, f(word(a, i), word(b, i))); };
+	auto merge = [&](int n) {                               // merge.md: b0 a0 b1 a1 ...
+		for (int i = 0; i < 32; i++) (i < 16 ? o : o2)[i % 16] = (i / n % 2 ? a : b)[i / (2 * n) * n + i % n];
+	};
+	switch (t.op) {
+	case O_AND:    bytes([](int p, int q) { return p & q; }); break;                       // vlogic.md
+	case O_OR:     bytes([](int p, int q) { return p | q; }); break;
+	case O_EOR:    bytes([](int p, int q) { return p ^ q; }); break;
+	case O_ANDN:   bytes([](int p, int q) { return ~p & q; }); break;
+	case O_NOR:    bytes([](int p, int q) { return ~(p | q); }); break;
+	case O_BSEL:   for (int i = 0; i < 16; i++) o[i] = (a[i] & b[i]) | (d[i] & ~b[i]); break;        // bsel.md
+	case O_ADDB:   bytes([](int p, int q) { return p + q; }); break;                       // vadd.md
+	case O_ADDW:   words([](int p, int q) { return p + q; }); break;
+	case O_ADDUSB: bytes([](int p, int q) { return std::min(p + q, 0xFF); }); break;
+	case O_ADDUSW: words([](int p, int q) { return std::min(p + q, 0xFFFF); }); break;
+	case O_SUBB:   bytes([](int p, int q) { return q - p; }); break;                       // vsub.md
+	case O_SUBW:   words([](int p, int q) { return q - p; }); break;
+	case O_SUBUSB: bytes([](int p, int q) { return std::max(q - p, 0); }); break;
+	case O_SUBUSW: words([](int p, int q) { return std::max(q - p, 0); }); break;
+	case O_AVGB:   bytes([](int p, int q) { return (p + q + 1) >> 1; }); break;            // vavg.md
+	case O_MUL88:  words([](int p, int q) { return int16_t(p) * int16_t(q) >> 8; }); break;          // vmul.md
+	case O_MULHW:  words([](int p, int q) { return int16_t(p) * int16_t(q) >> 16; }); break;
+	case O_MULLW:  words([](int p, int q) { return int16_t(p) * int16_t(q); }); break;
+	case O_MULA:                                            // vmula.md; the alpha of the result is 0
+		for (int i = 0; i < 16; i++) if (const int alpha = a[i & ~3]; i % 4) o[i] = alpha == 255 ? b[i] : std::min(a[i] + (alpha * b[i] >> 8), 255);
+		break;
+	case O_C2P:                                             // c2p.md: word n has bit 7 - n of the 16 bytes
+		for (int n = 0; n < 8; n++) for (int i = 0; i < 16; i++) o[2 * n + i / 8] |= (a[i] >> (7 - n) & 1) << (7 - i % 8);
+		break;
+	case O_P2C:
+		for (int n = 0; n < 8; n++) for (int i = 0; i < 16; i++) o[i] |= (a[2 * n + i / 8] >> (7 - i % 8) & 1) << (7 - n);
+		break;
+	case O_LSR1:   for (int i = 0; i < 16; i++) o[i] = a[i] >> 1 | (i ? a[i - 1] << 7 : 0); break;    // vshift.md: one number of 128 bits
+	case O_LSL1:   for (int i = 0; i < 16; i++) o[i] = a[i] << 1 | (i < 15 ? a[i + 1] >> 7 : 0); break;
+	case O_MERGEB: merge(1); break;
+	case O_MERGEW: merge(2); break;
+	case O_MERGEL: merge(4); break;
+	case O_UNPACKBUSW: for (int i = 0; i < 16; i++) set_word(i < 8 ? o : o2, i % 8, a[i]); break;    // packuswb.md
+	case O_UNPACKPIX:                                       // packpix.md: d has pixels 1, 2, 5, 6 and d + 1 has 3, 4, 7, 8
+		for (int i = 0; i < 8; i++) {
+			const u32 p = rgb565_to_888(word(a, i));
+			u8 *q = &(i & 2 ? o2 : o)[(i & 4 ? 8 : 0) + (i & 1 ? 4 : 0)];
+			q[1] = p >> 16; q[2] = p >> 8; q[3] = p;
+		}
+		break;
+	default: break;                                         // (the kinds above)
+	}
+	vr[dn] = o;
+	if (t.kind == PAIR) vr[dn + 1] = o2;
+	done();
+}
+
+// move16.md, move16c.md, move16bm-wm.md, move16cbm-wm.md: the moves that share their first word with CAS and CMP2, which have bit 10 of the
+// second word clear.  Without the 128-bit form the core has one of them, VMOVE16 (An)+,(Am)+.  false: a CAS, CMP2 or CHK2
+bool Ref::vmove() {
+	const int sm = op >> 3 & 7, sk = sm < 7 ? sm : 7 + (op & 7);
+	if (!cfg.x080 || (op & 0x3F) == 0x3C || (!cfg.ammx128 && !(MEM_ALT >> sk & 1))) return false;
+	if (std::none_of(std::begin(v128::moves), std::end(v128::moves), [&](auto &m) { return m.w1 == op >> 6; })) return false;
+	const u16 e = ifetch(pc);
+	const v128::Move *t = nullptr;
+	for (auto &m : v128::moves) if (m.w1 == op >> 6 && (e >> 10 & m.mask2) == m.w2) t = &m;
+	const bool move16_ = t && t->w1 == 0x3B && t->w2 == 0x15;
+	if (!t || (!cfg.ammx128 && !move16_)) return false;
+	const int aa = e >> 8 & 3, bb_ = e >> 6 & 3, dm = e >> 3 & 7, dr = e & 7, n = t->bytes;
+	const bool counted = t->mask2 == 1;
+	const int step = counted ? 0 : INC | DEC;
+	bool ok = ((DN | IND | D16 | ABSL | step) >> sk & 1) && ((DN | IND | step) >> dm & 1) && !(sm && aa) && !(dm && bb_);
+	if (!cfg.ammx128) ok &= sm == 3 && dm == 3;
+	if (!ok) { if (move16_) illegal(); return false; }
+	if ((n == 8 && !(sm && dm)) || (counted && !dm)) illegal();     // no page says what happens to the rest of the register
+	fetch();
+
+	u32 &ad = r[8 + dr], to = dm == 4 ? ad - n : ad, from = 0;      // both addresses from the registers as they were
+	const u32 next = dm == 3 ? ad + n : to;
+	if (sm) from = ea(n, ALL).a;
+	if (dm == 3 || dm == 4) ad = next;
+	if (sm && dm && !counted && !t->skip && n == 16) { move16(from, to); return true; }
+	Vec v;
+	if (sm) rd_v(from, v.data(), n); else v = vr[aa << 3 | (op & 7)];
+	if (!dm) { vr[bb_ << 3 | dr] = v; return true; }        // (not masked)
+	const int cn = (e >> 11 & 1) << 4 | e >> 12;
+	const u32 limit = counted ? std::min<u32>(gr(cn < 8 ? cn : cn + 8), 16) : n;
+	u32 on = 0;
+	for (u32 i = 0; i < limit; i++)
+		if (t->skip == 0 || (t->skip == 1 ? v[i] != 0 : (v[i & ~1] << 8 | v[i | 1]) != 0xF81F)) on |= 1 << i;
+	wr_v(to, v.data(), n, on);
+	return true;
 }
 }  // namespace ap68080
