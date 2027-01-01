@@ -203,6 +203,10 @@ while it runs, and the wait hides most short distances: two planted faults of T0
 **One fresh operand at a time is not enough**: a wait that one operand lifts can be missing for the other one (T087: STOREMask wrote with an old mask when its data register *and* its mask had just been made,
 by different units). `tb/tools/gen_v128two.py` makes every operand of every step by every kind of maker, 1 to 4 places in front, always two operands at once: `t_v128_two*` and `t_path_two*` (the 64-bit form, also
 without `AMMX128`) are a choice; `GEN=two tb/run_v128.sh 0 120` and `GEN=two64 tb/run_v128.sh 0 40` are all of them, due after every change to the cache path or to a wait in RR.
+`GEN=twotex tb/run_v128.sh 0 16` is the same for TEX and REX.
+
+**Stores to the graphics card** go out in blocks of 16 bytes (`BLOCK_ST`) and have integer instructions beside them (`PAIR_V`). `tb/tools/gen_v128card.py` has rows of them, blocks with holes, loads and interrupts behind;
+`+define+COUNT=1` counts at the end of a program how many blocks left and how many stores were paired, `+define+CARD=1` makes $10000000 the card's board.
 
 The pipeline is new, so directed tests are not enough.
 

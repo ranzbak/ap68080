@@ -6,6 +6,7 @@ makers of their own, at two different distances (T087).  Model, checks and failu
   gen_v128two.py set N K   > asm/t_v128_two<N>.s   part N of K of a choice: every step, pair of operands, both distances and kinds of makers (early, late, integer) once
   gen_v128two.py all N K   > build/x.s             part N of K of the whole product
   gen_v128two.py count                             how many cases that is
+  settex, alltex, counttex                         the same for TEX and REX; passes at once on a core without them   > asm/t_v128_textwo.s
   set64, all64, count64                            the same with what a core without AMMX128 has: the 64-bit form and integer code (failure 7: memory)   > asm/t_path_two<N>.s
 
 A case: fresh values in all registers concerned, so that an old one is seen; then, out of the cache, the makers with fillers between them, the step.  In one of three, each operand also has a maker in front of its maker.
@@ -32,13 +33,16 @@ if sys.argv[1:] and sys.argv[1].endswith('64'):
     MAK = {'D': DM, 'E': EM, 'A': AM_, 'X': DM, 'N': DM}                     # N: the number of a register
     W64 = True
 else: W64 = False
+TEX = sys.argv[1:] and sys.argv[1].endswith('tex')
 V = [8, 14, 20]                              # the operands' registers; a maker may write 3 below and 2 above
 D = {'N': [2, 6], 'D': [2, 6], 'X': [2, 6], 'C': [2, 6], 'E': [10, 14], 'CE': [10, 14]}   # ... one below or above
 
 
 class T(G.P):
     def __init__(self, what, seed):
-        super().__init__(what, seed); self.hook = {}; self.start64() if W64 else self.start()
+        super().__init__(what, seed); self.hook = {}
+        if TEX: G.probe(self, G.w12('TEX', 0x28, 0, 1, 2) + [0x8008 | 2 << 12 | 1], 11)
+        self.start64() if W64 else self.start()
     def catch(self, f):
         """what f emits: (values and addresses, which go in front; the rest)"""
         o, self.o = self.o, []; f(); x, self.o = self.o, o
@@ -74,8 +78,9 @@ def maker(g, t, m, n, i):
     sl = 16 + 8 * (i + 2 * (t == 'A')); at, ptr = BUF + sl, AT + sl
     if t == 'A':
         def f(_, v, m=m):
-            if m == 'einc' and not BUF <= (v & 0xFFFFF) - 8 <= BUF + G.BUFN - 8: m = 'ld'
-            if m in ('vinc', 'move') and not BUF <= (v & 0xFFFFF) - 16 <= BUF + G.BUFN - 16: m = 'list'      # (a displacement out of the buffer)
+            there = lambda k: AT <= v - k <= AT + G.BUFN - k                  # (not: a displacement out of the buffer; what TEX adds up)
+            if m == 'einc' and not there(8) or m == 'inc' and TEX and not there(4): m = 'ld'
+            if m in ('vinc', 'move') and not there(16): m = 'list'
             g.A[n] = v
             if m == 'lea': k = r.randrange(-200, 200); return ['\tlea\t($%08X).l,a%d' % (v - k & M32, n)], ['\tlea\t(%d,a%d),a%d' % (k, n, n)]
             if m in ('ld', 'list'):
@@ -88,8 +93,9 @@ def maker(g, t, m, n, i):
             x = [0, 704][i]; g.wr(BUF + x, g.rd(v - 16, 16), 16); g.A[5 + i] = AT + x
             return ['\tlea\t($%08X).l,a%d' % (v - 16, n), '\tlea\t($%08X).l,a%d' % (AT + x, 5 + i)], ['\tdc.w\t$%04X,$5410+%d\t; vmove16 (a%d)+' % (0x0EC0 | 0x18 | n, 5 + i, n)]
         return f
-    def f(_, v):
+    def f(_, v, m=m):
         """v: 64 bits; an integer maker leaves the upper half alone"""
+        if m == 'muls' and TEX and t == 'X' and AM.sx(v & 0xFFFF, 16) & M32 != v & M32: m = 'ror'      # (the address is made for v)
         hi = g.D[n] & ~M32
         setd = lambda x: ['\tmove.l\t#$%08X,d%d' % (x & M32, n)]
         if MAK[t][m] == 'i' or m == 'list': g.D[n] = hi | v & M32
@@ -173,6 +179,9 @@ def steps(g):
               'storem3': ('E A', lambda b, a: oldm('storem3', memm(), a, b, r.randrange(3))), 'pmula': ('E D', lambda a, b: old('pmula', a, b, 18)), 'lslq': ('D E', lambda a, b: old('lslq', a, b, 18)),
               'mulmem': ('E A', lambda b, a: oldm('pmulh', memm(), a, b, 18)), 'bselmem': ('E E A', lambda b, d, a: oldm('bsel', memm(), a, b, d)),
               'loadi': ('N A', loadi), 'storei': ('N E A', storei)}
+    if TEX:
+        S = {'tex': ('A A A X', lambda a, x, y, m: g.tex(0, a, x, y, m, r.choice([0, 1, 18, 19]), r.randrange(2))), 'texe': ('A A A E', lambda a, x, y, m: g.tex(0, a, x, y, m, 0, r.randrange(2))),
+             'rex': ('A A X D', lambda a, x, m, d: g.tex(1, a, x, 6, m, d, r.randrange(2))), 'rexe': ('A A X E', lambda a, x, m, d: g.tex(1, a, x, x, m, d, r.randrange(2)))}
     return {k: (a.split(), f) for k, (a, f) in S.items()}
 
 
