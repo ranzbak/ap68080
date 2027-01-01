@@ -23,15 +23,26 @@
 // Bit 7 of the extension word, never set in an AMMX instruction: a long word for the integer unit (tools/ucode.py W).  STR gives the
 // lower half of register b, LOAD writes that of d (bit 6: nothing).  The lower halves of 0 to 7 are not those of D0 to D7: they are B0 to B7.
 // st_ra, st_rd: a register to store, read with the same forwarding, in the same clock.
+//
+// LSW=16: a step gets 8 bytes from memory at once, in ldw in T+1 (EXM, BSM; ldw_n: in T+2 the operand is from there; without it q and av, as with LSW=4).
+// A store is read in WB, and st_rd has all of it: a store that leaves RR 2 clocks behind the step that makes its value finds it in r, 3 clocks in wq_r, later
+// in the register file.  The lower half of D0-D7 is in the integer file; then it is st_lo.  STH and STR with a PACK are one step for both halves, of a and
+// of b; STH leaves the result in q, where st_pk takes it, and one clock behind STH before it is there.
 `default_nettype none
 module ap68080_ammx
 	import ap68040_pkg::*;
-(
+#(
+	parameter int LSW = ap68080_pkg::LSW
+)(
 	input  wire logic        clk, rst,
 	input  wire logic  [3:0] sub_n,                // T, whatever the uop in EX is
 	input  wire logic [15:0] opw_n, ext_n,
-	input  wire logic  [4:0] st_ra,
-	output logic      [63:0] st_rd,
+	input  wire logic  [5:0] st_ra,
+	input  wire logic        st_pk,
+	input  wire logic [31:0] st_lo,
+	output logic     [127:0] st_rd,                // the operand's first byte on top
+	input  wire logic        ldw_n,                // T: a load comes with the uop
+	input  wire logic [127:0] ldw,                 // T+1: its data
 	input  wire logic        ex_v,
 	input  wire logic  [3:0] sub,
 	input  wire logic [15:0] opw, ext,
@@ -45,17 +56,19 @@ module ap68080_ammx
 	wire logic       a_d   = sub == AM_BS2 || sub == AM_MSK;    // operand A is register d
 	wire logic       a_mem = sub == AM_EXM || sub == AM_BSM;
 	wire logic       a_vp  = sub == AM_VPM;
-	wire logic       a_imm = !a_d && !a_mem && !a_vp && opw[5:3] == 3'd7;     // #imm.W
 	wire logic       b_mem = sub == AM_MRH || sub == AM_MRL;
 	wire logic       pk    = ext[5:1] == 5'h03 && !a_vp;        // PACKUSWB 06, PACK3216 07
+	wire logic       a_imm = !a_d && !a_mem && !a_vp && opw[5:3] == 3'd7 && !(LSW == 16 && pk);     // #imm.W
+	logic            a_ldw;
+	always_ff @(posedge clk) a_ldw <= LSW == 16 && ldw_n;
 	// T
 	wire logic [4:0] rv_n  = {opw_n[8], opw_n[3], opw_n[2:0]};
 	wire logic [4:0] rd_n  = {opw_n[6], ext_n[11:8]};
 	wire logic       pk_n  = ext_n[5:1] == 5'h03 && sub_n != AM_VPM;
 	wire logic       trn_n = sub_n == AM_TR1 || sub_n == AM_TR2;
 	wire logic [4:0] ra_n  = sub_n == AM_BS2 || sub_n == AM_MSK ? rd_n : sub_n == AM_VPM ? {opw_n[8], ext_n[3:0]} :
-	                         sub_n == AM_TR2 ? {rv_n[4:2], 2'b10} : rv_n;
-	wire logic [4:0] rb_n  = trn_n ? {rv_n[4:2], sub_n == AM_TR2, 1'b1} : pk_n && sub_n != AM_STH ? rd_n : {opw_n[7], ext_n[15:12]};
+	                         sub_n == AM_TR2 ? {rv_n[4:2], 2'b10} : LSW == 16 && pk_n ? {opw_n[7], ext_n[15:12]} : rv_n;
+	wire logic [4:0] rb_n  = trn_n ? {rv_n[4:2], sub_n == AM_TR2, 1'b1} : pk_n && (LSW == 16 || sub_n != AM_STH) ? rd_n : {opw_n[7], ext_n[15:12]};
 	logic      [4:0] ra, rb;
 	logic [1:0][1:0] fwa, fwb;                                   // [half]: the result in T+3, in T+4 is for this register
 	wire logic [5:0] opn   = ext[5:0];
@@ -68,7 +81,8 @@ module ap68080_ammx
 	logic        v2, v3;
 	logic  [1:0] we2, we3, wq_we;                                // {upper, lower half}
 	logic  [4:0] d2, d3, wq_d;
-	logic [63:0] fa, fb, fs, a, b, q, r, wq_r;
+	logic [63:0] fa, fb, fs, sr_d, a, b, q, r, wq_r;
+	logic [31:0] pv, pva;                          // PACK of b; of a (LSW=16)
 	logic  [3:0] s2;                               // sub
 	logic  [5:0] op;
 	logic  [1:0] m3;                               // STOREM3's test
@@ -81,9 +95,12 @@ module ap68080_ammx
 	for (genvar h = 0; h < 2; h++) begin : g_h
 		ap68080_lutram #(.AW(5), .DW(32)) rfa (.clk, .we(wq_we[h]), .wa(wq_d), .wd(wq_r[32*h +: 32]), .ra(ra), .q(fa[32*h +: 32]));
 		ap68080_lutram #(.AW(5), .DW(32)) rfb (.clk, .we(wq_we[h]), .wa(wq_d), .wd(wq_r[32*h +: 32]), .ra(rb), .q(fb[32*h +: 32]));
-		ap68080_lutram #(.AW(5), .DW(32)) rfs (.clk, .we(wq_we[h]), .wa(wq_d), .wd(wq_r[32*h +: 32]), .ra(st_ra), .q(fs[32*h +: 32]));
-		assign st_rd[32*h +: 32] = v3 && we3[h] && d3 == st_ra ? r[32*h +: 32] : wq_we[h] && wq_d == st_ra ? wq_r[32*h +: 32] : fs[32*h +: 32];
+		// (the lower half of a result for D0-D7 is not written here, but it is on its way)
+		ap68080_lutram #(.AW(5), .DW(32)) rfs (.clk, .we(wq_we[h]), .wa(wq_d), .wd(wq_r[32*h +: 32]), .ra(st_ra[4:0]), .q(fs[32*h +: 32]));
+		wire logic low = LSW == 16 && h == 0 && st_ra[4:3] == 2'd0;
+		assign sr_d[32*h +: 32] = v3 && we3[low ? 1 : h] && d3 == st_ra[4:0] ? r[32*h +: 32] : wq_we[low ? 1 : h] && wq_d == st_ra[4:0] ? wq_r[32*h +: 32] : low ? st_lo : fs[32*h +: 32];
 	end
+	assign st_rd = {LSW == 16 && st_pk ? (v2 && s2 == AM_STH ? {pva, pv} : q) : sr_d, 64'd0};
 	wire logic [3:0] trw = mtn ? AM_TR1 : AM_TR2;                // the uop with TRANS's, MINTERM's result
 	wire logic [7:0] mb  = v2 && mt && s2 == AM_TR2 ? b[7:0] : m;
 	logic        part, ex, sum, mm;                // a step with a result of its own; an operation; one with the adder; a minimum or compare
@@ -101,7 +118,7 @@ module ap68080_ammx
 		end
 		if (ra[4:3] == 2'd0) a[31:0] <= av;
 		if (a_imm) a <= {4{av[15:0]}};
-		if (a_mem) a <= {q[63:32], av};
+		if (a_mem) a <= LSW == 16 && a_ldw ? ldw[127:64] : {q[63:32], av};
 		if ((rb[4:3] == 2'd0 && !ls_n) || b_mem) b[31:0] <= bv;
 		s2 <= sub; op <= opn; m3 <= ext[9:8];
 		pk2 <= pk; bf <= opn[5:1] == 5'h0E; mt <= mtn; pa <= opn == 6'h19;
@@ -174,7 +191,7 @@ module ap68080_ammx
 	end
 
 	logic [63:0] lg, tr, vp, pm, pma, df, sr, sh, lo;
-	logic [31:0] pv, ta, tb, mr;
+	logic [31:0] ta, tb, mr;
 	logic  [3:0] g1;
 	wire         unused = &{1'b0, g1};
 	function automatic logic [31:0] up(input logic [15:0] x);
@@ -219,6 +236,11 @@ module ap68080_ammx
 		if (op[0])
 			for (int k = 0; k < 2; k++)
 				pv[16*k +: 16] = {b[32*k + 19 +: 5], b[32*k + 10 +: 6], b[32*k + 3 +: 5]};
+		pva = '0;
+		if (LSW == 16) for (int k = 0; k < 4; k++) begin
+			pva[8*k +: 8] = a[16*k + 15] ? 8'h00 : a[16*k + 8 +: 7] != 7'd0 ? 8'hFF : a[16*k +: 8];
+			if (op[0]) pva[16*(k/2) +: 16] = {a[32*(k/2) + 19 +: 5], a[32*(k/2) + 10 +: 6], a[32*(k/2) + 3 +: 5]};
+		end
 		// TRANS: the long word each register gives
 		ta = op[0] ? a[31:0] : a[63:32];
 		tb = op[0] ? b[31:0] : b[63:32];
@@ -227,7 +249,7 @@ module ap68080_ammx
 		lo = ({64{ls[0]}} & tr) | ({64{ls[1]}} & lg) | ({64{ls[2]}} & vp) | ({64{ls[3]}} & pma) | ({64{ls[4]}} & pm) |
 		     ({64{ls[5]}} & {q[63:48], q[31:16], ta[31:16], tb[31:16]}) | ({64{ls[7]}} & {up(a[63:48]), up(a[47:32])}) |
 		     ({64{ls[9]}} & sh);
-		if (ls[6]) lo = {q[63:32], pv};
+		if (ls[6]) lo = {LSW == 16 ? pva : q[63:32], pv};
 		if (ls[8]) lo[31:0] = mr;
 		if (s2 == AM_STH) lo[31:0] = pk2 ? pv : b[63:32];
 		if (s2 == AM_STL && pk2) lo[31:0] = pv;
@@ -264,7 +286,7 @@ module ap68080_ammx
 				for (int k = 0; k < 4; k++) p[k] <= 32'(mx[k] * my[k]);
 			end
 			AM_MSK: begin q <= b; m <= mn; end
-			AM_STH: q[63:32] <= pv;
+			AM_STH: if (LSW == 16) q <= {pva, pv}; else q[63:32] <= pv;
 			AM_TR1: q <= {ta, tb};
 			AM_TR2: begin q <= mt ? a : {q[47:32], q[15:0], ta[15:0], tb[15:0]}; if (mt) m <= b[7:0]; end
 			AM_EX1, AM_EXM: q <= bf ? df : {up(a[31:16]), up(a[15:0])};

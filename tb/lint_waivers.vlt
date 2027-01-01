@@ -34,8 +34,10 @@ lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LSW'*"
 // sums whose lower bits only make the carry
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'e8'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'e16'*"
-// T087, until its parts 1 (data cache) and 2 (units) are in
-lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'ld_w'*"
+// the 64-bit unit has 32 registers and no operand of 16 bytes
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'st_ra'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'ldw'*"
+// T087, until its part 1 (data cache) is in
 lint_off -rule UNUSEDPARAM -file "*/ap68080_dcache.sv" -match "*'LSW'*"
 // the counters of a line write are read again in the same clock
 lint_off -rule BLKSEQ -file "*/mem_port_model.sv"

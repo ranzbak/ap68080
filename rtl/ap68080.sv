@@ -205,7 +205,7 @@ module ap68080
 		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit, .st_ln, .st_hit, .st_new, .tag_we, .tag_wv, .tag_ln, .fl_on, .fl_kill, .sn_ln, .sn_gone);
 	ap68080_decode #(.PIPES(PIPES), .X080(X080), .FPU_BANK(BANKS)) decode (.clk, .rst(rst_d), .flush(redir || hold), .d1_v, .d1, .stall, .d1_nop, .smode,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .r_v, .r, .ro, .tg);
-	ap68080_issue #(.PIPES(PIPES), .FUSE(FUSE), .PAIR_ST(PAIR_ST), .PAIR_MA(PAIR_MA), .PAIR_LU(PAIR_LU), .PAIR_UN(PAIR_UN), .X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(BANKS)) issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .ro, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .ix_v, .ix, .room(u_room), .empty(iss_empty), .u_v, .u);
+	ap68080_issue #(.PIPES(PIPES), .FUSE(FUSE), .PAIR_ST(PAIR_ST), .PAIR_MA(PAIR_MA), .PAIR_LU(PAIR_LU), .PAIR_UN(PAIR_UN), .X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(BANKS), .LSW(LSW)) issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .ro, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .ix_v, .ix, .room(u_room), .empty(iss_empty), .u_v, .u);
 `ifndef SYNTHESIS
 	ap68080_pkg::commit_t [1:0] cmt;               // for the benches
 	logic trace;                                   // +cmt: every uop that commits

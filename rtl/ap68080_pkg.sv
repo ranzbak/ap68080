@@ -248,6 +248,7 @@ package ap68080_pkg;
 
 	// Units beside the ALU (ap68080_units.sv).  Their uops stay in EX until the result is there; n is the number of
 	// clocks, N_WAIT if it is not known at issue: then RR waits for the unit.
+	typedef enum logic [1:0] {WS_AM, WS_FR, WS_FU} wst_t;    // LSW=16, a store of 8 bytes: of the AMMX unit, of an FP register, of the FPU's state machine
 	typedef enum logic [2:0] {U_NONE, U_SH, U_MD, U_FP, U_AM, U_CT, U_BF, U_CM} unit_t;
 	localparam logic [2:0] N_WAIT = 3'd7;
 

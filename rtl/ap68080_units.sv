@@ -22,7 +22,8 @@ module ap68080_units
 	parameter bit FINT_ON = ap68080_pkg::FINT_HW,
 	parameter bit FTRANS_ON = ap68080_pkg::FTRANS_HW,
 	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
-	parameter int PCR_M   = ap68080_pkg::PCR_MODE
+	parameter int PCR_M   = ap68080_pkg::PCR_MODE,
+	parameter int LSW     = ap68080_pkg::LSW
 )(
 	input  wire logic        clk, rst,
 	// EX, first clock
@@ -31,6 +32,7 @@ module ap68080_units
 	input  wire logic  [2:0] now,                   // the tag of its flags
 	input  wire logic        rd,                    // it loads
 	input  wire logic [31:0] a, b, ld, ea,
+	input  wire logic [127:0] ld_w,                 // LSW=16: what a wide load has read, its first byte on top
 	// from T+1 on
 	input  wire logic [31:0] pc,
 	input  wire logic [4:0]  ccr,
@@ -45,10 +47,12 @@ module ap68080_units
 	output logic             ln_v,                  // ... in the next clock, for register ln_d
 	output logic  [4:0]      ln_d,
 	output logic             u_late,                // one comes in a later clock than this: exceptions wait
-	input  wire logic  [4:0] wst_ra,                // an AMMX register to store
-	output logic      [63:0] wst_rd,
+	input  wire logic  [5:0] wst_ra,                // an AMMX register to store
+	input  wire logic        wst_pk,                // ... or PACK's result
+	input  wire logic [31:0] wst_lo,                // ... the lower half that the integer file has, for D0-D7
+	output logic     [127:0] wst_rd,                // its first byte on top
 	input  wire logic  [9:0] fst_ra,                // an FP register to store: format, register, long word
-	output logic      [31:0] fst_rd,
+	output logic      [31:0] fst_rd, fst_r2, fget_r2,   // ... a double's second one, and that of the last one the state machine has made
 	input  wire logic  [4:0] fst_rn,                // the CHK of a store of this register is in EX next clock
 	input  wire logic        ex_fcp, ex_fbc,        // EX has an FCMP or FTST; an FBcc that does not wait, which
 	output logic             fbc_tk,                // is taken
@@ -89,14 +93,17 @@ module ap68080_units
 	logic        u_rd, w;
 	logic  [2:0] c;
 	logic [31:0] ua, ub, uld, uea;
+	logic [127:0] uldw;
+	// LSW=16: a double comes from memory with the uop that starts the operation
+	wire logic   fp_ldw = LSW == 16 && x.un == U_FP && x.cond == FC_CHK && x.sz == SZ_W && rd && x.alt[28:26] == 3'd5;
 	always_ff @(posedge clk) begin
 		u1 <= go && !rst;
 		if (go) begin
 			u.un <= x.un; u.op <= x.op; u.sz <= x.sz; u.cond <= x.cond; u.imm <= x.imm; u.imm_b <= x.imm_b; u.w <= x.alt; u.fb <= x.fb;
 			u_rd <= rd;
-			ua <= a; ub <= b; uld <= ld; uea <= ea;
+			ua <= a; ub <= fp_ldw ? ld_w[95:64] : b; uld <= ld; uea <= ea; uldw <= ld_w;
 		end
-		u.ea_we <= go && x.op == OP_MOV && x.cond == 4'hA && rd;
+		u.ea_we <= go && ((x.op == OP_MOV && x.cond == 4'hA && rd) || fp_ldw);
 		if (go) begin
 			w <= x.n == N_WAIT;
 			case (x.un)
@@ -332,7 +339,7 @@ module ap68080_units
 		logic        bc_no, bc_un;                  // FBcc: the condition codes are not where it looks for them; it signals
 		ap68040_fpif #(.FINT_HW(FINT_ON), .FTRANS_HW(FTRANS_ON), .X080(X080_ON), .FPU_BANK(FPU_BANK)) fpif (.clk, .nreset(!rst), .ex_v(fp_v), .sub(u.cond), .fuse(u.sz == SZ_W), .ea_we(u.ea_we), .lcnt(u.sz == SZ_L), .eal(u.sz == SZ_B),
 			.imm(u.imm), .immb(u.imm_b), .av(ua), .bv(ub), .aw(u.w[31:16]), .bw(u.w[15:0]), .fb(ap68080_pkg::fb_on(u.fb, FPU_BANK)),
-			.dw_a(x.alt[31:16]), .dw_b(x.alt[15:0]), .dw_ld(go), .left(n0), .jam, .jam_rr(fp_jam), .piped(fp_piped), .slow(fp_slow), .stsy(fp_stsy), .ccb(fp_ccb), .cp_v(ex_fcp), .cp_t(x.alt[17]), .bc_w(x.imm_b[1:0]), .bc_p(x.imm[5:0]), .bc_t(fbc_tk), .bc_un, .bc_no, .ns, .st_rn(fst_rn), .st_ok, .bsy(fp_bsy), .st_ra(fst_ra), .st_rd(fst_rd), .latch(u_rd ? uld : latch), .ea(uea), .pc,
+			.dw_a(x.alt[31:16]), .dw_b(x.alt[15:0]), .dw_ld(go), .left(n0), .jam, .jam_rr(fp_jam), .piped(fp_piped), .slow(fp_slow), .stsy(fp_stsy), .ccb(fp_ccb), .cp_v(ex_fcp), .cp_t(x.alt[17]), .bc_w(x.imm_b[1:0]), .bc_p(x.imm[5:0]), .bc_t(fbc_tk), .bc_un, .bc_no, .ns, .st_rn(fst_rn), .st_ok, .bsy(fp_bsy), .st_ra(fst_ra), .st_rd(fst_rd), .st_r2(fst_r2), .get_r2(fget_r2), .latch(u_rd ? uld : latch), .ea(uea), .pc,
 			.safe(1'b1), .adv(!hold), .kill(1'b0), .hold, .res, .dkill, .taken, .xvec, .xfmt, .xnext, .xaddr, .xcommit, .st_kill,
 			.mv_slots(fp_slots), .cr_slots(), .sv_words(), .rs_words(), .fr_kind(fp_frame));
 		always_ff @(posedge clk) begin
@@ -345,14 +352,15 @@ module ap68080_units
 		// EX: a memory operand that is denormal or unnormal; a register that may be
 		always_comb begin
 			logic [2:0]  f;
-			logic        fz, bz, cz, den, l, cw, si;
+			logic        fz, bz, cz, dz, den, l, cw, si;
 			f   = x.alt[28:26];
 			fz  = a[19:0] == 20'd0;                       // the groups of bits beside each other, not one behind the other
 			bz  = b[30:0] == 31'd0;
+			dz  = LSW == 16 && rd ? ld_w[95:64] == 32'd0 : bz && !b[31];
 			cz  = (rd ? ld : latch) == 32'd0;
 			case (f)
 				3'd1:    den = a[30:23] == 8'd0 && !(fz && a[22:20] == 3'd0);
-				3'd5:    den = a[30:20] == 11'd0 && !(fz && bz && !b[31]);
+				3'd5:    den = a[30:20] == 11'd0 && !(fz && dz);
 				3'd2:    den = a[30:16] != 15'h7FFF && !b[31] && !(bz && cz);
 				default: den = 1'b0;
 			endcase
@@ -384,7 +392,7 @@ module ap68080_units
 `endif
 	end
 	else begin : g_nofpu
-		assign {fp_v, fp_dk, fp_tk, fp_x, fp_res, fp_slots, fp_frame, fp_jam, fp_piped, fp_slow, fp_stsy, fp_ccb, fbc_tk, rej, rej_x, rej_d, fst_rd, fp_bsy} = '0;
+		assign {fp_v, fp_dk, fp_tk, fp_x, fp_res, fp_slots, fp_frame, fp_jam, fp_piped, fp_slow, fp_stsy, fp_ccb, fbc_tk, rej, rej_x, rej_d, fst_rd, fst_r2, fget_r2, fp_bsy} = '0;
 		always_ff @(posedge clk) fp_fin <= u1 && u.un == U_FP;
 	end endgenerate
 
@@ -392,7 +400,7 @@ module ap68080_units
 	// AMMX
 	//----------------------------------------------------------------------
 	logic [31:0] am_res;                            // in T+3
-	ap68080_ammx ammx (.clk, .rst, .sub_n(x.cond), .opw_n(x.alt[15:0]), .ext_n(x.alt[31:16]), .st_ra(wst_ra), .st_rd(wst_rd), .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
+	ap68080_ammx #(.LSW(LSW)) ammx (.clk, .rst, .sub_n(x.cond), .opw_n(x.alt[15:0]), .ext_n(x.alt[31:16]), .st_ra(wst_ra), .st_pk(wst_pk), .st_lo(wst_lo), .st_rd(wst_rd), .ldw_n(rd), .ldw(uldw), .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
 
 	//----------------------------------------------------------------------
 	// control registers; NOP; cache maintenance.  The instruction cache is emptied when CACR.IE is cleared: no fetch hits while it

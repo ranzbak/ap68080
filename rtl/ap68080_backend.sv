@@ -146,14 +146,18 @@ module ap68080_backend
 	logic  [4:0]                 ccr_s0, owe, owe_s0;
 	logic  [4:0][2:0]            owt;
 	late_t                       wl;
-	commit_t [1:0]               cmt_wb;
+	commit_t [1:0]               cmt_c, cmt_wb;
 	ap68080_cmtq cmtq (.clk, .rst, .in(cmt_wb), .wl, .owe, .owe0(owe_s0), .owt, .lw, .u_res, .cmt);
 `endif
 	late_t                       lw;
 	logic                        ln_v, u_late;
-	logic  [4:0]                 ln_d, l_arch, wst_ra;
+	logic  [4:0]                 ln_d, l_arch;
+	logic  [5:0]                 wst_ra;
+	logic                        wst_pk;
+	logic  [1:0]                 wst_k;
 	logic  [2:0]                 now;
-	logic [63:0]                 wst_rd;
+	logic [127:0]                wst_rd, st_wn;  // st_wn: st_w a clock earlier
+	logic [31:0]                 wst_f2, fst_r2, fget_r2;
 	logic  [9:0]                 fst_ra;
 	logic  [7:0]                 fp_bsy;
 	logic  [4:0]                 fst_rn;
@@ -222,9 +226,9 @@ module ap68080_backend
 	assign dw_go = dw_v && !we_frz;
 	ap68080_werr werr (.clk, .rst, .dw_take(dw_go && dw_free), .dw_su(dw.su), .dw_be({dw.be[2], dw.be[1]}), .dw_i, .w_end, .w_bad, .w_addr, .w_data, .v(we_v), .st(we_st), .over(we_over), .pop(we_pop),
 		.push(we_push), .fa(we_fa), .data(we_data), .ssw(we_ssw));
-	ap68080_exec #(.PIPES(PIPES)) exec (.clk, .rst, .kill, .ag_v, .ag_x, .d1, .ra(ra_ex), .rfv(rfv_ex), .rfs(rfs_ex), .rd(rd_ex),
+	ap68080_exec #(.PIPES(PIPES), .LSW(LSW)) exec (.clk, .rst, .kill, .ag_v, .ag_x, .d1, .ra(ra_ex), .rfv(rfv_ex), .rfs(rfs_ex), .rd(rd_ex),
 		.ld_q, .ld_ex, .ld_wb, .st_ex_slot(ex_slot), .st_wb_slot(wb_slot), .ex_ea,
-		.ex_w, .ex_first, .ux, .ua, .ub, .u_fin, .u_dk, .u_tk, .u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .now, .wst_ra, .wst_rd, .fst_ra, .fst_rd, .fst_rn, .ex_fcp, .ex_fbc, .fbc_tk, .cut, .commit(commit_f), .l_arch, .ex_taken, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ex_last, .ex_lb, .w_lb, .w_tk, .w_wrong,
+		.ex_w, .ex_first, .ux, .ua, .ub, .u_fin, .u_dk, .u_tk, .u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .now, .wst_ra, .wst_pk, .wst_k, .wst_rd(wst_rd[127:64]), .fst_ra, .fst_rd, .fst_r2, .wst_f2, .fst_rn, .ex_fcp, .ex_fbc, .fbc_tk, .cut, .commit(commit_f), .l_arch, .ex_taken, .ex_u, .ex_trap, .ex_chk, .ex_odd, .ex_last, .ex_lb, .w_lb, .w_tk, .w_wrong,
 		.ex_v, .ex_d_v, .ex_d_reg, .ex_upd_v, .ex_upd_reg, .ex_upd_val, .ex_mis, .ex_tgt, .wb_res, .ccr, .ccr_load, .ccr_arch
 `ifndef SYNTHESIS
 		, .ccr_s0, .wl, .owe, .owe_s0, .owt
@@ -235,16 +239,34 @@ module ap68080_backend
 		.res, .ex_slow(again), .ex_flt, .ex_ag, .wb_ea, .wb_ssw, .fe_v, .fe_pc, .fe_fa, .st_busy(dw_busy), .we_v, .we_st, .we_push, .we_over, .we_fa, .we_data, .we_ssw, .we_pop, .we_frz, .we_ld, .ex_st, .ex_slot, .wb_res, .ccr, .kill, .redir(kredir), .jump, .hold, .target, .commit, .commit_f, .cut, .st_push, .ex_code, .st_code, .xi_busy, .refetch, .flushed, .ccr_load, .ccr_arch, .l_arch, .l_f(lw.f), .u_late,
 		.rf_we(cm_we), .rf_wa(cm_wa), .rf_wd(cm_wd), .ipl_n, .ipl_v20, .x_irq, .sr, .vbr, .sr_we, .sr_d, .x_v, .x_rt, .x_rpc(x_pc), .quiet, .nresetout, .idle, .halted, .x_ipc
 `ifndef SYNTHESIS
-		, .ccr_s0, .ex_ea, .ex_size, .cp_pcs, .cp_opw, .cp_fused, .cp_last, .cmt(cmt_wb)
+		, .ccr_s0, .ex_ea, .ex_size, .cp_pcs, .cp_opw, .cp_fused, .cp_last, .cmt(cmt_c)
 `endif
 		);
 	// (always slot 0: their uops come alone)
-	assign st_w = '0;
-	assign st_be = '0;
+	always_comb begin
+		st_wn = {wb_res[0], wst_k == WS_FR ? wst_f2 : fget_r2, 64'd0};
+		if (wst_k == WS_AM) st_wn = wst_rd;
+	end
+	generate if (LSW == 16) begin : g_stw
+		always_ff @(posedge clk) begin st_w <= st_wn; st_be <= 16'hFF00; end
+	end
+	else begin : g_stw
+		assign st_w = '0;
+		assign st_be = '0;
+		wire unused = &{1'b0, st_wn};
+	end endgenerate
+`ifndef SYNTHESIS
+	logic [3:0][1:0] wd;                         // WB, EX, DC3, DC2: ag_t.wide
+	always_ff @(posedge clk) wd <= {wd[2], ex_w ? wd[2] : wd[1], wd[0], d1.wide};
+	always_comb begin
+		cmt_wb = cmt_c;
+		if (LSW == 16 && cmt_c[0].store && wd[3] != 2'd0) begin cmt_wb[0].st_size = 3'd3; cmt_wb[0].st_be = 16'hFF00; cmt_wb[0].st_data = 128'(st_wn[127:64]); end
+	end
+`endif
 	generate if (1) begin : g_units
-		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON), .FINT_ON(FINT_ON), .FTRANS_ON(FTRANS_ON), .FPU_BANK(FPU_BANK), .PCR_M(PCR_M)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
-			.a(ua), .b(ub), .ld(ld_q), .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .we_v, .fin(u_fin), .fin_wait(u_wfin), .wake(u_wake), .no(u_no),
-			.u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_rd, .fst_ra, .fst_rd, .fst_rn, .ex_fcp, .ex_fbc, .fbc_tk, .fp_bsy, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_piped, .fp_slow, .fp_stsy, .fp_ccb, .rej(u_rej), .rej_x, .rej_d(u_rejd), .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
+		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON), .FINT_ON(FINT_ON), .FTRANS_ON(FTRANS_ON), .FPU_BANK(FPU_BANK), .PCR_M(PCR_M), .LSW(LSW)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
+			.a(ua), .b(ub), .ld(ld_q), .ld_w, .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .we_v, .fin(u_fin), .fin_wait(u_wfin), .wake(u_wake), .no(u_no),
+			.u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_pk, .wst_lo(wb_res[0]), .wst_rd, .fst_ra, .fst_rd, .fst_r2, .fget_r2, .fst_rn, .ex_fcp, .ex_fbc, .fbc_tk, .fp_bsy, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_piped, .fp_slow, .fp_stsy, .fp_ccb, .rej(u_rej), .rej_x, .rej_d(u_rejd), .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .cm_addr, .dc_do, .dc_op, .dc_rdy, .irq(x_irq), .dc_int, .dc_cut, .dc_wrap, .tt);
 	end endgenerate
 	ap68080_biu #(.LONG_LINE(LONG_LINE), .STORE_B2B(STORE_B2B), .LINE_WB(LINE_WB)) biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_pend, .dw_v(dw_go), .dw, .dw_data, .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .w_bad, .w_addr, .w_data, .dw_rdy(dw_free), .dw_busy, .dw_bus, .dr_v, .dr_fill, .dr,
