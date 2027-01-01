@@ -1,0 +1,7 @@
+fault: the screen goes off between two questions for a mode without a size, and its permission is taken back in every clock: the program stands still
+test: PART=10 tb/run_h01crit.sh
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -929 +929 @@
+-					if (!names) begin xp <= 1'b1; sq <= 1'b0; end
++					if (!names) xp <= 1'b1;

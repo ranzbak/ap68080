@@ -109,10 +109,11 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 
 	//---------------------------------------------------------------- the screen (S05's registers, the length of H01)
 	logic [15:0] smode = '0, smod = '0, ah = '0; logic [31:0] sptr = '0; logic half = 1'b0, cop = 1'b0, exempt = 1'b0;
-	// case 10.  +cw=<k>: what the Copper writes: 0 the modulo, 1 a mode of another length, 2 a mode, and the CPU's own was 0, 3 an address, 4 the mode 0 (+cper: off and on).  +cper=<n>: a new modulo every n clocks from then on (case 13: always).
-	// +fd=<n>: the flip and what follows it are in fast RAM, changed lines all, and begin n words behind the start of one: the fetch stops the CPU, as the sound's question does.  +fg=<n>: n words behind the flip a jump into the next such line.  +free: no write is on the bus then; +pre: the CPU has made the same flip before, so there is no push
-	int cw = 0, cper = 0, fd = -1, fg = -1; logic [15:0] cmo = '0; logic free = 1'b0, pre = 1'b0; initial begin free = $test$plusargs("free") != 0; pre = $test$plusargs("pre") != 0; end
-	initial begin void'($value$plusargs("cw=%d", cw)); void'($value$plusargs("cper=%d", cper)); void'($value$plusargs("fd=%d", fd)); void'($value$plusargs("fg=%d", fg)); end
+	// case 10.  +cw=<k>: what the Copper writes: 0 the modulo, 1 a mode of another length, 2 a mode, and the CPU's own was 0, 3 an address, 4 the mode 0 (+cper: off and on), 5 the mode 0, and the CPU's store is a mode without a size, which counts only with the screen on.  +cper=<n>: a new modulo every n clocks from then on (case 13: always).
+	// +fd=<n>: the flip and what follows it are in fast RAM, changed lines all, and begin n words behind the start of one: the fetch stops the CPU, as the sound's question does.  +fg=<n>: n words behind the flip a jump into the next such line.  +free: no write is on the bus then; +pre: the CPU has made the same flip before, so there is no push;
+	// +chg=<n>: ... and has changed n lines elsewhere since
+	int cw = 0, cper = 0, fd = -1, fg = -1, chg = 0; logic [15:0] cmo = '0; logic free = 1'b0, pre = 1'b0; initial begin free = $test$plusargs("free") != 0; pre = $test$plusargs("pre") != 0; end
+	initial begin void'($value$plusargs("cw=%d", cw)); void'($value$plusargs("cper=%d", cper)); void'($value$plusargs("fd=%d", fd)); void'($value$plusargs("fg=%d", fg)); void'($value$plusargs("chg=%d", chg)); end
 	int slate = 0, sbusy = 0, since = 0, ctrig = 0, cwait = 0, ci = -1; int slen = 0;
 	rng_t pic;
 	int lim = 6000000; initial void'($value$plusargs("lim=%d", lim));
@@ -295,8 +296,8 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 		end
 		else if (rst_n && cper != 0 && (dcase == 13 ? now > 50000 : cwait < 0)) begin if (now % cper == 0) begin cmo = cw == 4 ? 16'h0101 - cmo : cmo == 16'd2000 ? 16'd1900 : 16'd2000; tq.push_back({1'b0, cw == 4 ? 5'h1A : 5'h13, cmo}); end end
 		else if (rst_n && dcase == 10) begin if (cwait > 0) begin cwait--; if (cwait == 0) begin cwait = -1;
-				case (cw) 1, 2: tq.push_back({1'b0, 5'h1A, 16'h0B05}); 3: begin tq.push_back({1'b0, 5'h16, 16'h1106}); tq.push_back({1'b0, 5'h17, 16'd0}); end 4: tq.push_back({1'b0, 5'h1A, 16'd0}); default: tq.push_back({1'b0, 5'h13, 16'd2000}); endcase $display("%0d the Copper's modulo, xrun %0d hold %0d, waiting on the bus %08x", now, dut.backend.dcache.xrun, ehold, xfer_addr); end end
-			else if (cwait == 0 && m[ph(32'h5E08)] == 8'h55) cwait = dnop + 1; end
+				case (cw) 1, 2: tq.push_back({1'b0, 5'h1A, 16'h0B05}); 3: begin tq.push_back({1'b0, 5'h16, 16'h1106}); tq.push_back({1'b0, 5'h17, 16'd0}); end 4, 5: tq.push_back({1'b0, 5'h1A, 16'd0}); default: tq.push_back({1'b0, 5'h13, 16'd2000}); endcase $display("%0d the Copper's modulo, xrun %0d hold %0d, waiting on the bus %08x", now, dut.backend.dcache.xrun, ehold, xfer_addr); end end
+			else if (cwait == 0 && cxp < 0 && m[ph(32'h5E08)] == 8'h55) cwait = dnop + 1; end
 		else if (rst_n && dcase == 9) begin if (cwait > 0) begin cwait--; if (cwait == 0) begin tq.push_back({1'b0, 5'h13, 16'd2000}); $display("%0d the Copper's modulo, pushes so far %0d, xrun %0d hold %0d", now, n_push, dut.backend.dcache.xrun, ehold); end end
 			else if (cwait == 0 && dut.backend.dcache.xrun && irqs == 0 && m[ph(32'h5E08)] == 8'h55) cwait = dnop + 1; if (cwait == 0 && tq.size() != 0) cwait = -1; end
 		else if (rst_n && dcase == 0 && escr | (rst_n && dcase == 0 && $urandom_range(9) == 0) && $urandom_range(cmix == 0 ? 300 : cmix == 1 ? 3000 : cmix == 2 ? 30000 : 3000000) == 0 && tq.size() == 0) begin
@@ -588,13 +589,17 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 			w16(16'h33FC); w16(16'd5); w32(32'h00DFF260);
 			w16(16'h33FC); w16(16'd16); w32(32'h00DFF25E); w16(16'h33FC); w16(16'd16); w32(32'h00DFF25E); w16(16'h3C3C); w16(16'd100); w16(16'h51CE); w16(16'hFFFE);
 			if (cw == 2) begin w16(16'h33FC); w16(16'h0000); w32(32'h00DFF1F4); w16(16'h3C3C); w16(16'd6000); w16(16'h51CE); w16(16'hFFFE); end
-			if (pre) begin      // the same flip, and back to the card, so that nothing is new to the second one
-				for (int k = 0; k < 2; k++) begin w16(16'h23FC); w32(k == 0 ? 32'h11000000 : 32'h40050000); w32(32'h00DFF1EC); w16(16'h3C3C); w16(16'd6000); w16(16'h51CE); w16(16'hFFFE); end w16(16'h13FC); w16(16'h0055); w32(32'h5E08);
+			if (pre) begin      // the same flip, and back to the card, so that nothing is new to the second one (+cw=5: the picture stays in fast RAM)
+				for (int k = 0; k < 2; k++) begin w16(16'h23FC); w32(k == int'(cw == 5) ? 32'h11000000 : 32'h40050000); w32(32'h00DFF1EC); w16(16'h3C3C); w16(16'd6000); w16(16'h51CE); w16(16'hFFFE); end
+				if (chg != 0) begin w16(16'h207C); w32(32'h11800000); w16(16'h323C); w16(16'(chg - 1)); w16(16'h2080); w16(16'h2140); w16(16'd32); w16(16'h41E8); w16(16'd64); w16(16'h51C9); w16(16'hFFF4); end
+				w16(16'h13FC); w16(16'h0055); w32(32'h5E08);
 			end
 			if (fd >= 0) begin back = pc; pc = 32'h11900000; repeat (fd) w16(16'h7C00); end
 			if (!pre) begin w16(16'h13FC); w16(16'h0055); w32(32'h5E08); end if (!free) begin w16(16'h33FC); w16(16'd5); w32(32'h00DFF260); end
 			if (cw == 2) begin w16(16'h33FC); w16(16'h0000); w32(32'h00DFF1F4); end      // (an address is asked with the screen off only right behind a mode)
-			w16(16'h23FC); w32(32'h11000000); w32(32'h00DFF1EC); if (fg >= 0) begin repeat (fg) w16(16'h7C00); w16(16'h4EF9); w32(32'h11900200); pc = 32'h11900200; end w16(16'h3C3C); w16(16'd30000); w16(16'h51CE); w16(16'hFFFE);
+			if (cw == 5) begin w16(16'h33FC); w16(16'h0005); w32(32'h00DFF1F4); end
+			else begin w16(16'h23FC); w32(32'h11000000); w32(32'h00DFF1EC); end
+			if (fg >= 0) begin repeat (fg) w16(16'h7C00); w16(16'h4EF9); w32(32'h11900200); pc = 32'h11900200; end w16(16'h3C3C); w16(16'd30000); w16(16'h51CE); w16(16'hFFFE);
 			if (fd >= 0) begin
 				w16(16'h4EF9); w32(32'(back + 56)); pc = back;
 				for (int k = 0; k < 9; k += k == 3 ? 5 : 1) begin w16(16'h23FC); for (int i = 0; i < 4; i++) a4[8 * (3 - i) +: 8] = m[ph(32'h1190003C + 32'(64 * k + i))]; w32(a4); w32(32'h1190003C + 32'(64 * k)); end
@@ -735,6 +740,16 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 		if (ev && !ev_rd && ev_addr[31:2] == 30'(32'h00DFF260 >> 2) && m[ph(32'h5E08)] == 8'h55) io <= irqo;
 		else if (io > 0) io <= io - 1;
 		if (io == 0) begin irq <= 1'b1; io <= -1; end
+	end
+	// case 10, +cxp=<n>: the Copper's modulo n clocks behind each permission for a store of the screen's once the case has begun, +ixp=<n>: an interrupt n clocks behind it
+	int cxp = -1, ixp = -1, ca = -1, ia = -1; logic xq = 1'b0;
+	initial begin void'($value$plusargs("cxp=%d", cxp)); void'($value$plusargs("ixp=%d", ixp)); end
+	always_ff @(posedge clk) if (rst_n && dcase == 10 && (cxp >= 0 || ixp >= 0)) begin
+		logic xx; xx = dut.backend.dcache.g_ext.xp && m[ph(32'h5E08)] == 8'h55; xq <= xx;
+		if (xx && !xq) begin ca = cxp < 0 ? -1 : cxp + 1; ia = ixp < 0 ? -1 : ixp + 1; end
+		if (ca >= 0) ca = ca - 1; if (ia >= 0) ia = ia - 1;
+		if (ca == 0) tq.push_back({1'b0, 5'h13, 16'd2000});
+		if (ia == 0) irq <= 1'b1;
 	end
 	// case 11: the search has met the clock that it looks for
 	generate if (MAP) begin : g_met

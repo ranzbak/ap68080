@@ -243,8 +243,8 @@ With no mode on, a store to `$DFF1F4` is issued twice; no other store moves. The
   it to the Copper: the push begins with the Copper's first store (64 KB of dirty lines: 1.5 ms), so that picture may be shown before it is out. Once; from then on everything is write-through.
 - *A length that changes on the way* (the Copper writes the modulo while the CPU's store of the address waits for its push, or for a busy unit in the store buffer): the picture that then begins is longer than what was marked. So `scr_all` anywhere between
   question and store makes it "everything", and `scr_all` with `scr_n[0]` and `ext_busy` is remembered (`lag`) until everything is out: the two signals of `eaga_all` meet for one clock only, and an interrupt or a walk may be in the way in that one.
-- *... and while the CPU stands still* behind the last question: one of the sound's, or a fetch of a line that is changed in this cache, can stop it between the permission (`xp`) and the store. So the permission is taken back when the length changes or a screen
-  begins before the store has passed. Asked again it becomes "everything", and that holds whatever the Copper changes next: a store waits for one push more at the most, not for each change.
+- *... and while the CPU stands still* behind the last question: one of the sound's, or a fetch of a line that is changed in this cache, can stop it between the permission (`xp`) and the store. So the permission is taken back when the length changes
+  before the store has passed. Asked again it becomes "everything", and that holds whatever the Copper changes next: a store waits for one push more at the most, not for each change.
 - *A program that flips with two MOVE.W* instead of one MOVE.L stays at "everything write-through" (in a loop of 20,480 stores 19,456 written through and 1,024 kept, the reverse with a long word). Speed only.
 
 What the wrapper does beside: `ext_card` with `ext_stb`. `scr_n`: the length in blocks of 64 KB, rounded up. `scr_all`: high whenever `scr_n` does not count, **whether `ext_busy` holds a picture or not** (a program may write the mode first and
