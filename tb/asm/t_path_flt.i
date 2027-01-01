@@ -6,6 +6,8 @@
 ;  1  ... from a protected region into another		2  ... from memory to where none is ($020FFFxx, $0210000x): loads only
 ;  3  every access to one long word ends in a bus error, until the handler turns that off; lines are brought in
 ;  4  ... not cached		5  ... write-through: the line is here (a load does not see it)
+; (Memory in the handler: with a path of 4 bytes the long words in front of the one that fails are written already.  With LSW=16 none is: +cap=32775, or any
+; other number with bit 15, asks for that; W = 16 always does.)
 ; The error must name what a MOVE.L of the first long word that fails would (FA, SSW); no register, An or byte of memory has changed in the handler, and the
 ; stacked PC is the instruction's (but for a store that ended in a bus error: that is over, and the handler does the write that failed).  After RTE
 ; the instruction does all of it, once.  (1: no fault or too many, 2: PC, 3: FA, 4: SSW, 5: a register, 6: An, 7: memory in the handler, 8: the result)
@@ -14,7 +16,7 @@ VEC_IRQ	equ	unexp
 	include	"t_path.i"
 VBRC	equ	CW+$9C00		; the vectors: the stores behind a border reach address 0
 SNAP	equ	CW+$8800		; the handler's view
-SAVE	equ	CW+$8840		; 64 bytes around the operand
+SAVE	equ	CW+$8880		; 48 bytes around the operand
 REFS	equ	CW+$8900
 
 	begin	CB
@@ -166,7 +168,9 @@ one:	lea	codes(pc),a5
 	movec	d0,dtt0
 	cmp.w	#5,d4
 	bne.s	.nl
-	tst.b	([opa.l])		; the line is here
+	move.l	d5,a0			; the lines are here
+	tst.b	(a0)
+	tst.b	W-1(a0)
 	nop
 .nl:	cmp.w	#3,d4
 	blt.s	.nb
@@ -198,6 +202,7 @@ one:	lea	codes(pc),a5
 .ref:	clr.w	(refm).l
 .nor:	clr.w	(nf).l
 ; the instruction
+	moveq	#-1,d7			; (STOREMask's mask)
 	move.l	d5,a0
 	add.w	4(a5),a0
 	move.l	a0,(a0b).l
@@ -262,11 +267,26 @@ one:	lea	codes(pc),a5
 	cmp.l	(a0b).l,d0
 	bne	err
 	moveq	#7,d2
-	tst.w	(memok).l
+	ifeq	W-8
+	tst.l	d3
+	beq.s	.n5
+	tst.w	(CAP).l
+	bpl.s	.n6
+	endc
+.n5:	tst.w	(memok).l
 	bne	err
+.n6:
 ; the result: a0, then the same again without an error
 .result: moveq	#6,d2
 	move.l	(a0a).l,d0
+	cmp.w	#2,(cnum).l		; (no memory there: left, a0 stays)
+	bne.s	.r1
+	tst.l	d3
+	bmi.s	.r1
+	cmp.l	(a0b).l,d0
+	bne	err
+	bra	.done
+.r1:
 	moveq	#W,d1
 	move.l	(a5),a4
 	move.w	(a4),d4			; the instruction's word: its mode
@@ -279,10 +299,11 @@ one:	lea	codes(pc),a5
 	beq.s	.r4
 	moveq	#0,d1
 .r3:	add.l	d5,d1
-	add.w	4(a5),d1
+	move.l	d1,a1
+	add.w	4(a5),a1
 	bra.s	.r5
-.r4:	move.l	d5,d1
-.r5:	cmp.l	d0,d1
+.r4:	move.l	d5,a1
+.r5:	cmp.l	d0,a1
 	bne	err
 	moveq	#8,d2
 	tst.w	6(a5)
@@ -291,11 +312,7 @@ one:	lea	codes(pc),a5
 	setcr	CB,dtt0
 	bsr	olds
 	move.l	d5,a0
-	cmp.w	#2,(cnum).l		; (no memory there)
-	bne.s	.r6
-	tst.l	d3
-	bpl	.done
-.r6:	add.w	4(a5),a0
+	add.w	4(a5),a0
 	lea	.again(pc),a6
 	nop
 	jmp	(a4)
@@ -359,6 +376,7 @@ regs:	lea	(RES).l,a1
 
 err:	mulu.w	#1000,d2
 	add.l	(turn).l,d2
+	moveq	#0,d0
 	move.w	(cnum).l,d0
 	move.l	d0,(LOGREG).l
 	move.w	(onum).l,d0
