@@ -1,0 +1,154 @@
+# T087, part 1: 16 bytes a clock between data cache and AMMX
+
+2027-01-01, design only. Owner's decision of that day: the full 128-bit pipeline, unit and path. The unit: `T087-design.md`; signals and rules: `T087-contract.md`.
+**M** measured, **Y** yosys trial of a cut-down circuit that was never simulated, **C** calculated with the clock model, **E** estimate.
+
+## 1. In short
+- One step for a load or store of 16 bytes, **at any address inside a line, odd ones too**. Over the end of a line: also one step if both lines are in the cache (loads), 22 clocks more for stores.
+- Today's 64-bit LOAD and STORE (two steps of 32 bits) become one step each, FMOVE.D as well.
+- A store may follow the instruction that makes its value by 2 clocks instead of 5. That gains as much as the width: 3 clocks in nearly every loop.
+- Writes to the graphics card go out as one request of 16 bytes: up to twice today's 74.5 MB/s (E).
+- Cost: about 1,300 LUTs (Y x 0.70) and 300 for control (E), 1,270 FFs, **2 block RAM tiles** of the 6 to 7 that are left.
+- No separate 64-bit stage. The 8-byte case is one port of the same RAMs, so it is the first **test stop** inside this part (section 9), not a version that is replaced.
+
+Correction: ARCHITECTURE section 10 and the task text say the path is 64 bits. It is 32: a 64-bit LOAD is two steps (`AM_M` in `tools/ucode.py`).
+
+## 2. The data RAM
+64 KB in 4 ways; a way is 16 KB in 8 block RAMs of 18 Kbit, 2048 x 9: one for each **byte lane** (address bits 2-0). Today four of them share an address and each has one read and one write port.
+
+New: each lane has its own address, and both ports are used (true dual port, which every FPGA family has).
+- The bytes `ea` to `ea + 15` lie in each lane exactly twice, in two rows that follow each other. **Port A reads the first, port B the second.** So 16 bytes at any address are one read, with the block RAMs we have.
+- Lane `l` starts in the row of `ea`, or in the next one if `l < ea[2:0]`.
+- Up to 8 bytes need port A only. Port B then writes, as today's write port.
+- The row number counts on into the next set, so the bytes of the next line are read in the same clock (section 3).
+
+Looked at and not taken: 16 lanes of 1024 x 18. It keeps a free write port, but an odd address needs a second step, and half a pixel across in motion compensation always has one odd address of two.
+
+**Who gets the ports**
+| In DC1 | Port A | Port B |
+|---|---|---|
+| a load of more than 8 bytes | first row | second row |
+| a load of up to 8 bytes | its row | a store of up to 8 bytes leaves the buffer, or a fill writes |
+| anything else: store, compute step, nothing | a store of 16 bytes leaves the buffer through both | |
+
+A store in DC1 reads tags only, so a store step always frees the ports for an older one. Load, load, compute, store and even load, store, load, store run without a wait.
+**A line on its way**: the long words from memory are collected to 8 bytes and written through port B; one more such pair can wait. If wide loads hold port B so long that a third would come, the load loses and is issued again (about 10 clocks, rare).
+
+## 3. Clocks
+| Access | Today, 8 bytes | New, 8 bytes | New, 16 bytes |
+|---|---:|---:|---:|
+| Load, hit, aligned | 2 steps | 1 | **1** |
+| Load, hit, any address in a line | 2 | 1 | **1** |
+| Load over the end of a line, both lines here | 2 + 22 (M) | 1 | **1** |
+| ... one of them missing | replay and miss | the same | the same |
+| Store, hit, any address in a line | 2 steps | 1 | **1** |
+| Store over the end of a line | 2 + 22 (M) | 1 + 22 | 1 + 22 |
+| AMMX instruction with its operand in memory | 2 | 1 | **1** |
+| Value from a load to the next AMMX step | 2 later | 2 | 2 |
+| AMMX result to a store | 5 later | 2 | 2 |
+
+**Loads over the end of a line.** They matter: 15 of 64 addresses do it with 16 bytes, so the 22 clocks of today's way would cost 5 clocks for each load on average, more than all the rest of a motion compensation step.
+The two lines are in neighbouring sets, one even, one odd. So the tags are split into even and odd sets, two small block RAMs a way instead of one (+4 of 18 Kbit, 2 tiles), and both lines are looked up at once. Each lane then takes the way of its own line.
+If the second line lies in another 16 MB (DTT0/1 judge by 16 MB), is missing, or is on its way, today's pass over the second line does it. Integer loads that cross gain the same 22 clocks.
+Without this (the cheaper form): 2 tiles and about 150 LUTs less, 22 clocks for each crossing.
+
+**What limits one access a clock**: one load or store can enter DC1 in a clock, whatever its width (so never a V load beside an integer load); a loaded value waits one clock before it is used, which another step can fill; the branch back costs one empty clock.
+
+## 4. Loads
+- `ld_q` gets 128 bits: the first byte at the top. Integer operands keep taking the top 32. Bits 127-64 or all go to the AMMX unit; 127-64 to the FPU's operands a and b for doubles.
+- Way select for 2 x 8 lanes, then both halves turned by `ea[2:0]`: 819 LUTs against 342 today (Y), 4 to 5 levels, as deep as now.
+- The hold register (bytes read outside the RAMs: not cachable, second line) grows from 8 to 16 bytes.
+
+## 5. Stores
+- The third copy of the register file is read in DC2 as now, all 16 bytes, and goes along DC3, EX and WB.
+- **Store data from the unit in WB.** The result of the step 2 in front of the store is taken in WB in place of what DC2 read. `l_hold`'s rule for `wst` shrinks from four stages to one. About 120 LUTs (Y). It helps 64-bit programs the same way, and PACKUSWB to memory becomes "pack, then a store of the unit's register" (I234: 9 clocks less, M; why it costs them today is not proven).
+- **Buffer**: four entries as today, each up to 16 bytes at any address inside a line: the line, first and last byte (6 bits each), and the data by lanes in two rows. A 64-bit or 128-bit store is **one** entry. A store over the end of a line is two, by `push2`.
+- **Forwarding**
+
+| Load | Older store in the buffer | |
+|---|---|---|
+| 1 to 8 bytes | holds all of them | forwarded, also out of a 16-byte store. Needed: there is no instruction from a V register to Dn, so programs go through memory |
+| 1 to 8 bytes | holds some | issued again when the store is in the cache, as today |
+| more than 8 | holds any of them | issued again when it is in the cache. Forwarding these too: +75 LUTs (E). No loop looked at does it |
+| any AMMX load | the store is not in the buffer yet | issued again |
+
+- The compare: same line, and first and last byte against first and last byte, in place of today's lane masks.
+
+## 6. Where the bytes go
+| Store to | 16 bytes |
+|---|---|
+| Copyback line that is here | one clock, both ports; dirty bits of one or two 16-byte blocks |
+| Copyback, not here | the line is read first, as today |
+| Write-through (the graphics card), address a multiple of 16 | **one request of 16 bytes**, on the lines that dirty blocks use already (`mem_lreq`, `mem_lroom`, `mem_wv`, `LINE_WB`); refused by a memory (`mem_lno`): four long words, as today |
+| Write-through, other addresses, 8 bytes | long words, lowest address first, as today |
+| Not cachable (chipset, Honig, EAGA) | long words, lowest first, each once. One entry; the bus unit cuts it. Where the core looks at a register's value (`EXT_SCREEN`), a wide store counts as "could be a picture": the lines are pushed |
+| Not cachable load | long words into the hold register, each read once, as today |
+
+**The card**: today a long word takes 6.1 clocks (74.5 MB/s, M), 16 bytes 24. Writing back dirty lines costs 422 ns for 64 bytes (862 - 440, M), 12 clocks for 16 bytes. So up to twice as fast: Masagin's 8.0 ms for a picture would be 4 to 5 (E).
+To be looked at first: whether the collecting in front of the DDR3 (H02, A) passes such a request at once. Programs written in 64 bits do not gain here: two stores of 8 bytes are not joined.
+
+## 7. Faults
+A step is one group. It is killed in WB before a register, An or the buffer is written, so a fault in any of the 16 bytes changes nothing and the instruction starts again.
+The frame stays what it is for the 64-bit form: as if the access were long words, low address first: size long word, FA the first long word that fails, MA if it is not the first. DTT borders can only lie at a line's end, so one bit "second line" and the number of the failing long word from `dr_err` are enough.
+For the 128-bit form Apollo describes no frame. A bus error of a write names the bus unit's request, as today; for a 16-byte request its first address.
+
+## 8. FP doubles
+- **Load: nearly free.** The FPU's last step takes a and b, 32 bits each, and both can be `LD`. `FPU_K_LD8` becomes one step; the address for the frames (`cond 10`) comes with it.
+- **Store**: the same 64 bits as an AMMX store; DC2 has the whole double. One step less. After the load.
+- Extended, 12 bytes: three steps stay three in the first build.
+
+## 9. What it gains, and its stops
+For programs of today, 64 bits, clocks with the data in the cache:
+| Loop | Today | With this part | How known |
+|---|---:|---:|---|
+| RiVA inverse DCT + add, a block | 566 | about 440 | M less 24 loads, 8 stores, 8 x 9 clocks of PACKUSWB, 8 x 3 clocks of waiting stores |
+| the same, reordered by hand (`riva-ammx`) | 433 | about 400 | M less 24 loads, 8 stores |
+| Motion, half a pixel across, 8 bytes, no line crossed | 11.5 | 8 | M / C |
+| ... both directions | 30.8 | 23 | M / C |
+| each load that crosses a line | + 22 | + 0 | M / C |
+| AMMX copy, 8 bytes | 6.0 | 3.0 | M / C |
+| YUV to TrueColor, a pixel | 14.0 | about 7 | M / C; to the card 6.1 clocks a pixel for writing alone |
+| Masagin, alpha run (mysticdub), 4 pixels | 32.0 | 28 | M / C |
+| Masagin, fill, 8 bytes | 2.3 | 1.5 | M / C |
+| Ink: blend, mean, solver, 4 cells | 19 / 14.5 / 29 | 13 / 10 / 21 | M / C |
+| mpega, good mode (the usual one) | | nothing to notice | 28 AMMX instructions, outside the inner loops |
+| mpega, fast mode | | at most 10 % | E: 37 loads, 39 stores, 68 operands in memory among 290 AMMX instructions |
+
+Stops inside the part, each with all tests green:
+1. Lanes with addresses of their own, port A only: 64-bit LOAD, STORE, operands in one step, PACKUSWB, store data in WB. Already worth an image.
+2. Both ports: 16 bytes (tested from the bench, no instruction uses it yet).
+3. Split tags: loads over the end of a line.
+4. 16-byte requests to the card. 5. FP doubles.
+
+## 10. Size
+| | LUTs (Y) | FFs (Y) |
+|---|---:|---:|
+| Load side, DC3 | +477 | +472 |
+| Row numbers and port choice for the lanes | +260 | +190 |
+| Store side: data, buffer, forwarding, compare (of which store data in WB: 172) | +1,138 | +416 |
+| Hold register, collecting a fill | | +190 (E) |
+| Sum | +1,875, x 0.70 = **1,310** in Vivado | **+1,270** |
+| Control, second compare, bus request | 300 (E) | |
+
+Block RAM: data the same 16 tiles; tags +2 tiles. DSPs: none. First savings if space is short: no second tags (150 LUTs, 2 tiles), store data in WB (120 LUTs, but 3 clocks a loop: the last thing to drop).
+
+**Timing at 113 MHz, most dangerous first**
+1. DC2: tag RAM without an output register, compare, and now "which line" for 16 x 4 way selects. Way out: two sets of way selects in registers, joined in DC3.
+2. DC1: the row + 1 and + 2, the lane's choice and the port's choice in front of 32 block RAMs spread over the chip: 3 levels (Y) and long wires; today none. Way out: make the next row in AG beside the address.
+3. WB: result of the unit, choice, turning, buffer: 5 levels, and 128 wires each way between cache and AMMX unit.
+4. Placement: 2,000 FFs and 4,000 LUTs for T087 in a chip with 610 empty slices.
+All of it must be fitted out of context before anything is built on it: stop 2 is that point.
+
+## 11. Tests
+1. Cache bench: loads and stores of 8 and 16 bytes at all 64 offsets; hit, miss, half a line there, second line missing; copyback, write-through, not cachable. Result and final memory against a plain byte array.
+2. Store, then load: every pair of sizes 1, 2, 4, 8, 16 and offsets that touch, 0 to 6 instructions between; full buffer; two lines.
+3. Ports: wide loads in every clock while stores leave and a line comes in; the `got` bits never ahead of the data.
+4. Faults: each long word write-protected (border at a line's end) or with a bus error. Registers, An, frame against `ref/`. An interrupt at every clock.
+5. Reads and writes that must happen once and in order: `$DFF1EC`, `$DFF1F4`, Honig's registers, beside the 4-byte form.
+6. `ext_stb`, snoop, CPUSH, CINV, `snd_req` on a line a wide store is about to enter.
+7. 16-byte requests: accepted, refused, refused the second time, beside a line write, reset in the middle.
+8. All programs: same results with `LSW=16`, same clocks as today with `LSW=4`. Random AMMX programs with any address and aliasing stores. Lock step compares bytes, so check that it does not count accesses.
+9. Planted faults: one lane with the wrong row; second row not counted into the next set; the way of the first line used for the second; a store of 16 bytes leaving through one port; last byte off by one in the compare; store data taken from the wrong step, or after a kill; two long words of a chip register swapped; FA of the second line wrong; `got` set while a pair still waits.
+
+## 12. Fallback figures, the owner's choice
+An 8-byte path (stop 1 alone, old buffer format): +240 LUTs, +380 FFs (Y x 0.70). The 128-bit loops then take 1.1 to 2 times the clocks. Today's 4-byte path with a full-width unit: 1.3 to 3 times.
