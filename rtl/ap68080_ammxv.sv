@@ -482,7 +482,12 @@ module ap68080_ammxv
 	logic       [4:0] wq_d;
 	logic      [63:0] wq_r;
 	logic [1:0][1:0]  fwa, fwb;
-	always_ff @(posedge clk) begin wq_we <= v3 && !d3[5] && !rst ? we3[2:1] : 2'd0; wq_d <= d3[4:0]; wq_r <= r[127:64]; end
+	logic             vq_we;                                     // V0-V31
+	logic     [127:0] vq_r;
+	always_ff @(posedge clk) begin
+		wq_we <= v3 && !d3[5] && !rst ? we3[2:1] : 2'd0; wq_d <= d3[4:0]; wq_r <= r[127:64];
+		vq_we <= v3 && d3[5] && !rst && we3[0]; vq_r <= r;
+	end
 	assign fwa = {1'b0, sa_h == 2'd1, 1'b0, sa_l == 2'd1};
 	assign fwb = {1'b0, fb_h, 1'b0, fb_l};
 `endif

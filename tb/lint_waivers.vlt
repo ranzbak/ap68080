@@ -130,4 +130,5 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammxv.sv" -match "*'x'*"
 lint_off -rule UNUSEDSIGNAL -file "*/gen/ap68080_v128.svh" -match "*'w2'*"
 // What the benches look at.
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammxv.sv" -match "*'wq_*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammxv.sv" -match "*'vq_*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammxv.sv" -match "*'fw*"
