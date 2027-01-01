@@ -5,6 +5,7 @@
 // One step() is one of: an instruction with the exception processing it causes; the processing of a pending trace;
 // the processing of an interrupt.  The 68080 additions (Config::x080) are from the 68080 manual's pages, named at each group.
 #pragma once
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -13,6 +14,7 @@ using u8 = uint8_t;
 using u16 = uint16_t;
 using u32 = uint32_t;
 using u64 = uint64_t;
+namespace v128 { struct Row; }
 
 // Memory as the processor's bus sees it.  An access lies inside one aligned long word; size 1, 2 or 4 bytes, the data
 // right-aligned.  The answer is false for a bus error.
@@ -29,6 +31,7 @@ struct Config {
 	bool fint_hw = true;    // FINT and FINTRZ in hardware (doc/ISA.md section 5)
 	bool ftrans_hw = false; // FSIN, FCOS, FSINCOS and FTAN in the core (T072)
 	bool x080 = false;      // the 68080 additions (doc/ISA.md sections 3 and 6)
+	bool ammx128 = false;   // with x080: the 128-bit AMMX, V0-V31, and the moves of 8 and 16 bytes (T087)
 	int  fpu_bank = 0;      // FP8 to FP31 behind a BANK prefix (T082): 1 two operands, 2 also three
 	int  pcr_mode = 1;      // MOVEC PCR: 0 never, 1 once PCR_KEY was written to it, 2 always (decision D4, task T043)
 };
@@ -98,6 +101,8 @@ public:
 	} w;
 	u64   q(int n) const { return n < 8 ? u64(w.hi[n]) << 32 | r[n] : w.e[n - 8]; }      // as AMMX numbers them: D0-D7, E0-E23
 	void  set_q(int n, u64 v) { if (n < 8) { w.hi[n] = v >> 32; r[n] = u32(v); } else w.e[n - 8] = v; }
+	using Vec = std::array<u8, 16>;
+	Vec   vr[32] = {};      // V0-V31; byte 0 is the one at the lowest address
 	// Proposal for T043: on a 68080 this write only switches superscalar execution on, as it is
 	static constexpr u32 PCR_KEY = 0x04400101;
 	u32   usp() const { return sr & S ? sp[0] : r[15]; }
@@ -204,6 +209,9 @@ private:
 	void  bank_prefix(), mac(), ammx(), perm();
 	bool  move080();                                 // the $0E00 group; false: it is a MOVES
 	Ea    nea(int size, int bank, bool dest, bool mem_only);
+	void  ammx128(u16 x, const v128::Row &t);
+	bool  vmove();                                   // VMOVE8, VMOVE16 and the counted ones; false: it is a CAS, CMP2 or CHK2
+	void  rd_v(u32 a, u8 *p, int n), wr_v(u32 a, const u8 *p, int n, u32 on = ~0u);
 	void  store_q(u32 a, u64 v, int mask = -1);      // mask: bit 7 is the first byte; -1: none
 
 	// FPU (ref_fpu.cpp)
