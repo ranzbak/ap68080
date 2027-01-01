@@ -677,6 +677,24 @@ line, else one read of the 64-bit lane). One AMMX uop per clock, alone in slot 0
 - **Second results** (BFLY, UNPACK, VMERGE: register d + 1) are made in the next clock from a and b, which then keep their values.
 - **Eight multipliers**, 25 x 18 bits, one per word.
 - The file is 64 x 64 bits for the upper half (0-31 the wide file, 32-63 V0-V31) and 32 x 64 for the lower one, three copies: 396 LUTs.
+**Clocks** of both forms with `LSW=16` (steps measured in the whole core, data in the cache, 1,600 times each; the waits measured for add, multiply, VMERGE and LOAD, for the others they follow from section 3; the 64-bit form costs the same as the 128-bit one
+wherever both have the instruction; an operand in memory costs nothing extra):
+
+| Instruction | Steps = clocks | Next AMMX step that uses the result | A store of the result |
+|---|---:|---:|---:|
+| Any operation with one result, not in a row below: add, subtract, average, compare, minimum, logic, VLSR1, C2P, SPLAT (from Dn, En, V or memory), LSLQ, LSRQ | 1 | 1 clock wait | 1 clock wait |
+| PACK to a register | 1 | 1 | 1 |
+| PACK to memory | 2 | - | - |
+| LOAD, STORE, STOREMask; VLOADM and VSTOREM: for each register | 1 | 1 | 1 (of a loaded register) |
+| Multiply: VMULA, VMULHW and the 64-bit PMULL, PMULH, PMUL88, PMULA | 2 | 1 | 1 |
+| BSEL, VPERM | 2 | 1 | 1 |
+| Two results: VMERGE, UNPACK, BFLY | 2 | first 0, second 1 | 1 |
+| TRANSHI, TRANSLO | 3 | 1 | 1 |
+| With a full `#imm` of 8 or 16 bytes | 10 | 1 | 1 |
+
+The `#imm` rows are the fetch's: an instruction of more than five words takes its slow way, with the length worked out first. A constant belongs in a register.
+Nothing goes beside an AMMX step: an integer instruction in between costs a clock, two that pair with each other cost one clock together.
+
 - **A B register as base** goes through section 8's wrapper: `PRE_X` loads it into T4, the record's `ba` puts T4 in the place of the address register,
   `POST_X` writes it back after (Bn)+ and -(Bn).
 - **LOADI, STOREI**: the number of the register goes to the units (`LATCH`) and comes back to D3 as `ix`. The microcode waits for it (`JC_IX_WAIT`); `issue`

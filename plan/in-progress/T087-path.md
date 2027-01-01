@@ -134,6 +134,15 @@ Stops inside the part, each with all tests green:
 
 Block RAM: data the same 16 tiles; tags +2 tiles. DSPs: none. First savings if space is short: no second tags (150 LUTs, 2 tiles), store data in WB (120 LUTs, but 3 clocks a loop: the last thing to drop).
 
+**What the data cache could still give back** (not built: the first four cost clocks, the owner wants the full width; LUTs are estimates, 2027-01-01, for the day space runs out)
+| | LUTs | Price |
+|---|---:|---|
+| `TWO_LN=0` (a switch) | about -110, and 2 block RAM tiles | 22 clocks for each load over a line's end: 15 of 64 addresses |
+| No forwarding from stores of 8 and 16 bytes | about -150 | some 10 clocks more for each V to Dn through memory |
+| A store of 16 bytes writes the cache in two steps, through port B only | about -80 | a copy loop of load 16, store 16 takes 3 clocks in place of 2 |
+| Loads compared with waiting stores by line only | about -100 | every load near a waiting store to its line comes again, about 10 clocks: do not |
+| Way select by the reset of the block RAMs' output registers | -128 (Y), and 64 FFs | no clocks; the tag compare then ends at 64 pins all over the chip: try it alone |
+
 **Timing at 113 MHz, most dangerous first**
 1. DC2: tag RAM without an output register, compare, and now "which line" for 16 x 4 way selects. Way out: two sets of way selects in registers, joined in DC3.
 2. DC1: the row + 1 and + 2, the lane's choice and the port's choice in front of 32 block RAMs spread over the chip: 3 levels (Y) and long wires; today none. Way out: make the next row in AG beside the address.

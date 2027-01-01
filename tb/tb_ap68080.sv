@@ -80,7 +80,8 @@
 //               bit 2 two pipes, bit 3 AMMX, bit 4 FINT, bits 6:5 PCR_MODE //
 //               bit 7 FSIN, FCOS, FSINCOS and FTAN; bits 11:8 PAIR_UN, LU, //
 //               MA, ST; bit 12 EXT_WRITER; bits 14:13 FPU_BANK;            //
-//               bit 15 EXT_SCREEN; bit 16 EXT_MAP; bit 17 AMMX128          //
+//               bit 15 EXT_SCREEN; bit 16 EXT_MAP; bit 17 AMMX128;         //
+//               bit 18 LSW = 16                                            //
 //   $F2F4 long  poke data;  $F2F0 long  poke: memory at the written        //
 //               address = the data, behind the core's back (DMA)           //
 //   $F2F8 long  counts the pairs that commit (instructions in slot 1)      //
@@ -602,7 +603,7 @@ initial begin
 	mem.mem[16'hF160 >> 2] = {cap[15:0], 16'h0000};
 	mem.mem[16'hF170 >> 2] = {15'd0, irq_rand, 16'd0};
 	mem.mem[16'hF174 >> 2] = '0;
-	mem.mem[16'hF2E8 >> 2] = {14'd0, 1'(`AMMX128), 1'(`EXT_MAP), 1'(`EXT_SCREEN), 2'(`X080 && `FINT_HW ? `FPU_BANK : 0), 1'(`EXT_WRITER), 1'(`PAIR_UN), 1'(`PAIR_LU), 1'(`PAIR_MA), 1'(`PAIR_ST), 1'(`FTRANS_HW), 2'(`PCR_MODE), 1'(`FINT_HW), 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
+	mem.mem[16'hF2E8 >> 2] = {13'd0, `LSW == 16, 1'(`AMMX128), 1'(`EXT_MAP), 1'(`EXT_SCREEN), 2'(`X080 && `FINT_HW ? `FPU_BANK : 0), 1'(`EXT_WRITER), 1'(`PAIR_UN), 1'(`PAIR_LU), 1'(`PAIR_MA), 1'(`PAIR_ST), 1'(`FTRANS_HW), 2'(`PCR_MODE), 1'(`FINT_HW), 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
 	repeat (16) @(posedge clk);
 	rst_n = 1'b1;
 	while (result == 0 && cycles < timeout) begin

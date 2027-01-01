@@ -283,6 +283,34 @@ dreg	macro
 	move.l	4(a1),d4
 	cmp.l	20(a1),d4
 	fail_ne
+	move.w	#3070+\1,d5		; the multiplier makes Dn, then a store
+	rr	8,9,3,$11
+	fill	8
+	move.l	12(a0),d3
+	moveq	#77,d2
+	fill	4
+	muls.l	d2,d3
+	fill	\1-1
+	mm	$11,3,0,$04
+	move.l	12(a0),d4
+	muls.l	d2,d4
+	cmp.l	4(a1),d4
+	fail_ne
+	move.w	#3080+\1,d5		; ... and right behind an AMMX step that makes it as well
+	rr	8,9,2,$11
+	muls.l	d4,d2
+	fill	\1-1
+	mm	$11,2,0,$04
+	rr	8,9,12,$11
+	mm	$29,12,0,$04
+	dc.w	16
+	move.l	(a1),d6
+	cmp.l	16(a1),d6
+	fail_ne
+	move.l	20(a1),d6
+	muls.l	d4,d6
+	cmp.l	4(a1),d6
+	fail_ne
 	addq.l	#4,a0
 	dbra	d7,.l\@
 	endm
@@ -469,6 +497,22 @@ ovl	macro
 	addq.w	#1,d1
 	cmp.w	#66,d1
 	bne	.fo
+	move.w	#5090,d5		; four registers right behind each other
+	lea	(four).l,a0
+	lea	(OUT).l,a1
+	fmove.d	(a0)+,fp0
+	fmove.d	(a0)+,fp1
+	fmove.d	(a0)+,fp2
+	fmove.d	(a0)+,fp3
+	fmove.d	fp0,(a1)+
+	fmove.d	fp1,(a1)+
+	fmove.d	fp2,(a1)+
+	fmove.d	fp3,(a1)+
+	moveq	#7,d7
+.f4:	move.l	-(a1),d6
+	cmp.l	-(a0),d6
+	fail_ne
+	dbra	d7,.f4
 	move.w	#5100,d5		; what the FPU does not take at once: zeros, infinities, NaN, denormals
 	lea	(odd).l,a0
 	lea	(OUT).l,a1
@@ -571,6 +615,7 @@ fail:	moveq	#0,d0
 	stop	#$2700
 
 	cnop	0,16
+four:	dc.l	$3FF80000,$11111111,$40080001,$22222222,$40100002,$33333333,$40180003,$44444444
 odd:	dc.l	0,0
 	dc.l	$80000000,0
 	dc.l	0,1			; a denormal by its second long word only
