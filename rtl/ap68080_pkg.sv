@@ -247,6 +247,7 @@ package ap68080_pkg;
 		logic        tmp;          // T<k> instead of it: a load goes there, or a move comes from there
 		logic  [1:0] k;
 		logic        drop;         // what is loaded is not written
+		logic        rs;           // not the transfer yet, but the read of a wide file's register for it, into T5
 		logic  [9:0] off;          // bytes from the base
 		logic [10:0] amt;
 	} vlist_t;
@@ -271,9 +272,9 @@ package ap68080_pkg;
 	// clocks from EX to the clock in which the result stands in the register and is written: 2 to 4
 	localparam logic [2:0] N_SH = 3'd2, N_ROX = 3'd3, N_AM = 3'd4, N_MUL = 3'd4;
 	localparam logic [2:0] N_ACC = 3'd5;          // MOVEC from or to an accumulator: the MACL right before it has finished
-	typedef struct packed {        // a register of the wide file (AMMX)
+	typedef struct packed {        // a register of the wide file (AMMX); 32 to 63: V0-V31
 		logic        v;
-		logic  [4:0] r;
+		logic  [5:0] r;
 	} wreg_t;
 	// An FPU uop.  ov: it may leave EX at once, for all that can be known at issue.  The registers that it reads (s, d) and writes (t; d without a third operand).
 	// lng: the FPU's state machine does it, nothing goes beside it.  sys: a uop that writes FPCR or takes a state frame
@@ -326,6 +327,8 @@ package ap68080_pkg;
 		logic        late;       // see N_SH
 		logic  [1:0] frd;        // reads X; reads N, Z, V or C
 		wreg_t       wa, wb, wd; // AMMX: registers read and written
+		logic        v;          // AMMX: the 128-bit form
+		logic  [2:0] amt_h;      // bits 10:8 of u.upd_amt (AMMX128)
 		logic        wst;        // stores half of the wide register wb, or a long word of an FP register (OP_FPU): no unit, DC2 reads it
 		freg_t       fp;
 		fbank_t      fb;
@@ -364,6 +367,7 @@ package ap68080_pkg;
 		unit_t       un;
 		logic  [2:0] n;
 		logic        late, wst, swp;
+		logic        v;          // uop_t.v
 		logic        last;       // of its instruction
 		logic        lb;         // slot 1: a Bcc that reads the flags of slot 0.  It is resolved in WB, from the CCR (FUSE)
 	} ex_t;
@@ -386,6 +390,7 @@ package ap68080_pkg;
 		logic        late;       // d_v and ccr_we are 0 then, and these say what the unit writes:
 		logic        l_d;
 		logic  [4:0] l_we;
+		logic        v;          // uop_t.v
 		logic        last;
 		logic        lb;         // (br is BR_NONE then)
 	} ee_t;

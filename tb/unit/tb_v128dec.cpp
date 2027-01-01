@@ -17,9 +17,9 @@ struct Mem : Bus {
 	bool read(u32 a, int n, int fc, u32 &d) override { d = fc == 6 && a - 0x1000 < 16 ? w[(a - 0x1000) >> 2] : fc == 5 && a < 0x400 ? 0x2000 : 0; return n > 0; }
 	bool write(u32, int, int, u32) override { return true; }
 };
-enum K { R, M, Q, BR, BM, BQ, R2, M2, Q2, SR, PS, ST, LLD, LST, OTHER = 15 };
-// steps without the wide data path; a list's are the walker's
-static const int steps_of[] = {1, 2, 2, 2, 3, 3, 2, 3, 3, 1, 2, 2, -1, -1};
+enum K { R, M, Q, BR, BM, BQ, R2, M2, Q2, SR, PS, ST, LLD, LST, LD1, MSK, OTHER = 31 };
+// with the wide data path (LSW=16); a list's are the walker's
+static const int steps_of[] = {1, 1, 2, 2, 2, 3, 2, 2, 3, 1, 2, 1, -1, -1, 1, 1};
 
 static const v128::Row *row_of(unsigned x, unsigned op) {
 	for (auto &r : v128::rows) if (r.code == (x & 0xFF) && (r.b < 0 || unsigned(r.b) == ((op >> 7 & 1) << 4 | x >> 12))) return &r;
@@ -31,10 +31,10 @@ static K routine(const v128::Row &r, unsigned op, unsigned x) {
 	const bool reg = mode < 2, imm = (op & 0x3F) == 0x3C;
 	switch (r.kind) {
 	case SPLAT:  return R;
-	case MASK:   return ST;                                        // (until it has a routine of its own)
+	case MASK:   return MSK;
 	case STORE:  return reg ? SR : PS;
 	case PAIR:   return reg ? R2 : imm ? Q2 : M2;
-	case LIST_V: if (!(op & 0x40) && !(x & 0xF00)) return r.op == O_LD ? M : ST; [[fallthrough]];
+	case LIST_V: if (!(op & 0x40) && !(x & 0xF00)) return r.op == O_LD ? LD1 : ST; [[fallthrough]];
 	case LIST_D: case LIST_A: return r.op == O_LD ? LLD : LST;
 	default: break;
 	}
@@ -86,7 +86,7 @@ int main(int argc, char **argv) {
 	top.v = 0;
 	for (int i = 0; i < 10; i++) clock();
 	if (!q.empty()) bad++;
-	for (int k = 0; k < 14; k++) if (on && !used[k]) { printf("routine %d never came\n", k); bad++; }
+	for (int k = 0; k < 16; k++) if (on && !used[k]) { printf("routine %d never came\n", k); bad++; }
 	printf("%s v128dec AMMX128=%d: %ld instructions, %ld of the 128-bit form, %ld traps, %ld wrong\n", bad ? "FAIL" : "PASS", on, n, n128, ntrap, bad);
 	return bad != 0;
 }

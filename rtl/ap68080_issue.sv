@@ -422,7 +422,7 @@ module ap68080_issue
 	logic  m_v;
 	assign sq = '{s_use1: s_use1, ptr: ptr, ptr1: ptr1, ind0: ind0, ind1: ind1, ixr: ixr, mv_act: mv_on, mv_one: mv_one, mv_an: mv_an, mv_ld: mv_ld,
 	              mv_t11: mv_t11, mv_n: mv_n, mv_off: mv_off, mv_add: mv_add, mv_mask: mv_mask, vl: vl};
-	ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK), .LSW(LSW), .VB(PIPES > 1)) iu (.clk, .rst, .flush, .emit, .aq(h_aq), .mv(h_mv), .rec(h), .word(uw), .sq, .use0, .use1,
+	ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK), .LSW(LSW), .AMMX128(AMMX128), .VB(PIPES > 1)) iu (.clk, .rst, .flush, .emit, .aq(h_aq), .mv(h_mv), .rec(h), .word(uw), .sq, .use0, .use1,
 		.h_tg(tgs[PIPES > 1 && h_lane ? PIPES-1 : 0]), .sp_reg, .m_v, .u_v(u_v[0]), .u(u[0]));
 	assign empty = !h_v && !(|ne) && !m_v;
 endmodule

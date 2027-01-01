@@ -91,14 +91,16 @@ int main(int argc, char **argv) {
 				u32 base = md.em <= 4 ? rb : md.em == 5 ? rb + int16_t(e) : md.em == 6 ? (bs ? 0 : rb) + xn : md.em == 8 ? 0x2468 : md.em == 9 ? 0x1004 + int16_t(e) : (bs ? 0 : 0x1004) + xn;
 				top.op = op; top.x = x; top.m = md.em; top.r = r; top.xr = e >> 12 & 7; top.xa = e >> 15; top.bs = bs; top.is = is; top.ba = ba;
 				top.load = 1; clock();
-				int i = 0, tr = 0; bool end = false;
-				for (; !end && i < 40; i++) {
+				int i = 0, tr = 0; bool end = false, rs = false; u32 t5 = 0;      // rs: what is stored next has gone to T5
+				for (; !end && i < 80; i++) {
 					if (!again && tr == cut && top.t) {                    // a fault: its frame goes to A7
 						if (g.ab[7] != r0.ab[7] || (md.em <= 6 && !bs && g.ab[bn] != r0.ab[bn])) { if (++bad <= 10) printf("%04x %04x: A7 or the base is gone at a fault in transfer %d\n", op, x, tr); }
 						break;
 					}
 					if (rng() % 4 == 0) { clock(); i--; continue; }        // the queue behind is full
 					end = top.last;
+					if (top.rs != (top.t && !load && !top.low && row.kind != v128::LIST_V && !rs)) { bad++; printf("%04x %04x: register %d is read first: %d\n", op, x, top.n, top.rs); }
+					if (top.rs) { rs = true; if (end) bad++; t5 = la ? g.ab[top.n] : g.q[top.n]; top.step = 1; clock(); continue; }
 					auto put = [&](int q, u32 v) { if (la) g.ab[q] = v; else g.q[q] = v; };
 					auto get = [&](int q) { return la ? g.ab[q] : g.q[q]; };
 					if (top.low != (la ? top.n < 8 : top.n < 8 && row.kind == v128::LIST_D)) { bad++; printf("%04x %04x: register %d in the wrong file\n", op, x, top.n); }
@@ -106,7 +108,7 @@ int main(int argc, char **argv) {
 						const u32 a = base + u32(int32_t(top.off << 22) >> 22);
 						if (md.em == 3 && top.off != tr * row.bytes) bad++;
 						if (row.kind == v128::LIST_V) { if (load) memcpy(&g.v[top.n], m2.d + (a & 0xFFFF), 16); else for (int j = 0; j < 16; j++) m2.d[(a + j) & 0xFFFF] = g.v[top.n][j]; }
-						else if (!load) m2.write(a, 4, 5, get(top.n));
+						else if (!load) { m2.write(a, 4, 5, rs ? t5 : get(top.n)); rs = false; }
 						else if (top.tmp) { t[top.k] = m2.l(a); held++; }
 						else if (!top.drop) put(top.n, m2.l(a));
 						tr++;

@@ -12,7 +12,7 @@ module v128dec
 	output logic             on, r_v, r_128,
 	output logic [7:0]       exc,
 	output logic             pre,                 // a B register gives the address: PRE_X comes first
-	output logic [3:0]       k,                   // the routine: a place in the list below, 15: another
+	output logic [4:0]       k,                   // the routine: a place in the list below, 31: another
 	output logic [1:0]       sz,
 	output logic [3:0]       ilen,
 	output logic [3:0]       steps                // of the routine, up to the first uop with `last`, each word once
@@ -20,6 +20,7 @@ module v128dec
 	logic [UW-1:0] urom [1024];
 	initial begin
 		`include "gen/ap68040_ucode_init.svh"
+		`include "gen/ap68080_ucode_w.svh"
 	end
 	typedef struct packed {logic v, part; logic [15:0] op, x;} in_t;
 	in_t                 p [3];
@@ -46,10 +47,11 @@ module v128dec
 	assign pre = r[0].rt == UA_PRE_X;
 	wire logic [9:0] rt = pre ? r[0].rt2 : r[0].rt;
 	always_comb case (rt)
-		UA_AM_R:  k = 4'd0;  UA_AM_M:  k = 4'd1;  UA_AM_Q:  k = 4'd2;  UA_AM_BR: k = 4'd3;  UA_AM_BM: k = 4'd4;  UA_AM_BQ: k = 4'd5;
-		UA_AM_2R: k = 4'd6;  UA_AM_2M: k = 4'd7;  UA_AM_2Q: k = 4'd8;  UA_AM_SR: k = 4'd9;  UA_AM_PS: k = 4'd10; UA_AM_ST: k = 4'd11;
-		UA_MOVEM_MR + 10'd1: k = 4'd12;  UA_MOVEM_RM + 10'd1: k = 4'd13;
-		default:  k = 4'd15;
+		UA_AM_R:  k = 5'd0;  UA_AM_M:  k = 5'd1;  UA_AM_Q:  k = 5'd2;  UA_AM_BR: k = 5'd3;  UA_AM_BM: k = 5'd4;  UA_AM_BQ: k = 5'd5;
+		UA_AM_2R: k = 5'd6;  UA_AM_2M: k = 5'd7;  UA_AM_2Q: k = 5'd8;  UA_AM_SR: k = 5'd9;  UA_AM_PS: k = 5'd10; UA_AM_ST: k = 5'd11;
+		UA_MOVEM_MR + 10'd1: k = 5'd12;  UA_MOVEM_RM + 10'd1: k = 5'd13;
+		UA_AM_M + 10'd1: k = 5'd14;  UA_AM_ST + 10'd1: k = 5'd15;       // VLOADM of one register; STOREMask
+		default:  k = 5'd31;
 	endcase
 	always_comb begin
 		logic [9:0] a;

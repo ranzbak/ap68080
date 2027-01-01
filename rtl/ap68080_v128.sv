@@ -56,8 +56,8 @@ module ap68080_v128
 			C_PAIR:  rt = rg ? UA_AM_2R : im ? UA_AM_2Q : UA_AM_2M;
 			C_PACK:  rt = rg ? UA_AM_SR : UA_AM_PS;
 			C_SPLAT: rt = UA_AM_R;                // (its operand is an ordinary one, of sz)
-			C_MASK:  rt = UA_AM_ST;
-			C_LD:    rt = UA_AM_M;
+			C_MASK:  rt = UA_AM_ST + 10'd1;      // (LSW=16's microcode)
+			C_LD:    rt = UA_AM_M + 10'd1;
 			C_ST:    rt = UA_AM_ST;
 			C_LLD:   rt = UA_MOVEM_MR + 10'd1;
 			C_LST:   rt = UA_MOVEM_RM + 10'd1;

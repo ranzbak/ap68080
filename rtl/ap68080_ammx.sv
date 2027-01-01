@@ -197,6 +197,10 @@ module ap68080_ammx
 	logic [31:0] ta, tb, mr;
 	logic  [3:0] g1;
 	wire         unused = &{1'b0, g1};
+`ifndef SYNTHESIS
+	wire logic         vq_we = 1'b0;     // (tb/lock_tap.sv has to find the names of ap68080_ammxv.sv)
+	wire logic [127:0] vq_r = '0;
+`endif
 	function automatic logic [31:0] up(input logic [15:0] x);
 		up = {8'd0, x[15:11], x[15:13], x[10:5], x[10:9], x[4:0], x[4:2]};
 	endfunction

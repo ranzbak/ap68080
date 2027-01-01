@@ -149,7 +149,7 @@ module ap68080_backend
 	logic  [4:0][2:0]            owt;
 	late_t                       wl;
 	commit_t [1:0]               cmt_c, cmt_wb;
-	ap68080_cmtq cmtq (.clk, .rst, .in(cmt_wb), .wl, .owe, .owe0(owe_s0), .owt, .lw, .u_res, .cmt);
+	ap68080_cmtq cmtq (.clk, .rst, .in(cmt_wb), .in_16(AMMX128 && cmt_c[0].store && wd[3][1]), .st_be, .wl, .owe, .owe0(owe_s0), .owt, .lw, .u_res, .cmt);
 `endif
 	late_t                       lw;
 	logic                        ln_v, u_late;
@@ -214,7 +214,7 @@ module ap68080_backend
 	ap68080_rf #(.NW(PIPES + 1), .NR(2 * PIPES + 2), .DW(32), .NX(PIPES)) low (.clk, .we(rf_we), .wa(rf_wa), .wd(rf_wd),
 		.ra({ra_ex, ra_ag}), .xd((32*PIPES)'({n_res, ex_upd_val})), .fv({rfv_ex, 2'b00}), .fs({rfs_ex, 6'd0}), .rd({rd_ex, rd_ag}));
 	ap68080_rf #(.NW(1), .NR(3), .DW(64)) wide (.clk, .we(w_we), .wa(w_wa), .wd(w_wd), .ra(w_ra), .xd('0), .fv('0), .fs('0), .rd(w_rd));
-	ap68080_agen #(.PIPES(PIPES), .FUSE(FUSE_ON), .FPU_BANK(FPU_BANK), .LSW(LSW)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .empty, .ra(ra_ag), .rd(rd_ag),
+	ap68080_agen #(.PIPES(PIPES), .FUSE(FUSE_ON), .FPU_BANK(FPU_BANK), .LSW(LSW), .AMMX128(AMMX128)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .empty, .ra(ra_ag), .rd(rd_ag),
 		.commit, .kill, .redir(kredir), .wb_res, .go, .clear, .part_next, .solo, .mnt(dc_mnt), .mnt_a, .u_fin(u_wfin), .u_dk, .u_wake, .u_no, .fp_jam, .fp_odd, .fp_slow, .fp_stsy, .fp_ccb, .fp_bsy, .frej, .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .smode, .sfc2, .dfc2, .ln_v, .ln_d, .u_res, .cp_bs, .cp_bs1, .cp_pc0, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
 `ifndef SYNTHESIS
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
@@ -266,6 +266,7 @@ module ap68080_backend
 	always_comb begin
 		cmt_wb = cmt_c;
 		if (LSW == 16 && cmt_c[0].store && wd[3] != 2'd0) begin cmt_wb[0].st_size = 3'd3; cmt_wb[0].st_be = 16'hFF00; cmt_wb[0].st_data = 128'(st_wn[127:64]); end
+		if (AMMX128 && cmt_c[0].store && wd[3][1]) begin cmt_wb[0].st_size = 3'd4; cmt_wb[0].st_data = st_wn; end       // (st_be is later: ap68080_cmtq.sv)
 	end
 `endif
 	generate if (1) begin : g_units
