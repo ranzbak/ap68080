@@ -107,6 +107,7 @@ module tb_dcw
 			if ((a_reg(o.ea) ^ a_reg(o.ea + AW'(nb(o) - 1))) || (o.rd && a_reg(o.ea))) o.ea[13:12] = 2'd1;
 		end
 		if (err && o.wr && (o.ea >> 2) <= (bad_a >> 2) && ((o.ea + AW'(nb(o) - 1)) >> 2) >= (bad_a >> 2)) begin o.wr = 1'b0; o.rd = 1'b1; o.be = '1; end
+		if (err && o.rd && a_cach(o.ea) && !a_cach(o.ea + AW'(nb(o) - 1))) o.ea[5:0] = '0;      // (a device's second half is read before the error in front of it, as today)
 		if (o.wr && !a_cach(o.ea) && a_wp(o.ea + AW'(nb(o) - 1))) o.rd = 1'b0;     // (a device's half in front of a protected one is read before the fault, doc/MEMORY.md section 3)
 		return o;
 	endfunction

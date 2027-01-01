@@ -320,6 +320,7 @@ module ap68080_dcache
 	logic [IW-1:0]          dp_set;
 	wire logic dp_go = dp != '0 && !k_end && !(filling && dr_done);
 	wire logic fbeat = dr_beat && filling;
+	logic                   shut;             // EXT_SOUND: the sound unit's line overtakes the stores that wait here: they stay
 	logic                   st_free;          // the first store of the buffer can write the data RAMs in this clock
 	logic [3:0]             st_blk;           // ... the 16-byte blocks it writes into
 	// LSW=16: the long words of a fill are collected to pairs, for one write of 8 lanes.  The last of a block sets `got`
@@ -385,7 +386,7 @@ module ap68080_dcache
 			assign tq2[g] = '0;
 		end
 		for (h = 0; h < 4; h++) begin : g_dirty
-			wire logic st = pop && sb[sr].loc && sb[sr].way[g] && st_blk[h];
+			wire logic st = dw_pend && !shut && st_free && sb[sr].loc && sb[sr].way[g] && st_blk[h];      // (pop, of a copyback store)
 			ap68080_lutram #(.AW(IW), .DW(1)) d (.clk, .we(st || (k_end && (kw[g] || (kcut && kc[g] && !kd[h])))), .wa(k_end ? kln[IW+5:6] : sb[sr].a.ln[IW+5:6]),
 				.wd(!k_end), .ra(kln[IW+5:6]), .q(dirty[g][h]));
 `ifndef SYNTHESIS
@@ -565,10 +566,9 @@ module ap68080_dcache
 	logic [WAYS-1:0] hway;
 	ap68080_pkg::winfo_t mw_i;                // ... what push2 needs of mw
 	logic        hcb, kv;                     // kv: `ks` writes the long word at mnt_a, in ld_q
-	logic        shut;                        // EXT_SOUND: the sound unit's line overtakes the stores that wait here: they stay
 	logic [31:0] rot, rot_q;
 	logic  [1:0] ww_i;                        // ... and se_t's wide, dbl
-	acc_t        hd;                          // the first store of the buffer, LSW=16: its next piece, for the bus unit
+	acc_t        hd;                          // the first store of the buffer, LSW=16: its next piece, for the bus unit, or with an empty buffer that of ra_q
 	logic [31:0] hd_d;
 	logic        hd_ok, hd_last, hd_none, hd_sec;      // LSW=16: the data RAMs have it, or get it now; it is the last piece; there is nothing to write
 	always_comb begin
@@ -941,6 +941,13 @@ module ap68080_dcache
 				if (q[5:3] == p[5:3]) piece.be[l] = 3'(l) >= p[2:0] && 3'(l) <= q[2:0] && b[{p[3], 3'(l)}];
 				else                  piece.be[l] = 3'(l) >= p[2:0] ? b[{p[3], 3'(l)}] : 3'(l) <= q[2:0] && b[{q[3], 3'(l)}];
 		endfunction
+		// the bytes of an operand in the line of `a`, by address modulo 16
+		function automatic logic [0:15] span(input acc_t a);
+			logic [5:0] f;
+			f = a.o & {6{!a.sec}};
+			for (int i = 0; i < 16; i++)
+				span[i] = 4'(i) < f[3:0] ? a.t[5:4] != f[5:4] && 4'(i) <= a.t[3:0] : a.t[5:4] != f[5:4] || 4'(i) <= a.t[3:0];
+		endfunction
 		function automatic logic [1:0] lowest(input logic [3:0] m);
 			lowest = m[0] ? 2'd0 : m[1] ? 2'd1 : m[2] ? 2'd2 : 2'd3;
 		endfunction
@@ -948,19 +955,24 @@ module ap68080_dcache
 		// WB: line, last byte and ways of a wide store enter at once, its data and which bytes of it (st_w, st_be) a clock later.  Until then the entry does not leave and counts as
 		// written from the first to the last byte, and a load that needs one of them comes again
 		logic [SB_N-1:0][0:15][7:0] sbw;          // by address modulo 16
-		logic [SB_N-1:0][0:15] sbm;               // ... the bytes to write
-		logic [SB_N-1:0][3:0]  spm;               // the long words of the operand with such a byte; none: the entry goes without a request
+		logic [SB_N-1:0][0:15] sbm;               // every store: the bytes to write, in its line
+		logic [SB_N-1:0][3:0]  spm;               // ... the long words of the operand with such a byte; none: the entry goes without a request
+		logic [SB_N-1:0][3:0]  sbk;               // ... the 16-byte blocks from the first to the last byte.  (One may be marked dirty of which a store leaves out every byte)
 		logic [3:0]        lo;
-		logic [0:15][7:0]  sw_r;
-		logic [0:15]       be_r;
+		logic [0:15][7:0]  sw_x, sw_r;            // turned by the lower two bits of the address, by all four
+		logic [0:15]       be_x, be_r;
 		logic [1:0][3:0]   pm_r;                  // ... in the first, the second line
 		logic [15:0]       nb;
 		logic              l8;
 		assign nb = {8'hFF, {8{!l8}}};
 		always_comb begin
 			for (int a = 0; a < 16; a++) begin
-				sw_r[a] = st_w[8 * (4'd15 - 4'(4'(a) - lo)) +: 8];
-				be_r[a] = st_be[4'd15 - 4'(4'(a) - lo)] && nb[4'd15 - 4'(4'(a) - lo)];
+				sw_x[a] = '0; be_x[a] = 1'b0;
+				for (int k = 0; k < 4; k++) if (lo[1:0] == 2'(k)) begin sw_x[a] = st_w[8 * ((15 - a + k) % 16) +: 8]; be_x[a] = st_be[(15 - a + k) % 16] && nb[(15 - a + k) % 16]; end
+			end
+			for (int a = 0; a < 16; a++) begin
+				sw_r[a] = '0; be_r[a] = 1'b0;
+				for (int k = 0; k < 4; k++) if (lo[3:2] == 2'(k)) begin sw_r[a] = sw_x[(a + 16 - 4 * k) % 16]; be_r[a] = be_x[(a + 16 - 4 * k) % 16]; end
 			end
 			pm_r = '0;
 			for (int i = 0; i < 16; i++) if (st_be[15 - i] && nb[15 - i]) pm_r[late_x && {1'b0, lo} + 5'(i) > 5'd15][i / 4] = 1'b1;
@@ -970,7 +982,10 @@ module ap68080_dcache
 			for (int i = 0; i < SB_N; i++) begin
 				logic one_, two_;
 				one_ = late && late_i == SW'(i); two_ = late && late_x && SW'(late_i + 1'b1) == SW'(i);
-				if (one_ || two_) begin sbw[i] <= sw_r; sbm[i] <= be_r; spm[i] <= pm_r[two_]; shol[i] <= (st_be | ~nb) != '1; end
+				if (one_ || two_) begin sbw[i] <= sw_r; shol[i] <= (st_be | ~nb) != '1; end
+				sbm[i] <= (push && sw == SW'(i) ? span(push_e.a) : sbm[i]) & (one_ || two_ ? be_r : '1);
+				if (one_ || two_) spm[i] <= pm_r[two_]; else if (push && sw == SW'(i)) spm[i] <= push_e.a.pm;
+				if (push && sw == SW'(i)) sbk[i] <= 4'd1 << push_e.a.t[5:4] | 4'd1 << (push_e.a.o[5:4] & {2{!push_e.a.sec}});
 			end
 		end
 
@@ -984,22 +999,21 @@ module ap68080_dcache
 		wire logic ld_b   = ldw && !fp_must;
 		assign     fp_w   = fp_v && !ld_b;
 		wire logic wait_d = late && late_i == sr;
+		assign     st_blk  = sbk[sr];
 		assign     st_free = !fp_v && !(he.dbl ? ld1 : ldw) && !wait_d;
 		wire logic st_wr  = dw_pend && !shut && !rdone && st_free;            // it writes
 		assign     set1   = d1.row2[IW+5:6];      // (counts only if the operand crosses, and then ea + 16 is in the next line)
 		wire logic [2:0][IW+2:0] row = {d1.row2[IW+5:3], d1.row1[IW+5:3], d1.ea[IW+5:3]};
 		logic [31:0] fp_lo;
 		logic [0:7][7:0] fp_d;
-		logic [0:15] h_lt, h_be;                  // the byte lies in the next 16; is written
+		wire logic [0:15] h_be = sbm[sr];
+		logic [0:15] h_lt;                        // the byte lies in the next 16
 		logic [0:15][7:0] h_d;
 		logic [5:0]  h_f;                         // its first byte
 		always_comb begin
 			h_d = he.wide ? sbw[sr] : {4{sbd[sr]}};
 			h_f = he.a.o & {6{!he.a.sec}};
-			for (int a = 0; a < 16; a++) begin
-				h_lt[a] = 4'(a) < h_f[3:0];
-				h_be[a] = (h_lt[a] ? he.a.t[5:4] != h_f[5:4] && 4'(a) <= he.a.t[3:0] : he.a.t[5:4] != h_f[5:4] || 4'(a) <= he.a.t[3:0]) && (!he.wide || sbm[sr][a]);
-			end
+			for (int a = 0; a < 16; a++) h_lt[a] = 4'(a) < h_f[3:0];
 			for (int l = 0; l < 8; l++) begin
 				logic lt, p;
 				lt = 3'(l) < d1.ea[2:0];
@@ -1013,8 +1027,6 @@ module ap68080_dcache
 					web[w][l] = fp_v ? fp_w && vic[w] : st_wr && he.way[w] && h_be[{p, 3'(l)}];
 				end
 			end
-			st_blk = '0;
-			for (int a = 0; a < 16; a++) if (h_be[a]) st_blk[2'(h_f[5:4] + 2'(h_lt[a]))] = 1'b1;
 		end
 		always_ff @(posedge clk) begin
 			if (fbeat && !dr_word[0]) fp_lo <= dr_data;
@@ -1026,7 +1038,7 @@ module ap68080_dcache
 		end
 
 		// DC2: each slot's line is known in registers.  s1: of the line of m2.a; s2: of the next one (TWO_LN)
-		logic [0:15]     s1, s2, n1;
+		logic [0:15]     s1, s2, n1, se;
 		logic            xl2;                     // both lines are looked up
 		logic [WAYS-1:0] raw2;
 		logic [7:0]      qh;                      // the half of 16 in which this lane's byte of the first eight lies
@@ -1042,6 +1054,8 @@ module ap68080_dcache
 			cr3 <= m2.xline && (m2.rd || m2.wr) && !(m2.hold && part_ok);
 			h23 <= m2.rd && !m2.wr && xl2 && d1_cach && raw2 != '0;      // (what it writes there needs the pass over the second line: way, protection)
 			s3  <= s1;
+			if (!ex_w) se <= s3;
+			mw_s <= se;
 		end
 		always_comb begin
 			for (int w = 0; w < WAYS; w++) raw2[w] = tq2[w] == {1'b1, m2.a.ln[31:IW+6]};
@@ -1068,10 +1082,11 @@ module ap68080_dcache
 
 		// the first store to the bus: its long words, lowest address first, those without a byte left out.  It stays until the last one is taken and the RAMs have it
 		logic [3:0]  pdone;
-		wire logic [3:0] hm = (he.wide ? spm[sr] : he.a.pm) & ~pdone;
+		wire logic [3:0] hm = spm[sr] & ~pdone;
 		wire logic [1:0] hk = lowest(hm);
 		wire logic [5:0] hs_ = he.a.o + {2'd0, hk, 2'b00};
-		assign hd      = piece(he.a, hk, h_be);
+		assign hd      = piece(dw_pend ? he.a : ra_q, dw_pend ? hk : rk, h_be | {16{!dw_pend}});      // (a read is not taken while a store is here)
+		assign dr      = hd;
 		assign hd_none = hm == '0;
 		assign hd_last = (hm & (hm - 4'd1)) == '0;
 		assign hd_ok   = (rdone || st_free || he.way == '0) && !wait_d;
@@ -1084,12 +1099,10 @@ module ap68080_dcache
 		// reads
 		logic [3:0]  rm_;
 		wire logic [5:0] rf = ra_q.o & {6{!ra_q.sec}};
-		assign mw_s    = slots(mw.ea[5:0], mw.size, mw.w, mw.part);
 		assign ra_here = got[rf[5:4]] && got[ra_q.t[5:4]];
 		assign ra_want = dr_word >= rf[5:2] && dr_word <= ra_q.t[5:2];
 		assign rk      = lowest(rm_);
 		assign rlast   = (rm_ & (rm_ - 4'd1)) == '0 || aerr;
-		assign dr      = piece(ra_q, rk, '1);
 		wire logic [1:0] fk_ = !ra_q.sec && {dr_word, 2'b00} < ra_q.o ? 2'd0 : 2'(4'({dr_word[1:0], 2'b00} - ra_q.o[3:0]) >> 2);      // of a fill: the long word of the operand whose bytes are bad
 		always_ff @(posedge clk) begin
 			if (st == W_BUS && dr_done && !filling) rm_ <= rm_ & (rm_ - 4'd1);
