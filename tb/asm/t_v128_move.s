@@ -2067,7 +2067,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000005,d3
 	lea	($020C01DC).l,a5
 	lea	($020C009F).l,a2
+	bra.s	p1wa
+p1wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p1wc
+	cnop	0,64
+p1wa:	bra.s	p1wb
+p1wc:
 	add.l	d7,d3
 	dc.w	$FE00,$004A	; VEOR 0,0,0
 	dc.w	$04D2,$3415	; VMOVE16C ind,ind
@@ -2076,7 +2087,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000003,d7
 	lea	($020C022B).l,a3
 	lea	($020C0226).l,a0
+	bra.s	p2wa
+p2wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p2wc
+	cnop	0,64
+p2wa:	bra.s	p2wb
+p2wc:
 	dc.w	$FE09,$CC08	; pand
 	dc.w	$FE0F,$FF4A	; VEOR 15,15,15
 	dc.w	$04D0,$C413	; VMOVE16C ind,ind
@@ -2086,7 +2108,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000002,d5
 	lea	($020C0065).l,a3
 	lea	($020C0043).l,a2
+	bra.s	p3wa
+p3wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p3wc
+	cnop	0,64
+p3wa:	bra.s	p3wb
+p3wc:
 	add.l	d7,d5
 	dc.w	$FFC1,$114A	; VEOR 17,17,17
 	dc.w	$04D2,$5413	; VMOVE16C ind,ind
@@ -2095,7 +2128,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000003,d7
 	lea	($020C0135).l,a5
 	lea	($020C019F).l,a0
+	bra.s	p4wa
+p4wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p4wc
+	cnop	0,64
+p4wa:	bra.s	p4wb
+p4wc:
 	dc.w	$FE49,$C508	; pand
 	add.l	d6,d6
 	add.l	d6,d6
@@ -2106,7 +2150,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000007,d3
 	lea	($020C014B).l,a5
 	lea	($020C01F9).l,a2
+	bra.s	p5wa
+p5wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p5wc
+	cnop	0,64
+p5wa:	bra.s	p5wb
+p5wc:
 	add.l	d7,d3
 	dc.w	$FE08,$884A	; VEOR 8,8,8
 	dc.w	$04D2,$3415	; VMOVE16C ind,ind
@@ -2115,7 +2170,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000003,d7
 	lea	($020C0212).l,a3
 	lea	($020C0240).l,a2
+	bra.s	p6wa
+p6wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p6wc
+	cnop	0,64
+p6wa:	bra.s	p6wb
+p6wc:
 	dc.w	$FE09,$CC08	; pand
 	dc.w	$FFC9,$994A	; VEOR 25,25,25
 	dc.w	$04D2,$C413	; VMOVE16C ind,ind
@@ -2125,7 +2191,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000005,d5
 	lea	($020C0154).l,a5
 	lea	($020C00B3).l,a0
+	bra.s	p7wa
+p7wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p7wc
+	cnop	0,64
+p7wa:	bra.s	p7wb
+p7wc:
 	add.l	d7,d5
 	dc.w	$FE03,$334A	; VEOR 3,3,3
 	dc.w	$04D0,$5415	; VMOVE16C ind,ind
@@ -2134,7 +2211,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000002,d7
 	lea	($020C019A).l,a5
 	lea	($020C0176).l,a0
+	bra.s	p8wa
+p8wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p8wc
+	cnop	0,64
+p8wa:	bra.s	p8wb
+p8wc:
 	dc.w	$FE49,$C508	; pand
 	dc.w	$04D0,$5C15	; VMOVE16C ind,ind
 	bsr.l	all
@@ -2143,7 +2231,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000002,d3
 	lea	($020C01FA).l,a4
 	lea	($020C0242).l,a0
+	bra.s	p9wa
+p9wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p9wc
+	cnop	0,64
+p9wa:	bra.s	p9wb
+p9wc:
 	add.l	d7,d3
 	add.l	d6,d6
 	add.l	d6,d6
@@ -2153,7 +2252,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000001,d7
 	lea	($020C013E).l,a5
 	lea	($020C0297).l,a2
+	bra.s	p10wa
+p10wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p10wc
+	cnop	0,64
+p10wa:	bra.s	p10wb
+p10wc:
 	dc.w	$FE09,$CC08	; pand
 	dc.w	$04D2,$C415	; VMOVE16C ind,ind
 	bsr.l	all
@@ -2162,7 +2272,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000002,d5
 	lea	($020C02A4).l,a5
 	lea	($020C00F5).l,a1
+	bra.s	p11wa
+p11wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p11wc
+	cnop	0,64
+p11wa:	bra.s	p11wb
+p11wc:
 	add.l	d7,d5
 	dc.w	$04D1,$5415	; VMOVE16C ind,ind
 	bsr.l	all
@@ -2170,7 +2291,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000003,d7
 	lea	($020C01AF).l,a5
 	lea	($020C005A).l,a0
+	bra.s	p12wa
+p12wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p12wc
+	cnop	0,64
+p12wa:	bra.s	p12wb
+p12wc:
 	dc.w	$FE49,$C508	; pand
 	dc.w	$04D0,$5C15	; VMOVE16C ind,ind
 	bsr.l	all
@@ -2179,7 +2311,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000001,d3
 	lea	($020C005E).l,a5
 	lea	($020C00EF).l,a1
+	bra.s	p13wa
+p13wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p13wc
+	cnop	0,64
+p13wa:	bra.s	p13wb
+p13wc:
 	add.l	d7,d3
 	add.l	d6,d6
 	add.l	d6,d6
@@ -2189,7 +2332,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000005,d7
 	lea	($020C00E8).l,a4
 	lea	($020C016F).l,a1
+	bra.s	p14wa
+p14wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p14wc
+	cnop	0,64
+p14wa:	bra.s	p14wb
+p14wc:
 	dc.w	$FE09,$CC08	; pand
 	dc.w	$FE07,$774A	; VEOR 7,7,7
 	dc.w	$04D1,$C414	; VMOVE16C ind,ind
@@ -2199,7 +2353,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000002,d5
 	lea	($020C02AE).l,a4
 	lea	($020C01FB).l,a0
+	bra.s	p15wa
+p15wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p15wc
+	cnop	0,64
+p15wa:	bra.s	p15wb
+p15wc:
 	add.l	d7,d5
 	dc.w	$04D0,$5414	; VMOVE16C ind,ind
 	bsr.l	all
@@ -2207,7 +2372,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000002,d7
 	lea	($020C007D).l,a5
 	lea	($020C01A1).l,a1
+	bra.s	p16wa
+p16wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p16wc
+	cnop	0,64
+p16wa:	bra.s	p16wb
+p16wc:
 	dc.w	$FE49,$C508	; pand
 	dc.w	$FFC1,$114A	; VEOR 17,17,17
 	dc.w	$04D1,$5C15	; VMOVE16C ind,ind
@@ -2217,7 +2393,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000003,d3
 	lea	($020C0229).l,a3
 	lea	($020C00AB).l,a1
+	bra.s	p17wa
+p17wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p17wc
+	cnop	0,64
+p17wa:	bra.s	p17wb
+p17wc:
 	add.l	d7,d3
 	dc.w	$04D1,$3413	; VMOVE16C ind,ind
 	bsr.l	all
@@ -2225,7 +2412,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000005,d7
 	lea	($020C0120).l,a5
 	lea	($020C00FB).l,a1
+	bra.s	p18wa
+p18wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p18wc
+	cnop	0,64
+p18wa:	bra.s	p18wb
+p18wc:
 	dc.w	$FE09,$CC08	; pand
 	dc.w	$04D1,$C415	; VMOVE16C ind,ind
 	bsr.l	all
@@ -2234,7 +2432,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000002,d5
 	lea	($020C01FE).l,a4
 	lea	($020C008E).l,a0
+	bra.s	p19wa
+p19wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p19wc
+	cnop	0,64
+p19wa:	bra.s	p19wb
+p19wc:
 	add.l	d7,d5
 	add.l	d6,d6
 	add.l	d6,d6
@@ -2244,7 +2453,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000005,d7
 	lea	($020C0203).l,a3
 	lea	($020C00FC).l,a0
+	bra.s	p20wa
+p20wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p20wc
+	cnop	0,64
+p20wa:	bra.s	p20wb
+p20wc:
 	dc.w	$FE49,$C508	; pand
 	dc.w	$FE03,$334A	; VEOR 3,3,3
 	dc.w	$04D0,$5C13	; VMOVE16C ind,ind
@@ -2254,7 +2474,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000000,d3
 	lea	($020C0178).l,a3
 	lea	($020C0151).l,a1
+	bra.s	p21wa
+p21wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p21wc
+	cnop	0,64
+p21wa:	bra.s	p21wb
+p21wc:
 	add.l	d7,d3
 	add.l	d6,d6
 	add.l	d6,d6
@@ -2264,7 +2495,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000002,d7
 	lea	($020C0229).l,a5
 	lea	($020C01A6).l,a1
+	bra.s	p22wa
+p22wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p22wc
+	cnop	0,64
+p22wa:	bra.s	p22wb
+p22wc:
 	dc.w	$FE09,$CC08	; pand
 	dc.w	$FFC9,$994A	; VEOR 25,25,25
 	dc.w	$04D1,$C415	; VMOVE16C ind,ind
@@ -2274,7 +2516,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000000,d5
 	lea	($020C00CF).l,a4
 	lea	($020C0163).l,a1
+	bra.s	p23wa
+p23wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p23wc
+	cnop	0,64
+p23wa:	bra.s	p23wb
+p23wc:
 	add.l	d7,d5
 	dc.w	$FE04,$444A	; VEOR 4,4,4
 	dc.w	$04D1,$5414	; VMOVE16C ind,ind
@@ -2283,7 +2536,18 @@ t22n:	tst.l	(tvec).l
 	move.l	#$00000005,d7
 	lea	($020C0069).l,a4
 	lea	($020C012A).l,a1
+	bra.s	p24wa
+p24wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p24wc
+	cnop	0,64
+p24wa:	bra.s	p24wb
+p24wc:
 	dc.w	$FE49,$C508	; pand
 	dc.w	$04D1,$5C14	; VMOVE16C ind,ind
 	bsr.l	all
