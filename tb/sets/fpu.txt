@@ -5,6 +5,8 @@ t_fpiar_cc
 t_fmovecr_ea
 t_fscale_int0
 t_fpu_frames
+t_fpu_switch
+t_fpu_behind
 t_fpu_frame_class
 t_fpu_frame_cmd
 t_fpu_frame_snan

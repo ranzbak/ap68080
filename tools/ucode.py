@@ -1353,6 +1353,20 @@ def emit_pdrom80(ents, bits_match, word, pack25):
 # The predecoder of the fetch unit (ap68080_predec.sv): what the operation word alone says about the length (pdl_t).  Block RAM
 # has a word for bits 15:6 with, for each output, which pattern over the operand address it has (the few there are, numbered); the
 # column codes of bits 5:0 and these numbers give the output in one or two levels of logic.
+#
+# To change it:
+# Inputs    predec(op, e): op the operation word, e its entry in tools/isa.py (None: illegal, which counts as one word); nothing else is known here.
+#           b2 b1 b0 = words without the index extensions, l0* l1* = those of EA0 and EA1, one = lane1(op).  Opcodes that are no entry of
+#           isa.py (the V moves of tools/v128.py) go in front of `if e is None`: b1 = 1, b0 = 0 is two words; `one` stays 0.
+# Files     python3 tools/ucode.py writes ap68080_predec.svh (PW, pcol, ppat) and ap68080_predec_rom.svh (the 1024 words).  They belong together.
+# A switch  both files are included in ap68080_predec.sv only.  For AMMX128=0 they must stay as they are: write a second pair under other names
+#           (d and the names are all emit_predec needs) and choose in a generate block, the functions inside it.
+# Proof     tb/run_unit.sh predec: all 65,536 words in both places, PIPES 1 and 2, X080 0 and 1, against tb/unit/predec_ref.sv, which
+#           must learn the new lengths by itself and not from this file; +bad: a planted fault must be found.  Then tb/build_decode.sh (lane 1).
+# Room      none free: 1024 words of 36 bits are one RAMB36 with two ports, and the assert below stops at 37 bits.  But the numbers in it have
+#           room: b1 25 and b0 24 of 32 patterns; b2 x0 x1 l0h l1h l1l 3 of 4; l0l and br 4 of 4, fpg and imm 2 of 2 (one more: one bit
+#           more); column codes c 16 of 16, co 8 of 8, cb 3 of 4.  Tried: the four V moves (0x3B 0x13 0x2B 0x33 in bits 15:6) with
+#           register modes 000 and 001 two words long still take 36 bits (b1 26, b0 25 patterns, no new column code).
 def lane1(o):
     """What lane 1 of D2 (ap68080_dlane, LONG=0) can do.  A superset of what may go in a group of two (emit_pair); none of them can
     take an exception in D2, is an FPU or AMMX instruction, or has a B register (tb/tb_decode.sv compares it with lane 0)."""
