@@ -40,6 +40,8 @@ none_fwpair@t_fwpair@agen@
 no_wait_behind_a_store@t_fwpair@agen@s/rr.bad || d_hold || b_hold/rr.bad || b_hold/
 wait_forgotten_at_once@t_fwpair@agen@s/else if (commit && !dep_ov) for/else if (commit) for/
 wait_too_short_for_8_bytes@t_fwpair@agen@s/|| sw\[3:0\] != '0/|| sw[1:0] != '0/
+none_fpx@t_fpx@agen@
+xse_moves_on_though_ex_waits@t_fpx@dcache@s/if (!ex_w) xse <= xs3;/xse <= xs3;/
 none_room_v128@t_v128_room@agen@
 no_wait_for_room_v128@t_v128_room@agen@s/rr.bad || d_hold || b_hold/rr.bad || d_hold/
 wait_holds_itself@t_fwpair@agen@s/sw  <= {sw/if (!d_hold) sw  <= {sw/
