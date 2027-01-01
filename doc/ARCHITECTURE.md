@@ -710,6 +710,8 @@ What a program should avoid:
 - **An `#imm` of 8 or 16 bytes in a loop**: 10 clocks each time. Load it into a register in front of the loop, or from memory (1 clock).
 - **Five or more 16-byte stores in a row with a load right behind them**: 1 to 3 clocks. A store of 16 bytes needs both ports of the data cache, so it leaves the store buffer (4 entries) only in a clock without a
   load, and the load waits in RR until the buffer has room (`ap68080_agen.sv`; without that wait the buffer was full and it cost 9 to 11 clocks). Two or three instructions without an operand in memory between them take the place of the wait.
+  The wait does not see every case: in 960 loops of such stores, loads and integer instructions (`PAIR_V=1`) the buffer still gets full in some. Beside the pairing rule that was there before (the fifth
+  store in a row went alone), 294 of them take fewer clocks, 32 take more, at most 9 a turn, and all together 1.5 % fewer.
 
 - **A B register as base** goes through section 8's wrapper: `PRE_X` loads it into T4, the record's `ba` puts T4 in the place of the address register,
   `POST_X` writes it back after (Bn)+ and -(Bn).
