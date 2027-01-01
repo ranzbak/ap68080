@@ -7,7 +7,7 @@
 // or of a start ($DFF25E) at any time after such a store, comes on the bus, memory must have every older store.  (Narrow stores into the other registers: tb_extw.sv)
 //
 // The bench stands for ap68080_agen.sv (RR, AG), ap68080_exec.sv (EX) and ap68080_commit.sv (WB, kill).  What a 16 KB block is, by address bits 17-14:
-// 0 to 7, 14, 15 copyback; 8, 9 write-through; 10, 11 a device, not cachable: every byte once and in order; 12 copyback, 13 write-through, both protected: a store there faults
+// 0 to 7, 14, 15 copyback; 8, 9 write-through; 10, 11 not cachable: every byte once and in order, 11 serialized too (no blocks of 16 bytes, BLOCK_ST); 12 copyback, 13 write-through, both protected: a store there faults
 `default_nettype none
 module tb_dcw
 	import ap68080_pkg::*, ap68040_pkg::SZ_B, ap68040_pkg::SZ_W, ap68040_pkg::SZ_L;
@@ -15,7 +15,8 @@ module tb_dcw
 	parameter int LSW = 16,
 	parameter bit TWO_LN = 1, LWB = 1, B2B = 1, LONG = 1,
 	parameter int PIPES = 2,
-	parameter bit EXT = 0, MAP = 1
+	parameter bit EXT = 0, MAP = 1,
+	parameter bit BLOCK = 1
 );
 	localparam int AW = 18, M = 64;
 	logic clk = 1'b0, rst = 1'b1;
@@ -80,8 +81,30 @@ module tb_dcw
 		endcase
 	endfunction
 	logic [AW-1:0] near_ = '0;
+	// stores one behind the other up through memory that is not copyback, of 8 or 16 bytes, now and then something else between them
+	int run_n = 0, run_k = 4, run_g = 0; logic [AW-1:0] run_a = '0;
+	function automatic op_t stream();
+		int k;
+		if (run_n == 0) begin
+			run_n = 1 + rnd(14); run_k = 3 + rnd(2); run_g = rnd(3) == 0 ? rnd(12) : 0;
+			run_a = {4'(8 + rnd(4)), rnd(4) == 0 ? 8'hFF : 8'(rnd(4)), 6'(8 * rnd(8))};
+			if (rnd(8) == 0) run_a += AW'(rnd(8));
+		end
+		k = rnd(12) == 0 ? rnd(5) : rnd(10) == 0 ? 7 - run_k : run_k;
+		stream = mk(rnd(20) != 0, k, run_a);
+		if (run_a[17:14] < 4'd8 || run_a[17:14] > 4'd11) begin stream.ea[17:14] = 4'd9; run_a[17:14] = 4'd9; end
+		if (stream.wr && k >= 3 && rnd(12) == 0) stream.be = rnd(3) == 0 ? 16'd0 : 16'($urandom);
+		if (run_g != 0) stream.gap = 4'(rnd(run_g));
+		if (rnd(16) != 0) run_a += AW'(nb(stream));         // (else the same block again)
+		run_n--;
+	endfunction
 	function automatic op_t random();
 		logic [AW-1:0] a; int k; op_t o;
+		if (LSW == 16 && (run_n != 0 || rnd(24) == 0)) begin
+			o = stream();
+			if (err && o.wr && (o.ea >> 2) <= (bad_a >> 2) && ((o.ea + AW'(nb(o) - 1)) >> 2) >= (bad_a >> 2)) begin o.wr = 1'b0; o.rd = 1'b1; o.be = '1; end
+			if (!a_wp(o.ea + AW'(nb(o) - 1))) return o;
+		end
 		a[17:14] = 4'(rnd(16)); if (rnd(3) != 0) a[17:14] = rnd(5) == 0 ? 4'd8 : 4'(rnd(6));
 		a[13:6]  = rnd(3) == 0 ? 8'hFF : 8'(rnd(3));
 		a[5:0]   = rnd(2) == 0 ? 6'(rnd(64)) : 6'(48 + rnd(16));
@@ -127,7 +150,7 @@ module tb_dcw
 	logic [15:0]  st_be = '0;
 	logic d1_v;
 	ag_t  d1 = '0;
-	logic d1_cach = 1'b0, d1_cb = 1'b0, d1_wp = 1'b0;
+	logic d1_cach = 1'b0, d1_cb = 1'b0, d1_wp = 1'b0, d1_blk = 1'b0;
 	wire  ex_w = xcnt != 0;
 	logic wt;
 	function automatic logic dev_(input logic [31:0] a); return a[31:12] == 20'h00DFF; endfunction
@@ -171,6 +194,7 @@ module tb_dcw
 		d1 <= '{ea: e, ie: 3'((e + 32'd4) >> 3), row1: ag.part ? {e[13:6], e8[5:3]} : e8[13:3], row2: ag.part ? {e[13:6], e16[5:3]} : e16[13:3], size: mnt_q ? SZ_L : o1.size, wide: mnt_q ? 2'd0 : o1.wide,
 		        rd: o1.rd, wr: o1.wr, su: 1'b1, lk: 1'b0, wi: o1.wi, l16: 1'b0, sxw: o1.sxw, nofw: o1.nofw, slot: o1.slot, part: ag.part && !mnt_q, hold: ag.hold && !mnt_q, upd_v: 1'b0, upd_reg: '0, upd_val: '0};
 		d1_cach <= mnt || (a_cach(d1.ea[AW-1:0]) && !dev_(d1.ea)); d1_cb <= a_cb(d1.ea[AW-1:0]) && !dev_(d1.ea) && !wt; d1_wp <= a_wp(d1.ea[AW-1:0]) && !mnt && !dev_(d1.ea);
+		d1_blk <= d1.ea[17:14] != 4'd11 && !dev_(d1.ea);
 		s2 <= s1; s3 <= s2;
 		if (!ex_w) begin sx <= s3; xcnt <= s3.v && !kill ? int'(op[s3.n % M].exw) : 0; end
 		else xcnt <= xcnt - 1;
@@ -202,8 +226,8 @@ module tb_dcw
 	logic [2:0] mem_fc;
 	logic [31:0] ev_addr, ev_data; logic [3:0] ev_be;
 	wire dc_rst = rst;
-	ap68080_dcache #(.PIPES(PIPES), .EXT_WRITER(EXT), .EXT_SCREEN(EXT), .EXT_MAP(EXT && MAP), .EXT_SOUND(0), .EXT_IDLE(10), .LINE_WB(LWB), .LSW(LSW), .TWO_LN(TWO_LN)) dut (.clk, .rst(dc_rst), .de, .cm(1'b0), .cm_op('0), .cm_addr('0), .rdy, .cm_int(1'b0), .cm_cut(), .cm_wrap(),
-		.mnt, .mnt_a, .d1_v, .d1, .d1_cach, .d1_cb, .d1_wp, .irq(1'b0), .dw_busy, .dw_bus, .ext_stb(1'b0), .ext_ln('0), .ext_busy(1'b0), .ext_scr(1'b0), .ext_wtb('0), .ext_card(1'b0), .scr_n('0), .scr_all(1'b0),
+	ap68080_dcache #(.PIPES(PIPES), .EXT_WRITER(EXT), .EXT_SCREEN(EXT), .EXT_MAP(EXT && MAP), .EXT_SOUND(0), .EXT_IDLE(10), .LINE_WB(LWB), .LSW(LSW), .TWO_LN(TWO_LN), .BLOCK_ST(BLOCK)) dut (.clk, .rst(dc_rst), .de, .cm(1'b0), .cm_op('0), .cm_addr('0), .rdy, .cm_int(1'b0), .cm_cut(), .cm_wrap(),
+		.mnt, .mnt_a, .d1_v, .d1, .d1_cach, .d1_cb, .d1_wp, .d1_blk, .irq(1'b0), .dw_busy, .dw_bus, .ext_stb(1'b0), .ext_ln('0), .ext_busy(1'b0), .ext_scr(1'b0), .ext_wtb('0), .ext_card(1'b0), .scr_n('0), .scr_all(1'b0),
 		.snd_req(1'b0), .snd_ln('0), .snd_ok(), .wt, .ex_ag(), .ld_ex, .ld_wb, .wb_slot(), .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd(), .ex_slow, .ex_st(), .ex_slot(), .ex_flt, .ex_ea(), .ex_size(),
 		.kill, .redir, .we_ld(1'b0), .st_push, .wb_res, .wb_ea, .wb_ssw, .go, .part_next, .solo, .clear, .st_ln(), .st_hit(1'b0), .st_new(1'b0), .ex_code(), .st_code(1'b0), .xi_v(), .xi_ln(),
 		.if_v(1'b0), .if_dc(1'b0), .if_ln('0), .if_ok(), .flush, .flushed, .dw_pend, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy, .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .mem_lroom, .mem_lno,
@@ -282,15 +306,18 @@ module tb_dcw
 			void'(qe.pop_front()); void'(qb.pop_front());
 		end
 		if (qb.size() > 32) fail("accesses on the bus that no program has made");
+		if (mem_lreq && (mem_addr[17:14] == 4'd11 || dev_(mem_addr))) fail("a serialized store goes as a block");
 		if (mp.bad != 0) fail("the handshake of the memory port");
 	end
 
 	//---------------------------------------------------------------- what must have been met
-	localparam int NC = 15;
+	localparam int NC = 23, NB = 15;                  // (from NB on with blocks only)
 	int cov [NC] = '{default: 0};
 	string cname [NC] = '{"both lines in one pass", "a load over a 16 KB border in two passes", "port B taken from a load by a fill", "a pair of a fill waits while a store wants the port", "a store with holes", "a store without a byte",
 		"a wide store's data comes when its entry is the first", "a wide load meets that entry", "a 16-byte store waits for port A", "a 16-byte store to the bus waits for the RAMs", "a second pass takes lanes from the hold register", "a protected second line", "a 16-byte store over a line's end",
-		"a load in DC1 needs bytes of a wide store in the clock in which that enters the buffer", "... in the next clock, and takes them from the RAM"};
+		"a load in DC1 needs bytes of a wide store in the clock in which that enters the buffer", "... in the next clock, and takes them from the RAM",
+		"a job of 1 block from the store buffer", "... of 2", "... of 3", "... of 4", "a block of two stores of 8 bytes", "a job that the memory refuses", "a job begins while the next store is not here yet", "a wide store with holes does not go as a block"};
+	int jn = 0;
 	logic [63:0] off16 = '0, off8 = '0;
 	generate if (LSW == 16) begin : g_cov
 		always @(negedge clk) if (!rst) begin
@@ -309,6 +336,12 @@ module tb_dcw
 			if (commit && ow.wr && ow.wide[1] && ow.ea[5:0] > 6'h30) cov[12]++;
 			if (dut.push && dut.push_e.wide && d1_v && o1.rd && dut.ow.any) cov[13]++;
 			if (dut.late && d1_v && o1.rd && o1.wide != 2'd2 && dut.os[dut.late_i].all && !dut.hole) cov[14]++;
+			if (dut.jon && mem_lroom) jn++;
+			if (w_end && dut.jon) begin if (jn inside {[1:4]}) cov[14 + jn]++; jn = 0; end
+			if (dut.jon && dut.pop && !dut.sb[dut.sr].dbl && dut.sb[dut.sr].a.o[3]) cov[19]++;
+			if (dut.jon && mem_lno) cov[20]++;
+			if (dut.jon && mem_lroom && dut.l_1 && dut.push) cov[21]++;
+			if (dut.pop && !dut.jon && dut.sb[dut.sr].dbl && dut.shol[dut.sr] && !dut.sb[dut.sr].loc && dut.sb[dut.sr].a.ln[17:14] != 4'd11) cov[22]++;
 			if (s1.v && s1.part) begin if (d1.wide[1]) off16[d1.ea[5:0]] = 1'b1; if (d1.wide[0]) off8[d1.ea[5:0]] = 1'b1; end
 		end
 	end endgenerate
@@ -358,7 +391,7 @@ module tb_dcw
 		if (LSW == 16) for (int i = 0; i < NC; i++) $display("%7d  %s", cov[i], cname[i]);
 		if (LSW == 16) $display("offsets seen in a second pass: 16 bytes %016x, 8 bytes %016x", off16, off8);
 		if (cover_ && LSW == 16) begin
-			for (int i = 0; i < NC; i++) if (cov[i] == 0 && !(i == 0 && !TWO_LN)) fail({"never met: ", cname[i]});
+			for (int i = 0; i < NC; i++) if (cov[i] == 0 && !(i == 0 && !TWO_LN) && !(i >= NB && !(BLOCK && LWB)) && !(i == 20 && mp.lno_n == 0)) fail({"never met: ", cname[i]});
 			if (off16[63:49] != '1 || off8[63:57] != '1) fail("offsets that no second pass has had");
 		end
 		$display("PASS tb_dcw: %0d loads, %0d stores, %0d faults, %0d bytes in order on the bus, %0d times everything in front of a register, %0d clocks, sum %016x", n_ld, n_st, n_flt, n_dev, n_reg, $time / 10, sig_);

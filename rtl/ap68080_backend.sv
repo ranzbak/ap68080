@@ -41,7 +41,7 @@ module ap68080_backend
 	output logic [31:0]              dc_addr,
 	output logic                     dc_su,        // ... FC2
 	output logic                     dc_mnt,       // the data cache works on its lines: dc_cach must be high
-	input  wire logic                dc_cach, dc_cb, dc_wp,     // may be cached; copyback; write protected
+	input  wire logic                dc_cach, dc_cb, dc_wp, dc_blk,     // may be cached; copyback; write protected; stores may go 16 bytes at a time
 	input  wire logic                dc_de,        // the data cache may take new lines (CACR.DE)
 	// the unit behind the data cache (EXT_WRITER, ap68080_dcache.sv)
 	input  wire logic                ext_stb, ext_busy, ext_scr, ext_card, scr_all, snd_req,
@@ -215,7 +215,7 @@ module ap68080_backend
 		);
 	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LINE_WB(LINE_WB), .EXT_IDLE(EXT_IDLE), .LSW(LSW)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
 		.st_ln, .st_hit, .st_new, .ex_code, .st_code, .xi_v, .xi_ln, .if_v(fill_req), .if_dc(fill_dc), .if_ln(fill_addr[31:6]), .if_ok, .clear, .flush(rst_req || quiet), .flushed,
-		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
+		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .d1_blk(dc_blk), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
 		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
 		.go, .part_next, .solo, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy(dw_free && !we_frz), .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .mem_lroom, .mem_lno, .dr_v, .dr_fill, .dr,
 		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err), .dr_bad(fill_bad));
