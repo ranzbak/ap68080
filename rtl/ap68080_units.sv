@@ -368,9 +368,14 @@ module ap68080_units
 `ifndef SYNTHESIS
 		logic [2:0] sn, st;                         // the uop's n; clocks since T+1
 		logic       way;                            // the last CHK of a store: it needs no unit
+		logic       turn;                           // an integer's store may still turn to the unit when it is issued again, before its long word is written (f_way in ap68080_agen.sv)
+		assign turn = way && x.cond == FC_DISP && !x.alt[26] && x.alt[28:26] != 3'd2;
 		always_ff @(posedge clk) begin
 			if (go && x.un == U_FP && x.cond == FC_CHK) way <= x.sz != SZ_W && x.imm[0];
-			if (go && x.un == U_FP && x.cond inside {FC_DISP, FC_GET, FC_END} && x.alt[31:29] == 3'b011 && (x.n == 3'd0) != way) begin $display("FAIL: units: a store of an FP register goes another way than its CHK"); $finish; end
+			if (go && x.un == U_FP && x.cond inside {FC_DISP, FC_GET, FC_END} && x.alt[31:29] == 3'b011 && (x.n == 3'd0) != way) begin
+				way <= 1'b0;
+				if (!turn) begin $display("FAIL: units: a store of an FP register goes another way than its CHK"); $finish; end
+			end
 			if (go) sn <= x.n;
 			st <= go ? 3'd0 : st + 3'(st != 3'd7);
 			if (fp_v && n0 && hold) begin $display("FAIL: units: FPU uop %0d has left EX, but waits", u.cond); $finish; end

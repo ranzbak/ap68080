@@ -121,6 +121,9 @@ taken by every kind of instruction that can come next; NULL frames; every addres
 with BSUN enabled, which is the old way. FPSR is compared each time. A denormal takes vector 55. `t_berr_two` (306 to 308) stores to a protected region: the handler finds FPSR
 and FPIAR as they were (random seed 294 found that; two planted faults, both found); 309 to 314 (T081) do the same for FMOVE.S, .D and .X, and check the status of the next stores. `fpu53` mixes them with other commands and gives each its END.
 
+`t_fpstway` (C04; random seed 51024 found the case): an integer's store whose access is issued again while a store of another format behind it has already chosen the old way, so that the unit does the integer once more. 15 numbers, every
+format and mode, the integer in a line that is not in the cache or across two; memory, FPSR and FPIAR as with BSUN enabled. `tb/way_faults.sh`: the check in `ap68080_units.sv`, that the uops of a store go the way of its CHK, finds three planted faults.
+
 **FBcc as a branch** (T081). `t_fbcc`: behind each of 31 kinds of instructions in front, an FBcc and behind the same ones an FScc, which still waits for FPSR; both must decide alike and leave the same FPSR. All 32 conditions behind FCMP
 and FTST from every kind of operand, with 34 pairs of operands (less, equal, greater, zeros, infinities, NaNs, too large for the pipeline), a denormal; eight conditions behind everything else that sets the condition codes, behind a compare that is
 thrown away and with 0 to 12 clocks in front of the compare; BSUN enabled; trace; interrupt handlers that use the FPU. `t_overlap` 24 and 54 to 58 check the clocks. 15 planted faults, each found by one of the two. The random
