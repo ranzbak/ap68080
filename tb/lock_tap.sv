@@ -34,8 +34,8 @@ module lock_tap;
 	import "DPI-C" function void lock_end();
 	import "DPI-C" function void lock_mem(input int a, input int d);
 	import "DPI-C" function bit lock_commit(input int pc, input int opw, input int sr, input bit last_v, input bit last,
-		input bit reg_we, input int rnum, input longint val, input bit upd_we, input int upd_reg, input int upd_val,
-		input bit store, input int st_addr, input int st_size, input longint st_data,
+		input bit reg_we, input int rnum, input longint val, input longint val_hi, input bit upd_we, input int upd_reg, input int upd_val,
+		input bit store, input int st_addr, input int st_size, input longint st_data, input longint st_hi, input int st_be,
 		input bit exc, input int vec);
 	import "DPI-C" function bit lock_fp(input int r, input int se, input longint m);
 	import "DPI-C" function bit lock_wide(input int r, input int we, input longint v);
@@ -91,10 +91,10 @@ module lock_tap;
 				if (`DUT.cmt[i].valid && ok) begin
 					ok = lock_commit(`DUT.cmt[i].pc, 32'(`DUT.cmt[i].opw), 32'(`DUT.cmt[i].sr),
 						1'b1, `DUT.cmt[i].last,
-						`DUT.cmt[i].reg_we, 32'(`DUT.cmt[i].rnum), `DUT.cmt[i].val,
+						`DUT.cmt[i].reg_we, 32'(`DUT.cmt[i].rnum), `DUT.cmt[i].val[63:0], `DUT.cmt[i].val[127:64],
 						`DUT.cmt[i].upd_we, 32'(`DUT.cmt[i].upd_reg), `DUT.cmt[i].upd_val,
 						`DUT.cmt[i].store, `DUT.cmt[i].st_addr, 32'(`DUT.cmt[i].st_size),
-						`DUT.cmt[i].st_data,
+						`DUT.cmt[i].st_data[63:0], `DUT.cmt[i].st_data[127:64], 32'(`DUT.cmt[i].st_be),
 						`DUT.cmt[i].exc, 32'(`DUT.cmt[i].vec));
 					if (!ok) $finish;
 				end

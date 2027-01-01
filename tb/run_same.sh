@@ -11,7 +11,7 @@ d=$PWD/obj/same; rm -rf "$d"; mkdir -p "$d"
 (cd "$o" && cp $(tools/rtl_files.sh) "$d" && cp rtl/gen/*.svh rtl/fpu/*.svh "$d" 2>/dev/null)
 names=$(cat "$d"/*.sv "$d"/*.v | sed -n 's/^\(module\|package\) \([a-z0-9_]*\).*/\2/p' | sort -u)      # all of them get the prefix n_
 sed -i "$(sed 's/.*/s,\\b&\\b,n_&,g/' <<< "$names")" "$d"/*.sv "$d"/*.v
-sed "s/n_ap68080 net/n_ap68080 $(grep -o '#(\.PIPES.*EXT_IDLE(EXT_IDLE))' syn/sim/ap68080_pair.sv | sed 's/[&/]/\\&/g') net/" syn/sim/ap68080_pair.sv > "$d/pair.sv"
+sed "s/n_ap68080 net/n_ap68080 #($(grep -o '\.PIPES.*EXT_IDLE(EXT_IDLE))' syn/sim/ap68080_pair.sv | sed 's/[&/]/\\&/g') net/" syn/sim/ap68080_pair.sv > "$d/pair.sv"
 export JOBS=${JOBS:-2} SRCS="$(tools/rtl_files.sh | tr '\n' ' ') $(cd "$o" && for f in $(tools/rtl_files.sh); do echo "$d/$(basename "$f")"; done | tr '\n' ' ') $d/pair.sv"
 export INCS="-Irtl -Irtl/fpu -I$d" DEFS="$DEFS +define+NETLIST=other -Wno-IMPLICIT -Wno-UNOPTFLAT"
 sim=$(tb/build_sim.sh) || { echo "SAME FAIL: no simulator"; exit 1; }
