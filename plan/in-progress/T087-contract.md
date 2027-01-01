@@ -48,22 +48,23 @@ Rules
 **Distances that issue keeps** (between leaving RR): AMMX result to AMMX 2; to store data 5 with `LSW=4`, 2 with `LSW=16`; to D0-D7 read by an integer instruction 4. The unit's result must lie in a register at the start of the store's WB when the store left RR 2 clocks later.
 
 ## One table of opcodes
-`tools/v128.py` is the only place with 128-bit opcodes. A line: name, code (word 2 bits 7-0), fixed bits of the b field, kind (`EA_B_D`, `EA_D`, `PAIR`, `STORE`, `LIST_V`, `LIST_D`, `LIST_A`, `SPLAT`, `MASK`), operation, bytes in memory.
-It writes `rtl/gen/ap68080_v128.svh`, `ref/gen_v128.h` and `tb/asm/v128.i` (macros). When Apollo moves a code, this file changes and nothing else. `00` and `02` with bit 6 clear keep today's meaning.
+`tools/v128.py` is the only place with 128-bit opcodes. A line: name, code (word 2 bits 7-0), B and the b field (a register, ignored, or the one value allowed), kind (`EA_B_D`, `EA_D`, `PAIR`, `STORE`, `LIST_V`, `LIST_D`, `LIST_A`, `SPLAT`, `MASK`, `TEX`), operation, bytes in memory.
+It writes `rtl/gen/ap68080_v128.svh`, `ref/gen_v128.h` and `tb/asm/v128.i` (macros). The seven moves between CAS and CMP2 have a table of their own there. When Apollo moves a code, this file changes and nothing else. `00` and `02` with bit 6 clear keep today's meaning.
 
 ## Decoder -> issue -> unit
 - Register numbers have 6 bits: 0-31 as today's wide file, 32-63 = V0-V31. Waiting and forwarding compare all 6.
 - A uop has `v` (128-bit form) and a step: EXV (operation, also with a wide load), BS1 and BS2 (multiply), SEC (second result of a pair), PKL, STV.
 - SEC takes a and b from the operand registers; they change only with `ex_v`.
 - Lists: MOVEM's walker; the base register moves with the last step; no interrupt inside.
-- SPLAT Dn and STOREMask read Dn as operand b of the integer side.
+- SPLAT Dn and STOREMask read Dn, D0-D31, as operand b of the integer side.
+- ADDRSTM, ADDRLDM: B, D and bit 6 are not looked at; A = 1 takes the base from A8-A15 (our B0-B7); registers 8-15 are B0-B7.
 - No register inside the unit carries a value from one instruction to the next.
 
 ## CAS, CMP2 and the moves
-`$0AC0`, `$0CC0`, `$0EC0` (never `xxFC`) and `$04C0` with bit 10 of word 2 set, in the modes of the design's section 2: the 128-bit moves. Everything else there is CAS, CAS2, CMP2, CHK2 as now. With `AMMX128=0`: today's decoding, `m16u` included.
+`$0AC0`, `$0CC0`, `$0EC0` (never `xxFC`) and `$04C0` with bit 10 of word 2 set, in the modes of the design's section 2 (the counted ones without (An)+ and -(An)): the 128-bit moves. Everything else there is as now: CAS, CAS2, CMP2, CHK2, or vector 4, also for other modes of `0101 01xx` at `$0EC0`. With `AMMX128=0`: today's decoding, `m16u` included.
 
 ## Traps
-Line F, vector 11, PC of the instruction, decided in the decoder before any access: a code not in the table; a fixed field with another value; StartReg + Count over 31; d = 31 for a pair; A = 1 with an address mode; #imm as a destination.
+Line F, vector 11, PC of the instruction, decided in the decoder before any access: a code not in the table; a fixed field with another value; StartReg + Count over 31 (ADDRSTM, ADDRLDM: 15); d = 31 for a pair; A = 1 with an address mode, but for ADDRSTM and ADDRLDM; #imm or PC-relative as a destination; SPLAT #imm; a V register as `<ea>` of STOREMask, a register or #imm as `<ea>` of a list; TEX and REX in other modes than 101 and 110 or with another third word. What Apollo leaves open is in the design's table.
 
 ## Done means
 Path: `T087-path.md` section 11. Unit: `T087-design.md` section 8. Both: with the switches off every program of `tb/run_tests.sh` takes today's clocks, and the 64-bit AMMX tests pass with them on.
