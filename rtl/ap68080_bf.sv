@@ -44,8 +44,8 @@ module ap68080_bf
 
 	function automatic logic [39:0] rotl(input logic [39:0] v, input logic [5:0] k, input logic r);     // r: the ring of 40
 		logic [0:4][7:0] i, o;
-		logic [47:0] a;
-		logic [41:0] t;
+		logic [47:1] oo;
+		logic [40:0] t;
 		i = v;
 		if (!r) i[4] = i[0];
 		case (k[5:3])
@@ -55,14 +55,14 @@ module ap68080_bf
 			3'd4:    o = {i[4], i[0], i[1], i[2], i[3]};
 			default: o = i;
 		endcase
-		a = {o, o[0]};
+		oo = {o, o[0][7:1]};
 		case (k[2:1])
-			2'd0:    t = a[47:6];
-			2'd1:    t = a[45:4];
-			2'd2:    t = a[43:2];
-			default: t = a[41:0];
+			2'd0:    t = oo[47:7];
+			2'd1:    t = oo[45:5];
+			2'd2:    t = oo[43:3];
+			default: t = oo[41:1];
 		endcase
-		rotl = k[0] ? t[40:1] : t[41:2];
+		rotl = k[0] ? t[39:0] : t[40:1];
 	endfunction
 
 	always_ff @(posedge clk) begin
