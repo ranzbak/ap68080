@@ -96,9 +96,9 @@ run:	lea	(INIT).l,a0
 	move.w	#LONGS-1,d1
 .i:	move.l	(a0)+,(a1)+
 	dbra	d1,.i
-	cpusha	dc			; (the lines stay)
-	btst	#2,d6
+	btst	#2,d6			; by turns changed and here, or not here
 	bne.s	.in
+	cpusha	dc
 	cinva	dc
 .in:	lea	(INIT).l,a0
 	loadq	8,inc+0
@@ -206,7 +206,7 @@ h_irq:	move.w	#0,(IPLREG).l
 	loadq	12,inc+7
 	nop
 	rte
-offs:	dc.b	64-2*W,61-W,55,0,-1
+offs:	dc.b	61-W,64-2*W,-1
 	cnop	0,4
 nirq:	dc.l	0
 ipc:	dc.l	0

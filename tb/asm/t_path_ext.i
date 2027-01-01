@@ -10,7 +10,7 @@ VEC_IRQ	equ	unexp
 M	equ	$20000			; the lines A = D and B = D + 64
 D	equ	CA+M
 SH	equ	CW+$8000		; what they must be
-TURNS	equ	700
+TURNS	equ	400
 CLOCK	equ	$F2AC
 
 	begin	WT

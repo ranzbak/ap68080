@@ -1,6 +1,7 @@
 ; SPDX-License-Identifier: GPL-2.0-only
 ; T087: a store of W bytes into the unit's registers with the map of blocks (EXT_MAP; without it nothing is tested): at $DFF24C to $25C, every 4 bytes, the same blocks
 ; are written back as with W/4 MOVE.L.  Random names, two rounds.  The blocks and the two places in each are t_map.s's.  (With EXT_IDLE=12, the bench's default; with the image's 17 it is ten times as long.)
+; (FMOVE.D with a start in it: everything, its value is not known when the core asks for it.)
 ; Failure: 1 other blocks	2 the registers do not have the bytes	3 the starts are not one	4 no turn had a few blocks only	5 stores behind it stay
 ; Logged: what is wrong, what MOVE.L gave, address, instruction.
 VEC_AE	equ	unexp
@@ -36,10 +37,22 @@ KINDS	equ	2
 	moveq	#1,d4
 	bsr	turn
 	moveq	#1,d7
-	cmp.l	d3,d0
+	cmp.w	#2,d5
+	bne.s	.eq
+	move.l	(after).l,d2		; FMOVE.D: these blocks, or more
+	not.l	d1
+	and.l	d1,d2
+	bne	bad
+	move.l	d0,d2
+	not.l	d2
+	and.l	d3,d2
+	bne	bad
+	bra.s	.ok
+.eq:	cmp.l	d3,d0
 	bne	bad
 	cmp.l	(after).l,d1
 	bne	bad
+.ok:
 	moveq	#2,d7
 	lea	(TAB).l,a0
 	move.l	a3,d0
