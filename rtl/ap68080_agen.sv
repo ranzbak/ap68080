@@ -284,13 +284,14 @@ module ap68080_agen
 		logic [DN-1:0]       dm;
 		logic                dr;              // the group in RR is one of them
 		logic [6:0]          s_, sw, s16;     // [k]: a store, one of 8 or 16 bytes, one of 16 has left RR k + 1 clocks ago; 5: it enters the buffer now; 6: the data of a wide one come now
+		logic [6:0]          sx;              // ... one over a line's end, in the pass that stores: it takes two entries, and the second one enters now (6): st_cnt has it a clock later
 		logic [1:0]          l_;              // ... a load: 1: it has the ports now
 		logic [2:0]          nf;              // stores under way: the last one of them in EX when this load would have the ports or one clock later
 		logic                p0, p1;          // one leaves the buffer now, in the next clock
 		wire logic           st = rr_go && rr.a.wr;
 		always_comb begin
 			for (int i = 0; i < DN; i++) dm[i] = dep[i] == {1'b1, rr_n.pc[DT:1]};
-			nf = 3'd0;
+			nf = 3'(sx[6]);                   // (counting it in the clocks before, too, changed none of 1,086 loops)
 			for (int k = 1; k < 6; k++) nf += 3'(s_[k]);
 			p0 = st_cnt != 3'(sw[6]) && !l_[1];
 			p1 = st_cnt != 3'(p0) && !l_[0];
@@ -302,8 +303,9 @@ module ap68080_agen
 			s_  <= {s_[5:0], st};
 			sw  <= {sw[5:0], st && rr.a.msz == 2'd3};
 			s16 <= {s16[5:0], st && rr.a.msz == 2'd3 && rr.a.v};
+			sx  <= {sx[5:0], st && first && solo3};
 			l_  <= {l_[0], rr_go && rr.a.rd};
-			if (kill) {s_, sw, s16, l_} <= '0;
+			if (kill) {s_, sw, s16, sx, l_} <= '0;
 			if (kill && !redir && dep_cf) dep <= (DN*(DT+1))'({dep, 1'b1, cp_pc[DT:1]});
 			else if (commit && !dep_ov) for (int i = 0; i < DN; i++) if (dep[i][DT-1:0] == cp_pc[DT:1]) dep[i][DT] <= 1'b0;
 			if (rst) begin dep <= '0; dr <= 1'b0; end

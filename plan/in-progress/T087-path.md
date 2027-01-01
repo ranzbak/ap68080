@@ -131,7 +131,7 @@ So the second copy of the tags saves 21 clocks for each load over a line's end: 
 
 **Accesses that meet a store under way** (1f15474: P1's halves from two stores, and three waits in `ap68080_agen.sv`). Without them such an access is issued again, 8 to 12 clocks.
 1. A load that was issued again because a store in front of it was too close waits in RR the next time, until the cache can forward (3 clocks behind a store of 4 bytes or less, 5 behind a wider one). Two such loads are kept, by the PC's bits 12-1; one that overlaps no store any more is forgotten.
-2. A load waits while 16-byte stores under way would not find room in the store buffer behind it. It is the load that waits: when the fifth store is in RR, nobody knows yet whether loads follow.
+2. A load waits while 16-byte stores under way would not find room in the store buffer behind it. It is the load that waits: when the fifth store is in RR, nobody knows yet whether loads follow. A store over a line's end takes two entries, and the second one enters a clock later: that clock counts it, too. Measured: 4 stores, the first over the end of a line, and 2 loads in a tight loop: 25 to 17 clocks a turn; 960 random loops of the critic's `gen_rows.py`: 31 faster (at most 14 %), 3 slower (at most 7 %), 0.4 % less in all.
 3. What follows a store over a line's end leaves RR 3 clocks after it, not when it has committed.
 
 They change the time only. 1 and 2 look at shift registers that move every clock, so they end after 7 clocks at most, whatever stands still; an assertion checks it.

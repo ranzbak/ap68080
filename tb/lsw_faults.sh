@@ -42,6 +42,7 @@ wait_forgotten_at_once@t_fwpair@agen@s/else if (commit && !dep_ov) for/else if (
 wait_too_short_for_8_bytes@t_fwpair@agen@s/|| sw\[3:0\] != '0/|| sw[1:0] != '0/
 none_room_v128@t_v128_room@agen@
 no_wait_for_room_v128@t_v128_room@agen@s/rr.bad || d_hold || b_hold/rr.bad || d_hold/
+second_entry_not_counted_v128@t_v128_room@agen@s/nf = 3'(sx\[6\]);/nf = 3'd0;/
 wait_holds_itself@t_fwpair@agen@s/sw  <= {sw/if (!d_hold) sw  <= {sw/
 wait_for_room_holds_itself_v128@t_v128_room@agen@s/s16 <= {s16/if (!b_hold) s16 <= {s16/; s/s_  <= {s_/if (!b_hold) s_  <= {s_/
 none_path_fw@t_path_fw@agen@

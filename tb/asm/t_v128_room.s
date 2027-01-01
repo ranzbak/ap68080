@@ -1,7 +1,7 @@
 ; SPDX-License-Identifier: GPL-2.0-only
 ; T087: a row of 16-byte stores with loads right behind: a store leaves the buffer only in a clock without a load, so a load waits while the stores under way would not find room (agen's b_hold).
 ; Without the wait the fifth store finds the buffer full and is issued again, 8 to 10 clocks.  Each row: 64 rounds of \1 stores, \2 clocks, \3 loads, 16 clocks; not more clocks a round than \4,
-; 3 more than measured.  Copyback, all in the cache.  Failure: the row's number, from 1; its clocks are logged.  Without the 128-bit form nothing is tested.
+; 3 more than measured.  The last row: a store over a line's end.  Copyback, all in the cache.  Failure: the row's number, from 1; its clocks are logged.  Without the 128-bit form nothing is tested.
 ; Then the same rows without limits: write-through, not cached, traced, and with random interrupts (+irq=rand): the wait must end whatever holds the buffer or throws the stores away (an assertion in agen
 ; stops the simulator after 8 clocks), and what was loaded last must be right.
 CLOCK	equ	$F2AC
@@ -122,7 +122,34 @@ rows:	moveq	#0,d7
 	row	6,1,3,35
 	row	8,0,4,38
 	row	8,1,2,36
-	rts
+	addq.w	#1,d7			; 9: the first store lies over the end of a line and takes two entries; the loads of the turn before keep the buffer full.  18 clocks a turn;
+	moveq	#1,d6			; without the second entry counted the store finds the buffer full in every turn and is issued again
+	lea	$400(a0),a1
+	lea	$4400(a0),a2
+.p:	move.l	(CLOCK).l,d5
+	moveq	#63,d0
+	tst.w	d4
+	beq.s	.m
+	moveq	#7,d0
+.m:	bra	.q
+	cnop	0,32
+.q:	dc.w	$FE29,$2045,$0078	; store v2,$78(a1)
+	dc.w	$FE29,$D045,$0198
+	dc.w	$FE29,$2045,$00D8
+	dc.w	$FE29,$A045,$0118
+	dc.w	$FE2A,$0101,$0150	; load $150(a2),e1
+	move.l	$1A0(a2),d2
+	dbra	d0,.q
+	sub.l	(CLOCK).l,d5
+	neg.l	d5
+	lsr.l	#6,d5
+	dbra	d6,.p
+	tst.w	d4
+	bne.s	.n
+	move.l	d5,(LOGREG).l
+	cmp.w	#21,d5
+	bhi	bad
+.n:	rts
 trace:	addq.l	#1,d3
 	rte
 irq	macro
