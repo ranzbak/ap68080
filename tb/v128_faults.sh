@@ -31,6 +31,7 @@ v_forwarded_for_e|ammxv|t_v128_haz t_v128_mix|s/ha = v2 \&\& d2 == ra_n; hb = v2
 v_stored_for_e|ammxv|t_v128_haz t_v128_mix|s/st_r = v3 \&\& d3 == st_ra/st_r = v3 \&\& d3[4:0] == st_ra[4:0]/
 v_waits_as_e|iuop|t_v128_haz|s/\(am_d = .{v: m.cnd inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_SEC}, r: {\)1'b1/\11'b0/
 second_not_waited_for|iuop|t_v128_haz|s/rd + 5'(m.cnd == AM_SEC)/rd/
+mask_not_waited_for|iuop|t_v128_haz|s/am_a = '{v: m.cnd inside {AM_BS2, AM_MSK, AM_STH, AM_STR}/am_a = '{v: m.cnd inside {AM_BS2, AM_STH, AM_STR}/
 mask_turned|ammxv|t_v128_regs|s/assign st_be = a\[79:64\]/assign st_be = {<<{a[79:64]}}/
 mula_alpha_kept|ammxv|t_v128_ops|s/!sumn || mula ? A_0/!sumn ? A_0/
 list_without_b|vlist|t_v128_lists|s/{f.opw\[7\] \&\& !f.ext1\[7\], /{1'b0, /
