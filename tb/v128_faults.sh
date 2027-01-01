@@ -51,6 +51,10 @@ chip_register_swapped|dcache|t_v128_io t_path_io|s/h_d\[{2'(hs_\[3:2\] + /h_d[{2
 fault_address|dcache|t_v128_flt t_path_flt|s/wire logic \[1:0\] fk = .*/wire logic [1:0] fk = 2'd0;/
 block_before_its_pair|dcache|t_path_fill t_v128_ld|s/if (W16 \&\& fp_w \&\& fp_a\[0\] \&\& fp_ok) got\[fp_a\[2:1\]\]/if (W16 \&\& fbeat \&\& dr_word[1:0] == 2'd3) got[dr_word[3:2]]/
 list_of_bn_ends_early|issue|t_v128_lists|s/ \&\& !(uw.loop \&\& !mv_one)//
+tex_upper_bits_of_an_e_register|x080|t_v128_tex|s/q.ren\[F1\] = q.rd\[1\]; q.rny/q.ren[F1] = 1'b0; q.rny/
+tex_result_lost|x080|t_v128_tex|s/q.wr\[1\] = q.rd\[1\] \&\& !x\[0\];/q.wr[1] = 1'b0;/
+tex_y_for_x|dlane|t_v128_tex|s/r.ea1.r = s.w\[2\]\[2:0\]/r.ea1.r = s.w[2][14:12]/
+rex_as_tex|v128|t_v128_texflt|s/VO_LD ? C_TEX : C_REX/VO_LD ? C_TEX : C_TEX/
 bank_in_front_of_a_move|dlane|t_v128_bank|s/ \&\& !r_pre) ;/) ;/
 count_over_15|ammxv|t_v128_move|s/a\[95:68\] != 28'd0 || a\[67:64\]/a[67:64]/
 count_one_too_many|ammxv|t_v128_move|s/a\[67:64\] > 4'(15 - i)/a[67:64] >= 4'(15 - i)/

@@ -989,6 +989,14 @@ R('VMV_M',   A('EXM', locke=1, **_vld), *_vmv)
 R('VMV_R',   A('EX1', a='EA0'), *_vmv[:1], _last(A('MSK', a='X1D', d='EA1', msz='Q', const=8)))
 R('VMV_8',   A('EXM', **_vld), *_vmv[:1], A('STL', d='EA1', msz='Q', const=8), _vmv[2])
 
+# AMMX128: TEX, REX.  The byte at An + X + Y * Dm; X and Y are the upper words of Ax and Ay (ap68080_dlane.sv: EA1R and X2R), Dn is DX.
+# Not documented by Apollo, our choice: X and Y are signed (LSR: not), and TEX keeps bits 31-8 of Dn (b='ZERO', sz='L': clears them)
+_tex = [U(op='ASR', sz='L', a='CONST', const=16, b='EA1R', d='T1'), U(op='ASR', sz='L', a='CONST', const=16, b='X2R', d='T0'),
+        U(op='MUL', cond=0, sz='L', a='T0', b='X1DL', d='T0'), U(op='ADD', sz='L', a='AY', b='T1', d='T1')]
+_txa = dict(op='MOV', sz='B', msz='B', ag='ADDT0', agb='T1', last=1)
+R('AM_TEX',  *_tex, U(a='LD', b='DX', d='DX', mem='LD', **_txa))
+R('AM_REX',  *_tex, U(a='DX', mem='ST', **_txa))
+
 # ------------------------------------------------------------ entry params
 EOP = {
     'OR': 'OR', 'AND': 'AND', 'SUB': 'SUB', 'ADD': 'ADD', 'EOR': 'EOR',
@@ -1114,7 +1122,7 @@ def emit():
                   'SR_LOG', 'MOVE_FROM_SR', 'AM_GEN', 'AM_PM', 'AM_R', 'AM_M', 'AM_Q', 'AM_BR', 'AM_BM', 'AM_BQ', 'AM_SR', 'AM_ST', 'AM_SM',
                   'AM_2R', 'AM_2M', 'AM_2Q', 'AM_TR', 'AM_PR', 'AM_PS', 'AM_MT', 'AM_LI', 'AM_LQ', 'AM_SI',
                   'PRE_X', 'PRE_Y', 'PRE_XY', 'POST_X', 'POST_Y', 'POST_XY', 'DBCC_E', 'MX_L', 'MX_LA', 'MX_S', 'MX_SA', 'MH_L', 'MH_LA',
-                  'M2L_DD', 'M2L_DA', 'M2L_AD', 'M2L_AA', 'M2S', 'CLR8', 'CLR16', 'VMV_M', 'VMV_R', 'VMV_8']:
+                  'M2L_DD', 'M2L_DA', 'M2L_AD', 'M2L_AA', 'M2S', 'CLR8', 'CLR16', 'VMV_M', 'VMV_R', 'VMV_8', 'AM_TEX', 'AM_REX']:
             f.write('localparam logic [9:0] UA_%s = 10\'d%d;\n' % (n, ENTRY[n]))
         f.write('// the predecoder table word (tools/ucode.py emit_pdrom)\n')
         f.write('typedef struct packed {\n\tlogic [1:0] kind;\n\tlogic [4:0] alt;\n\tlogic [8:0] ent;\n'

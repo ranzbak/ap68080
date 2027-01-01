@@ -23,4 +23,5 @@ t_v128_regs
 t_v128_stc
 t_v128_stw
 t_v128_tex
+t_v128_texflt
 t_v128_trap

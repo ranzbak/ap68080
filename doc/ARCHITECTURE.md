@@ -698,6 +698,7 @@ wherever both have the instruction; an operand in memory costs nothing extra):
 | BSEL, VPERM | 2 | 1 | 1 |
 | Two results: VMERGE, UNPACK, BFLY | 2 | first 0, second 1 | 1 |
 | TRANSHI, TRANSLO | 3 | 1 | 1 |
+| TEX, REX (integer microcode, no step of the unit; 2 to 5 more with one or two of D8-D31) | 13 | - | - |
 | With a full `#imm` of 8 or 16 bytes | 10 | 1 | 1 |
 
 The `#imm` rows are the fetch's: an instruction of more than five words takes its slow way, with the length worked out first. A constant belongs in a register.
