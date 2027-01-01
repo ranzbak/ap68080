@@ -1153,7 +1153,7 @@ module ap68080_dcache
 			assign j_d   = jd[4];
 			always_ff @(posedge clk) begin
 				if (push) begin
-					bk[sw] <= mw.w != 2'd0 && mw.blk && mw.a.o[2:0] == 3'd0 && wayw == '0;
+					bk[sw] <= !push2 && mw.w != 2'd0 && mw.blk && mw.a.o[2:0] == 3'd0 && !(mw.w[1] && mw.a.o[3]) && wayw == '0;     // (push2: mw is the next one already)
 					cn[sw] <= mw.a.ln == e_ln && {1'b0, mw.a.o[5:3]} == e_n;
 					e_ln <= push_e.a.ln; e_n <= {1'b0, push_e.a.o[5:3]} + (push_e.dbl ? 4'd2 : 4'd1);
 				end

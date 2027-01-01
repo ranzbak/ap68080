@@ -55,8 +55,10 @@ block_line||s/mw.a.ln == e_ln \&\& //
 block_place||s/ \&\& {1'b0, mw.a.o\[5:3\]} == e_n;/;/
 block_offset||s/ \&\& mw.a.o\[2:0\] == 3'd0//
 block_half||s/bh\[i\] \&\& !sb\[i\].a.o\[3\]/bh[i]/
-block_narrow||s/bk\[sw\] <= mw.w != 2'd0 \&\& /bk[sw] <= /
-block_in_ram||s/== 3'd0 \&\& wayw == '0;/== 3'd0;/
+block_narrow||s/\&\& mw.w != 2'd0 \&\& mw.blk/\&\& mw.blk/
+block_second||s/bk\[sw\] <= !push2 \&\& /bk[sw] <= /
+block_in_ram||s/o\[3\]) \&\& wayw == '0;/o[3]);/
+block_over_end||s/ \&\& !(mw.w\[1\] \&\& mw.a.o\[3\])//
 block_hole||s/bk\[i\] \&\& !shol\[i\]/bk[i]/
 block_hole2||s/!sb\[k\].dbl \&\& !shol\[k\]/!sb[k].dbl/
 block_late||s/ \&\& !(late \&\& late_i == SW'(i));\( *\)$/;/
