@@ -27,6 +27,7 @@ module ap68080_agen
 	parameter bit FUSE  = ap68080_pkg::FUSE,
 	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
 	parameter int LSW   = ap68080_pkg::LSW,
+	parameter bit AMMX128 = ap68080_pkg::AMMX128,
 	parameter int QD    = 16
 )(
 	input  wire logic                          clk, rst,
@@ -99,6 +100,8 @@ module ap68080_agen
 		logic        sfc, dfc;     // MOVES
 		logic        lk, wi, l16;
 		logic  [2:0] slotk;
+		logic        v;              // AMMX128: a wide access has 16 bytes
+		logic  [2:0] amt_h;          // ... bits 10:8 of amt
 		logic        late, res, wst; // res: it takes the units' result bus
 		logic  [1:0] frd;
 		wreg_t       wa, wb, wd;
@@ -118,7 +121,7 @@ module ap68080_agen
 		slot1 = x;
 		slot1.ccr_we = {x.ccr_we[4], {4{x.ccr_we[0]}}};
 		slot1.br = v ? x.br : BR_NONE;
-		{slot1.a_sxw, slot1.a_upd, slot1.imm_b, slot1.alt, slot1.fb, slot1.n, slot1.late, slot1.wst, slot1.swp} = '0;
+		{slot1.a_sxw, slot1.a_upd, slot1.imm_b, slot1.alt, slot1.fb, slot1.n, slot1.late, slot1.wst, slot1.swp, slot1.v} = '0;
 		slot1.un = ap68080_pkg::U_NONE; slot1.last = 1'b1;
 		slot1.lb = FUSE && v && x.lb;
 	endfunction
@@ -145,7 +148,7 @@ module ap68080_agen
 		                 (in_uop[0].un == U_FP && im.a_src != OS_MEM && im.b_src != OS_MEM),
 		           base: im.base, idx: im.idx, upd_reg: im.upd_reg, scale: im.scale, msz: im.msz,
 		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt, sfc: im.mfc == MFC_SFC, dfc: im.mfc == MFC_DFC, slotk: im.dynk[2:0], lk: im.mlock, wi: im.mwi, l16: im.mlocke && !im.mlock,
-		           late: in_uop[0].late, res: in_uop[0].late && (iu[0].d_v || iu[0].ccr_we != 5'd0), wst: in_uop[0].wst,
+		           v: in_uop[0].v, amt_h: in_uop[0].amt_h, late: in_uop[0].late, res: in_uop[0].late && (iu[0].d_v || iu[0].ccr_we != 5'd0), wst: in_uop[0].wst,
 		           frd: in_uop[0].frd, wa: in_uop[0].wa, wb: in_uop[0].wb, wd: in_uop[0].wd,
 		           fpu: in_uop[0].un == U_FP, fp: in_uop[0].fp};
 		if (PIPES > 1) for (int p = 0; p < PIPES; p++) if (in_v[p] && in_uop[p].aq) begin in_g.a.idx_v = 1'b1; in_g.a.idx = iu[p].a_reg; end
@@ -156,7 +159,7 @@ module ap68080_agen
 			              b_src: iu[p].b_src, b_reg: iu[p].b_reg, b_upd: iu[p].b_upd,
 			              imm: iu[p].imm, imm_b: iu[p].imm_b, d_v: iu[p].d_v, d_reg: iu[p].d_reg,
 			              br: iu[p].br, pred: iu[p].pred, alt: iu[p].target, fb: in_uop[p].fb, un: in_uop[p].un, n: in_uop[p].n,
-			              late: in_uop[p].late, wst: in_uop[p].wst, swp: in_uop[p].swp, last: iu[p].last,
+			              late: in_uop[p].late, wst: in_uop[p].wst, swp: in_uop[p].swp, v: in_uop[p].v, last: iu[p].last,
 			              lb: FUSE && p == 1 && in_uop[p].frd[0] && iu[0].ccr_we[3:0] != 4'd0};
 		end
 		in_g.pc   = iy.pc;
@@ -245,24 +248,31 @@ module ap68080_agen
 	logic             far;                       // ... for k = 1 or more
 	logic [2:0]       cn, cx;                    // clocks until NZVC, X can be read
 	logic [3:0]       hv;                        // the AMMX registers written by the last uops: [0] the last clock's
-	logic [3:0][4:0]  hr;
+	logic [3:0][5:0]  hr;
 	logic             l_hold;
 	wire logic [1:0][4:0] rrn = {rr.a.idx, rr.a.base};
 	wire logic [1:0]  rrv = {rr.a.idx_v, rr.a.base_v};
 	wire logic        l_new = rr_go && rr.a.late && rr.x[0].d_v;
 	wire logic [3:0]  l_ix  = {rr.x[0].d_reg[4], rr.x[0].d_reg[2:0]};
+	// LSW=16: a store of D0-D7 takes the lower half from the AMMX unit, too, if the last AMMX step but one or two has made it
+	logic             own_am;
+	always_comb begin
+		own_am = 1'b0;
+		if (LSW == 16) for (int s = 1; s < 3; s++)
+			if (rr.a.wst && rr.a.wb.v && hv[s] && hr[s] == rr.a.wb.r && lv[s] && lr[s] == {1'b0, rr.x[0].a_reg[2:0]}) own_am = 1'b1;
+	end
 	always_comb begin
 		l_hold = (rr.a.frd[0] && cn != 3'd0) || (rr.a.frd[1] && cx != 3'd0) ||
 		         ((rr.a.upd_v || rr.x[0].swp) && wr[0]) || (rr.a.res && ((rr.x[0].n == N_SH && wr[1]) || (rr.x[0].n == N_ROX && wr[2]))) ||
 		         (rr.x[0].n != 3'd0 && !rr.a.late && !f_left && far);               // a unit that stays in EX has the result bus alone
 		for (int p = 0; p < PIPES; p++)
 			if (rr.v[p] &&
-			   ((rr.x[p].a_src == OS_REG && !rr.x[p].a_reg[3] && bx[{rr.x[p].a_reg[4], rr.x[p].a_reg[2:0]}]) ||
+			   ((rr.x[p].a_src == OS_REG && !rr.x[p].a_reg[3] && bx[{rr.x[p].a_reg[4], rr.x[p].a_reg[2:0]}] && !(p == 0 && own_am)) ||
 			    (rr.x[p].b_src == OS_REG && !rr.x[p].b_reg[3] && bx[{rr.x[p].b_reg[4], rr.x[p].b_reg[2:0]}]) ||
 			    (rr.x[p].d_v             && !rr.x[p].d_reg[3] && bx[{rr.x[p].d_reg[4], rr.x[p].d_reg[2:0]}]))) l_hold = 1'b1;
 		for (int k = 0; k < 2; k++) if (rrv[k] && !rrn[k][3] && ba[{rrn[k][4], rrn[k][2:0]}]) l_hold = 1'b1;
 		if (hv[0] && ((rr.a.wa.v && hr[0] == rr.a.wa.r) || (rr.a.wb.v && hr[0] == rr.a.wb.r))) l_hold = 1'b1;
-		for (int s = 1; s < 4; s++) if (rr.a.wst && hv[s] && hr[s] == rr.a.wb.r) l_hold = 1'b1;
+		if (LSW == 4) for (int s = 1; s < 4; s++) if (rr.a.wst && hv[s] && hr[s] == rr.a.wb.r) l_hold = 1'b1;
 	end
 	always_ff @(posedge clk) begin
 		logic [3:0] wn;
@@ -494,14 +504,14 @@ module ap68080_agen
 		ag_de    <= disp4[5:0] ^ {2'd0, {3{tail2}}, 1'b0};
 		ag_d8    <= (mnt ? {mnt_a[13:2], 2'b00} : rr.a.disp[13:0]) + 14'd8;       // (a bit field's byte, tail2, is in the first row)
 		ag_d16   <= (mnt ? {mnt_a[13:2], 2'b00} : rr.a.disp[13:0]) + 14'd16;
-		ag_udisp <= none ? 32'd0 : rr.a.pinc ? {{24{rr.a.amt[7]}}, rr.a.amt} : rr.a.disp;
+		ag_udisp <= none ? 32'd0 : rr.a.pinc ? {AMMX128 ? {{21{rr.a.amt_h[2]}}, rr.a.amt_h} : {24{rr.a.amt[7]}}, rr.a.amt} : rr.a.disp;
 		ag_upd_reg <= rr.a.upd_reg;
-		ag <= '{ea: '0, ie: '0, row1: '0, row2: '0, size: rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W, wide: 2'd0,
+		ag <= '{ea: '0, ie: '0, row1: '0, row2: '0, size: LSW == 16 && rr.a.msz == 2'd3 ? SZ_L : rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W, wide: LSW == 16 && rr.a.msz == 2'd3 && (rr.a.rd || rr.a.wr) ? (rr.a.v ? 2'd2 : 2'd1) : 2'd0,
 		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, su: rr.a.sfc ? sfc2 : rr.a.dfc ? dfc2 : smode, lk: rr.a.lk, wi: rr.a.wi, l16: rr.a.l16, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,
 		        part: first && part_next, hold: first, upd_v: rr.a.upd_v, upd_reg: rr.a.upd_reg, upd_val: '0};
 		if (mnt) begin
 			ag_o <= '0; ag_s <= '0; ag_disp <= {mnt_a, 2'b00}; ag_de <= {mnt_a[5:2], 2'b00};
-			ag.size <= SZ_L; ag.part <= 1'b0; ag.hold <= 1'b0;
+			ag.size <= SZ_L; ag.wide <= 2'd0; ag.part <= 1'b0; ag.hold <= 1'b0;
 		end
 		d1 <= ag; d1.ea <= ea; d1.ie <= e4[5:3]; d1.upd_val <= upd;
 		if (LSW == 16) begin d1.row1 <= e8[13:3]; d1.row2 <= e16[13:3]; end

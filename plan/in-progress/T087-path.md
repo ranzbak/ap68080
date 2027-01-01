@@ -48,8 +48,8 @@ A store in DC1 reads tags only, so a store step always frees the ports for an ol
 | AMMX result to a store | 5 later | 2 | 2 |
 
 **Loads over the end of a line.** They matter: 15 of 64 addresses do it with 16 bytes, so the 22 clocks of today's way would cost 5 clocks for each load on average, more than all the rest of a motion compensation step.
-The two lines are in neighbouring sets, one even, one odd. So the tags are split into even and odd sets, two small block RAMs a way instead of one (+4 of 18 Kbit, 2 tiles), and both lines are looked up at once. Each lane then takes the way of its own line.
-If the second line lies in another 16 MB (DTT0/1 judge by 16 MB), is missing, or is on its way, today's pass over the second line does it. Integer loads that cross gain the same 22 clocks.
+The two lines are in neighbouring sets. A second copy of all tags (+4 block RAMs of 18 Kbit, 2 tiles; the same as tags split into even and odd sets, but the first copy stays as it is) is read at the next set, and both lines are looked up at once. Each lane then takes the way of its own line. Both copies are written in the same clock, always; the simulation compares them.
+If the second line is the first set again (a 16 KB border, and every 16 MB border, by which DTT0/1 judge, is one), is missing, or is on its way, today's pass over the second line does it. Integer loads that cross gain the same 22 clocks.
 Without this (the cheaper form): 2 tiles and about 150 LUTs less, 22 clocks for each crossing.
 
 **What limits one access a clock**: one load or store can enter DC1 in a clock, whatever its width (so never a V load beside an integer load); a loaded value waits one clock before it is used, which another step can fill; the branch back costs one empty clock.
@@ -62,12 +62,13 @@ Without this (the cheaper form): 2 tiles and about 150 LUTs less, 22 clocks for 
 ## 5. Stores
 - The third copy of the register file is read in DC2 as now, all 16 bytes, and goes along DC3, EX and WB.
 - **Store data from the unit in WB.** The result of the step 2 in front of the store is taken in WB in place of what DC2 read. `l_hold`'s rule for `wst` shrinks from four stages to one. About 120 LUTs (Y). It helps 64-bit programs the same way, and PACKUSWB to memory becomes "pack, then a store of the unit's register" (I234: 9 clocks less, M; why it costs them today is not proven).
+  As built: a store right behind the step that makes its value waits one clock; 2 clocks behind it takes the unit's `r`, 3 `wq_r`, from 4 on the register file. What the waiting costs is in the measured figures of section 9.
 - **Buffer**: four entries as today, each up to 16 bytes at any address inside a line: the line, first and last byte (6 bits each), and the data by lanes in two rows. A 64-bit or 128-bit store is **one** entry. A store over the end of a line is two, by `push2`.
 - **Forwarding**
 
 | Load | Older store in the buffer | |
 |---|---|---|
-| 1 to 8 bytes | holds all of them | forwarded, also out of a 16-byte store. Needed: there is no instruction from a V register to Dn, so programs go through memory |
+| 1 to 8 bytes | holds all of them, and writes all of its bytes | forwarded, also out of a 16-byte store. Needed: there is no instruction from a V register to Dn, so programs go through memory |
 | 1 to 8 bytes | holds some | issued again when the store is in the cache, as today |
 | more than 8 | holds any of them | issued again when it is in the cache. Forwarding these too: +75 LUTs (E). No loop looked at does it |
 | any AMMX load | the store is not in the buffer yet | issued again |
@@ -89,7 +90,7 @@ To be looked at first: whether the collecting in front of the DDR3 (H02, A) pass
 
 ## 7. Faults
 A step is one group. It is killed in WB before a register, An or the buffer is written, so a fault in any of the 16 bytes changes nothing and the instruction starts again.
-The frame stays what it is for the 64-bit form: as if the access were long words, low address first: size long word, FA the first long word that fails, MA if it is not the first. DTT borders can only lie at a line's end, so one bit "second line" and the number of the failing long word from `dr_err` are enough.
+The frame stays what it is for the 64-bit form: as if the access were long words, low address first: size long word, FA the first long word that fails, and MA only if that long word itself crosses the line's end, just as a MOVE.L there. DTT borders can only lie at a line's end, so the number of the long word follows from `ea`, or from the read that failed.
 For the 128-bit form Apollo describes no frame. A bus error of a write names the bus unit's request, as today; for a 16-byte request its first address.
 
 ## 8. FP doubles
@@ -99,21 +100,21 @@ For the 128-bit form Apollo describes no frame. A bus error of a write names the
 
 ## 9. What it gains, and its stops
 For programs of today, 64 bits, clocks with the data in the cache:
-| Loop | Today | With this part | How known |
-|---|---:|---:|---|
-| RiVA inverse DCT + add, a block | 566 | about 440 | M less 24 loads, 8 stores, 8 x 9 clocks of PACKUSWB, 8 x 3 clocks of waiting stores |
-| the same, reordered by hand (`riva-ammx`) | 433 | about 400 | M less 24 loads, 8 stores |
-| Motion, half a pixel across, 8 bytes, no line crossed | 11.5 | 8 | M / C |
-| ... both directions | 30.8 | 23 | M / C |
-| each load that crosses a line | + 22 | + 0 | M / C |
-| AMMX copy, 8 bytes | 6.0 | 3.0 | M / C |
-| YUV to TrueColor, a pixel | 14.0 | about 7 | M / C; to the card 6.1 clocks a pixel for writing alone |
-| RiVA 640x360, a picture (`T087-design.md` section 6) | 44.1 ms | 39 to 41 ms | M / C |
-| Masagin, alpha run (mysticdub), 4 pixels | 32.0 | 28 | M / C |
-| Masagin, fill, 8 bytes | 2.3 | 1.5 | M / C |
-| Ink: blend, mean, solver, 4 cells | 19 / 14.5 / 29 | 13 / 10 / 21 | M / C |
-| mpega, good mode (the usual one) | | nothing to notice | 28 AMMX instructions, outside the inner loops |
-| mpega, fast mode | | at most 10 % | E: 37 loads, 39 stores, 68 operands in memory among 290 AMMX instructions |
+| Loop | Today | With this part | How known | As built (M, `LSW=16`) |
+|---|---:|---:|---|---|
+| RiVA inverse DCT + add, a block | 566 | about 440 | M less 24 loads, 8 stores, 8 x 9 clocks of PACKUSWB, 8 x 3 clocks of waiting stores | 575 to **422** |
+| the same, reordered by hand (`riva-ammx`) | 433 | about 400 | M less 24 loads, 8 stores | 441 to **404** |
+| Motion, half a pixel across, 8 bytes, no line crossed | 11.5 | 8 | M / C | 14.25 to **7.0** (the loop measured takes 14.25 today, not 11.5) |
+| ... both directions | 30.8 | 23 | M / C | 36.3 to **23.0** |
+| each load that crosses a line | + 22 | + 0 | M / C | P1's tests |
+| AMMX copy, 8 bytes | 6.0 | 3.0 | M / C | 6.0 to **3.0** |
+| YUV to TrueColor, a pixel | 14.0 | about 7 | M / C; to the card 6.1 clocks a pixel for writing alone | 14.0 to **6.5** with a memory that answers at once; to a slow write-through memory (`+slowack=28 +wrack=7`) **12.0**: writing holds it up until stop 4 is in |
+| RiVA 640x360, a picture (`T087-design.md` section 6) | 44.1 ms | 39 to 41 ms | M / C |  |
+| Masagin, alpha run (mysticdub), 4 pixels | 32.0 | 28 | M / C | 32.0 to **27.0** |
+| Masagin, fill, 8 bytes | 2.3 | 1.5 | M / C | 2.25 to **1.25** |
+| Ink: blend, mean, solver, 4 cells | 19 / 14.5 / 29 | 13 / 10 / 21 | M / C | 19 / 14.5 / 29 to **13 / 10 / 21** |
+| mpega, good mode (the usual one) | | nothing to notice | 28 AMMX instructions, outside the inner loops |  |
+| mpega, fast mode | | at most 10 % | E: 37 loads, 39 stores, 68 operands in memory among 290 AMMX instructions |  |
 
 Stops inside the part, each with all tests green:
 1. Lanes with addresses of their own, port A only: 64-bit LOAD, STORE, operands in one step, PACKUSWB, store data in WB. Already worth an image.
