@@ -168,6 +168,9 @@
 `ifndef EXT_IDLE
 `define EXT_IDLE 12
 `endif
+`ifndef LSW
+`define LSW 4
+`endif
 
 // MEM_AW: 2**MEM_AW bytes of memory.  24 for whole programs with their data: the registers are then in the first 64 KB only (and at $0100Fxxx)
 `ifndef MEM_AW
@@ -206,7 +209,7 @@ wire   [3:0] ipl_sk = ({ipl_20, ipl_lvl} & ~ipl_lagm) | (ipl_old & ipl_lagm);
 `define CORE ap68080
 `define CMT dut.cmt
 `endif
-`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_SCREEN(`EXT_SCREEN), .EXT_MAP(`EXT_MAP), .EXT_SOUND(`EXT_SOUND), .LONG_LINE(`LONG_LINE), .STORE_B2B(`STORE_B2B), .LINE_WB(`LINE_WB), .EXT_IDLE(`EXT_IDLE)) dut (
+`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_SCREEN(`EXT_SCREEN), .EXT_MAP(`EXT_MAP), .EXT_SOUND(`EXT_SOUND), .LONG_LINE(`LONG_LINE), .STORE_B2B(`STORE_B2B), .LINE_WB(`LINE_WB), .EXT_IDLE(`EXT_IDLE), .LSW(`LSW)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(rst_req), .rst_ack(rst_ack),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line), .mem_blk(mem_blk),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
@@ -230,7 +233,11 @@ int          she [1 << 20];
 logic [63:0] sqv = '0;
 initial begin if (!$value$plusargs("sndq=%d", sndq)) sndq = 0; for (int i = 0; i < 8; i++) rec[i] = '0; for (int i = 0; i < (1 << 20); i++) she[i] = 0; end
 function automatic logic [19:0] six(input logic [31:0] a); six = a[19:0]; endfunction
+logic        ws_ = 1'b0; logic [31:0] wsa = '0; int wsn = 0;       // LSW=16: a store of 8 or 16 bytes has gone into the store buffer: its data come a clock later, and until then these bytes are not compared
 always_ff @(posedge clk) if (sndq != 0) begin
+	ws_ <= rst_n && dut.backend.dcache.st_push && dut.backend.dcache.mw.w != 2'd0; wsa <= dut.backend.dcache.mw.ea; wsn <= dut.backend.dcache.mw.w[1] ? 16 : 8;
+	if (ws_ && wsa[31:20] == '0) for (int i = 0; i < wsn; i++) if (dut.backend.dcache.st_be[15 - i]) begin logic [19:0] x; x = six(wsa + i); shd[x] <= dut.backend.dcache.st_w[8 * (15 - i) +: 8]; she[x] <= ep; end
+	if (dut.backend.dcache.st_push && dut.backend.dcache.mw.w != 2'd0) for (int i = 0; i < (dut.backend.dcache.mw.w[1] ? 16 : 8); i++) begin logic [19:0] x; x = six(dut.backend.dcache.mw.ea + i); she[x] <= 0; end
 	st_ <= snq && !sno ? st_ + 1 : 0; if (st_ > slong) slong <= st_;
 	if (dut.backend.dcache.push && dut.backend.dcache.push_e.a.ln[31:20] == '0 && dut.backend.dcache.push_e.a.ln[19:12] != 8'h0F) begin
 		rec[$urandom_range(7)] <= dut.backend.dcache.push_e.a.ln;

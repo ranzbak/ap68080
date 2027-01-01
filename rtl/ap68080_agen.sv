@@ -26,6 +26,7 @@ module ap68080_agen
 	parameter int PIPES = ap68080_pkg::PIPES,
 	parameter bit FUSE  = ap68080_pkg::FUSE,
 	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
+	parameter int LSW   = ap68080_pkg::LSW,
 	parameter int QD    = 16
 )(
 	input  wire logic                          clk, rst,
@@ -427,6 +428,7 @@ module ap68080_agen
 	logic [1:0][31:0] ag_o;
 	logic [1:0][1:0]  ag_s;
 	logic [31:0]      ag_disp, ag_udisp;
+	logic [13:0]      ag_d8, ag_d16;         // LSW=16: disp + 8, + 16
 	logic  [5:0]      ag_de;
 	logic  [1:0]      ag_scale;
 	logic             ag_idx_l;
@@ -442,6 +444,7 @@ module ap68080_agen
 	endfunction
 	logic [31:0] b, i, si, ea, upd;
 	logic  [5:0] e4;
+	logic [13:0] e8, e16;
 	always_comb begin
 		b   = fwd(ag_s[0], ag_o[0], d1.upd_val, wb_res, u_res);
 		i   = fwd(ag_s[1], ag_o[1], d1.upd_val, wb_res, u_res);
@@ -449,6 +452,9 @@ module ap68080_agen
 		ea  = b + si + ag_disp;
 		upd = b + si + ag_udisp;
 		e4  = b[5:0] + si[5:0] + ag_de;
+		e8  = b[13:0] + si[13:0] + ag_d8;
+		e16 = b[13:0] + si[13:0] + ag_d16;
+		if (ag.part) begin e8[13:6] = ea[13:6]; e16[13:6] = ea[13:6]; end
 	end
 	always_ff @(posedge clk) begin
 		if (rst || kill) begin
@@ -484,11 +490,13 @@ module ap68080_agen
 		ag_o <= rrd; ag_s <= rrs;
 		if (rr_aq != '0) begin ag_o[1] <= '0; ag_s[1] <= F_OWN; end
 		ag_scale <= rr.a.scale; ag_idx_l <= rr.a.idx_l;
-		ag_disp  <= (first && part_next) ? disp4 : rr.a.disp ^ {29'd0, {2{tail2}}, 1'b0};
+		ag_disp  <= (first && part_next) ? (LSW == 16 ? rr.a.disp + 32'd64 : disp4) : rr.a.disp ^ {29'd0, {2{tail2}}, 1'b0};
 		ag_de    <= disp4[5:0] ^ {2'd0, {3{tail2}}, 1'b0};
+		ag_d8    <= (mnt ? {mnt_a[13:2], 2'b00} : rr.a.disp[13:0]) + 14'd8;       // (a bit field's byte, tail2, is in the first row)
+		ag_d16   <= (mnt ? {mnt_a[13:2], 2'b00} : rr.a.disp[13:0]) + 14'd16;
 		ag_udisp <= none ? 32'd0 : rr.a.pinc ? {{24{rr.a.amt[7]}}, rr.a.amt} : rr.a.disp;
 		ag_upd_reg <= rr.a.upd_reg;
-		ag <= '{ea: '0, ie: '0, size: rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W,
+		ag <= '{ea: '0, ie: '0, row1: '0, row2: '0, size: rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W, wide: 2'd0,
 		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, su: rr.a.sfc ? sfc2 : rr.a.dfc ? dfc2 : smode, lk: rr.a.lk, wi: rr.a.wi, l16: rr.a.l16, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,
 		        part: first && part_next, hold: first, upd_v: rr.a.upd_v, upd_reg: rr.a.upd_reg, upd_val: '0};
 		if (mnt) begin
@@ -496,6 +504,7 @@ module ap68080_agen
 			ag.size <= SZ_L; ag.part <= 1'b0; ag.hold <= 1'b0;
 		end
 		d1 <= ag; d1.ea <= ea; d1.ie <= e4[5:3]; d1.upd_val <= upd;
+		if (LSW == 16) begin d1.row1 <= e8[13:3]; d1.row2 <= e16[13:3]; end
 	end
 
 	//----------------------------------------------------------------------

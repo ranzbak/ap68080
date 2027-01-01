@@ -48,8 +48,8 @@ A store in DC1 reads tags only, so a store step always frees the ports for an ol
 | AMMX result to a store | 5 later | 2 | 2 |
 
 **Loads over the end of a line.** They matter: 15 of 64 addresses do it with 16 bytes, so the 22 clocks of today's way would cost 5 clocks for each load on average, more than all the rest of a motion compensation step.
-The two lines are in neighbouring sets, one even, one odd. So the tags are split into even and odd sets, two small block RAMs a way instead of one (+4 of 18 Kbit, 2 tiles), and both lines are looked up at once. Each lane then takes the way of its own line.
-If the second line lies in another 16 MB (DTT0/1 judge by 16 MB), is missing, or is on its way, today's pass over the second line does it. Integer loads that cross gain the same 22 clocks.
+The two lines are in neighbouring sets. A second copy of all tags (+4 block RAMs of 18 Kbit, 2 tiles; the same as tags split into even and odd sets, but the first copy stays as it is) is read at the next set, and both lines are looked up at once. Each lane then takes the way of its own line. Both copies are written in the same clock, always; the simulation compares them.
+If the second line is the first set again (a 16 KB border, and every 16 MB border, by which DTT0/1 judge, is one), is missing, or is on its way, today's pass over the second line does it. Integer loads that cross gain the same 22 clocks.
 Without this (the cheaper form): 2 tiles and about 150 LUTs less, 22 clocks for each crossing.
 
 **What limits one access a clock**: one load or store can enter DC1 in a clock, whatever its width (so never a V load beside an integer load); a loaded value waits one clock before it is used, which another step can fill; the branch back costs one empty clock.
@@ -67,7 +67,7 @@ Without this (the cheaper form): 2 tiles and about 150 LUTs less, 22 clocks for 
 
 | Load | Older store in the buffer | |
 |---|---|---|
-| 1 to 8 bytes | holds all of them | forwarded, also out of a 16-byte store. Needed: there is no instruction from a V register to Dn, so programs go through memory |
+| 1 to 8 bytes | holds all of them, and writes all of its bytes | forwarded, also out of a 16-byte store. Needed: there is no instruction from a V register to Dn, so programs go through memory |
 | 1 to 8 bytes | holds some | issued again when the store is in the cache, as today |
 | more than 8 | holds any of them | issued again when it is in the cache. Forwarding these too: +75 LUTs (E). No loop looked at does it |
 | any AMMX load | the store is not in the buffer yet | issued again |
@@ -89,7 +89,7 @@ To be looked at first: whether the collecting in front of the DDR3 (H02, A) pass
 
 ## 7. Faults
 A step is one group. It is killed in WB before a register, An or the buffer is written, so a fault in any of the 16 bytes changes nothing and the instruction starts again.
-The frame stays what it is for the 64-bit form: as if the access were long words, low address first: size long word, FA the first long word that fails, MA if it is not the first. DTT borders can only lie at a line's end, so one bit "second line" and the number of the failing long word from `dr_err` are enough.
+The frame stays what it is for the 64-bit form: as if the access were long words, low address first: size long word, FA the first long word that fails, and MA only if that long word itself crosses the line's end, just as a MOVE.L there. DTT borders can only lie at a line's end, so the number of the long word follows from `ea`, or from the read that failed.
 For the 128-bit form Apollo describes no frame. A bus error of a write names the bus unit's request, as today; for a 16-byte request its first address.
 
 ## 8. FP doubles
@@ -132,6 +132,15 @@ Stops inside the part, each with all tests green:
 | Control, second compare, bus request | 300 (E) | |
 
 Block RAM: data the same 16 tiles; tags +2 tiles. DSPs: none. First savings if space is short: no second tags (150 LUTs, 2 tiles), store data in WB (120 LUTs, but 3 clocks a loop: the last thing to drop).
+
+**What the data cache could still give back** (not built: the first four cost clocks, the owner wants the full width; LUTs are estimates, 2027-01-01, for the day space runs out)
+| | LUTs | Price |
+|---|---:|---|
+| `TWO_LN=0` (a switch) | about -110, and 2 block RAM tiles | 22 clocks for each load over a line's end: 15 of 64 addresses |
+| No forwarding from stores of 8 and 16 bytes | about -150 | some 10 clocks more for each V to Dn through memory |
+| A store of 16 bytes writes the cache in two steps, through port B only | about -80 | a copy loop of load 16, store 16 takes 3 clocks in place of 2 |
+| Loads compared with waiting stores by line only | about -100 | every load near a waiting store to its line comes again, about 10 clocks: do not |
+| Way select by the reset of the block RAMs' output registers | -128 (Y), and 64 FFs | no clocks; the tag compare then ends at 64 pins all over the chip: try it alone |
 
 **Timing at 113 MHz, most dangerous first**
 1. DC2: tag RAM without an output register, compare, and now "which line" for 16 x 4 way selects. Way out: two sets of way selects in registers, joined in DC3.
