@@ -950,6 +950,24 @@ def t_haz(part='haz'):
         if i & 8: st = st[::-1] + st
         seq(st)
         if i % 3 == 2: g.list('VLOADM', 'ind', r.randrange(28), 4); g.list('DATALDM', 'ind', 8 + r.randrange(20), 4); g.all()
+    # the same with stores: one written, the other stored
+    def olds(op, d, an):
+        x, _, at, _ = g.ea('ind', 8, an=an); g.dcw(AM.enc(op, (x >> 3, x & 7, 0), *((d, 0) if op == 'store' else (0, d))), '%s %d' % (op, d))
+        if op == 'store': g.wr(at, g.D[d], 8)
+        else: g.D[d] = g.rd(at, 8)
+    VST = [lambda d: g.list('VSTOREM', 'ind', d, 1, an=1), lambda d: g.list('VSTOREM', 'inc', d - 1, 3, an=1), lambda d: g.store('STOREMASK', 'ind', d, 4, an=1), lambda d: g.store('PACKUSWB', 'ind', d, 31, an=1)]
+    EW = [lambda d: old('paddw', 30, 29, d), lambda d: old('pmull', 30, 29, d), lambda d: olds('load', d, 0)]
+    VW = [lambda d: g.op('VSUB.W', 'reg', 30, d, a=29), lambda d: g.op('VMULLW', 'reg', 30, d, a=29), lambda d: g.list('VLOADM', 'ind', d, 1, an=0)]
+    for i in range(120):
+        d = 9 + r.randrange(18); gap = i % 5; w = i // 5 % 3
+        if i % 5 == 0: g.list('VLOADM', 'ind', r.randrange(28), 4); g.list('DATALDM', 'ind', 8 + r.randrange(20), 4)
+        seq([lambda: EW[w](d), *fill(gap, (d, 30, 29)), lambda: VST[i // 15 % 4](d)] if i < 60 else [lambda: VW[w](d), *fill(gap, (d, 30, 29)), lambda: olds('store', d, 1)])
+        if i % 5 == 4: g.all()
+    # a mask that has just been loaded
+    for i in range(24):
+        d, gap = [3, 12, 6, 27][i % 4], i // 8; f = i // 4 % 2
+        seq([lambda: g.list('DATALDM', 'ind', d - f, 1 + f, an=0) if d < 8 or i // 8 else olds('load', d, 0), *fill(gap, (a,)), lambda: g.store('STOREMASK', 'ind', a, d, an=1)])
+        if i % 4 == 3: g.all()
     # D0-D7 between integer code and AMMX, E registers between AMMX and what reads them as data registers
     use = [lambda d: g.store('STOREMASK', 'ind', a, d, an=1), lambda d: g.splat('SPLATB', 'reg', 24, a=d), lambda d: g.splat('SPLATL', 'reg', 25, a=d),
            lambda d: g.list('DATASTM', 'ind', d, 2, an=1), lambda d: old('por', d, 9, 22), lambda d: old('peor', 9, d, 23), lambda d: g.list('DATASTM', 'inc', d - 1, 3, an=1)]
@@ -957,7 +975,7 @@ def t_haz(part='haz'):
         d, u, gap = 1 + i % 5, use[i % len(use)], i // len(use) % 4
         seq([lambda: iadd(7, d), *fill(gap * (i // (4 * len(use)) == 0), (a, 24, 25)), lambda: u(d), lambda: iadd(7, d)])              # written before, and right behind
         e = 10 + i % 18
-        seq([lambda: old('pmull' if i & 1 else 'psubw', 9, 8, e), *fill(gap, (a, 24, 25)), lambda: u(e), lambda: old('peor', 9, 8, e)])
+        seq([lambda: old('psubw' if i // (4 * len(use)) else 'pmull', 9, 8, e), *fill(gap, (a, 24, 25)), lambda: u(e), lambda: old('peor', 9, 8, e)])
         if i % 2: g.all()
     load = [lambda d: g.list('DATALDM', 'ind', d, 2, an=0), lambda d: old('paddw', 9, 10, d), lambda d: old('pmul88', 9, 10, d), lambda d: g.list('DATALDM', 'inc', d - 1, 2, an=0)]
     for i in range(48):
