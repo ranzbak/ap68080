@@ -945,7 +945,8 @@ module ap68080_dcache
 						if (!same) begin sp <= 1'b1; spw <= names; flp <= 1'b0; end
 					end
 				end
-				// (the asked store is the next access of all.  But the sound or a fetch may stop the CPU in front of it, and then the length may change, or a screen begin: it is asked again.
+				// (the asked store is the next access of all.  But the sound or a fetch may stop the CPU in front of it, and then the length may change, or the screen go on
+				// (an address right behind a mode is asked with the screen off too, and gets a permission without a walk): it is asked again.
 				// Once: what comes of it is "everything", and that holds)
 				if (v2 || (nk && sq && !scd) || (on && !on_q)) xp <= 1'b0;
 				// what is issued again
@@ -967,7 +968,7 @@ module ap68080_dcache
 					end
 				end
 				if (st_push && s_p[2]) asked <= 1'b0;
-				if (irq) begin ask <= ask || asked; sq <= 1'b0; end       // (between two questions its handler goes first, or another task, and may use the units itself)
+				if (irq) begin ask <= ask || asked; sq <= 1'b0; xp <= 1'b0; end       // (between two questions its handler goes first, or another task, and may use the units itself)
 				if (!ext_scr && !sp) md[16] <= 1'b0;
 				spn <= sp && !dw_busy ? spn + 4'd1 : 4'd0;
 				if (spn == '1) sp <= 1'b0;                      // (it has arrived, and scr_all is up if the length has to be worked out)

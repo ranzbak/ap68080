@@ -1,7 +1,0 @@
-fault: a screen that begins while the CPU stands still between the last look at an address and the store: that goes out without a walk
-test: PART=10 tb/run_h01crit.sh SOUND=1
---- a/rtl/ap68080_dcache.sv
-+++ b/rtl/ap68080_dcache.sv
-@@ -922 +922 @@
--				if (v2 || (nk && sq && !scd) || (on && !on_q)) xp <= 1'b0;
-+				if (v2 || (nk && sq && !scd)) xp <= 1'b0;

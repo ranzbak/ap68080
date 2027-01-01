@@ -1,0 +1,7 @@
+fault: an interrupt while the CPU stands still between the last look at a picture's address and the store, then a longer picture: the store goes out without a push
+test: PART=10 tb/run_h01crit.sh
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -943 +943 @@
+-				if (irq) begin ask <= ask || asked; sq <= 1'b0; xp <= 1'b0; end       // (between two questions its handler goes first, or another task, and may use the units itself)
++				if (irq) begin ask <= ask || asked; sq <= 1'b0; end       // (between two questions its handler goes first, or another task, and may use the units itself)
