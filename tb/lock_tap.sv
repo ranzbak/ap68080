@@ -114,6 +114,7 @@ module lock_tap;
 		// the wide file: written late as well
 		always_ff @(posedge tb_ap68080.clk)
 			if (tb_ap68080.rst_n && `AMMX_U.wq_we != 2'd0 && ok) begin
+				if (tb_ap68080.ctrace) $display("%8d W e%0d.%b=%x", tb_ap68080.cycles, `AMMX_U.wq_d, `AMMX_U.wq_we, `AMMX_U.wq_r);
 				ok = lock_wide(32'(`AMMX_U.wq_d), 32'(`AMMX_U.wq_we), `AMMX_U.wq_r);
 				if (!ok) $finish;
 			end
@@ -121,6 +122,7 @@ module lock_tap;
 		if (`AMMX128) begin : g_v
 			always_ff @(posedge tb_ap68080.clk)
 				if (tb_ap68080.rst_n && `AMMX_U.vq_we && ok) begin
+					if (tb_ap68080.ctrace) $display("%8d W v%0d=%x", tb_ap68080.cycles, `AMMX_U.wq_d, `AMMX_U.vq_r);
 					ok = lock_v(32'(`AMMX_U.wq_d), `AMMX_U.vq_r[127:64], `AMMX_U.vq_r[63:0]);
 					if (!ok) $finish;
 				end

@@ -560,7 +560,7 @@ logic ctrace;                              // +commits: every micro-operation th
 initial ctrace = $test$plusargs("commits") != 0;
 always_ff @(posedge clk) if (ctrace) for (int p = 0; p < `PIPES; p++) if (`CMT[p].valid)
 	$display("%8d C%0d %08x %04x %s%s%s", cycles, p, `CMT[p].pc, `CMT[p].opw, `CMT[p].reg_we ? $sformatf(" r%0d=%x", `CMT[p].rnum, `CMT[p].val[31:0]) : "",
-	         `CMT[p].upd_we ? $sformatf(" u%0d=%x", `CMT[p].upd_reg, `CMT[p].upd_val) : "", `CMT[p].store ? $sformatf(" st %x", `CMT[p].st_addr) : "");
+	         `CMT[p].upd_we ? $sformatf(" u%0d=%x", `CMT[p].upd_reg, `CMT[p].upd_val) : "", `CMT[p].store ? $sformatf(" st %x %0d:%x", `CMT[p].st_addr, 1 << `CMT[p].st_size, `CMT[p].st_data) : "");
 logic trace;
 always_ff @(posedge clk)
 	if (trace && ev)
