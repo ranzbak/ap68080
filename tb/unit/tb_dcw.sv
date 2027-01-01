@@ -426,7 +426,8 @@ module tb_dcw
 			op[ngen % M] = random(); ngen = ngen + 1;
 		end
 	endtask
-	task automatic quiet_bus(); while (dw_pend || dw_busy || lq_busy) @(posedge clk); repeat (3) @(posedge clk); endtask
+	// quiet for four clocks: what was issued again and cut off by an interrupt may still write, a victim, or (xrun) all that is dirty for a store into a unit's register
+	task automatic quiet_bus(); for (int q = 0; q < 4; q++) begin if (dw_pend || dw_busy || lq_busy || dut.xrun || !rdy) q = -1; @(posedge clk); end endtask
 	task automatic same_mem(input int lo, hi, input string s);
 		for (int a = lo; a < hi; a++) if (gold[a] !== mp.mem[a >> 2][8*(3 - a % 4) +: 8]) begin $display("at %05x: %02x, must be %02x", a, mp.mem[a >> 2][8*(3 - a % 4) +: 8], gold[a]); fail(s); end
 	endtask
