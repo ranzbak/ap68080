@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# Planted faults of the 16-byte path of the data cache (T087, LSW=16): tb/unit/tb_dcw.sv must find each.  Works on copies (build/dcw).  J=<n>: so many at a time (2).
+# Planted faults of the 16-byte path of the data cache (T087, LSW=16), and of CPUSH, CINV, resets and the unit's writes beside it: tb/unit/tb_dcw.sv must find each.  Works on copies (build/dcw).  J=<n>: so many at a time (2).
 # Last line: FAULTS PASS or FAULTS FAIL.
 cd "$(dirname "$0")/.." || exit 1
 one() {
@@ -50,6 +50,27 @@ row_wraps||s/2'(h_f\[5:4\] + 2'(h_lt\[l\])), 1'b0}/h_f[5:4], 1'b0}/
 regs_unseen|EXT=1|s/wire logic wreg = W16/wire logic wreg = 1'b0/
 regs_names|EXT=1|s/bad <= '1; tw <= 1'b1; sw_ <= 1'b1; acc\[8\] <= 1'b1;//
 regs_screen|EXT=1|s/(EXT_SCREEN \&\& m2.wr \&\& !m2.part/(1'b0/
+cinv_neighbours||s/: ~(4'd1 << knm)/: 4'd0/
+cinv_writes||s/if (!kop.push) ks_d \&= .*//
+cinv_page_writes||s/ks_d \&= kop.page || kop.all ? 4'd0/ks_d \&= kop.page || kop.all ? 4'hF/
+cpush_line_stays||s/assign k_tag = .*/assign k_tag = k_end \&\& kop.all;/
+cpush_in_fill||s/else if (filling || (EXT_SOUND/else if (1'b0 || (EXT_SOUND/
+cpush_one_block||s/ks <= kl == 2'd3 \&\& ((kd \& (kd - 4'd1)) == '0 || kint) ? K_SEL : K_RD;/ks <= kl == 2'd3 ? K_SEL : K_RD;/;s/if (!kref) begin ks <= K_SEL;/if (!kref) begin kd <= '0; ks <= K_SEL;/;s/if (kq == '0) begin$/if (kq == '0 || (kcm \&\& kc == 4'd8)) begin/
+reset_rdone||s/if (rst) begin fp_v <= 1'b0; rdone <= 1'b0; end/if (rst) fp_v <= 1'b0;/
+reset_pdone||s/if (rst || pop) pdone/if (pop) pdone/
+reset_writes||s/kop <= '{all: 1'b1, page: 1'b1, push: 1'b0, vic: 1'b0, keep: 1'b0}; kln <= '0;/kop <= '{all: 1'b1, page: 1'b1, push: 1'b1, vic: 1'b0, keep: 1'b0}; kln <= '0;/
+cut_part||s/if (!mw.hold) begin hold_be <= '0; part_ok <= 1'b0;/if (!mw.hold) begin hold_be <= '0;/
+cut_lanes||s/hold_be <= (mw.hold ? hold_be : '0) | mw_s;/hold_be <= hold_be | mw_s;/;s/if (!mw.hold) begin hold_be <= '0;/if (!mw.hold) begin/
+half_wrong||s/fdh = qh4 ? push_d : sbd\[fh\]/fdh = qh4 ? push_d : sbd[fl_]/
+half_older||s/if (ch\[SW'(int'(sw2) - k)\]) fh /if (ch[SW'(int'(sw2) - k)] \&\& fh == sw2) fh /
+half_wb_older||s/fdl = ql4 ? push_d/fdl = ql4 \&\& cl == '0 ? push_d/
+half_line_end||s/ \&\& !m1.xline \&\& !m1.part \&\& l4}}/ \&\& l4}}/
+half_part||s/\&\& (sa \& ~(ch ^ cl)) == '0;/;/
+half_wide_too||s/(sa \& ~(ch ^ cl)) == '0;/(sa \& ~(ch | cl)) == '0;/
+half_from_ram||s/if (ql\[l\] ? fwlo : fwh) n1\[l\] = 1'b0;/if (fwlo) n1[l] = 1'b0;/
+half_not_here||s/assign fw_all = .*/assign fw_all = fwh;/
+unit_in_fill|EXT=1|s/fl_kill <= !f_go \&\& (fl_kill || fhit);/fl_kill <= 1'b0;/
+unit_line|EXT=1|s/dp\[w\] <= (x1 \&\& cq\[w\] == rc) || /dp[w] <= /
 L
 if grep -q "NOT FOUND\|NO PLACE" build/dcw_faults.log; then echo "FAULTS FAIL"; exit 1; fi
 echo "FAULTS PASS: $(wc -l < build/dcw_faults.log) found"
