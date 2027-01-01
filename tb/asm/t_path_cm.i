@@ -337,6 +337,8 @@ boot2:	setcr	$0000C040,dtt1
 	dbra	d1,.v
 	tst.l	d2
 	beq.s	.nom
+	btst	#0,(RNO+1).l		; (copyback: nothing at all)
+	beq	fail
 	cmp.l	#128*W/4,d2
 	beq.s	.nom
 	addq.w	#1,(RMID).l

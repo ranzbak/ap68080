@@ -142,6 +142,7 @@ module tb_dcw
 	logic kill = 1'b0, redir = 1'b0, first = 1'b0, alone = 1'b0, blk = 1'b0, clear = 1'b0, brk = 1'b0, mnt_q = 1'b0, pausing = 1'b0;
 	logic [31:2] mnt_aq = '0;
 	int   gap = 0, xcnt = 0;
+	logic solo3, ex_code, st_hit = 1'b0, st_code = 1'b0; int acnt = 0; logic [31:6] st_ln;
 	logic go, part_next, solo, mnt, rdy, ex_slow, ex_flt, ld_ex, ld_wb, flush = 1'b0, flushed, de = 1'b1;
 	logic [31:2] mnt_a;
 	logic [31:0] ld_q, wb_ea;
@@ -153,6 +154,7 @@ module tb_dcw
 	logic d1_cach = 1'b0, d1_cb = 1'b0, d1_wp = 1'b0;
 	wire  ex_w = xcnt != 0;
 	logic wt;
+	function automatic logic code_(input logic [31:6] l); return l % 5 == 0; endfunction      // lines that hold code too
 	function automatic logic dev_(input logic [31:0] a); return a[31:12] == 20'h00DFF; endfunction
 	wire  fire = !rst && go && !alone && !kill && !blk && gap == 0 && rp < ngen && !pausing;
 	wire op_t o1 = op[ag.n % M], ox = op[sx.n % M], o2_ = op[s2.n % M], ow = op[sw_.n % M], on_ = op[rp % M];
@@ -168,6 +170,7 @@ module tb_dcw
 		if (sw_.v) wb_res[PIPES > 1 && ow.slot ? PIPES-1 : 0] = ow.size == SZ_L ? narrow(ow) : ow.size == SZ_W ? {junk[31:16], ow.d[127:112]} : {junk[31:8], ow.d[127:120]};
 	end
 	assign d1_v = s1.v;
+	int n_drop = 0, n_dropx = 0;
 	longint tf [M]; int rpm = 0;                     // when an access went down the pipe for the first time
 	logic cm = 1'b0, cm_on = 1'b0, cm_int = 1'b0, cm_cut; dcop_t cm_op = '0; logic [31:4] cm_addr = '0;
 	logic ext_stb = 1'b0; logic [21:6] ext_ln = '0;
@@ -183,7 +186,7 @@ module tb_dcw
 		end
 	end
 	always_ff @(posedge clk) begin
-		automatic logic [31:0] e, e8, e16;
+		automatic logic [31:0] e, e8, e16; automatic logic drop;
 		junk <= $urandom;
 		if (fire) begin rp <= rp + 1; gap <= rp + 1 < ngen ? int'(op[(rp + 1) % M].gap) : 0; end
 		else if (gap != 0) gap <= gap - 1;
@@ -205,16 +208,21 @@ module tb_dcw
 		sw_ <= sx; sw_.v <= sx.v && !ex_w && !ex_slow && !kill;
 		brk  <= sx.v && !ex_w && !ex_slow && !kill && ox.br;
 		kill <= sx.v && !kill && (ex_slow || (!ex_w && ox.br)); redir <= ex_flt || (!ex_slow && ox.br);
-		if (kill) begin {ag.v, s1.v, s2.v, s3.v, sx.v} <= '0; xcnt <= 0; rp <= redir ? cp + 1 : cp; first <= !redir; gap <= 0; end
+		drop = kill && !redir && !nocm && op[cp % M].wr && !op[cp % M].rd && rnd(dut.xsw ? 8 : 60) == 0;      // an interrupt instead of its next pass, and the program does not come back to it
+		if (drop) n_drop++;
+		if (drop && dut.xsw) n_dropx++;
+		if (kill) begin {ag.v, s1.v, s2.v, s3.v, sx.v} <= '0; xcnt <= 0; rp <= redir || drop ? cp + 1 : cp; first <= !redir && !drop; gap <= 0; end
 		else if (fire) first <= 1'b0;
-		if (kill || commit) alone <= 1'b0; else if (fire && first) alone <= solo;
+		if (acnt != 0) acnt <= acnt - 1;
+		if (kill || commit || acnt == 1) alone <= 1'b0; else if (fire && first) begin alone <= solo; acnt <= solo && solo3 ? 2 : 0; end
+		st_hit <= code_(st_ln); st_code <= sx.v && !ex_w && !ex_slow && !kill && ex_code;
 		if (kill || (commit && ow.exw != 4'd0)) blk <= 1'b0;
 		if (fire && on_.exw != 4'd0) blk <= 1'b1;
 		clear <= !fire && !kill && rp == cp && !cm_on;
 		if (fire && rp >= rpm) begin tf[rp % M] <= $time; rpm <= rp + 1; end
 		st_w  <= st_push && ow.wide != 2'd0 ? {ow.d[127:64], ow.wide[1] ? ow.d[63:0] : {junk, ~junk}} : {4{junk}};
 		st_be <= st_push && ow.wide != 2'd0 ? {ow.be[15:8], ow.wide[1] ? ow.be[7:0] : junk[7:0]} : junk[15:0];
-		if (kill && redir) cp <= cp + 1; else if (commit) cp <= cp + 1;
+		if (kill && (redir || drop)) cp <= cp + 1; else if (commit) cp <= cp + 1;
 		if (rst) begin rp <= ngen; cp <= ngen; alone <= 1'b0; blk <= 1'b0; gap <= 0; xcnt <= 0; first <= 1'b0; {ag.v, s1.v, s2.v, s3.v, sx.v, sw_.v} <= '0; kill <= 1'b0; end
 	end
 
@@ -233,7 +241,7 @@ module tb_dcw
 	ap68080_dcache #(.PIPES(PIPES), .EXT_WRITER(EXT), .EXT_SCREEN(EXT), .EXT_MAP(EXT && MAP), .EXT_SOUND(0), .EXT_IDLE(10), .LINE_WB(LWB), .LSW(LSW), .TWO_LN(TWO_LN)) dut (.clk, .rst(dc_rst), .de, .cm, .cm_op, .cm_addr, .rdy, .cm_int, .cm_cut, .cm_wrap(),
 		.mnt, .mnt_a, .d1_v, .d1, .d1_cach, .d1_cb, .d1_wp, .irq(1'b0), .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy(1'b0), .ext_scr(1'b0), .ext_wtb('0), .ext_card(1'b0), .scr_n('0), .scr_all(1'b0),
 		.snd_req(1'b0), .snd_ln('0), .snd_ok(), .wt, .ex_ag(), .ld_ex, .ld_wb, .dep_cf, .dep_ov, .wb_slot(), .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd(), .ex_slow, .ex_st(), .ex_slot(), .ex_flt, .ex_ea(), .ex_size(),
-		.kill, .redir, .we_ld(1'b0), .st_push, .wb_res, .wb_ea, .wb_ssw, .go, .part_next, .solo, .clear, .st_ln(), .st_hit(1'b0), .st_new(1'b0), .ex_code(), .st_code(1'b0), .xi_v(), .xi_ln(),
+		.kill, .redir, .we_ld(1'b0), .st_push, .wb_res, .wb_ea, .wb_ssw, .go, .part_next, .solo, .solo3, .st_cnt(), .clear, .st_ln, .st_hit, .st_new(1'b0), .ex_code, .st_code, .xi_v(), .xi_ln(),
 		.if_v(1'b0), .if_dc(1'b0), .if_ln('0), .if_ok(), .flush, .flushed, .dw_pend, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy, .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .mem_lroom, .mem_lno,
 		.dr_v, .dr_fill, .dr, .dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(rd_data), .dr_done, .dr_err(rd_err), .dr_bad(rd_bad));
 	ap68080_biu #(.LONG_LINE(LONG), .STORE_B2B(B2B), .LINE_WB(LWB)) biu (.clk, .rst, .sup(1'b1), .quiet(1'b0), .idle(), .dw_pend, .dw_v, .dw, .dw_data, .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .w_bad(), .w_addr(), .w_data(), .dw_rdy, .dw_busy, .dw_bus,
@@ -275,6 +283,7 @@ module tb_dcw
 			end
 			if (o.wr) begin
 				n_st++;
+				if (st_code != (code_(26'(full(o.ea) >> 6)) || code_(26'(full(o.ea + AW'(nb(o) - 1)) >> 6)))) begin $display("%0d bytes at %05x, code %b, hold %b", nb(o), o.ea, st_code, sw_.hold); fail("a store into code is not told, or one into data is"); end
 				if (a_reg(o.ea) && ((o.wide != 2'd0 && o.be[15 -: 16] != '0 && o.ea[11:6] inside {6'h07, 6'h09}) || (wide_seen && o.ea[11:0] == 12'h25E))) begin
 					automatic int i0 = 0;
 					while (o.wide != 2'd0 && i0 < nb(o) && !o.be[15 - i0]) i0++;
@@ -317,7 +326,7 @@ module tb_dcw
 	end
 
 	//---------------------------------------------------------------- what must have been met
-	localparam int NC = 29;
+	localparam int NC = 32;
 	logic rst_q = 1'b1;
 	int cov [NC] = '{default: 0};
 	string cname [NC] = '{"both lines in one pass", "a load over a 16 KB border in two passes", "port B taken from a load by a fill", "a pair of a fill waits while a store wants the port", "a store with holes", "a store without a byte",
@@ -325,7 +334,8 @@ module tb_dcw
 		"a load in DC1 needs bytes of a wide store in the clock in which that enters the buffer", "... in the next clock, and takes them from the RAM",
 		"a reset with a full store buffer", "a reset as a wide store's data comes", "a reset with the first line's pass done", "a reset in a fill", "CPUSH or CINV waits for a full store buffer", "... begins in a fill",
 		"a push cut by an interrupt", "a load over two lines cut off by a branch", "a unit writes into a line that is here", "... that is on its way",
-		"a load takes its halves from two stores in the buffer", "... one of them from the store in WB", "... one from the data RAMs", "... and an older store has that half too"};
+		"a load takes its halves from two stores in the buffer", "... one of them from the store in WB", "... one from the data RAMs", "... and an older store has that half too",
+		"a store over two lines without a pass of its own for the second", "... a load of that line while it is on its way to the buffer", "... and never issued again, for an interrupt came"};
 	logic [63:0] off16 = '0, off8 = '0;
 	generate if (LSW == 16) begin : g_cov
 		always @(negedge clk) if (!rst) begin
@@ -350,6 +360,9 @@ module tb_dcw
 				if (!dut.fw_all) cov[27]++;
 				if ($countones(dut.ch) > 1 || $countones(dut.cl) > 1 || (dut.qh4 && dut.ch != '0)) cov[28]++;
 			end
+			if (commit && ow.wr && dut.mw.xline && dut.hx) cov[29]++;
+			if (s2.v && !kill && dut.px) cov[30]++;
+			cov[31] = n_dropx;
 			if (dut.ks == 3'd1 && cm_on && dut.filling) cov[20]++;
 			if (kill && brk && ((s2.v && dut.m2.xline && op[s2.n % M].rd) || (s3.v && dut.m3.xline && op[s3.n % M].rd))) cov[22]++;
 			if (s1.v && s1.part) begin if (d1.wide[1]) off16[d1.ea[5:0]] = 1'b1; if (d1.wide[0]) off8[d1.ea[5:0]] = 1'b1; end
@@ -504,7 +517,7 @@ module tb_dcw
 		if (LSW == 16) for (int i = 0; i < NC; i++) $display("%7d  %s", cov[i], cname[i]);
 		if (LSW == 16) $display("offsets seen in a second pass: 16 bytes %016x, 8 bytes %016x", off16, off8);
 		if (cover_ && LSW == 16) begin
-			for (int i = 0; i < NC; i++) if (cov[i] == 0 && !(i == 0 && !TWO_LN) && !(i >= 23 && !(EXT && MAP)) && !(i >= 15 && nocm)) fail({"never met: ", cname[i]});
+			for (int i = 0; i < NC; i++) if (cov[i] == 0 && !(i inside {0, 29, 30, 31} && !TWO_LN) && !(i >= 23 && !(EXT && MAP)) && !(i >= 15 && nocm)) fail({"never met: ", cname[i]});
 			if (off16[63:49] != '1 || off8[63:57] != '1) fail("offsets that no second pass has had");
 		end
 		if (!nocm) $display("%0d CPUSH and CINV, %0d resets, %0d blocks written by a device, %0d long words by the unit", n_cm, n_rst, n_dma, n_unit);
