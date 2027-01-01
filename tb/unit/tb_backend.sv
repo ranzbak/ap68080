@@ -68,7 +68,7 @@ module tb_backend
 					{u.u.pinc, u.u.upd_v, u.u.upd_reg, u.u.upd_amt} = {v[21][0], v[22][0], v[23][4:0], v[24][7:0]};
 					{u.u.mem, u.u.msz, u.u.d_v, u.u.d_reg, u.u.br} = {v[25][1:0], v[26][1:0], v[27][0], v[28][4:0], v[29][2:0]};
 					{u.u.target, u.u.pred, u.u.b_upd, u.u.a_upd, u.opw} = {v[30], v[31][0], v[32][0], v[33][0], v[34][15:0]};
-					{u.un, u.n, u.late, u.frd, u.wa, u.wb, u.wd, u.wst} = {v[35][2:0], v[36][2:0], v[37][0], v[38][1:0], v[39][5:0], v[40][5:0], v[41][5:0], v[42][0]};
+					{u.un, u.n, u.late, u.frd, u.wa, u.wb, u.wd, u.wst} = {v[35][2:0], v[36][2:0], v[37][0], v[38][1:0], v[39][5], 1'b0, v[39][4:0], v[40][5], 1'b0, v[40][4:0], v[41][5], 1'b0, v[41][4:0], v[42][0]};
 					u.slot = p[0]; u.swp = v[43][0]; u.aq = v[57][0];
 					u.bs = '{v: u.u.br != 3'd0, kind: BR_COND, pred: u.u.pred, known: 1'b0, way: '0, wrong: 1'b0, last: u.u.pc[31:1] + 31'(u.u.ilen) - 31'd1, target: u.u.target[31:1], jc: JC_PC};
 					gu[ng][p] = u;
