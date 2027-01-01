@@ -114,6 +114,34 @@ module tb_dcwx
 		o.loose = live && any_t(o);
 		return o;
 	endfunction
+	// +loop=<k>: an inner loop over 4 KB, four times; the clocks of a turn in the last one, and what was issued again.  (EXT=0 SND=0)
+	int loop_ = 0, lturn, lclk = 0, lkill = 0, n_kill = 0, n_fill = 0, lfill = 0;
+	string lname [13] = '{"", "copy 16, both on 16", "copy 16, from an odd address", "copy 16, both odd", "copy 16 to write-through memory", "4 loads, 3 steps, a store", "2 loads, a store, nothing else", "4 loads, 4 stores", "fill 16", "copy 16, nothing in the cache",
+		"copy 8", "4 loads from odd addresses, 3 steps, a store", "fill 16 of write-through memory"};
+	function automatic int lops(input int k); case (k) 5, 11: lops = 5; 6: lops = 3; 7: lops = 8; 8, 12: lops = 1; default: lops = 2; endcase endfunction
+	function automatic op_t looped(input int i);
+		int t, j; logic [AW-1:0] x; bit st; logic [AW-1:0] a;
+		t = (i / lops(loop_)) % (loop_ == 7 ? 64 : 256); j = i % lops(loop_); x = AW'(16 * t);
+		if (loop_ == 10) x = AW'(8 * t);
+		if (loop_ == 9) x = AW'(16 * (i / 2));
+		case (loop_)
+			5, 11:   begin st = j == 4; a = (st ? 18'h10000 : AW'(j * 18'h01000)) + x + (loop_ == 11 && !st ? AW'(3 + 2 * j) : '0); end
+			6:       begin st = j == 2; a = st ? 18'h10400 + x : AW'(j * 18'h01000) + x; end
+			7:       begin st = j > 3; a = (st ? 18'h10400 : 18'h00000) + AW'(64 * t + 16 * (j % 4)); end
+			8, 12:   begin st = 1'b1; a = (loop_ == 12 ? 18'h20000 : 18'h10400) + x; end
+			default: begin st = j == 1; a = (st ? loop_ == 4 ? 18'h20000 : 18'h10400 : 18'h00000) + x + (loop_ == 2 && !st ? 18'd5 : loop_ == 3 ? 18'd5 : '0); end
+		endcase
+		looped = mk(st, loop_ == 10 ? 3 : 4, a);
+		if (st && loop_ inside {5, 11}) looped.gap = 4'd3;
+		if (!st && j == 0 && loop_ != 6) looped.gap = 4'd1;                         // (the branch back)
+	endfunction
+	always @(posedge clk) begin
+		if (kill) n_kill++;
+		if (dr_v && dr_fill && dr_done) n_fill++;
+		if (loop_ != 0 && commit && cp == lturn * lops(loop_)) begin lclk = int'($time / 10); lkill = n_kill; lfill = n_fill; end
+	end
+	int lt_ = 0; bit turns; initial turns = $test$plusargs("turns") != 0;      // +turns: the clocks of each
+	always @(posedge clk) if (turns && loop_ != 0 && commit && cp % lops(loop_) == lops(loop_) - 1) begin lt_ <= int'($time / 10); if (cp / lops(loop_) > lturn) $write("%0d ", $time / 10 - lt_); end
 	logic cin = 1'b0;
 	logic [AW-1:0] near_ = '0;
 	function automatic op_t random0();
@@ -440,20 +468,25 @@ module tb_dcwx
 		#1 void'($urandom(seed));
 		for (int a = 0; a < 1 << (AW - 2); a++) begin mp.mem[a] = $urandom; for (int b = 0; b < 4; b++) gold[4 * a + b] = mp.mem[a][8*(3-b) +: 8]; end
 		n_dir = KINDS * 64 * STEPS; if (dir) n_rand = 0;
+		if ($value$plusargs("loop=%d", loop_)) begin lturn = loop_ == 7 ? 192 : 768; n_dir = 0; n_rand = (loop_ == 7 ? 256 : 1024) * lops(loop_); end
 		total = n_dir + n_rand;
 		repeat (5) @(posedge clk);
 		rst <= 1'b0;
 		while (ngen < total) begin
-			if (ngen - cp < 8) begin
-				op[ngen % M] = ngen < n_dir ? directed(ngen) : random();
+			if (ngen - cp < (loop_ != 0 ? 40 : 8)) begin
+				op[ngen % M] = loop_ != 0 ? looped(ngen) : ngen < n_dir ? directed(ngen) : random();
 				ngen = ngen + 1;
-				if (ngen == n_dir || (ngen > n_dir && ngen % 4096 == 0)) begin
+				if (ngen == n_dir || (loop_ == 0 && ngen > n_dir && ngen % 4096 == 0)) begin
 					settle();
 					de <= rnd(4) != 0;
 					if (err) begin bad_a = {4'(rnd(10)), 8'(rnd(3) - 1), 6'(rnd(64))}; mp.berr_on = 1'b1; mp.berr_a = 32'(bad_a); end
 				end
 			end
 			else @(posedge clk);
+		end
+		if (loop_ != 0) begin
+			while (cp != ngen) @(posedge clk);
+			$display("PASS tb_dcwx: %s: %0.2f clocks a turn, %0d times issued again, %0d lines read in %0d turns", lname[loop_], ($time / 10.0 - lclk) / (ngen / lops(loop_) - lturn), n_kill - lkill, n_fill - lfill, ngen / lops(loop_) - lturn); $finish;
 		end
 		settle();
 		if (LSW == 16) for (int i = 0; i < NC; i++) $display("%7d  %s", cov[i], cname[i]);
