@@ -141,8 +141,8 @@ A, B, D extend the register numbers to E0-E23. Operand `<vea>`: PRM `prm/address
 | 2C-2F | PCMPGEB/W, PCMPGTB/W | `prm/ammx/pcmpccb.md`, `pcmpccw.md` | full | have |
 | 30-37 | PMINSB/W, PMINUB/W, PMAXSB/W, PMAXUB/W | `prm/ammx/pminb.md` ... | full | have |
 | 38, 39 | LSLQ, LSRQ | `prm/ammx/lsdq.md` (0 = left) | full; DS has the two the other way round (C22) | have |
-| 3E | TEX | `prm/ammx/tex.md` | part: it reads SAGA texture state | trap (belongs to the SAGA chipset, section 7) |
-| 3F | REX | `prm/ammx/rex.md` | part | trap |
+| 3E | TEX | `prm/ammx/tex.md` | part: it reads SAGA texture state | trap (belongs to the SAGA chipset, section 7); the plain one with `AMMX128`, section 3.2a |
+| 3F | REX | `prm/ammx/rex.md` | part | trap; the plain one with `AMMX128` |
 | - | VPERM #n,a,b,d | `prm/ammx/vperm.md` | full for registers | have, registers. No page gives an encoding for a memory form: not built |
 | | B registers as AMMX address registers | `prm/b-registers.md` | full | have |
 | | FREE codes 0D, 1F, 2B, 3A-3D | DS | - | trap |
@@ -153,7 +153,7 @@ set real software uses (survey of released programs in the AP68040's `doc/AMMX.m
 ### 3.2a AMMX in 64 and in 128 bits
 
 Status: in work (T087). The core has the instructions behind the parameter `AMMX128`, default 0 (it needs `X080` and `LSW=16`); with 0 their codes are line F, but those of the moves (VMOVE8, VMOVE16 and the others below) stay CAS, CMP2, CHK2
-or vector 4, as the end of 3.1 says. Not built: TEX and REX (line F).
+or vector 4, as the end of 3.1 says.
 
 **How a program finds out.** On the bench bit 17 of the long word `$F2E8` is `AMMX128`. That word is the bench's memory, not a register of the core, and the core has no register with such a bit, for Apollo's documents name none for this form. On a
 board a program runs `VAND V0,V0,V0` (`$FE00 $0048`, which changes nothing) with a line F handler of its own: if the handler runs, the form is not there. Never a move for this: without the form it is a CAS or CMP2, and runs.
@@ -190,13 +190,28 @@ MOVEM of 15 registers to chip RAM: 9 us. So a program that uses chip RAM and nee
 
 **A full `#imm`** (8 bytes behind the two words) costs 10 clocks, each time: a constant belongs in a register (`ARCHITECTURE.md`, the table of the 128-bit form).
 
-**Register lists.** After an access error the instruction starts again from its beginning; what gives the address, and A7, still have their old values then. D8-D31 and B0-B7 are stored at one
+**Register lists.** After an access error the instruction starts again from its beginning; what gives the address, and A7, still have their old values then. A list that
+is loaded (VLOADM, DATALDM, ADDRLDM) has loaded the other registers in front of the error, as MOVEM does (4.1): a handler sees the new values in them, and the instruction loads them again. Apollo's pages say nothing about it. D8-D31 and B0-B7 are stored at one
 register in 5 clocks (they pass through the integer side), D0-D7, A0-A7 and V registers at one a clock.
 
 **VMOVE8, VMOVE16, VMOVE16.bm, .wm, VMOVE16C and its masked forms** lie between CAS, CMP2 and CHK2; bit 10 of their second word is 1, which these leave 0. Every other word there is what it was. The whole operand is read before the first byte is
 written. Both addresses come from the registers as they were; if both are of the same register, it moves once, for the destination
 (our choice: Apollo's page says nothing about it). So with (An)+ and -(An) of one register the 16 bytes at An go to An - 16, and An ends there. An instruction that is stopped (a bus error, an interrupt) has moved no register. A bus error of the load of VMOVE16
 between two places in memory names the line, as MOVE16's does, all others the long word. VMOVE8 with a V register, and a counted move to one: vector 4.
+
+**A masked store into a write-protected place** (STOREMask, VMOVE16.bm, .wm, VMOVE16C and its masked forms) is an access error as if it wrote all 16 bytes, also if none of the bytes it writes lies there, or if it writes none at
+all. The frame has the first long word of the operand that is protected, size long word, not the first byte written. Nothing has been written. Apollo describes no frame for it. VMOVE16 from memory to memory is one store, too, and has the same frame; MOVE16 between
+any two addresses is four, and those in front of the protected one are done. (`t_v128_wp`)
+
+**TEX and REX.** `TEX (An,Ax,Ay*Dm),Dn` reads the byte at An + X + Y x Dm into Dn, `REX Dn,(An,Ax,Ay*Dm)` writes it there. X and Y are the upper words of Ax and Ay; Dm and Dn are data registers, D0-D7 or D8-D31. They run as microcode:
+13 clocks with the byte in the cache (measured), and up to 5 more if Dm or Dn is one of D8-D31. Only this form is built. The forms that read a compressed texture, TEX8.512, TEX16.256 and TEX24.64, are line F: they are marked as not available. Not
+documented by Apollo, our choice:
+
+- TEX keeps bits 31-8 of Dn (and the upper half of D8-D31). `tools/ucode.py`, AM_TEX: one word of its last line clears them instead.
+- X and Y are signed. `tools/ucode.py`, `_tex`: LSR in place of ASR makes them unsigned.
+- All 32 bits of Dm count, and the address is taken modulo 2^32.
+- A = 1 (a B register as base), every `<ea>` mode but 101 and 110, and a third word that is not 1yyy 0000 0000 1xxx: line F. The two modes do the same.
+- After a bus error the instruction starts again from its beginning; no register has changed. Neither one changes the condition codes.
 
 The codes are in `tools/v128.py` and nowhere else; the instructions, their modes, what traps and what Apollo leaves open in `plan/in-progress/T087-design.md` section 2.
 

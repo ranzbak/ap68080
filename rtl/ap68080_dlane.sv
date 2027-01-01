@@ -310,18 +310,19 @@ module ap68080_dlane
 	assign pfx = LONG && X080 && !cont && !pre && ap68080_pkg::is_bank(d1.opw, FPU_BANK == 2);
 	x80_t              q_x, r_x;
 	generate if (X080 && LONG) begin : g_x
-		ap68080_x080 #(.FPU_BANK(FPU_BANK)) x80 (.op(d1.opw), .x(d1.ext[0]), .pre, .bank(pop[3:0]), .third({pop[5:4], pop[11:9]}), .q(q_x));
+		ap68080_x080 #(.FPU_BANK(FPU_BANK), .AMMX128(AMMX128)) x80 (.op(d1.opw), .x(d1.ext[0]), .pre, .bank(pop[3:0]), .third({pop[5:4], pop[11:9]}), .q(q_x));
 	end else begin : g_x
 		assign q_x = '0;
 	end endgenerate
 	logic              v_v;                       // R: an instruction of the 128-bit AMMX, its routine, its size
+	logic              v_tex;                     // R: TEX or REX, if its third word is right
 	logic [9:0]        v_rt;
 	logic [1:0]        v_sz;
 	ap68080_pkg::mv128_t v_mv;
 	generate if (AMMX128 && X080 && LONG) begin : g_v
-		ap68080_v128 v128 (.clk, .en(take && !cont), .op(d1.opw), .w(d1.ext[0]), .m(r_pd.i0), .v(v_v), .rt(v_rt), .sz(v_sz), .mv(v_mv));
+		ap68080_v128 v128 (.clk, .en(take && !cont), .op(d1.opw), .w(d1.ext[0]), .m(r_pd.i0), .v(v_v), .tex(v_tex), .rt(v_rt), .sz(v_sz), .mv(v_mv));
 	end else begin : g_v
-		assign v_v = 1'b0; assign v_rt = '0; assign v_sz = '0; assign v_mv = '0;
+		assign v_v = 1'b0; assign v_tex = 1'b0; assign v_rt = '0; assign v_sz = '0; assign v_mv = '0;
 	end endgenerate
 	always_ff @(posedge clk) begin
 		if (take && !cont) begin
@@ -365,7 +366,7 @@ module ap68080_dlane
 		logic               abs, direct, uncond, ret, br_v, dbl;
 		brk_t               kind;
 		pred_t              pr;
-		logic               m16, m16u, v;
+		logic               m16, m16u, v, tex;
 		ap68080_pkg::mv128_t mv;
 		logic               pre;                      // with a BANK prefix
 		logic        [31:1] ppc;                      // ... its address
@@ -389,7 +390,7 @@ module ap68080_dlane
 		fd = {w2[15], w2} + 17'd2;                    // FDBcc: its displacement counts from the third word
 		sn = '0;
 		fpg = LONG && op[15:6] == 10'b1111_0010_00;
-		sn.v = v_v; sn.mv = v_mv;
+		sn.v = v_v; sn.tex = v_tex; sn.mv = v_mv;
 		am  = LONG && op[15:9] == 7'h7F;
 		sn.pc = r_pc; sn.pc2 = r_pc2; sn.ilen = r_len; sn.sz = v_v ? v_sz : r_pd.sz; sn.pr = r_pr;
 		sn.npc = r_pc + 31'(r_len);
@@ -464,7 +465,7 @@ module ap68080_dlane
 		else if (an.priv && !smode && !user) sn.exc = 8'd8;
 		else if (op[15:4] == 12'h4E4) sn.exc = {4'd2, op[3:0]};                                   // TRAP
 		else if (op[15:1] == 15'b0100_1110_0111_101 && !mvx) sn.exc = 8'd4;
-		else if (am && (op[5:0] == 6'h3F ? w1[7:4] != 4'd0 : !am_ok(op, w1, r_pd.i0) && !v_v)) sn.exc = 8'd11;
+		else if (am && (op[5:0] == 6'h3F ? w1[7:4] != 4'd0 : !am_ok(op, w1, r_pd.i0) && !v_v && !(v_tex && {w2[15], w2[11:3]} == 10'b1_0000_0000_1))) sn.exc = 8'd11;
 		if (!LONG) sn.exc = 8'd0;
 		sn.ex = sn.exc != 8'd0;
 	end
@@ -485,7 +486,7 @@ module ap68080_dlane
 		end
 		// (predicted taken by a stale entry of the branch cache: FBcc's routine turns it back)
 		else if (op == 16'hF280 && w[1] == 16'd0 && !r_pr.taken) k_rt = UA_FNOP;
-		else if (op[15:9] == 7'h7F && op[5:0] != 6'h3F) k_rt = v_v ? v_rt : am_k(op, w[1], r_pd.i0);
+		else if (op[15:9] == 7'h7F && op[5:0] != 6'h3F) k_rt = v_v || v_tex ? v_rt : am_k(op, w[1], r_pd.i0);
 		// the moves: of one register as VLOADM and VSTOREM of one
 		else if (v_mv.v) k_rt = v_mv.rd ? (v_mv.rs ? UA_AM_R : UA_AM_M + 10'd1) : v_mv.b8 ? UA_VMV_8 : !v_mv.rs ? UA_VMV_M : v_mv.k != 3'd0 ? UA_VMV_R : UA_AM_ST;
 		// MOVE16 always goes long word by long word
@@ -580,8 +581,10 @@ module ap68080_dlane
 		if (s.x.ix) r.ext1[15:12] = w1[11:8];
 		// STOREI to a register: d is <vea>, for the values that are no AMMX register
 		if (LONG && op[15:9] == 7'h7F && op[5:0] != 6'h3F && w1[8] && w1[7:0] == 8'h04) {r.opw[6], r.ext1[11:8]} = {op[8], op[3:0]};
+		if (s.tex) r.opw[11:9] = w1[10:8];          // (Dn, as DX; no step of its routine looks at the operation word)
 		if (s.x.ren[0]) begin r.opw[2:0] = {2'b11, s.x.rny[0]}; r.ea0.r = r.opw[2:0]; r.ea0.m = EM_DN; end
 		if (s.x.ren[1]) begin r.opw[11:9] = {2'b11, s.x.rny[1]}; r.ea1.r = r.opw[11:9]; end
+		if (s.tex) begin r.ea1.m = EM_AN; r.ea1.r = s.w[2][2:0]; end        // Ax, as EA1R
 		if (s.x.ren[2]) r.ext1[15:12] = {3'b011, s.x.rny[2]};
 		if (s.x.ren[3]) r.ext2[15:12] = {3'b011, s.x.rny[3]};
 		// (FMOVE(M) of control registers and FMOVEM are on the list as well, to memory only: not to Dn or An; the 68080's

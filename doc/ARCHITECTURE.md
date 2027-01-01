@@ -299,8 +299,7 @@ A slow access of either slot replays both.
 pair, for the unit's words come through slot 0. Rules 1 and 3 to 6 hold as they are; rule 2 lets these AMMX instructions in (`pat_t.vs`): operations, LOAD and STORE of both forms. Not those whose result goes to D0-D7
 (64-bit form: it comes late, and `wst` has no slot 1), a counted or masked move, a register list, a B register as base and a memory-indirect address. Slot 1 then takes nothing with an operand in memory or a stack (`pat_t.mm`),
 and no DBcc. `alt` has the AMMX instruction's words, so a Bcc brings its target, or the way on if it was predicted taken, as its own operand a (`ex_t.v` in slot 1). Clocks in the cache:
-5 to 15 % fewer in loops with a pointer or a counter beside the unit's steps, 2 % in long blocks (IDCT, YUV to RGB). From the fifth 16-byte store in a row on (`ws_n`) nothing goes beside the store: the clock that a pair would save
-is one the store buffer needs to empty (section 10), and a turn of such a loop would take 9 clocks more, not 1 less.
+5 to 15 % fewer in loops with a pointer or a counter beside the unit's steps, 2 % in long blocks (IDCT, YUV to RGB).
 
 **ADDQ and SUBQ #,An beside another use of the address stage** (`uop_t.aq`; on the clock model most of what the second pipe brings to Dhrystone: 4.5 % fewer
 clocks without it, 12.6 with it, 6.1 if the sum only comes out of the ALU). The uop is an `ADD.L #imm,An` of the ALU without flags, so commit, replay and cuts know
@@ -409,6 +408,8 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 | `ap68080_ammx.sv` | `ap68040_ammx.sv` | three clocks (T012; reference of `tb/unit/tb_ammx.sv`); PMULA, BFLYB, MINTERM, LSLQ, LSRQ (T032) |
 | `ap68080_ammxv.sv` | new | the same unit with the 128-bit form and V0-V31, in place of `ap68080_ammx.sv` with `AMMX128=1` (T087) |
 | `ap68080.sv` | new | top |
+
+**The microcode ROM has 1,024 words, and 954 of them are used** (`tools/ucode.py` prints the number at every run; a jump has 10 bits). Look here before adding a routine: 70 words are left.
 
 **Divide** (`ap68080_div.sv`, T065). Not iterative: twelve clocks in a row, each with its own multipliers, so nothing is multiplexed; it uses DSP blocks (18), which are free, instead of LUTs.
 Divisor and dividend are multiplied by the same power of two, each with its own sign, so that both are positive and the divisor is D' in [2^31, 2^32]. A table of 512 straight lines gives
@@ -698,6 +699,7 @@ wherever both have the instruction; an operand in memory costs nothing extra):
 | BSEL, VPERM | 2 | 1 | 1 |
 | Two results: VMERGE, UNPACK, BFLY | 2 | first 0, second 1 | 1 |
 | TRANSHI, TRANSLO | 3 | 1 | 1 |
+| TEX, REX (integer microcode, no step of the unit; 2 to 5 more with one or two of D8-D31) | 13 | - | - |
 | With a full `#imm` of 8 or 16 bytes | 10 | 1 | 1 |
 
 The `#imm` rows are the fetch's: an instruction of more than five words takes its slow way, with the length worked out first. A constant belongs in a register.
@@ -706,8 +708,10 @@ beside the AMMX step in front of it and costs nothing (section 4).
 
 What a program should avoid:
 - **An `#imm` of 8 or 16 bytes in a loop**: 10 clocks each time. Load it into a register in front of the loop, or from memory (1 clock).
-- **Five or more 16-byte stores in a row with a load less than two clocks behind them**: 9 to 11 clocks. A store of 16 bytes needs both ports of the data cache, so it leaves the store buffer (4 entries) only in a clock without a
-  load; the buffer is full then and the last store is issued again. It does not matter which addresses they use. Put two steps without an operand in memory between them, or at most four stores in a row.
+- **Five or more 16-byte stores in a row with a load right behind them**: 1 to 3 clocks. A store of 16 bytes needs both ports of the data cache, so it leaves the store buffer (4 entries) only in a clock without a
+  load, and the load waits in RR until the buffer has room (`ap68080_agen.sv`; without that wait the buffer was full and it cost 9 to 11 clocks). Two or three instructions without an operand in memory between them take the place of the wait.
+  The wait does not see every case: in 960 loops of such stores, loads and integer instructions (`PAIR_V=1`) the buffer still gets full in some. Beside the pairing rule that was there before (the fifth
+  store in a row went alone), 294 of them take fewer clocks, 32 take more, at most 9 a turn, and all together 1.5 % fewer.
 
 - **A B register as base** goes through section 8's wrapper: `PRE_X` loads it into T4, the record's `ba` puts T4 in the place of the address register,
   `POST_X` writes it back after (Bn)+ and -(Bn).

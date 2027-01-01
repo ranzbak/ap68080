@@ -945,6 +945,16 @@ function automatic uword_t ucode_rom(input logic [9:0] a);
 		10'd941: ucode_rom = 121'h0;  // VMV_8.1
 		10'd942: ucode_rom = 121'h7fc100000040000000080000000000;  // VMV_8.2
 		10'd943: ucode_rom = 121'h7800000000010000000;  // VMV_8.3
+		10'd944: ucode_rom = 121'h2f8000221d80000000100000000000;  // AM_TEX.0
+		10'd945: ucode_rom = 121'h2f800022c560000000100000000000;  // AM_TEX.1
+		10'd946: ucode_rom = 121'h618000569d60000000000000000000;  // AM_TEX.2
+		10'd947: ucode_rom = 121'h380000f6580000000000000000000;  // AM_TEX.3
+		10'd948: ucode_rom = 121'h9000362086d80000004010000000;  // AM_TEX.4
+		10'd949: ucode_rom = 121'h2f8000221d80000000100000000000;  // AM_REX.0
+		10'd950: ucode_rom = 121'h2f800022c560000000100000000000;  // AM_REX.1
+		10'd951: ucode_rom = 121'h618000569d60000000000000000000;  // AM_REX.2
+		10'd952: ucode_rom = 121'h380000f6580000000000000000000;  // AM_REX.3
+		10'd953: ucode_rom = 121'h9000080006d80000008010000000;  // AM_REX.4
 		default: ucode_rom = '0;
 	endcase
 endfunction

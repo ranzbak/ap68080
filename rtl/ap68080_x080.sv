@@ -10,7 +10,8 @@
 module ap68080_x080
 	import ap68040_pkg::*, ap68040_upkg::*, ap68080_pkg::x80_t;
 #(
-	parameter int FPU_BANK = ap68080_pkg::FPU_BANK
+	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
+	parameter bit AMMX128  = ap68080_pkg::AMMX128
 )(
 	input  wire logic [15:0] op, x,
 	input  wire logic        pre,                 // behind a BANK prefix ...
@@ -149,6 +150,13 @@ module ap68080_x080
 			q.ix = x[12] && x[7:0] == 8'h01;
 			q.y  = q.ix ? {op[6], x[11:8]} : {op[7], x[15:12]};
 			q.rd[1] = q.y[4:3] != 2'd0 && (q.ix || (x[8] && x[7:0] == 8'h04)); q.ren[FX] = q.rd[1]; q.rny[FX] = 1'b1;
+			if (AMMX128 && x[7:1] == 7'h1F) begin                 // TEX, REX: Dm, and Dn, whose upper bits TEX keeps
+				q.rd[0] = {op[7], x[15]} != 2'd0; q.x = {op[7], x[15:12]};
+				q.rd[1] = {op[6], x[11]} != 2'd0; q.y = {op[6], x[11:8]};
+				q.ren   = '0; q.rny = '0;
+				q.ren[FX] = q.rd[0]; q.ren[F1] = q.rd[1]; q.rny[F1] = 1'b1;
+				q.wr[1] = q.rd[1] && !x[0];
+			end
 		end
 
 		//------------------------------------------------------------------ $0E00: MOVES with a reserved second word

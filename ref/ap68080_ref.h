@@ -171,7 +171,7 @@ private:
 	int   dfcode() const { return sr & S ? 5 : 1; }
 	u32   rd(u32 a, int n) { return load({a, n, dfcode(), true, false, false, 0}); }
 	void  wr(u32 a, int n, u32 d) { store({a, n, dfcode(), false, false, false, 0}, d); }
-	void  move16(u32 from, u32 to);
+	void  move16(u32 from, u32 to, bool whole = false);
 	void  cache_op();
 	u16   ifetch(u32 a);
 	u16   fetch() { u16 w = ifetch(pc); pc += 2; return w; }

@@ -13,7 +13,7 @@ one() {
 }
 export -f one
 mkdir -p build
-tr '\n' '\0' <<'L' | sed -z '/^$/d' | xargs -0 -P "${J:-2}" -I{} bash -c 'one "$1"' _ {} | tee build/ammxv_faults.log
+tr '\n' '\0' <<'L' | sed -z '/^$/d' | xargs -0 -P "${J:-2}" -I{} bash -c 'n=${1%%|*}; (one "$1"); rm -rf "build/ammxv/${n:?}"' _ {} | tee build/ammxv_faults.log
 carry_between_bytes|s/x\[15:8\], !lnk \&\& cin, x/x[15:8], 1'b1, x/
 carry_cut_in_word|s/y\[15:8\], lnk || cin, y/y[15:8], cin, y/
 limit_sum|s/k\[2\] || (lm \&\& k\[0\])/k[2]/

@@ -9,6 +9,7 @@ t_v128_fw
 t_v128_haz
 t_v128_io
 t_v128_irq
+t_v128_late
 t_v128_ld
 t_v128_lflt
 t_v128_lists
@@ -23,6 +24,8 @@ t_v128_regs
 t_v128_stc
 t_v128_stw
 t_v128_tex
+t_v128_texflt
+t_v128_wp
 t_v128_trap
 t_v128_two0
 t_v128_two1
