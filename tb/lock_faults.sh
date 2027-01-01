@@ -11,6 +11,7 @@ one() {       # name, LSW, file, sed, what the run must end with, programs
 		r=$(cd "$d" && DEFS="+define+LSW=$2 $XDEFS" tb/run_lock.sh "$p" 2>&1 | grep -a "^LOCK\|^  store\|^  a[0-7]\|^  d[0-7]" | tail -n 2 | tr '\n' ';' | cut -c1-200)
 		[[ $r == *"$5"* ]] && echo "$1: $p: $r" || echo "$1: $p: NOT FOUND: $r"
 	done
+	rm -rf "${d:?}"
 }
 mkdir -p build
 {

@@ -189,12 +189,15 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	// sh: every store of the CPU into those lines, as it enters the store buffer
 	logic [7:0] sh [1 << AW];
 	always_ff @(posedge clk) if (SOUND && rst_n && dut.backend.dcache.push) begin
-		for (int l = 0; l < 8; l++) if (dut.backend.dcache.push_e.a.be[l]) begin
-			logic [31:0] ad; logic [AW-1:0] p;
-			ad = {dut.backend.dcache.push_e.a.ln, l < 4 ? dut.backend.dcache.push_e.a.ie : dut.backend.dcache.push_e.a.io, 3'(l)};
-			p = ph(ad);
-			if (ad[31:24] == 8'h11 || (!MAP && ad[31:24] inside {8'h01, 8'h40})) sh[p] <= dut.backend.dcache.push_d[8 * (3 - l % 4) +: 8];
-		end
+		// LSW=16: the bytes from o, or 0 in the second line, to t (`be`, ie and io of a second half are those of the first one); no wider store than 4 bytes is in these programs
+		if (LSW == 16 && dut.backend.dcache.push_e.wide) begin errors++; $display("FAIL extw: a wide store, which sh does not know"); end
+		for (int l = 0; l < (LSW == 16 ? 64 : 8); l++)
+			if (LSW == 16 ? l <= dut.backend.dcache.push_e.a.t && (dut.backend.dcache.push_e.a.sec || l >= dut.backend.dcache.push_e.a.o) : dut.backend.dcache.push_e.a.be[l[2:0]]) begin
+				logic [31:0] ad; logic [AW-1:0] p;
+				ad = {dut.backend.dcache.push_e.a.ln, LSW == 16 ? l[5:3] : l < 4 ? dut.backend.dcache.push_e.a.ie : dut.backend.dcache.push_e.a.io, 3'(l)};
+				p = ph(ad);
+				if (ad[31:24] == 8'h11 || (!MAP && ad[31:24] inside {8'h01, 8'h40})) sh[p] <= dut.backend.dcache.push_d[8 * (3 - l % 4) +: 8];
+			end
 	end
 	assign ext_busy = qn != 0 || held;
 	wire [AW-1:0] ra = ph({xfer_addr[31:2], 2'b00});

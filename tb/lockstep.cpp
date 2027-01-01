@@ -188,6 +188,7 @@ public:
 		if (!failed) wide_late(0);
 		if (!failed && !corrupt.empty() && !corrupted) { printf("LOCK FAIL: nothing to corrupt from commit %llu on\n", (unsigned long long)corrupt_at); failed = true; }
 		if (!failed && !insns) { puts("LOCK FAIL: no commit seen"); failed = true; }
+		if (n_early) printf("V registers that a VLOADM had loaded before its access error: %llu\n", (unsigned long long)n_early);
 		if (!failed) printf("LOCK PASS %llu instructions, %llu commits\n", (unsigned long long)insns, (unsigned long long)commits);
 		return !failed;
 	}
@@ -246,6 +247,7 @@ private:
 	static constexpr int WIDE_N = 72;                       // upper halves of D0-D7, E0-E23, B0-B7, V0-V31
 	struct WideReg { std::deque<WideW> q; u128 last = 0; } wd_core[WIDE_N], wd_model[WIDE_N];
 	static constexpr u64 WIDE_LATE = 32;
+	std::map<int, u128> early; u32 early_pc = 1; u64 n_early = 0;     // V registers that a VLOADM had loaded before its access error
 	void wide_push(WideReg &r, int i, u128 v) {
 		if (v == r.last) return;
 		r.last = v;
@@ -266,8 +268,25 @@ private:
 	void wide_step() {
 		for (int i = 0; i < 8; i++) { wide_push(wd_model[i], i, cpu.w.hi[i]); wide_push(wd_model[32 + i], 32 + i, cpu.w.b[i]); }
 		for (int i = 0; i < 24; i++) wide_push(wd_model[8 + i], 8 + i, cpu.w.e[i]);
-		// an access error inside a list: the core may have loaded some of its registers, the model none.  They are written again after the return
-		if (exc && cur.vec == 2) for (int i = 40; i < WIDE_N; i++) if (wd_model[i].q.empty()) { wd_core[i].q.clear(); wd_core[i].last = wd_model[i].last; }
+		// VLOADM that ends in an access error has loaded the registers in front of it (doc/ISA.md 3.2a).  The handler sees them: the model takes them over, from a VLOADM
+		// and for its registers only, and when the instruction runs again it must load the same
+		if (exc && cur.vec == 2) {
+			u32 p; int first = 32, last = -1;
+			if ((cur.opw & 0xFE00) == 0xFE00 && LockMem::map(cur.pc + 2, p) && mem.m[p + 1] == 0x43) { first = (cur.opw >> 3 & 16) | mem.m[p] >> 4; last = first + ((cur.opw >> 2 & 16) | (mem.m[p] & 15)); }
+			early.clear(); early_pc = cur.pc;
+			for (int i = 0; i < 32; i++) {
+				WideReg &c = wd_core[40 + i], &m = wd_model[40 + i];
+				if (c.q.empty() || !m.q.empty()) continue;
+				if (i < first || i > last) { wide_bad(40 + i, &c.q.back(), nullptr); return; }
+				early[i] = m.last = c.last; c.q.clear();
+				for (int k = 0; k < 16; k++) cpu.vr[i][k] = u8(c.last >> 8 * (15 - k));
+			}
+			n_early += early.size();
+		}
+		else if (!exc && cur.pc == early_pc) {
+			for (auto &[i, v] : early) if (vreg(cpu, i) != v) { const WideW c{v, insns, cur.pc}, m{vreg(cpu, i), insns, cur.pc}; wide_bad(40 + i, &c, &m); }
+			early.clear();
+		}
 		for (int i = 0; i < 32; i++) wide_push(wd_model[40 + i], 40 + i, vreg(cpu, i));
 		if (!failed) wide_late(WIDE_LATE);
 	}

@@ -73,7 +73,7 @@ cross_way||s/hway <= xs3 ? xway : way3/hway <= way3/
 cross_next_one||s/wire logic              xk3 = .*/wire logic xk3 = xs3;/
 cross_load_behind||s/px  <= W16 \&\& .*/px <= 1'b0;/
 cross_in_fill|+wait=rand +n=200000|s/(!cb \&\& !flx)/!cb/
-cross_fill_end|+wait=rand +n=200000|s/(!cb \&\& !flx)/(!cb \&\& !filling)/
+cross_fill_end|+wait=rand +n=1000000 +seed=1|s/(!cb \&\& !flx)/(!cb \&\& !filling)/
 cross_old_mark||s/part_ok <= 1'b0; hx <= 1'b0; part_next/part_ok <= 1'b0; part_next/
 cross_half_lost||s/push2 <= st_push \&\& mw.xline;/push2 <= st_push \&\& mw.xline \&\& !filling;/
 cross_half_twice||s/ha.sec <= 1'b1; //
@@ -88,10 +88,10 @@ block_offset||s/ \&\& mw.a.o\[2:0\] == 3'd0//
 block_half||s/bh\[i\] \&\& !sb\[i\].a.o\[3\]/bh[i]/
 block_narrow||s/\&\& mw.w != 2'd0 \&\& mw.blk/\&\& mw.blk/
 block_second||s/bk\[sw\] <= !push2 \&\& /bk[sw] <= /
-block_in_ram||s/== 3'd0 \&\& wayw == '0;/== 3'd0;/
+block_in_ram|+n=1000000|s/== 3'd0 \&\& wayw == '0;/== 3'd0;/
 block_hole||s/bk\[i\] \&\& !shol\[i\]/bk[i]/
 block_hole2||s/!sb\[k\].dbl \&\& !shol\[k\]/!sb[k].dbl/
-block_late||s/ \&\& !(late \&\& late_i == SW'(i));\( *\)$/;/
+block_late|+n=1000000|s/ \&\& !(late \&\& late_i == SW'(i));\( *\)$/;/
 block_late2||s/ \&\& !(late \&\& late_i == k)));/));/
 block_next_any||s/more <= be_\[nx\] \&\& cn\[nx\]/more <= be_[nx]/
 block_next_stale|+lgap=4|s/cn\[nx\] \&\& !pop;/cn[nx];/

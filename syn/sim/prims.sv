@@ -95,7 +95,7 @@ endmodule
 
 // Block RAM: 2**BA data bits in words of 32, with 4 parity bits each.  Ports are low aligned; SDP: one port of twice the width, read by A, written by B
 module prims_bram #(
-	parameter int BA = 15, RA = 0, RB = 0, WA = 0, WB = 0, REGA = 0, REGB = 0, parameter bit SDP = 0, RFA = 0, RFB = 0, CLKB = 1,
+	parameter int BA = 15, RA = 0, RB = 0, WA = 0, WB = 0, REGA = 0, REGB = 0, parameter bit SDP = 0, RFA = 0, RFB = 0, NCA = 0, NCB = 0, CLKB = 1,
 	parameter [(1 << BA) - 1:0] INIT = 0, parameter [(1 << (BA - 3)) - 1:0] INITP = 0
 )(
 	input clka, clkb, ena, enb, rcea, rceb, input [BA-1:0] aa, ab, input [3:0] wea, input [7:0] web,
@@ -109,6 +109,7 @@ module prims_bram #(
 	initial begin
 		for (int i = 0; i < N; i++) m[i] = {INITP[4*i +: 4], INIT[32*i +: 32]};
 		la = 0; lb = 0; qa = 0; qb = 0;
+		if (SDP && (NCA || NCB)) $fatal(1, "block RAM: SDP with NO_CHANGE is not modelled");
 		if (SDP && (W72 ? RA != 72 || WB != 72 : RA != 36 || WB != 36)) $fatal(1, "block RAM: SDP with these widths is not modelled");
 	end
 	function automatic [35:0] rd(input int w, input [35:0] v, input [4:0] a);
@@ -183,8 +184,8 @@ module prims_bram #(
 			end
 			if (ma != 0) m[aa[BA-1:5]] <= (oa & ~ma) | (xa & ma);
 			if (mb != 0) m[ab[BA-1:5]] <= ((same ? (oa & ~ma) | (xa & ma) : ob) & ~mb) | (xb & mb);
-			if (ena) la <= rd(RA, RFA ? oa ^ ca : ((oa ^ ca) & ~ma) | (xa & ma), aa[4:0]);
-			if (enb && CLKB) lb <= rd(RB, RFB ? ob ^ cb : ((ob ^ cb) & ~mb) | (xb & mb), ab[4:0]);
+			if (ena && !(NCA && ma != 0)) la <= rd(RA, RFA ? oa ^ ca : ((oa ^ ca) & ~ma) | (xa & ma), aa[4:0]);
+			if (enb && CLKB && !(NCB && mb != 0)) lb <= rd(RB, RFB ? ob ^ cb : ((ob ^ cb) & ~mb) | (xb & mb), ab[4:0]);
 			if (rcea) qa <= la;
 			if (rceb) qb <= lb;
 		end
@@ -224,15 +225,16 @@ module RAMB36E1 #(
 	input [15:0] ADDRARDADDR, ADDRBWRADDR, input CLKARDCLK, CLKBWRCLK, ENARDEN, ENBWREN, REGCEAREGCE, REGCEB,
 	input RSTRAMARSTRAM, RSTRAMB, RSTREGARSTREG, RSTREGB, input [3:0] WEA, input [7:0] WEBWE
 );
-	localparam bit SDP = RAM_MODE == "SDP", RFA = WRITE_MODE_A == "READ_FIRST", RFB = WRITE_MODE_B == "READ_FIRST";
-	initial if ((!RFA && WRITE_MODE_A != "WRITE_FIRST") || (!RFB && WRITE_MODE_B != "WRITE_FIRST") || INIT_A != 0 || INIT_B != 0 || INIT_FILE != "NONE" ||
+	localparam bit SDP = RAM_MODE == "SDP", RFA = WRITE_MODE_A == "READ_FIRST", RFB = WRITE_MODE_B == "READ_FIRST",
+	               NCA = WRITE_MODE_A == "NO_CHANGE", NCB = WRITE_MODE_B == "NO_CHANGE";    // the port's output stands still while it writes
+	initial if ((!RFA && !NCA && WRITE_MODE_A != "WRITE_FIRST") || (!RFB && !NCB && WRITE_MODE_B != "WRITE_FIRST") || INIT_A != 0 || INIT_B != 0 || INIT_FILE != "NONE" ||
 	            EN_ECC_READ != "FALSE" || EN_ECC_WRITE != "FALSE" || RAM_EXTENSION_A != "NONE" || RAM_EXTENSION_B != "NONE" ||
 	            {IS_CLKARDCLK_INVERTED, IS_CLKBWRCLK_INVERTED, IS_ENARDEN_INVERTED, IS_ENBWREN_INVERTED, IS_RSTRAMARSTRAM_INVERTED, IS_RSTRAMB_INVERTED,
 	             IS_RSTREGARSTREG_INVERTED, IS_RSTREGB_INVERTED} != 0) $fatal(1, "RAMB36E1: an option that is not modelled (%m)");
 	always @(posedge CLKARDCLK) if (RSTRAMARSTRAM || RSTRAMB || RSTREGARSTREG || RSTREGB) $fatal(1, "RAMB36E1: a reset, not modelled (%m)");
 	wire [35:0] a, b;
 	prims_bram #(.BA(15), .RA(READ_WIDTH_A), .RB(READ_WIDTH_B), .WA(WRITE_WIDTH_A), .WB(WRITE_WIDTH_B), .REGA(DOA_REG), .REGB(DOB_REG),
-		.SDP(SDP), .RFA(RFA), .RFB(RFB), .CLKB(SDP || READ_WIDTH_B != 0 || WRITE_WIDTH_B != 0), .INIT({INIT_7F, INIT_7E, INIT_7D, INIT_7C, INIT_7B, INIT_7A, INIT_79, INIT_78, INIT_77, INIT_76, INIT_75, INIT_74, INIT_73, INIT_72, INIT_71, INIT_70,
+		.SDP(SDP), .RFA(RFA), .RFB(RFB), .NCA(NCA), .NCB(NCB), .CLKB(SDP || READ_WIDTH_B != 0 || WRITE_WIDTH_B != 0), .INIT({INIT_7F, INIT_7E, INIT_7D, INIT_7C, INIT_7B, INIT_7A, INIT_79, INIT_78, INIT_77, INIT_76, INIT_75, INIT_74, INIT_73, INIT_72, INIT_71, INIT_70,
 		INIT_6F, INIT_6E, INIT_6D, INIT_6C, INIT_6B, INIT_6A, INIT_69, INIT_68, INIT_67, INIT_66, INIT_65, INIT_64, INIT_63, INIT_62, INIT_61, INIT_60,
 		INIT_5F, INIT_5E, INIT_5D, INIT_5C, INIT_5B, INIT_5A, INIT_59, INIT_58, INIT_57, INIT_56, INIT_55, INIT_54, INIT_53, INIT_52, INIT_51, INIT_50,
 		INIT_4F, INIT_4E, INIT_4D, INIT_4C, INIT_4B, INIT_4A, INIT_49, INIT_48, INIT_47, INIT_46, INIT_45, INIT_44, INIT_43, INIT_42, INIT_41, INIT_40,
@@ -269,15 +271,16 @@ module RAMB18E1 #(
 	input [13:0] ADDRARDADDR, ADDRBWRADDR, input CLKARDCLK, CLKBWRCLK, ENARDEN, ENBWREN, REGCEAREGCE, REGCEB,
 	input RSTRAMARSTRAM, RSTRAMB, RSTREGARSTREG, RSTREGB, input [1:0] WEA, input [3:0] WEBWE
 );
-	localparam bit SDP = RAM_MODE == "SDP", RFA = WRITE_MODE_A == "READ_FIRST", RFB = WRITE_MODE_B == "READ_FIRST";
-	initial if ((!RFA && WRITE_MODE_A != "WRITE_FIRST") || (!RFB && WRITE_MODE_B != "WRITE_FIRST") || INIT_A != 0 || INIT_B != 0 || INIT_FILE != "NONE" ||
+	localparam bit SDP = RAM_MODE == "SDP", RFA = WRITE_MODE_A == "READ_FIRST", RFB = WRITE_MODE_B == "READ_FIRST",
+	               NCA = WRITE_MODE_A == "NO_CHANGE", NCB = WRITE_MODE_B == "NO_CHANGE";    // the port's output stands still while it writes
+	initial if ((!RFA && !NCA && WRITE_MODE_A != "WRITE_FIRST") || (!RFB && !NCB && WRITE_MODE_B != "WRITE_FIRST") || INIT_A != 0 || INIT_B != 0 || INIT_FILE != "NONE" ||
 	            
 	            {IS_CLKARDCLK_INVERTED, IS_CLKBWRCLK_INVERTED, IS_ENARDEN_INVERTED, IS_ENBWREN_INVERTED, IS_RSTRAMARSTRAM_INVERTED, IS_RSTRAMB_INVERTED,
 	             IS_RSTREGARSTREG_INVERTED, IS_RSTREGB_INVERTED} != 0) $fatal(1, "RAMB18E1: an option that is not modelled (%m)");
 	always @(posedge CLKARDCLK) if (RSTRAMARSTRAM || RSTRAMB || RSTREGARSTREG || RSTREGB) $fatal(1, "RAMB18E1: a reset, not modelled (%m)");
 	wire [35:0] a, b;
 	prims_bram #(.BA(14), .RA(READ_WIDTH_A), .RB(READ_WIDTH_B), .WA(WRITE_WIDTH_A), .WB(WRITE_WIDTH_B), .REGA(DOA_REG), .REGB(DOB_REG),
-		.SDP(SDP), .RFA(RFA), .RFB(RFB), .CLKB(SDP || READ_WIDTH_B != 0 || WRITE_WIDTH_B != 0), .INIT({INIT_3F, INIT_3E, INIT_3D, INIT_3C, INIT_3B, INIT_3A, INIT_39, INIT_38, INIT_37, INIT_36, INIT_35, INIT_34, INIT_33, INIT_32, INIT_31, INIT_30,
+		.SDP(SDP), .RFA(RFA), .RFB(RFB), .NCA(NCA), .NCB(NCB), .CLKB(SDP || READ_WIDTH_B != 0 || WRITE_WIDTH_B != 0), .INIT({INIT_3F, INIT_3E, INIT_3D, INIT_3C, INIT_3B, INIT_3A, INIT_39, INIT_38, INIT_37, INIT_36, INIT_35, INIT_34, INIT_33, INIT_32, INIT_31, INIT_30,
 		INIT_2F, INIT_2E, INIT_2D, INIT_2C, INIT_2B, INIT_2A, INIT_29, INIT_28, INIT_27, INIT_26, INIT_25, INIT_24, INIT_23, INIT_22, INIT_21, INIT_20,
 		INIT_1F, INIT_1E, INIT_1D, INIT_1C, INIT_1B, INIT_1A, INIT_19, INIT_18, INIT_17, INIT_16, INIT_15, INIT_14, INIT_13, INIT_12, INIT_11, INIT_10,
 		INIT_0F, INIT_0E, INIT_0D, INIT_0C, INIT_0B, INIT_0A, INIT_09, INIT_08, INIT_07, INIT_06, INIT_05, INIT_04, INIT_03, INIT_02, INIT_01, INIT_00}),

@@ -6,6 +6,7 @@
 #   own_am a clock longer (s < 4): at distance 4 the integer file has the late result already, so the store does not wait anyway;
 #   STL's b_src not OS_ZERO for E0-E23: the unit gives all 64 bits of such a store, the integer register only costs a wait;
 #   wst_f2 a clock early (f2[1]): behind the store comes END of the same FMOVE.D, with the same register fields, so the value is the same.
+#   only one of s16 and s_ standing still in the wait for room: the wait ends by the other one.  Both (wait_for_room_holds_itself) is in the list.
 # Usage: tb/lsw_faults.sh [name ...]   J=<n>: so many at a time (2).  Last line: FAULTS PASS or FAULTS FAIL.
 cd "$(dirname "$0")/.." || exit 1
 [ $# = 0 ] || export ONLY=" $* "
@@ -35,6 +36,19 @@ none_two_passes@t_lsw@agen@
 second_pass_plus_4@t_lsw@agen@s/LSW == 16 ? rr.a.disp + 32'd64 : disp4/disp4/
 next_row@t_lsw@agen@s/: rr.a.disp\[13:0\]) + 14'd8;/: rr.a.disp[13:0]) + 14'd4;/
 distance_1_not_held@t_lsw@agen@s/|| (rr.a.wb.v && hr\[0\] == rr.a.wb.r)/|| (rr.a.wb.v \&\& !rr.a.wst \&\& hr[0] == rr.a.wb.r)/
+none_fwpair@t_fwpair@agen@
+no_wait_behind_a_store@t_fwpair@agen@s/rr.bad || d_hold || b_hold/rr.bad || b_hold/
+wait_forgotten_at_once@t_fwpair@agen@s/else if (commit && !dep_ov) for/else if (commit) for/
+wait_too_short_for_8_bytes@t_fwpair@agen@s/|| sw\[3:0\] != '0/|| sw[1:0] != '0/
+none_fpx@t_fpx@agen@
+xse_moves_on_though_ex_waits@t_fpx@dcache@s/if (!ex_w) xse <= xs3;/xse <= xs3;/
+none_room_v128@t_v128_room@agen@
+no_wait_for_room_v128@t_v128_room@agen@s/rr.bad || d_hold || b_hold/rr.bad || d_hold/
+second_entry_not_counted_v128@t_v128_room@agen@s/nf = 3'(sx\[6\]);/nf = 3'd0;/
+wait_holds_itself@t_fwpair@agen@s/sw  <= {sw/if (!d_hold) sw  <= {sw/
+wait_for_room_holds_itself_v128@t_v128_room@agen@s/s16 <= {s16/if (!b_hold) s16 <= {s16/; s/s_  <= {s_/if (!b_hold) s_  <= {s_/
+none_path_fw@t_path_fw@agen@
+solo3_a_clock_short@t_path_fw@agen@s/SOLO = 3/SOLO = 2/
 none_v128@t_v128_mask@agen@
 own_am_for_a_mask_v128@t_v128_mask@agen@s/ && (rr.a.wb.r >> 3) == '0//
 own_other_maker@t_lsw@agen@s/hv\[s\] && hr\[s\] == rr.a.wb.r) own_am/lv[s] \&\& lr[s][2:0] == rr.a.wb.r[2:0]) own_am/
