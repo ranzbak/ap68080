@@ -601,7 +601,7 @@ module ap68080_dcache
 	assign xi_v    = push && (push2 ? code2 : st_code);
 	assign xi_ln   = push_e.a.ln;
 	assign dw_pend = scnt != '0;
-	assign pop     = jon ? j_pop : dw_pend && !shut && (sb[sr].loc || hd_none ? st_free : dw_rdy && hd_ok && hd_last && !dw_ln);         // (one write port; dw_rdy never comes with a beat.  LSW=16: a load may have the ports, or a pair of a fill: hd_ok)
+	assign pop     = jon ? j_pop : dw_pend && !shut && (sb[sr].loc || hd_none ? st_free : dw_rdy && hd_ok && hd_last);         // (one write port; dw_rdy never comes with a beat.  LSW=16: a load may have the ports, or a pair of a fill: hd_ok)
 	assign dw_v    = !jon && ((kv && !kon) || (dw_pend && !shut && !sb[sr].loc && hd_ok && !hd_none));      // (kv: the buffer is empty, or shut)
 	assign dw      = !kv ? hd : '{ln: mnt_a[31:6], ie: mnt_a[5:3], io: mnt_a[5:3], be: {{4{!mnt_a[2]}}, {4{mnt_a[2]}}}, su: 1'b1, cach: 1'b1, default: '0};
 	assign dw_data = jon ? j_d : kv ? ld_q : hd_d;
