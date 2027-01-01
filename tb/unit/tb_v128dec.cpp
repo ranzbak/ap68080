@@ -5,6 +5,7 @@
 // the reference model (ref/, Config::ammx128: does it trap?) and the table (ref/gen_v128.h: which step routine, which size).
 // Of every mode of <ea> one register, +all: all eight.  Parameter AMMX128=0: the 128-bit codes must trap, all others be as before.
 // Then every second word behind $04C0, $0AC0, $0CC0 and $0EC0 to ..FF, where VMOVE16 and the others lie between CAS and CMP2: is it one of them, vector 4, how long.
+// Behind a BANK prefix none of them is allowed: vector 4, the moves with every second word, the others with one of 17.
 // The model runs every instruction, so a difference in the traps of the 64-bit form shows too.  TEX and REX must trap: they are not built.
 #include "Vv128dec.h"
 #include "../../ref/ap68080_ref.h"
@@ -74,6 +75,17 @@ int main(int argc, char **argv) {
 		n++; n128 += w.v; ntrap += trap; if (w.v) used[w.k]++;
 		if (err && ++bad <= 20) printf("%04x %04x: exc %d 128 %d routine %d steps %d size %d; expected trap %d, 128 %d, routine %d, size %d\n", w.op, w.x, top.exc, top.r_128, top.k, top.steps, top.sz, w.trap, w.v, w.k, w.sz);
 	};
+	// BANK, and the instruction in the next clock
+	auto behind_bank = [&](unsigned op, unsigned x) {
+		m.w[0] = 0x71040000 | op; m.w[1] = x << 16; m.w[2] = 0;
+		ref.set_sr(0x2700); ref.pc = 0x1000;
+		const int vec = ref.step().vec;
+		if (vec != 4) { printf("FAIL v128dec: vector %d in the model at 7104 %04x %04x\n", vec, op, x); exit(1); }
+		q.push_back({u16(op), u16(x), false, false, 0, -1, vec, 0});
+		top.v = 1; top.part = 0; top.op = 0x7104; top.x = op; clock();
+		top.op = op; top.x = x; clock();
+		if ((op & 0x3F) == 0x3C && op >= 0xFE00) { top.part = 1; clock(); }
+	};
 	for (unsigned op = 0xFE00; op < 0x10000; op++) {
 		if (!all && (op >> 3 & 7) < 7 && (op & 7) != 2) continue;
 		for (unsigned x = 0; x < 0x10000; x++) {
@@ -89,6 +101,7 @@ int main(int argc, char **argv) {
 			q.push_back(w);
 			top.v = 1; top.op = op; top.x = x; top.part = 0; clock();
 			if ((op & 0x3F) == 0x3C) { top.part = 1; clock(); }
+			if (x % 17 == 0) behind_bank(op, x);
 		}
 	}
 	for (unsigned o : {0x04C0, 0x0AC0, 0x0CC0, 0x0EC0}) for (unsigned op = o; op < o + 0x40; op++) {
@@ -103,6 +116,7 @@ int main(int argc, char **argv) {
 			if (vec == 6) w.v = false, w.len = 0;
 			q.push_back(w);
 			top.v = 1; top.op = op; top.x = x; top.part = 0; clock();
+			behind_bank(op, x);
 		}
 	}
 	top.v = 0;

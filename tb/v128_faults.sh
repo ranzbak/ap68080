@@ -51,6 +51,7 @@ chip_register_swapped|dcache|t_v128_io t_path_io|s/h_d\[{2'(hs_\[3:2\] + /h_d[{2
 fault_address|dcache|t_v128_flt t_path_flt|s/wire logic \[1:0\] fk = .*/wire logic [1:0] fk = 2'd0;/
 block_before_its_pair|dcache|t_path_fill t_v128_ld|s/if (W16 \&\& fp_w \&\& fp_a\[0\] \&\& fp_ok) got\[fp_a\[2:1\]\]/if (W16 \&\& fbeat \&\& dr_word[1:0] == 2'd3) got[dr_word[3:2]]/
 list_of_bn_ends_early|issue|t_v128_lists|s/ \&\& !(uw.loop \&\& !mv_one)//
+bank_in_front_of_a_move|dlane|t_v128_bank|s/ \&\& !r_pre) ;/) ;/
 count_over_15|ammxv|t_v128_move|s/a\[95:68\] != 28'd0 || a\[67:64\]/a[67:64]/
 count_one_too_many|ammxv|t_v128_move|s/a\[67:64\] > 4'(15 - i)/a[67:64] >= 4'(15 - i)/
 zero_bytes_left_out_of_all|ammxv|t_v128_move|s/: opw\[9\] \&\& r\[8/: r[8/

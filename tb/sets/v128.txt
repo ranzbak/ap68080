@@ -15,6 +15,7 @@ t_v128_lists
 t_v128_map
 t_v128_mix
 t_v128_move
+t_v128_bank
 t_v128_mvflt
 t_v128_ops
 t_v128_rand
