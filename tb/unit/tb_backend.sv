@@ -123,7 +123,7 @@ module tb_backend
 	logic [31:0] snoop_addr, xfer_addr, ev_addr, ev_data;
 	logic [2:0] xfer_fc, ev_fc;
 	logic [3:0] ev_be;
-	mem_port_model #(.AW(AW)) mp (.nreset(!rst), .hold(1'b0), .tea_req(1'b0), .ext_rdata(32'd0), .*);
+	mem_port_model #(.AW(AW)) mp (.nreset(!rst), .hold(1'b0), .tea_req(1'b0), .ltea_req(1'b0), .ext_rdata(32'd0), .*);
 
 	//---------------------------------------------------------------- driver: what the front end would offer
 	int gi, gap;                       // group offered; chance of an idle clock in 16
