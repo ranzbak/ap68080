@@ -81,7 +81,7 @@ programs of all of it. After every change of the push or of `g_map`, with severa
 script fails, it does not skip). Cases 9 and 10: the Copper writes the modulo while the CPU's address waits for its push, or behind the last look at it, with an interrupt at every clock around that. 11 and 12: a picture is named in the clock in which the marks end, and around it; the fills are searched over a range, and
 the run fails if none meets the clock. Mutants 40 to 44 are caught by these cases only. Case 10 also stops the CPU between the last
 look at the address and its store: with one question of the sound's (`+snda`, `SOUND=1`) or with the fetch of a changed line behind the flip (`+pre +fd +fg`), while the Copper writes a longer mode or modulo; with a new length every `+cper` clocks the
-store must still go out. The last line of a run says how long such a store has waited, and how old the oldest permission was (5 clocks: nothing stopped it). Mutants 71 and 72.
+store must still go out. The last line of a run says how long such a store has waited, and how old the oldest permission was (5 clocks: nothing stopped it); `+ixp`, `+cxp`: an interrupt and a new length so many clocks behind it. Mutants 71 to 73.
 **An option that is off** `syn/same_core.sh`: this core and an older one side by side on the programs, every output compared at every clock; `FAULT=` plants one, which must be found.
 **Units beside the pipeline** (T028). `tb/unit/tb_backend.sv`: seed 0 has every kind of late result in front of every kind of reader or
 writer, 0 to 9 clocks apart, the other seeds mixes of unit and ALU uops with wrong predictions and replays. `t_late` has every such unit 0 to 4 instructions in front of

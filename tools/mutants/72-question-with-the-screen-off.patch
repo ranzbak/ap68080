@@ -2,6 +2,6 @@ fault: the screen goes off between two questions for a mode without a size, and 
 test: PART=10 tb/run_h01crit.sh
 --- a/rtl/ap68080_dcache.sv
 +++ b/rtl/ap68080_dcache.sv
-@@ -929 +929 @@
+@@ -932 +932 @@
 -					if (!names) begin xp <= 1'b1; sq <= 1'b0; end
 +					if (!names) xp <= 1'b1;

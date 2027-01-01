@@ -815,6 +815,8 @@ module ap68080_dcache
 			logic [3:0]  spn;
 			logic        spw, nk;                   // sp: ... that names something: the address counts before ext_scr has come; as the walk began scr_n did not count, or the mode is one that no address has followed yet
 			wire logic   on = ext_scr || (sp && spw);
+			logic        on_q;
+			always_ff @(posedge clk) on_q <= on;
 			logic [16:0] md;                        // valid, the last mode; not after the screen has been off (a RESET clears the unit's)
 			wire logic   busyw  = f != '0 || wk || ck;
 			wire logic   all_ok = wt && xok;
@@ -915,9 +917,10 @@ module ap68080_dcache
 						if (!same) begin sp <= 1'b1; spw <= names; flp <= 1'b0; end
 					end
 				end
-				// (the asked store is the next access of all.  But the sound or a fetch may stop the CPU in front of it, and then the length may change: it is asked again.
+				// (the asked store is the next access of all.  But the sound or a fetch may stop the CPU in front of it, and then the length may change, or the screen go on
+				// (an address right behind a mode is asked with the screen off too, and gets a permission without a walk): it is asked again.
 				// Once: what comes of it is "everything", and that holds)
-				if (v2 || (nk && sq && !scd)) xp <= 1'b0;
+				if (v2 || (nk && sq && !scd) || (on && !on_q)) xp <= 1'b0;
 				// what is issued again
 				if (q_v && s_p[2]) begin
 					act <= 1'b1; ask <= 1'b0; asked <= askn || asked;
