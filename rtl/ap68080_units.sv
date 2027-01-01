@@ -23,7 +23,8 @@ module ap68080_units
 	parameter bit FTRANS_ON = ap68080_pkg::FTRANS_HW,
 	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
 	parameter int PCR_M   = ap68080_pkg::PCR_MODE,
-	parameter int LSW     = ap68080_pkg::LSW
+	parameter int LSW     = ap68080_pkg::LSW,
+	parameter bit AMMX128 = ap68080_pkg::AMMX128
 )(
 	input  wire logic        clk, rst,
 	// EX, first clock
@@ -401,7 +402,12 @@ module ap68080_units
 	// AMMX
 	//----------------------------------------------------------------------
 	logic [31:0] am_res;                            // in T+3
-	ap68080_ammx #(.LSW(LSW)) ammx (.clk, .rst, .sub_n(x.cond), .opw_n(x.alt[15:0]), .ext_n(x.alt[31:16]), .st_ra(wst_ra), .st_pk(wst_pk), .st_lo(wst_lo), .st_rd(wst_rd), .st_be(wst_be), .v_n(1'b0), .ldw_n(rd), .ldw(uldw), .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
+	generate if (AMMX128) begin : g_am
+		ap68080_ammxv ammx (.clk, .rst, .sub_n(x.cond), .opw_n(x.alt[15:0]), .ext_n(x.alt[31:16]), .st_ra(wst_ra), .st_pk(wst_pk), .st_lo(wst_lo), .st_rd(wst_rd), .st_be(wst_be), .v_n(1'b0), .ldw_n(rd), .ldw(uldw), .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
+	end
+	else begin : g_am
+		ap68080_ammx #(.LSW(LSW)) ammx (.clk, .rst, .sub_n(x.cond), .opw_n(x.alt[15:0]), .ext_n(x.alt[31:16]), .st_ra(wst_ra), .st_pk(wst_pk), .st_lo(wst_lo), .st_rd(wst_rd), .st_be(wst_be), .v_n(1'b0), .ldw_n(rd), .ldw(uldw), .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
+	end endgenerate
 
 	//----------------------------------------------------------------------
 	// control registers; NOP; cache maintenance.  The instruction cache is emptied when CACR.IE is cleared: no fetch hits while it

@@ -399,6 +399,7 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 | `ap68080_fpu.sv` | new arithmetic, from `rtl/fpu/ap040_fpu.v` | section 9: 53-bit mantissa, full clock |
 | `ap68040_fpif.sv` | nearly unchanged | FPU instruction interface, frames, exceptions |
 | `ap68080_ammx.sv` | `ap68040_ammx.sv` | three clocks (T012; reference of `tb/unit/tb_ammx.sv`); PMULA, BFLYB, MINTERM, LSLQ, LSRQ (T032) |
+| `ap68080_ammxv.sv` | new | the same unit with the 128-bit form and V0-V31, in place of `ap68080_ammx.sv` with `AMMX128=1` (T087) |
 | `ap68080.sv` | new | top |
 
 **Divide** (`ap68080_div.sv`, T065). Not iterative: twelve clocks in a row, each with its own multipliers, so nothing is multiplexed; it uses DSP blocks (18), which are free, instead of LUTs.
@@ -666,6 +667,16 @@ line, else one read of the 64-bit lane). One AMMX uop per clock, alone in slot 0
 - **PMULA** uses PMUL's four multipliers, 25 x 18 bits: alpha times B and G in one, times R in the other. The sum with saturation is in BS2.
 - **BFLYB** takes the adder for d and BFLYW's subtracters, the borrow cut between the bytes, for d2.
 - **LSLQ, LSRQ**: one shifter to the right in four steps, the bits turned round before and behind it for the left.
+
+**With the 128-bit form** (`AMMX128=1`, `ap68080_ammxv.sv`; the 64-bit one works in the upper half of the same 128 bits):
+
+- **Adder**: eight words, each cut between its bytes or not. A difference is b - a = ~(a + ~b), so a goes straight into the carry chain and one
+  LUT per bit is enough; where PMULA and VMULA add, the products take b's place. Shifts by one bit and the average take the neighbour's sum bit.
+- **Byte network**: each of the upper 8 bytes of a result is one of 16, for VPERM, TRANS, VMERGE, SPLAT and STORE's upper half. The lower 8
+  have a smaller choice, for VMERGE and SPLAT only.
+- **Second results** (BFLY, UNPACK, VMERGE: register d + 1) are made in the next clock from a and b, which then keep their values.
+- **Eight multipliers**, 25 x 18 bits, one per word.
+- The file is 64 x 64 bits for the upper half (0-31 the wide file, 32-63 V0-V31) and 32 x 64 for the lower one, three copies: 396 LUTs.
 - **A B register as base** goes through section 8's wrapper: `PRE_X` loads it into T4, the record's `ba` puts T4 in the place of the address register,
   `POST_X` writes it back after (Bn)+ and -(Bn).
 - **LOADI, STOREI**: the number of the register goes to the units (`LATCH`) and comes back to D3 as `ix`. The microcode waits for it (`JC_IX_WAIT`); `issue`

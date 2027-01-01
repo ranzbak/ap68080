@@ -93,6 +93,11 @@ every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 5
 the clocks of a branch that is resolved a clock behind another one and has been taught the wrong direction.
 **Vector 55 for an operand that is not there yet** (T085). `t_fpu_lateden`: 14 ways to make FP5 denormal, 29 operations that read it, 11 states of the FPU before and 8 things between the two, put together in memory; each must do what it
 does with a read of FPSR between all parts (an FNOP does not wait for the FPU's state machine). It takes one of 17 combinations; `STEP` = 1 takes all 35,000 (some 10 minutes in lock step). Run it after any change of `jam`, `ns`, `nmw`, or of what RR holds back.
+**The media unit with both forms** (T087). `tb/run_unit.sh ammx128 [+n=<instructions>] [+verilator+seed+<n>]`: whole instructions of 64 and 128 bits in every
+order, as the uops of the microcode, as close together as issue may send them or with gaps of junk, stores held in WB now and then, against a model of
+its own: Apollo's example of each instruction, corner values with all equal registers, then 200,000 at random, in which each of the 91 kinds must have followed each
+other and every register must have been every operand. `tb/ammxv_faults.sh`: 35 planted faults, each found. `tb/run_unit.sh ammx V=1`: its 64-bit form against the AP68040's unit.
+
 **Divide** (T065). `tools/divrom.py check`: the table's error over every divisor, and from it the proof that one correction is enough. `tb/run_unit.sh div`: the unit against the simulator's division,
 all dividends of 14 bits by all divisors of 8, signed and unsigned, then random ones with corner values at full width. The limits on the clocks of every form are loops 25 to 31 of `t_overlap`.
 **Lane 1 of the decoder** (T060). `tb/build_decode.sh`: every operation word that the predecoder lets into lane 1, with six sets of words behind it, gives the same record as in lane 0;
