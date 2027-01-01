@@ -10,10 +10,12 @@ t_v128_haz
 t_v128_io
 t_v128_irq
 t_v128_ld
+t_v128_lflt
 t_v128_lists
 t_v128_map
 t_v128_mix
 t_v128_move
+t_v128_mvflt
 t_v128_ops
 t_v128_rand
 t_v128_regs

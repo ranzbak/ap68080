@@ -25,6 +25,8 @@
 //   SEC         d + 1
 //   STR, STH    PACKUSWB, PACKPIX, as above, but a = register d, b = register b
 //   MSK         STOREMask: bits 15-0 of Dn to st_be
+// opw[15] = 0: VMOVE16 and its like (ap68080_dlane.sv), whose EX1 or EXM leaves the operand in r and writes no register.  Two clocks behind it the store, MSK, with
+//   st_pk: opw[9] not the bytes that are 0, opw[10] not the words that are F81F, opw[11] only as many bytes as Dn says
 // Nothing stays in q, m and the products from one instruction to the next.
 `default_nettype none
 module ap68080_ammxv
@@ -136,7 +138,8 @@ module ap68080_ammxv
 	logic   [3:0] s2;
 	logic   [5:0] op;
 	logic   [1:0] m3;
-	logic         mpa, mt, q_we, mski;
+	logic         mpa, mt, q_we, mski, cnti;
+	logic  [15:0] mvb;
 	wire logic    cmpn = !v && opn[5:4] == 2'b10 && opn[3] == opn[2];                 // PCMPcc 20-23, 2C-2F
 	wire logic    mnxn = !v && opn[5:3] == 3'b110;               // PMIN PMAX 30-37
 	wire logic    mtn  = !v && opn == 6'h2A;
@@ -238,7 +241,10 @@ module ap68080_ammxv
 					endcase
 		end
 		s2 <= sub; op <= opn; m3 <= ext[9:8]; mt <= mtn; sec2 <= sec;
-		mski <= v && sub == AM_MSK;
+		mski <= v && sub == AM_MSK && opw[15]; cnti <= v && sub == AM_MSK && !opw[15] && opw[11];
+		// the masked moves: r has the operand since this clock
+		for (int i = 0; i < 16; i++)
+			mvb[i] <= !(v && sub == AM_MSK && !opw[15] && (opw[10] ? r[16*(i/2) +: 16] == 16'hF81F : opw[9] && r[8*i +: 8] == 8'd0));
 		// the sums
 		lnk <= wdn; inv <= subn; cin <= avgn && !shn || cmpn && (opn[3:1] == 3'd1 || opn[3:1] == 3'd7);
 		shr <= shn; pa <= mula; us <= usn;
@@ -289,7 +295,7 @@ module ap68080_ammxv
 		wl2  <= !v && (sub inside {AM_EX1, AM_EXM, AM_BS2, AM_VPM, AM_SEC, AM_STR} || sub == (mtn ? AM_TR1 : AM_TR2)) && !ls_n && !ext[6] && !(str ? opw[8] || opw[3] : rd[4:3] != 2'd0);
 		pk2  <= pkn;
 		if (v) begin
-			we2 <= {3{vex && sub inside {AM_EX1, AM_EXM} || sec || bs2 || str}};
+			we2 <= {3{vex && sub inside {AM_EX1, AM_EXM} && opw[15] || sec || bs2 || str}};
 			d2  <= {1'b1, str ? {opw[8], opw[3:0]} : rd + 5'(sec)};
 		end
 		else begin
@@ -456,7 +462,8 @@ module ap68080_ammxv
 			endcase
 		endcase
 	end
-	assign st_be = a[79:64] | {16{!mski}};
+	always_comb for (int i = 0; i < 16; i++)                     // (i = 15: the first byte; a counted move writes as many as the long word of Dn says)
+		st_be[i] = (a[64 + i] || !mski) && mvb[i] && (!cnti || a[95:68] != 28'd0 || a[67:64] > 4'(15 - i));
 
 	logic signed [24:0] mx [8];                                  // the multipliers: signed words, or alpha times two colours, or one
 	logic signed [17:0] my [8];

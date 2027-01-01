@@ -40,7 +40,8 @@ module ap68080_fetch import ap68080_pkg::*; #(
 	parameter int BTC_N = ap68080_pkg::BTC_N, parameter int BTC_WAYS = ap68080_pkg::BTC_WAYS,
 	parameter int BHT_N = ap68080_pkg::BHT_N, parameter int RAS_N = ap68080_pkg::RAS_N,
 	parameter bit X080 = ap68080_pkg::X080,
-	parameter int FPU_BANK = ap68080_pkg::FPU_BANK
+	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
+	parameter bit AMMX128 = ap68080_pkg::AMMX128
 ) (
 	input  wire logic        clk, rst_n,          // after a reset nothing is fetched before the first ex_v
 	// D1 to D2: taken in every clock without stall; in order, slot 0 first
@@ -555,8 +556,8 @@ always_ff @(posedge clk) begin
 	if (!rst_n) begin fl_drain <= 1'b0; ic_we <= 1'b0; fl_end <= 1'b0; s[0].v <= 1'b0; s[1].v <= 1'b0; s[2].v <= 1'b0; end
 end
 always_comb for (int i = 0; i < 4; i++) ic_ww[i] = ic_we && fl_way == 2'(i);
-ap68080_predec #(.PIPES(PIPES), .X080(X080)) u_pd0 (.clk, .en(sh), .iw(s[0].d[31:16]), .q(s_pd[0]));
-ap68080_predec #(.PIPES(PIPES), .X080(X080)) u_pd1 (.clk, .en(sh), .iw(s[0].d[15:0]),  .q(s_pd[1]));
+ap68080_predec #(.PIPES(PIPES), .X080(X080), .AMMX128(AMMX128)) u_pd0 (.clk, .en(sh), .iw(s[0].d[31:16]), .q(s_pd[0]));
+ap68080_predec #(.PIPES(PIPES), .X080(X080), .AMMX128(AMMX128)) u_pd1 (.clk, .en(sh), .iw(s[0].d[15:0]),  .q(s_pd[1]));
 ap68080_pdlen #(.PIPES(PIPES)) u_len0 (.d(s_pd[0]), .pre(X080 && s_bk[2]), .w({s[1].d[15:0], s[1].d[31:16], s[2].d[15:0]}),  .wv({k1, k1, 1'b1}), .pd(s_len[0]));
 ap68080_pdlen #(.PIPES(PIPES)) u_len1 (.d(s_pd[1]), .pre(X080 && s_bk[1]), .w({s[0].d[31:16], s[1].d[15:0], s[1].d[31:16]}), .wv({k1 && k0, k1, k1}),   .pd(s_len[1]));
 
