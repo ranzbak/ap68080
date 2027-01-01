@@ -50,7 +50,7 @@ Rules
 | `AM_PR` | STH, STR | STR |
 | `FPU_K_LD8` | LD, LAST | LAST, wide 1: a = bits 127-96 of `ld_w`, b = 95-64; `cond 10` with it |
 
-`AM_SM` (STOREC, STOREM, STOREM3) stays.
+`AM_SM` (STOREC, STOREM, STOREM3) stays: two read-modify-writes of a long word. The first may be in memory when the second faults; the repeat after RTE gives the right result. Every other store of up to 16 bytes writes all or nothing (a list: each register).
 
 **Distances that issue keeps** (between leaving RR): AMMX result to AMMX 2; to store data 5 with `LSW=4`, 2 with `LSW=16`; to D0-D7 read by an integer instruction 4. The unit's result must lie in a register at the start of the store's WB when the store left RR 2 clocks later.
 
