@@ -508,7 +508,7 @@ module ap68080_agen
 		        part: first && part_next, hold: first, upd_v: rr.a.upd_v, upd_reg: rr.a.upd_reg, upd_val: '0};
 		if (mnt) begin
 			ag_o <= '0; ag_s <= '0; ag_disp <= {mnt_a, 2'b00}; ag_de <= {mnt_a[5:2], 2'b00};
-			ag.size <= SZ_L; ag.part <= 1'b0; ag.hold <= 1'b0;
+			ag.size <= SZ_L; ag.wide <= 2'd0; ag.part <= 1'b0; ag.hold <= 1'b0;
 		end
 		d1 <= ag; d1.ea <= ea; d1.ie <= e4[5:3]; d1.upd_val <= upd;
 		if (LSW == 16) begin d1.row1 <= e8[13:3]; d1.row2 <= e16[13:3]; end
