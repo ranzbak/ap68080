@@ -97,7 +97,7 @@ module tb_dcw
 		if (o.rd && !err && rnd(16) == 0 && a_cach(a)) o.wi = 1'b1;         // (a device's first line would be read before the second one faults, as today)
 		if (EXT) begin                                      // (now and then none for a while: the caches have dirty lines then)
 			if (rnd(40) == 0 && ngen % 512 < 128) begin                         // (a store of 8 or 16 bytes over an end of these 64 bytes too)
-				o = mk(1'b1, 3 + rnd(2), 18'h0F238 + AW'(rnd(56))); if (rnd(3) == 0) o.ea = 18'h0F1B0 + AW'(rnd(64));
+				o = mk(1'b1, LSW == 16 ? 3 + rnd(2) : rnd(3), 18'h0F238 + AW'(rnd(56))); if (rnd(3) == 0) o.ea = 18'h0F1B0 + AW'(rnd(64));
 				if (rnd(6) == 0) o.be = 16'($urandom);
 			end
 			else if (rnd(40) == 0 && (ngen % 512 < 128 || rnd(8) == 0)) begin o = mk(1'b1, 1, 18'h0F25E); if (rnd(8) == 0) o.gap = 4'd15; end
@@ -304,6 +304,9 @@ module tb_dcw
 		end
 	end endgenerate
 
+	// every output of the cache and of the bus at every clock, in one number: two versions that do the same have the same one
+	logic [63:0] sig_ = '0;
+	always @(negedge clk) if (!rst) sig_ <= {sig_[62:0], sig_[63] ^ sig_[3] ^ sig_[17]} ^ {mem_req, mem_write, mem_line, mem_lreq, mem_wv, mem_blk, mem_size, mem_addr} ^ {mem_wdata, 13'd0, go, part_next, solo, mnt, rdy, ex_slow, ex_flt, ld_ex, ld_wb, dw_pend, dw_v, dr_v, dr_fill, dw_ln, 5'd0} ^ {32'd0, ex_slow || !sx.v || !fx || ox.wr || f1 || f2 ? 32'd0 : ld_q};
 	//---------------------------------------------------------------- the run
 	int idle = 0, cpq = 0;
 	always @(posedge clk) begin idle <= cp != cpq || rst || pausing ? 0 : idle + 1; cpq <= cp; if (idle > 20000) fail("nothing happens"); end
@@ -349,7 +352,7 @@ module tb_dcw
 			for (int i = 0; i < NC; i++) if (cov[i] == 0 && !(i == 0 && !TWO_LN)) fail({"never met: ", cname[i]});
 			if (off16[63:49] != '1 || off8[63:57] != '1) fail("offsets that no second pass has had");
 		end
-		$display("PASS tb_dcw: %0d loads, %0d stores, %0d faults, %0d bytes in order on the bus, %0d times everything in front of a register, %0d clocks", n_ld, n_st, n_flt, n_dev, n_reg, $time / 10);
+		$display("PASS tb_dcw: %0d loads, %0d stores, %0d faults, %0d bytes in order on the bus, %0d times everything in front of a register, %0d clocks, sum %016x", n_ld, n_st, n_flt, n_dev, n_reg, $time / 10, sig_);
 		$finish;
 	end
 endmodule
