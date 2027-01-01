@@ -513,6 +513,21 @@ ovl	macro
 	cmp.l	-(a0),d6
 	fail_ne
 	dbra	d7,.f4
+	move.w	#5095,d5		; a result that is no ordinary number, right behind what makes it
+	lea	(huge).l,a0
+	lea	(OUT).l,a1
+	fmove.d	(a0),fp1
+	fmove.d	(a0),fp2
+	fadd.x	fp2,fp1
+	fmove.d	fp1,(a1)
+	fmove.d	fp2,8(a1)
+	cmp.l	#$7FF00000,(a1)
+	fail_ne
+	tst.l	4(a1)
+	fail_ne
+	move.l	12(a1),d6
+	cmp.l	4(a0),d6
+	fail_ne
 	move.w	#5100,d5		; what the FPU does not take at once: zeros, infinities, NaN, denormals
 	lea	(odd).l,a0
 	lea	(OUT).l,a1
@@ -615,6 +630,7 @@ fail:	moveq	#0,d0
 	stop	#$2700
 
 	cnop	0,16
+huge:	dc.l	$7FEFFFFF,$FFFFFFFF
 four:	dc.l	$3FF80000,$11111111,$40080001,$22222222,$40100002,$33333333,$40180003,$44444444
 odd:	dc.l	0,0
 	dc.l	$80000000,0
