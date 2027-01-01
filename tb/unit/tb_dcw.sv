@@ -88,7 +88,7 @@ module tb_dcw
 			default: directed = mk(1'b0, k, a);
 		endcase
 	endfunction
-	logic [AW-1:0] near_ = '0; int n_hv = 0; logic [AW-1:0] hv_a = '0;
+	logic [AW-1:0] near_ = '0; int n_hv = 0; bit hv_w = 1'b0; logic [AW-1:0] hv_a = '0;
 	function automatic op_t random();
 		logic [AW-1:0] a; int k; op_t o;
 		a[17:14] = 4'(rnd(16)); if (rnd(3) != 0) a[17:14] = rnd(5) == 0 ? 4'(8 + (EXT ? rnd(2) : 0)) : 4'(rnd(6));
@@ -103,11 +103,11 @@ module tb_dcw
 		k = rnd(3) == 0 ? rnd(3) : LSW == 16 ? rnd(5) : rnd(3);
 		if (storm && rnd(2) == 0) a[17:14] = 4'(7 + rnd(5));                // (stores that wait for the bus)
 		o = mk(rnd(5) < (storm ? 4 : 2), k, a);
-		if (LSW == 16 && !storm) begin                            // a load of 8 bytes and the stores that it can take its halves from: for some accesses at one address
-			if (n_hv == 0 && rnd(30) == 0) begin n_hv = 4 + rnd(9); hv_a = a; if (rnd(3) == 0) hv_a[5:0] = 6'(56 + rnd(8)); hv_a[17:14] = rnd(3) == 0 ? 4'd8 : 4'(1 + rnd(7)); end
+		if (LSW == 16 && !storm) begin                            // a load of 8 bytes and the stores that it can take its halves from, or (hv_w) of 16 and the store of the same bytes: for some accesses at one address
+			if (n_hv == 0 && rnd(30) == 0) begin n_hv = 4 + rnd(9); hv_w = rnd(4) == 0; hv_a = a; if (rnd(3) == 0) hv_a[5:0] = 6'(56 + rnd(8)); hv_a[17:14] = rnd(3) == 0 ? 4'd8 : 4'(1 + rnd(7)); end
 			if (n_hv != 0) begin
 				n_hv--; k = rnd(20);
-				o = k < 7 ? mk(1'b1, 2, hv_a + AW'(4 * rnd(2))) : k < 15 ? mk(1'b0, 3, hv_a) : k == 15 ? mk(1'b1, 3, hv_a) : k == 16 ? mk(1'b1, 2, hv_a + AW'(rnd(9)) - AW'(2)) : k == 17 ? mk(1'b1, rnd(2), hv_a + AW'(rnd(8))) : k == 18 ? mk(1'b1, 2, (hv_a & ~AW'(63)) + AW'(64)) : mk(1'b0, 2, hv_a + AW'(4 * rnd(2)));
+				o = hv_w && k < 16 ? mk(k < 7, 4, hv_a) : k < 7 ? mk(1'b1, 2, hv_a + AW'(4 * rnd(2))) : k < 15 ? mk(1'b0, 3, hv_a) : k == 15 ? mk(1'b1, 3, hv_a) : k == 16 ? mk(1'b1, 2, hv_a + AW'(rnd(9)) - AW'(2)) : k == 17 ? mk(1'b1, rnd(2), hv_a + AW'(rnd(8))) : k == 18 ? mk(1'b1, 2, (hv_a & ~AW'(63)) + AW'(64)) : mk(1'b0, 2, hv_a + AW'(4 * rnd(2)));
 			end
 		end
 		o.nofw = rnd(4) == 0; o.sxw = o.rd && o.size == SZ_W && o.wide == 2'd0 && rnd(2) == 0;
@@ -326,7 +326,7 @@ module tb_dcw
 	end
 
 	//---------------------------------------------------------------- what must have been met
-	localparam int NC = 32;
+	localparam int NC = 33;
 	logic rst_q = 1'b1;
 	int cov [NC] = '{default: 0};
 	string cname [NC] = '{"both lines in one pass", "a load over a 16 KB border in two passes", "port B taken from a load by a fill", "a pair of a fill waits while a store wants the port", "a store with holes", "a store without a byte",
@@ -335,7 +335,8 @@ module tb_dcw
 		"a reset with a full store buffer", "a reset as a wide store's data comes", "a reset with the first line's pass done", "a reset in a fill", "CPUSH or CINV waits for a full store buffer", "... begins in a fill",
 		"a push cut by an interrupt", "a load over two lines cut off by a branch", "a unit writes into a line that is here", "... that is on its way",
 		"a load takes its halves from two stores in the buffer", "... one of them from the store in WB", "... one from the data RAMs", "... and an older store has that half too",
-		"a store over two lines without a pass of its own for the second", "... a load of that line while it is on its way to the buffer", "... and never issued again, for an interrupt came"};
+		"a store over two lines without a pass of its own for the second", "... a load of that line while it is on its way to the buffer", "... and never issued again, for an interrupt came",
+		"a load of 16 bytes waits for a store in the buffer that has them all"};
 	logic [63:0] off16 = '0, off8 = '0;
 	generate if (LSW == 16) begin : g_cov
 		always @(negedge clk) if (!rst) begin
@@ -363,6 +364,7 @@ module tb_dcw
 			if (commit && ow.wr && dut.mw.xline && dut.hx) cov[29]++;
 			if (s2.v && !kill && dut.px) cov[30]++;
 			cov[31] = n_dropx;
+			for (int i = 0; i < SB_N; i++) if (d1_v && o1.rd && o1.wide[1] && dut.sbv[i] && dut.os[i].all) cov[32]++;
 			if (dut.ks == 3'd1 && cm_on && dut.filling) cov[20]++;
 			if (kill && brk && ((s2.v && dut.m2.xline && op[s2.n % M].rd) || (s3.v && dut.m3.xline && op[s3.n % M].rd))) cov[22]++;
 			if (s1.v && s1.part) begin if (d1.wide[1]) off16[d1.ea[5:0]] = 1'b1; if (d1.wide[0]) off8[d1.ea[5:0]] = 1'b1; end

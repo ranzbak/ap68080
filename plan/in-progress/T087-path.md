@@ -151,6 +151,8 @@ Block RAM: data the same 16 tiles; tags +2 tiles. DSPs: none. First savings if s
 | | LUTs | Price |
 |---|---:|---|
 | `TWO_LN=0` (a switch) | about -110, and 2 block RAM tiles | 22 clocks for each load over a line's end: 15 of 64 addresses; about 10 for each such store. Main: stays at 1 |
+| Part A (`6c7e375`: an 8-byte load takes its halves from two stores) in a smaller form: in the 16-byte form keep the 4-byte data of the store buffer in distributed RAMs (`ap68080_lutram`, one for each of the three readers), not in 256 flip-flops behind three choices of 8, and let `f_a` use the first half's finder in place of its own (a load that is not issued again has the same store in both) | not built, no yosys figure.  Estimate: about 40 LUTs for each of the three choices, 15 to 20 for the finder, 256 FFs.  Vivado: part A +304 LUTs | none.  Frozen at `6fbcec7`: with the next change of the cache, for all long runs are due again then |
+| `xpm`, `xpm2` (long words of a store's second line) | a few LUTs, 8 FFs | none: a planted fault there changes nothing.  Of up to 4 bytes that mask is always 1, of more the one that comes with the data counts |
 | No forwarding from stores of 8 and 16 bytes | about -150 | some 10 clocks more for each V to Dn through memory |
 | A store of 16 bytes writes the cache in two steps, through port B only | about -80 | a copy loop of load 16, store 16 takes 3 clocks in place of 2 |
 | Loads compared with waiting stores by line only | about -100 | every load near a waiting store to its line comes again, about 10 clocks: do not |

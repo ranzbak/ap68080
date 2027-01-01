@@ -75,7 +75,7 @@ cross_load_behind||s/px  <= W16 \&\& .*/px <= 1'b0;/
 cross_in_fill|+wait=rand +n=200000|s/(!cb \&\& !flx)/!cb/
 cross_fill_end|+wait=rand +n=200000|s/(!cb \&\& !flx)/(!cb \&\& !filling)/
 cross_old_mark||s/part_ok <= 1'b0; hx <= 1'b0; part_next/part_ok <= 1'b0; part_next/
-cross_half_lost||s/ha.pm <= xpm; //
+cross_half_lost||s/push2 <= st_push \&\& mw.xline;/push2 <= st_push \&\& mw.xline \&\& !filling;/
 cross_half_twice||s/ha.sec <= 1'b1; //
 cross_code||s/if (v3 \&\& (m3.part || xk3)) hcode/if (v3 \&\& m3.part) hcode/
 cross_old_prot||s/else if (replay \&\& xsw) hwp <= 1'b0;//
