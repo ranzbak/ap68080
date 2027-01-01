@@ -41,7 +41,7 @@ No decision in this file depends on a difference between the PDF and the PRM pag
 | FP8-FP31 | 80 | `FPU_BANK` only (T082): named by a BANK prefix in front of an FPU instruction, where Apollo's cores before 12969 have E0-E23. Not the same storage as E0-E23 here (section 8, 24). Undefined after power-up; reset does not clear them. No other instruction knows them: FMOVEM, FSAVE and FRESTORE leave them out, so a task switch does not keep them. |
 | ITT0/1, DTT0/1 | 32 | As the 68040 (section 4). |
 | TC, URP, SRP, MMUSR | | Section 4. |
-| V0-V31 (128-bit AMMX) | | Not built, section 7. |
+| V0-V31 | 128 | 128-bit AMMX only, parameter `AMMX128`, in work (T087), section 3.2a. Undefined after power-up; reset does not clear them. |
 
 What software can observe of "64-bit data registers": only AMMX instructions and MOVEX/PERM-class moves see
 bits 63-32. So the upper halves live in a register file of their own with one write port, used by the AMMX unit
@@ -83,7 +83,9 @@ Status: **build** = documented well enough, in the plan; **have** = in the core 
 | TOUCH | PRM `prm/integer/touch.md`; DS marks it planned again | PRM: a prefetch hint | have, as a no-operation that faults on nothing |
 | CLR8, CLR16 | PRM `prm/integer/clr8.md`, DS `decoder/int-0.md` | PRM; address steps from G (`new-instructions-core-12893.md`) | have |
 | MOVS.B/W, MOVZ.B/W at `$0E00`/`$0E40` | DS `decoder/int-0.md` | Names only | trap |
-| MOVE16 (AMMX) `$0EC0`/`$0ED8`, MOVE8, MOVE32, the .bm/.wm forms, MOV16Count | DS; PRM pages `move8-16-32.md`, `move16c.md` | Modes from G; register form uses V0-V31 | trap |
+| MOVE16 (AMMX) (An)+,(Am)+ `$0ED8 $541x` | DS; PRM page `move16.md` | PRM | have. Every other `$0EC0`-`$0EFF` word with `0101 01` in bits 15-10 of the second one: vector 4 (not `$0EFC`, CAS2) |
+| Its other modes and V registers, MOVE8, the .bm/.wm forms, MOVE16C | DS; PRM pages `move16.md`, `move16c.md`, `move16bm-wm.md`, `move16cbm-wm.md` | PRM | with `AMMX128` only, in work (T087); else as below |
+| MOVE32 | PRM page `move8-16-32.md` of the older edition | not in the new one | trap |
 | CLR32, MOVE.byte/word/tripple/long, HINT | DS, marked planned | none | trap |
 | RPC `$4E78`, BGND `$4AFA` | DS | none | trap |
 | Line A: CLR.Q, MOV3Q, MOVS, MOVZ | PRM | In no released core (`isa-notes-measured.md`) | Line A trap, vector 10, as the 68040 |
@@ -96,8 +98,8 @@ line F exception, or where the 68040's own decoding requires bits that "must be 
 
 "trap" is not always what happens. The words below are a legal instruction of the 68040 with reserved bits set, and the
 68040 ignores those bits, so a 68080 program that uses them goes wrong without an exception: MOVS, MOVZ, MOVZ2 and CLR32
-(`$0E00`-`$0EBF`) run as MOVES in supervisor mode (in user mode: vector 8); MOVE16 and MOVE8 (AMMX, `$0EC0`-`$0EFF`)
-with a memory operand run as CAS.L, MOV16Count (`$04C0`) as CMP2.L. The AP68040 has MOVE16 (An)+,(An)+ at `$0ED8` (section 8, 1).
+(`$0E00`-`$0EBF`) run as MOVES in supervisor mode (in user mode: vector 8). Without `AMMX128`: MOVE8 and the masked MOVE16 (`$0EC0`-`$0EFF`)
+with a memory operand run as CAS.L, MOVE16C (`$04C0`) as CMP2.L or CHK2.L, its masked forms (`$0AC0`, `$0CC0`) as CAS.B and CAS.W.
 
 ### 3.2 AMMX, 64-bit: the definite list
 
@@ -147,6 +149,21 @@ A, B, D extend the register numbers to E0-E23. Operand `<vea>`: PRM `prm/address
 
 "Full AMMX" in this plan is every row marked have or build: the complete 64-bit AMMX of the PRM. That is the
 set real software uses (survey of released programs in the AP68040's `doc/AMMX.md`, "How the subset was chosen").
+
+### 3.2a AMMX in 64 and in 128 bits
+
+Status: in work (T087). The reference model has the 128-bit form (`Config::ammx128`), the core will have it behind the parameter `AMMX128`, default 0; with 0 its codes are line F.
+
+**AMMX in 64 and in 128 bits.** The core runs both forms. The 64-bit form, on E0-E23 and D0-D7, is the one that existing programs use (RiVA, mpega.library, DOpus). The 128-bit form, on V0-V31, is
+Apollo's new one, here as its alpha core 13012 describes it. Apollo removes the 64-bit form from its new cores.
+
+**Do not use both in one program.** The two forms share adders, multipliers and the way to the cache, so mixing them gains nothing. Such a program would run on no Apollo core: each has one form or
+the other. And the 128-bit codes may still change until Apollo releases a core with them.
+
+Two programs, one in each form, can run at the same time, and an interrupt may use either one: the registers are separate, and nothing stays in the unit between two instructions. AmigaOS does not save
+V0-V31 at a task switch, nor E0-E23.
+
+The codes are in `tools/v128.py` and nowhere else; the instructions, their modes, what traps and what Apollo leaves open in `plan/in-progress/T087-design.md` section 2.
 
 ### 3.3 FPU additions of the 68080
 
@@ -282,10 +299,9 @@ in the task file named.
 | Item | Kind of reason | Task file |
 |---|---|---|
 | Third pipe | poor value: 0.5 to 3 % | W301 |
-| 128-bit AMMX, V0-V31 | not documented; not in released 68080 cores | T087 (planned, last) |
 | "3DNOW" FPU | encodings without semantics (FP8-FP31 and three operands through BANK: `FPU_BANK`, T082) | W303 |
-| SPLAT, PABS, new MOVE8/16/32 forms, MOVS/MOVZ at $0E00, CLR32, HINT, RPC, BGND | not documented | W304 |
-| TEX, REX | belongs to the SAGA chipset | W305 |
+| SPLAT in its 64-bit form, PABS, MOVE32, MOVS/MOVZ at $0E00, CLR32, HINT, RPC, BGND | not documented | W304 |
+| TEX, REX of the 64-bit form (TEX8, TEX16, TEX24) | belongs to the SAGA chipset; the plain TEX and REX come with `AMMX128` | W305 |
 | 68080 "microcode" transcendentals in the core | FSIN, FCOS, FSINCOS, FTAN: built (`FTRANS_HW`). The others conflict with the 68040 (it traps to the library); T072 has a proposal | I201, T072 |
 | Line A instructions | in no released 68080 core | W304 |
 | MMU | requested: none, as the 68080 | - |
@@ -298,7 +314,7 @@ the model.
 
 | # | Point | What the documents say | Model |
 |---|---|---|---|
-| 1 | MOVE16 (AMMX) (An)+,(An)+ `$0ED8 $541x` | Table 3.1: not built. But the AP68040 has it and three of its programs use it | CAS.L, as the 68040 |
+| 1 | MOVE16 (AMMX) (An)+,(An)+ `$0ED8 $541x`, the same register twice | `move16.md` has the instruction, not this case | the register moves once, as with `$F620` |
 | 2 | MASAC with one accumulator for both (type 1, AcA = AcB) | `mac.md` has the single form for types 0 and 3 only | illegal instruction; the AP68040 adds once. The AP68080 does what the model does, here and in 3 to 19, AMMX included |
 | 3 | MAC with An as `<nea>`; with E registers | `<nea>` is `<ea>` plus a bank (`address-modes.md`) | both work; the AP68040 refuses both |
 | 4 | MAC: a product that overflows when scaled up; reading an accumulator whose overflow byte is in use | nothing | one bit more is kept, bits below 2^24 cut (floor); the read gives bits 39-8, no saturation, and clears all 48 (so bits 47-40 are never seen, and the core does not have them); a write (MOVEC Rn,ACC) sets the lower byte to 0 |
