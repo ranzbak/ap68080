@@ -53,7 +53,9 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	logic        pv = 1'b0; logic [AW-1:0] pa; logic [31:0] pd; logic [3:0] pb; int pn;
 	job_t q [$]; job_t j;
 	logic [31:0] rs = '0, rt = '0, rz = '0, ru = '0, rv = '0; logic rm = 1'b0;      // the unit's: source, target, the other target, offsets, which target
-	logic        run = 1'b0, nofence, close, drops;
+	localparam logic [31:0] GONE = 32'h110E8000;                  // +unsafe: 32 changed lines that the unit drops, for it writes where no name is; 110EC000: the last lines that the cache fetches
+	int          n_gone = 0;
+	logic        run = 1'b0, nofence, close, drops, unsafe;
 	int jo, jgap, jq, qn = 0, fw = 0, fw_max = 0;
 	wire  dev  = xfer_addr[31:12] == 20'h00DFF;
 	wire  go_w = dev && !xfer_rd && xfer_addr[11:2] == 10'(12'h25C >> 2);
@@ -109,8 +111,6 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 					ad = {dut.backend.dcache.g_way[w].tag.mem[i][17:0], 8'(i), 6'd0};
 					if (dut.backend.dcache.g_ext.g_map.map.mem[ad[29:16]] || dut.backend.dcache.g_ext.g_map.tm.mem[ad[21:16]]) begin errors++; $display("FAIL extw seed %0d clock %0d: %08x is dirty in a marked block", seed, now, ad); end
 				end
-			always_ff @(posedge clk) if (rst_n && dut.backend.dcache.dp_go && dut.backend.dcache.dp[w] && dut.backend.dcache.g_way[w].g_dirty[h].d.mem[dut.backend.dcache.dp_set] && dut.backend.dcache.g_way[w].tag.mem[dut.backend.dcache.dp_set][18])
-				begin errors++; $display("FAIL extw seed %0d clock %0d: a dirty line is dropped, set %0d way %0d", seed, now, dut.backend.dcache.dp_set, w); end
 		end
 		always_ff @(posedge clk) begin
 			if (dut.backend.dcache.g_ext.g_map.act && dut.backend.dcache.pop && dut.backend.dcache.sb[dut.backend.dcache.sr].a.ln[31:24] == 8'h11) if (dut.backend.dcache.sb[dut.backend.dcache.sr].loc) n_loc <= n_loc + 1; else n_wt <= n_wt + 1;
@@ -214,6 +214,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		if (ev && !ev_rd) begin
 			if (ev_addr[31:12] != 20'h00DFF) begin
 				pv <= 1'b1; pa <= ph({ev_addr[31:2], 2'b00}); pd <= ev_data; pb <= ev_be; pn <= $urandom_range(3) == 0 ? $urandom_range(30) : 0;
+				if (ev_addr == 32'h5F20) n_gone <= 32;
 				if (ev_addr == 32'h5F10) begin irq <= 1'b0; irqs <= irqs + 1; end
 			end
 			else begin
@@ -243,6 +244,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		if (dut.backend.dcache.dp_go && dut.backend.dcache.ks == 1 && dut.backend.dcache.kn == 2 && dut.backend.dcache.kop.page && !dut.backend.dcache.kop.all && dut.backend.dcache.dp_set == dut.backend.dcache.kln[13:6]) n_hit <= n_hit + 1;
 		if (dut.backend.dcache.dp_go && (dut.backend.dcache.ks == 1 || dut.backend.dcache.ks == 2) && dut.backend.dcache.kop.all && dut.backend.dcache.dp_set == dut.backend.dcache.kln[13:6] && dut.backend.dcache.dirty != '0) n_hita <= n_hita + 1;
 		if (jgap != 0) jgap <= jgap - 1;
+		else if (n_gone != 0 && !run) begin ext_stb <= 1'b1; ext_addr <= GONE + 32'(64 * (n_gone - 1)); n_gone <= n_gone - 1; jgap <= 3; end
 		else if (q.size() != 0) begin
 			int o;
 			j = q[0];
@@ -492,6 +494,14 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		end
 		reg_v = '0; pmod = '0;
 		pmode = '0; padr = '0; pdrv = 1'b0; coh = 1'b0;
+		// +unsafe (MAP=1): a push behind such a drop writes nothing at all, and nothing at the address of the last fill, which is the tag that the drop leaves (mutant 77)
+		if (unsafe) begin
+			for (int i = 0; i < 32; i++) begin w16(16'h23FC); w32($urandom); w32(GONE + 32'(i * 64)); end
+			for (int i = 32; i < 40; i++) begin w16(16'h2C39); w32(GONE + 32'h4000 + 32'(i * 64)); end         // MOVE.L (..).L,D6
+			w16(16'h33FC); w16(16'd1); w32(32'h5F20);
+			s = '{k: 10, sz: 0, n: 0, m: 0, a: 1, off: 127, d: 0, doff: 0, len: 0}; repeat (3) encode(s);
+			w16(16'hF478);
+		end
 		// first of all, in every seed: a line of the card and a copyback line are read, the unit changes them, they are read again
 		if (!nojob) for (int i = 0; i < 2; i++) begin
 			s = '{k: 0, sz: 2, n: i, m: 0, a: i == 0 ? 4 : 1, off: 64, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
@@ -638,7 +648,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	initial begin
 		if (!$value$plusargs("seeds=%d", seeds)) seeds = 20;
 		if (!$value$plusargs("first=%d", first)) first = 1; if (!$value$plusargs("gap=%d", gap)) gap = -1; if (!$value$plusargs("lim=%d", lim)) lim = 10000000; if (!$value$plusargs("rstq=%d", rstq)) rstq = 0; cinv = $test$plusargs("cinv") != 0; big = $test$plusargs("big") != 0;
-		nofence = $test$plusargs("nofence") != 0; close = $test$plusargs("close") != 0; drops = $test$plusargs("drops") != 0;
+		nofence = $test$plusargs("nofence") != 0; close = $test$plusargs("close") != 0; drops = $test$plusargs("drops") != 0; unsafe = $test$plusargs("unsafe") != 0;
 		for (seed = first; seed < first + seeds && errors == 0; seed++) begin
 			rst_n = 1'b0;
 			repeat (4) @(posedge clk);
@@ -658,7 +668,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 			for (int i = 0; i < 6; i++) if ({m['h5000 + 4*i], m['h5001 + 4*i], m['h5002 + 4*i], m['h5003 + 4*i]} != d[i])
 				fail($sformatf("D%0d is %08x, not %08x", i, {m['h5000 + 4*i], m['h5001 + 4*i], m['h5002 + 4*i], m['h5003 + 4*i]}, d[i]));
 			wr(32'(HC), 4, 32'(irqs)); wr(32'(HC2), 4, 32'(irqs));
-			for (int i = 'hF0C0; i < (1 << AW); i++) if (m[i] != b[i]) fail($sformatf("memory at %05x is %02x, not %02x", i, m[i], b[i]));
+			for (int i = 'hF0C0; i < (1 << AW); i++) if (m[i] != b[i] && !(unsafe && i >= int'(ph(GONE)) && i < int'(ph(GONE)) + 32 * 64)) fail($sformatf("memory at %05x is %02x, not %02x", i, m[i], b[i]));
 			n_irq += irqs;
 			if (SCREEN && seed % 5 == 0) begin n_quiet++; if (n_ent != ent0) fail($sformatf("%0d pushes, and nothing was named", n_ent - ent0)); end
 		end

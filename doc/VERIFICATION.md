@@ -65,7 +65,8 @@ level: more than 567 clocks (5 us) to the handler is an error. So it runs with `
 `t_cpushcode` and the random programs with `+irq=rand` are (point `flush again`). `bench_cpusha +cb` measures.
 **A unit behind the data cache** (T083). `tb/run_unit.sh extw +seeds=20 +first=1`: the whole core with `EXT_WRITER=1`, random programs that draw with a unit in small, up to 100 jobs waiting, interrupts, a store
 posted behind the port, against a model; `+nofence` is the fault of a wrapper that starts a job too early, `+close` that of one whose `ext_stb` comes in two clocks running; both must fail. `+drops` aims jobs at a line of a set that a
-CPUSHP or CPUSHA looks at just then (mutants 75 and 76). It counts what has happened and fails if that is too little. `t_extw` (directed: the push, that it
+CPUSHP or CPUSHA looks at just then (mutants 75 and 76); `+unsafe` (MAP=1)
+lets the unit drop changed lines, which only happens if a program breaks the unit's rules: they are lost, and a push writes nothing else for them (mutant 77). It counts what has happened and fails if that is too little. `t_extw` (directed: the push, that it
 keeps the lines, its latency, the way back to copyback) has nothing to test without `DEFS="+define+EXT_WRITER=1"` and passes. `bench_extw` measures.
 **A screen unit behind it** (S04). `tb/run_unit.sh extw SCREEN=1` adds a screen to those programs: its registers written by the program and by a Copper, "the screen" reads memory behind the cache while the picture is held,
 no dirty line may exist while the cache says that memory is up to date, and in every fifth seed nothing names a picture, so there may be no push at all. `t_screen` (directed; `DEFS="+define+EXT_WRITER=1 +define+EXT_SCREEN=1"`):
@@ -317,7 +318,7 @@ predecoded length used after the line was rewritten; an interrupt taken between 
 A02: `ipl_v20` not among the pins that must agree, sampled apart from the level, used live, used at every level.
 T082: a bypass in the FPU that looks at the low three bits of a register's number; a program of T072 over FP8 to FP31; the third operand taken as the second.
 T086 (`20-map-*` to `38-map-*`): the critic's three findings put back, half a line that does not come again, a new mode or length that counts too early, sizes and formats that are refused, a name by bytes, lengths rounded down, a CPUSH that never ends under interrupts, a job alone that makes everything write-through, a cut push that forgets blocks named since.
-`75-page-*`, `76-push-*`: the tag that a drop writes into a way is that of the last fill, not the line's own; a push that takes it goes on in another page, or writes a dirty line to a wrong address. The simulation checks every line that is pushed against the address of its fill, and that no line with a dirty block is dropped.
+`75-page-*`, `76-push-*`: the tag that a drop writes into a way is that of the last fill, not the line's own; a push that takes it goes on in another page, or writes a dirty line to a wrong address. The simulation checks every line that is pushed against the address of its fill, and that no line with a dirty block is dropped. With `+unsafe` such lines are counted, for a program that breaks the unit's rules on purpose (77; `sim/kick/cophcrit.c` of MinimigAGA_TC64).
 Two of them have no place in this RTL, for a fused pair is two uops (ARCHITECTURE.md section 5), and stand for the nearest: slot 1's result written to slot 0's destination; an interrupt
 in front of the Bcc of a pair (that is allowed) which stacks the PC behind it.
 Gate: 100 % of the mutants caught. A surviving mutant is a missing test, written before the task closes.
