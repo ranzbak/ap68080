@@ -90,13 +90,20 @@ module tb_dcw
 	endfunction
 	logic [AW-1:0] near_ = '0;
 	// stores one behind the other up through memory that is not copyback, of 8 or 16 bytes, now and then something else between them
-	int run_n = 0, run_k = 4, run_g = 0; logic [AW-1:0] run_a = '0;
+	// (+ every third run begins with a load: its line is in the cache; behind every third one loads of a cached line, one a clock, as long as the stores take, and then the run's line again)
+	int run_n = 0, run_k = 4, run_g = 0, run_l = 0; logic [AW-1:0] run_a = '0, run_b = '0;
 	function automatic op_t stream();
 		int k;
+		if (run_l != 0) begin
+			run_l--;
+			return mk(1'b0, 4, run_l < 2 ? run_b + AW'(16 * run_l) : AW'(18'h04000 + 16 * (run_l % 4)));
+		end
 		if (run_n == 0) begin
 			run_n = 1 + rnd(14); run_k = 3 + rnd(2); run_g = rnd(3) == 0 ? rnd(12) : 0;
 			run_a = {4'(8 + rnd(4)), rnd(4) == 0 ? 8'hFF : 8'(rnd(4)), 6'(8 * rnd(8))};
 			if (rnd(8) == 0) run_a += AW'(rnd(8));
+			run_b = {run_a[AW-1:6], 6'd0};
+			if (rnd(3) == 0) return mk(1'b0, 4, run_b);
 		end
 		k = rnd(12) == 0 ? rnd(5) : rnd(10) == 0 ? 7 - run_k : run_k;
 		stream = mk(rnd(20) != 0, k, run_a);
@@ -104,11 +111,13 @@ module tb_dcw
 		if (stream.wr && k >= 3 && rnd(12) == 0) stream.be = rnd(3) == 0 ? 16'd0 : 16'($urandom);
 		if (run_g != 0) stream.gap = 4'(rnd(run_g));
 		if (rnd(16) != 0) run_a += AW'(nb(stream));         // (else the same block again)
+		if (rnd(12) == 0) run_a += AW'(64 * (1 + rnd(2)));  // (the next place, in another line)
 		run_n--;
+		if (run_n == 0 && rnd(3) == 0) run_l = 4 + rnd(40);
 	endfunction
 	function automatic op_t random();
 		logic [AW-1:0] a; int k; op_t o;
-		if (LSW == 16 && (run_n != 0 || rnd(24) == 0)) o = stream();
+		if (LSW == 16 && (run_n != 0 || run_l != 0 || rnd(24) == 0)) o = stream();
 		else begin
 		a[17:14] = 4'(rnd(16)); if (rnd(3) != 0) a[17:14] = rnd(5) == 0 ? 4'(8 + (EXT ? rnd(2) : 0)) : 4'(rnd(6));
 		a[13:6]  = rnd(3) == 0 ? 8'hFF : 8'(rnd(3));
