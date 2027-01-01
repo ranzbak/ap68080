@@ -119,7 +119,7 @@ start:	move.l	(OPTS).l,d0
 	btst	#17,d0			; the bench says that the 128-bit form is there; if not, an instruction tells
 	bne.s	.have
 	move.l	#pass,($2C).w
-	veor	v0,v0,v0
+	vand	v0,v0,v0
 	move.l	#unexp,($2C).w
 .have:
 	endc

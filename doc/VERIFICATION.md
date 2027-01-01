@@ -197,6 +197,9 @@ References for the arithmetic itself (T026), in order of rank; all must agree:
 
 ## 3. Reference model and random programs
 
+**A directed program about distances must run its code from the instruction cache**: in a loop, or with the line loaded before (`warm` in `tb/tools/gen_v128.py`). Code that runs once is fetched
+while it runs, and the wait hides most short distances: two planted faults of T087 went unseen that way. `tb/tools/path_met.py` counts which distances came.
+
 The pipeline is new, so directed tests are not enough.
 
 - **Reference model** `ref/` (C++, T013): an instruction-level model of ISA.md, written from the manuals and the directed

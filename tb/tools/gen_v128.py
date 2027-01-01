@@ -154,7 +154,7 @@ start:	move.l	(OPTS).l,d0
 	btst	#17,d0			; the bench says that the form is there; if not, an instruction tells
 	bne.s	.have
 	move.l	#pass,($2C).w
-	dc.w	$FE00,$004A
+	dc.w	$FE00,$0048
 	move.l	#h_lf,($2C).w
 .have:
 	move.l	#$%08X,d0
