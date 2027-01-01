@@ -213,6 +213,7 @@ class P:
         self.mem = {BUF: bytearray(r.randbytes(BUFN)), LOW: bytearray(r.randbytes(LOWN))}
         self.init = [bytes(self.mem[BUF]), bytes(self.mem[LOW])]
         self.o, self.n, self.pool, self.labels, self.lo, self.hi, self.px = [], 0, [], 0, 64, BUFN - 64, 'p'
+        self.cc, self.was = None, -1                                          # flags to set before the next instruction; what chk expects
 
     def val(self):
         """corner values more often than others"""
@@ -224,7 +225,9 @@ class P:
         return r.getrandbits(128)
 
     def p(self, x): self.o.append('\t' + x)
-    def dcw(self, w, note=''): self.p('dc.w\t' + ','.join(x if isinstance(x, str) else '$%04X' % (x & 0xFFFF) for x in w) + ('\t; ' + note if note else ''))
+    def dcw(self, w, note=''):
+        if self.cc is not None: self.p('move.w\t#%d,ccr' % self.cc); self.was, self.cc = self.cc, None      # (right in front of the instruction)
+        self.p('dc.w\t' + ','.join(x if isinstance(x, str) else '$%04X' % (x & 0xFFFF) for x in w) + ('\t; ' + note if note else ''))
 
     # memory: addresses as the program has them
     def where(self, a):
@@ -412,11 +415,11 @@ class P:
         if up: self.A[up[0]] = up[1]
 
     # ---- checks
-    def chk(self, regs, ccr=-1):
+    def chk(self, regs):
         """these V registers, by VSTOREM"""
         for i, x in enumerate(regs):
             self.dcw([0xFE00 | (x >> 4) << 7 | 0x39, (x & 15) << 12 | 0x45, 0x010D, 16 * i])
-        self.p('bsr.l\tchk'); self.p('dc.w\t%d,%d' % (ccr, 4 * len(regs)))
+        self.p('bsr.l\tchk'); self.p('dc.w\t%d,%d' % (self.was, 4 * len(regs))); self.was = -1
         for x in regs: self.p('dc.l\t' + ','.join('$%08X' % y for y in lo(self.V[x])))
         self.flush()
 
@@ -617,6 +620,7 @@ def t_ea():
     g = P('ea', 2); r = g.r
     g.start(); n = 0
     for name in LANEOPS + ['PACKUSWB', 'PACKPIX']:
+        g.was = -1
         pair = ROW[name][3] == 'PAIR'; st = ROW[name][3] == 'STORE'
         for bank in range(4):                                                # every bank of a, b and d
             for turn in range(3):
@@ -624,13 +628,16 @@ def t_ea():
                 if turn == 0: a = bank * 8 + r.randrange(8)
                 if turn == 1: b = (bank ^ 1) * 8 + r.randrange(8)
                 if turn == 2: d = min((bank ^ 2) * 8 + r.randrange(8), 30)
+                if n & 1: g.cc = r.randrange(32)
                 w = g.store(name, 'reg', b, d, a=a) if st else g.op(name, 'reg', b, d, a=a)
                 g.chk(w)
         for mode in P.MEM if st else P.RDM + ['imm']:
             _, b, d = regs3(r, n, pair); n += 1
             if st:
                 g.store(name, mode, b, d); g.all()
-            else: g.chk(g.op(name, mode, b, d))
+            else:
+                if n & 1: g.cc = r.randrange(32)
+                g.chk(g.op(name, mode, b, d))
         g.list('VLOADM', 'ind', r.randrange(0, 20), 12); g.all()
     return g
 
@@ -659,7 +666,7 @@ def t_regs():
     g = P('regs', 7); r = g.r
     g.start()
     for x in ('SPLATB', 'SPLATW', 'SPLATL'):
-        for a in range(32): g.chk(g.splat(x, 'reg', r.randrange(32), a=a))
+        for a in range(32): g.cc = a; g.chk(g.splat(x, 'reg', r.randrange(32), a=a))
         for mode in P.RDM: g.chk(g.splat(x, mode, r.randrange(32)))
         g.all()
     for d in range(32):                                                      # the mask in each data register

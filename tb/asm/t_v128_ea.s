@@ -92,4175 +92,4509 @@ start:	move.l	(OPTS).l,d0
 	lea	($020C0000).l,a4
 	lea	($020C0000).l,a5
 	lea	($020C0000).l,a6
+	move.w	#20,ccr
 	dc.w	$FEC4,$9548	; VAND 4,25,21
 	dc.w	$FEB9,$5045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	20,4
 	dc.l	$7F000000,$80FF0001,$00000000,$017F0100
-	dc.w	$FF42,$9248	; VAND 18,9,18
-	dc.w	$FEB9,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CB841242,$001C4942,$00003640,$800114A1
-	dc.w	$FFC7,$9748	; VAND 23,25,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$80000000,$86A70000,$800000E7,$80080100
-	dc.w	$FECF,$0648	; VAND 15,16,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0001A81F,$45E9DD32,$00000000,$00000000
-	dc.w	$FE0B,$5B48	; VAND 11,5,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$80840A40,$F501A821,$4C04984A,$021E0730
-	dc.w	$FF48,$8948	; VAND 24,8,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00FB2147,$00007600,$8000A81E,$00000000
-	dc.w	$FF41,$A648	; VAND 17,10,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$48414C20,$088824B1,$00008509,$8040A208
-	dc.w	$FFCB,$B448	; VAND 27,27,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$80000001,$80000000,$F81FFF00,$FF00FFFF
-	dc.w	$FF82,$2248	; VAND 18,18,2
-	dc.w	$FE39,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CB841242,$001C4942,$00003640,$800114A1
-	dc.w	$FF0F,$CC48	; VAND 31,12,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$04011C00,$8000804A,$80000146,$D4000028
-	dc.w	$FE86,$5D48	; VAND 6,21,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$64000000,$80C30001,$00000000,$01540000
-	dc.w	$FF0A,$9D48	; VAND 26,9,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CB001260,$C4080125,$0030A84C,$000510B8
-	lea	($020C013C).l,a1
-	dc.w	$FED1,$5548	; VAND ind,21,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$72000000,$80950001,$00000000,$00420000
-	lea	($020C007F).l,a2
-	dc.w	$FE5A,$2548	; VAND inc,2,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00841042,$000C0942,$00003040,$00000000
-	lea	($020C0216).l,a3
-	dc.w	$FE23,$4448	; VAND dec,4,4
+	dc.w	$FE04,$D448	; VAND 4,13,4
 	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$29800400,$00E801C4,$00000000,$01770001
-	lea	($020C0343).l,a4
-	dc.w	$FE6C,$8448,$FF4B	; VAND dis,8,20
-	dc.w	$FEB9,$4045,$010D,$0000
+	dc.l	$68000F00,$80830176,$01010100,$00430000
+	move.w	#16,ccr
+	dc.w	$FFC3,$E248	; VAND 19,30,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	16,4
+	dc.l	$7E807F00,$F8000000,$01000000,$00000000
+	dc.w	$FEC9,$CE48	; VAND 9,28,30
+	dc.w	$FEB9,$E045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$80C90004,$A7944027,$4823A006,$2C02023E
-	move.l	#$00000023,d7
-	lea	($020C010B).l,a0
-	dc.w	$FEB0,$9E48,$7EAE	; VAND idx,25,14
-	dc.w	$FE39,$E045,$010D,$0000
+	dc.l	$8B449320,$1442092E,$01409A08,$80020C00
+	move.w	#1,ccr
+	dc.w	$FF48,$2848	; VAND 24,2,24
+	dc.w	$FEB9,$8045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00182005,$00006600,$00008014,$00000000
-	move.l	#$FFFFFFDD,d6
-	move.l	#$020C016E,(PTR).l
-	lea	($010D07EC).l,a1
-	dc.w	$FEF1,$DD48,$6F26,$0014,$018F	; VAND mi,29,29
+	dc.w	1,4
+	dc.l	$6F8A4D12,$00012F00,$0000500B,$00008000
+	dc.w	$FEC6,$6D48	; VAND 6,22,29
 	dc.w	$FEB9,$D045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00000000,$10050000,$00000000,$701B6AEB
-	dc.w	$FEB8,$C848,$7240	; VAND abs.w,28,8
-	dc.w	$FE39,$8045,$010D,$0000
+	dc.l	$80C01810,$7C82E602,$24880980,$87508008
+	move.w	#15,ccr
+	dc.w	$FF85,$B048	; VAND 21,27,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	15,4
+	dc.l	$00000000,$80000000,$00000000,$01000100
+	dc.w	$FFC8,$AE48	; VAND 24,26,30
+	dc.w	$FEB9,$E045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$A9070928,$12010230,$41059880,$A0400004
-	dc.w	$FEF9,$9948,$020C,$0214	; VAND abs.l,25,25
-	dc.w	$FEB9,$9045,$010D,$0000
+	dc.l	$6F080410,$00010500,$00000008,$00000000
+	move.w	#6,ccr
+	dc.w	$FF84,$4748	; VAND 20,20,7
+	dc.w	$FE39,$7045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00F92106,$00006000,$0000A810,$00000000
-	dc.w	$FEBA,$0648,p1-*	; VAND pc,16,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00010000,$7FFF0100,$00000000,$00000000
-	move.l	#$00000000,d0
-	dc.w	$FE3B,$F448,$0920,p2-*+2-0	; VAND pcx,15,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$80092C0D,$0008D402,$00055CD2,$07040230
-	dc.w	$FEFC,$5548,$5F1C,$0767,$23D4,$D32A	; VAND imm,21,21
+	dc.w	6,4
+	dc.l	$007FFFFE,$FEFE007F,$7F80007F,$80FFFFFE
+	dc.w	$FFCC,$5548	; VAND 28,21,21
 	dc.w	$FEB9,$5045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00040042,$00040102,$00000040,$00000000
-	lea	($020C0083).l,a0
-	dc.w	$FE10,$FB43	; VLOADM 15+12,ind
-	bsr.l	all
-	dc.l	$CE805AF3,$EFE3DE9A,$BA855CF7,$F37BD59B,$CBE8D093,$5870BFF0
-	dc.w	$FE07,$F649	; VOR 7,15,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFDF,$FFF3FFFF,$6BF7EADF,$FBFAFD5D
-	dc.w	$FE0D,$ED49	; VOR 13,14,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CB183265,$C4086725,$0030A85C,$000510B8
-	dc.w	$FFC5,$9149	; VOR 21,25,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FF66FFEE,$B75FEBBA,$BB59D3DF,$65EFFB7E
-	dc.w	$FE0E,$DB49	; VOR 14,13,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CB183265,$C4086725,$0030A85C,$000510B8
-	dc.w	$FE4C,$6549	; VOR 12,6,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFDF,$FFF3FFFF,$EBF7EBDF,$FFFAFD7D
-	dc.w	$FFCB,$BE49	; VOR 27,27,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$80000001,$80000000,$F81FFF00,$FF00FFFF
-	dc.w	$FF01,$6649	; VOR 17,6,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FBFFFBDF,$FFFFFF7F
-	dc.w	$FFCE,$F249	; VOR 30,31,18
-	dc.w	$FEB9,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FF01FE01,$800080FE,$F89FFFFF,$FF00FFFF
-	dc.w	$FF0A,$E249	; VOR 26,14,2
-	dc.w	$FE39,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$77D862F5,$70EFE707,$B8F2C495,$079B954A
-	dc.w	$FF0B,$CC49	; VOR 27,12,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$84011C01,$8000804A,$F81FFF46,$FF00FFFF
-	dc.w	$FF89,$2249	; VOR 25,18,2
-	dc.w	$FE39,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FF67FFCD,$9251CBFE,$FA9FFFFF,$FF45FFFF
-	dc.w	$FF8E,$E849	; VOR 30,30,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$80000001,$80000000,$F81FFF00,$FF00FFFF
-	lea	($020C0108).l,a0
-	dc.w	$FE50,$9449	; VOR ind,9,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CFFCD7FE,$FFDEFFEF,$EBF5FFDF,$FB3FDFFF
-	lea	($020C021B).l,a0
-	dc.w	$FE18,$8B49	; VOR inc,8,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$AD04F5E9,$D0B98E2C,$F8DFFF63,$FF07FFFF
-	lea	($020C016B).l,a2
-	dc.w	$FE22,$AA49	; VOR dec,10,10
-	dc.w	$FE39,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$ECDBDDFA,$EBABEEB7,$8DD9EF9B,$FBFFFA69
-	lea	($020BFFBC).l,a5
-	dc.w	$FEED,$AA49,$00A6	; VOR dis,26,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$7FE9F7F3,$7FEFF347,$FDFEFDD5,$17FFBDFE
-	move.l	#$00000023,d6
-	lea	($020C0047).l,a0
-	dc.w	$FEF0,$1149,$6C48	; VOR idx,17,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFF7FFEE,$FFFFEBBB,$FB7FFFDF,$F7FFFBFE
-	move.l	#$00000004,d7
-	move.l	#$020C013A,(PTR).l
-	lea	($010D07EC).l,a5
-	dc.w	$FEB5,$B849,$7F26,$0014,$FF94	; VOR mi,27,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$DB41EFAB,$E82B71F2,$FFFFFFA6,$FF28FFFF
-	dc.w	$FEB8,$0C49,$7227	; VOR abs.w,16,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FD7A9FF5,$EFFB9F9B,$F3FFBBFF,$AEEFE57C
-	dc.w	$FEF9,$EE49,$020C,$0199	; VOR abs.l,30,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$912E8CA3,$8EAA54D1,$FD9FFF21,$FFE0FFFF
-	dc.w	$FE3A,$4A49,p4-*	; VOR pc,4,10
-	dc.w	$FE39,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$C4BF2F8D,$38EDD62F,$78ADFEFA,$DF349EFB
-	move.l	#$00000004,d0
-	dc.w	$FE3B,$DD49,$0920,p5-*+2-4	; VOR pcx,13,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CB18337F,$C47FFF7F,$FEFEFFDC,$008590FE
-	dc.w	$FE3C,$D949,$109A,$232E,$B899,$8C55	; VOR imm,13,9
-	dc.w	$FE39,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$DB9A337F,$FCFFFF7F,$FEFEFFFE,$B89D9CFF
-	lea	($020C00CE).l,a3
-	dc.w	$FE93,$2B43	; VLOADM 18+12,ind
-	bsr.l	all
-	dc.l	$4B28EE6A,$EFE3DE9A,$BA857E58,$EA9E64FB,$CBE8D093,$5870BFF0
-	dc.w	$FEC3,$FE4A	; VEOR 3,31,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$7633A826,$66B50D19,$C42B6D31,$7F877B10
-	dc.w	$FE09,$BE4A	; VEOR 9,11,14
-	dc.w	$FE39,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$769EC696,$2C467153,$0621009D,$479A6300
-	dc.w	$FFC9,$934A	; VEOR 25,25,19
-	dc.w	$FEB9,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FECB,$004A	; VEOR 11,16,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$181CE85C,$7B7811B5,$1AF07E3F,$51C87BAB
-	dc.w	$FE48,$1B4A	; VEOR 8,1,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$07791AB2,$513C2028,$3242B875,$9B967FB6
-	dc.w	$FFC9,$9E4A	; VEOR 25,25,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FF03,$DD4A	; VEOR 19,13,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CB18337F,$C47FFF7F,$FEFEFFDC,$008590FE
-	dc.w	$FE83,$854A	; VEOR 3,24,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$061713DC,$90C24D85,$B5DB830D,$873F89AB
-	dc.w	$FF8B,$B64A	; VEOR 27,27,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FF8D,$164A	; VEOR 29,17,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$3618C0B0,$7D960121,$6FCBED7B,$295A2F4A
-	dc.w	$FE84,$744A	; VEOR 4,23,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$E6C1D8AF,$ABCBB2FF,$CC970D19,$9DBE1A62
-	dc.w	$FE0E,$184A	; VEOR 14,1,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$AAA6338F,$95512089,$CB9C474E,$2324E349
-	lea	($020C00D1).l,a5
-	dc.w	$FE15,$284A	; VEOR ind,2,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$BF1F93F4,$06CCD357,$E2B0AB11,$917C7BD0
-	lea	($020C0071).l,a4
-	dc.w	$FE1C,$FF4A	; VEOR inc,15,15
-	dc.w	$FE39,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$47C076C8,$FE1A5D8E,$2D6CA3A9,$602CC8ED
-	lea	($020C028B).l,a5
-	dc.w	$FEA5,$264A	; VEOR dec,18,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$91AC5953,$EE0A401D,$095E6E1D,$1E3D2B0D
-	lea	($020C01D9).l,a5
-	dc.w	$FE6D,$8B4A,$FEF6	; VEOR dis,8,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$7E46D38C,$6AF547CA,$FA19B33E,$C59215E9
-	move.l	#$9BECFFE5,d5
-	lea	($020C02AD).l,a0
-	dc.w	$FEF0,$EE4A,$5438	; VEOR idx,30,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$07E0EB6D,$00139666,$79899446,$C7053169
-	move.l	#$FFFFFFDD,d2
-	move.l	#$020C021C,(PTR).l
-	lea	($010D07EC).l,a3
-	dc.w	$FEF3,$714A,$2926,$0014,$FF68	; VEOR mi,23,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$8C7EF93B,$C8411D42,$54B317DC,$E7127FCC
-	dc.w	$FEF8,$664A,$7263	; VEOR abs.w,22,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$54A46DAE,$1649AFA1,$E3958195,$F1D0FE59
-	dc.w	$FE79,$4B4A,$020C,$01ED	; VEOR abs.l,4,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$A0457AC2,$DCF05814,$546F0F88,$EDA24ACF
-	dc.w	$FE3A,$BA4A,p7-*	; VEOR pc,11,10
-	dc.w	$FE39,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$52FA8A17,$D1C68E2C,$F920FEE3,$FF78FF00
-	move.l	#$00000006,d2
-	dc.w	$FE3B,$EE4A,$2920,p8-*+2-6	; VEOR pcx,14,14
-	dc.w	$FE39,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$76604696,$D3398EAD,$0721FF62,$B81AE301
-	dc.w	$FEFC,$D74A,$D16B,$D16B,$D16B,$D16B	; VEOR imm,29,23
+	dc.l	$2F000000,$00630000,$00000000,$004A0100
+	move.w	#5,ccr
+	dc.w	$FEC9,$4748	; VAND 9,20,23
 	dc.w	$FEB9,$7045,$010D,$0000
 	bsr.l	chk
+	dc.w	5,4
+	dc.l	$0054D3E2,$D4DE006F,$0380004E,$80371EB8
+	dc.w	$FE0F,$CB48	; VAND 15,12,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$1884EE35,$53023BF1,$45DFC3CF,$0FCE05DF
-	lea	($020C0172).l,a3
-	dc.w	$FE13,$EB43	; VLOADM 14+12,ind
-	bsr.l	all
-	dc.l	$595B7DFB,$EFE3DE9A,$E46672A9,$FC2ECBE3,$CBE8D093,$5870BFF0
-	dc.w	$FEC2,$FF4B	; VANDN 2,31,31
+	dc.l	$84090C17,$05E99902,$00045346,$840018A0
+	lea	($020C00F5).l,a1
+	move.w	#3,ccr
+	dc.w	$FED1,$7748	; VAND ind,23,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	3,4
+	dc.l	$0014C1E2,$84520009,$02000044,$800712B8
+	lea	($020C00C7).l,a2
+	dc.w	$FEDA,$BC48	; VAND inc,27,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$80000001,$80000000,$C0194000,$6C00949D
+	lea	($020C0087).l,a1
+	move.w	#25,ccr
+	dc.w	$FEE1,$5548	; VAND dec,21,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	25,4
+	dc.l	$25000000,$00610000,$00000000,$000A0100
+	lea	($020C0083).l,a4
+	dc.w	$FEEC,$EF48,$0101	; VAND dis,30,31
 	dc.w	$FEB9,$F045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FF06,$C14B	; VANDN 22,12,1
-	dc.w	$FE39,$1045,$010D,$0000
+	dc.l	$6A080410,$00000400,$00000008,$00000000
+	move.l	#$FEC90011,d6
+	lea	($020C01A6).l,a1
+	move.w	#29,ccr
+	dc.w	$FEF1,$F948,$66B7	; VAND idx,31,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	29,4
+	dc.l	$02080010,$00000000,$00000008,$00000000
+	move.l	#$FFFFFFD9,d4
+	move.l	#$020C03FB,(PTR).l
+	lea	($010D07EC).l,a0
+	dc.w	$FE30,$BB48,$4F26,$0014,$FF0F	; VAND mi,11,11
+	dc.w	$FE39,$B045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$C4101465,$07F90E8B,$E3AF1254,$0289E018
-	dc.w	$FF4A,$944B	; VANDN 26,9,20
-	dc.w	$FEB9,$4045,$010D,$0000
+	dc.l	$00000401,$00618802,$00005002,$84000820
+	move.w	#11,ccr
+	dc.w	$FEB8,$6E48,$70D6	; VAND abs.w,22,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	11,4
+	dc.l	$03400800,$5424E504,$40980880,$01A10408
+	dc.w	$FEF9,$5548,$020C,$021C	; VAND abs.l,21,21
+	dc.w	$FEB9,$5045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$411A0023,$64435F33,$CED0BDC0,$28990C66
-	dc.w	$FECB,$DD4B	; VANDN 11,29,29
-	dc.w	$FEB9,$D045,$010D,$0000
+	dc.l	$04000000,$00000000,$00000000,$00000100
+	move.w	#4,ccr
+	dc.w	$FEBA,$EF48,p1-*	; VAND pc,30,15
+	dc.w	$FE39,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	4,4
+	dc.l	$00080400,$00000400,$00000000,$00000000
+	move.l	#$00000002,d3
+	dc.w	$FE3B,$3C48,$3920,p2-*+2-2	; VAND pcx,3,12
+	dc.w	$FE39,$C045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$40EB0A16,$02406092,$04200084,$00A00000
-	dc.w	$FF4B,$314B	; VANDN 27,3,17
+	dc.l	$00205022,$86000825,$048960C2,$00041006
+	move.w	#8,ccr
+	dc.w	$FE3C,$0048,$7763,$7763,$7763,$7763	; VAND imm,0,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	8,4
+	dc.l	$00000000,$00000000,$00000000,$01000100
+	lea	($020C017B).l,a0
+	dc.w	$FE10,$6B43	; VLOADM 6+12,ind
+	bsr.l	all
+	dc.l	$AA8F92FD,$EFE3DE9A,$A03269D2,$74389A1B,$CBE8D093,$5870BFF0
+	dc.w	$FEC6,$8549	; VOR 6,24,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FF8BDDDB,$EF3F7F82,$69EADA9F,$B412A4DE
+	move.w	#11,ccr
+	dc.w	$FE09,$B949	; VOR 9,11,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	11,4
+	dc.l	$E9AE7D9A,$BF2F9FDF,$3495EDF8,$E7EDEEFE
+	dc.w	$FF48,$C549	; VOR 24,12,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFDEEFBE,$AA6B2FEF,$61F2522F,$FA3A9385
+	move.w	#25,ccr
+	dc.w	$FE4A,$9B49	; VOR 10,9,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	25,4
+	dc.l	$F9AE7DBB,$FFEFDFDF,$BDDDEFF9,$FFEFEFFF
+	dc.w	$FF04,$1649	; VOR 20,1,6
+	dc.w	$FE39,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$DC7FFFFF,$FFFF51FF,$FFBD47FF,$E4FFFFFF
+	move.w	#17,ccr
+	dc.w	$FFC1,$1E49	; VOR 17,17,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	17,4
+	dc.l	$67347E77,$F19A536E,$37F320BE,$BA0C84BB
+	dc.w	$FF01,$8849	; VOR 17,8,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$EFB6FEFF,$F5DB7FFE,$B7F37AFE,$BE8FC5FF
+	move.w	#25,ccr
+	dc.w	$FE81,$BD49	; VOR 1,27,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	25,4
+	dc.l	$FDBEFDBB,$FFFFDFDF,$FDFDEFFB,$FFFFEFFF
+	dc.w	$FE01,$8449	; VOR 1,8,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFBEFFFF,$FDDF7FFE,$FFFF7FFF,$FEBFC5FF
+	move.w	#20,ccr
+	dc.w	$FF0A,$EE49	; VOR 26,14,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	20,4
+	dc.l	$FFADBFFD,$F62FE73D,$867DE97D,$B6855BBE
+	dc.w	$FE8C,$2649	; VOR 12,18,6
+	dc.w	$FE39,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FED4FFBE,$FA6A2AEF,$61F2022C,$FA3A1385
+	move.w	#13,ccr
+	dc.w	$FF8D,$DC49	; VOR 29,29,12
+	dc.w	$FE39,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	13,4
+	dc.l	$80C01810,$7C82E602,$24880980,$87508008
+	lea	($020C0286).l,a4
+	dc.w	$FED4,$4149	; VOR ind,20,17
 	dc.w	$FEB9,$1045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$09320424,$220585E3,$00806046,$00053120
-	dc.w	$FFC9,$984B	; VANDN 25,25,24
-	dc.w	$FEB9,$8045,$010D,$0000
+	dc.l	$057FFFFF,$FFFF307F,$FFCD907F,$A7FFFFFF
+	lea	($020C0170).l,a3
+	move.w	#2,ccr
+	dc.w	$FEDB,$AA49	; VOR inc,26,26
+	dc.w	$FEB9,$A045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FF87,$314B	; VANDN 23,19,1
+	dc.w	2,4
+	dc.l	$FFEDF77D,$E4BFE5B5,$F33DBBFF,$8B9DD9FF
+	lea	($020C01FC).l,a1
+	dc.w	$FE21,$1149	; VOR dec,1,1
 	dc.w	$FE39,$1045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$C5398006,$90090224,$61000429,$001D0D10
-	dc.w	$FE8F,$FF4B	; VANDN 15,31,15
+	dc.l	$FF7EF5BB,$FD777BFA,$EFBDFFD3,$F5FE9C59
+	lea	($020C0141).l,a3
+	move.w	#12,ccr
+	dc.w	$FEEB,$0949,$FF82	; VOR dis,16,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$FD14FFEF,$F3FFAF2F,$F8DF9F7B,$C55FE07D
+	move.l	#$FFFFFFF0,d4
+	lea	($020C01E1).l,a3
+	dc.w	$FEF3,$6649,$4A63	; VOR idx,22,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$D7DF7F14,$7FE6E767,$74FEFFF1,$DFF3EE3F
+	move.l	#$00000026,d7
+	move.l	#$020C00C5,(PTR).l
+	lea	($010D07EC).l,a1
+	move.w	#4,ccr
+	dc.w	$FEF1,$5349,$7B26,$0014,$00A9	; VOR mi,21,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	4,4
+	dc.l	$FFDFEFFE,$ABFBEFFF,$EDFBDEAF,$FB3B97A7
+	dc.w	$FEB8,$3D49,$7172	; VOR abs.w,19,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFEFFF,$EBFFEFFF,$FFFBFEAF,$FBBBD7B7
+	move.w	#12,ccr
+	dc.w	$FE39,$1149,$020C,$007B	; VOR abs.l,1,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$FFFFFFFF,$FDF77BFA,$FFBFFFDF,$FFFEFCFD
+	dc.w	$FEFA,$0549,p4-*	; VOR pc,16,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$2DACFFED,$F6B9FEFF,$DDDFBF6F,$7C7FF7E7
+	move.l	#$00000004,d7
+	move.w	#9,ccr
+	dc.w	$FE3B,$DD49,$7920,p5-*+2-4	; VOR pcx,13,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	9,4
+	dc.l	$FFFFFFFF,$EBFFEFFF,$FFFBFFAF,$FBBBDFF7
+	dc.w	$FEFC,$FE49,$F6FC,$5EDA,$D958,$A0C4	; VOR imm,31,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FEFC5EDA,$D958A4C4,$F6FC5EDA,$D958A0C4
+	lea	($020C017C).l,a1
+	dc.w	$FE11,$7B43	; VLOADM 7+12,ind
+	bsr.l	all
+	dc.l	$3ABF7EDF,$EFE3DE9A,$E94792F2,$7427DCDB,$CBE8D093,$5870BFF0
+	move.w	#13,ccr
+	dc.w	$FEC3,$9A4A	; VEOR 3,25,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	13,4
+	dc.l	$F426A9C9,$154A22C8,$BC74F3B5,$45D89B12
+	dc.w	$FE03,$AF4A	; VEOR 3,10,15
 	dc.w	$FE39,$F045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
+	dc.l	$8F4BC48E,$C4365AF3,$D067940C,$4D0BADBE
+	move.w	#25,ccr
+	dc.w	$FFCB,$B74A	; VEOR 27,27,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	25,4
 	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FF8D,$D34B	; VANDN 29,29,3
+	dc.w	$FECC,$884A	; VEOR 12,24,24
+	dc.w	$FEB9,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$41A7478D,$0D9E3730,$95E9486C,$AC6678D0
+	move.w	#5,ccr
+	dc.w	$FE0D,$0E4A	; VEOR 13,0,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	5,4
+	dc.l	$54ABBEAA,$6A2AEF61,$F2022CFA,$3B1384E1
+	dc.w	$FF48,$3E4A	; VEOR 24,3,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$489511AB,$EB2BBAD7,$D14224A2,$2CE103BF
+	move.w	#23,ccr
+	dc.w	$FFC1,$114A	; VEOR 17,17,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	23,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	dc.w	$FF8F,$F44A	; VEOR 31,31,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	move.w	#30,ccr
+	dc.w	$FE01,$104A	; VEOR 1,1,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	30,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	dc.w	$FF0B,$894A	; VEOR 27,8,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$2D1A88C3,$121BF083,$6BFBAB0F,$E5FEC173
+	move.w	#18,ccr
+	dc.w	$FE83,$234A	; VEOR 3,18,3
 	dc.w	$FE39,$3045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FFCD,$D24B	; VANDN 29,29,18
-	dc.w	$FEB9,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE8F,$6F4B	; VANDN 15,22,15
-	dc.w	$FE39,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$3BEAEB98,$F8029170,$1C50ADAB,$EC760FE6
-	dc.w	$FE87,$BF4B	; VANDN 7,27,15
-	dc.w	$FE39,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$200120C2,$40F04010,$14480F00,$24020A8B
-	lea	($020C01B3).l,a4
-	dc.w	$FED4,$8C4B	; VANDN ind,24,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C00F2).l,a1
-	dc.w	$FE19,$994B	; VANDN inc,9,9
-	dc.w	$FE39,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$9390020D,$E81A0459,$ACD6F6C4,$B889181E
-	lea	($020C0100).l,a5
-	dc.w	$FEE5,$CF4B	; VANDN dec,28,31
-	dc.w	$FEB9,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C01D8).l,a4
-	dc.w	$FEEC,$444B,$0006	; VANDN dis,20,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$41100001,$00020D31,$C20085C0,$28180020
-	move.l	#$FFFFFFE6,d0
-	lea	($020C031F).l,a3
-	dc.w	$FEB3,$404B,$0AB3	; VANDN idx,20,0
-	dc.w	$FE39,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00020901,$C20084C0,$00000000
-	move.l	#$00000001,d6
-	move.l	#$020C0055,(PTR).l
-	lea	($010D07EC).l,a4
-	dc.w	$FEF4,$744B,$6B26,$0014,$012D	; VANDN mi,23,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00044940,$2912005A,$0A480A84,$120250A3
-	dc.w	$FEF8,$994B,$7131	; VANDN abs.w,25,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$2010901C,$20000060,$2463100E,$03609A51
-	dc.w	$FE39,$614B,$020C,$005F	; VANDN abs.l,6,1
-	dc.w	$FE39,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$81201010,$060A4000,$080C2C10,$10002B08
-	dc.w	$FE3A,$884B,p10-*	; VANDN pc,8,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$801F1300,$00CC5301,$00B0AA01,$00007A80
-	move.l	#$00000003,d7
-	dc.w	$FEFB,$9F4B,$7920,p11-*+2-3	; VANDN pcx,25,31
-	dc.w	$FEB9,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00100000,$20000060,$24000000,$00609A00
-	bra.w	k12
-	cnop	0,2
-p1:	dc.b	$7F,$FF,$00,$00,$7F,$FF,$01,$00,$00,$01,$00,$FF,$FF,$00,$00,$00
-	cnop	0,2
-p2:	dc.b	$80,$8D,$7C,$6D,$B2,$1C,$D6,$02,$23,$7D,$7C,$F2,$07,$C6,$87,$37
-	cnop	0,2
-p4:	dc.b	$C4,$BF,$03,$8D,$38,$E5,$82,$2F,$78,$A9,$FE,$3A,$DC,$34,$9C,$EB
-	cnop	0,2
-p5:	dc.b	$00,$00,$01,$7F,$00,$7F,$FF,$7F,$FE,$FE,$7F,$80,$00,$80,$80,$FE
-	cnop	0,2
-p7:	dc.b	$FF,$FE,$7F,$FE,$01,$7F,$00,$00,$01,$FF,$01,$80,$00,$7F,$00,$FF
-	cnop	0,2
-p8:	dc.b	$00,$FE,$80,$00,$FF,$7F,$FF,$FE,$01,$00,$FF,$FF,$FF,$80,$80,$01
-	cnop	0,2
-p10:	dc.b	$7F,$80,$80,$FE,$FF,$00,$80,$FE,$FF,$01,$01,$FE,$FF,$7F,$01,$7F
-	cnop	0,2
-p11:	dc.b	$FF,$01,$FF,$7F,$01,$7F,$7F,$01,$01,$FF,$FE,$FE,$FF,$01,$01,$FF
-	cnop	0,2
-k12:
-	dc.w	$FEBC,$1D4B,$C462,$C462,$C462,$C462	; VANDN imm,17,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$09100004,$22050181,$00802004,$00053100
-	lea	($020C00F9).l,a5
-	dc.w	$FE15,$FB43	; VLOADM 15+12,ind
-	bsr.l	all
-	dc.l	$51297A1A,$EFE3DE9A,$E465F228,$38FEFA23,$CBE8D093,$5870BFF0
-	dc.w	$FE07,$BB4C	; VNOR 7,11,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$50810002,$03464011,$05000000,$00000000
-	dc.w	$FE08,$BD4C	; VNOR 8,11,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$2F60ECFD,$FC31ACEE,$FA4F55FE,$FFFF857F
-	dc.w	$FFCD,$D34C	; VNOR 29,29,19
-	dc.w	$FEB9,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$BF14F5E9,$FDBF9F6D,$FBDFFF7B,$FF5FFFFF
-	dc.w	$FEC8,$194C	; VNOR 8,17,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$5B20A44C,$6311240A,$5D441498,$0233052E
-	dc.w	$FE07,$474C	; VNOR 7,4,7
-	dc.w	$FE39,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$19002140,$40344000,$11481220,$20018099
-	dc.w	$FEC2,$EE4C	; VNOR 2,30,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00180012,$6DAC2001,$04600000,$00BA0000
-	dc.w	$FF42,$4D4C	; VNOR 18,4,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$10240540,$04304800,$01088026,$00008510
-	dc.w	$FE84,$C44C	; VNOR 4,28,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$193E2750,$54344D00,$3368F2E6,$6241E59D
-	dc.w	$FE89,$E44C	; VNOR 9,30,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$6C67FDE0,$1241DBA6,$5309093B,$4744E7E1
-	dc.w	$FF09,$1D4C	; VNOR 25,1,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$24DF4BA3,$98E49BF5,$A2B3C367,$EDCCD0D1
-	dc.w	$FF8A,$4B4C	; VNOR 26,20,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$38811411,$04411680,$2020434B,$33071130
-	dc.w	$FE0C,$CD4C	; VNOR 12,12,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0285600A,$10046064,$0C004400,$51101A83
-	lea	($020C01A7).l,a1
-	dc.w	$FE11,$994C	; VNOR ind,9,9
-	dc.w	$FE39,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$40683880,$16618224,$53090828,$43622301
-	lea	($020C0123).l,a1
-	dc.w	$FE19,$6C4C	; VNOR inc,6,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$2C110220,$01A43460,$44A181E0,$C0820480
-	lea	($020C00BA).l,a2
-	dc.w	$FEA2,$474C	; VNOR dec,20,7
-	dc.w	$FE39,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$15C38510,$11410880,$0324415C,$03C3C131
-	lea	($020C0041).l,a2
-	dc.w	$FE2A,$884C,$0085	; VNOR dis,8,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$5000A0DE,$F803A460,$850E04BE,$8793846B
-	move.l	#$FB300017,d2
-	lea	($020C01BF).l,a0
-	dc.w	$FEB0,$314C,$20C6	; VNOR idx,19,1
-	dc.w	$FE39,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$40610002,$02406000,$04000000,$00200000
-	move.l	#$FFFFFFEB,d4
-	move.l	#$020BFF9F,(PTR).l
-	lea	($010D07EC).l,a5
-	dc.w	$FEF5,$EE4C,$4926,$0014,$01E4	; VNOR mi,30,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$57806109,$0013DF48,$1B0A0CF7,$CC447466
-	dc.w	$FE38,$054C,$71A8	; VNOR abs.w,0,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$4E9F50F0,$7195D00A,$05AD5923,$2E3156E3
-	dc.w	$FEB9,$384C,$020C,$012A	; VNOR abs.l,19,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$40410204,$00402000,$00000084,$00800000
-	dc.w	$FE3A,$554C,p14-*	; VNOR pc,5,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$B060AF0F,$8E002EF5,$005206C0,$D1008000
-	move.l	#$00000001,d3
-	dc.w	$FE3B,$284C,$3920,p15-*+2-1	; VNOR pcx,2,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00980032,$00000400,$05600000,$00A00000
-	dc.w	$FE3C,$FF4C,$1B4F,$89C5,$74B8,$C953	; VNOR imm,15,15
-	dc.w	$FE39,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$40A05632,$81470008,$04300402,$0A410228
-	lea	($020C0058).l,a1
-	dc.w	$FE11,$AB43	; VLOADM 10+12,ind
-	bsr.l	all
-	dc.l	$A388DA78,$EFE3DE9A,$ADD3F0B6,$2CE891BB,$CBE8D093,$5870BFF0
-	dc.w	$FE40,$694D	; BSEL 0,6,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$4A00A40C,$01132403,$54001480,$00020422
-	dc.w	$FF46,$B64D	; BSEL 22,11,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$98214617,$7DA8679E,$E4F34020,$B6E0B5F3
-	dc.w	$FF45,$E04D	; BSEL 21,14,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$D7D86025,$EB7A7726,$E97DD7FC,$720D67F3
-	dc.w	$FE0A,$A84D	; BSEL 10,10,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$069E6FFE,$47E20D16,$9F694FE9,$D5A23FE5
-	dc.w	$FE06,$464D	; BSEL 6,4,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$91AC5953,$EE0A401D,$095E6E1D,$1E3D2B0D
-	dc.w	$FFCB,$D94D	; BSEL 27,29,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$4A04A04C,$05336C03,$54081480,$00020022
-	dc.w	$FF00,$064D	; BSEL 16,0,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$91AC5953,$EE0A411C,$C95EEEDD,$1E3D2B0D
-	dc.w	$FE8C,$B04D	; BSEL 12,27,0
-	dc.w	$FE39,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$20441A00,$D8524101,$966882C8,$8DA04A4B
-	dc.w	$FF84,$424D	; BSEL 20,20,2
-	dc.w	$FE39,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFE7FFED,$9B7BCBFE,$FFFFFFFF,$FFF5FFFF
-	dc.w	$FFCB,$004D	; BSEL 27,16,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$80406000,$C8705004,$406D0788,$600042C3
-	dc.w	$FFC3,$7A4D	; BSEL 19,23,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CD65E087,$71D3CB01,$CFD77C3E,$54F856CD
-	dc.w	$FF82,$8E4D	; BSEL 18,24,14
+	dc.w	18,4
+	dc.l	$3D4C21D7,$7CE6E3D0,$B78BD274,$8C03C0FE
+	dc.w	$FE06,$8E4A	; VEOR 6,8,14
 	dc.w	$FE39,$E045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$E1193D76,$AF643C86,$2F800416,$56372A72
-	lea	($020C0217).l,a4
-	dc.w	$FED4,$224D	; BSEL ind,18,18
-	dc.w	$FEB9,$2045,$010D,$0000
+	dc.l	$2A600AC6,$179E05B3,$B7D446DA,$E02B3D09
+	lea	($020C0070).l,a3
+	move.w	#17,ccr
+	dc.w	$FE53,$234A	; VEOR ind,2,19
+	dc.w	$FEB9,$3045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$A0000A40,$2C043180,$0010842C,$00060023
-	lea	($020C0048).l,a4
-	dc.w	$FE9C,$444D	; BSEL inc,20,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$8CE7EDC8,$1A4BDBE2,$F6A988E9,$E360E551
-	lea	($020C00AB).l,a5
-	dc.w	$FEE5,$DD4D	; BSEL dec,29,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00240140,$04000000,$00000000,$00008400
-	lea	($020C027A).l,a1
-	dc.w	$FEA9,$1A4D,$FF40	; BSEL dis,17,10
-	dc.w	$FE39,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$461F6E7C,$47FA4F56,$CF094F85,$DD1226E5
-	move.l	#$D069FFFF,d3
-	lea	($020C02AE).l,a1
-	dc.w	$FE71,$DB4D,$36A4	; BSEL idx,13,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$2235DAC2,$7EF20815,$DEEF0E99,$F5BB4E44
-	move.l	#$0000001E,d2
-	move.l	#$020C034B,(PTR).l
-	lea	($010D07EC).l,a5
-	dc.w	$FE35,$554D,$2B26,$0014,$FE37	; BSEL mi,5,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$20408B02,$8C000C84,$00100600,$41000000
-	dc.w	$FE78,$294D,$7175	; BSEL abs.w,2,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$DF40CC41,$1732A571,$ABFBA046,$B2D316AC
-	dc.w	$FEF9,$994D,$020C,$010D	; BSEL abs.l,25,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$40404441,$05108571,$09C1A002,$20C212A0
-	dc.w	$FEFA,$014D,p17-*	; BSEL pc,16,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$4E2107F8,$D89F2AC1,$19007F64,$1994DD1B
-	move.l	#$00000000,d4
-	dc.w	$FEBB,$224D,$4920,p18-*+2-0	; BSEL pcx,18,2
-	dc.w	$FE39,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFE7F5AD,$937BCAFE,$FFFFFFD3,$FFF7FFDF
-	dc.w	$FEFC,$AA4D,$B093,$B093,$B093,$B093	; BSEL imm,26,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$8001A083,$30938001,$80933012,$10901081
-	lea	($020C0118).l,a1
-	dc.w	$FE11,$FB43	; VLOADM 15+12,ind
-	bsr.l	all
-	dc.l	$0879145E,$EFE3DE9A,$6D2C4AC0,$6D06ACBB,$CBE8D093,$5870BFF0
-	dc.w	$FE00,$0B4E	; C2P 0,4,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$08BC4E53,$80442C80,$285B4088,$24A30309
-	dc.w	$FE09,$094E	; C2P 9,8,9
-	dc.w	$FE39,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$1200C48C,$65162880,$60700900,$0A8E04CB
-	dc.w	$FE41,$074E	; C2P 1,23,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0000C600,$42040000,$00000080,$18004000
-	dc.w	$FE08,$064E	; C2P 8,21,6
+	dc.w	17,4
+	dc.l	$573482DD,$9CFAC764,$2C71C9E2,$0A5072DA
+	lea	($020C01B0).l,a4
+	dc.w	$FE1C,$664A	; VEOR inc,6,6
 	dc.w	$FE39,$6045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$549D3C79,$3457518A,$72F2FBAB,$FDA62AFB
-	dc.w	$FE04,$014E	; C2P 4,0,1
-	dc.w	$FE39,$1045,$010D,$0000
+	dc.l	$DC5728AA,$6EA6D22D,$AC7ED4FD,$7C42325F
+	lea	($020C0171).l,a3
+	move.w	#17,ccr
+	dc.w	$FEE3,$674A	; VEOR dec,22,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	17,4
+	dc.l	$3D69728D,$1C649CD8,$ECDFB9E6,$A25B89A1
+	lea	($020C0320).l,a2
+	dc.w	$FE2A,$124A,$FEDC	; VEOR dis,1,2
+	dc.w	$FE39,$2045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$F3FA779F,$61DE0A81,$BE70E082,$4F88665B
-	dc.w	$FE41,$0C4E	; C2P 1,1,28
+	dc.l	$52541389,$F211737C,$B25FD669,$7BA5E215
+	move.l	#$97D3FFDA,d3
+	lea	($020C02A2).l,a3
+	move.w	#27,ccr
+	dc.w	$FE33,$444A,$3297	; VEOR idx,4,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	27,4
+	dc.l	$4684A26D,$773BEAEB,$98F80291,$701C50AD
+	move.l	#$0000000B,d3
+	move.l	#$020C0207,(PTR).l
+	lea	($010D07EC).l,a0
+	dc.w	$FE70,$B24A,$3B26,$0014,$FE4C	; VEOR mi,11,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$C5158F27,$9B453001,$72C9562E,$B3CFCCFB
+	move.w	#15,ccr
+	dc.w	$FE38,$444A,$7003	; VEOR abs.w,4,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	15,4
+	dc.l	$D1D05F45,$0BCE6F23,$7426DA2E,$DC59DCB5
+	dc.w	$FE39,$604A,$020C,$01DF	; VEOR abs.l,6,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$763D0245,$0F54D001,$5644C778,$9D6D74DB
+	move.w	#3,ccr
+	dc.w	$FEBA,$1E4A,p7-*	; VEOR pc,17,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	3,4
+	dc.l	$EA3137D5,$6D54D1AA,$67345A98,$EBC4E101
+	move.l	#$00000008,d2
+	dc.w	$FEFB,$BB4A,$2920,p8-*+2-8	; VEOR pcx,27,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0CE74F66,$06AC38A3,$B059E1C7,$A09FE029
+	move.w	#10,ccr
+	dc.w	$FEFC,$BC4A,$59D8,$2AAA,$DA4B,$25CD	; VEOR imm,27,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	10,4
+	dc.l	$553F65CC,$DCE71D6E,$E981CB6D,$7AD4C5E4
+	lea	($020C00C0).l,a0
+	dc.w	$FE10,$4B43	; VLOADM 4+12,ind
+	bsr.l	all
+	dc.l	$8430B02D,$EFE3DE9A,$C3F92F5F,$7161BD5B,$CBE8D093,$5870BFF0
+	dc.w	$FEC4,$AA4B	; VANDN 4,26,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$D4062801,$05400008,$B054F005,$45408112
+	move.w	#27,ccr
+	dc.w	$FF4C,$BD4B	; VANDN 28,11,29
+	dc.w	$FEB9,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	27,4
+	dc.l	$00C01233,$0000E010,$06420490,$80000003
+	dc.w	$FECE,$154B	; VANDN 14,17,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	move.w	#19,ccr
+	dc.w	$FE0E,$114B	; VANDN 14,1,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	19,4
+	dc.l	$5C1549F2,$64947980,$4027DE99,$E8825498
+	dc.w	$FF4E,$404B	; VANDN 30,4,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$21688654,$10040520,$0E210358,$101E7840
+	move.w	#29,ccr
+	dc.w	$FFCD,$DD4B	; VANDN 29,29,29
+	dc.w	$FEB9,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	29,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	dc.w	$FF44,$AD4B	; VANDN 20,10,29
+	dc.w	$FEB9,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$F4800001,$0001CC80,$004B9A80,$18000001
+	move.w	#24,ccr
+	dc.w	$FE87,$B74B	; VANDN 7,27,7
+	dc.w	$FE39,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	24,4
+	dc.l	$00440744,$060C2802,$0059A1C7,$A085E009
+	dc.w	$FE87,$D74B	; VANDN 7,29,7
+	dc.w	$FE39,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$F4800001,$0001C480,$00021A00,$18000000
+	move.w	#22,ccr
+	dc.w	$FFCD,$8C4B	; VANDN 29,24,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	22,4
+	dc.l	$0127478C,$0D9E3330,$95A0406C,$A46678D0
+	dc.w	$FE8E,$2E4B	; VANDN 14,18,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$44150922,$02043000,$40415628,$A0824498
+	move.w	#26,ccr
+	dc.w	$FF8A,$CA4B	; VANDN 26,28,10
+	dc.w	$FE39,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	26,4
+	dc.l	$0121478C,$089E3330,$05A00068,$A02678C0
+	lea	($020C014E).l,a2
+	dc.w	$FED2,$494B	; VANDN ind,20,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$001E8022,$64420033,$4F800041,$009B6C66
+	lea	($020C0211).l,a1
+	move.w	#2,ccr
+	dc.w	$FED9,$994B	; VANDN inc,25,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	2,4
+	dc.l	$00008020,$04000032,$45800041,$00122C46
+	lea	($020C019A).l,a2
+	dc.w	$FE22,$704B	; VANDN dec,7,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$20000001,$00010000,$00020800,$18000000
+	lea	($020C019C).l,a0
+	move.w	#20,ccr
+	dc.w	$FE28,$BB4B,$00BF	; VANDN dis,11,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	20,4
+	dc.l	$04A87233,$00220130,$61C306A0,$32048502
+	move.l	#$23D60017,d0
+	lea	($020C0232).l,a0
+	dc.w	$FE70,$FC4B,$041B	; VANDN idx,15,28
 	dc.w	$FEB9,$C045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$D5B4EC6B,$E8E2F4C1,$568D348A,$F69BB909
-	dc.w	$FF05,$014E	; C2P 21,1,1
+	dc.l	$96848040,$0006A095,$1108302B,$081049E1
+	move.l	#$FFFFFFF4,d7
+	move.l	#$020BFF5B,(PTR).l
+	lea	($010D07EC).l,a3
+	move.w	#25,ccr
+	dc.w	$FE73,$054B,$7B26,$0014,$0102	; VANDN mi,0,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	25,4
+	dc.l	$20000001,$00000000,$00020000,$00000000
+	dc.w	$FEF8,$554B,$71D0	; VANDN abs.w,21,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00000001,$00000000,$00000000,$00000000
+	move.w	#5,ccr
+	dc.w	$FEF9,$D14B,$020C,$011A	; VANDN abs.l,29,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	5,4
+	dc.l	$34800001,$00010800,$00089800,$10000000
+	dc.w	$FEFA,$774B,p10-*	; VANDN pc,23,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0560728D,$1C6400D8,$6CDFB8E6,$000009A1
+	move.l	#$00000007,d2
+	move.w	#30,ccr
+	dc.w	$FE7B,$094B,$2920,p11-*+2-7	; VANDN pcx,0,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	30,4
+	dc.l	$00000000,$00000000,$00020000,$10000000
+	bra.w	k12
+	cnop	0,2
+p1:	dc.b	$80,$8D,$7C,$6D,$B2,$1C,$D6,$02,$23,$7D,$7C,$F2,$07,$C6,$87,$37
+	cnop	0,2
+p2:	dc.b	$E0,$20,$F9,$6A,$87,$4A,$2A,$3D,$AE,$8D,$70,$E3,$56,$6C,$14,$96
+	cnop	0,2
+p4:	dc.b	$04,$AC,$6E,$05,$B6,$30,$FA,$FB,$D5,$5F,$B3,$0D,$78,$7B,$D7,$C3
+	cnop	0,2
+p5:	dc.b	$96,$93,$B5,$7D,$A2,$17,$01,$4F,$10,$9A,$23,$2E,$B8,$99,$8C,$55
+	cnop	0,2
+p7:	dc.b	$EA,$31,$37,$D5,$6D,$54,$D1,$AA,$67,$34,$5A,$98,$EB,$C4,$E1,$01
+	cnop	0,2
+p8:	dc.b	$F5,$49,$32,$DD,$F9,$43,$E7,$7C,$0D,$84,$0E,$3E,$5F,$70,$0F,$D6
+	cnop	0,2
+p10:	dc.b	$F8,$1F,$80,$00,$80,$00,$FF,$00,$80,$00,$01,$00,$FF,$FF,$80,$00
+	cnop	0,2
+p11:	dc.b	$BA,$04,$7F,$17,$32,$BB,$0E,$CF,$AD,$48,$DA,$01,$2E,$0C,$BA,$8C
+	cnop	0,2
+k12:
+	dc.w	$FE3C,$8D4B,$157B,$157B,$157B,$157B	; VANDN imm,8,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$E0808280,$E8840284,$C2800004,$6A006204
+	lea	($020C00A4).l,a5
+	dc.w	$FE15,$EB43	; VLOADM 14+12,ind
+	bsr.l	all
+	dc.l	$94BA2E0B,$EFE3DE9A,$234D4B4E,$796D7679,$CBE8D093,$5870BFF0
+	move.w	#0,ccr
+	dc.w	$FEC0,$994C	; VNOR 0,25,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	0,4
+	dc.l	$5FB3CFD0,$BDC06D9B,$6C64657D,$441549F2
+	dc.w	$FE47,$834C	; VNOR 7,8,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0A1E780C,$030A394B,$3845E1C3,$84BF8898
+	move.w	#4,ccr
+	dc.w	$FFC8,$814C	; VNOR 24,24,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	4,4
+	dc.l	$0452A367,$4B3DE39D,$1535411E,$80236443
+	dc.w	$FE0F,$B94C	; VNOR 15,11,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$E9540DC0,$E9110EC8,$1C048855,$C4826801
+	move.w	#4,ccr
+	dc.w	$FE09,$794C	; VNOR 9,7,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	4,4
+	dc.l	$022BF23E,$16EE3137,$E3F965AA,$237D97FE
+	dc.w	$FF42,$1B4C	; VNOR 18,1,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$A1C89408,$900A067C,$AE082026,$10548344
+	move.w	#19,ccr
+	dc.w	$FF82,$A84C	; VNOR 18,26,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	19,4
+	dc.l	$29D9D548,$B09E5F74,$0E2804BA,$101416C4
+	dc.w	$FE82,$D24C	; VNOR 2,29,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$092BEC76,$0DEE0003,$4DA02116,$845A1DEA
+	move.w	#22,ccr
+	dc.w	$FF0D,$334C	; VNOR 29,3,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	22,4
+	dc.l	$0233DE28,$8318102F,$4834250B,$63FC3F00
+	dc.w	$FF0A,$6C4C	; VNOR 26,6,12
+	dc.w	$FE39,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00A953C0,$F899DD40,$008A0F78,$AA2C24AC
+	move.w	#17,ccr
+	dc.w	$FECE,$144C	; VNOR 14,17,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	17,4
+	dc.l	$898C0488,$B0001442,$804A9A61,$48CC83B4
+	dc.w	$FF87,$7A4C	; VNOR 23,23,10
+	dc.w	$FE39,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$3F9D0E8F,$103CF847,$0D3B7AF8,$646AB530
+	lea	($020C0276).l,a2
+	move.w	#12,ccr
+	dc.w	$FED2,$BB4C	; VNOR ind,27,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$580142F0,$0F149083,$40619980,$662B3838
+	lea	($020C00D9).l,a5
+	dc.w	$FE5D,$154C	; VNOR inc,1,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$A3C0A201,$91420250,$AF580060,$115D0820
+	lea	($020C01BE).l,a3
+	move.w	#31,ccr
+	dc.w	$FE23,$384C	; VNOR dec,3,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	31,4
+	dc.l	$6D440154,$28E36B10,$07091270,$08024087
+	lea	($020C0191).l,a0
+	dc.w	$FEE8,$334C,$FF49	; VNOR dis,19,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$D0A10191,$C471C0A4,$43801818,$59403006
+	move.l	#$B9DF0021,d4
+	lea	($020C00A8).l,a5
+	move.w	#22,ccr
+	dc.w	$FE35,$594C,$42F5	; VNOR idx,5,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	22,4
+	dc.l	$22908713,$C06940C5,$40A0900B,$10800420
+	move.l	#$FFFFFFDC,d3
+	move.l	#$020C01BE,(PTR).l
+	lea	($010D07EC).l,a1
+	dc.w	$FE31,$554C,$3F26,$0014,$0161	; VNOR mi,5,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$80B00193,$402202C6,$406380A1,$11800261
+	move.w	#22,ccr
+	dc.w	$FEF8,$BF4C,$725B	; VNOR abs.w,27,31
+	dc.w	$FEB9,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	22,4
+	dc.l	$80448406,$A0086F18,$9C1C6274,$10408347
+	dc.w	$FE39,$284C,$020C,$01C3	; VNOR abs.l,2,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$46101100,$C211D894,$3251D2E1,$60A06005
+	move.w	#17,ccr
+	dc.w	$FE3A,$EE4C,p14-*	; VNOR pc,14,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	17,4
+	dc.l	$084C848F,$E000C401,$80425949,$086A8404
+	move.l	#$00000000,d3
+	dc.w	$FE3B,$C44C,$3920,p15-*+2-0	; VNOR pcx,12,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$07402C3F,$076600BF,$FE750087,$55D2DB00
+	move.w	#1,ccr
+	dc.w	$FEFC,$994C,$5A6B,$57DE,$4252,$9A52	; VNOR imm,25,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	1,4
+	dc.l	$A0042021,$002D0024,$81908800,$B9A8240D
+	lea	($020C00EC).l,a1
+	dc.w	$FE91,$1B43	; VLOADM 17+12,ind
+	bsr.l	all
+	dc.l	$065CAC41,$EFE3DE9A,$191034D2,$74513A9B,$CBE8D093,$5870BFF0
+	dc.w	$FE02,$E24D	; BSEL 2,14,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$092BEC76,$0DEE0003,$4DA02116,$845A1DEA
+	move.w	#9,ccr
+	dc.w	$FE0A,$EA4D	; BSEL 10,14,10
+	dc.w	$FE39,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	9,4
+	dc.l	$3F9D0E8F,$103CF847,$0D3B7AF8,$646AB530
+	dc.w	$FEC6,$B74D	; BSEL 6,27,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$2E5AAEB9,$162CB2B4,$6668308A,$503F9A60
+	move.w	#6,ccr
+	dc.w	$FE48,$7B4D	; BSEL 8,7,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	6,4
+	dc.l	$4434F578,$EDF5EBDC,$D62456F6,$02112E8C
+	dc.w	$FF4B,$0B4D	; BSEL 27,0,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$4434F578,$EDF5EBDC,$D62456F6,$02112E8C
+	move.w	#11,ccr
+	dc.w	$FECC,$8A4D	; BSEL 12,24,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	11,4
+	dc.l	$088953ED,$BC9C9460,$629A16FC,$AA2CFEA5
+	dc.w	$FFC3,$104D	; BSEL 19,17,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$416C77F3,$E9214FDB,$790D69E4,$AB646A4C
+	move.w	#30,ccr
+	dc.w	$FFC3,$FA4D	; BSEL 19,31,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	30,4
+	dc.l	$08C957EF,$BC94DD78,$FA8A54FC,$AA2CFEE3
+	dc.w	$FF82,$224D	; BSEL 18,18,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$093BEC76,$EDEF87F3,$FDF527B6,$C7FA1DFE
+	move.w	#20,ccr
+	dc.w	$FFCE,$DD4D	; BSEL 30,29,29
+	dc.w	$FEB9,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	20,4
+	dc.l	$40800001,$00018880,$00420080,$08000001
+	dc.w	$FEC4,$604D	; BSEL 4,22,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$036876F7,$6324059F,$FA2521E4,$1FE67A0C
+	move.w	#10,ccr
+	dc.w	$FF0E,$5C4D	; BSEL 30,5,12
+	dc.w	$FE39,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	10,4
+	dc.l	$009953C3,$F8BBDFC6,$40CA0FF8,$AAAC26AD
+	lea	($020C0123).l,a5
+	dc.w	$FE15,$664D	; BSEL ind,6,6
+	dc.w	$FE39,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0340A40C,$02000292,$0A000003,$0141DA40
+	lea	($020C01CF).l,a4
+	move.w	#12,ccr
+	dc.w	$FE9C,$B84D	; BSEL inc,27,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$06049518,$2295F918,$6675C6F1,$60B06A8D
+	lea	($020C00E0).l,a3
+	dc.w	$FEE3,$334D	; BSEL dec,19,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$49407064,$29049D18,$A9080154,$AA240800
+	lea	($020BFFD9).l,a4
+	move.w	#14,ccr
+	dc.w	$FEAC,$7B4D,$0092	; BSEL dis,23,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	14,4
+	dc.l	$2EF85013,$142AB304,$478336A8,$22330F02
+	move.l	#$E55F0018,d6
+	lea	($020C00C0).l,a1
+	dc.w	$FEF1,$934D,$62F5	; BSEL idx,25,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$4E20F047,$21A08F58,$899A41E5,$AB2C2B31
+	move.l	#$00000016,d0
+	move.l	#$020C02F0,(PTR).l
+	lea	($010D07EC).l,a0
+	move.w	#10,ccr
+	dc.w	$FEF0,$004D,$0926,$0014,$FED3	; BSEL mi,16,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	10,4
+	dc.l	$02685054,$2324000A,$2A2521E0,$02247A08
+	dc.w	$FEB8,$224D,$7197	; BSEL abs.w,18,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$013BEC30,$8D6E8063,$39002582,$85DA19CA
+	move.w	#13,ccr
+	dc.w	$FE39,$334D,$020C,$0147	; BSEL abs.l,3,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	13,4
+	dc.l	$0030C208,$0208002E,$4034040B,$20A00C00
+	dc.w	$FEFA,$004D,p17-*	; BSEL pc,16,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00680000,$00240000,$00002060,$00240000
+	move.l	#$00000008,d0
+	move.w	#1,ccr
+	dc.w	$FE3B,$494D,$0920,p18-*+2-8	; BSEL pcx,4,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	1,4
+	dc.l	$2090AF00,$C10940FF,$00819008,$00008420
+	dc.w	$FE3C,$114D,$A4AC,$A4AC,$A4AC,$A4AC	; BSEL imm,1,1
 	dc.w	$FE39,$1045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$9F2F8358,$B199B4C7,$5FDC01C3,$B9ECBF90
-	dc.w	$FF41,$084E	; C2P 17,26,24
+	dc.l	$040400A0,$24842080,$00248488,$A0800488
+	lea	($020C00F3).l,a0
+	dc.w	$FE90,$2B43	; VLOADM 18+12,ind
+	bsr.l	all
+	dc.l	$5B1FE5B3,$EFE3DE9A,$668F7DF4,$71C108B3,$CBE8D093,$5870BFF0
+	move.w	#26,ccr
+	dc.w	$FE42,$084E	; C2P 2,6,24
 	dc.w	$FEB9,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	26,4
+	dc.l	$2A1D2505,$75A05086,$6C872C28,$4515C9AA
+	dc.w	$FE0D,$0D4E	; C2P 13,10,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FDC0888A,$880A0000,$08080511,$228A0000
+	move.w	#15,ccr
+	dc.w	$FF4B,$014E	; C2P 27,2,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	15,4
+	dc.l	$7BF6C15E,$CABF3D7A,$E10D1BF7,$65018095
+	dc.w	$FE0B,$0D4E	; C2P 11,3,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$42506080,$C63C7A24,$C41289A2,$96EF12C6
+	move.w	#12,ccr
+	dc.w	$FE0B,$0A4E	; C2P 11,1,10
+	dc.w	$FE39,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$42506080,$C63C7A24,$C41289A2,$96EF12C6
+	dc.w	$FF42,$094E	; C2P 18,18,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$2E076D0E,$EEAE7528,$84E01A0D,$B729DC47
+	move.w	#23,ccr
+	dc.w	$FF01,$0F4E	; C2P 17,15,15
+	dc.w	$FE39,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	23,4
+	dc.l	$6C93F998,$C798D731,$9F605659,$DD30A6FD
+	dc.w	$FF0F,$0D4E	; C2P 31,27,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$A8824235,$0A3001D8,$07C072D1,$12230203
+	move.w	#14,ccr
+	dc.w	$FE00,$014E	; C2P 0,18,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	14,4
+	dc.l	$00000000,$80000008,$00280000,$00401400
+	dc.w	$FF4C,$024E	; C2P 28,18,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$48F5D80C,$2952CE0D,$85B3F9AA,$6D700206
+	move.w	#8,ccr
+	dc.w	$FF03,$054E	; C2P 19,23,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	8,4
+	dc.l	$EE05E47D,$EADEEA91,$42C57D9B,$9458245F
+	dc.w	$FF0B,$0E4E	; C2P 27,27,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$7BF6C15E,$CABF3D7A,$E10D1BF7,$65018095
+	lea	($020C0218).l,a0
+	move.w	#8,ccr
+	dc.w	$FE10,$0E4E	; C2P ind,11,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	8,4
+	dc.l	$87C8A70A,$36A2059C,$72F49C6D,$404A968E
+	lea	($020C00DB).l,a0
+	dc.w	$FE58,$0E4E	; C2P inc,9,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$4909E206,$75BB9288,$7484EDEC,$64FC148E
+	lea	($020C00DA).l,a4
+	move.w	#23,ccr
+	dc.w	$FE64,$0E4E	; C2P dec,30,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	23,4
+	dc.l	$541A4FC0,$48E27ABD,$7AEF9058,$9800962A
+	lea	($020C018E).l,a2
+	dc.w	$FE2A,$064E,$000F	; C2P dis,12,6
+	dc.w	$FE39,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$D67B30CE,$4BE636A4,$CCA2AA3D,$C2B5191A
+	move.l	#$4B33FFF2,d0
+	lea	($020C01E1).l,a3
+	move.w	#16,ccr
+	dc.w	$FE33,$0F4E,$00BA	; C2P idx,15,15
+	dc.w	$FE39,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	16,4
+	dc.l	$D9237B60,$FCA5EB38,$3616DFE6,$05B55408
+	move.l	#$FFFFFFDB,d1
+	move.l	#$020C02DF,(PTR).l
+	lea	($010D07EC).l,a1
+	dc.w	$FE31,$0E4E,$1926,$0014,$FE7E	; C2P mi,28,14
+	dc.w	$FE39,$E045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
 	dc.l	$DEDDCC3A,$980C18CB,$90BFA756,$E9B8E3DC
-	dc.w	$FE0F,$034E	; C2P 15,0,3
-	dc.w	$FE39,$3045,$010D,$0000
+	move.w	#27,ccr
+	dc.w	$FE78,$0A4E,$724E	; C2P abs.w,7,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	27,4
+	dc.l	$FFA22448,$F88FB5DB,$66477364,$137F7955
+	dc.w	$FE39,$0B4E,$020C,$010C	; C2P abs.l,11,11
+	dc.w	$FE39,$B045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$ADF7339E,$CAEC1C85,$B526468E,$BA799834
-	dc.w	$FF0C,$024E	; C2P 28,2,2
+	dc.l	$0BBAFBB3,$BC9C2391,$8BDB3714,$B19BBFE9
+	move.w	#17,ccr
+	dc.w	$FE7A,$014E,p20-*	; C2P pc,5,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	17,4
+	dc.l	$DA31055E,$4EF2DFD3,$BD3D192D,$E5B2935E
+	move.l	#$00000000,d0
+	dc.w	$FE3B,$014E,$0920,p21-*+2-0	; C2P pcx,1,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$46F89CF9,$C996D9E2,$07AA9A58,$F5D2CADD
+	move.w	#15,ccr
+	dc.w	$FE3C,$044E,$DD71,$899D,$F9BB,$0B88	; C2P imm,21,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	15,4
+	dc.l	$BDBDC8C8,$4C4CDCDC,$BFBF9090,$0606FEFE
+	lea	($020C00A3).l,a1
+	dc.w	$FE11,$3B43	; VLOADM 3+12,ind
+	bsr.l	all
+	dc.l	$23E5AFD9,$EFE3DE9A,$81EE62FF,$718666F3,$CBE8D093,$5870BFF0
+	dc.w	$FE47,$014F	; P2C 7,27,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$2D16F1A4,$81E0EDBF,$162F530C,$27A2E62E
+	move.w	#24,ccr
+	dc.w	$FE07,$094F	; P2C 7,13,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	24,4
+	dc.l	$2D16F1A4,$81E0EDBF,$162F530C,$27A2E62E
+	dc.w	$FE4E,$074F	; P2C 14,14,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$8749B994,$F5F83304,$9F20C35D,$04013F0A
+	move.w	#20,ccr
+	dc.w	$FE4E,$0F4F	; P2C 14,31,31
+	dc.w	$FEB9,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	20,4
+	dc.l	$8749B994,$F5F83304,$9F20C35D,$04013F0A
+	dc.w	$FE03,$024F	; P2C 3,6,2
 	dc.w	$FE39,$2045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$EF5EBF88,$7E2AC2AE,$3857E2E8,$149C9147
-	dc.w	$FE0F,$0F4E	; C2P 15,16,15
-	dc.w	$FE39,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$ADF7339E,$CAEC1C85,$B526468E,$BA799834
-	dc.w	$FE0B,$084E	; C2P 11,11,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$49143460,$428C5040,$E2D16608,$30461047
-	lea	($020C0137).l,a5
-	dc.w	$FE15,$0C4E	; C2P ind,7,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$6F6EE61D,$CC068C65,$485F53AB,$74DC71EE
-	lea	($020C0112).l,a5
-	dc.w	$FE1D,$054E	; C2P inc,21,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$EEB7ECCE,$272BE472,$F6D4C51A,$66E9FA60
-	lea	($020C0247).l,a2
-	dc.w	$FE22,$064E	; C2P dec,6,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$BAB1023B,$970899A4,$D3A06104,$95991BA5
-	lea	($020C028B).l,a3
-	dc.w	$FE2B,$0D4E,$FED7	; C2P dis,13,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$AB0B1455,$969DA732,$671AC277,$9E6676B4
-	move.l	#$FEDAFFE3,d4
-	lea	($020C0212).l,a5
-	dc.w	$FE75,$034E,$441E	; C2P idx,19,19
-	dc.w	$FEB9,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$9BE15E82,$61165530,$5BB382CC,$9C4C2B36
-	move.l	#$0000001C,d6
-	move.l	#$020C0309,(PTR).l
-	lea	($010D07EC).l,a2
-	dc.w	$FE72,$064E,$6926,$0014,$FECB	; C2P mi,8,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$1E8EDA53,$FA4F66F1,$BE2EC02B,$7905E88C
-	dc.w	$FE38,$044E,$7093	; C2P abs.w,8,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$F5C3995D,$FBF7FF74,$A5FAACA5,$9A6C373F
-	dc.w	$FE39,$014E,$020C,$01C0	; C2P abs.l,1,1
-	dc.w	$FE39,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$BE11E820,$116C5301,$BB3F2CCD,$C4CBB365
-	dc.w	$FE7A,$074E,p20-*	; C2P pc,30,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$7739916B,$26CB8EBB,$3953A701,$CB9225B9
-	move.l	#$00000000,d0
-	dc.w	$FE7B,$0B4E,$0920,p21-*+2-0	; C2P pcx,27,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$2850E8AF,$01A2F5E1,$39A05C10,$8A7DD345
-	dc.w	$FE3C,$0D4E,$8098,$2791,$EFC0,$02D0	; C2P imm,7,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$DDDD0D0D,$28285151,$48482828,$2A2A3838
-	lea	($020C00BC).l,a1
-	dc.w	$FE11,$7B43	; VLOADM 7+12,ind
-	bsr.l	all
-	dc.l	$AF1B0C09,$EFE3DE9A,$6CB8C4E4,$854A05DB,$CBE8D093,$5870BFF0
-	dc.w	$FE01,$014F	; P2C 1,2,1
-	dc.w	$FE39,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CB52CDB9,$CC869939,$06276988,$2E2D0A9F
-	dc.w	$FF48,$0A4F	; P2C 24,14,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$EFC307B8,$F2C48507,$9B954ACF,$FBAD5C98
-	dc.w	$FE41,$014F	; P2C 1,1,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$F0E40610,$F76A8BD4,$65805AD1,$572BA95B
-	dc.w	$FE0C,$054F	; P2C 12,5,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$3FFDEA58,$BB50CBFE,$14D56615,$1D765579
-	dc.w	$FF01,$0B4F	; P2C 17,4,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$B1AEA9A6,$156A763B,$9CB5A255,$23902307
-	dc.w	$FE4B,$084F	; P2C 11,5,24
+	dc.l	$16B078F1,$089E5245,$00C99FCB,$79A69A22
+	move.w	#25,ccr
+	dc.w	$FF4A,$084F	; P2C 26,15,24
 	dc.w	$FEB9,$8045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CC10D7B8,$483817E3,$CA24F81E,$B0CDF11D
-	dc.w	$FF47,$0D4F	; P2C 23,29,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$5682ADC8,$1AB5B6CF,$3368D19B,$F1007AFD
-	dc.w	$FE00,$0E4F	; P2C 0,29,14
-	dc.w	$FE39,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$2E318068,$630A4D12,$06AD0A20,$0D802111
-	dc.w	$FF01,$014F	; P2C 17,17,1
-	dc.w	$FE39,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$B1AEA9A6,$156A763B,$9CB5A255,$23902307
-	dc.w	$FF0E,$054F	; P2C 30,12,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$12D34199,$1E9798D8,$84170524,$58072D64
-	dc.w	$FE07,$074F	; P2C 7,20,7
-	dc.w	$FE39,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$90C26458,$2657D775,$D5B5BFB5,$F918CC2E
-	dc.w	$FE09,$0B4F	; P2C 9,24,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$9182F540,$E2BAAE62,$45A29E34,$90DC9D17
-	lea	($020C00B3).l,a3
-	dc.w	$FE53,$0F4F	; P2C ind,12,31
-	dc.w	$FEB9,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$56954D25,$B7385EC9,$591C56F5,$0225AD07
-	lea	($020C007D).l,a5
-	dc.w	$FE5D,$044F	; P2C inc,20,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$1AB77BBA,$BE00859D,$DFAFC76F,$1ADABD1A
-	lea	($020C0144).l,a3
-	dc.w	$FE63,$0B4F	; P2C dec,2,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$EEE9684A,$23343B76,$3BE9D052,$110FA527
-	lea	($020C0018).l,a2
-	dc.w	$FE6A,$094F,$00A1	; P2C dis,3,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$B5AD6F2D,$BEC6F34B,$C8E1B2AC,$132B6B3A
-	move.l	#$B335001C,d3
-	lea	($020C00BF).l,a1
-	dc.w	$FE71,$0A4F,$300D	; P2C idx,26,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$58BE4E33,$9C8999BB,$6BB38F22,$0C016EFD
-	move.l	#$FFFFFFDF,d2
-	move.l	#$020BFEC2,(PTR).l
-	lea	($010D07EC).l,a4
-	dc.w	$FE74,$0B4F,$2926,$0014,$01BF	; P2C mi,24,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$AA6E1EBB,$D6F7D977,$75DB5503,$C5152CD9
-	dc.w	$FE78,$004F,$70FA	; P2C abs.w,16,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$B4740770,$FE71ACEB,$EE07DE8C,$67085E65
-	dc.w	$FE79,$064F,$020C,$0096	; P2C abs.l,31,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$E44F91AB,$3C9F15F4,$FC22A943,$C84EE9D1
-	dc.w	$FE3A,$064F,p23-*	; P2C pc,10,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$6F232323,$23222222,$20202021,$21212121
-	move.l	#$00000006,d3
-	dc.w	$FE3B,$014F,$3920,p24-*+2-6	; P2C pcx,1,1
-	dc.w	$FE39,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$BA569122,$63ECF939,$3096CF3C,$20BBA618
-	bra.w	k25
-	cnop	0,2
-p14:	dc.b	$01,$00,$00,$00,$00,$FF,$01,$00,$FF,$00,$F8,$1F,$00,$FF,$7F,$FF
-	cnop	0,2
-p15:	dc.b	$01,$00,$80,$00,$FF,$FF,$F8,$1F,$00,$01,$00,$01,$F8,$1F,$7F,$FF
-	cnop	0,2
-p17:	dc.b	$00,$00,$01,$00,$F8,$1F,$00,$00,$00,$00,$FF,$00,$80,$00,$F8,$1F
-	cnop	0,2
-p18:	dc.b	$FF,$00,$00,$00,$80,$00,$00,$FF,$FF,$FF,$FF,$00,$FF,$FF,$F8,$1F
-	cnop	0,2
-p20:	dc.b	$56,$82,$AD,$C8,$1A,$B5,$B6,$CF,$33,$68,$D1,$9B,$F1,$00,$7A,$FD
-	cnop	0,2
-p21:	dc.b	$53,$55,$D8,$1D,$CE,$14,$03,$39,$78,$93,$7A,$86,$42,$43,$60,$53
-	cnop	0,2
-p23:	dc.b	$00,$00,$80,$00,$FF,$FF,$00,$00,$80,$00,$80,$00,$FF,$00,$F8,$1F
-	cnop	0,2
-p24:	dc.b	$A6,$66,$4E,$20,$9F,$9E,$E3,$D5,$87,$35,$44,$72,$D8,$66,$2B,$24
-	cnop	0,2
-k25:
-	dc.w	$FE7C,$0D4F,$9DD2,$8504,$4CA9,$3884	; P2C imm,29,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CC221199,$BBEE00CC,$BB882288,$22558822
-	lea	($020C0157).l,a5
-	dc.w	$FE15,$4B43	; VLOADM 4+12,ind
-	bsr.l	all
-	dc.l	$30929577,$EFE3DE9A,$B3E84AD4,$350D7713,$CBE8D093,$5870BFF0
-	dc.w	$FE05,$1150	; VADD.B 5,1,1
-	dc.w	$FE39,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$35152943,$A90376E1,$9734B32F,$60DB5CF8
-	dc.w	$FE43,$D950	; VADD.B 3,13,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$A7314623,$AB1B6209,$5793BDC9,$A464302C
-	dc.w	$FE4F,$4250	; VADD.B 15,4,18
-	dc.w	$FEB9,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$E4C699B0,$4C0E5DB4,$6415D915,$84A75CED
-	dc.w	$FE0B,$3350	; VADD.B 11,3,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$E6FD5A07,$521A498F,$5433E5A6,$EA0E814C
-	dc.w	$FE4C,$0750	; VADD.B 12,0,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$87F080F8,$A8A6ECBF,$40D2ACB7,$EE924C77
-	dc.w	$FFC9,$9A50	; VADD.B 25,25,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$4E628C46,$5636C412,$AE267A92,$48C86058
-	dc.w	$FF85,$A450	; VADD.B 21,26,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$416ABF01,$E1CF8D01,$ED84FCFB,$3262F40C
-	dc.w	$FE86,$C650	; VADD.B 6,28,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$8AA7F49E,$A36D8D8A,$45CC920C,$5F85539D
-	dc.w	$FF80,$F450	; VADD.B 16,31,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0A095495,$B5A90AB4,$47233481,$692D0B6C
-	dc.w	$FF48,$D550	; VADD.B 24,13,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$C64AEA3D,$29675D67,$6C916F59,$9AB88915
-	dc.w	$FFCA,$6A50	; VADD.B 26,22,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$32B11DF1,$92D5D906,$AA4823D5,$10164929
-	dc.w	$FF8A,$DE50	; VADD.B 26,29,14
-	dc.w	$FE39,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FED32E8A,$4DC3D9D2,$65D0455D,$326BD14B
-	lea	($020C00E6).l,a0
-	dc.w	$FE90,$0150	; VADD.B ind,16,1
-	dc.w	$FE39,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$D62B56D1,$9EF4FDBE,$C948CD37,$CF33CF57
-	lea	($020C0274).l,a0
-	dc.w	$FE18,$DD50	; VADD.B inc,13,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$A41C9943,$8A36266F,$0F6D8AD1,$5064218C
-	lea	($020C00C1).l,a0
-	dc.w	$FEE0,$2550	; VADD.B dec,18,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$F53EE2C2,$EFBE79CA,$320500D7,$7E1EE616
-	lea	($020C00FA).l,a5
-	dc.w	$FE2D,$BB50,$FFDA	; VADD.B dis,11,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$729AC481,$31465C5E,$8D7BD89C,$5FE58D57
-	move.l	#$FFFFFFE2,d5
-	lea	($020C032D).l,a2
-	dc.w	$FEF2,$F050,$5E46	; VADD.B idx,31,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$EADB142A,$E8A1232C,$D64CB1D4,$CFB5D9AE
-	move.l	#$00000022,d6
-	move.l	#$020C021A,(PTR).l
-	lea	($010D07EC).l,a0
-	dc.w	$FE30,$5950,$6F26,$0014,$FE5E	; VADD.B mi,5,9
-	dc.w	$FE39,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$8D6376C6,$1ACB7220,$5492134F,$1646FAD6
-	dc.w	$FEF8,$CC50,$7151	; VADD.B abs.w,28,28
+	dc.w	25,4
+	dc.l	$B0ADFDB7,$A1D88E97,$B05F8613,$722FBA3B
+	dc.w	$FF44,$0C4F	; P2C 20,28,28
 	dc.w	$FEB9,$C045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$3BDE6EFD,$CC0296F6,$097769B4,$C8BB1DD1
-	dc.w	$FE79,$1F50,$020C,$01B0	; VADD.B abs.l,1,31
+	dc.l	$A7AA31AC,$EEB4A9C8,$FBD6AF8A,$B106BDE9
+	move.w	#15,ccr
+	dc.w	$FF0A,$0F4F	; P2C 26,26,15
+	dc.w	$FE39,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	15,4
+	dc.l	$B0ADFDB7,$A1D88E97,$B05F8613,$722FBA3B
+	dc.w	$FF01,$024F	; P2C 17,17,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$7155D34C,$909B0FF6,$72207B90,$1DDD9B18
+	move.w	#2,ccr
+	dc.w	$FF0A,$024F	; P2C 26,27,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	2,4
+	dc.l	$B0ADFDB7,$A1D88E97,$B05F8613,$722FBA3B
+	dc.w	$FE02,$024F	; P2C 2,20,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FD42EBCB,$51541760,$F028C37D,$ABDA5FDF
+	move.w	#5,ccr
+	dc.w	$FE0B,$0D4F	; P2C 11,31,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	5,4
+	dc.l	$F9D54B6D,$5942BDD2,$50E38139,$5CC79526
+	lea	($020C0166).l,a3
+	dc.w	$FE13,$064F	; P2C ind,10,6
+	dc.w	$FE39,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$CE026B56,$4C54D672,$45BE9DD1,$D03DA998
+	lea	($020C0126).l,a0
+	move.w	#17,ccr
+	dc.w	$FE18,$0D4F	; P2C inc,13,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	17,4
+	dc.l	$A1C70272,$B88E2A4C,$E4572FB6,$640AF74A
+	lea	($020C0060).l,a3
+	dc.w	$FE63,$0F4F	; P2C dec,30,31
 	dc.w	$FEB9,$F045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$F8AE2DE5,$32C0F580,$96D4A308,$55ABF031
-	dc.w	$FE3A,$5550,p27-*	; VADD.B pc,5,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$C5797CBD,$4CCC639B,$1D4E8AAA,$8325C40E
-	move.l	#$00000006,d6
-	dc.w	$FEFB,$B350,$6920,p28-*+2-6	; VADD.B pcx,27,19
-	dc.w	$FEB9,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$EE2ABD96,$579089F8,$43DA6477,$3361C30C
-	dc.w	$FE7C,$0050,$059E,$059E,$059E,$059E	; VADD.B imm,0,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$25E21F9E,$DDF0469F,$9B068766,$923E4FE9
-	lea	($020C00E6).l,a1
-	dc.w	$FE11,$6B43	; VLOADM 6+12,ind
-	bsr.l	all
-	dc.l	$D7222C10,$EFE3DE9A,$E3E81B95,$4E06402F,$CBE8D093,$5870BFF0
-	dc.w	$FEC6,$5551	; VADD.W 6,21,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$17F53223,$9041CB9D,$0D46F082,$E6495808
-	dc.w	$FE01,$9351	; VADD.W 1,9,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$982901F5,$694FB15A,$3010C1D9,$7AF63654
-	dc.w	$FE47,$7651	; VADD.W 7,7,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$2FCAF74C,$A4501274,$00ECCBC2,$0FE4F9EA
-	dc.w	$FE4B,$8151	; VADD.W 11,8,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$F824B77B,$0BF45E04,$FC6E84BA,$28AEF6B6
-	dc.w	$FF4A,$6A51	; VADD.W 26,6,26
+	dc.l	$E0E6E4D0,$159F8E07,$C666E299,$8CCDABD0
+	lea	($020BFFFF).l,a3
+	move.w	#13,ccr
+	dc.w	$FE6B,$0A4F,$00A5	; P2C dis,19,26
 	dc.w	$FEB9,$A045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$55686D52,$33582AD9,$85891380,$7841BB1B
-	dc.w	$FF45,$DE51	; VADD.W 21,13,30
-	dc.w	$FEB9,$E045,$010D,$0000
+	dc.w	13,4
+	dc.l	$00C99FCB,$79A69A22,$2C61F0E2,$113CA48B
+	move.l	#$9C75FFDE,d1
+	lea	($020C00ED).l,a2
+	dc.w	$FE32,$0B4F,$122B	; P2C idx,11,11
+	dc.w	$FE39,$B045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$48237461,$22A55F36,$A7C8946C,$9C56F16B
-	dc.w	$FFC7,$D951	; VADD.W 23,29,25
-	dc.w	$FEB9,$9045,$010D,$0000
+	dc.l	$6908BFC4,$FE5B1AF6,$841A09F3,$699D0901
+	move.l	#$00000022,d3
+	move.l	#$020C008D,(PTR).l
+	lea	($010D07EC).l,a0
+	move.w	#8,ccr
+	dc.w	$FE70,$044F,$3B26,$0014,$01B5	; P2C mi,25,20
+	dc.w	$FEB9,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$54129291,$6494ED8B,$FC5ACF3F,$10E7D499
-	dc.w	$FFCB,$FB51	; VADD.W 27,31,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$A31C4CA0,$09B7CEF7,$0CAFF80B,$1AC01D0A
-	dc.w	$FE8F,$F351	; VADD.W 15,31,3
+	dc.w	8,4
+	dc.l	$0E69721C,$498A2AEB,$4B78A5B2,$3E6F11F9
+	dc.w	$FE38,$034F,$7031	; P2C abs.w,3,3
 	dc.w	$FE39,$3045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$D96320ED,$667B8119,$60C3E266,$D814DACB
-	dc.w	$FF8C,$8151	; VADD.W 28,24,1
+	dc.l	$C769C0F4,$C47C8827,$C065E581,$782D268B
+	move.w	#3,ccr
+	dc.w	$FE79,$074F,$020C,$0231	; P2C abs.l,12,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	3,4
+	dc.l	$1F8272D5,$1348D1C7,$68C0EE6A,$BAB2EE4A
+	dc.w	$FE3A,$034F,p23-*	; P2C pc,9,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$45DFDFDF,$DFDFDFFA,$4E545454,$545454D1
+	move.l	#$00000006,d4
+	move.w	#6,ccr
+	dc.w	$FE3B,$004F,$4920,p24-*+2-6	; P2C pcx,0,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	6,4
+	dc.l	$B2280DEA,$676A312C,$176ECCC6,$90BE76AD
+	bra.w	k25
+	cnop	0,2
+p14:	dc.b	$83,$B2,$33,$70,$16,$0B,$1B,$F2,$1F,$B8,$A2,$32,$E7,$94,$53,$BA
+	cnop	0,2
+p15:	dc.b	$F8,$1F,$80,$00,$80,$00,$FF,$00,$01,$00,$FF,$00,$00,$01,$00,$FF
+	cnop	0,2
+p17:	dc.b	$80,$FE,$01,$01,$80,$FE,$FE,$80,$01,$80,$FE,$7F,$00,$FE,$01,$00
+	cnop	0,2
+p18:	dc.b	$F8,$1F,$FF,$00,$01,$00,$00,$FF,$00,$01,$00,$00,$00,$01,$80,$00
+	cnop	0,2
+p20:	dc.b	$9B,$B2,$0A,$9D,$BC,$7A,$B1,$5F,$32,$71,$AE,$FB,$4D,$4D,$73,$9C
+	cnop	0,2
+p21:	dc.b	$77,$B3,$02,$56,$75,$CA,$8D,$3A,$FB,$D7,$D8,$E7,$CD,$21,$3A,$41
+	cnop	0,2
+p23:	dc.b	$7F,$01,$FF,$FF,$01,$00,$7F,$7F,$7F,$80,$FE,$FE,$7F,$80,$FE,$01
+	cnop	0,2
+p24:	dc.b	$90,$3D,$1C,$72,$DF,$47,$82,$8E,$75,$65,$29,$F7,$9C,$D6,$2A,$81
+	cnop	0,2
+k25:
+	dc.w	$FE3C,$014F,$3755,$52C0,$5964,$45C5	; P2C imm,16,1
 	dc.w	$FE39,$1045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$07EE46B5,$143AAED9,$D39B61D2,$79880EEE
-	dc.w	$FFC0,$3451	; VADD.W 16,19,20
+	dc.l	$007788EE,$2299CCBB,$55FF2288,$00BB0099
+	lea	($020C015A).l,a0
+	dc.w	$FE10,$6B43	; VLOADM 6+12,ind
+	bsr.l	all
+	dc.l	$5D44D2D0,$EFE3DE9A,$6ADF7DAD,$733492F3,$CBE8D093,$5870BFF0
+	move.w	#7,ccr
+	dc.w	$FEC0,$5550	; VADD.B 0,21,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	7,4
+	dc.l	$758E0AB6,$F9BBFCC6,$D1861ED5,$B5037023
+	dc.w	$FF05,$AB50	; VADD.B 21,10,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$A31AAC44,$A30FCDF3,$693C3F4F,$95C1F7E8
+	move.w	#18,ccr
+	dc.w	$FFCF,$0450	; VADD.B 31,16,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	18,4
+	dc.l	$FC36917B,$01159DED,$CEEC2F79,$B5832F2B
+	dc.w	$FECE,$BB50	; VADD.B 14,27,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$61BAEE3F,$72BC0E08,$9435A6F7,$A4E72E42
+	move.w	#6,ccr
+	dc.w	$FF09,$2550	; VADD.B 25,2,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	6,4
+	dc.l	$2B4958D9,$3F028C88,$7408DD8A,$62033B26
+	dc.w	$FFCE,$E950	; VADD.B 30,30,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$A8349E80,$90C4F47A,$F4DE20B0,$30002C54
+	move.w	#30,ccr
+	dc.w	$FFC4,$9C50	; VADD.B 20,25,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	30,4
+	dc.l	$A46A2FFB,$91D99167,$C2CA4F29,$E5835B7F
+	dc.w	$FFC7,$E750	; VADD.B 23,30,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$739CC195,$5B2A4B84,$E2AF7EC2,$52B28474
+	move.w	#16,ccr
+	dc.w	$FE0C,$0250	; VADD.B 12,0,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	16,4
+	dc.l	$88F99362,$8844FC7E,$E427984C,$29F77CD4
+	dc.w	$FF8E,$2250	; VADD.B 30,18,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$9C0F27CC,$713448CA,$FFA28902,$05709830
+	move.w	#17,ccr
+	dc.w	$FE8F,$6F50	; VADD.B 15,22,15
+	dc.w	$FE39,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	17,4
+	dc.l	$FCA19137,$F491307E,$F3DCAF1D,$FF9D26BA
+	dc.w	$FF88,$9850	; VADD.B 24,25,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$58E19B37,$319C8211,$A43DA6C3,$A22FE68F
+	lea	($020C0056).l,a1
+	move.w	#0,ccr
+	dc.w	$FE51,$B250	; VADD.B ind,11,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	0,4
+	dc.l	$BF2BB262,$12DB14D5,$7652DD98,$E4AACC6A
+	lea	($020C0287).l,a2
+	dc.w	$FEDA,$4450	; VADD.B inc,20,20
 	dc.w	$FEB9,$4045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$82DED03A,$36355EAC,$3952526B,$62BD9932
-	dc.w	$FE03,$3951	; VADD.W 3,3,9
-	dc.w	$FE39,$9045,$010D,$0000
+	dc.l	$2D9F56DE,$7E45F8CC,$9B7C5B20,$51CCD676
+	lea	($020C0082).l,a0
+	move.w	#8,ccr
+	dc.w	$FEE0,$5850	; VADD.B dec,21,24
+	dc.w	$FEB9,$8045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$B2C641DA,$CCF60232,$C186C4CC,$B028B596
-	lea	($020C0261).l,a2
-	dc.w	$FED2,$5551	; VADD.W ind,21,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0CBBC03B,$B99B9078,$2D7BBE7D,$D25D8BDE
-	lea	($020C0240).l,a0
-	dc.w	$FE18,$C451	; VADD.W inc,12,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$5D717724,$31A2AEB1,$8FD5AA13,$741A1B2E
-	lea	($020C00E5).l,a4
-	dc.w	$FEE4,$C551	; VADD.W dec,28,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$D07B87A6,$E431EBE4,$77B0EDE3,$195F5CD7
-	lea	($020C0194).l,a2
-	dc.w	$FE2A,$7751,$00C5	; VADD.W dis,7,7
-	dc.w	$FE39,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$18BB5EF8,$DFF4DA13,$F53C73F9,$B14CC1D0
-	move.l	#$6604001B,d7
-	lea	($020BFFA9).l,a2
-	dc.w	$FEF2,$D551,$7658	; VADD.W idx,29,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$E4516687,$2A2784FB,$0C2C618E,$48773F71
-	move.l	#$FFFFFFE9,d4
-	move.l	#$020C00FD,(PTR).l
-	lea	($010D07EC).l,a4
-	dc.w	$FEF4,$4451,$4F26,$0014,$01A3	; VADD.W mi,20,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$BCF1561B,$657BE34E,$A6C98E55,$4E559134
-	dc.w	$FEF8,$7A51,$7060	; VADD.W abs.w,23,26
+	dc.w	8,4
+	dc.l	$C45D216B,$E1606F14,$6F8F1730,$9B23249B
+	lea	($020C0061).l,a5
+	dc.w	$FEED,$AA50,$0058	; VADD.B dis,26,26
 	dc.w	$FEB9,$A045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$59CFDB39,$2600B96B,$BE79B557,$C313E140
-	dc.w	$FEB9,$7D51,$020C,$0291	; VADD.W abs.l,23,13
-	dc.w	$FE39,$D045,$010D,$0000
+	dc.l	$CEB9C68D,$731D244B,$A5F8ECF2,$406B97D9
+	move.l	#$FFFFFFF2,d6
+	lea	($020C012C).l,a3
+	move.w	#12,ccr
+	dc.w	$FE73,$8150,$6EA4	; VADD.B idx,8,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$F62AEA20,$061EC1F6,$96801371,$9F7FFD8C
+	move.l	#$0000000E,d4
+	move.l	#$020C022B,(PTR).l
+	lea	($010D07EC).l,a3
+	dc.w	$FE73,$9D50,$4B26,$0014,$FFE3	; VADD.B mi,9,29
+	dc.w	$FEB9,$D045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$B4971D41,$4FF110A6,$46FEAEC5,$2E53E96C
-	dc.w	$FE3A,$DD51,p30-*	; VADD.W pc,13,13
-	dc.w	$FE39,$D045,$010D,$0000
+	dc.l	$030C0832,$6C698747,$9D93C946,$02B02695
+	move.w	#13,ccr
+	dc.w	$FEF8,$1150,$7225	; VADD.B abs.w,17,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	13,4
+	dc.l	$FE27D792,$980306F1,$2C03664E,$D93225F2
+	dc.w	$FE79,$1050,$020C,$0140	; VADD.B abs.l,1,16
+	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$AEACEDDF,$EA0D7D7B,$DB78DE9B,$7D75FA9F
-	move.l	#$00000000,d7
-	dc.w	$FE3B,$4051,$7920,p31-*+2-0	; VADD.W pcx,4,0
+	dc.l	$9B0CD2BD,$1D462853,$09C13EEA,$EA85BE7A
+	move.w	#26,ccr
+	dc.w	$FE3A,$DD50,p27-*	; VADD.B pc,13,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	26,4
+	dc.l	$6A89ADAC,$09A00BA0,$163095E8,$97662CE5
+	move.l	#$00000004,d5
+	dc.w	$FE3B,$CE50,$5920,p28-*+2-4	; VADD.B pcx,12,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$4AE2C1AF,$9BA398B0,$8F205AE9,$15B4B336
+	move.w	#1,ccr
+	dc.w	$FEFC,$DC50,$EB57,$EB57,$EB57,$EB57	; VADD.B imm,29,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	1,4
+	dc.l	$EE63F389,$57C0729E,$88EAB49D,$ED0711EC
+	lea	($020C00E4).l,a4
+	dc.w	$FE14,$7B43	; VLOADM 7+12,ind
+	bsr.l	all
+	dc.l	$FF6983DA,$EFE3DE9A,$E3514261,$71988D61,$CBE8D093,$5870BFF0
+	dc.w	$FEC2,$CC51	; VADD.W 2,28,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$8A721B55,$C8F4BB68,$888C3D9F,$F277AA1C
+	move.w	#10,ccr
+	dc.w	$FF47,$8A51	; VADD.W 23,8,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	10,4
+	dc.l	$E58ED97A,$56D09DAC,$EBE97F38,$38930C66
+	dc.w	$FFCB,$B551	; VADD.W 27,27,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$C374DC7E,$E5781C10,$286A4DEE,$49CE5C84
+	move.w	#15,ccr
+	dc.w	$FE8C,$1851	; VADD.W 12,17,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	15,4
+	dc.l	$AAFC8624,$0267E65D,$C7787A7F,$89897A2B
+	dc.w	$FF4F,$0F51	; VADD.W 31,0,31
+	dc.w	$FEB9,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$930EF2BA,$7D09BF33,$DDD4AF5F,$1D8B227D
+	move.w	#10,ccr
+	dc.w	$FE4C,$4D51	; VADD.W 12,4,29
+	dc.w	$FEB9,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	10,4
+	dc.l	$09749520,$0BD9D6A8,$1A867F7E,$25BEC466
+	dc.w	$FF46,$B351	; VADD.W 22,11,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$DEBD2F83,$C2BA5DC1,$D144D3AA,$4D950BC1
+	move.w	#1,ccr
+	dc.w	$FE80,$F051	; VADD.W 0,31,0
 	dc.w	$FE39,$0045,$010D,$0000
 	bsr.l	chk
+	dc.w	1,4
+	dc.l	$453600A4,$E473F05F,$F5427C25,$AE49992A
+	dc.w	$FF08,$A351	; VADD.W 24,10,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$2254275A,$1ACB1CCB,$61B760CC,$2E5303B9
-	dc.w	$FE3C,$4451,$2E06,$2E06,$2E06,$2E06	; VADD.W imm,4,4
+	dc.l	$BF66E369,$8C84396F,$232B7DF8,$8FC5D05E
+	move.w	#14,ccr
+	dc.w	$FF8D,$DD51	; VADD.W 29,29,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	14,4
+	dc.l	$12E82A40,$17B2AD50,$350CFEFC,$4B7C88CC
+	dc.w	$FE85,$1351	; VADD.W 5,17,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$15E3ED8D,$51A66B2D,$48BCD302,$4FF76A82
+	move.w	#12,ccr
+	dc.w	$FF8B,$B951	; VADD.W 27,27,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$C374DC7E,$E5781C10,$286A4DEE,$49CE5C84
+	lea	($020C013B).l,a4
+	dc.w	$FED4,$AA51	; VADD.W ind,26,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$9E809DFF,$5E6B32F6,$BBE42C94,$D147CE82
+	lea	($020C0093).l,a4
+	move.w	#8,ccr
+	dc.w	$FE1C,$D451	; VADD.W inc,13,4
 	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$8B77A52A,$5FA8DCB7,$BDDBD819,$A2204934
-	lea	($020C01C2).l,a4
-	dc.w	$FE94,$3B43	; VLOADM 19+12,ind
-	bsr.l	all
-	dc.l	$A25EDD29,$EFE3DE9A,$E4001E2E,$771C79AB,$CBE8D093,$5870BFF0
-	dc.w	$FEC2,$A452	; VSUB.B 2,26,20
-	dc.w	$FEB9,$4045,$010D,$0000
+	dc.w	8,4
+	dc.l	$C80047F5,$C3734CE9,$173B8058,$FA4B0D20
+	lea	($020C0237).l,a2
+	dc.w	$FE22,$CD51	; VADD.W dec,12,13
+	dc.w	$FE39,$D045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$7FD93498,$40904AD6,$833A4001,$2BFF6F92
+	dc.l	$C469D195,$56F7862F,$E45ED875,$D3886B8D
+	lea	($020C0255).l,a5
+	move.w	#28,ccr
+	dc.w	$FE2D,$BB51,$FFEF	; VADD.W dis,11,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	28,4
+	dc.l	$7C3D9079,$22BFC4F1,$F0B08A07,$6E8F726F
+	move.l	#$B548000C,d3
+	lea	($020C0265).l,a2
+	dc.w	$FE32,$1951,$32FC	; VADD.W idx,1,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0857745B,$22AC6321,$CF88B6CE,$C7C03202
+	move.l	#$FFFFFFE9,d6
+	move.l	#$020BFF19,(PTR).l
+	lea	($010D07EC).l,a5
+	move.w	#19,ccr
+	dc.w	$FE35,$8851,$6F26,$0014,$01E2	; VADD.W mi,8,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	19,4
+	dc.l	$36A19DA5,$27EFDDC6,$95F6CA30,$F47F3A1B
+	dc.w	$FEB8,$5651,$725E	; VADD.W abs.w,21,6
+	dc.w	$FE39,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$ECCFD38E,$CC9BDF94,$B435E442,$F1F0C7AE
+	move.w	#26,ccr
+	dc.w	$FEB9,$7251,$020C,$01CB	; VADD.W abs.l,23,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	26,4
+	dc.l	$FBCAEE9F,$FA37EA9C,$134467DA,$BA5EEB6C
+	dc.w	$FEFA,$FF51,p30-*	; VADD.W pc,31,31
+	dc.w	$FEB9,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$3CCBF76C,$2FA35A1F,$A7A04876,$29860063
+	move.l	#$00000006,d7
+	move.w	#25,ccr
+	dc.w	$FE7B,$F651,$7920,p31-*+2-6	; VADD.W pcx,15,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	25,4
+	dc.l	$5A0FA035,$6916352A,$AF73CF6E,$DF20BE48
+	dc.w	$FE3C,$9951,$0BAB,$A573,$1AA2,$07EE	; VADD.W imm,9,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$140219CE,$3D4E6B0F,$DB335C41,$E26239F0
+	lea	($020C0066).l,a3
+	dc.w	$FE13,$1B43	; VLOADM 1+12,ind
+	bsr.l	all
+	dc.l	$480B55DD,$EFE3DE9A,$CD070833,$678E8D7B,$CBE8D093,$5870BFF0
+	move.w	#24,ccr
+	dc.w	$FE85,$DB52	; VSUB.B 5,29,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	24,4
+	dc.l	$B104882A,$E1AD5C23,$F600486D,$AD75B2C3
 	dc.w	$FE01,$E152	; VSUB.B 1,14,1
 	dc.w	$FE39,$1045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$7B8D79E3,$0D0C69A4,$D5CC3D12,$7AB812C8
-	dc.w	$FE4A,$F152	; VSUB.B 10,15,17
-	dc.w	$FEB9,$1045,$010D,$0000
+	dc.l	$61673EEB,$D5909514,$7C9CE2C4,$541B9F58
+	move.w	#9,ccr
+	dc.w	$FF4A,$B452	; VSUB.B 26,11,20
+	dc.w	$FEB9,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$1423A23D,$99017347,$BACAFA64,$0CF22A38
-	dc.w	$FE4B,$D552	; VSUB.B 11,13,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$BD3CFE1C,$E3558BB7,$56714306,$33A6FFF2
-	dc.w	$FE03,$1352	; VSUB.B 3,1,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$A22A59F6,$A791E88B,$75095BAC,$A2A438FD
-	dc.w	$FFC1,$B952	; VSUB.B 17,27,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$AE3F7303,$2AE65DAD,$706DDEFA,$6EF0FE5D
-	dc.w	$FF86,$8C52	; VSUB.B 22,24,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$248D2361,$73A4349A,$4CDD574A,$FD5AAAA8
-	dc.w	$FE8F,$9D52	; VSUB.B 15,25,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CE8A80FB,$F72BD214,$A77E9F9C,$EC8714C3
-	dc.w	$FE05,$5352	; VSUB.B 5,5,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FFCD,$EE52	; VSUB.B 29,30,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$79B892B9,$2CFACEE7,$AB1E7214,$FF6390C2
-	dc.w	$FFC1,$4C52	; VSUB.B 17,20,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$6BB6925B,$A78FD78F,$C970469D,$1F0D455A
-	dc.w	$FE09,$1D52	; VSUB.B 9,1,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$C9C73809,$41166772,$14467946,$CA905D32
-	lea	($020C01E3).l,a1
-	dc.w	$FE11,$EE52	; VSUB.B ind,14,14
-	dc.w	$FE39,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$2189BD6C,$270C04F8,$C7385860,$51D3A97B
-	lea	($020C017D).l,a5
-	dc.w	$FE9D,$2852	; VSUB.B inc,18,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$4BFDAA71,$EE8CF4CA,$CA812503,$E0C9B719
-	lea	($020C018C).l,a1
-	dc.w	$FEE1,$DD52	; VSUB.B dec,29,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$3BF54F3A,$1B6659B7,$4B336738,$028FF812
-	lea	($020C018D).l,a4
-	dc.w	$FE2C,$6952,$0051	; VSUB.B dis,6,9
-	dc.w	$FE39,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$640DE537,$B1225FD1,$AF47B598,$E34A42AC
-	move.l	#$FFFFFFDD,d1
-	lea	($020C0143).l,a3
-	dc.w	$FEF3,$AF52,$1E72	; VSUB.B idx,26,31
-	dc.w	$FEB9,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$EDDB4551,$3A66B80E,$8839B2DC,$4971D45F
-	move.l	#$00000023,d5
-	move.l	#$020C004D,(PTR).l
-	lea	($010D07EC).l,a3
-	dc.w	$FEF3,$6652,$5D26,$0014,$00B1	; VSUB.B mi,22,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$5D4517E4,$038AA47C,$EDF4D785,$A880F5D5
-	dc.w	$FEF8,$AA52,$70C6	; VSUB.B abs.w,26,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$B4AEBE4E,$23E14C32,$DB302089,$C90BAE7A
-	dc.w	$FE39,$DD52,$020C,$0118	; VSUB.B abs.l,13,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$1EA36EAE,$8E7A01AA,$20A4CE83,$649391A0
-	dc.w	$FE3A,$2352,p33-*	; VSUB.B pc,2,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$C350B8A5,$08144A88,$67DBF0C2,$89124D3B
-	move.l	#$00000002,d4
-	dc.w	$FEBB,$8852,$4920,p34-*+2-2	; VSUB.B pcx,24,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$30BECB9C,$459AFA17,$CE249127,$801A8E41
-	dc.w	$FE3C,$BB52,$57C1,$F506,$1DAA,$487D	; VSUB.B imm,11,11
+	dc.w	9,4
+	dc.l	$1384EB2B,$83422A2D,$3B1C1CD9,$DC2EE441
+	dc.w	$FE0B,$7B52	; VSUB.B 11,7,11
 	dc.w	$FE39,$B045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$9AAFFABD,$EA0EAA47,$2E46A68F,$2D25B330
-	lea	($020C00EC).l,a1
-	dc.w	$FE11,$1B43	; VLOADM 1+12,ind
-	bsr.l	all
-	dc.l	$556AEA7A,$EFE3DE9A,$FFC33751,$792CE101,$CBE8D093,$5870BFF0
-	dc.w	$FE40,$9553	; VSUB.W 0,9,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$F529810D,$8419D675,$BEFF7FE9,$C4B53002
-	dc.w	$FE08,$B853	; VSUB.W 8,11,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$411B5AF6,$4A0A794F,$3CC3C27B,$5A790D46
-	dc.w	$FECF,$C653	; VSUB.W 15,28,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$8B019F53,$73D44BF6,$FF81073F,$9CA45AC0
-	dc.w	$FE8A,$F253	; VSUB.W 10,31,2
-	dc.w	$FE39,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$62427B62,$FB0835A5,$9D9F1E28,$36CDF5BA
-	dc.w	$FE4F,$0653	; VSUB.W 15,0,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$419F3452,$E7109132,$97C8216E,$ABEA191F
-	dc.w	$FE41,$1953	; VSUB.W 1,1,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FFC7,$5553	; VSUB.W 23,21,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$ECA3332D,$5A63521A,$A0170425,$A9D3BD13
-	dc.w	$FEC6,$9D53	; VSUB.W 6,25,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0D3C7AF9,$646BB531,$0453A368,$4B3EE39E
-	dc.w	$FE01,$9753	; VSUB.W 1,9,7
+	dc.l	$7EEFC6F7,$264BBC7C,$84C111D3,$CBF787D1
+	move.w	#2,ccr
+	dc.w	$FE07,$5752	; VSUB.B 7,5,7
 	dc.w	$FE39,$7045,$010D,$0000
 	bsr.l	chk
+	dc.w	2,4
+	dc.l	$297DBFD5,$233462E6,$AAC5DED1,$00DDD90F
+	dc.w	$FECF,$5A52	; VSUB.B 15,21,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$C5AACD26,$AF398B15,$AEC4C8D0,$F762E193
-	dc.w	$FFCF,$CC53	; VSUB.W 31,28,28
+	dc.l	$2A115A03,$26E0FBCA,$11EDA587,$ABEA6944
+	move.w	#8,ccr
+	dc.w	$FF43,$2252	; VSUB.B 19,2,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	8,4
+	dc.l	$0AE844CB,$DC4F9C9A,$15DCE1CE,$056484F8
+	dc.w	$FECF,$8C52	; VSUB.B 15,24,28
 	dc.w	$FEB9,$C045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$7DDB4D0A,$6D291F81,$413793C1,$D59C70FB
-	dc.w	$FF83,$4853	; VSUB.W 19,20,8
-	dc.w	$FE39,$8045,$010D,$0000
+	dc.l	$2BFA9FF0,$22C84ECE,$58126FC9,$FD3F315B
+	move.w	#11,ccr
+	dc.w	$FF83,$3052	; VSUB.B 19,19,0
+	dc.w	$FE39,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$B2206812,$A75744AF,$19B211D4,$216061F3
-	dc.w	$FE04,$4953	; VSUB.W 4,4,9
-	dc.w	$FE39,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
+	dc.w	11,4
 	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C0070).l,a2
-	dc.w	$FE92,$B753	; VSUB.W ind,27,7
-	dc.w	$FE39,$7045,$010D,$0000
+	dc.w	$FFC8,$6652	; VSUB.B 24,22,22
+	dc.w	$FEB9,$6045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$09A4C571,$AC32E84F,$B6E93A55,$81874275
-	lea	($020C00DA).l,a4
-	dc.w	$FE1C,$1D53	; VSUB.W inc,1,13
-	dc.w	$FE39,$D045,$010D,$0000
+	dc.l	$96B27FCA,$88B6C616,$40E4B83E,$44FD9AAD
+	move.w	#14,ccr
+	dc.w	$FFCE,$1B52	; VSUB.B 30,17,27
+	dc.w	$FEB9,$B045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$227FECD3,$B62738DB,$CDB311BF,$D8EF02C7
-	lea	($020C0161).l,a0
-	dc.w	$FE20,$9953	; VSUB.W dec,9,9
+	dc.w	14,4
+	dc.l	$968045F4,$CAC264E8,$5AC56520,$55F49932
+	dc.w	$FF8E,$5952	; VSUB.B 30,21,9
 	dc.w	$FE39,$9045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$23654360,$B3D0D1BE,$C16E9B6D,$66667D5D
-	lea	($020C025F).l,a4
-	dc.w	$FE2C,$4953,$FEDA	; VSUB.W dis,4,9
-	dc.w	$FE39,$9045,$010D,$0000
+	dc.l	$6F5A8DBE,$9D96A253,$AE7BBD96,$B1CEC65A
+	lea	($020C005A).l,a1
+	move.w	#14,ccr
+	dc.w	$FE11,$4452	; VSUB.B ind,4,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	14,4
+	dc.l	$46DF7ABD,$8CCC9138,$0DC5FA02,$156F84F0
+	lea	($020C0200).l,a4
+	dc.w	$FEDC,$C452	; VSUB.B inc,28,20
+	dc.w	$FEB9,$4045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$F095ADD6,$301DA428,$D1B3FC97,$A46F0206
-	move.l	#$FFFFFFED,d1
-	lea	($020C0188).l,a3
-	dc.w	$FE33,$2253,$1C6A	; VSUB.W idx,2,2
-	dc.w	$FE39,$2045,$010D,$0000
+	dc.l	$1C14976A,$D5E82518,$D4B751E1,$827B1779
+	lea	($020C017F).l,a4
+	move.w	#8,ccr
+	dc.w	$FEE4,$3352	; VSUB.B dec,19,19
+	dc.w	$FEB9,$3045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$8184F39D,$841FAF2C,$0AF7FBA5,$5FB960EE
-	move.l	#$00000020,d5
-	move.l	#$020BFF2A,(PTR).l
-	lea	($010D07EC).l,a5
-	dc.w	$FE75,$F953,$5B26,$0014,$01D8	; VSUB.W mi,15,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$95E6F75B,$D723D6D7,$AD8D5494,$C3886ABE
-	dc.w	$FEB8,$5553,$7179	; VSUB.W abs.w,21,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$D971B1BD,$AE68B1D4,$ED46ED79,$60F56EF0
-	dc.w	$FE39,$4453,$020C,$024D	; VSUB.W abs.l,4,4
+	dc.w	8,4
+	dc.l	$771F4B90,$829AA7E1,$1C51CB77,$920A72F8
+	lea	($020BFFD2).l,a0
+	dc.w	$FEA8,$3452,$0085	; VSUB.B dis,19,4
 	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$552284A0,$5EA7B399,$D346B34E,$50F53768
-	dc.w	$FE3A,$0853,p36-*	; VSUB.W pc,0,8
-	dc.w	$FE39,$8045,$010D,$0000
+	dc.l	$66192D21,$B653C5D4,$06B38228,$A935F0B9
+	move.l	#$FFFFFFE3,d2
+	lea	($020C01BF).l,a0
+	move.w	#19,ccr
+	dc.w	$FEB0,$4352,$2CC8	; VSUB.B idx,20,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	19,4
+	dc.l	$3D198EA9,$D73D014E,$7904B57B,$BA8775CE
+	move.l	#$FFFFFFFC,d3
+	move.l	#$020C021B,(PTR).l
+	lea	($010D07EC).l,a1
+	dc.w	$FE31,$4452,$3926,$0014,$0069	; VSUB.B mi,4,4
+	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$8DD15018,$1B202821,$62721BD3,$AE2E4A93
-	move.l	#$00000006,d5
-	dc.w	$FE3B,$8853,$5920,p37-*+2-6	; VSUB.W pcx,8,8
-	dc.w	$FE39,$8045,$010D,$0000
+	dc.l	$00A0A48D,$708CC0A3,$9DEE1FAB,$79DA11EC
+	move.w	#22,ccr
+	dc.w	$FE78,$2852,$717C	; VSUB.B abs.w,2,24
+	dc.w	$FEB9,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	22,4
+	dc.l	$78FA78AE,$58572845,$3AD8D62A,$2FE412AF
+	dc.w	$FE39,$AA52,$020C,$007C	; VSUB.B abs.l,10,10
+	dc.w	$FE39,$A045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$ECF1AD34,$97641DF8,$6768D8E8,$8EBECA4C
+	dc.l	$1E8A1586,$9EB0B741,$71BD0696,$95FAFF92
+	move.w	#21,ccr
+	dc.w	$FEFA,$9052,p33-*	; VSUB.B pc,25,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	21,4
+	dc.l	$5F19302C,$7C329991,$9DEC80F7,$BC37AAAD
+	move.l	#$00000005,d2
+	dc.w	$FE3B,$D452,$2920,p34-*+2-5	; VSUB.B pcx,13,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$18E52E08,$53E64A08,$58E8BE27,$59843BD3
+	move.w	#0,ccr
+	dc.w	$FEFC,$EE52,$8B9C,$CBD7,$B459,$5A3C	; VSUB.B imm,30,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	0,4
+	dc.l	$C97E84E9,$94892081,$EF53C581,$E4A73CEE
+	lea	($020C00CA).l,a1
+	dc.w	$FE91,$2B43	; VLOADM 18+12,ind
+	bsr.l	all
+	dc.l	$85A22CA1,$EFE3DE9A,$3D514033,$6CFCC07B,$CBE8D093,$5870BFF0
+	dc.w	$FE80,$0953	; VSUB.W 0,16,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$5F19302C,$7C329991,$9DEC80F7,$BC37AAAD
+	move.w	#7,ccr
+	dc.w	$FF49,$E953	; VSUB.W 25,14,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	7,4
+	dc.l	$98943D6A,$BD37F6CF,$48CA9ED5,$4752014B
+	dc.w	$FFC6,$A453	; VSUB.W 22,26,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$18267F8A,$477A96B7,$BDDDA543,$6E30971A
+	move.w	#25,ccr
+	dc.w	$FE8C,$F253	; VSUB.W 12,31,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	25,4
+	dc.l	$7ACD4C48,$6548A683,$40D853D4,$7DC39966
+	dc.w	$FF02,$7453	; VSUB.W 18,7,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$2185A736,$A87309A6,$3259A53D,$63C52FF7
+	move.w	#16,ccr
+	dc.w	$FE4B,$BE53	; VSUB.W 11,11,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	16,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	dc.w	$FFC0,$CC53	; VSUB.W 16,28,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$C22DE751,$2C350553,$55549FBF,$247E485B
+	move.w	#28,ccr
+	dc.w	$FE88,$A053	; VSUB.W 8,26,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	28,4
+	dc.l	$7F4A41B2,$8F8D916E,$623870FC,$8BEF3C18
+	dc.w	$FE0F,$1353	; VSUB.W 15,1,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$C804BC70,$15F873CE,$651F3A5D,$B537AC18
+	move.w	#29,ccr
+	dc.w	$FF0B,$9953	; VSUB.W 27,9,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	29,4
+	dc.l	$CCB59C93,$E1B0F5A7,$E7DFE794,$39BCEB15
+	dc.w	$FFC2,$1E53	; VSUB.W 18,17,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$E2A27C15,$97E38565,$5C48BBE4,$50DC8644
+	move.w	#16,ccr
+	dc.w	$FE03,$3B53	; VSUB.W 3,3,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	16,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	lea	($020C019F).l,a4
+	dc.w	$FE14,$1353	; VSUB.W ind,1,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0C961153,$1F6F1A34,$BE151D4E,$6A9525C6
+	lea	($020C01A3).l,a2
+	move.w	#0,ccr
+	dc.w	$FEDA,$8C53	; VSUB.W inc,24,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	0,4
+	dc.l	$E4999D72,$509E8084,$8CF146D0,$494E6BEC
+	lea	($020C01B1).l,a0
+	dc.w	$FE20,$0053	; VSUB.W dec,0,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$51B28B91,$14ADD2E7,$9CC28776,$125D93F6
+	lea	($020C032B).l,a0
+	move.w	#28,ccr
+	dc.w	$FE28,$1F53,$FEE5	; VSUB.W dis,1,15
+	dc.w	$FE39,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	28,4
+	dc.l	$EE78DF74,$C697296E,$B7927A97,$4F26B588
+	move.l	#$0000001D,d4
+	lea	($020C0142).l,a3
+	dc.w	$FE33,$AA53,$4CCE	; VSUB.W idx,10,10
+	dc.w	$FE39,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$33F080D2,$8C0CD89C,$9D09111E,$A806D036
+	move.l	#$FFFFFFED,d6
+	move.l	#$020C0375,(PTR).l
+	lea	($010D07EC).l,a5
+	move.w	#17,ccr
+	dc.w	$FEB5,$3353,$6D26,$0014,$FE5C	; VSUB.W mi,19,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	17,4
+	dc.l	$94C03A5C,$94A6897C,$EF4A8D39,$2E88F28B
+	dc.w	$FEF8,$3953,$700D	; VSUB.W abs.w,19,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$56954229,$AD6C42CB,$3F84B0A0,$1422DA16
+	move.w	#29,ccr
+	dc.w	$FEF9,$0053,$020C,$00BB	; VSUB.W abs.l,16,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	29,4
+	dc.l	$375735B5,$F2091FFA,$A1DC51C8,$C8E989A6
+	dc.w	$FEBA,$3653,p36-*	; VSUB.W pc,19,6
+	dc.w	$FE39,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$6F260ACB,$52C7F61F,$898F2FD5,$88042E65
+	move.l	#$00000003,d7
+	move.w	#26,ccr
+	dc.w	$FE3B,$1153,$7920,p37-*+2-3	; VSUB.W pcx,1,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	26,4
+	dc.l	$F992A0D2,$433C165C,$BE47C03C,$4FDEADB7
 	bra.w	k38
 	cnop	0,2
-p27:	dc.b	$4A,$BA,$E4,$9C,$06,$B5,$E6,$F3,$B6,$B0,$A6,$B7,$43,$05,$0E,$2E
+p27:	dc.b	$01,$01,$7F,$7F,$FF,$01,$FE,$01,$FE,$00,$00,$FF,$7F,$FF,$80,$7F
 	cnop	0,2
-p28:	dc.b	$44,$BC,$9F,$DB,$81,$99,$B0,$81,$CE,$FF,$0F,$74,$6E,$4C,$97,$33
+p28:	dc.b	$74,$11,$3B,$37,$7A,$C9,$CD,$5E,$C2,$67,$8E,$63,$7C,$7B,$AD,$0F
 	cnop	0,2
-p30:	dc.b	$FA,$15,$D0,$9E,$9A,$1C,$6C,$D5,$94,$7A,$2F,$D6,$4F,$22,$11,$33
+p30:	dc.b	$A9,$BD,$04,$B2,$B2,$9A,$9A,$EC,$C9,$CC,$99,$17,$0B,$FB,$DD,$E6
 	cnop	0,2
-p31:	dc.b	$C4,$E3,$B0,$36,$E9,$29,$6E,$1A,$D1,$E2,$B6,$B9,$BA,$39,$E8,$8B
+p31:	dc.b	$C0,$AC,$1D,$BA,$A9,$7E,$13,$E4,$97,$F6,$27,$07,$40,$3C,$CB,$08
 	cnop	0,2
-p33:	dc.b	$2C,$0E,$07,$E3,$76,$16,$78,$26,$D1,$7C,$F2,$26,$8B,$8A,$44,$0C
+p33:	dc.b	$49,$1B,$6E,$54,$14,$92,$5B,$E9,$57,$F2,$A0,$B9,$74,$C9,$82,$A7
 	cnop	0,2
-p34:	dc.b	$2F,$B9,$43,$5D,$26,$0C,$CB,$F3,$9A,$09,$73,$CE,$69,$B6,$2B,$4D
+p34:	dc.b	$AC,$84,$A3,$8D,$03,$11,$3C,$27,$8C,$76,$1A,$4E,$7A,$04,$30,$BA
 	cnop	0,2
-p36:	dc.b	$94,$83,$D7,$42,$FF,$AB,$F4,$AA,$FF,$45,$44,$F9,$80,$25,$B9,$26
+p36:	dc.b	$C0,$2E,$E3,$A3,$E6,$BD,$39,$31,$1A,$B0,$D6,$51,$9A,$B3,$20,$FC
 	cnop	0,2
-p37:	dc.b	$A0,$E0,$A2,$E4,$83,$BC,$0A,$29,$FB,$0A,$42,$EB,$1F,$70,$80,$47
+p37:	dc.b	$67,$D5,$9E,$19,$92,$54,$7E,$B8,$BE,$55,$22,$88,$04,$3D,$F1,$A1
 	cnop	0,2
 k38:
-	dc.w	$FEFC,$0453,$4812,$4812,$4812,$4812	; VSUB.W imm,16,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$4CA2CA92,$96938CA2,$AD66A5E2,$E74A8E14
-	lea	($020C01DE).l,a0
-	dc.w	$FE10,$2B43	; VLOADM 2+12,ind
-	bsr.l	all
-	dc.l	$2ED774AF,$EFE3DE9A,$FFC16651,$6D6CF07B,$CBE8D093,$5870BFF0
-	dc.w	$FE01,$8B54	; VADDUS.B 1,8,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$90FFDBFF,$FFFF7D6B,$FFFFE7FF,$FFDDFF86
-	dc.w	$FF4A,$8854	; VADDUS.B 26,8,24
-	dc.w	$FEB9,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$F3FFBEFF,$E5FF6172,$FFFFF0FF,$F342FFD8
-	dc.w	$FE42,$2354	; VADDUS.B 2,2,19
-	dc.w	$FEB9,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFD454,$FFC2FF04,$58FF7426,$FFFF5E8C
-	dc.w	$FECF,$CC54	; VADDUS.B 15,28,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFF12,$A0E4AAFF,$FFFFD2FF,$FFFFFFFF
-	dc.w	$FE01,$1F54	; VADDUS.B 1,1,15
-	dc.w	$FE39,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$A2FFFF82,$FFFFD056,$E2FF2EFF,$FFFFA450
-	dc.w	$FE4D,$9E54	; VADDUS.B 13,9,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFB8C1,$FFFF73FF,$FF3CFF06,$FF6560CC
-	dc.w	$FFC1,$EE54	; VADDUS.B 17,30,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFE,$FFFFE6FF,$FFFFFF6A,$FFFF8AFF
-	dc.w	$FF8F,$B354	; VADDUS.B 31,27,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFF5A91,$FDFFFFFF,$B270FFFF,$C3FFFCF4
-	dc.w	$FE01,$1054	; VADDUS.B 1,1,0
-	dc.w	$FE39,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$A2FFFF82,$FFFFD056,$E2FF2EFF,$FFFFA450
-	dc.w	$FFCF,$0854	; VADDUS.B 31,16,24
-	dc.w	$FEB9,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFF57F5,$FFFFFFC2,$FFB1FFFF,$78CDFF85
-	dc.w	$FFC6,$3654	; VADDUS.B 22,19,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFA6,$FFD2FF36,$EFFF9594,$FFFF77AB
-	dc.w	$FF00,$3D54	; VADDUS.B 16,3,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFF6CFF,$FFFFFFFF,$FFE8FFFF,$F2FFFFFF
-	lea	($020C00BA).l,a3
-	dc.w	$FE13,$1F54	; VADDUS.B ind,1,15
-	dc.w	$FE39,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFAFFFF,$FFFF91A4,$FFFF27FF,$FFFFA049
-	lea	($020C00E1).l,a2
-	dc.w	$FEDA,$CC54	; VADDUS.B inc,28,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFF18,$C6FFFFFF,$FFFFFFFF,$FFFFFFFF
-	lea	($020C02B1).l,a5
-	dc.w	$FEE5,$4254	; VADDUS.B dec,20,18
-	dc.w	$FEB9,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$4FFFFFFF,$FFC7FBFF,$B6CEFFFF,$FFFFCE34
-	lea	($020C015D).l,a5
-	dc.w	$FEAD,$1954,$0112	; VADDUS.B dis,17,9
-	dc.w	$FE39,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$47F9FF7C,$DFABFFCD,$FFFFFFFF,$F7FF2A4B
-	move.l	#$4DE2FFE9,d6
-	lea	($020C0239).l,a2
-	dc.w	$FE32,$3354,$64A8	; VADDUS.B idx,3,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFA3,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
-	move.l	#$FFFFFFE7,d7
-	move.l	#$020C00F1,(PTR).l
-	lea	($010D07EC).l,a0
-	dc.w	$FEF0,$7F54,$7D26,$0014,$00BF	; VADDUS.B mi,23,31
-	dc.w	$FEB9,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$F2FFFFFF,$A8FFFFFF,$BEFFABF2,$5CFFFFFF
-	dc.w	$FE38,$6654,$7263	; VADDUS.B abs.w,6,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$F7AEFFC5,$856F31FF,$60F281FF
-	dc.w	$FEB9,$A254,$020C,$0299	; VADDUS.B abs.l,26,2
-	dc.w	$FE39,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$BADAC05C,$62FFE8FF,$DEEFCDFF,$FF3FFFF3
-	dc.w	$FE7A,$D454,p40-*	; VADDUS.B pc,13,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
-	move.l	#$00000007,d3
-	dc.w	$FEFB,$9954,$3920,p41-*+2-7	; VADDUS.B pcx,25,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFAE,$FF78FFFF,$FF8DF7FF,$FF946DFF
-	dc.w	$FEBC,$CD54,$6595,$ADA5,$265A,$DEA8	; VADDUS.B imm,28,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFBD,$ECFFFFFF,$FFFFFFFF,$FFFFFFFF
-	lea	($020C0092).l,a3
-	dc.w	$FE93,$2B43	; VLOADM 18+12,ind
-	bsr.l	all
-	dc.l	$97C5B44D,$EFE3DE9A,$79815ED4,$8DB75C07,$CBE8D093,$5870BFF0
-	dc.w	$FE06,$0055	; VADDUS.W 6,0,0
-	dc.w	$FE39,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFF60FE,$FFFFFFFF
-	dc.w	$FF0A,$C355	; VADDUS.W 26,12,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$F175FFFF,$FFFFF1EB,$CF8CFFFF,$CA45FFFF
-	dc.w	$FF40,$F455	; VADDUS.W 16,15,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
-	dc.w	$FEC8,$5555	; VADDUS.W 8,21,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$D7971108,$F2556361,$CBDFE993,$A4F8FFFF
-	dc.w	$FF42,$6855	; VADDUS.W 18,6,24
-	dc.w	$FEB9,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFF6180,$BDA0FFFF
-	dc.w	$FE42,$2E55	; VADDUS.W 2,2,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$C5FEFFFF,$FFFFFFFF,$FFFFFFFF
-	dc.w	$FF06,$BC55	; VADDUS.W 22,11,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
-	dc.w	$FE86,$9655	; VADDUS.W 6,25,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FE62FFFF,$89AB9D3F,$D859FFFF
-	dc.w	$FF8B,$B555	; VADDUS.W 27,27,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFCDFA,$FFFFA396,$FFFF30A4,$1E4A8BF4
-	dc.w	$FF49,$CB55	; VADDUS.W 25,12,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
-	dc.w	$FE80,$7055	; VADDUS.W 0,23,0
-	dc.w	$FE39,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFB2D1,$FFFFFFFF
-	dc.w	$FE85,$A955	; VADDUS.W 5,26,9
-	dc.w	$FE39,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFE440,$8512FFFF
-	lea	($020C0280).l,a4
-	dc.w	$FED4,$AE55	; VADDUS.W ind,26,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFB055,$FFFFFFFF,$9723FFFF
-	lea	($020C010E).l,a5
-	dc.w	$FE1D,$0055	; VADDUS.W inc,0,0
-	dc.w	$FE39,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
-	lea	($020C02A6).l,a1
-	dc.w	$FEA1,$E355	; VADDUS.W dec,30,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFBE94,$FFFFFFFF,$FFFFFFFF
-	lea	($020C014B).l,a2
-	dc.w	$FEEA,$BB55,$FFA3	; VADDUS.W dis,27,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
-	move.l	#$0000001F,d6
-	lea	($020C0175).l,a0
-	dc.w	$FEF0,$9A55,$6A38	; VADDUS.W idx,25,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$A921FFFF,$EF27FFFF,$79F8FFFF
-	move.l	#$00000023,d1
-	move.l	#$020BFF8C,(PTR).l
-	lea	($010D07EC).l,a5
-	dc.w	$FEB5,$FC55,$1D26,$0014,$0187	; VADDUS.W mi,31,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
-	dc.w	$FE38,$8855,$7025	; VADDUS.W abs.w,8,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$5959815A,$FFFF8A4F,$D3F3D81D,$E4E8FFFF
-	dc.w	$FEF9,$D155,$020C,$00A1	; VADDUS.W abs.l,29,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CF23FFFF,$8FF0FFFF,$FFFFFFFF,$FFFFFFFF
-	dc.w	$FE3A,$0055,p43-*	; VADDUS.W pc,0,0
-	dc.w	$FE39,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
-	move.l	#$00000006,d7
-	dc.w	$FE7B,$1755,$7920,p44-*+2-6	; VADDUS.W pcx,1,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$D299FFFF,$FFFFA087,$FFFF38B8,$FFFFA46A
-	dc.w	$FEFC,$7F55,$905D,$1954,$48BA,$F8AE	; VADDUS.W imm,23,31
-	dc.w	$FEB9,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFF520C,$FFFFFFFF
-	lea	($020C0040).l,a5
-	dc.w	$FE15,$1B43	; VLOADM 1+12,ind
-	bsr.l	all
-	dc.l	$9DA7651D,$EFE3DE9A,$00C171F8,$74A17F5B,$CBE8D093,$5870BFF0
-	dc.w	$FE00,$5556	; VSUBUS.B 0,5,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE0C,$8B56	; VSUBUS.B 12,8,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0000101E,$00009900,$00289E00,$B9C07714
-	dc.w	$FE45,$5156	; VSUBUS.B 5,5,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE4C,$EA56	; VSUBUS.B 12,14,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00005541,$00000013,$00000638,$4899A905
-	dc.w	$FE03,$2356	; VSUBUS.B 3,2,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$5876A100,$0B000000,$0000021E,$00920000
-	dc.w	$FFC6,$3E56	; VSUBUS.B 22,19,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00003D00,$005800DE,$00000017,$00020800
-	dc.w	$FF82,$BC56	; VSUBUS.B 18,27,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$A64AE7E2,$4A543E60,$661DD07E,$A351307B
-	dc.w	$FFC1,$A156	; VSUBUS.B 17,26,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00005541,$00000013,$00000638,$4899A905
-	dc.w	$FF89,$8356	; VSUBUS.B 25,24,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$780D030A,$F94B3847,$FBC30040,$463916DA
-	dc.w	$FFC9,$AF56	; VSUBUS.B 25,26,31
-	dc.w	$FEB9,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00320000
-	dc.w	$FE82,$7F56	; VSUBUS.B 2,23,15
-	dc.w	$FE39,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000F1A,$1F9D8476,$F9E10000,$B81D9754
-	dc.w	$FE0F,$FD56	; VSUBUS.B 15,15,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C016A).l,a4
-	dc.w	$FE14,$0056	; VSUBUS.B ind,0,0
-	dc.w	$FE39,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$DEB9E882,$5798611B,$0CBFDF49,$1F4A0CF7
-	lea	($020C005A).l,a1
-	dc.w	$FE59,$C256	; VSUBUS.B inc,12,18
-	dc.w	$FEB9,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$3700A000,$3D3E0017,$17000000,$64000038
-	lea	($020C0102).l,a5
-	dc.w	$FEE5,$EE56	; VSUBUS.B dec,30,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000038,$00000000,$00000000
-	lea	($020C00BF).l,a0
-	dc.w	$FE28,$5556,$0060	; VSUBUS.B dis,5,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	move.l	#$0000001C,d4
-	lea	($020BFFD8).l,a1
-	dc.w	$FE71,$5556,$4ECC	; VSUBUS.B idx,5,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	move.l	#$00000023,d5
-	move.l	#$020C0166,(PTR).l
-	lea	($010D07EC).l,a2
-	dc.w	$FE32,$BB56,$5F26,$0014,$FE5C	; VSUBUS.B mi,11,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00006A00,$00009800,$97092800
-	dc.w	$FE78,$7156,$7026	; VSUBUS.B abs.w,7,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$11040000,$00004960,$01EF0100,$00000031
-	dc.w	$FE79,$F956,$020C,$00F8	; VSUBUS.B abs.l,15,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$16638400,$14000000,$00009100
-	dc.w	$FEFA,$4456,p46-*	; VSUBUS.B pc,20,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$BC3DD875,$3BB7AB34,$5D1C598B,$82EF925A
-	move.l	#$00000004,d4
-	dc.w	$FEFB,$B256,$4920,p47-*+2-4	; VSUBUS.B pcx,27,18
-	dc.w	$FEB9,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$4D8705AE,$1A4AD41E,$54C9953F,$F8AB2448
-	dc.w	$FEFC,$9956,$CED3,$DA99,$6992,$FE60	; VSUBUS.B imm,25,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C00C5).l,a0
-	dc.w	$FE10,$AB43	; VLOADM 10+12,ind
-	bsr.l	all
-	dc.l	$5C64D2EB,$EFE3DE9A,$00CB41F8,$80EC4F5B,$CBE8D093,$5870BFF0
-	dc.w	$FE44,$7457	; VSUBUS.W 4,7,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$16C60485,$5E7E0000,$00000000,$00000000
-	dc.w	$FE05,$9557	; VSUBUS.W 5,9,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$297997FC,$102F2FF3,$4E2107F8,$189F7AC1
-	dc.w	$FF4B,$A257	; VSUBUS.W 27,10,18
-	dc.w	$FEB9,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FEC9,$E757	; VSUBUS.W 9,30,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE04,$1457	; VSUBUS.W 4,1,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$000046BC,$8D620000,$15A90000,$00000000
-	dc.w	$FF4D,$AB57	; VSUBUS.W 29,10,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00004356,$83180000,$00000000
-	dc.w	$FFC3,$BF57	; VSUBUS.W 19,27,31
-	dc.w	$FEB9,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FF86,$C057	; VSUBUS.W 22,28,0
-	dc.w	$FE39,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$000086CE,$545846AB,$00000456,$4B836C45
-	dc.w	$FE03,$3457	; VSUBUS.W 3,3,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FF0F,$3357	; VSUBUS.W 31,3,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$780D030A,$F94B3847,$FBC30040,$463916DA
-	dc.w	$FFC2,$6757	; VSUBUS.W 18,22,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$786C3994,$9D18A918,$2F54EE6E,$39842F50
-	dc.w	$FE06,$9B57	; VSUBUS.W 6,9,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00003E47,$00000000,$00000000,$00001E13
-	lea	($020C026C).l,a2
-	dc.w	$FED2,$CC57	; VSUBUS.W ind,28,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0000AC2F,$1AB9B07D,$00006C06,$00000000
-	lea	($020C018F).l,a1
-	dc.w	$FE19,$C357	; VSUBUS.W inc,12,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$04CA5D0D,$000030C1,$1EC60000
-	lea	($020C02BD).l,a2
-	dc.w	$FEE2,$AA57	; VSUBUS.W dec,26,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00001521,$00000000,$00000000,$00007C8C
-	lea	($020C01C1).l,a2
-	dc.w	$FE2A,$BC57,$0035	; VSUBUS.W dis,11,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	move.l	#$00000025,d7
-	lea	($020C019A).l,a4
-	dc.w	$FEB4,$1D57,$7A2B	; VSUBUS.W idx,17,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$4BF90000,$1DC00000,$68460000
-	move.l	#$FFFFFFDB,d6
-	move.l	#$020C0163,(PTR).l
-	lea	($010D07EC).l,a0
-	dc.w	$FEF0,$7757,$6D26,$0014,$013B	; VSUBUS.W mi,23,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$59840000,$82363629,$0000DF75,$00000000
-	dc.w	$FE78,$D957,$7250	; VSUBUS.W abs.w,13,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FEF9,$FF57,$020C,$00FB	; VSUBUS.W abs.l,31,31
-	dc.w	$FEB9,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FEFA,$D857,p49-*	; VSUBUS.W pc,29,24
-	dc.w	$FEB9,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0B42B3AE,$267B0AF0,$1810B3C9,$2EEB0F0D
-	move.l	#$00000008,d1
-	dc.w	$FE3B,$7D57,$1920,p50-*+2-8	; VSUBUS.W pcx,7,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$18061AA2,$27122172,$000009A0,$3ACB0000
-	bra.w	k51
-	cnop	0,2
-p40:	dc.b	$77,$0D,$A5,$E4,$DB,$62,$63,$6D,$B0,$75,$98,$6C,$49,$03,$C0,$F5
-	cnop	0,2
-p41:	dc.b	$79,$3B,$9C,$53,$A8,$55,$98,$7C,$A0,$00,$A3,$6E,$87,$0C,$03,$84
-	cnop	0,2
-p43:	dc.b	$FF,$31,$E7,$FA,$97,$2F,$60,$8C,$60,$B9,$8F,$22,$00,$DD,$04,$49
-	cnop	0,2
-p44:	dc.b	$80,$C6,$3B,$FB,$FF,$E8,$38,$5C,$FF,$4B,$20,$D3,$80,$1E,$52,$42
-	cnop	0,2
-p46:	dc.b	$43,$C2,$27,$8A,$C4,$48,$54,$CB,$A2,$E3,$A6,$74,$7D,$10,$6D,$A5
-	cnop	0,2
-p47:	dc.b	$B2,$78,$FA,$51,$E5,$B5,$2B,$E1,$AB,$36,$6A,$C0,$07,$54,$DB,$B7
-	cnop	0,2
-p49:	dc.b	$3F,$8D,$47,$FF,$36,$1D,$A9,$D2,$04,$52,$37,$01,$8F,$F6,$70,$CF
-	cnop	0,2
-p50:	dc.b	$B7,$7E,$39,$B2,$4F,$21,$36,$FE,$C7,$FA,$20,$8C,$3F,$BA,$F3,$7E
-	cnop	0,2
-k51:
-	dc.w	$FE3C,$9957,$9769,$1543,$A09D,$23A0	; VSUBUS.W imm,9,9
-	dc.w	$FE39,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$000082B9,$00000C53,$00000000,$00005721
-	lea	($020C01F9).l,a2
-	dc.w	$FE12,$7B43	; VLOADM 7+12,ind
-	bsr.l	all
-	dc.l	$8D1D22F2,$EFE3DE9A,$00CB2F67,$8E0CA76F,$CBE8D093,$5870BFF0
-	dc.w	$FE43,$3058	; VMUL88 3,3,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$16EFD272,$000048F1,$B3010000
-	dc.w	$FE0B,$DB58	; VMUL88 11,13,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$98F4FCA2,$26919A63,$AD545BD7,$75FF968E
-	dc.w	$FF49,$E258	; VMUL88 25,14,18
-	dc.w	$FEB9,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE4C,$ED58	; VMUL88 12,14,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$82CC16B8,$A5D9F505,$2155D647,$77DF8D25
-	dc.w	$FF41,$5A58	; VMUL88 17,5,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFF62A47,$07C472F7,$24AD7131,$B5CC73B4
-	dc.w	$FFCB,$B958	; VMUL88 27,27,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$0000B620,$F1920000,$00000000
-	dc.w	$FFC6,$6658	; VMUL88 22,22,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$A56DF33D,$367280B2,$BFF334B7,$EC0CBE79
-	dc.w	$FF8A,$8A58	; VMUL88 26,24,10
-	dc.w	$FE39,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FF8F6561,$2AD3E96D,$72824D22,$668ACD6C
-	dc.w	$FF0F,$9658	; VMUL88 31,9,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FF0C,$BB58	; VMUL88 28,11,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00001A39,$06988F72,$0000C0DB,$00000000
-	dc.w	$FE86,$3558	; VMUL88 6,19,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE0F,$FF58	; VMUL88 15,15,15
-	dc.w	$FE39,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$3E04A74C,$00018FB0,$B2CB5503,$AEC6895D
-	lea	($020C011E).l,a3
-	dc.w	$FED3,$4A58	; VMUL88 ind,20,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$24AECCA0,$E8230000,$00000000,$00000000
-	lea	($020C019D).l,a0
-	dc.w	$FE58,$6D58	; VMUL88 inc,6,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C0222).l,a3
-	dc.w	$FE23,$5558	; VMUL88 dec,5,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C026A).l,a1
-	dc.w	$FE69,$9358,$FFA1	; VMUL88 dis,9,19
-	dc.w	$FEB9,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0B3F77A2,$2A33122B,$103A5C80,$C1CF29E8
-	move.l	#$FFFFFFF5,d4
-	lea	($020C00DD).l,a1
-	dc.w	$FE31,$CC58,$4E7D	; VMUL88 idx,12,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$8CF55611,$79498FA4,$3F12B798,$7E7FBE8A
-	move.l	#$00000014,d0
-	move.l	#$020C0125,(PTR).l
-	lea	($010D07EC).l,a5
-	dc.w	$FE35,$3E58,$0F26,$0014,$FF7E	; VMUL88 mi,3,14
-	dc.w	$FE39,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$114E8107,$0000DB79,$554A0000
-	dc.w	$FE78,$E558,$7213	; VMUL88 abs.w,14,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$A90AF680,$000078D9,$42C00000
-	dc.w	$FE39,$BB58,$020C,$01D5	; VMUL88 abs.l,11,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00009E8D,$A6F3F5B1,$00001C48,$00000000
-	dc.w	$FE7A,$5C58,p53-*	; VMUL88 pc,5,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	move.l	#$00000001,d3
-	dc.w	$FE3B,$AA58,$3920,p54-*+2-1	; VMUL88 pcx,10,10
-	dc.w	$FE39,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FF8F4F80,$FFD50016,$79CD4D22,$66233294
-	dc.w	$FEBC,$4758,$E6F5,$E6F5,$E6F5,$E6F5	; VMUL88 imm,20,7
+	dc.w	$FE3C,$D753,$9447,$9447,$9447,$9447	; VSUB.W imm,13,7
 	dc.w	$FE39,$7045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$C5AF8ED1,$C1A20000,$00000000,$00000000
-	lea	($020C01B9).l,a2
-	dc.w	$FE92,$1B43	; VLOADM 17+12,ind
+	dc.l	$30223D4E,$C2B0F1E8,$5017442E,$3F41D746
+	lea	($020C016E).l,a1
+	dc.w	$FE11,$CB43	; VLOADM 12+12,ind
 	bsr.l	all
-	dc.l	$F8ED34D3,$EFE3DE9A,$FA8FFF66,$6CB6E33B,$CBE8D093,$5870BFF0
-	dc.w	$FEC4,$D059	; VMULA 4,29,16
+	dc.l	$176B561B,$EFE3DE9A,$3D8D4130,$72F5647B,$CBE8D093,$5870BFF0
+	move.w	#26,ccr
+	dc.w	$FE86,$4054	; VADDUS.B 6,20,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	26,4
+	dc.l	$F3C877FF,$8DFFFFB7,$FF91C0FF,$A454DBFF
+	dc.w	$FF43,$9354	; VADDUS.B 19,9,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFFFBD,$FFFFFFA9,$FFFFFFA7,$BEFFFF5B
+	move.w	#2,ccr
+	dc.w	$FFC0,$0054	; VADDUS.B 16,16,16
 	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE05,$8B59	; VMULA 5,8,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FFCC,$C759	; VMULA 28,28,23
+	dc.w	2,4
+	dc.l	$FFFF44FF,$FF28FFFF,$FFFFFFFF,$FFFFFFF0
+	dc.w	$FECC,$7754	; VADDUS.B 12,23,23
 	dc.w	$FEB9,$7045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$003BE6FF,$002662FF,$006C78FF,$00FCFFFF
-	dc.w	$FECC,$EE59	; VMULA 12,30,30
+	dc.l	$FFFFFFFF,$FF58F7D3,$FFB9FAE8,$58FFBFFF
+	move.w	#2,ccr
+	dc.w	$FF08,$2E54	; VADDUS.B 24,2,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	2,4
+	dc.l	$FFFF649A,$746DEBFF,$B6FFFFFF,$FFFFFFFF
+	dc.w	$FECB,$CB54	; VADDUS.B 11,28,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$E4999D72,$509E8084,$8CF146D0,$494E6BEC
+	move.w	#4,ccr
+	dc.w	$FF01,$3354	; VADDUS.B 17,3,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	4,4
+	dc.l	$B5FFFFAE,$FFFFFFFF,$FF839360,$97FFFFB8
+	dc.w	$FFC3,$DB54	; VADDUS.B 19,29,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	move.w	#7,ccr
+	dc.w	$FF8B,$B154	; VADDUS.B 27,27,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	7,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	dc.w	$FF49,$0C54	; VADDUS.B 25,0,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFB9FF,$FFFFFFFF,$FFFFFFFF,$B876FFFF
+	move.w	#26,ccr
+	dc.w	$FE84,$5454	; VADDUS.B 4,21,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	26,4
+	dc.l	$FFFBB6FF,$B0F956FF,$5BFFFF98,$81FFAAFF
+	dc.w	$FF8E,$1854	; VADDUS.B 30,17,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFFF67,$FFFFFFEB,$F581C1FF,$B9FFB471
+	lea	($020C0296).l,a1
+	move.w	#3,ccr
+	dc.w	$FE51,$0E54	; VADDUS.B ind,0,30
 	dc.w	$FEB9,$E045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00F55611,$00498FBE,$0012B798,$007FBE8A
-	dc.w	$FE04,$5959	; VMULA 4,5,9
-	dc.w	$FE39,$9045,$010D,$0000
+	dc.w	3,4
+	dc.l	$FFEBFFFF,$B9FFFFF6,$FFFFFFFF,$FFFFFFFF
+	lea	($020C00EE).l,a2
+	dc.w	$FEDA,$BB54	; VADDUS.B inc,27,27
+	dc.w	$FEB9,$B045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FECC,$8E59	; VMULA 12,24,30
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	lea	($020C01FB).l,a0
+	move.w	#26,ccr
+	dc.w	$FEE0,$2954	; VADDUS.B dec,18,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	26,4
+	dc.l	$EBCE53FF,$BA9DFFFF,$FFFFFFFF,$FAFFC4C7
+	lea	($020C009E).l,a4
+	dc.w	$FE6C,$C954,$0112	; VADDUS.B dis,12,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$CAEAFFF8,$FFFFFFFF,$FFFFFFD9,$B9FFACFF
+	move.l	#$28980022,d5
+	lea	($020C00B1).l,a4
+	move.w	#21,ccr
+	dc.w	$FE34,$CC54,$50C1	; VADDUS.B idx,12,12
+	dc.w	$FE39,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	21,4
+	dc.l	$C084FFFF,$FFDFB9FF,$FFFFFFB6,$FFFFDFED
+	move.l	#$00000016,d5
+	move.l	#$020C004D,(PTR).l
+	lea	($010D07EC).l,a0
+	dc.w	$FEF0,$1C54,$5926,$0014,$0051	; VADDUS.B mi,17,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$33FFFF6E,$E3FFFFAD,$FFFF7DB1,$92FFC5FF
+	move.w	#12,ccr
+	dc.w	$FE38,$DD54,$720B	; VADDUS.B abs.w,13,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$EBFF8FFF,$FF83FFFF,$FFFFC0CA,$FFF8FFFF
+	dc.w	$FE79,$C854,$020C,$0145	; VADDUS.B abs.l,12,24
+	dc.w	$FEB9,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFE0FFFF,$FFFBFFFF,$FFFFFFFF,$FFFFFFFF
+	move.w	#23,ccr
+	dc.w	$FEBA,$5154,p40-*	; VADDUS.B pc,21,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	23,4
+	dc.l	$FFFF4AFF,$FFFF85FF,$FFFFA4FF,$9EFFCDFF
+	move.l	#$00000003,d0
+	dc.w	$FE3B,$8854,$0920,p41-*+2-3	; VADDUS.B pcx,8,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FF89FFFF,$FFFFFFFF
+	move.w	#4,ccr
+	dc.w	$FE3C,$2054,$054C,$054C,$054C,$054C	; VADDUS.B imm,2,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	4,4
+	dc.l	$7FFF5194,$6A94ABCF,$45FF58FF,$82FF9EB2
+	lea	($020C009F).l,a5
+	dc.w	$FE15,$6B43	; VLOADM 6+12,ind
+	bsr.l	all
+	dc.l	$8B1F57D4,$EFE3DE9A,$3D8E6D30,$8E799A97,$CBE8D093,$5870BFF0
+	dc.w	$FEC1,$6655	; VADDUS.W 1,22,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFBDEE,$FFFF94F8,$FFFFFFFF,$FFFFD2F4
+	move.w	#17,ccr
+	dc.w	$FE05,$EE55	; VADDUS.W 5,14,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	17,4
+	dc.l	$FFFFB0A1,$ED92FFFF,$B6D7FFFF,$FFFF64B2
+	dc.w	$FEC3,$A255	; VADDUS.W 3,26,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$D261FFFF,$FFFFFFFF,$FFFFFFFF,$C82DFFFF
+	move.w	#25,ccr
+	dc.w	$FECE,$3355	; VADDUS.W 14,19,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	25,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	dc.w	$FE0C,$6B55	; VADDUS.W 12,6,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$68E5C59B
+	move.w	#24,ccr
+	dc.w	$FE4B,$BE55	; VADDUS.W 11,11,30
 	dc.w	$FEB9,$E045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00FF8E2D,$0081FFEC,$002DC4D3,$00DCFF8F
-	dc.w	$FF06,$6659	; VMULA 22,6,6
+	dc.w	24,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$D1CAFFFF
+	dc.w	$FF06,$D655	; VADDUS.W 22,13,6
 	dc.w	$FE39,$6045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$001EE87B,$001AE272,$005F770E,$006BA6C5
-	dc.w	$FE84,$F159	; VMULA 4,31,1
+	dc.l	$FFFFE3CB,$FFFF9EB9,$FFFFFFFF,$FFFFFFFF
+	move.w	#15,ccr
+	dc.w	$FE82,$9255	; VADDUS.W 2,25,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	15,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	dc.w	$FF0F,$F255	; VADDUS.W 31,15,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$6210FFFF,$A763BD10,$FFFFFFFF,$E278C4E8
+	move.w	#18,ccr
+	dc.w	$FF48,$3655	; VADDUS.W 24,3,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	18,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	dc.w	$FFC2,$2255	; VADDUS.W 18,18,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	move.w	#11,ccr
+	dc.w	$FE81,$0F55	; VADDUS.W 1,16,15
+	dc.w	$FE39,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	11,4
+	dc.l	$FFFFE049,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	lea	($020C011F).l,a0
+	dc.w	$FE10,$A555	; VADDUS.W ind,10,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFF34F,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	lea	($020C0084).l,a1
+	move.w	#21,ccr
+	dc.w	$FE19,$5555	; VADDUS.W inc,5,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	21,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	lea	($020C0276).l,a1
+	dc.w	$FEE1,$9155	; VADDUS.W dec,25,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$F945FFFF
+	lea	($020C0230).l,a1
+	move.w	#22,ccr
+	dc.w	$FE29,$BB55,$0029	; VADDUS.W dis,11,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	22,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$923FFFFF
+	move.l	#$2E31FFFB,d7
+	lea	($020C011F).l,a0
+	dc.w	$FE30,$5A55,$7249	; VADDUS.W idx,5,10
+	dc.w	$FE39,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	move.l	#$0000000E,d4
+	move.l	#$020C02F5,(PTR).l
+	lea	($010D07EC).l,a2
+	move.w	#4,ccr
+	dc.w	$FEF2,$8455,$4926,$0014,$FF31	; VADDUS.W mi,24,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	4,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	dc.w	$FE38,$1155,$7147	; VADDUS.W abs.w,1,1
 	dc.w	$FE39,$1045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
+	dc.l	$FFFFF4A4,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	move.w	#25,ccr
+	dc.w	$FEB9,$E355,$020C,$009C	; VADDUS.W abs.l,30,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	25,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$DFC0FFFF
+	dc.w	$FE3A,$7755,p43-*	; VADDUS.W pc,7,7
+	dc.w	$FE39,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFF5A8F,$FFFFFFFF,$4B0FFFFF,$FFFFFFFF
+	move.l	#$00000001,d1
+	move.w	#23,ccr
+	dc.w	$FEFB,$AE55,$1920,p44-*+2-1	; VADDUS.W pcx,26,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	23,4
+	dc.l	$71CEFFFF,$FFFFECF6,$FFFFFFFF,$F96A9771
+	dc.w	$FE7C,$AA55,$6D20,$6D20,$6D20,$6D20	; VADDUS.W imm,10,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	lea	($020C018A).l,a3
+	dc.w	$FE93,$0B43	; VLOADM 16+12,ind
+	bsr.l	all
+	dc.l	$00725A5C,$EFE3DE9A,$A4246F56,$83820E83,$CBE8D093,$5870BFF0
+	move.w	#17,ccr
+	dc.w	$FEC0,$FF56	; VSUBUS.B 0,31,31
+	dc.w	$FEB9,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	17,4
+	dc.l	$0000A600,$000F0000,$62000000,$00000000
+	dc.w	$FE43,$C456	; VSUBUS.B 3,12,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
 	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE02,$2059	; VMULA 2,2,0
-	dc.w	$FE39,$0045,$010D,$0000
+	move.w	#18,ccr
+	dc.w	$FE43,$3756	; VSUBUS.B 3,3,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	18,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	dc.w	$FECA,$7B56	; VSUBUS.B 10,23,27
+	dc.w	$FEB9,$B045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00FFFFFF,$00B7341F,$001E71D0,$00FF101C
-	dc.w	$FF4A,$A559	; VMULA 26,10,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00B282FF,$00C8E230,$00FFFF3D,$00CB3598
-	dc.w	$FE8D,$4D59	; VMULA 13,20,13
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	move.w	#14,ccr
+	dc.w	$FE0D,$3D56	; VSUBUS.B 13,3,13
 	dc.w	$FE39,$D045,$010D,$0000
 	bsr.l	chk
+	dc.w	14,4
+	dc.l	$9816DA22,$2004F63E,$0154DB35,$840D6399
+	dc.w	$FFCC,$6B56	; VSUBUS.B 28,22,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00D66352,$00FFFFFF,$00FEFFF7,$0081C4F2
-	dc.w	$FE80,$5E59	; VMULA 0,21,14
+	dc.l	$52000000,$00000000,$00006E00,$66000000
+	move.w	#21,ccr
+	dc.w	$FF45,$B456	; VSUBUS.B 21,11,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	21,4
+	dc.l	$072FAB54,$415595D5,$109E0DFD,$6600C5EC
+	dc.w	$FFCF,$AF56	; VSUBUS.B 31,26,31
+	dc.w	$FEB9,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$2567007E,$77E29A53,$0C37F320,$BEBA0C84
+	move.w	#12,ccr
+	dc.w	$FE8C,$3556	; VSUBUS.B 12,19,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$60000000,$0000004C,$19001482,$5D000000
+	dc.w	$FF4F,$DC56	; VSUBUS.B 31,13,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$7300DA00,$00005C00,$001D0015,$00005715
+	move.w	#21,ccr
+	dc.w	$FECE,$4556	; VSUBUS.B 14,20,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	21,4
+	dc.l	$00000000,$00000000,$00000000,$0000613A
+	dc.w	$FE00,$0E56	; VSUBUS.B 0,0,14
 	dc.w	$FE39,$E045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00FFFFFF,$00B7341F,$001E71D0,$00FF101C
-	lea	($020C0052).l,a3
-	dc.w	$FED3,$B359	; VMULA ind,27,19
-	dc.w	$FEB9,$3045,$010D,$0000
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	lea	($020C0049).l,a3
+	move.w	#13,ccr
+	dc.w	$FED3,$0056	; VSUBUS.B ind,16,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	13,4
+	dc.l	$003C0636,$A6008300,$00000000,$00DA090B
+	lea	($020C00FB).l,a5
+	dc.w	$FE5D,$2F56	; VSUBUS.B inc,2,31
+	dc.w	$FEB9,$F045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00FFFFAE,$00271C35,$00FF84EC,$001AA754
-	lea	($020C02AB).l,a5
-	dc.w	$FEDD,$2259	; VMULA inc,18,18
-	dc.w	$FEB9,$2045,$010D,$0000
+	dc.l	$3A07C5FF,$31000000,$0D030AF9,$2E000CE4
+	lea	($020C028F).l,a5
+	move.w	#30,ccr
+	dc.w	$FEE5,$D856	; VSUBUS.B dec,29,24
+	dc.w	$FEB9,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	30,4
+	dc.l	$00551210,$35A90059,$51002537,$17840000
+	lea	($020C0106).l,a2
+	dc.w	$FE2A,$FF56,$FFAF	; VSUBUS.B dis,15,15
+	dc.w	$FE39,$F045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00C9FFFF,$0022FF73,$00DCABFF,$001BFFCE
-	lea	($020C024A).l,a3
-	dc.w	$FEE3,$2E59	; VMULA dec,18,30
-	dc.w	$FEB9,$E045,$010D,$0000
+	dc.l	$5C4FC433,$310FD83D,$058875D6,$866803EF
+	move.l	#$94970012,d2
+	lea	($020C010F).l,a5
+	move.w	#19,ccr
+	dc.w	$FE35,$EF56,$2083	; VSUBUS.B idx,14,15
+	dc.w	$FE39,$F045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00FFDCFF,$00A33EF5,$00FF96FF,$00FBFFFF
-	lea	($020C01AC).l,a2
-	dc.w	$FE6A,$7659,$00DC	; VMULA dis,7,22
+	dc.w	19,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	move.l	#$00000026,d0
+	move.l	#$020C0319,(PTR).l
+	lea	($010D07EC).l,a2
+	dc.w	$FEF2,$6656,$0D26,$0014,$FEDB	; VSUBUS.B mi,22,22
 	dc.w	$FEB9,$6045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00FF9DD2,$0079DFCD,$002CA79C,$00A74B23
-	move.l	#$28D3FFE2,d5
-	lea	($020C02BA).l,a1
-	dc.w	$FE31,$7759,$5613	; VMULA idx,7,7
-	dc.w	$FE39,$7045,$010D,$0000
+	dc.l	$55860000,$00760000,$0043A075,$1100656E
+	move.w	#21,ccr
+	dc.w	$FE38,$FB56,$7005	; VSUBUS.B abs.w,15,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	21,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	dc.w	$FE39,$9A56,$020C,$0178	; VSUBUS.B abs.l,9,10
+	dc.w	$FE39,$A045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00FFFFF5,$00FF61F2,$002CFA3A,$0085E12F
-	move.l	#$FFFFFFD8,d1
-	move.l	#$020C022D,(PTR).l
-	lea	($010D07EC).l,a0
-	dc.w	$FE30,$B859,$1B26,$0014,$FF0F	; VMULA mi,11,8
-	dc.w	$FE39,$8045,$010D,$0000
+	dc.l	$00510D00,$00000000,$004B0000,$00540000
+	move.w	#17,ccr
+	dc.w	$FEFA,$0056,p46-*	; VSUBUS.B pc,16,16
+	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00D3DB41,$00AB682B,$00F217E5,$00A65228
-	dc.w	$FEF8,$3359,$70A5	; VMULA abs.w,19,19
-	dc.w	$FEB9,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00FF9880,$005E49CB,$00E1A68C,$00A77719
-	dc.w	$FEF9,$A559,$020C,$01F0	; VMULA abs.l,26,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$008852FF,$00FFFF26,$00FEA867,$00FFFCA3
-	dc.w	$FE3A,$A759,p56-*	; VMULA pc,10,7
-	dc.w	$FE39,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$008F4F80,$0000FF00,$00018000,$000000FF
-	move.l	#$00000007,d2
-	dc.w	$FEFB,$2259,$2920,p57-*+2-7	; VMULA pcx,18,18
-	dc.w	$FEB9,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0035C5DE,$004EC68C,$00ED5C9E,$00013907
-	dc.w	$FEBC,$B059,$B520,$B520,$B520,$B520	; VMULA imm,27,0
+	dc.w	17,4
+	dc.l	$00000000,$A6006300,$00000000,$00720000
+	move.l	#$00000004,d2
+	dc.w	$FE3B,$A056,$2920,p47-*+2-4	; VSUBUS.B pcx,10,0
 	dc.w	$FE39,$0045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00B7FA59,$00B0FFB9,$00ABFF30,$005FFFBA
-	lea	($020C01BB).l,a5
-	dc.w	$FE15,$FB43	; VLOADM 15+12,ind
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	move.w	#15,ccr
+	dc.w	$FE3C,$5556,$D4AF,$D4AF,$D4AF,$D4AF	; VSUBUS.B imm,5,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	15,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	lea	($020C00FC).l,a4
+	dc.w	$FE14,$EB43	; VLOADM 14+12,ind
 	bsr.l	all
-	dc.l	$F572D52D,$EFE3DE9A,$3A8BEEFE,$8E98ADB7,$CBE8D093,$5870BFF0
-	dc.w	$FEC4,$EE5A	; VMULHW 4,30,30
-	dc.w	$FEB9,$E045,$010D,$0000
+	dc.l	$FA748296,$EFE3DE9A,$6424FB56,$837FA2C3,$CBE8D093,$5870BFF0
+	dc.w	$FEC3,$AB57	; VSUBUS.W 3,26,27
+	dc.w	$FEB9,$B045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
 	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE0F,$B65A	; VMULHW 15,11,6
-	dc.w	$FE39,$6045,$010D,$0000
+	move.w	#21,ccr
+	dc.w	$FF4D,$8D57	; VSUBUS.W 29,8,29
+	dc.w	$FEB9,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	21,4
+	dc.l	$566E0000,$32210000,$70E50000,$63648CD6
+	dc.w	$FF42,$5757	; VSUBUS.W 18,5,23
+	dc.w	$FEB9,$7045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
 	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE4C,$715A	; VMULHW 12,7,17
-	dc.w	$FEB9,$1045,$010D,$0000
+	move.w	#12,ccr
+	dc.w	$FE0C,$9957	; VSUBUS.W 12,9,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$4A740000,$00000000,$00000000,$18832DC2
+	dc.w	$FF4A,$5A57	; VSUBUS.W 26,5,26
+	dc.w	$FEB9,$A045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$FFBF1ABA,$00000070,$00002434,$0000FFBE
-	dc.w	$FE0C,$775A	; VMULHW 12,7,7
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	move.w	#27,ccr
+	dc.w	$FE4C,$FC57	; VSUBUS.W 12,15,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	27,4
+	dc.l	$00000000,$00000000,$464209FA,$6EB989E4
+	dc.w	$FF82,$FE57	; VSUBUS.W 18,31,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$000040F8,$00000000,$00000000,$00000000
+	move.w	#24,ccr
+	dc.w	$FEC3,$8057	; VSUBUS.W 3,24,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	24,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	dc.w	$FF87,$7357	; VSUBUS.W 23,23,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	move.w	#11,ccr
+	dc.w	$FFCD,$4457	; VSUBUS.W 29,20,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	11,4
+	dc.l	$3D2B9A82,$71C9B60D,$287E827B,$5C340000
+	dc.w	$FF8C,$1D57	; VSUBUS.W 28,17,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$18520F25,$45FA7677,$7A20E776,$810A0000
+	move.w	#30,ccr
+	dc.w	$FF84,$3A57	; VSUBUS.W 20,19,10
+	dc.w	$FE39,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	30,4
+	dc.l	$AD9F245F,$0E130000,$77CE0000,$00009264
+	lea	($020C018B).l,a2
+	dc.w	$FE12,$7757	; VSUBUS.W ind,7,7
 	dc.w	$FE39,$7045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$FFBF1ABA,$00000070,$00002434,$0000FFBE
-	dc.w	$FE40,$105A	; VMULHW 0,1,16
+	dc.l	$5A2B0000,$87120BD0,$0000D9BB,$09E5EED1
+	lea	($020C00A2).l,a4
+	move.w	#10,ccr
+	dc.w	$FEDC,$5057	; VSUBUS.W inc,21,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	10,4
+	dc.l	$00003234,$4674E54A,$00006630,$CE820000
+	lea	($020C0171).l,a2
+	dc.w	$FE22,$FF57	; VSUBUS.W dec,15,15
+	dc.w	$FE39,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$000069CE,$85A36220,$62E87BE7,$2D7C62BD
+	lea	($020BFFBB).l,a5
+	move.w	#14,ccr
+	dc.w	$FEED,$4D57,$00EF	; VSUBUS.W dis,20,29
+	dc.w	$FEB9,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	14,4
+	dc.l	$12FF1FFD,$4D437EFC,$00006FD8,$00000000
+	move.l	#$00000012,d3
+	lea	($020C00A8).l,a5
+	dc.w	$FEB5,$4757,$3CA9	; VSUBUS.W idx,20,7
+	dc.w	$FE39,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00000000,$0000073E,$00002E05,$28DC0000
+	move.l	#$FFFFFFF7,d1
+	move.l	#$020C00BB,(PTR).l
+	lea	($010D07EC).l,a1
+	move.w	#7,ccr
+	dc.w	$FE31,$5557,$1F26,$0014,$FFE2	; VSUBUS.W mi,5,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	7,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	dc.w	$FEF8,$6E57,$7242	; VSUBUS.W abs.w,22,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$822136D6,$00000000,$51DA0000,$00000000
+	move.w	#9,ccr
+	dc.w	$FEF9,$1157,$020C,$018D	; VSUBUS.W abs.l,17,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	9,4
+	dc.l	$00000000,$000019A1,$9A1E0000,$DE950000
+	dc.w	$FEBA,$8C57,p49-*	; VSUBUS.W pc,24,12
+	dc.w	$FE39,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$39245083,$B87556EE,$00005BDF,$00000000
+	move.l	#$00000005,d5
+	move.w	#31,ccr
+	dc.w	$FE3B,$4157,$5920,p50-*+2-5	; VSUBUS.W pcx,4,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	31,4
+	dc.l	$FF7CB500,$0000557F,$00000019,$81010000
+	bra.w	k51
+	cnop	0,2
+p40:	dc.b	$80,$C6,$3B,$FB,$FF,$E8,$38,$5C,$FF,$4B,$20,$D3,$80,$1E,$52,$42
+	cnop	0,2
+p41:	dc.b	$7E,$F9,$B8,$BC,$8B,$85,$97,$27,$E0,$08,$4E,$E9,$A5,$77,$B1,$E5
+	cnop	0,2
+p43:	dc.b	$80,$4B,$49,$17,$FF,$17,$5F,$EF,$2E,$F9,$65,$29,$FF,$C3,$3F,$FB
+	cnop	0,2
+p44:	dc.b	$55,$6C,$4F,$B3,$6E,$04,$6D,$1A,$EC,$C3,$9F,$AE,$C9,$3C,$55,$33
+	cnop	0,2
+p46:	dc.b	$6E,$D1,$AB,$65,$00,$EF,$20,$E6,$FF,$EC,$6A,$7B,$B5,$68,$90,$71
+	cnop	0,2
+p47:	dc.b	$6A,$95,$41,$36,$15,$88,$E6,$1B,$6D,$74,$C3,$C0,$E3,$92,$6A,$02
+	cnop	0,2
+p49:	dc.b	$69,$6A,$59,$D1,$18,$B8,$41,$C8,$6B,$C7,$84,$DF,$FC,$B4,$BC,$47
+	cnop	0,2
+p50:	dc.b	$00,$7F,$01,$FF,$FF,$7F,$01,$80,$7F,$01,$FF,$7F,$00,$FE,$FF,$FE
+	cnop	0,2
+k51:
+	dc.w	$FEFC,$BB57,$DDF0,$DDF0,$DDF0,$DDF0	; VSUBUS.W imm,27,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	lea	($020C00D1).l,a0
+	dc.w	$FE10,$7B43	; VLOADM 7+12,ind
+	bsr.l	all
+	dc.l	$6F829030,$EFE3DE9A,$7A23EAB6,$F4BCDC9B,$CBE8D093,$5870BFF0
+	move.w	#31,ccr
+	dc.w	$FEC6,$2E58	; VMUL88 6,18,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	31,4
+	dc.l	$FFA1547A,$0065DA3D,$005B005A,$004BFF87
+	dc.w	$FF46,$D658	; VMUL88 22,13,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$84C2B58C,$7DA398B0,$18B8C7F2,$AB3F0250
+	move.w	#25,ccr
+	dc.w	$FECE,$6258	; VMUL88 14,22,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	25,4
+	dc.l	$5F4AF734,$714DAFDB,$06245767,$A1CEB975
+	dc.w	$FE8C,$E258	; VMUL88 12,30,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$22A20096,$FF212DD7,$ED5FE76C,$180AEE62
+	move.w	#8,ccr
+	dc.w	$FE45,$2258	; VMUL88 5,2,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	8,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	dc.w	$FE4A,$AB58	; VMUL88 10,10,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$A095A968,$787C1A72,$3DC04254,$3BB72D52
+	move.w	#19,ccr
+	dc.w	$FFC0,$6658	; VMUL88 16,22,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	19,4
+	dc.l	$3FB50B9C,$D5D50F7B,$F86FA722,$6624EF9D
+	dc.w	$FEC4,$E058	; VMUL88 4,30,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0001E8E1,$E0D22AE0,$20B3FFDB,$DB15282D
+	move.w	#10,ccr
+	dc.w	$FF0B,$D158	; VMUL88 27,13,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	10,4
+	dc.l	$10867E66,$90E4AA90,$4AF09713,$202258AE
+	dc.w	$FFCA,$FF58	; VMUL88 26,31,31
+	dc.w	$FEB9,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	move.w	#6,ccr
+	dc.w	$FFC2,$7958	; VMUL88 18,23,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	6,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	dc.w	$FF86,$6858	; VMUL88 22,22,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$DA9586C7,$F223EFA5,$3940D960,$C0B50C86
+	lea	($020C0230).l,a0
+	move.w	#0,ccr
+	dc.w	$FED0,$2D58	; VMUL88 ind,18,29
+	dc.w	$FEB9,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	0,4
+	dc.l	$00000000,$00000000,$00000000,$00000000
+	lea	($020C027A).l,a3
+	dc.w	$FE5B,$BF58	; VMUL88 inc,11,31
+	dc.w	$FEB9,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$67215DDF,$BF0A7780,$FB5E5A3A,$FAED41B7
+	lea	($020C0248).l,a0
+	move.w	#3,ccr
+	dc.w	$FE20,$FF58	; VMUL88 dec,15,15
+	dc.w	$FE39,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	3,4
+	dc.l	$450302B6,$63B77E3F,$3509CAE6,$80086E0A
+	lea	($020C00A9).l,a2
+	dc.w	$FEEA,$1E58,$008F	; VMUL88 dis,17,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$B742EEF7,$C7C39238,$C8A6FED3,$B9FFF0B1
+	move.l	#$8E070025,d0
+	lea	($020BFFE2).l,a1
+	move.w	#7,ccr
+	dc.w	$FE31,$FF58,$040B	; VMUL88 idx,15,15
+	dc.w	$FE39,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	7,4
+	dc.l	$6F82EE89,$AF1B73CC,$8C2144BF,$D552B321
+	move.l	#$FFFFFFF8,d3
+	move.l	#$020C01E1,(PTR).l
+	lea	($010D07EC).l,a4
+	dc.w	$FE74,$0058,$3F26,$0014,$FEEA	; VMUL88 mi,0,16
 	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
 	dc.l	$00000000,$00000000,$00000000,$00000000
+	move.w	#2,ccr
+	dc.w	$FEF8,$FB58,$71E6	; VMUL88 abs.w,31,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	2,4
+	dc.l	$0BF8931C,$CE219940,$C09FEC77,$11489D2B
+	dc.w	$FEF9,$1158,$020C,$0165	; VMUL88 abs.l,17,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$7C3CFF37,$AB92B9CA,$06484AAC,$CCFDCDA7
+	move.w	#10,ccr
+	dc.w	$FE3A,$9B58,p53-*	; VMUL88 pc,9,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	10,4
+	dc.l	$5498D48F,$0B8D0000,$D700FB80,$3A00573D
+	move.l	#$00000007,d7
+	dc.w	$FE3B,$EE58,$7920,p54-*+2-7	; VMUL88 pcx,14,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$A80BC754,$C7817BE7,$EBF41A48,$8885327E
+	move.w	#22,ccr
+	dc.w	$FE7C,$4658,$9BB7,$C2A6,$5C6A,$863E	; VMUL88 imm,4,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	22,4
+	dc.l	$01F57EE7,$78C39F8B,$F62818EC,$83776DE3
+	lea	($020C018C).l,a3
+	dc.w	$FE93,$1B43	; VLOADM 17+12,ind
+	bsr.l	all
+	dc.l	$3B1AA8D3,$EFE3DE9A,$4DF1E4FA,$368CB19B,$CBE8D093,$5870BFF0
+	dc.w	$FE86,$9559	; VMULA 6,25,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00C41AE2,$00EF5F77,$00F96BA6,$000A682D
+	move.w	#12,ccr
+	dc.w	$FE4D,$8059	; VMULA 13,8,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$00FFF9FF,$00FECBFF,$0037FFFF,$00FF10FF
+	dc.w	$FE4E,$E559	; VMULA 14,14,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0012FF8B,$00E5DAFF,$00FF318A,$00CB4CC0
+	move.w	#10,ccr
+	dc.w	$FE0D,$0059	; VMULA 13,0,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	10,4
+	dc.l	$007677C0,$00F170EF,$0007B8F2,$0085079B
+	dc.w	$FE48,$3559	; VMULA 8,3,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$009586C7,$0023EFA5,$0040D960,$00B50C86
+	move.w	#26,ccr
+	dc.w	$FEC4,$AC59	; VMULA 4,26,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	26,4
+	dc.l	$00F5E9D0,$00FF74FF,$00FFFF99,$00FFBCFF
+	dc.w	$FFC5,$6659	; VMULA 21,22,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$009586C7,$0023EFA5,$0040D960,$00B50C86
+	move.w	#29,ccr
+	dc.w	$FFCE,$EA59	; VMULA 30,30,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	29,4
+	dc.l	$0071FFFF,$00FFFF63,$00FFFFFF,$00FFFFFF
+	dc.w	$FF85,$5159	; VMULA 21,21,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$009586C7,$0023EFA5,$0040D960,$00B50C86
+	move.w	#8,ccr
+	dc.w	$FF4A,$2C59	; VMULA 26,2,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	8,4
+	dc.l	$0071FFFF,$00FFFF63,$00FFFFFF,$00FFFFFF
+	dc.w	$FE85,$1559	; VMULA 5,17,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00C41AE2,$00EF5F77,$00F96BA6,$000A682D
+	move.w	#31,ccr
+	dc.w	$FE01,$DA59	; VMULA 1,13,10
+	dc.w	$FE39,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	31,4
+	dc.l	$009586C7,$0023EFA5,$0040D960,$00B50C86
+	lea	($020C024B).l,a3
+	dc.w	$FE53,$8A59	; VMULA ind,8,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00F87AA4,$0046FFFF,$0068FFFF,$005501E3
+	lea	($020C02A7).l,a4
+	move.w	#28,ccr
+	dc.w	$FE1C,$DD59	; VMULA inc,13,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	28,4
+	dc.l	$00AC3CBB,$00FFFFFF,$0021FFAC,$00FF96FF
+	lea	($020C008D).l,a4
+	dc.w	$FE64,$4759	; VMULA dec,4,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00FF60FF,$00C6FFFF,$00FFFFFF,$00FFFFFF
+	lea	($020C02AA).l,a0
+	move.w	#5,ccr
+	dc.w	$FEE8,$CA59,$FFBE	; VMULA dis,28,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	5,4
+	dc.l	$0080FFFF,$00FFFF94,$00FFFFFF,$00FFFFFF
+	move.l	#$FFFFFFE9,d4
+	lea	($020C02BD).l,a4
+	dc.w	$FEF4,$7759,$4CA6	; VMULA idx,23,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00FF9FD3,$00FFFFFF,$00FFFFFF,$0084FFE1
+	move.l	#$FFFFFFF9,d4
+	move.l	#$020C026B,(PTR).l
+	lea	($010D07EC).l,a1
+	move.w	#27,ccr
+	dc.w	$FE31,$B459,$4F26,$0014,$FE29	; VMULA mi,11,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	27,4
+	dc.l	$00FF473D,$00A04FE9,$0082FFFF,$0043BFE7
+	dc.w	$FE38,$7759,$70B8	; VMULA abs.w,7,7
+	dc.w	$FE39,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$004A7C02,$0079D68D,$0079EEA9,$0069EC9A
+	move.w	#18,ccr
+	dc.w	$FE79,$0C59,$020C,$0196	; VMULA abs.l,0,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	18,4
+	dc.l	$00FF3944,$00B7B6B8,$0058FFCD,$00FF25D6
+	dc.w	$FEFA,$1D59,p56-*	; VMULA pc,17,29
+	dc.w	$FEB9,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00B4F578,$00F42F5C,$0013FFFF,$00000000
+	move.l	#$00000004,d1
+	move.w	#15,ccr
+	dc.w	$FE3B,$4459,$1920,p57-*+2-4	; VMULA pcx,4,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	15,4
+	dc.l	$00CC72BE,$003ECB43,$004EE1A3,$001FF2CC
+	dc.w	$FEFC,$2859,$14E8,$14E8,$14E8,$14E8	; VMULA imm,18,24
+	dc.w	$FEB9,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00F321EE,$00EB1FF6,$00F125F6,$00F71DFA
+	lea	($020C0109).l,a1
+	dc.w	$FE11,$2B43	; VLOADM 2+12,ind
+	bsr.l	all
+	dc.l	$F7A476D0,$EFE3DE9A,$4D9DE5CA,$78A863DB,$CBE8D093,$5870BFF0
+	move.w	#28,ccr
+	dc.w	$FE06,$DD5A	; VMULHW 6,13,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	28,4
+	dc.l	$1BD7EE0A,$E702046E,$F48D1279,$DBDE0A4D
+	dc.w	$FF0E,$9D5A	; VMULHW 30,9,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FDAB048E,$1674072F,$EB90FF83,$1BBB048A
+	move.w	#11,ccr
+	dc.w	$FFC6,$475A	; VMULHW 22,20,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	11,4
+	dc.l	$FFB9EFF8,$FFF80336,$FFF30F81,$00040529
+	dc.w	$FECD,$EE5A	; VMULHW 13,30,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$00A9FFB2,$FB11FCEB,$046B0000,$F86AFFBA
+	move.w	#0,ccr
+	dc.w	$FF04,$7A5A	; VMULHW 20,7,10
+	dc.w	$FE39,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	0,4
+	dc.l	$E24B0D4C,$1512189E,$0447FA8A,$02643303
 	dc.w	$FFC0,$0B5A	; VMULHW 16,16,27
 	dc.w	$FEB9,$B045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FFC0,$FB5A	; VMULHW 16,31,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE8F,$CF5A	; VMULHW 15,28,15
-	dc.w	$FE39,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FA27E887,$02E510C4,$13F3DE7D,$F96FF5F0
-	dc.w	$FE87,$225A	; VMULHW 7,18,2
-	dc.w	$FE39,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0007075C,$00000034,$0000F16D,$0000FFE3
-	dc.w	$FF09,$A25A	; VMULHW 25,10,2
-	dc.w	$FE39,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFD4DC88,$0007FFFF,$C9CE0C75,$E867065C
-	dc.w	$FFCF,$2F5A	; VMULHW 31,18,31
-	dc.w	$FEB9,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE00,$CE5A	; VMULHW 0,12,14
-	dc.w	$FE39,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFADFE19,$0053001F,$002A003A,$002E0011
-	lea	($020C018C).l,a2
-	dc.w	$FE12,$9E5A	; VMULHW ind,9,14
-	dc.w	$FE39,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C00A1).l,a3
-	dc.w	$FE1B,$555A	; VMULHW inc,5,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C01E5).l,a2
-	dc.w	$FEA2,$065A	; VMULHW dec,16,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C016D).l,a0
-	dc.w	$FEE8,$335A,$0041	; VMULHW dis,19,19
+	dc.l	$00000024,$00000A90,$00000000,$00000120
+	move.w	#6,ccr
+	dc.w	$FF46,$135A	; VMULHW 22,1,19
 	dc.w	$FEB9,$3045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$DD8AF4AA,$ED200ADF,$03710646,$0BD2D4BE
-	move.l	#$00000023,d7
-	lea	($020C01E7).l,a2
-	dc.w	$FEB2,$F75A,$7EAF	; VMULHW idx,31,7
-	dc.w	$FE39,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	move.l	#$00000018,d3
-	move.l	#$020BFF27,(PTR).l
-	lea	($010D07EC).l,a2
-	dc.w	$FE32,$D45A,$3F26,$0014,$0066	; VMULHW mi,13,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0042297F,$FFC00000,$0061FFFF,$000F0BEE
-	dc.w	$FEF8,$445A,$7009	; VMULHW abs.w,20,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0B3A047A,$04880570,$CA180080,$DCE30379
-	dc.w	$FE79,$055A,$020C,$00C6	; VMULHW abs.l,0,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0022FE46,$0005FFF9,$0051FFB7,$002CFFF0
-	dc.w	$FE3A,$CC5A,p59-*	; VMULHW pc,12,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$2BDF0EFA,$324A29C0,$EED6E553,$E8EA0DC1
-	move.l	#$00000007,d4
-	dc.w	$FEFB,$1A5A,$4920,p60-*+2-7	; VMULHW pcx,17,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFE908DE,$0000FFDA,$000011DF,$0000FFFB
-	dc.w	$FEFC,$AD5A,$A48B,$A48B,$A48B,$A48B	; VMULHW imm,26,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0008FCD5,$0000000D,$0000F99D,$00000001
-	lea	($020C0157).l,a0
-	dc.w	$FE90,$0B43	; VLOADM 16+12,ind
-	bsr.l	all
-	dc.l	$9DEAB1F9,$EFE3DE9A,$51D3EEFC,$84A59FA3,$CBE8D093,$5870BFF0
-	dc.w	$FE02,$AA5B	; VMULLW 2,10,10
-	dc.w	$FE39,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$136C3C00,$FED3FFEA,$F7F6D88A,$D015A530
-	dc.w	$FE0C,$955B	; VMULLW 12,9,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE4D,$D25B	; VMULLW 13,13,18
+	dc.w	6,4
+	dc.l	$00003966,$0000010B,$000005D3,$0000009C
+	dc.w	$FFC2,$825A	; VMULHW 18,24,18
 	dc.w	$FEB9,$2045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$B2E48644,$FE010001,$FC040051,$410174C4
-	dc.w	$FE0E,$285B	; VMULLW 14,2,8
-	dc.w	$FE39,$8045,$010D,$0000
+	dc.l	$FFA7F4A5,$FFD5F31A,$001FFB5D,$FF8B0DEC
+	move.w	#6,ccr
+	dc.w	$FE05,$825A	; VMULHW 5,8,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	6,4
+	dc.l	$18BDEC8B,$E2CD0314,$0B46F3F8,$179B1DE1
+	dc.w	$FF8B,$125A	; VMULHW 27,17,2
+	dc.w	$FE39,$2045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FF48,$385B	; VMULLW 24,3,24
-	dc.w	$FEB9,$8045,$010D,$0000
+	dc.l	$0000FFFE,$000001F4,$00000000,$00000034
+	move.w	#10,ccr
+	dc.w	$FFCF,$7F5A	; VMULHW 31,23,31
+	dc.w	$FEB9,$F045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$B248BEA6,$00002E2F,$1D2C0000
-	dc.w	$FF4C,$4D5B	; VMULLW 28,4,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$4DAA6285,$FB000000,$6EDFB956,$45DA841E
-	dc.w	$FF46,$FC5B	; VMULLW 22,15,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$DF3B34DA,$78DE0944,$BFB13419,$FB749C70
-	dc.w	$FE8E,$FE5B	; VMULLW 14,31,14
-	dc.w	$FE39,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE84,$745B	; VMULLW 4,23,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$B38C5E17,$F4800000,$43ED60E8,$D8BBBC50
-	dc.w	$FF8A,$345B	; VMULLW 26,19,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$22322848,$504478DC,$53E3DB78,$F05EA0E4
-	dc.w	$FE82,$645B	; VMULLW 2,22,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$84C4B9B0,$BAAA87DF,$725A73B1,$A114F4FC
-	dc.w	$FE01,$1F5B	; VMULLW 1,1,15
-	dc.w	$FE39,$F045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C00B8).l,a1
-	dc.w	$FE11,$AA5B	; VMULLW ind,10,10
+	dc.w	10,4
+	dc.l	$FFE3FA1F,$0002017F,$00000576,$FFFF0153
+	dc.w	$FE08,$1A5A	; VMULHW 8,1,10
 	dc.w	$FE39,$A045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$E8E82400,$C00EBA24,$99468DD8,$83DB9C90
-	lea	($020C0200).l,a0
-	dc.w	$FE18,$715B	; VMULLW inc,7,1
-	dc.w	$FE39,$1045,$010D,$0000
+	dc.l	$FFC3DECF,$0011F961,$FFF9F653,$FFCCFC60
+	lea	($020C0148).l,a2
+	move.w	#30,ccr
+	dc.w	$FE92,$585A	; VMULHW ind,21,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	30,4
+	dc.l	$FFD4F28F,$FFFD0429,$001F0F20,$FFBC025B
+	lea	($020C0186).l,a5
+	dc.w	$FE1D,$AA5A	; VMULHW inc,10,10
+	dc.w	$FE39,$A045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C0164).l,a0
-	dc.w	$FE60,$655B	; VMULLW dec,6,21
+	dc.l	$0019FD95,$FFFD011E,$000000AE,$FFF60097
+	lea	($020C0055).l,a2
+	move.w	#23,ccr
+	dc.w	$FEA2,$855A	; VMULHW dec,24,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	23,4
+	dc.l	$001604F9,$FFF8F9D1,$004B0FDC,$FFC2FCF0
+	lea	($020C01BE).l,a0
+	dc.w	$FE28,$EE5A,$FF42	; VMULHW dis,14,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$08F91A93,$00AB033E,$0468006F,$CDF1178C
+	move.l	#$F4EAFFFF,d2
+	lea	($020C00B1).l,a1
+	move.w	#5,ccr
+	dc.w	$FEF1,$915A,$22F2	; VMULHW idx,25,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	5,4
+	dc.l	$C43508DE,$170D29C8,$FF6C12B3,$1C4BCE70
+	move.l	#$FFFFFFF9,d2
+	move.l	#$020C00A4,(PTR).l
+	lea	($010D07EC).l,a4
+	dc.w	$FEF4,$A55A,$2D26,$0014,$01BB	; VMULHW mi,26,21
 	dc.w	$FEB9,$5045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	lea	($020C00E9).l,a2
-	dc.w	$FE2A,$BB5B,$FFF5	; VMULLW dis,11,11
-	dc.w	$FE39,$B045,$010D,$0000
+	dc.l	$0031FFFF,$FFE70004,$0037FFFF,$FFE20000
+	move.w	#29,ccr
+	dc.w	$FEF8,$AA5A,$71D8	; VMULHW abs.w,26,26
+	dc.w	$FEB9,$A045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	move.l	#$FD7DFFDF,d7
-	lea	($020C0080).l,a3
-	dc.w	$FE73,$E35B,$70FB	; VMULLW idx,14,19
-	dc.w	$FEB9,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	move.l	#$FFFFFFFC,d1
-	move.l	#$020C008E,(PTR).l
-	lea	($010D07EC).l,a2
-	dc.w	$FEF2,$CC5B,$1926,$0014,$00B2	; VMULLW mi,28,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$AF2CB3F6,$C33625FC,$159DEAD8,$1DE822E0
-	dc.w	$FEF8,$285B,$7201	; VMULLW abs.w,18,24
-	dc.w	$FEB9,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FB20E008,$BB02E5FC,$5910D03D,$07F7C7E8
-	dc.w	$FE39,$C55B,$020C,$009B	; VMULLW abs.l,12,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$EBF15BD8,$F5D6B300,$4EA45D88,$33E2B7AA
-	dc.w	$FEFA,$775B,p62-*	; VMULLW pc,23,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$B7BA6900,$D200F600,$00000000,$309579E8
-	move.l	#$00000005,d5
-	dc.w	$FEFB,$465B,$5920,p63-*+2-5	; VMULLW pcx,20,22
+	dc.w	29,4
+	dc.l	$000DFFFF,$00540014,$FFDA0000,$006EFFFF
+	dc.w	$FEF9,$D65A,$020C,$0086	; VMULHW abs.l,29,22
 	dc.w	$FEB9,$6045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$194CB3A2,$F79E8E0A,$88964AF8,$01386080
+	dc.l	$FFE90089,$FFFDFD88,$00050000,$00000000
+	move.w	#14,ccr
+	dc.w	$FE3A,$BB5A,p59-*	; VMULHW pc,11,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	14,4
+	dc.l	$010C3310,$320519B1,$0BCCF6B9,$C323E7A3
+	move.l	#$00000008,d4
+	dc.w	$FEBB,$035A,$4920,p60-*+2-8	; VMULHW pcx,16,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0074FEC0,$FFEEEDD6,$0017FFFF,$004CFF79
+	move.w	#27,ccr
+	dc.w	$FEBC,$385A,$3DBA,$5A64,$AEFE,$B95E	; VMULHW imm,19,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	27,4
+	dc.l	$00001444,$0000FFB6,$0000020E,$0000FFD4
+	lea	($020C01AE).l,a1
+	dc.w	$FE91,$1B43	; VLOADM 17+12,ind
+	bsr.l	all
+	dc.l	$92167852,$EFE3DE9A,$8DD9E5C7,$3585F70B,$CBE8D093,$5870BFF0
+	dc.w	$FEC6,$AA5B	; VMULLW 6,26,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$6AF4D85A,$98BCCAC0,$20DDC880,$3E50AC3C
+	move.w	#31,ccr
+	dc.w	$FF03,$C05B	; VMULLW 19,12,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	31,4
+	dc.l	$404AD83A,$7B60D0F2,$3381A2F8,$C98062EF
+	dc.w	$FE48,$835B	; VMULLW 8,8,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0000B210,$00001564,$000038C4,$00000790
+	move.w	#21,ccr
+	dc.w	$FECD,$055B	; VMULLW 13,16,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	21,4
+	dc.l	$AD55A772,$47186CD1,$9BF0007D,$9F452576
+	dc.w	$FF45,$655B	; VMULLW 21,6,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$5F4CB234,$B3D0ACAF,$AA501A20,$58F0DC6C
+	move.w	#9,ccr
+	dc.w	$FF41,$495B	; VMULLW 17,4,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	9,4
+	dc.l	$71106A48,$022C96FC,$1D6C3D00,$3CC10A08
+	dc.w	$FF42,$4E5B	; VMULLW 18,4,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$3B24A3B0,$4FD77E1E,$4A46BE40,$6908CC03
+	move.w	#3,ccr
+	dc.w	$FE8D,$DD5B	; VMULLW 13,29,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	3,4
+	dc.l	$5C3C0890,$669035E4,$7BB0007D,$00000000
+	dc.w	$FF05,$725B	; VMULLW 21,7,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$C158A3DC,$7B20D16D,$34E03D20,$F9E05894
+	move.w	#29,ccr
+	dc.w	$FF8E,$935B	; VMULLW 30,25,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	29,4
+	dc.l	$9640E980,$66F4B988,$43884000,$0F087E18
+	dc.w	$FF83,$4E5B	; VMULLW 19,20,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0000D6A0,$0000B2C8,$00009E8C,$00008160
+	move.w	#7,ccr
+	dc.w	$FE00,$0E5B	; VMULLW 0,0,14
+	dc.w	$FE39,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	7,4
+	dc.l	$1564ED24,$640024C4,$A701D040,$4000DB21
+	lea	($020C01A6).l,a1
+	dc.w	$FE11,$115B	; VMULLW ind,1,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$CE96A823,$41DBA2FD,$AA00FC20,$112472C8
+	lea	($020C004D).l,a1
+	move.w	#12,ccr
+	dc.w	$FE19,$8B5B	; VMULLW inc,8,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$0000A158,$00008D40,$0000FA54,$0000E3CC
+	lea	($020C01CB).l,a4
+	dc.w	$FEE4,$7C5B	; VMULLW dec,23,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$944CD8CF,$095DBF65,$BE48FEFA,$760E5B7D
+	lea	($020BFF33).l,a2
+	move.w	#8,ccr
+	dc.w	$FEEA,$225B,$0120	; VMULLW dis,18,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	8,4
+	dc.l	$A0C0A0F8,$1B56621A,$EACFBDFB,$D1F014E3
+	move.l	#$FFFFFFDF,d4
+	lea	($020C0152).l,a5
+	dc.w	$FE35,$845B,$4C66	; VMULLW idx,8,4
+	dc.w	$FE39,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0000E1C0,$0000C4D0,$00005462,$0000246C
+	move.l	#$FFFFFFFB,d7
+	move.l	#$020C022B,(PTR).l
+	lea	($010D07EC).l,a0
+	move.w	#30,ccr
+	dc.w	$FEF0,$665B,$7F26,$0014,$007E	; VMULLW mi,22,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	30,4
+	dc.l	$512650E4,$549ED0E0,$2F624010,$64189240
+	dc.w	$FE38,$BA5B,$70F0	; VMULLW abs.w,11,10
+	dc.w	$FE39,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$000025B0,$00001DC0,$0000B5C0,$00009C2C
+	move.w	#20,ccr
+	dc.w	$FE79,$515B,$020C,$0119	; VMULLW abs.l,5,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	20,4
+	dc.l	$295CFD1B,$1CD06334,$A819E5A8,$8898E7F0
+	dc.w	$FEFA,$005B,p62-*	; VMULLW pc,16,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$DFDBBCA4,$8B0C932A,$A42D86A5,$231EDFF0
+	move.l	#$00000004,d3
+	move.w	#30,ccr
+	dc.w	$FE3B,$A65B,$3920,p63-*+2-4	; VMULLW pcx,10,6
+	dc.w	$FE39,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	30,4
+	dc.l	$00001A80,$00002980,$0000AAC0,$00000B24
 	bra.w	k64
 	cnop	0,2
-p53:	dc.b	$FF,$00,$00,$01,$F8,$1F,$00,$00,$00,$01,$00,$FF,$00,$FF,$01,$00
+p53:	dc.b	$FF,$00,$FF,$00,$7F,$FF,$00,$00,$80,$00,$80,$00,$01,$00,$F8,$1F
 	cnop	0,2
-p54:	dc.b	$00,$FF,$80,$00,$FF,$FF,$FF,$FF,$F8,$1F,$01,$00,$00,$FF,$FF,$00
+p54:	dc.b	$00,$D3,$1B,$D6,$00,$AF,$53,$10,$80,$19,$74,$BB,$A6,$EA,$D4,$62
 	cnop	0,2
-p56:	dc.b	$FF,$00,$FF,$FF,$01,$00,$FF,$00,$00,$01,$80,$00,$01,$00,$00,$FF
+p56:	dc.b	$FF,$FF,$7F,$FF,$FF,$FF,$00,$00,$80,$00,$FF,$FF,$01,$00,$00,$00
 	cnop	0,2
-p57:	dc.b	$19,$22,$AD,$C6,$7C,$3E,$4B,$55,$07,$E7,$58,$98,$00,$01,$39,$07
+p57:	dc.b	$13,$BA,$6D,$BA,$3F,$17,$B8,$0A,$45,$2B,$9D,$5F,$72,$02,$9D,$66
 	cnop	0,2
-p59:	dc.b	$9E,$5E,$2C,$8F,$6A,$27,$A0,$DF,$BA,$55,$5E,$4E,$D1,$48,$CA,$33
+p59:	dc.b	$0F,$9E,$8E,$B1,$8F,$04,$4D,$8D,$42,$3F,$20,$24,$81,$34,$5F,$42
 	cnop	0,2
-p60:	dc.b	$57,$42,$54,$F8,$8D,$DE,$AA,$63,$5A,$01,$7E,$5F,$9F,$76,$0F,$D9
+p60:	dc.b	$75,$4B,$35,$3B,$EE,$59,$59,$67,$6D,$FB,$3F,$09,$4D,$3B,$F8,$13
 	cnop	0,2
-p62:	dc.b	$F8,$1F,$01,$00,$FF,$00,$FF,$00,$00,$00,$80,$00,$00,$01,$F8,$1F
+p62:	dc.b	$45,$25,$1B,$5C,$F7,$7A,$F4,$D6,$64,$BB,$79,$5B,$BE,$E2,$30,$10
 	cnop	0,2
-p63:	dc.b	$5D,$BE,$55,$D7,$78,$1F,$A0,$F1,$7C,$B6,$8F,$A5,$EA,$38,$24,$9C
+p63:	dc.b	$17,$DE,$45,$78,$7C,$6E,$58,$0A,$BD,$C0,$DC,$4D,$51,$25,$91,$FB
 	cnop	0,2
 k64:
-	dc.w	$FE3C,$005B,$8101,$A887,$AF5E,$9175	; VMULLW imm,0,0
-	dc.w	$FE39,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$37B76CEF,$90A0A88D,$2BAB1250,$13E23A02
-	lea	($020C018F).l,a5
-	dc.w	$FE15,$0B43	; VLOADM 0+12,ind
-	bsr.l	all
-	dc.l	$9C97592C,$EFE3DE9A,$0F541E73,$83983C43,$CBE8D093,$5870BFF0
-	dc.w	$FE00,$D368	; VAVG.B 0,13,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$3CE2AC41,$2EEB93A2,$7B8C8893,$4692A9CE
-	dc.w	$FE06,$B668	; VAVG.B 6,11,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$9F37A87F,$A6806CDE,$75B1B223,$44C385B3
-	dc.w	$FE4E,$3168	; VAVG.B 14,3,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$1E715621,$17764A51,$3E46444A,$23495567
-	dc.w	$FE09,$8968	; VAVG.B 9,8,9
-	dc.w	$FE39,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$D996BF46,$48738B67,$55667547,$4A1CBAB0
-	dc.w	$FE02,$3268	; VAVG.B 2,3,2
+	dc.w	$FE3C,$225B,$1EE5,$7971,$D4A0,$FCBF	; VMULLW imm,2,2
 	dc.w	$FE39,$2045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$7282988C,$21C0B0CD,$9FAD8AB5,$8C8C9178
-	dc.w	$FF4D,$1E68	; VAVG.B 29,1,30
-	dc.w	$FEB9,$E045,$010D,$0000
+	dc.l	$43B8501C,$74008C53,$8C601B20,$AC00C66C
+	lea	($020C01C6).l,a0
+	dc.w	$FE10,$1B43	; VLOADM 1+12,ind
+	bsr.l	all
+	dc.l	$95517759,$EFE3DE9A,$9935E5BB,$74AAC8AB,$CBE8D093,$5870BFF0
+	move.w	#5,ccr
+	dc.w	$FEC7,$E868	; VAVG.B 7,30,24
+	dc.w	$FEB9,$8045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$51BE488F,$D9113D70,$96B3BF66,$97B07F58
-	dc.w	$FF06,$8168	; VAVG.B 22,8,1
-	dc.w	$FE39,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$7E5FD181,$B756C43B,$97AE2AB0,$171EABB5
-	dc.w	$FECB,$A568	; VAVG.B 11,26,21
+	dc.w	5,4
+	dc.l	$4F1455C8,$3A9F594E,$619CAC4A,$6C20E012
+	dc.w	$FF45,$8568	; VAVG.B 21,8,21
 	dc.w	$FEB9,$5045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$4F49A56F,$596176D8,$AF70ED19,$5F939F52
-	dc.w	$FF87,$7468	; VAVG.B 23,23,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$B7BA6900,$D200F600,$00000000,$309579E8
-	dc.w	$FFCD,$4468	; VAVG.B 29,20,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$A2623A5A,$C4514755,$61D87377,$7E7E7F7F
-	dc.w	$FFC8,$4768	; VAVG.B 24,20,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$CF418D31,$C02A96A9,$5D74A25A,$43BBA3B4
-	dc.w	$FE05,$FB68	; VAVG.B 5,15,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$55351578,$31790116,$7D1D0A43,$71182342
-	lea	($020C01D5).l,a2
-	dc.w	$FE12,$6668	; VAVG.B ind,6,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$C4288896,$86BC9E99,$90B8AE47,$37D973D3
-	lea	($020C00DF).l,a0
-	dc.w	$FE18,$5C68	; VAVG.B inc,5,12
-	dc.w	$FE39,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$974D3DCA,$507C1427,$D9453A93,$B2408DB0
-	lea	($020C0050).l,a2
-	dc.w	$FE22,$EE68	; VAVG.B dec,14,14
-	dc.w	$FE39,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$4E374B46,$530C4113,$447C3567,$3F285935
-	lea	($020C007E).l,a2
-	dc.w	$FEAA,$5868,$00CD	; VAVG.B dis,21,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$599AB897,$9D70A9BA,$B6889D25,$476B6F72
-	move.l	#$FFFFFFE0,d1
-	lea	($020C0280).l,a4
-	dc.w	$FEF4,$AD68,$1E58	; VAVG.B idx,26,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$577CB476,$52ACB5CB,$701DEB35,$BC288692
-	move.l	#$FFFFFFEB,d4
-	move.l	#$020C0117,(PTR).l
-	lea	($010D07EC).l,a4
-	dc.w	$FE34,$BB68,$4926,$0014,$0027	; VAVG.B mi,11,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$90686848,$4244132E,$BC4A4182,$6A854A99
-	dc.w	$FE38,$3468,$7174	; VAVG.B abs.w,3,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$4FE17687,$397F6392,$769CC29A,$46A2BD72
-	dc.w	$FEF9,$0068,$020C,$009F	; VAVG.B abs.l,16,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$6E896173,$5C856679,$7958F070,$1D8A7453
-	dc.w	$FE7A,$8B68,p66-*	; VAVG.B pc,8,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$41C15D61,$93997F76,$7AA17C45,$7BB59468
-	move.l	#$00000005,d5
-	dc.w	$FE7B,$FA68,$5920,p67-*+2-5	; VAVG.B pcx,15,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$405A5F65,$80133D5D,$804B7764,$4054347A
-	dc.w	$FEFC,$DD68,$774F,$1E99,$D176,$B64B	; VAVG.B imm,29,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$67666988,$9291B68B,$74368567,$C74F9E6F
-	lea	($020C017A).l,a0
-	dc.w	$FE10,$2B43	; VLOADM 2+12,ind
-	bsr.l	all
-	dc.l	$BE38C48F,$EFE3DE9A,$0EE41CB3,$33FAF0D3,$CBE8D093,$5870BFF0
-	dc.w	$FE07,$1470	; VLSR1 7,15,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$34C41716,$854F86CF,$8C184AF4,$8C33D633
-	dc.w	$FF46,$1670	; VLSR1 22,11,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0CA659D1,$7BCF4705,$444B257C,$009C3040
-	dc.w	$FF45,$1170	; VLSR1 21,3,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$27A4D2B7,$ACB0BB6C,$57B8768C,$AFC9CFA9
-	dc.w	$FE4E,$1E70	; VLSR1 14,8,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$271BA5A3,$29862089,$A23E1AB3,$9F942C9A
-	dc.w	$FE43,$1D70	; VLSR1 3,4,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$6F52EA5A,$7ABC76FA,$17AE6B13,$227B0D08
-	dc.w	$FE4E,$1E70	; VLSR1 14,14,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$271BA5A3,$29862089,$A23E1AB3,$9F942C9A
-	dc.w	$FF41,$1970	; VLSR1 17,25,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$13D2695B,$D6585DB6,$2BDC3B46,$57E4E7D4
-	dc.w	$FE03,$1170	; VLSR1 3,26,1
-	dc.w	$FE39,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$6F52EA5A,$7ABC76FA,$17AE6B13,$227B0D08
-	dc.w	$FE08,$1270	; VLSR1 8,26,2
-	dc.w	$FE39,$2045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$7C682A55,$DF553515,$77B0F901,$167D1D09
-	dc.w	$FF0A,$1070	; VLSR1 26,0,0
-	dc.w	$FE39,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$202D2FB2,$C0099EAE,$C025BBB2,$202A1A3D
-	dc.w	$FF4C,$1770	; VLSR1 28,18,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$579659FB,$619B12FE,$0ACEF56C,$0EF41170
-	dc.w	$FE08,$1D70	; VLSR1 8,8,13
-	dc.w	$FE39,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$7C682A55,$DF553515,$77B0F901,$167D1D09
-	lea	($020C0134).l,a0
-	dc.w	$FE10,$1870	; VLSR1 ind,6,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$603178B8,$77E183DC,$79624283,$CDCAA567
-	lea	($020C007B).l,a3
-	dc.w	$FE5B,$1970	; VLSR1 inc,20,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$04FCADF3,$105A3C29,$7CC7DCEF,$A5F97C7E
-	lea	($020C009E).l,a3
-	dc.w	$FE63,$1670	; VLSR1 dec,22,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$281DE574,$2CDA8C0E,$DAD5E0CF,$CCF117C0
-	lea	($020C00F7).l,a4
-	dc.w	$FE6C,$1170,$0105	; VLSR1 dis,31,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$56D5F63B,$07F30443,$26F014DB,$422D8F74
-	move.l	#$00000002,d4
-	lea	($020C00C9).l,a5
-	dc.w	$FE35,$1870,$4825	; VLSR1 idx,8,8
-	dc.w	$FE39,$8045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$77D5B415,$B8F90BF2,$FDD32914,$049D003B
-	move.l	#$FFFFFFFA,d3
-	move.l	#$020C015F,(PTR).l
-	lea	($010D07EC).l,a2
-	dc.w	$FE72,$1070,$3F26,$0014,$00F0	; VLSR1 mi,28,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$685CC716,$0C6B8EB1,$8203F012,$B39A3F3B
-	dc.w	$FE38,$1670,$7012	; VLSR1 abs.w,10,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0C7642B2,$5DAAC307,$4ABAA5C3,$2B222923
-	dc.w	$FE79,$1470,$020C,$0231	; VLSR1 abs.l,20,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$29B71BF9,$905F5D06,$425DC891,$749FCD80
-	dc.w	$FE7A,$1370,p69-*	; VLSR1 pc,13,19
+	dc.l	$8F835F5C,$B7B167CC,$75760D7D,$8DA97956
+	move.w	#7,ccr
+	dc.w	$FFC8,$C368	; VAVG.B 24,28,19
 	dc.w	$FEB9,$3045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$05D821BE,$F140E6FD,$8A645161,$5CBC2EDE
-	move.l	#$00000001,d3
-	dc.w	$FE3B,$1770,$3920,p70-*+2-1	; VLSR1 pcx,7,7
-	dc.w	$FE39,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$7F40407F,$407F803F,$C03F8040,$7F3FC07F
-	dc.w	$FE7C,$1E70,$9B43,$689B,$95E2,$0F69	; VLSR1 imm,3,30
+	dc.w	7,4
+	dc.l	$723097CC,$227E8C5A,$9072D5A2,$71179E48
+	dc.w	$FE4B,$3E68	; VAVG.B 11,3,30
 	dc.w	$FEB9,$E045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$4DA1B44D,$CAF107B4,$CDA1B44D,$CAF107B4
-	lea	($020C0178).l,a3
-	dc.w	$FE13,$8B43	; VLOADM 8+12,ind
-	bsr.l	all
-	dc.l	$5401B099,$EFE3DE9A,$F8401CB2,$8319FD53,$CBE8D093,$5870BFF0
-	dc.w	$FE44,$1271	; VLSL1 4,29,18
-	dc.w	$FEB9,$2045,$010D,$0000
+	dc.l	$43DF8B1A,$5DD79599,$4C6BA297,$3D98CBBD
+	move.w	#18,ccr
+	dc.w	$FF47,$7768	; VAVG.B 23,7,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	18,4
+	dc.l	$3F733DE8,$426F21BC,$71CCB02F,$6B327C8B
+	dc.w	$FFC0,$8E68	; VAVG.B 16,24,30
+	dc.w	$FEB9,$E045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$69882E2D,$0A9F0D9F,$183095E9,$1867AC66
-	dc.w	$FF48,$1D71	; VLSL1 24,14,29
-	dc.w	$FEB9,$D045,$010D,$0000
+	dc.l	$977889B6,$6356763C,$83659978,$481FE081
+	move.w	#0,ccr
+	dc.w	$FF45,$CC68	; VAVG.B 21,12,28
+	dc.w	$FEB9,$C045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$F641C011,$7605CBF8,$B221A07A,$0FEF8FD0
-	dc.w	$FF4C,$1071	; VLSL1 28,28,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$5E5967ED,$866C4BF8,$2B3BD5B0,$3BD045C0
-	dc.w	$FE09,$1471	; VLSL1 9,4,4
+	dc.w	0,4
+	dc.l	$8BA18432,$CCCE6A66,$44863A7B,$8B9F608F
+	dc.w	$FF8B,$9468	; VAVG.B 27,25,4
 	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$2549BD4B,$A969EAF1,$DBE85EB9,$AC4C89EC
-	dc.w	$FF0C,$1271	; VLSL1 28,1,2
-	dc.w	$FE39,$2045,$010D,$0000
+	dc.l	$7679496F,$7F9260C8,$6A434100,$89922E4B
+	move.w	#13,ccr
+	dc.w	$FF87,$7168	; VAVG.B 23,23,1
+	dc.w	$FE39,$1045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$5E5967ED,$866C4BF8,$2B3BD5B0,$3BD045C0
-	dc.w	$FE41,$1E71	; VLSL1 1,7,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$DEA5D4B4,$F578EDF4,$2F5CD626,$44F61A10
-	dc.w	$FF06,$1B71	; VLSL1 22,11,11
-	dc.w	$FE39,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$503BCAE8,$59B5181D,$B5ABC19F,$99E22F80
-	dc.w	$FF41,$1171	; VLSL1 17,27,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$08B63DD0,$F78835C4,$E5DEBEEE,$1DF2D74C
-	dc.w	$FF07,$1371	; VLSL1 23,23,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$AF2CB3F6,$C33625FC,$159DEAD8,$1DE822E0
-	dc.w	$FF49,$1771	; VLSL1 25,20,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$09F95BE6,$20B47852,$F98FB9DF,$4BF2F8FC
-	dc.w	$FF4F,$1F71	; VLSL1 31,19,31
+	dc.w	13,4
+	dc.l	$3F733DE8,$426F21BC,$71CCB02F,$6B327C8B
+	dc.w	$FFC8,$FF68	; VAVG.B 24,31,31
 	dc.w	$FEB9,$F045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00000000,$00000000,$00000000,$00000000
-	dc.w	$FE0E,$1871	; VLSL1 14,25,8
-	dc.w	$FE39,$8045,$010D,$0000
+	dc.l	$A77CA874,$1D512D67,$314E5960,$B6907133
+	move.w	#17,ccr
+	dc.w	$FFCE,$1A68	; VAVG.B 30,17,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	17,4
+	dc.l	$606AC369,$40936D38,$963FBF90,$685CE4B9
+	dc.w	$FF0D,$CC68	; VAVG.B 29,12,12
+	dc.w	$FE39,$C045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$58CDF1A0,$A9577D54,$D455DEC3,$E40459F4
-	lea	($020C0137).l,a3
-	dc.w	$FE13,$1371	; VLSL1 ind,28,3
-	dc.w	$FE39,$3045,$010D,$0000
+	dc.l	$43B9CF40,$70F04E2E,$0A55B3BC,$454A2364
+	lea	($020C00A0).l,a2
+	move.w	#20,ccr
+	dc.w	$FED2,$BB68	; VAVG.B ind,27,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	20,4
+	dc.l	$A5B33E75,$B9964182,$62883716,$A8743B8A
+	lea	($020C012F).l,a1
+	dc.w	$FE59,$1F68	; VAVG.B inc,1,31
+	dc.w	$FEB9,$F045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$E1DF860F,$71E5890A,$0F372A95,$9FF75AB8
-	lea	($020C024B).l,a4
-	dc.w	$FE1C,$1371	; VLSL1 inc,3,3
-	dc.w	$FE39,$3045,$010D,$0000
+	dc.l	$325C9CAF,$5D9842D7,$71DEBA1B,$9292A088
+	lea	($020C0082).l,a3
+	move.w	#26,ccr
+	dc.w	$FE23,$0068	; VAVG.B dec,0,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	26,4
+	dc.l	$488D7878,$B283A2A0,$6945CEAA,$D8508BB4
+	lea	($020C027F).l,a5
+	dc.w	$FE6D,$FE68,$FF12	; VAVG.B dis,15,30
+	dc.w	$FEB9,$E045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$6FB0BCF5,$C4512BF7,$F055276E,$328801AC
-	lea	($020C023A).l,a0
-	dc.w	$FE20,$1271	; VLSL1 dec,7,2
+	dc.l	$B259A5B0,$6B30B573,$4F2868B1,$B27E8479
+	move.l	#$0000000F,d1
+	lea	($020C0101).l,a3
+	move.w	#3,ccr
+	dc.w	$FE33,$7268,$1CD3	; VAVG.B idx,7,2
 	dc.w	$FE39,$2045,$010D,$0000
 	bsr.l	chk
+	dc.w	3,4
+	dc.l	$A61572E0,$90387BBE,$918BB257,$916AAD74
+	move.l	#$FFFFFFDD,d0
+	move.l	#$020C0357,(PTR).l
+	lea	($010D07EC).l,a1
+	dc.w	$FE31,$3368,$0F26,$0014,$FFDB	; VAVG.B mi,3,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$4ACE68FC,$EFE334A6,$DC6FE641,$7D741908
-	lea	($020C022F).l,a5
-	dc.w	$FE6D,$1471,$FF7A	; VLSL1 dis,6,20
+	dc.l	$4A941F84,$B7D9746A,$585DA24A,$4F7779BC
+	move.w	#16,ccr
+	dc.w	$FEF8,$7C68,$709F	; VAVG.B abs.w,23,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	16,4
+	dc.l	$457573E7,$353E5CB3,$3A736146,$5A7D569F
+	dc.w	$FE39,$DD68,$020C,$0131	; VAVG.B abs.l,13,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$AB5940A8,$64C153EA,$9F5C5CB8,$6243044E
+	move.w	#12,ccr
+	dc.w	$FE3A,$7168,p66-*	; VAVG.B pc,7,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	12,4
+	dc.l	$32038370,$92B31A3F,$B8884DA9,$379BB990
+	move.l	#$00000005,d7
+	dc.w	$FE7B,$A668,$7920,p67-*+2-5	; VAVG.B pcx,10,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$CC4A992D,$CBAA3C48,$7D7AB5F1,$657E7E36
+	move.w	#7,ccr
+	dc.w	$FEFC,$2268,$BFBF,$BFBF,$BFBF,$BFBF	; VAVG.B imm,18,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	7,4
+	dc.l	$B0C0B0DC,$6D8B916D,$D5C7BEDD,$C8D86AD1
+	lea	($020C0160).l,a1
+	dc.w	$FE11,$CB43	; VLOADM 12+12,ind
+	bsr.l	all
+	dc.l	$7B744AE1,$EFE3DE9A,$7D34C63D,$75408E13,$CBE8D093,$5870BFF0
+	dc.w	$FE03,$1970	; VLSR1 3,11,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$254A0FC2,$5BECBA35,$2C2ED125,$27BBBCDE
+	move.w	#6,ccr
+	dc.w	$FF47,$1770	; VLSR1 23,9,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	6,4
+	dc.l	$3977AFBB,$877CB5D3,$62853416,$827AF4E8
+	dc.w	$FE4C,$1470	; VLSR1 12,18,20
 	dc.w	$FEB9,$4045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$8AEDD30C,$F3255045,$07AE2929,$99F1859A
-	move.l	#$00000011,d7
-	lea	($020C0161).l,a0
-	dc.w	$FE30,$1E71,$7897	; VLSL1 idx,14,14
+	dc.l	$51F55B06,$CCB1C13D,$DFCC10A3,$0BBED433
+	move.w	#9,ccr
+	dc.w	$FE4E,$1E70	; VLSR1 14,31,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	9,4
+	dc.l	$1FAF4134,$F54D4A5A,$09526F52,$EA5A7ABC
+	dc.w	$FF02,$1170	; VLSR1 18,2,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$65A966DC,$E6434C9C,$8313B4C4,$1716854F
+	move.w	#22,ccr
+	dc.w	$FE4C,$1E70	; VLSR1 12,12,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	22,4
+	dc.l	$51F55B06,$CCB1C13D,$DFCC10A3,$0BBED433
+	dc.w	$FF41,$1270	; VLSR1 17,18,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$1141EB8A,$4A667C61,$66C66B68,$C33C10ED
+	move.w	#2,ccr
+	dc.w	$FE48,$1570	; VLSR1 8,24,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	2,4
+	dc.l	$5F5D0642,$5DC89174,$9FCD806C,$E1310AA0
+	dc.w	$FF03,$1370	; VLSR1 19,19,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$06CF8C18,$4AF48C33,$D6337C68,$2A55DF55
+	move.w	#24,ccr
+	dc.w	$FF0C,$1370	; VLSR1 28,3,3
+	dc.w	$FE39,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	24,4
+	dc.l	$22BAB9F3,$9A9F2E59,$9D39B0A3,$2D3EAB4F
+	dc.w	$FE08,$1F70	; VLSR1 8,20,15
+	dc.w	$FE39,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$5F5D0642,$5DC89174,$9FCD806C,$E1310AA0
+	move.w	#23,ccr
+	dc.w	$FE09,$1870	; VLSR1 9,9,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	23,4
+	dc.l	$12A507E1,$2DF65D1A,$96176892,$93DDDE6F
+	lea	($020C01DC).l,a1
+	dc.w	$FE51,$1070	; VLSR1 ind,1,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$2A55DF55,$351577B0,$F901167D,$1D09C2F0
+	lea	($020C0185).l,a3
+	move.w	#15,ccr
+	dc.w	$FE5B,$1170	; VLSR1 inc,13,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	15,4
+	dc.l	$4D4A5A09,$526F52EA,$5A7ABC76,$FA17AE6B
+	lea	($020C0276).l,a5
+	dc.w	$FE65,$1F70	; VLSR1 dec,31,31
+	dc.w	$FEB9,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$2D626D90,$1AE6FDF6,$0A19EB5B,$9FA35571
+	lea	($020C005C).l,a2
+	move.w	#25,ccr
+	dc.w	$FE6A,$1E70,$005D	; VLSR1 dis,20,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	bsr.l	chk
+	dc.w	25,4
+	dc.l	$677813E1,$7D3BC514,$BCCBFE08,$1797F9A7
+	move.l	#$D446FFDB,d5
+	lea	($020C00B9).l,a0
+	dc.w	$FE30,$1270,$5471	; VLSR1 idx,2,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$5AD5E0CF,$CCF117C0,$AE5767C2,$2A2A3B19
+	move.l	#$FFFFFFE0,d0
+	move.l	#$020C007D,(PTR).l
+	lea	($010D07EC).l,a3
+	move.w	#6,ccr
+	dc.w	$FE73,$1F70,$0926,$0014,$01D4	; VLSR1 mi,19,31
+	dc.w	$FEB9,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	6,4
+	dc.l	$29B71BF9,$905F5D06,$425DC891,$749FCD80
+	dc.w	$FE38,$1F70,$70EF	; VLSR1 abs.w,1,15
+	dc.w	$FE39,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$532A3C92,$9110B7EC,$BDC7B845,$D82ED5EF
+	move.w	#7,ccr
+	dc.w	$FE39,$1A70,$020C,$027F	; VLSR1 abs.l,10,10
+	dc.w	$FE39,$A045,$010D,$0000
+	bsr.l	chk
+	dc.w	7,4
+	dc.l	$4B333CC4,$CA236382,$98B4E2B1,$BE982DEF
+	dc.w	$FE7A,$1870,p69-*	; VLSR1 pc,4,24
+	dc.w	$FEB9,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$40595D53,$404B9E9D,$805EFF8E,$7FCADB8C
+	move.l	#$00000008,d3
+	move.w	#3,ccr
+	dc.w	$FE3B,$1970,$3920,p70-*+2-8	; VLSR1 pcx,9,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	3,4
+	dc.l	$21EAEE20,$548771AD,$B426BDCE,$670F9F75
+	dc.w	$FE7C,$1270,$EB9B,$EB9B,$EB9B,$EB9B	; VLSR1 imm,15,18
+	dc.w	$FEB9,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$75CDF5CD,$F5CDF5CD,$F5CDF5CD,$F5CDF5CD
+	lea	($020C010C).l,a5
+	dc.w	$FE15,$8B43	; VLOADM 8+12,ind
+	bsr.l	all
+	dc.l	$78A53C97,$EFE3DE9A,$F1323189,$73541879,$CBE8D093,$5870BFF0
+	move.w	#17,ccr
+	dc.w	$FE07,$1B71	; VLSL1 7,28,11
+	dc.w	$FE39,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	17,4
+	dc.l	$C6080FC0,$4ACE68FC,$EFE334A6,$DC6FE640
+	dc.w	$FF47,$1571	; VLSL1 23,13,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$72EF5F77,$0EF96BA6,$C50A682D,$04F5E9D0
+	move.w	#3,ccr
+	dc.w	$FF4B,$1371	; VLSL1 27,27,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	3,4
+	dc.l	$4B667CEB,$732C8304,$C5106E2D,$50E87714
+	dc.w	$FE0E,$1771	; VLSL1 14,7,7
+	dc.w	$FE39,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$2EFB50CF,$3DC9E680,$416DC16B,$E6106776
+	move.w	#5,ccr
+	dc.w	$FF0D,$1171	; VLSL1 29,2,1
+	dc.w	$FE39,$1045,$010D,$0000
+	bsr.l	chk
+	dc.w	5,4
+	dc.l	$0169EAF0,$01E85EB8,$0027FFFE,$00000000
+	dc.w	$FF4E,$1C71	; VLSL1 30,0,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$CEF027C2,$FA778A29,$7997FC10,$2F2FF34E
+	move.w	#18,ccr
+	dc.w	$FF04,$1D71	; VLSL1 20,13,13
+	dc.w	$FE39,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	18,4
+	dc.l	$A3EAB60D,$9963827B,$BF982146,$177DA866
+	dc.w	$FF42,$1471	; VLSL1 18,25,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$0CF32550,$4507AE29,$2999F185,$9B19ADA2
+	move.w	#24,ccr
+	dc.w	$FF04,$1771	; VLSL1 20,20,7
+	dc.w	$FE39,$7045,$010D,$0000
+	bsr.l	chk
+	dc.w	24,4
+	dc.l	$19E64AA0,$8A0F5C52,$5333E30B,$36335B44
+	dc.w	$FF4B,$1F71	; VLSL1 27,18,31
+	dc.w	$FEB9,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$4B667CEB,$732C8304,$C5106E2D,$50E87714
+	move.w	#18,ccr
+	dc.w	$FF4B,$1B71	; VLSL1 27,19,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	bsr.l	chk
+	dc.w	18,4
+	dc.l	$4B667CEB,$732C8304,$C5106E2D,$50E87714
+	dc.w	$FF0E,$1871	; VLSL1 30,26,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$CEF027C2,$FA778A29,$7997FC10,$2F2FF34E
+	lea	($020C02A6).l,a1
+	move.w	#23,ccr
+	dc.w	$FE51,$1571	; VLSL1 ind,5,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	23,4
+	dc.l	$68DEF212,$D0F72FCD,$E28041C4,$E107A126
+	lea	($020C0101).l,a2
+	dc.w	$FE5A,$1671	; VLSL1 inc,22,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$C30FE5F9,$EA0D698F,$700878D6,$80EECFD2
+	lea	($020C0273).l,a0
+	move.w	#2,ccr
+	dc.w	$FE20,$1E71	; VLSL1 dec,0,14
 	dc.w	$FE39,$E045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$700878D6,$80EECFD2,$4BBBBFF6,$1383FD56
-	move.l	#$FFFFFFF3,d4
-	move.l	#$020C0138,(PTR).l
-	lea	($010D07EC).l,a2
-	dc.w	$FE72,$1C71,$4926,$0014,$FF74	; VLSL1 mi,23,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$5D9F08A8,$A8EC66B0,$E01BEC54,$58F50A48
-	dc.w	$FE38,$1771,$7106	; VLSL1 abs.w,7,7
-	dc.w	$FE39,$7045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$53D44A92,$FC9B1B0F,$4627E44E,$1685BDE0
-	dc.w	$FE39,$1671,$020C,$0237	; VLSL1 abs.l,14,6
-	dc.w	$FE39,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$74190977,$2245D27F,$3601B384,$C42A8186
-	dc.w	$FE7A,$1671,p72-*	; VLSL1 pc,1,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$03FFFDFC,$FE0201FC,$000300FE,$FFFC00FE
-	move.l	#$00000001,d1
-	dc.w	$FE3B,$1471,$1920,p73-*+2-1	; VLSL1 pcx,4,4
-	dc.w	$FE39,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FE00FFFE,$FFFF0001,$FE01F03E,$000201FE
-	dc.w	$FE7C,$1D71,$143C,$DFBC,$BAA8,$12B2	; VLSL1 imm,18,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$2879BF79,$75502564,$2879BF79,$75502564
-	lea	($020C0181).l,a4
-	dc.w	$FE14,$FB43	; VLOADM 15+12,ind
-	bsr.l	all
-	dc.l	$B5D27764,$EFE3DE9A,$FA861EF4,$83CDA903,$CBE8D093,$5870BFF0
-	dc.w	$FE04,$0460	; UNPACKPIX 4,27,4
-	dc.w	$FE39,$4045,$010D,$0000
-	dc.w	$FE39,$5045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00FFC300,$00FFFFF7,$00FFC308,$00F704F7
-	dc.l	$00FFFFFF,$00000008,$00000010,$00003CF7
-	dc.w	$FE03,$0560	; UNPACKPIX 3,8,5
-	dc.w	$FE39,$5045,$010D,$0000
-	dc.w	$FE39,$6045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$006BF784,$00BD9EAD,$00F708AD,$0021EF73
-	dc.l	$00C68A8C,$00297DBD,$00315142,$00003463
-	dc.w	$FF49,$0760	; UNPACKPIX 25,25,23
+	dc.w	2,4
+	dc.l	$1C3052B5,$89B6406B,$9BF7D828,$67AD6E7E
+	lea	($020C019D).l,a4
+	dc.w	$FE6C,$1771,$FFB8	; VLSL1 dis,31,23
 	dc.w	$FEB9,$7045,$010D,$0000
-	dc.w	$FEB9,$8045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$98605C84,$7D24C927,$33350547,$D56C1B32
+	move.l	#$FFFFFFE7,d7
+	lea	($020C009F).l,a2
+	move.w	#2,ccr
+	dc.w	$FE32,$1571,$7879	; VLSL1 idx,5,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	2,4
+	dc.l	$EDCBC30F,$E5F9EA0D,$698F7008,$78D680EE
+	move.l	#$00000008,d6
+	move.l	#$020C03A5,(PTR).l
+	lea	($010D07EC).l,a3
+	dc.w	$FE33,$1071,$6B26,$0014,$FE51	; VLSL1 mi,20,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$536D08B6,$3DD0F788,$35C4E5DE,$BEEE1DF2
+	move.w	#15,ccr
+	dc.w	$FE78,$1471,$71F3	; VLSL1 abs.w,20,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	bsr.l	chk
+	dc.w	15,4
+	dc.l	$FFFCFE4E,$E2B6BD23,$BD43577E,$95304210
+	dc.w	$FE39,$1971,$020C,$029B	; VLSL1 abs.l,31,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$041C7F83,$39EA077F,$5BA96868,$DEF212D0
+	move.w	#28,ccr
+	dc.w	$FE7A,$1971,p72-*	; VLSL1 pc,30,25
+	dc.w	$FEB9,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	28,4
+	dc.l	$409A9FF7,$4C237920,$9427EFA0,$07DCBE7A
+	move.l	#$00000008,d6
+	dc.w	$FE3B,$1971,$6920,p73-*+2-8	; VLSL1 pcx,9,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$FE070309,$01EA9D7F,$1C0730B4,$00922C4A
+	move.w	#25,ccr
+	dc.w	$FE3C,$1871,$BC21,$7662,$1814,$9BE2	; VLSL1 imm,17,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	25,4
+	dc.l	$7842ECC4,$302937C5,$7842ECC4,$302937C4
+	lea	($020C01B7).l,a5
+	dc.w	$FE95,$1B43	; VLOADM 17+12,ind
+	bsr.l	all
+	dc.l	$DB538273,$EFE3DE9A,$F132382B,$7A654651,$CBE8D093,$5870BFF0
+	dc.w	$FE01,$0B60	; UNPACKPIX 1,6,11
+	dc.w	$FE39,$B045,$010D,$0000
+	dc.w	$FE39,$C045,$010D,$0010
 	bsr.l	chk
 	dc.w	-1,8
-	dc.l	$008CC763,$001818BD,$00E70429,$0063E7A5
-	dc.l	$0018AE18,$00008239,$007BCFBD,$00F730D6
-	dc.w	$FE4E,$0A60	; UNPACKPIX 14,26,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	dc.w	$FEB9,$B045,$010D,$0010
+	dc.l	$00002C4A,$00EF5D84,$00000439,$00FFFFF7
+	dc.l	$00003C42,$005AD7C6,$00000000,$00000000
+	move.w	#4,ccr
+	dc.w	$FE07,$0860	; UNPACKPIX 7,9,8
+	dc.w	$FE39,$8045,$010D,$0000
+	dc.w	$FE39,$9045,$010D,$0010
+	bsr.l	chk
+	dc.w	4,8
+	dc.l	$00183C31,$004A5500,$0052659C,$00E7615A
+	dc.l	$008C417B,$005A8A94,$0031C79C,$005A6921
+	dc.w	$FE47,$0660	; UNPACKPIX 7,7,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	dc.w	$FEB9,$7045,$010D,$0010
 	bsr.l	chk
 	dc.w	-1,8
-	dc.l	$00730042,$007B18B5,$004A75DE,$00BDFFB5
-	dc.l	$00841C73,$00CEFB94,$00107118,$00FFAAB5
-	dc.w	$FF4E,$0D60	; UNPACKPIX 30,2,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	dc.w	$FEB9,$E045,$010D,$0010
+	dc.l	$00183C31,$004A5500,$0052659C,$00E7615A
+	dc.l	$008C417B,$005A8A94,$0031C79C,$005A6921
+	move.w	#0,ccr
+	dc.w	$FE4F,$0560	; UNPACKPIX 15,21,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	dc.w	$FEB9,$6045,$010D,$0010
 	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00DED729,$00D696A5,$0029EBE7,$00D6C731
-	dc.l	$00F7AEC6,$00EFBEA5,$00429EB5,$00184184
-	dc.w	$FF44,$0860	; UNPACKPIX 20,2,24
-	dc.w	$FEB9,$8045,$010D,$0000
-	dc.w	$FEB9,$9045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$009CE3C6,$003110AD,$0063DFC6,$00D608A5
-	dc.l	$00EF20C6,$0063F763,$00AD75F7,$00AD4D52
-	dc.w	$FF44,$0960	; UNPACKPIX 20,19,25
+	dc.w	0,8
+	dc.l	$008C71CE,$00CE3C7B,$00EF51D6,$009496A5
+	dc.l	$0039EBF7,$00844D4A,$00105521,$00DED729
+	dc.w	$FF4A,$0960	; UNPACKPIX 26,7,25
 	dc.w	$FEB9,$9045,$010D,$0000
 	dc.w	$FEB9,$A045,$010D,$0010
 	bsr.l	chk
 	dc.w	-1,8
-	dc.l	$009CE3C6,$003110AD,$0063DFC6,$00D608A5
-	dc.l	$00EF20C6,$0063F763,$00AD75F7,$00AD4D52
-	dc.w	$FE0F,$0D60	; UNPACKPIX 15,24,13
-	dc.w	$FE39,$D045,$010D,$0000
-	dc.w	$FE39,$E045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$005AD310,$006B3C52,$00A59AF7,$00A5BAA5
-	dc.l	$009C51A5,$00B58294,$00B59EAD,$007B1C6B
-	dc.w	$FF06,$0160	; UNPACKPIX 22,24,1
-	dc.w	$FE39,$1045,$010D,$0000
-	dc.w	$FE39,$2045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$0073E7DE,$00EF5D5A,$007300E7,$0052146B
-	dc.l	$009C1CC6,$0000518C,$00AD7D63,$0073C37B
-	dc.w	$FF4C,$0C60	; UNPACKPIX 28,28,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	dc.w	$FEB9,$D045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$005AB2FF,$00081442,$00E700DE,$00EF8AA5
-	dc.l	$00AD1C63,$0063D784,$005A1CAD,$00084942
-	dc.w	$FF4B,$0E60	; UNPACKPIX 27,18,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	dc.w	$FEB9,$F045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00001021,$00188E9C,$00000084,$007320C6
-	dc.l	$00001873,$00FF71A5,$00001CFF,$00AD55AD
-	dc.w	$FE03,$0860	; UNPACKPIX 3,3,8
-	dc.w	$FE39,$8045,$010D,$0000
-	dc.w	$FE39,$9045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$006BF784,$00BD9EAD,$00F708AD,$0021EF73
-	dc.l	$00C68A8C,$00297DBD,$00315142,$00003463
-	lea	($020C02AE).l,a3
-	dc.w	$FE53,$0760	; UNPACKPIX ind,12,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	dc.w	$FEB9,$8045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00F72800,$00211C10,$00EF7184,$0008DF00
-	dc.l	$00731018,$00D6109C,$006BC763,$007B2008
-	lea	($020C015B).l,a5
-	dc.w	$FE5D,$0C60	; UNPACKPIX inc,29,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	dc.w	$FEB9,$D045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$0063929C,$009C30D6,$0008B2CE,$00637110
-	dc.l	$00845518,$00EF55B5,$007B75FF,$009C0408
-	lea	($020C008E).l,a2
-	dc.w	$FE62,$0960	; UNPACKPIX dec,25,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	dc.w	$FEB9,$A045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00E7C700,$00B58EC6,$00DEEB5A,$00F75DC6
-	dc.l	$00525DCE,$008CF7CE,$00FFAE18,$00F75552
-	lea	($020C01E8).l,a4
-	dc.w	$FE6C,$0660,$0018	; UNPACKPIX dis,31,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	dc.w	$FEB9,$7045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$0008FF31,$00081031,$00848ADE,$0018DF42
-	dc.l	$004ABE00,$002934B5,$007B7921,$00185D10
-	move.l	#$B2F0FFE2,d0
-	lea	($020C0253).l,a0
-	dc.w	$FE30,$0960,$0094	; UNPACKPIX idx,25,9
-	dc.w	$FE39,$9045,$010D,$0000
-	dc.w	$FE39,$A045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$0021EF4A,$008C0473,$009CE3C6,$003110AD
-	dc.l	$0029A252,$009CE36B,$00EF20C6,$0063F763
-	move.l	#$FFFFFFFE,d0
-	move.l	#$020C0219,(PTR).l
-	lea	($010D07EC).l,a4
-	dc.w	$FE34,$0060,$0926,$0014,$000B	; UNPACKPIX mi,0,0
-	dc.w	$FE39,$0045,$010D,$0000
-	dc.w	$FE39,$1045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$002982C6,$00D6E3EF,$0021AE39,$00318EF7
-	dc.l	$00636121,$0000FF00,$0073FF8C,$009C499C
-	dc.w	$FE78,$0860,$7055	; UNPACKPIX abs.w,25,24
-	dc.w	$FEB9,$8045,$010D,$0000
-	dc.w	$FEB9,$9045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00DEBA63,$00CE1429,$00BD1063,$0063FB8C
-	dc.l	$0029EF5A,$00FFE35A,$00DEEBD6,$00422CEF
-	dc.w	$FE79,$0E60,$020C,$005F	; UNPACKPIX abs.l,30,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	dc.w	$FEB9,$F045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$0010D3F7,$004A287B,$00E7BE94,$00426D6B
-	dc.l	$00EF38AD,$008445FF,$00ADDFEF,$005200BD
-	dc.w	$FE3A,$0B60,p75-*	; UNPACKPIX pc,10,11
-	dc.w	$FE39,$B045,$010D,$0000
-	dc.w	$FE39,$C045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$007BFFFF,$007BE300,$00002CFF,$00FFC300
-	dc.l	$00841CF7,$00002CFF,$00FFFFF7,$00FFCFFF
-	move.l	#$00000008,d2
-	dc.w	$FE7B,$0760,$2920,p76-*+2-8	; UNPACKPIX pcx,24,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	dc.w	$FEB9,$8045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00A5B642,$00C661E7,$00217110,$00CE55BD
-	dc.l	$00AD2C31,$0073E3CE,$00525939,$00EF55E7
-	bra.w	k77
-	cnop	0,2
-p66:	dc.b	$28,$E8,$01,$2A,$88,$C1,$55,$32,$3D,$BA,$5A,$64,$AE,$FE,$B9,$5E
-	cnop	0,2
-p67:	dc.b	$80,$B4,$BD,$CA,$FF,$25,$7A,$B9,$FF,$95,$EE,$C7,$80,$A7,$68,$F4
-	cnop	0,2
-p69:	dc.b	$0B,$B0,$43,$7D,$E2,$81,$CD,$FB,$14,$C8,$A2,$C2,$B9,$78,$5D,$BD
-	cnop	0,2
-p70:	dc.b	$FE,$80,$80,$FE,$80,$FF,$00,$7F,$80,$7F,$00,$80,$FE,$7F,$80,$FE
-	cnop	0,2
-p72:	dc.b	$01,$FF,$FE,$FE,$7F,$01,$00,$FE,$00,$01,$80,$7F,$7F,$FE,$00,$7F
-	cnop	0,2
-p73:	dc.b	$FF,$00,$7F,$FF,$7F,$FF,$80,$00,$FF,$00,$F8,$1F,$00,$01,$00,$FF
-	cnop	0,2
-p75:	dc.b	$7F,$FF,$7F,$00,$80,$FE,$01,$7F,$01,$7F,$FE,$00,$FF,$FE,$FE,$7F
-	cnop	0,2
-p76:	dc.b	$A5,$A8,$C3,$1C,$A9,$66,$77,$19,$23,$82,$CA,$B7,$52,$C7,$EA,$BC
-	cnop	0,2
-k77:
-	dc.w	$FE7C,$0560,$EE3B,$1A16,$31F2,$4540	; UNPACKPIX imm,21,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	dc.w	$FEB9,$6045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00EFC7DE,$001841B5,$00EFC7DE,$001841B5
-	dc.l	$00313C94,$0042AA00,$00313C94,$0042AA00
-	lea	($020C0134).l,a5
-	dc.w	$FE95,$0B43	; VLOADM 16+12,ind
-	bsr.l	all
-	dc.l	$D4E77B93,$EFE3DE9A,$3A8546F5,$376349FB,$CBE8D093,$5870BFF0
-	dc.w	$FEC1,$2861	; UNPACKBUSW 1,18,24
-	dc.w	$FEB9,$8045,$010D,$0000
-	dc.w	$FEB9,$9045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00000063,$00610021,$00000000,$00FF0000
-	dc.l	$00000073,$00FF008C,$0000009C,$0049009C
-	dc.w	$FF4D,$CD61	; UNPACKBUSW 29,12,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	dc.w	$FEB9,$E045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00000084,$00550018,$000000EF,$005500B5
-	dc.l	$0000007B,$007500FF,$0000009C,$00040008
-	dc.w	$FFC9,$C761	; UNPACKBUSW 25,28,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	dc.w	$FEB9,$8045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00000000,$00000073,$000000FF,$0000008C
-	dc.l	$00000000,$0000009C,$00000049,$0000009C
-	dc.w	$FECC,$FC61	; UNPACKBUSW 12,31,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	dc.w	$FEB9,$D045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00000084,$001C00F7,$00000000,$002C00FF
-	dc.l	$000000FF,$00FF00F7,$000000FF,$00CF00FF
-	dc.w	$FF4C,$5C61	; UNPACKBUSW 28,5,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	dc.w	$FEB9,$D045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00000000,$00000084,$0000001C,$000000F7
-	dc.l	$00000000,$00000000,$0000002C,$000000FF
-	dc.w	$FFCB,$FE61	; UNPACKBUSW 27,31,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	dc.w	$FEB9,$F045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00F20002,$002C00FA,$003A0013,$008500E1
-	dc.l	$002F0046,$008400A2,$006D0077,$003B00EA
-	dc.w	$FFC0,$FE61	; UNPACKBUSW 16,31,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	dc.w	$FEB9,$F045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00C00062,$00F10070,$00EF00C3,$000700B8
-	dc.l	$00F200C4,$00850007,$009B0095,$004A00CF
-	dc.w	$FFC2,$9D61	; UNPACKBUSW 18,25,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	dc.w	$FEB9,$E045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00A0004C,$0030002E,$0042003E,$00920064
-	dc.l	$00930099,$009A0082,$00A300EA,$00B6000D
-	dc.w	$FF8A,$D061	; UNPACKBUSW 26,29,0
-	dc.w	$FE39,$0045,$010D,$0000
-	dc.w	$FE39,$1045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$009500E9,$00180067,$00AC0066,$00F800D0
-	dc.l	$005400AB,$00BE00AA,$006A002A,$00EF0061
-	dc.w	$FF08,$5261	; UNPACKBUSW 24,5,2
-	dc.w	$FE39,$2045,$010D,$0000
-	dc.w	$FE39,$3045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00000000,$00000000,$00000000,$0000009C
-	dc.l	$00000000,$00000049,$00000000,$0000009C
-	dc.w	$FF8E,$5561	; UNPACKBUSW 30,21,5
-	dc.w	$FE39,$5045,$010D,$0000
-	dc.w	$FE39,$6045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00000093,$00000099,$0000009A,$00000082
-	dc.l	$000000A3,$000000EA,$000000B6,$0000000D
-	dc.w	$FF83,$3C61	; UNPACKBUSW 19,19,12
-	dc.w	$FE39,$C045,$010D,$0000
-	dc.w	$FE39,$D045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00990063,$0082007B,$00BF0098,$00210046
-	dc.l	$0017007D,$00A80067,$009E00E4,$00F30040
-	lea	($020C0041).l,a0
-	dc.w	$FED0,$7761	; UNPACKBUSW ind,23,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	dc.w	$FEB9,$8045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$006E0096,$008B00A5,$00170081,$00250088
-	dc.l	$00F70069,$00CE007E,$004F00B1,$006A00F6
-	lea	($020C01CB).l,a3
-	dc.w	$FEDB,$4C61	; UNPACKBUSW inc,20,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	dc.w	$FEB9,$D045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$0088002E,$002D000A,$009F000D,$009F0018
-	dc.l	$00300095,$00E90018,$006700AC,$006600F8
-	lea	($020C00CA).l,a1
-	dc.w	$FEA1,$0F61	; UNPACKBUSW dec,16,15
-	dc.w	$FE39,$F045,$010D,$0000
-	dc.w	$FEB9,$0045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00F00027,$00C200FA,$0077008A,$00290079
-	dc.l	$009700FC,$0010002F,$002F00F3,$004E0021
-	lea	($020C0314).l,a2
-	dc.w	$FEAA,$B761,$FF15	; UNPACKBUSW dis,27,7
-	dc.w	$FE39,$7045,$010D,$0000
-	dc.w	$FE39,$8045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00E00025,$00670034,$007E0077,$00F1009A
-	dc.l	$0053006E,$003700F3,$002000BE,$00BA000C
-	move.l	#$00000024,d1
-	lea	($020C01F8).l,a0
-	dc.w	$FE70,$2D61,$1CD2	; UNPACKBUSW idx,2,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	dc.w	$FEB9,$E045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00D60063,$0052008D,$00CC00D0,$00D900F4
-	dc.l	$00C6008E,$00180029,$005A00C4,$00DB0020
-	move.l	#$FFFFFFF4,d2
-	move.l	#$020BFFD2,(PTR).l
-	lea	($010D07EC).l,a2
-	dc.w	$FEB2,$0B61,$2926,$0014,$013B	; UNPACKBUSW mi,16,11
-	dc.w	$FE39,$B045,$010D,$0000
-	dc.w	$FE39,$C045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00E10087,$00F200FC,$00F50006,$00B400C7
-	dc.l	$00B80004,$003C006B,$00400077,$006700E9
-	dc.w	$FEF8,$AA61,$71E9	; UNPACKBUSW abs.w,26,26
-	dc.w	$FEB9,$A045,$010D,$0000
-	dc.w	$FEB9,$B045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00ED00D9,$005C0023,$008F009F,$002A0099
-	dc.l	$00A40061,$007F00FE,$007F0027,$0071005B
-	dc.w	$FEF9,$7361,$020C,$0124	; UNPACKBUSW abs.l,23,19
-	dc.w	$FEB9,$3045,$010D,$0000
-	dc.w	$FEB9,$4045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$006600FD,$00CC0092,$005100CB,$009A00BA
-	dc.l	$00180052,$000F0025,$004500FA,$00760077
-	dc.w	$FEFA,$8861,p79-*	; UNPACKBUSW pc,24,24
-	dc.w	$FEB9,$8045,$010D,$0000
-	dc.w	$FEB9,$9045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$005F000E,$009C00A2,$00CD001F,$00210011
-	dc.l	$00800000,$00FC00A8,$00D600BA,$000A0043
-	move.l	#$00000006,d7
-	dc.w	$FE3B,$DC61,$7920,p80-*+2-6	; UNPACKBUSW pcx,13,12
-	dc.w	$FE39,$C045,$010D,$0000
-	dc.w	$FE39,$D045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$000000FF,$00800000,$00010000,$007F00FF
-	dc.l	$00FF0000,$007F00FF,$00FF0000,$00010000
-	dc.w	$FEFC,$8761,$4A13,$4A13,$4A13,$4A13	; UNPACKBUSW imm,24,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	dc.w	$FEB9,$8045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$004A0013,$004A0013,$004A0013,$004A0013
-	dc.l	$004A0013,$004A0013,$004A0013,$004A0013
-	lea	($020C0090).l,a1
-	dc.w	$FE11,$4B43	; VLOADM 4+12,ind
-	bsr.l	all
-	dc.l	$830F93F0,$EFE3DE9A,$3A854915,$465883EB,$CBE8D093,$5870BFF0
-	dc.w	$FE87,$5962	; MERGEB 7,21,9
-	dc.w	$FE39,$9045,$010D,$0000
-	dc.w	$FE39,$A045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$EA299A79,$9497B4FC,$1210A42F,$DE2FA5F3
-	dc.l	$D44EB421,$F50778F8,$ED18F49F,$2F7A5CC1
-	dc.w	$FE4E,$9D62	; MERGEB 14,9,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	dc.w	$FEB9,$E045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$EA4529FA,$9A767977,$94C09762,$B4F1FC70
-	dc.l	$12EF10C3,$A4072FB8,$DEF22FC4,$A585F307
-	dc.w	$FECF,$1062	; MERGEB 15,17,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	dc.w	$FEB9,$1045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$FB9BAD95,$5C4A98CF,$B4FBC2AD,$1C5C6298
-	dc.l	$EAB4CAC2,$BE1CE162,$7FEADCCA,$9BBEBCE1
-	dc.w	$FE0E,$9962	; MERGEB 14,9,9
-	dc.w	$FE39,$9045,$010D,$0000
-	dc.w	$FE39,$A045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$EA4529FA,$9A767977,$94C09762,$B4F1FC70
-	dc.l	$12EF10C3,$A4072FB8,$DEF22FC4,$A585F307
-	dc.w	$FF41,$2062	; MERGEB 17,2,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	dc.w	$FEB9,$1045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00EA00B4,$00CA00C2,$00BE001C,$00E10062
-	dc.l	$007F00EA,$00DC00CA,$009B00BE,$00BC9CE1
-	dc.w	$FFC3,$3E62	; MERGEB 19,19,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	dc.w	$FEB9,$F045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00006666,$0000FDFD,$0000CCCC,$00009292
-	dc.l	$00005151,$0000CBCB,$00009A9A,$0000BABA
-	dc.w	$FFC1,$9662	; MERGEB 17,25,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	dc.w	$FEB9,$7045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$0000807F,$000000EA,$0000FCDC,$0000A8CA
-	dc.l	$0000D69B,$0000BABE,$00000ABC,$009C43E1
-	dc.w	$FFC6,$9062	; MERGEB 22,25,16
-	dc.w	$FEB9,$0045,$010D,$0000
-	dc.w	$FEB9,$1045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00008000,$0080007F,$0000FC00,$0000A8EA
-	dc.l	$0000D600,$00FCBADC,$00000A00,$00A843CA
-	dc.w	$FF8A,$0162	; MERGEB 26,16,1
-	dc.w	$FE39,$1045,$010D,$0000
-	dc.w	$FE39,$2045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$000000ED,$800000D9,$0000805C,$00007F23
-	dc.l	$0000008F,$FC00009F,$0000002A,$A800EA99
-	dc.w	$FFC9,$BC62	; MERGEB 25,27,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	dc.w	$FEB9,$D045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$0000A480,$00006100,$00007FFC,$0000FEA8
-	dc.l	$00007FD6,$000027BA,$0000710A,$00005B43
-	dc.w	$FE8A,$7A62	; MERGEB 10,23,10
-	dc.w	$FE39,$A045,$010D,$0000
-	dc.w	$FE39,$B045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$001200EF,$D6109BC3,$00A40007,$BA2FBEB8
-	dc.l	$00DE00F2,$0A2FBCC4,$00A59C85,$43F3E107
-	dc.w	$FF8F,$3862	; MERGEB 31,19,8
-	dc.w	$FE39,$8045,$010D,$0000
-	dc.w	$FE39,$9045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00006600,$0051FD51,$0000CC00,$00CB92CB
-	dc.l	$00005100,$009ACB9A,$00009A00,$00BABABA
-	lea	($020C01F8).l,a3
-	dc.w	$FE93,$F762	; MERGEB ind,31,7
-	dc.w	$FE39,$7045,$010D,$0000
-	dc.w	$FE39,$8045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00910070,$511C5150,$00AD00AB,$CBECCB76
-	dc.l	$000F00E6,$9A089A86,$004D00E0,$BA29BAB6
-	lea	($020C01C3).l,a0
-	dc.w	$FED8,$3362	; MERGEB inc,19,19
-	dc.w	$FEB9,$3045,$010D,$0000
-	dc.w	$FEB9,$4045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00B966CC,$0086FD99,$0039CC06,$00279269
-	dc.l	$0088512E,$002DCB0A,$009F9A0D,$009FBA18
-	lea	($020C024C).l,a2
-	dc.w	$FEE2,$6562	; MERGEB dec,22,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	dc.w	$FEB9,$6045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$002200E9,$803F7F9B,$000000D9,$00C2EA62
-	dc.l	$00150040,$FCC3DCE7,$00D000F4,$A82ACA37
-	lea	($020C01AD).l,a1
-	dc.w	$FE29,$2162,$00CD	; MERGEB dis,2,1
-	dc.w	$FE39,$1045,$010D,$0000
-	dc.w	$FE39,$2045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00E000EB,$006D8F00,$FC130096,$00669F79
-	dc.l	$00890094,$00462AC7,$A8050031,$EA6999C5
-	move.l	#$7758FFF1,d4
-	lea	($020C0031).l,a5
-	dc.w	$FEB5,$7762,$4065	; MERGEB idx,23,7
-	dc.w	$FE39,$7045,$010D,$0000
-	dc.w	$FE39,$8045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$004B00F2,$D6F89BFD,$006300F2,$BAAABE50
-	dc.l	$003B00CA,$0AE8BC59,$00B59C18,$431DE1B5
-	move.l	#$00000003,d0
-	move.l	#$020C0118,(PTR).l
-	lea	($010D07EC).l,a3
-	dc.w	$FE73,$FE62,$0D26,$0014,$FF38	; MERGEB mi,15,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	dc.w	$FEB9,$F045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$9B4795E2,$4A0DCF16,$FB9EAD49,$5C4F98E9
-	dc.l	$B4D5C282,$1C3F62E5,$EAF2CA43,$BE6DE1AE
-	dc.w	$FEB8,$6D62,$71C8	; MERGEB abs.w,22,13
-	dc.w	$FE39,$D045,$010D,$0000
-	dc.w	$FE39,$E045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$006215F3,$004940DB,$FCA2C3A5,$DC56E75D
-	dc.l	$00F5D021,$00B6F436,$A8272A1B,$CA823751
-	dc.w	$FEF9,$6662,$020C,$0048	; MERGEB abs.l,22,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	dc.w	$FEB9,$7045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$008815F7,$006940CE,$FC7EC34F,$DCB1E76A
-	dc.l	$00F6D0BF,$00F0F4E5,$A8E02A62,$CA1C3711
-	dc.w	$FE7A,$DE62,p82-*	; MERGEB pc,13,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	dc.w	$FEB9,$F045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00016201,$157FF380,$00FE4901,$4001DBFE
-	dc.l	$FC00A2FF,$C37FA57F,$DC7F56FF,$E7805D80
-	move.l	#$00000004,d4
-	dc.w	$FEFB,$8862,$4920,p83-*+2-4	; MERGEB pcx,24,24
-	dc.w	$FEB9,$8045,$010D,$0000
-	dc.w	$FEB9,$9045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00FF4A3A,$00221386,$00FF4A7F,$008C13B5
-	dc.l	$00004A84,$0098138C,$00804A36,$004413DF
-	dc.w	$FE7C,$DB62,$186B,$86C4,$4107,$1DF6	; MERGEB imm,13,27
+	dc.l	$00E7FB84,$00F78652,$00E74542,$0094BEDE
+	dc.l	$0031FBC6,$005ACFD6,$00FF0452,$009475BD
+	move.w	#26,ccr
+	dc.w	$FE4F,$0B60	; UNPACKPIX 15,14,27
 	dc.w	$FEB9,$B045,$010D,$0000
 	dc.w	$FEB9,$C045,$010D,$0010
 	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$0018626B,$1586F3C4,$00414907,$401DDBF6
-	dc.l	$FC18A26B,$C386A5C4,$DC415607,$E71D5DF6
-	lea	($020C012A).l,a4
-	dc.w	$FE14,$6B43	; VLOADM 6+12,ind
-	bsr.l	all
-	dc.l	$C04BC731,$EFE3DE9A,$3AC95D15,$77C26D61,$CBE8D093,$5870BFF0
-	dc.w	$FE05,$3263	; MERGEW 5,3,2
-	dc.w	$FE39,$2045,$010D,$0000
-	dc.w	$FE39,$3045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$0000CF84,$00005454,$00007633,$00495870
-	dc.l	$00000DF6,$00002A2C,$00007A85,$009C2486
-	dc.w	$FE45,$DB63	; MERGEW 5,13,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	dc.w	$FEB9,$C045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$2E8CCF84,$A28E5454,$AA547633,$D12D5870
-	dc.l	$98B60DF6,$217A2A2C,$E0BE7A85,$87C52486
-	dc.w	$FE44,$8263	; MERGEW 4,8,18
-	dc.w	$FEB9,$2045,$010D,$0000
-	dc.w	$FEB9,$3045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$1C62CAE8,$EACA59B5,$BEE1181D,$7FDCB5AB
-	dc.l	$9BBCC19F,$A04C99E2,$302E2F81,$423E5CAE
-	dc.w	$FECB,$F763	; MERGEW 11,31,23
-	dc.w	$FEB9,$7045,$010D,$0000
-	dc.w	$FEB9,$8045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$FC0033BB,$A2FF8B99,$C37FC9EF,$A57F3F5E
-	dc.l	$DC7F8269,$56FFEA9A,$E78094B4,$5D8012A4
-	dc.w	$FF4C,$4463	; MERGEW 28,4,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	dc.w	$FEB9,$5045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$CAE898B6,$59B50DF6,$181D217A,$B5AB2A2C
-	dc.l	$C19FE0BE,$99E27A85,$2F8187C5,$5CAE2486
-	dc.w	$FE49,$9E63	; MERGEW 9,9,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	dc.w	$FEB9,$F045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$92649264,$93999399,$9A829A82,$A3EAA3EA
-	dc.l	$B60DB60D,$99639963,$827B827B,$BF98BF98
-	dc.w	$FFC1,$4463	; MERGEW 17,20,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	dc.w	$FEB9,$5045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$CAE8F8D0,$98B654AB,$59B5BEAA,$0DF66A2A
-	dc.l	$181DEF61,$217AF202,$B5AB2CFA,$2A2C3A13
-	dc.w	$FFC4,$C363	; MERGEW 20,28,19
-	dc.w	$FEB9,$3045,$010D,$0000
-	dc.w	$FEB9,$4045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$98B6CAE8,$0DF6F8D0,$217A98B6,$2A2C54AB
-	dc.l	$E0BE59B5,$7A85BEAA,$87C50DF6,$24866A2A
-	dc.w	$FE03,$2763	; MERGEW 3,2,7
-	dc.w	$FE39,$7045,$010D,$0000
-	dc.w	$FE39,$8045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00000000,$CF840DF6,$00000000,$54542A2C
-	dc.l	$00000000,$76337A85,$0049009C,$58702486
-	dc.w	$FFCC,$F563	; MERGEW 28,31,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	dc.w	$FEB9,$6045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$B60D98B6,$B60D0DF6,$9963217A,$99632A2C
-	dc.l	$827BE0BE,$827B7A85,$BF9887C5,$BF982486
-	dc.w	$FF82,$6863	; MERGEW 18,22,8
-	dc.w	$FE39,$8045,$010D,$0000
-	dc.w	$FE39,$9045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$827B1C62,$E0BECAE8,$827BEACA,$7A8559B5
-	dc.l	$BF98BEE1,$87C5181D,$BF987FDC,$2486B5AB
-	dc.w	$FF87,$DB63	; MERGEW 23,29,11
-	dc.w	$FE39,$B045,$010D,$0000
-	dc.w	$FE39,$C045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$0000FC00,$7FD633BB,$0000A2FF,$27BA8B99
-	dc.l	$0000C37F,$710AC9EF,$0000A57F,$5B433F5E
-	lea	($020C0073).l,a1
-	dc.w	$FED1,$8863	; MERGEW ind,24,24
-	dc.w	$FEB9,$8045,$010D,$0000
-	dc.w	$FEB9,$9045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$DC7FCF17,$8269B5E8,$56FFA573,$EA9A4E9E
-	dc.l	$E78009F9,$94B45BE6,$5D8020B4,$12A47852
-	lea	($020C014F).l,a1
-	dc.w	$FED9,$B263	; MERGEW inc,27,18
-	dc.w	$FEB9,$2045,$010D,$0000
-	dc.w	$FEB9,$3045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$2E8CE17F,$CF84DC9B,$A28EBCA0,$54544C30
-	dc.l	$AA542E42,$76333E92,$D12D6493,$5870999A
-	lea	($020C01A6).l,a5
-	dc.w	$FE25,$CC63	; MERGEW dec,12,12
-	dc.w	$FE39,$C045,$010D,$0000
-	dc.w	$FE39,$D045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$000044F6,$C37F1A11,$710A2E8C,$C9EFA28E
-	dc.l	$0000AA54,$A57FD12D,$5B4398B6,$3F5E217A
-	lea	($020C0372).l,a5
-	dc.w	$FE6D,$5D63,$FF37	; MERGEW dis,5,29
+	dc.w	26,8
+	dc.l	$008C71CE,$00CE3C7B,$00EF51D6,$009496A5
+	dc.l	$0039EBF7,$00844D4A,$00105521,$00DED729
+	dc.w	$FF45,$0D60	; UNPACKPIX 21,24,29
 	dc.w	$FEB9,$D045,$010D,$0000
 	dc.w	$FEB9,$E045,$010D,$0010
 	bsr.l	chk
 	dc.w	-1,8
-	dc.l	$CF840968,$54547B97,$7633E6F1,$58704020
-	dc.l	$0DF6E270,$2A2C83D0,$7A8593EB,$2486900E
-	move.l	#$00000023,d3
-	lea	($020C0171).l,a4
-	dc.w	$FE34,$6563,$38F5	; MERGEW idx,6,5
-	dc.w	$FE39,$5045,$010D,$0000
-	dc.w	$FE39,$6045,$010D,$0010
+	dc.l	$00001063,$00733873,$00001C7B,$005238B5
+	dc.l	$00001873,$00398EDE,$000010A5,$0094D729
+	move.w	#15,ccr
+	dc.w	$FF46,$0360	; UNPACKPIX 22,31,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	dc.w	$FEB9,$4045,$010D,$0010
 	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$9ABAA4DE,$1852A5D4,$0F25B4F5,$45FA78ED
-	dc.l	$7677F42F,$C0625CD6,$F1702644,$EFC3F61A
-	move.l	#$FFFFFFE8,d6
-	move.l	#$020C0161,(PTR).l
-	lea	($010D07EC).l,a3
-	dc.w	$FE33,$3F63,$6F26,$0014,$0142	; MERGEW mi,3,15
-	dc.w	$FE39,$F045,$010D,$0000
-	dc.w	$FEB9,$0045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$000061F2,$0DF6022C,$0000FA3A,$2A2C1385
-	dc.l	$0000E12F,$7A854684,$009CA26D,$2486773B
-	dc.w	$FE78,$6563,$7150	; MERGEW abs.w,6,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	dc.w	$FEB9,$6045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$76771066,$F42F2A82,$C06292E4,$5CD620A2
-	dc.l	$F17035B3,$2644EA35,$EFC32AD2,$F61A2064
-	dc.w	$FE39,$7D63,$020C,$00D7	; MERGEW abs.l,7,13
-	dc.w	$FE39,$D045,$010D,$0000
-	dc.w	$FE39,$E045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$000018A9,$0000182F,$CF8454EE,$0DF66E39
-	dc.l	$0000842F,$000050A4,$54543F06,$2A2C2622
-	dc.w	$FE3A,$BB63,p85-*	; MERGEW pc,11,11
-	dc.w	$FE39,$B045,$010D,$0000
-	dc.w	$FE39,$C045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00000032,$FC009A04,$7FD600D8,$33BB1803
-	dc.l	$0000FF22,$A2FF9149,$27BA80FC,$8B9966FF
-	move.l	#$00000000,d3
-	dc.w	$FE3B,$4763,$3920,p86-*+2-0	; MERGEW pcx,4,7
+	dc.w	15,8
+	dc.l	$000004CE,$00EF7DBD,$00000084,$0052A608
+	dc.l	$00001021,$004AAA52,$000018F7,$00D6E74A
+	dc.w	$FE04,$0760	; UNPACKPIX 4,3,7
 	dc.w	$FE39,$7045,$010D,$0000
 	dc.w	$FE39,$8045,$010D,$0010
 	bsr.l	chk
 	dc.w	-1,8
-	dc.l	$CAE8EF1A,$59B5B28B,$181DF488,$B5ABADD5
-	dc.l	$C19FF105,$99E2084B,$2F81D6E3,$5CAE9C42
-	dc.w	$FEFC,$5563,$0276,$0276,$0276,$0276	; MERGEW imm,21,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	dc.w	$FEB9,$6045,$010D,$0010
+	dc.l	$0073CFCE,$004A2C7B,$006B4918,$00422000
+	dc.l	$007BF394,$00631842,$008C3094,$0029CB5A
+	move.w	#16,ccr
+	dc.w	$FF09,$0760	; UNPACKPIX 25,7,7
+	dc.w	$FE39,$7045,$010D,$0000
+	dc.w	$FE39,$8045,$010D,$0010
 	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$76770276,$10660276,$F42F0276,$2A820276
-	dc.l	$C0620276,$92E40276,$5CD60276,$20A20276
-	lea	($020C010C).l,a2
-	dc.w	$FE12,$5B43	; VLOADM 5+12,ind
-	bsr.l	all
-	dc.l	$720EAACC,$EFE3DE9A,$39C96055,$77889929,$CBE8D093,$5870BFF0
-	dc.w	$FE82,$3864	; MERGEL 2,19,8
-	dc.w	$FE39,$8045,$010D,$0000
-	dc.w	$FE39,$9045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$AA542E42,$0000CF84,$76333E92,$00005454
-	dc.l	$D12D6493,$00007633,$5870999A,$00495870
-	dc.w	$FF0A,$A464	; MERGEL 26,10,4
-	dc.w	$FE39,$4045,$010D,$0000
-	dc.w	$FE39,$5045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$93999A82,$00ED00D9,$A3EAB60D,$005C0023
-	dc.l	$9963827B,$008F009F,$BF982146,$002A0099
-	dc.w	$FF47,$C564	; MERGEL 23,12,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	dc.w	$FEB9,$6045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$8B99C9EF,$FC0033BB,$3F5E8269,$A2FF8B99
-	dc.l	$EA9A94B4,$C37FC9EF,$12A4DEA5,$A57F3F5E
-	dc.w	$FEC8,$AE64	; MERGEL 8,26,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	dc.w	$FEB9,$F045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00ED00D9,$AA542E42,$005C0023,$0000CF84
-	dc.l	$008F009F,$76333E92,$002A0099,$00005454
-	dc.w	$FE01,$3164	; MERGEL 1,3,1
-	dc.w	$FE39,$1045,$010D,$0000
-	dc.w	$FE39,$2045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00000DF6,$00E000EB,$00002A2C,$006D8F00
-	dc.l	$00007A85,$FC130096,$009C2486,$00669F79
-	dc.w	$FFC5,$CB64	; MERGEL 21,28,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	dc.w	$FEB9,$C045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$98B60DF6,$8B99C9EF,$217A2A2C,$FC0033BB
-	dc.l	$E0BE7A85,$3F5E8269,$87C52486,$A2FF8B99
-	dc.w	$FF83,$AF64	; MERGEL 19,26,15
-	dc.w	$FE39,$F045,$010D,$0000
-	dc.w	$FEB9,$0045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00ED00D9,$AA542E42,$005C0023,$76333E92
-	dc.l	$008F009F,$D12D6493,$002A0099,$5870999A
-	dc.w	$FE8E,$EE64	; MERGEL 14,30,14
+	dc.w	16,8
+	dc.l	$00001C39,$00FF7121,$00001C39,$0042AA10
+	dc.l	$00001CBD,$0084CB94,$000010A5,$00BDDBF7
+	dc.w	$FE06,$0E60	; UNPACKPIX 6,19,14
 	dc.w	$FE39,$E045,$010D,$0000
 	dc.w	$FE39,$F045,$010D,$0010
 	bsr.l	chk
 	dc.w	-1,8
-	dc.l	$00ED00D9,$A28EAA54,$AA542E42,$D12D98B6
-	dc.l	$005C0023,$217AE0BE,$0000CF84,$87C576E9
-	dc.w	$FF8A,$0164	; MERGEL 26,16,1
-	dc.w	$FE39,$1045,$010D,$0000
-	dc.w	$FE39,$2045,$010D,$0010
+	dc.l	$006B7531,$00C6A252,$00EF3884,$00BD3073
+	dc.l	$006B046B,$00009EAD,$002982C6,$00D6E3EF
+	move.w	#1,ccr
+	dc.w	$FE07,$0E60	; UNPACKPIX 7,7,14
+	dc.w	$FE39,$E045,$010D,$0000
+	dc.w	$FE39,$F045,$010D,$0010
+	bsr.l	chk
+	dc.w	1,8
+	dc.l	$00000000,$001886CE,$00000000,$001886CE
+	dc.l	$00001CFF,$00732408,$00000810,$00AD4184
+	lea	($020C016C).l,a2
+	dc.w	$FE52,$0A60	; UNPACKPIX ind,16,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	dc.w	$FEB9,$B045,$010D,$0010
 	bsr.l	chk
 	dc.w	-1,8
-	dc.l	$008F009F,$00ED00D9,$D12D6493,$005C0023
-	dc.l	$002A0099,$008F009F,$5870999A,$002A0099
-	dc.w	$FF08,$BA64	; MERGEL 24,11,10
-	dc.w	$FE39,$A045,$010D,$0000
-	dc.w	$FE39,$B045,$010D,$0010
+	dc.l	$0010EFEF,$00AD0C39,$002114B5,$00E714AD
+	dc.l	$009CDF21,$00F76900,$00F76142,$003175DE
+	lea	($020C01C8).l,a5
+	move.w	#6,ccr
+	dc.w	$FE1D,$0D60	; UNPACKPIX inc,14,13
+	dc.w	$FE39,$D045,$010D,$0000
+	dc.w	$FE39,$E045,$010D,$0010
 	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$177DA867,$DC7FCF17,$9EE4F340,$8269B5E8
-	dc.l	$20B6E0B5,$56FFA573,$F30833BB,$EA9A4E9E
-	dc.w	$FECA,$6764	; MERGEL 10,22,23
+	dc.w	6,8
+	dc.l	$0000C739,$006B3042,$0008B2FF,$00180484
+	dc.l	$0029C76B,$000851FF,$0094BE4A,$00180C39
+	lea	($020C0058).l,a4
+	dc.w	$FE64,$0760	; UNPACKPIX dec,17,23
 	dc.w	$FEB9,$7045,$010D,$0000
 	dc.w	$FEB9,$8045,$010D,$0010
 	bsr.l	chk
 	dc.w	-1,8
-	dc.l	$EA9A94B4,$177DA867,$C37FC9EF,$DC7FCF17
-	dc.l	$12A4DEA5,$9EE4F340,$A57F3F5E,$8269B5E8
-	dc.w	$FE89,$9864	; MERGEL 9,25,8
-	dc.w	$FE39,$8045,$010D,$0000
-	dc.w	$FE39,$9045,$010D,$0010
+	dc.l	$008C1CBD,$006B3873,$00F7D7FF,$00F71C29
+	dc.l	$007BCB7B,$00B52C52,$00E70C10,$0018828C
+	lea	($020C013F).l,a1
+	move.w	#6,ccr
+	dc.w	$FE69,$0E60,$FF59	; UNPACKPIX dis,13,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	dc.w	$FEB9,$F045,$010D,$0010
+	bsr.l	chk
+	dc.w	6,8
+	dc.l	$00C630FF,$009C3C10,$00CEF321,$00528AA5
+	dc.l	$0029F308,$005A9673,$0073C79C,$005A0C84
+	move.l	#$00000004,d2
+	lea	($020C010D).l,a5
+	dc.w	$FE35,$0C60,$2800	; UNPACKPIX idx,20,12
+	dc.w	$FE39,$C045,$010D,$0000
+	dc.w	$FE39,$D045,$010D,$0010
 	bsr.l	chk
 	dc.w	-1,8
-	dc.l	$E78009F9,$D12D6493,$94B45BE6,$00007633
-	dc.l	$5D8020B4,$5870999A,$12A47852,$00495870
-	lea	($020C0197).l,a1
-	dc.w	$FE11,$4364	; MERGEL ind,4,3
-	dc.w	$FE39,$3045,$010D,$0000
-	dc.w	$FE39,$4045,$010D,$0010
+	dc.l	$0021BAEF,$00DEFFDE,$00219A52,$005A759C
+	dc.l	$00083808,$00FFD75A,$009C8E31,$00CE1CA5
+	move.l	#$FFFFFFF0,d4
+	move.l	#$020C0200,(PTR).l
+	lea	($010D07EC).l,a1
+	move.w	#10,ccr
+	dc.w	$FE31,$0F60,$4D26,$0014,$FEF4	; UNPACKPIX mi,15,15
+	dc.w	$FE39,$F045,$010D,$0000
+	dc.w	$FEB9,$0045,$010D,$0010
 	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$93999A82,$F61A112E,$00ED00D9,$8CA28EAA
-	dc.l	$A3EAB60D,$54D12D98,$005C0023,$B6217AE0
-	lea	($020C0040).l,a5
-	dc.w	$FEDD,$1164	; MERGEL inc,17,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	dc.w	$FEB9,$2045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$F8D054AB,$9C6E968B,$BEAA6A2A,$A5178125
-	dc.l	$EF61F202,$88F769CE,$2CFA3A13,$7E4FB16A
-	lea	($020C0100).l,a2
-	dc.w	$FEE2,$2664	; MERGEL dec,18,22
-	dc.w	$FEB9,$6045,$010D,$0000
-	dc.w	$FEB9,$7045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$EF61F202,$EFAB682B,$88F769CE,$71F217E5
-	dc.l	$2CFA3A13,$FBA65228,$7E4FB16A,$093A0076
-	lea	($020C01F5).l,a4
-	dc.w	$FEEC,$DD64,$FF6E	; MERGEL dis,29,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	dc.w	$FEB9,$E045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$CF840968,$0D996382,$54547B97,$7BBF9821
-	dc.l	$7633E6F1,$46177DA8,$58704020,$679EE4F3
-	move.l	#$00000004,d6
-	lea	($020C0169).l,a4
-	dc.w	$FE34,$0A64,$6A47	; MERGEL idx,0,10
-	dc.w	$FE39,$A045,$010D,$0000
-	dc.w	$FE39,$B045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$009500E9,$CD8CD6D1,$00180067,$867821DA
-	dc.l	$00AC0066,$CB52CDB9,$00F800D0,$CC869939
-	move.l	#$FFFFFFF1,d6
-	move.l	#$020C00B2,(PTR).l
-	lea	($010D07EC).l,a5
-	dc.w	$FEF5,$A964,$6D26,$0014,$00F8	; MERGEL mi,26,25
-	dc.w	$FEB9,$9045,$010D,$0000
-	dc.w	$FEB9,$A045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$00ED00D9,$A8679EE4,$005C0023,$F34020B6
-	dc.l	$008F009F,$E0B5F308,$002A0099,$33BB8B99
-	dc.w	$FEB8,$0B64,$711D	; MERGEL abs.w,16,11
-	dc.w	$FE39,$B045,$010D,$0000
-	dc.w	$FE39,$C045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$008F009F,$0ADE4D78,$D12D6493,$D36D5574
-	dc.l	$002A0099,$7574A5E1,$5870999A,$74CAF21A
-	dc.w	$FEF9,$1564,$020C,$006D	; MERGEL abs.l,17,21
-	dc.w	$FEB9,$5045,$010D,$0000
-	dc.w	$FEB9,$6045,$010D,$0010
-	bsr.l	chk
-	dc.w	-1,8
-	dc.l	$F8D054AB,$5017FDB8,$9C6E968B,$BE4FCF17
-	dc.l	$BEAA6A2A,$B5E8A573,$A5178125,$4E9E09F9
-	dc.w	$FE3A,$AF64,p88-*	; MERGEL pc,10,15
+	dc.w	10,8
+	dc.l	$00105518,$00B500E7,$00C65DD6,$0073F352
+	dc.l	$0010DB73,$00F70439,$00292CCE,$0094FFE7
+	dc.w	$FE38,$0F60,$70BD	; UNPACKPIX abs.w,14,15
 	dc.w	$FE39,$F045,$010D,$0000
 	dc.w	$FEB9,$0045,$010D,$0010
 	bsr.l	chk
 	dc.w	-1,8
-	dc.l	$009500E9,$7FFFF81F,$CD8CD6D1,$80000001
-	dc.l	$00180067,$F81F0100,$867821DA,$F81F0100
-	move.l	#$00000000,d6
-	dc.w	$FE3B,$1164,$6920,p89-*+2-0	; MERGEL pcx,1,1
+	dc.l	$004ABA84,$005AB673,$005296D6,$008C24AD
+	dc.l	$005A55AD,$00080C08,$00D651DE,$00DE3800
+	move.w	#18,ccr
+	dc.w	$FE39,$0660,$020C,$0156	; UNPACKPIX abs.l,6,6
+	dc.w	$FE39,$6045,$010D,$0000
+	dc.w	$FE39,$7045,$010D,$0010
+	bsr.l	chk
+	dc.w	18,8
+	dc.l	$00310473,$004245F7,$009C5110,$00A57D52
+	dc.l	$00944D21,$009471CE,$00B5C36B,$009C2C18
+	dc.w	$FE7A,$0B60,p75-*	; UNPACKPIX pc,13,27
+	dc.w	$FEB9,$B045,$010D,$0000
+	dc.w	$FEB9,$C045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00CEA64A,$004AA2B5,$00180C5A,$0084DB21
+	dc.l	$0031146B,$00CE49D6,$00422039,$0018BEB5
+	move.l	#$00000002,d5
+	move.w	#4,ccr
+	dc.w	$FE3B,$0460,$5920,p76-*+2-2	; UNPACKPIX pcx,5,4
+	dc.w	$FE39,$4045,$010D,$0000
+	dc.w	$FE39,$5045,$010D,$0010
+	bsr.l	chk
+	dc.w	4,8
+	dc.l	$002169FF,$005A5918,$005AF384,$00107D39
+	dc.l	$001065AD,$0031D7AD,$00DEAAB5,$0063047B
+	bra.w	k77
+	cnop	0,2
+p66:	dc.b	$00,$01,$FF,$00,$FF,$FF,$00,$00,$F8,$1F,$00,$FF,$00,$FF,$7F,$FF
+	cnop	0,2
+p67:	dc.b	$E0,$7B,$ED,$5A,$C0,$F0,$25,$03,$2E,$23,$91,$ED,$04,$6E,$E4,$42
+	cnop	0,2
+p69:	dc.b	$80,$B2,$BA,$A6,$80,$97,$3D,$3B,$00,$BD,$FF,$1C,$FF,$95,$B7,$18
+	cnop	0,2
+p70:	dc.b	$43,$D5,$DC,$40,$A9,$0E,$E3,$5B,$68,$4D,$7B,$9C,$CE,$1F,$3E,$EB
+	cnop	0,2
+p72:	dc.b	$20,$4D,$4F,$FB,$A6,$11,$BC,$90,$4A,$13,$F7,$D0,$03,$EE,$5F,$3D
+	cnop	0,2
+p73:	dc.b	$FF,$03,$81,$84,$80,$F5,$4E,$BF,$8E,$03,$98,$5A,$00,$49,$16,$25
+	cnop	0,2
+p75:	dc.b	$CD,$29,$4D,$16,$30,$AD,$CA,$5A,$18,$6B,$86,$C4,$41,$07,$1D,$F6
+	cnop	0,2
+p76:	dc.b	$23,$5F,$5A,$C3,$13,$35,$36,$B5,$5F,$90,$13,$E7,$DD,$56,$60,$2F
+	cnop	0,2
+k77:
+	dc.w	$FE7C,$0760,$F7E7,$FD7E,$B300,$554B	; UNPACKPIX imm,31,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	dc.w	$FEB9,$8045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00F7FF39,$00FFAEF7,$00F7FF39,$00FFAEF7
+	dc.l	$00B56100,$0052AA5A,$00B56100,$0052AA5A
+	lea	($020C0185).l,a3
+	dc.w	$FE93,$3B43	; VLOADM 19+12,ind
+	bsr.l	all
+	dc.l	$ED695A71,$EFE3DE9A,$4178A8E2,$FB07ED43,$CBE8D093,$5870BFF0
+	move.w	#3,ccr
+	dc.w	$FE86,$4461	; UNPACKBUSW 6,20,4
+	dc.w	$FE39,$4045,$010D,$0000
+	dc.w	$FE39,$5045,$010D,$0010
+	bsr.l	chk
+	dc.w	3,8
+	dc.l	$00000031,$00040073,$00000042,$004500F7
+	dc.l	$0000009C,$00510010,$000000A5,$007D0052
+	dc.w	$FF48,$8861	; UNPACKBUSW 24,8,24
+	dc.w	$FEB9,$8045,$010D,$0000
+	dc.w	$FEB9,$9045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00E90018,$006700AC,$006600F8,$00D00054
+	dc.l	$00AB00BE,$00AA006A,$002A00EF,$006100F2
+	move.w	#3,ccr
+	dc.w	$FF41,$1461	; UNPACKBUSW 17,1,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	dc.w	$FEB9,$5045,$010D,$0010
+	bsr.l	chk
+	dc.w	3,8
+	dc.l	$00C200CD,$008C00D6,$00D10086,$00780021
+	dc.l	$00DA00CB,$005200CD,$00B900CC,$00860099
+	dc.w	$FE8C,$FF61	; UNPACKBUSW 12,31,15
+	dc.w	$FE39,$F045,$010D,$0000
+	dc.w	$FEB9,$0045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00000021,$00BA00EF,$000000DE,$00FF00DE
+	dc.l	$00000021,$009A0052,$0000005A,$0075009C
+	move.w	#24,ccr
+	dc.w	$FE08,$6861	; UNPACKBUSW 8,6,8
+	dc.w	$FE39,$8045,$010D,$0000
+	dc.w	$FE39,$9045,$010D,$0010
+	bsr.l	chk
+	dc.w	24,8
+	dc.l	$00000000,$001C00BD,$00000084,$00CB0094
+	dc.l	$00000000,$001000A5,$000000BD,$00DB00F7
+	dc.w	$FF44,$CD61	; UNPACKBUSW 20,12,29
+	dc.w	$FEB9,$D045,$010D,$0000
+	dc.w	$FEB9,$E045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$000000C2,$000000CD,$0000008C,$000000D6
+	dc.l	$000000D1,$00000086,$00000078,$00000021
+	move.w	#27,ccr
+	dc.w	$FF07,$2161	; UNPACKBUSW 23,2,1
 	dc.w	$FE39,$1045,$010D,$0000
 	dc.w	$FE39,$2045,$010D,$0010
 	bsr.l	chk
+	dc.w	27,8
+	dc.l	$00860099,$00390006,$00270069,$0088002E
+	dc.l	$002D000A,$009F000D,$009F0018,$00300095
+	dc.w	$FEC8,$A161	; UNPACKBUSW 8,26,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	dc.w	$FEB9,$2045,$010D,$0010
+	bsr.l	chk
 	dc.w	-1,8
-	dc.l	$008F009F,$D1D6F3BA,$00ED00D9,$3136AB51
-	dc.l	$D12D6493,$C27D955F,$005C0023,$F9D313B7
-	bra.w	k90
-	cnop	0,2
-p79:	dc.b	$5F,$0E,$9C,$A2,$CD,$1F,$21,$11,$80,$00,$FC,$A8,$D6,$BA,$0A,$43
-	cnop	0,2
-p80:	dc.b	$00,$FF,$80,$00,$01,$00,$7F,$FF,$FF,$00,$7F,$FF,$FF,$00,$01,$00
-	cnop	0,2
-p82:	dc.b	$01,$01,$7F,$80,$FE,$01,$01,$FE,$00,$FF,$7F,$7F,$7F,$FF,$80,$80
-	cnop	0,2
-p83:	dc.b	$FF,$3A,$22,$86,$FF,$7F,$8C,$B5,$00,$84,$98,$8C,$80,$36,$44,$DF
-	cnop	0,2
-p85:	dc.b	$00,$32,$9A,$04,$00,$D8,$18,$03,$FF,$22,$91,$49,$80,$FC,$66,$FF
-	cnop	0,2
-p86:	dc.b	$EF,$1A,$B2,$8B,$F4,$88,$AD,$D5,$F1,$05,$08,$4B,$D6,$E3,$9C,$42
-	cnop	0,2
-p88:	dc.b	$7F,$FF,$F8,$1F,$80,$00,$00,$01,$F8,$1F,$01,$00,$F8,$1F,$01,$00
-	cnop	0,2
-p89:	dc.b	$D1,$D6,$F3,$BA,$31,$36,$AB,$51,$C2,$7D,$95,$5F,$F9,$D3,$13,$B7
-	cnop	0,2
-k90:
-	dc.w	$FE7C,$2964,$A56C,$A56C,$A56C,$A56C	; MERGEL imm,2,25
+	dc.l	$00000000,$00000000,$0000001C,$000000BD
+	dc.l	$00000000,$00000084,$000000CB,$00000094
+	move.w	#9,ccr
+	dc.w	$FE8E,$9561	; UNPACKBUSW 14,25,5
+	dc.w	$FE39,$5045,$010D,$0000
+	dc.w	$FE39,$6045,$010D,$0010
+	bsr.l	chk
+	dc.w	9,8
+	dc.l	$00000029,$00C7006B,$00000008,$005100FF
+	dc.l	$00000094,$00BE004A,$00000018,$000C0039
+	dc.w	$FF0F,$6761	; UNPACKBUSW 31,6,7
+	dc.w	$FE39,$7045,$010D,$0000
+	dc.w	$FE39,$8045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00000029,$00F30008,$0000005A,$00960073
+	dc.l	$00000073,$00C7009C,$0000005A,$000C0084
+	move.w	#16,ccr
+	dc.w	$FE8A,$1761	; UNPACKBUSW 10,17,7
+	dc.w	$FE39,$7045,$010D,$0000
+	dc.w	$FE39,$8045,$010D,$0010
+	bsr.l	chk
+	dc.w	16,8
+	dc.l	$00180052,$000F0025,$004500FA,$00760077
+	dc.l	$00C00062,$00F10070,$00EF00C3,$000700B8
+	dc.w	$FE0C,$C861	; UNPACKBUSW 12,12,8
+	dc.w	$FE39,$8045,$010D,$0000
+	dc.w	$FE39,$9045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00000021,$00BA00EF,$000000DE,$00FF00DE
+	dc.l	$00000021,$009A0052,$0000005A,$0075009C
+	lea	($020C00C0).l,a3
+	move.w	#25,ccr
+	dc.w	$FE13,$DD61	; UNPACKBUSW ind,13,13
+	dc.w	$FE39,$D045,$010D,$0000
+	dc.w	$FE39,$E045,$010D,$0010
+	bsr.l	chk
+	dc.w	25,8
+	dc.l	$00290079,$009700FC,$0010002F,$002F00F3
+	dc.l	$004E0021,$000700F8,$0018009F,$007A00C1
+	lea	($020C0150).l,a5
+	dc.w	$FE5D,$6561	; UNPACKBUSW inc,6,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	dc.w	$FEB9,$6045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$007F00DC,$009B00BC,$00A0004C,$0030002E
+	dc.l	$0042003E,$00920064,$00930099,$009A0082
+	lea	($020C01E5).l,a1
+	move.w	#24,ccr
+	dc.w	$FE21,$ED61	; UNPACKBUSW dec,14,13
+	dc.w	$FE39,$D045,$010D,$0000
+	dc.w	$FE39,$E045,$010D,$0010
+	bsr.l	chk
+	dc.w	24,8
+	dc.l	$00E90018,$006700AC,$006600F8,$00D00054
+	dc.l	$00AB00BE,$00AA006A,$002A00EF,$006100F2
+	lea	($020C0243).l,a5
+	dc.w	$FEED,$6561,$FFDB	; UNPACKBUSW dis,22,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	dc.w	$FEB9,$6045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00E900D0,$00B9008E,$002C0018,$00D7001D
+	dc.l	$00630004,$000700E0,$00250067,$0034007E
+	move.l	#$FC660004,d0
+	lea	($020C0050).l,a4
+	move.w	#15,ccr
+	dc.w	$FE34,$5661,$0247	; UNPACKBUSW idx,5,6
+	dc.w	$FE39,$6045,$010D,$0000
+	dc.w	$FE39,$7045,$010D,$0010
+	bsr.l	chk
+	dc.w	15,8
+	dc.l	$00AE00CF,$00840054,$00540076,$00330058
+	dc.l	$0070000D,$00F6002A,$002C007A,$00850024
+	move.l	#$FFFFFFDD,d3
+	move.l	#$020C022E,(PTR).l
+	lea	($010D07EC).l,a3
+	dc.w	$FE33,$4761,$3926,$0014,$FEB8	; UNPACKBUSW mi,4,7
+	dc.w	$FE39,$7045,$010D,$0000
+	dc.w	$FE39,$8045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00FC0010,$002F002F,$00F3004E,$00210007
+	dc.l	$00F80018,$009F007A,$00C10059,$00400078
+	move.w	#0,ccr
+	dc.w	$FE38,$FF61,$7161	; UNPACKBUSW abs.w,15,15
+	dc.w	$FE39,$F045,$010D,$0000
+	dc.w	$FEB9,$0045,$010D,$0010
+	bsr.l	chk
+	dc.w	0,8
+	dc.l	$000E00A0,$0098007E,$009E00CC,$0087001D
+	dc.l	$009E0020,$00D90065,$004600D7,$00D900B0
+	dc.w	$FEF9,$3C61,$020C,$015A	; UNPACKBUSW abs.l,19,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	dc.w	$FEB9,$D045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00920064,$00930099,$009A0082,$00A300EA
+	dc.l	$00B6000D,$00990063,$0082007B,$00BF0098
+	move.w	#8,ccr
+	dc.w	$FE3A,$9961,p79-*	; UNPACKBUSW pc,9,9
+	dc.w	$FE39,$9045,$010D,$0000
+	dc.w	$FE39,$A045,$010D,$0010
+	bsr.l	chk
+	dc.w	8,8
+	dc.l	$0066001C,$000800B5,$005B0053,$00E8001D
+	dc.l	$00DA005A,$00330088,$003300C9,$002000A2
+	move.l	#$00000001,d6
+	dc.w	$FE7B,$1361,$6920,p80-*+2-1	; UNPACKBUSW pcx,1,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	dc.w	$FEB9,$4045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00FF00FE,$00FE0001,$007F00FE,$00000001
+	dc.l	$00FF0080,$00800080,$0001007F,$00000080
+	move.w	#14,ccr
+	dc.w	$FE3C,$ED61,$4AA1,$1AA9,$E0A5,$91CE	; UNPACKBUSW imm,14,13
+	dc.w	$FE39,$D045,$010D,$0000
+	dc.w	$FE39,$E045,$010D,$0010
+	bsr.l	chk
+	dc.w	14,8
+	dc.l	$004A00A1,$001A00A9,$00E000A5,$009100CE
+	dc.l	$004A00A1,$001A00A9,$00E000A5,$009100CE
+	lea	($020C010C).l,a1
+	dc.w	$FE11,$CB43	; VLOADM 12+12,ind
+	bsr.l	all
+	dc.l	$F163A4D8,$EFE3DE9A,$AE79371B,$79A4C771,$CBE8D093,$5870BFF0
+	dc.w	$FE46,$3762	; MERGEB 6,3,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	dc.w	$FEB9,$8045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$2200BAAE,$B900F3CF,$9A009F84,$2E005954
+	dc.l	$9D003954,$B000A376,$2D003E33,$AB004F58
+	move.w	#26,ccr
+	dc.w	$FE04,$D562	; MERGEB 4,13,5
+	dc.w	$FE39,$5045,$010D,$0000
+	dc.w	$FE39,$6045,$010D,$0010
+	bsr.l	chk
+	dc.w	26,8
+	dc.l	$B3009C00,$6600C831,$F400A204,$AB00C373
+	dc.l	$6600FD00,$CC009242,$5100CB45,$9A00BAF7
+	dc.w	$FE48,$0462	; MERGEB 8,0,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	dc.w	$FEB9,$5045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$53006DF8,$0800B618,$3D00D09F,$F700887A
+	dc.l	$3500C4C1,$E500DE59,$BE00EE40,$1D00F278
+	move.w	#18,ccr
+	dc.w	$FE0D,$8862	; MERGEB 13,8,8
+	dc.w	$FE39,$8045,$010D,$0000
+	dc.w	$FE39,$9045,$010D,$0010
+	bsr.l	chk
+	dc.w	18,8
+	dc.l	$00B3F89C,$006618C8,$00F49FA2,$00AB7AC3
+	dc.l	$0066C1FD,$00CC5992,$005140CB,$009A78BA
+	dc.w	$FF40,$0562	; MERGEB 16,0,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	dc.w	$FEB9,$6045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$53EA6DCA,$08BEB6E1,$3D7FD0DC,$F79B88BC
+	dc.l	$35A0C44C,$E530DE2E,$BE42EE3E,$1D92F264
+	move.w	#17,ccr
+	dc.w	$FE4C,$CA62	; MERGEB 12,12,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	dc.w	$FEB9,$B045,$010D,$0010
+	bsr.l	chk
+	dc.w	17,8
+	dc.l	$6B6B4040,$77776767,$E9E92525,$DDDDDFDF
+	dc.l	$FBFB0909,$C1C1FEFE,$ABAB2424,$CACA5B5B
+	dc.w	$FFC1,$6062	; MERGEB 17,22,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	dc.w	$FEB9,$1045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$3593A099,$C49A4C82,$E5A330EA,$DEB62E0D
+	dc.l	$BE994263,$EE823E7B,$1DBF9298,$F2216446
+	move.w	#12,ccr
+	dc.w	$FF82,$CD62	; MERGEB 18,28,13
+	dc.w	$FE39,$D045,$010D,$0000
+	dc.w	$FE39,$E045,$010D,$0010
+	bsr.l	chk
+	dc.w	12,8
+	dc.l	$0017927D,$00A86467,$009E93E4,$00F39940
+	dc.l	$00209AB6,$00E082B5,$00F3A308,$0033EABB
+	dc.w	$FE87,$0362	; MERGEB 7,16,3
+	dc.w	$FE39,$3045,$010D,$0000
+	dc.w	$FE39,$4045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$350093FC,$A0009910,$C4009A2F,$4C00822F
+	dc.l	$E500A3F3,$3000EA4E,$DE00B621,$2E000D07
+	move.w	#2,ccr
+	dc.w	$FFC8,$1562	; MERGEB 24,17,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	dc.w	$FEB9,$6045,$010D,$0010
+	bsr.l	chk
+	dc.w	2,8
+	dc.l	$BE9D9900,$42396354,$EEB08200,$3EA37B76
+	dc.l	$1D2DBF00,$923E9833,$F2AB2100,$644F4658
+	dc.w	$FE8F,$5F62	; MERGEB 15,21,15
+	dc.w	$FE39,$F045,$010D,$0000
+	dc.w	$FEB9,$0045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$BEF29DC4,$99850007,$429B3995,$634A54CF
+	dc.l	$EEFBB0AD,$825C0098,$3EB4A3C2,$7B1C7662
+	move.w	#5,ccr
+	dc.w	$FE0B,$4B62	; MERGEB 11,4,11
+	dc.w	$FE39,$B045,$010D,$0000
+	dc.w	$FE39,$C045,$010D,$0010
+	bsr.l	chk
+	dc.w	5,8
+	dc.l	$E5000000,$A32CF34A,$300000EF,$EA5D4E84
+	dc.l	$DE000000,$B6042139,$2E0000FF,$0DFF07F7
+	lea	($020C0236).l,a0
+	dc.w	$FED0,$8362	; MERGEB ind,24,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	dc.w	$FEB9,$4045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$9DBE00BA,$390C5484,$B0BB0091,$A32276E9
+	dc.l	$2D3F009B,$3E0033D9,$ABC20062,$4F155840
+	lea	($020C0045).l,a3
+	move.w	#12,ccr
+	dc.w	$FE1B,$EE62	; MERGEB inc,14,14
+	dc.w	$FE39,$E045,$010D,$0000
+	dc.w	$FE39,$F045,$010D,$0010
+	bsr.l	chk
+	dc.w	12,8
+	dc.l	$00172081,$9A25B688,$00F7E069,$82CEB57E
+	dc.l	$004FF3B1,$A36A08F6,$00BF33F0,$EAE5BBE0
+	lea	($020C006F).l,a3
+	dc.w	$FE63,$2962	; MERGEB dec,2,25
 	dc.w	$FEB9,$9045,$010D,$0000
 	dc.w	$FEB9,$A045,$010D,$0010
 	bsr.l	chk
 	dc.w	-1,8
-	dc.l	$D12D6493,$A56CA56C,$C27D955F,$A56CA56C
-	dc.l	$005C0023,$A56CA56C,$F9D313B7,$A56CA56C
-	lea	($020C01CF).l,a3
-	dc.w	$FE13,$BB43	; VLOADM 11+12,ind
-	bsr.l	all
-	dc.l	$C9E6645D,$EFE3DE9A,$39C96655,$6D9EC0FB,$CBE8D093,$5870BFF0
-	dc.w	$FEC2,$DD46	; PACKUSWB 29,29,2
-	dc.w	$FE39,$2045,$010D,$0000
+	dc.l	$00162D9E,$00490A4F,$00E99FD5,$00820D3F
+	dc.l	$00E59FF2,$0043186D,$00AE30FD,$00509517
+	lea	($020C028B).l,a3
+	move.w	#22,ccr
+	dc.w	$FEEB,$5462,$FF63	; MERGEB dis,21,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	dc.w	$FEB9,$5045,$010D,$0010
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00FFFFFF,$FFFFFF00,$00FFFFFF,$FFFFFF00
-	dc.w	$FE43,$A946	; PACKUSWB 10,25,3
+	dc.w	22,8
+	dc.l	$BE849DA2,$996D0077,$423B39EA,$63EB5498
+	dc.l	$EEF8B002,$82910070,$3E1CA350,$7BAD76AB
+	move.l	#$6DD2FFF9,d2
+	lea	($020C0227).l,a1
+	dc.w	$FE31,$8162,$22BE	; MERGEB idx,8,1
+	dc.w	$FE39,$1045,$010D,$0000
+	dc.w	$FE39,$2045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$0067B3AC,$F8669CF8,$00D06654,$18ABC8BE
+	dc.l	$00AAF46A,$9F2AA2EF,$0061ABF2,$7A02C32C
+	move.l	#$00000022,d4
+	move.l	#$020C0205,(PTR).l
+	lea	($010D07EC).l,a0
+	move.w	#11,ccr
+	dc.w	$FEB0,$C462,$4926,$0014,$FF73	; MERGEB mi,28,4
+	dc.w	$FE39,$4045,$010D,$0000
+	dc.w	$FE39,$5045,$010D,$0010
+	bsr.l	chk
+	dc.w	11,8
+	dc.l	$002E928C,$00A2648E,$00AA9354,$00D1992D
+	dc.l	$00989AB6,$0021827A,$00E0A3BE,$0087EAC5
+	dc.w	$FE78,$6A62,$7160	; MERGEB abs.w,6,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	dc.w	$FEB9,$B045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$66C8000E,$FDA00098,$CC7E009E,$92CC4287
+	dc.l	$511D009E,$CB2045D9,$9A650046,$BAD7F7D9
+	move.w	#3,ccr
+	dc.w	$FE39,$3362,$020C,$0175	; MERGEB abs.l,3,3
 	dc.w	$FE39,$3045,$010D,$0000
+	dc.w	$FE39,$4045,$010D,$0010
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00FF0000,$00000000,$95E90000,$186700FF
-	dc.w	$FE47,$0446	; PACKUSWB 0,20,7
+	dc.w	3,8
+	dc.l	$35B600E0,$93B5FCF3,$A0080033,$99BB108B
+	dc.l	$C49900C9,$9AEF2F3F,$4C5E0082,$82692FEA
+	dc.w	$FEFA,$B162,p82-*	; MERGEB pc,27,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	dc.w	$FEB9,$2045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$51801D00,$00FF9E00,$CB002000,$4501D900
+	dc.l	$9AFF65FF,$00FF46FF,$BA00D7FF,$F780D900
+	move.l	#$00000001,d4
+	move.w	#29,ccr
+	dc.w	$FEFB,$7762,$4920,p83-*+2-1	; MERGEB pcx,23,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	dc.w	$FEB9,$8045,$010D,$0010
+	bsr.l	chk
+	dc.w	29,8
+	dc.l	$22010080,$BA7FAE7F,$B9FE0080,$F380CF01
+	dc.l	$9A000000,$9F018401,$2EFF00FE,$59FE5401
+	dc.w	$FEBC,$A962,$290C,$290C,$290C,$290C	; MERGEB imm,26,9
+	dc.w	$FE39,$9045,$010D,$0000
+	dc.w	$FE39,$A045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$6629C80C,$00290E0C,$FD29A00C,$0029980C
+	dc.l	$CC297E0C,$00299E0C,$9229CC0C,$4229870C
+	lea	($020C00F9).l,a2
+	dc.w	$FE12,$FB43	; VLOADM 15+12,ind
+	bsr.l	all
+	dc.l	$785146F1,$EFE3DE9A,$0A327711,$8E445177,$CBE8D093,$5870BFF0
+	move.w	#16,ccr
+	dc.w	$FE04,$ED63	; MERGEW 4,14,13
+	dc.w	$FE39,$D045,$010D,$0000
+	dc.w	$FE39,$E045,$010D,$0010
+	bsr.l	chk
+	dc.w	16,8
+	dc.l	$0017C499,$208100C9,$9A259AEF,$B6882F3F
+	dc.l	$00F74C5E,$E0690082,$82CE8269,$B57E2FEA
+	dc.w	$FF4A,$B763	; MERGEW 26,11,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	dc.w	$FEB9,$8045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$E500C576,$0000E986,$A32C7992,$F34AA822
+	dc.l	$300083D7,$00EF1494,$EA5DCCF8,$4E84C2CD
+	move.w	#31,ccr
+	dc.w	$FFC2,$9163	; MERGEW 18,25,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	dc.w	$FEB9,$2045,$010D,$0010
+	bsr.l	chk
+	dc.w	31,8
+	dc.l	$112ECB9A,$8CA2BA18,$8EAA520F,$54D12545
+	dc.l	$2D98FA76,$B62177C0,$7AE062F1,$BE8770EF
+	dc.w	$FE8A,$0163	; MERGEW 10,16,1
+	dc.w	$FE39,$1045,$010D,$0000
+	dc.w	$FE39,$2045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$B804CC29,$3C6B7E0C,$40770029,$67E99E0C
+	dc.l	$25DD9229,$DFFBCC0C,$09C14229,$FEAB870C
+	move.w	#13,ccr
+	dc.w	$FF43,$3663	; MERGEW 19,3,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	dc.w	$FEB9,$7045,$010D,$0010
+	bsr.l	chk
+	dc.w	13,8
+	dc.l	$35B6C307,$00E0B8F2,$93B5C485,$FCF3079B
+	dc.l	$A008954A,$0033CFFB,$99BBAD5C,$108B98B4
+	dc.w	$FFCF,$FC63	; MERGEW 31,31,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	dc.w	$FEB9,$D045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00290029,$F308F308,$005A005A,$96739673
+	dc.l	$00730073,$C79CC79C,$005A005A,$0C840C84
+	move.w	#14,ccr
+	dc.w	$FF01,$6663	; MERGEW 17,6,6
+	dc.w	$FE39,$6045,$010D,$0000
+	dc.w	$FE39,$7045,$010D,$0010
+	bsr.l	chk
+	dc.w	14,8
+	dc.l	$6600112E,$FD00CB9A,$CC008CA2,$9242BA18
+	dc.l	$51008EAA,$CB45520F,$9A0054D1,$BAF72545
+	dc.w	$FFC7,$B663	; MERGEW 23,27,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	dc.w	$FEB9,$7045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$511DA008,$009E954A,$CB200033,$45D9CFFB
+	dc.l	$9A6599BB,$0046AD5C,$BAD7108B,$F7D998B4
+	move.w	#26,ccr
+	dc.w	$FE05,$9263	; MERGEW 5,9,2
+	dc.w	$FE39,$2045,$010D,$0000
+	dc.w	$FE39,$3045,$010D,$0010
+	bsr.l	chk
+	dc.w	26,8
+	dc.l	$66290098,$C80C9AB6,$00290021,$0E0C827A
+	dc.l	$FD2900E0,$A00CA3BE,$00290087,$980CEAC5
+	dc.w	$FF49,$4763	; MERGEW 25,4,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	dc.w	$FEB9,$8045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$C499112E,$00C98CA2,$9AEF8EAA,$2F3F54D1
+	dc.l	$4C5E2D98,$0082B621,$82697AE0,$2FEABE87
+	move.w	#13,ccr
+	dc.w	$FFCE,$7163	; MERGEW 30,23,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	dc.w	$FEB9,$2045,$010D,$0010
+	bsr.l	chk
+	dc.w	13,8
+	dc.l	$C4990000,$112E00D1,$00C90000,$8CA20086
+	dc.l	$9AEF0000,$8EAA0078,$2F3F0000,$54D10021
+	dc.w	$FF8E,$CD63	; MERGEW 30,28,13
+	dc.w	$FE39,$D045,$010D,$0000
+	dc.w	$FE39,$E045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00290000,$002900D1,$F3080000,$F3080086
+	dc.l	$005A0000,$005A0078,$96730000,$96730021
+	lea	($020C0207).l,a5
+	move.w	#19,ccr
+	dc.w	$FED5,$5563	; MERGEW ind,21,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	dc.w	$FEB9,$6045,$010D,$0010
+	bsr.l	chk
+	dc.w	19,8
+	dc.l	$3E92B684,$64935B1E,$999AE87B,$82A3C41A
+	dc.l	$EAB6E272,$0D99EF5F,$6382770E,$7BBFF96B
+	lea	($020C025B).l,a3
+	dc.w	$FE5B,$B763	; MERGEW inc,11,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	dc.w	$FEB9,$8045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$E5006352,$00008DCC,$A32CD0D9,$F34AF4C6
+	dc.l	$30008E18,$00EF295A,$EA5DC4DB,$4E842035
+	lea	($020C0207).l,a5
+	move.w	#29,ccr
+	dc.w	$FE25,$FF63	; MERGEW dec,15,15
+	dc.w	$FE39,$F045,$010D,$0000
+	dc.w	$FEB9,$0045,$010D,$0010
+	bsr.l	chk
+	dc.w	29,8
+	dc.l	$A6520291,$2809701C,$3A0050AD,$76E5ABEC
+	dc.l	$E187760F,$F2FCE608,$F506864D,$B4C7E029
+	lea	($020C0195).l,a3
+	dc.w	$FE6B,$0863,$FEE8	; MERGEW dis,0,24
+	dc.w	$FEB9,$8045,$010D,$0000
+	dc.w	$FEB9,$9045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$536D5BE6,$08B620B4,$3DD07852,$F788F98F
+	dc.l	$35C4B9DF,$E5DE4BF2,$BEEEF8FD,$1DF263F2
+	move.l	#$9D0BFFE8,d2
+	lea	($020C022E).l,a4
+	move.w	#21,ccr
+	dc.w	$FEF4,$8763,$2224	; MERGEW idx,24,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	dc.w	$FEB9,$8045,$010D,$0010
+	bsr.l	chk
+	dc.w	21,8
+	dc.l	$536D2C18,$5BE6D71D,$08B66304,$20B407E0
+	dc.l	$3DD02567,$7852347E,$F78877F1,$F98F9A53
+	move.l	#$00000019,d1
+	move.l	#$020C0138,(PTR).l
+	lea	($010D07EC).l,a0
+	dc.w	$FE30,$8F63,$1B26,$0014,$0052	; MERGEW mi,8,15
+	dc.w	$FE39,$F045,$010D,$0000
+	dc.w	$FEB9,$0045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00B38678,$F89C21DA,$0066CB52,$18C8CDB9
+	dc.l	$00F4CC86,$9FA29939,$00AB0627,$7AC36988
+	move.w	#28,ccr
+	dc.w	$FEB8,$ED63,$725D	; MERGEW abs.w,30,13
+	dc.w	$FE39,$D045,$010D,$0000
+	dc.w	$FE39,$E045,$010D,$0010
+	bsr.l	chk
+	dc.w	28,8
+	dc.l	$00003B29,$00D15BF7,$000010E7,$008623C3
+	dc.l	$0000848B,$0078CB96,$000054A8,$0021226B
+	dc.w	$FE39,$4663,$020C,$00D1	; MERGEW abs.l,4,6
+	dc.w	$FE39,$6045,$010D,$0000
+	dc.w	$FE39,$7045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$C4994078,$00C96C39,$9AEF949D,$2F3F18A9
+	dc.l	$4C5E182F,$008254EE,$82696E39,$2FEA842F
+	move.w	#29,ccr
+	dc.w	$FEFA,$8863,p85-*	; MERGEW pc,24,24
+	dc.w	$FEB9,$8045,$010D,$0000
+	dc.w	$FEB9,$9045,$010D,$0010
+	bsr.l	chk
+	dc.w	29,8
+	dc.l	$3DD092F6,$25674E2A,$7852E056,$347EA647
+	dc.l	$F7883221,$77F13421,$F98F6FBA,$9A53C2AF
+	move.l	#$00000003,d5
+	dc.w	$FEBB,$D763,$5920,p86-*+2-3	; MERGEW pcx,29,7
 	dc.w	$FE39,$7045,$010D,$0000
+	dc.w	$FE39,$8045,$010D,$0010
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$000000FF,$00FF0000,$95E91867,$AC66F8D0
-	dc.w	$FECA,$CC46	; PACKUSWB 28,28,10
+	dc.w	-1,8
+	dc.l	$0073CA04,$0073B006,$C79C593D,$C79CB669
+	dc.l	$005A13C9,$005A4182,$0C84D3B0,$0C845993
+	move.w	#3,ccr
+	dc.w	$FEFC,$EE63,$4887,$4887,$4887,$4887	; MERGEW imm,30,30
+	dc.w	$FEB9,$E045,$010D,$0000
+	dc.w	$FEB9,$F045,$010D,$0010
+	bsr.l	chk
+	dc.w	3,8
+	dc.l	$00004887,$00D14887,$00004887,$00864887
+	dc.l	$00004887,$00784887,$00004887,$00214887
+	lea	($020C00BD).l,a5
+	dc.w	$FE15,$8B43	; VLOADM 8+12,ind
+	bsr.l	all
+	dc.l	$1115005F,$EFE3DE9A,$D60049B4,$8E42D0C7,$CBE8D093,$5870BFF0
+	dc.w	$FEC1,$9764	; MERGEL 1,25,23
+	dc.w	$FEB9,$7045,$010D,$0000
+	dc.w	$FEB9,$8045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$F7883221,$B804CC29,$77F13421,$3C6B7E0C
+	dc.l	$F98F6FBA,$40770029,$9A53C2AF,$67E99E0C
+	move.w	#2,ccr
+	dc.w	$FF0C,$FF64	; MERGEL 28,15,15
+	dc.w	$FE39,$F045,$010D,$0000
+	dc.w	$FEB9,$0045,$010D,$0010
+	bsr.l	chk
+	dc.w	2,8
+	dc.l	$520F2545,$00290029,$FA7677C0,$F308F308
+	dc.l	$62F170EF,$005A005A,$C307B8F2,$96739673
+	dc.w	$FE43,$0464	; MERGEL 3,0,20
+	dc.w	$FEB9,$4045,$010D,$0000
+	dc.w	$FEB9,$5045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$536D08B6,$FD2900E0,$3DD0F788,$A00CA3BE
+	dc.l	$35C4E5DE,$00290087,$BEEE1DF2,$980CEAC5
+	move.w	#15,ccr
+	dc.w	$FE0C,$C064	; MERGEL 12,12,0
+	dc.w	$FE39,$0045,$010D,$0000
+	dc.w	$FE39,$1045,$010D,$0010
+	bsr.l	chk
+	dc.w	15,8
+	dc.l	$3A0076E5,$3A0076E5,$E187F2FC,$E187F2FC
+	dc.l	$F506B4C7,$F506B4C7,$B8043C6B,$B8043C6B
+	dc.w	$FF4A,$3A64	; MERGEL 26,3,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	dc.w	$FEB9,$B045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$FD2900E0,$C576E986,$A00CA3BE,$7992A822
+	dc.l	$00290087,$83D71494,$980CEAC5,$CCF8C2CD
+	move.w	#18,ccr
+	dc.w	$FFCE,$D864	; MERGEL 30,29,24
+	dc.w	$FEB9,$8045,$010D,$0000
+	dc.w	$FEB9,$9045,$010D,$0010
+	bsr.l	chk
+	dc.w	18,8
+	dc.l	$00730073,$00004887,$C79CC79C,$00D14887
+	dc.l	$005A005A,$00004887,$0C840C84,$00864887
+	dc.w	$FF06,$2A64	; MERGEL 22,2,10
+	dc.w	$FE39,$A045,$010D,$0000
+	dc.w	$FE39,$B045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$66290098,$EAB6E272,$C80C9AB6,$0D99EF5F
+	dc.l	$00290021,$6382770E,$0E0C827A,$7BBFF96B
+	move.w	#25,ccr
+	dc.w	$FFCC,$DC64	; MERGEL 28,29,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	dc.w	$FEB9,$D045,$010D,$0010
+	bsr.l	chk
+	dc.w	25,8
+	dc.l	$00730073,$00290029,$C79CC79C,$F308F308
+	dc.l	$005A005A,$005A005A,$0C840C84,$96739673
+	dc.w	$FF0D,$4164	; MERGEL 29,4,1
+	dc.w	$FE39,$1045,$010D,$0000
+	dc.w	$FE39,$2045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$C49900C9,$005A005A,$9AEF2F3F,$005A005A
+	dc.l	$4C5E0082,$0C840C84,$82692FEA,$96739673
+	move.w	#11,ccr
+	dc.w	$FF0A,$A964	; MERGEL 26,10,9
+	dc.w	$FE39,$9045,$010D,$0000
+	dc.w	$FE39,$A045,$010D,$0010
+	bsr.l	chk
+	dc.w	11,8
+	dc.l	$66290098,$FD2900E0,$EAB6E272,$C576E986
+	dc.l	$C80C9AB6,$A00CA3BE,$0D99EF5F,$7992A822
+	dc.w	$FF8B,$1B64	; MERGEL 27,17,11
+	dc.w	$FE39,$B045,$010D,$0000
+	dc.w	$FE39,$C045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$CABEE17F,$00290087,$DC9BBCA0,$83D71494
+	dc.l	$4C302E42,$980CEAC5,$3E926493,$CCF8C2CD
+	move.w	#25,ccr
+	dc.w	$FF02,$8964	; MERGEL 18,8,9
+	dc.w	$FE39,$9045,$010D,$0000
+	dc.w	$FE39,$A045,$010D,$0010
+	bsr.l	chk
+	dc.w	25,8
+	dc.l	$FA778A29,$999A82A3,$7997FC10,$EAB60D99
+	dc.l	$2F2FF34E,$63827BBF,$2107F818,$98214617
+	lea	($020C023D).l,a3
+	dc.w	$FE93,$F564	; MERGEL ind,31,5
+	dc.w	$FE39,$5045,$010D,$0000
+	dc.w	$FE39,$6045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00004887,$E93F9B00,$00784887,$D9C26215
+	dc.l	$00004887,$40C3E7D0,$00214887,$F42A37D8
+	lea	($020C023E).l,a3
+	move.w	#17,ccr
+	dc.w	$FE1B,$9964	; MERGEL inc,9,9
+	dc.w	$FE39,$9045,$010D,$0000
+	dc.w	$FE39,$A045,$010D,$0010
+	bsr.l	chk
+	dc.w	17,8
+	dc.l	$FA778A29,$3F9B00D9,$999A82A3,$C2621540
+	dc.l	$7997FC10,$C3E7D0F4,$EAB60D99,$2A37D85E
+	lea	($020C006D).l,a4
+	dc.w	$FE64,$1A64	; MERGEL dec,1,26
+	dc.w	$FEB9,$A045,$010D,$0000
+	dc.w	$FEB9,$B045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$C49900C9,$E20D169E,$005A005A,$494FE9D5
+	dc.l	$9AEF2F3F,$823FE5F2,$005A005A,$436DAEFD
+	lea	($020C02B2).l,a5
+	move.w	#6,ccr
+	dc.w	$FE2D,$CC64,$FFA7	; MERGEL dis,12,12
+	dc.w	$FE39,$C045,$010D,$0000
+	dc.w	$FE39,$D045,$010D,$0010
+	bsr.l	chk
+	dc.w	6,8
+	dc.l	$4C302E42,$00D66352,$980CEAC5,$8DCCD0D9
+	dc.l	$3E926493,$F4C68E18,$CCF8C2CD,$295AC4DB
+	move.l	#$00000001,d6
+	lea	($020C0059).l,a4
+	dc.w	$FE74,$6C64,$680D	; MERGEL idx,6,28
+	dc.w	$FEB9,$C045,$010D,$0000
+	dc.w	$FEB9,$D045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$00004887,$E5F2436D,$40C3E7D0,$AEFD5017
+	dc.l	$00214887,$FDB8BE4F,$F42A37D8,$CF17B5E8
+	move.l	#$0000001C,d0
+	move.l	#$020C024E,(PTR).l
+	lea	($010D07EC).l,a1
+	move.w	#4,ccr
+	dc.w	$FEF1,$2164,$0D26,$0014,$FEEA	; MERGEL mi,18,17
+	dc.w	$FEB9,$1045,$010D,$0000
+	dc.w	$FEB9,$2045,$010D,$0010
+	bsr.l	chk
+	dc.w	4,8
+	dc.l	$999A82A3,$87C576E9,$EAB60D99,$867992A8
+	dc.l	$63827BBF,$2283D714,$98214617,$94CCF8C2
+	dc.w	$FE78,$D564,$70A8	; MERGEL abs.w,13,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	dc.w	$FEB9,$6045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$3E926493,$1A115C48,$F4C68E18,$C82FB38E
+	dc.l	$CCF8C2CD,$6100A777,$295AC4DB,$19A987F7
+	move.w	#17,ccr
+	dc.w	$FEB9,$3964,$020C,$0091	; MERGEL abs.l,19,9
+	dc.w	$FE39,$9045,$010D,$0000
+	dc.w	$FE39,$A045,$010D,$0010
+	bsr.l	chk
+	dc.w	17,8
+	dc.l	$7DA8679E,$E859B518,$E4F34020,$1DB5ABC1
+	dc.l	$B6E0B5F3,$9F99E22F,$0833BB8B,$815CAECF
+	dc.w	$FE7A,$A564,p88-*	; MERGEL pc,10,21
+	dc.w	$FEB9,$5045,$010D,$0000
+	dc.w	$FEB9,$6045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$B6E0B5F3,$2D8E462E,$9F99E22F,$21B39B41
+	dc.l	$0833BB8B,$72CFE10A,$815CAECF,$41F4815B
+	move.l	#$00000007,d1
+	move.w	#22,ccr
+	dc.w	$FE3B,$AA64,$1920,p89-*+2-7	; MERGEL pcx,10,10
+	dc.w	$FE39,$A045,$010D,$0000
+	dc.w	$FE39,$B045,$010D,$0010
+	bsr.l	chk
+	dc.w	22,8
+	dc.l	$B6E0B5F3,$8093FBB0,$9F99E22F,$804F5614
+	dc.l	$0833BB8B,$00B7D393,$815CAECF,$80117673
+	bra.w	k90
+	cnop	0,2
+p79:	dc.b	$66,$1C,$08,$B5,$5B,$53,$E8,$1D,$DA,$5A,$33,$88,$33,$C9,$20,$A2
+	cnop	0,2
+p80:	dc.b	$FF,$FE,$FE,$01,$7F,$FE,$00,$01,$FF,$80,$80,$80,$01,$7F,$00,$80
+	cnop	0,2
+p82:	dc.b	$80,$00,$FF,$00,$00,$00,$01,$00,$FF,$FF,$FF,$FF,$00,$FF,$80,$00
+	cnop	0,2
+p83:	dc.b	$01,$80,$7F,$7F,$FE,$80,$80,$01,$00,$00,$01,$01,$FF,$FE,$FE,$01
+	cnop	0,2
+p85:	dc.b	$92,$F6,$4E,$2A,$E0,$56,$A6,$47,$32,$21,$34,$21,$6F,$BA,$C2,$AF
+	cnop	0,2
+p86:	dc.b	$CA,$04,$B0,$06,$59,$3D,$B6,$69,$13,$C9,$41,$82,$D3,$B0,$59,$93
+	cnop	0,2
+p88:	dc.b	$2D,$8E,$46,$2E,$21,$B3,$9B,$41,$72,$CF,$E1,$0A,$41,$F4,$81,$5B
+	cnop	0,2
+p89:	dc.b	$80,$93,$FB,$B0,$80,$4F,$56,$14,$00,$B7,$D3,$93,$80,$11,$76,$73
+	cnop	0,2
+k90:
+	dc.w	$FE7C,$2864,$E118,$4D3D,$5E36,$F24A	; MERGEL imm,2,24
+	dc.w	$FEB9,$8045,$010D,$0000
+	dc.w	$FEB9,$9045,$010D,$0010
+	bsr.l	chk
+	dc.w	-1,8
+	dc.l	$4C5E0082,$E1184D3D,$0C840C84,$5E36F24A
+	dc.l	$82692FEA,$E1184D3D,$96739673,$5E36F24A
+	lea	($020C01E2).l,a3
+	dc.w	$FE13,$EB43	; VLOADM 14+12,ind
+	bsr.l	all
+	dc.l	$9B6345C0,$EFE3DE9A,$FE00A8A2,$112584A8,$CBE8D093,$5870BFF0
+	move.w	#7,ccr
+	dc.w	$FE05,$2246	; PACKUSWB 2,2,5
+	dc.w	$FE39,$5045,$010D,$0000
+	bsr.l	chk
+	dc.w	7,4
+	dc.l	$FF82FFFF,$00FF0000,$FF82FFFF,$00FF0000
+	dc.w	$FE4A,$C346	; PACKUSWB 12,19,10
 	dc.w	$FE39,$A045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00FFFF00,$00FF0000,$00FFFF00,$00FF0000
-	dc.w	$FE44,$4546	; PACKUSWB 4,21,4
-	dc.w	$FE39,$4045,$010D,$0000
+	dc.l	$FF0000FF,$00FFFFD9,$FFFFD6FF,$00000000
+	move.w	#5,ccr
+	dc.w	$FECC,$0246	; PACKUSWB 16,18,12
+	dc.w	$FE39,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	5,4
+	dc.l	$FF00FFFF,$FFFFFF00,$FFFFFF00,$FFFFFFFF
+	dc.w	$FECE,$1146	; PACKUSWB 17,17,14
+	dc.w	$FE39,$E045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$FF00FF00,$00FF0013,$0000FFFF,$5C2300FF
-	dc.w	$FE4F,$F946	; PACKUSWB 15,25,15
-	dc.w	$FE39,$F045,$010D,$0000
+	dc.l	$FFFFFF00,$FFFF0000,$FFFFFF00,$FFFF0000
+	move.w	#6,ccr
+	dc.w	$FF00,$5446	; PACKUSWB 5,4,16
+	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00FF0000,$00000000,$0000FF00,$00FFFF00
-	dc.w	$FF01,$2C46	; PACKUSWB 2,12,17
+	dc.w	6,4
+	dc.l	$00C900FF,$FF8200FF,$0000FF00,$0000FF00
+	dc.w	$FFC1,$1D46	; PACKUSWB 17,29,17
 	dc.w	$FEB9,$1045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$00FFFFFF,$00FF00FF,$FF000000,$FF000000
-	dc.w	$FFC4,$E446	; PACKUSWB 30,20,20
-	dc.w	$FEB9,$4045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$000000FF,$00FF0000,$FF00FFFF,$FFFFFF00
-	dc.w	$FE05,$D746	; PACKUSWB 13,7,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00FFFF00,$00FF0000,$00FF0000,$FFFFFF00
-	dc.w	$FFCC,$B046	; PACKUSWB 27,16,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0000FFFF,$FF00FFFF,$00FF0000,$FFFF00FF
-	dc.w	$FFCB,$2B46	; PACKUSWB 18,27,27
-	dc.w	$FEB9,$B045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$00FF0000,$FFFF00FF,$0000FFFF,$0000FFFF
-	dc.w	$FF0D,$E946	; PACKUSWB 14,9,29
-	dc.w	$FEB9,$D045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFFFFF00,$FFFF49FF,$FF000000,$00FF0000
-	lea	($020C0207).l,a2
-	dc.w	$FED2,$F746	; PACKUSWB 31,23,ind
-	bsr.l	all
-	dc.l	$9DE5BF68,$EFE3DE9A,$39C96655,$6DB030FB,$CBE8D093,$3FCFDFBC
-	lea	($020C0107).l,a0
-	dc.w	$FE18,$2246	; PACKUSWB 2,2,inc
-	bsr.l	all
-	dc.l	$9DE5BF68,$EFE3DE9A,$39C96655,$6AC030FB,$CBE8D093,$0EDECCDF
-	lea	($020C00B7).l,a5
-	dc.w	$FE65,$E346	; PACKUSWB 14,19,dec
-	bsr.l	all
-	dc.l	$9DE5BF68,$EFE3DE9A,$39C96655,$72B7F6D3,$CBE8D093,$E744BAD8
-	lea	($020C0261).l,a2
-	dc.w	$FEEA,$2246,$001F	; PACKUSWB 18,18,dis
-	bsr.l	all
-	dc.l	$9DE5BF68,$EFE3DE9A,$39C96655,$72BD96D3,$CBE8D093,$E461D4BA
-	move.l	#$00000019,d2
-	lea	($020C0187).l,a2
-	dc.w	$FE72,$AE46,$2813	; PACKUSWB 10,30,idx
-	bsr.l	all
-	dc.l	$9DE5BF68,$EFE3DE9A,$79C96656,$72AFF6D3,$CBE8D093,$65CBD8AB
-	move.l	#$FFFFFFDB,d4
-	move.l	#$020C03D0,(PTR).l
-	lea	($010D07EC).l,a5
-	dc.w	$FEF5,$AE46,$4F26,$0014,$FE7B	; PACKUSWB 26,30,mi
-	bsr.l	all
-	dc.l	$9DE5BF68,$EFE3DE9A,$79256656,$6AB830FB,$CBE8D093,$5D43FE13
-	dc.w	$FEF8,$0046,$70EB	; PACKUSWB 16,16,abs.w
-	bsr.l	all
-	dc.l	$9DE5BF68,$EFE3DE9A,$79256656,$6AB830FB,$CBE8D093,$8545B900
-	dc.w	$FE39,$7C46,$020C,$0101	; PACKUSWB 7,12,abs.l
-	bsr.l	all
-	dc.l	$9DE5BF68,$EFE3DE9A,$79256656,$6AB830FB,$CBE8D093,$D1ABD09B
-	lea	($020C01FF).l,a3
-	dc.w	$FE13,$FB43	; VLOADM 15+12,ind
-	bsr.l	all
-	dc.l	$2109BE1B,$EFE3DE9A,$79256656,$6AB890FB,$CBE8D093,$D1ABD09B
-	dc.w	$FE03,$FF47	; PACKPIX 15,15,3
-	dc.w	$FE39,$3045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$0F214F05,$0F214F05,$F81F07EE,$F81F07EE
-	dc.w	$FE45,$9347	; PACKPIX 9,19,5
-	dc.w	$FE39,$5045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$06D81218,$811674D3,$D7A5DAEF,$A3CA4ACE
-	dc.w	$FF41,$5447	; PACKPIX 5,20,17
-	dc.w	$FEB9,$1045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$2CBF2C96,$D88313BA,$401A5479,$A6DDCA59
-	dc.w	$FEC9,$FF47	; PACKPIX 31,31,9
-	dc.w	$FE39,$9045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$881331F2,$881331F2,$281302AA,$281302AA
-	dc.w	$FF4E,$7747	; PACKPIX 7,23,30
-	dc.w	$FEB9,$E045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$001F001F,$001FF800,$001F001F,$E8CC67DA
-	dc.w	$FFCC,$CD47	; PACKPIX 28,29,28
-	dc.w	$FEB9,$C045,$010D,$0000
-	bsr.l	chk
-	dc.w	-1,4
-	dc.l	$FFE0FA5F,$07FF07FF,$0000F800,$F800F81F
-	dc.w	$FFC7,$9347	; PACKPIX 25,19,23
+	dc.l	$21FF0000,$00FF0000,$FFFFFF00,$FFFF0000
+	move.w	#22,ccr
+	dc.w	$FF07,$4946	; PACKUSWB 4,9,23
 	dc.w	$FEB9,$7045,$010D,$0000
 	bsr.l	chk
+	dc.w	22,4
+	dc.l	$FFFF0000,$00FFFF00,$00C900FF,$FF8200FF
+	dc.w	$FE82,$F246	; PACKUSWB 31,2,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$06D81218,$F017D5A6,$D7A5DAEF,$784D973E
-	dc.w	$FFCD,$FD47	; PACKPIX 31,29,29
+	dc.l	$FF82FFFF,$00FF0000,$00FF78FF,$00FF21FF
+	move.w	#26,ccr
+	dc.w	$FF8F,$B146	; PACKUSWB 27,1,31
+	dc.w	$FEB9,$F045,$010D,$0000
+	bsr.l	chk
+	dc.w	26,4
+	dc.l	$00C95A5A,$00FF5A5A,$00FF0000,$5A5AFF00
+	dc.w	$FF8D,$8A46	; PACKUSWB 24,10,29
 	dc.w	$FEB9,$D045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$FFE0FA5F,$881331F2,$0000F800,$281302AA
-	dc.w	$FF80,$D647	; PACKPIX 29,6,16
+	dc.l	$00FFFF00,$00000000,$00FFFFFF,$FFFF0000
+	move.w	#30,ccr
+	dc.w	$FE88,$6846	; PACKUSWB 22,8,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	30,4
+	dc.l	$0000FF00,$FF00FF00,$00FFFF00,$FF00FF00
+	dc.w	$FF80,$1B46	; PACKUSWB 17,11,16
 	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$9B39A558,$E7CB119E,$FE72CCD7,$07C01015
-	dc.w	$FF48,$0C47	; PACKPIX 0,28,24
-	dc.w	$FEB9,$8045,$010D,$0000
+	dc.l	$FF00B700,$000000FF,$FF00FF00,$00000000
+	lea	($020C01FF).l,a5
+	dc.w	$FE55,$0046	; PACKUSWB 0,16,ind
+	bsr.l	all
+	dc.l	$58441A9E,$EFE3DE9A,$FE00A8A2,$11257F10,$CBE8D093,$2CB57B65
+	lea	($020C00D0).l,a4
+	dc.w	$FEDC,$FF46	; PACKUSWB 31,31,inc
+	bsr.l	all
+	dc.l	$58441A9E,$EFE3DE9A,$FE00A8A2,$1125A0D0,$CBE8D093,$290EEBB2
+	lea	($020C02AD).l,a3
+	dc.w	$FEA3,$C646	; PACKUSWB 28,6,dec
+	bsr.l	all
+	dc.l	$58441A9E,$EFE3DE9A,$FE00A8A2,$112716D0,$CBE8D093,$87EA276C
+	lea	($020C027D).l,a0
+	dc.w	$FE28,$3346,$FFE8	; PACKUSWB 3,3,dis
+	bsr.l	all
+	dc.l	$58441A9E,$EFE3DE9A,$FE00A8A2,$FB6B1AD3,$CBE8D093,$F85955E8
+	move.l	#$73940017,d6
+	lea	($020C01C5).l,a3
+	dc.w	$FEB3,$F746,$606F	; PACKUSWB 31,7,idx
+	bsr.l	all
+	dc.l	$58441A9E,$EFE3DE9A,$E300AE37,$FB696AD3,$CBE8D093,$0E685E88
+	move.l	#$00000011,d5
+	move.l	#$020BFF9E,(PTR).l
+	lea	($010D07EC).l,a3
+	dc.w	$FEF3,$9246,$5F26,$0014,$00F9	; PACKUSWB 25,18,mi
+	bsr.l	all
+	dc.l	$58441A9E,$EFE3DE9A,$E3018E37,$FD75B8D1,$CBE8D093,$EAFF048A
+	dc.w	$FE38,$4446,$7066	; PACKUSWB 4,4,abs.w
+	bsr.l	all
+	dc.l	$58441A9E,$EFE3DE9A,$E3018E37,$FD75B8D1,$CBE8D093,$E81EBFD3
+	dc.w	$FE79,$8246,$020C,$024B	; PACKUSWB 8,18,abs.l
+	bsr.l	all
+	dc.l	$58441A9E,$EFE3DE9A,$E3018E37,$FD75B8D1,$CBE8D093,$630918CC
+	lea	($020C0143).l,a3
+	dc.w	$FE13,$1B43	; VLOADM 1+12,ind
+	bsr.l	all
+	dc.l	$B47F0D17,$EFE3DE9A,$E3018E37,$FB6866D3,$CBE8D093,$630918CC
+	move.w	#21,ccr
+	dc.w	$FEC2,$2247	; PACKPIX 18,18,2
+	dc.w	$FE39,$2045,$010D,$0000
+	bsr.l	chk
+	dc.w	21,4
+	dc.l	$1EA3003C,$1EA3003C,$61AFF4CA,$61AFF4CA
+	dc.w	$FE44,$8E47	; PACKPIX 8,30,4
+	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$E7CBF83F,$901D180C,$07C007C3,$A80CF81A
-	dc.w	$FE83,$5347	; PACKPIX 21,3,3
-	dc.w	$FE39,$3045,$010D,$0000
+	dc.l	$0250D250,$967FCC7A,$02508250,$83C4CA99
+	move.w	#20,ccr
+	dc.w	$FE4C,$7347	; PACKPIX 7,19,12
+	dc.w	$FE39,$C045,$010D,$0000
+	bsr.l	chk
+	dc.w	20,4
+	dc.l	$3784B870,$23DC862E,$911D981B,$83D2241A
+	dc.w	$FE08,$EE47	; PACKPIX 14,14,8
+	dc.w	$FE39,$8045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$22602260,$DFB8194B,$183D183D,$D906FF62
-	dc.w	$FF0E,$8B47	; PACKPIX 8,11,30
-	dc.w	$FEB9,$E045,$010D,$0000
+	dc.l	$FFE0F800,$FFE0F800,$FFE0F800,$FFE0F800
+	move.w	#26,ccr
+	dc.w	$FE00,$5747	; PACKPIX 5,7,0
+	dc.w	$FE39,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	26,4
+	dc.l	$23DC862E,$ECD2153B,$83D2241A,$D5BEEFA5
+	dc.w	$FFC9,$9A47	; PACKPIX 25,26,25
+	dc.w	$FEB9,$9045,$010D,$0000
 	bsr.l	chk
 	dc.w	-1,4
-	dc.l	$0CE39743,$805F2B32,$AB3F5557,$B2DC03A6
-	lea	($020C0212).l,a1
-	dc.w	$FE51,$8147	; PACKPIX 8,17,ind
+	dc.l	$981908B3,$9A542720,$580B4F5A,$00679FA0
+	move.w	#28,ccr
+	dc.w	$FF06,$3C47	; PACKPIX 3,12,22
+	dc.w	$FEB9,$6045,$010D,$0000
+	bsr.l	chk
+	dc.w	28,4
+	dc.l	$85CEDC25,$9B10BCC4,$1CC3D123,$13F59F3E
+	dc.w	$FFC3,$E347	; PACKPIX 30,19,19
+	dc.w	$FEB9,$3045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$3784B870,$0250D250,$911D981B,$02508250
+	move.w	#2,ccr
+	dc.w	$FF80,$7047	; PACKPIX 23,0,16
+	dc.w	$FEB9,$0045,$010D,$0000
+	bsr.l	chk
+	dc.w	2,4
+	dc.l	$DC25D0A7,$F800FFE0,$D123BF74,$C81F801F
+	dc.w	$FF4D,$2147	; PACKPIX 2,17,29
+	dc.w	$FEB9,$D045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$F800F800,$A007A007,$FFE0F800,$AFB9AFB9
+	move.w	#21,ccr
+	dc.w	$FE89,$0947	; PACKPIX 16,9,9
+	dc.w	$FE39,$9045,$010D,$0000
+	bsr.l	chk
+	dc.w	21,4
+	dc.l	$CC33012D,$269407FC,$29610CE3,$25EE1C03
+	dc.w	$FE08,$8F47	; PACKPIX 8,15,8
+	dc.w	$FE39,$8045,$010D,$0000
+	bsr.l	chk
+	dc.w	-1,4
+	dc.l	$EF53048E,$E7C0E7C0,$5575707C,$E7C0E7C0
+	lea	($020C0108).l,a1
+	dc.w	$FE51,$D847	; PACKPIX 13,24,ind
 	bsr.l	all
-	dc.l	$3FB37562,$EFE3DE9A,$79256656,$6AF610FB,$CBE8D093,$E4474CD1
-	lea	($020C013F).l,a5
-	dc.w	$FE1D,$5547	; PACKPIX 5,5,inc
+	dc.l	$486DCECE,$EFE3DE9A,$E3018E37,$77F66753,$CBE8D093,$C989090D
+	lea	($020C00AE).l,a2
+	dc.w	$FE1A,$BB47	; PACKPIX 11,11,inc
 	bsr.l	all
-	dc.l	$3FB37562,$EFE3DE9A,$79256656,$72EDDC13,$CBE8D093,$103A2244
-	lea	($020C01B0).l,a3
-	dc.w	$FEE3,$EA47	; PACKPIX 30,26,dec
+	dc.l	$486DCECE,$EFE3DE9A,$E3018E37,$77F2B753,$CBE8D093,$1A1238C3
+	lea	($020C01D3).l,a3
+	dc.w	$FEE3,$3E47	; PACKPIX 19,30,dec
 	bsr.l	all
-	dc.l	$3FB37562,$EFE3DE9A,$79256656,$72ED1E13,$CBE8D093,$046CDBD5
-	lea	($020C0186).l,a2
-	dc.w	$FE2A,$CC47,$FF4B	; PACKPIX 12,12,dis
+	dc.l	$486DCECE,$EFE3DE9A,$E3018E37,$77F3B753,$CBE8D093,$82586D57
+	lea	($020C00D1).l,a0
+	dc.w	$FEE8,$3347,$0000	; PACKPIX 19,19,dis
 	bsr.l	all
-	dc.l	$3FB37562,$EFE3DE9A,$79256656,$72ED0E13,$CBE8D093,$1D6AFDDA
-	move.l	#$00000016,d3
-	lea	($020C01B5).l,a4
-	dc.w	$FEF4,$D347,$3CF1	; PACKPIX 29,19,idx
+	dc.l	$486DCECE,$EFE3DE9A,$E3018E37,$7143B753,$CBE8D093,$C77E5CCC
+	move.l	#$0E900001,d0
+	lea	($020C0009).l,a5
+	dc.w	$FE35,$7347,$0448	; PACKPIX 7,3,idx
 	bsr.l	all
-	dc.l	$3FB37562,$EFE3DE9A,$8F256656,$72ED2113,$CBE8D093,$D63E44AA
-	move.l	#$0000001C,d3
-	move.l	#$020C001D,(PTR).l
-	lea	($010D07EC).l,a2
-	dc.w	$FEB2,$E447,$3D26,$0014,$0118	; PACKPIX 30,4,mi
+	dc.l	$486DCECE,$EFE3DE9A,$23011C72,$7143A7A3,$CBE8D093,$5A9B8F64
+	move.l	#$FFFFFFE8,d1
+	move.l	#$020C0439,(PTR).l
+	lea	($010D07EC).l,a0
+	dc.w	$FE30,$CE47,$1D26,$0014,$FE1F	; PACKPIX 12,14,mi
 	bsr.l	all
-	dc.l	$3FB37562,$EFE3DE9A,$95256656,$83538103,$CBE8D093,$0E1E189C
-	dc.w	$FE38,$4447,$70C4	; PACKPIX 4,4,abs.w
+	dc.l	$486DCECE,$EFE3DE9A,$23011A82,$8DAFA3A7,$CBE8D093,$AF47BB6E
+	dc.w	$FEF8,$2247,$7233	; PACKPIX 18,18,abs.w
 	bsr.l	all
-	dc.l	$3FB37562,$EFE3DE9A,$95256656,$83538103,$CBE8D093,$E04E76A0
-	dc.w	$FEB9,$0F47,$020C,$01D3	; PACKPIX 16,15,abs.l
+	dc.l	$486DCECE,$EFE3DE9A,$23011A82,$8DAFA3A7,$CBE8D093,$CFCF102E
+	dc.w	$FE79,$8A47,$020C,$0221	; PACKPIX 8,26,abs.l
 	bsr.l	all
-	dc.l	$3FB37562,$EFE3DE9A,$95256656,$83538103,$CBE8D093,$C72370B4
-	lea	($020C0125).l,a5
-	dc.w	$FE15,$3B43	; VLOADM 3+12,ind
+	dc.l	$486DCECE,$EFE3DE9A,$23011A82,$8DAFA3A7,$CBE8D093,$97EF933D
+	lea	($020C0100).l,a3
+	dc.w	$FE13,$9B43	; VLOADM 9+12,ind
 	bsr.l	all
-	dc.l	$AC0D595C,$EFE3DE9A,$95256656,$83537FB3,$CBE8D093,$C72370B4
+	dc.l	$05EA5C0B,$EFE3DE9A,$23011A82,$8DAE1DA7,$CBE8D093,$97EF933D
 	bra.l	pass
 pass:	move.w	#$2700,sr
 	move.w	#$600D,(DONEREG).l

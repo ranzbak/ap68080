@@ -92,165 +92,197 @@ start:	move.l	(OPTS).l,d0
 	lea	($020C0000).l,a4
 	lea	($020C0000).l,a5
 	lea	($020C0000).l,a6
+	move.w	#0,ccr
 	dc.w	$FE00,$4D41	; SPLATB 0,13
 	dc.w	$FE39,$D045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	0,4
 	dc.l	$F5F5F5F5,$F5F5F5F5,$F5F5F5F5,$F5F5F5F5
+	move.w	#1,ccr
 	dc.w	$FE01,$4E41	; SPLATB 1,14
 	dc.w	$FE39,$E045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	1,4
 	dc.l	$26262626,$26262626,$26262626,$26262626
+	move.w	#2,ccr
 	dc.w	$FE42,$4541	; SPLATB 2,21
 	dc.w	$FEB9,$5045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	2,4
 	dc.l	$86868686,$86868686,$86868686,$86868686
+	move.w	#3,ccr
 	dc.w	$FE03,$4C41	; SPLATB 3,12
 	dc.w	$FE39,$C045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	3,4
 	dc.l	$8D8D8D8D,$8D8D8D8D,$8D8D8D8D,$8D8D8D8D
+	move.w	#4,ccr
 	dc.w	$FE04,$4841	; SPLATB 4,8
 	dc.w	$FE39,$8045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	4,4
 	dc.l	$04040404,$04040404,$04040404,$04040404
+	move.w	#5,ccr
 	dc.w	$FE45,$4941	; SPLATB 5,25
 	dc.w	$FEB9,$9045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	5,4
 	dc.l	$29292929,$29292929,$29292929,$29292929
+	move.w	#6,ccr
 	dc.w	$FE46,$4641	; SPLATB 6,22
 	dc.w	$FEB9,$6045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	6,4
 	dc.l	$77777777,$77777777,$77777777,$77777777
+	move.w	#7,ccr
 	dc.w	$FE07,$4341	; SPLATB 7,3
 	dc.w	$FE39,$3045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	7,4
 	dc.l	$1F1F1F1F,$1F1F1F1F,$1F1F1F1F,$1F1F1F1F
+	move.w	#8,ccr
 	dc.w	$FE08,$4841	; SPLATB 8,8
 	dc.w	$FE39,$8045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	8,4
 	dc.l	$E5E5E5E5,$E5E5E5E5,$E5E5E5E5,$E5E5E5E5
+	move.w	#9,ccr
 	dc.w	$FE09,$4041	; SPLATB 9,0
 	dc.w	$FE39,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	9,4
 	dc.l	$CFCFCFCF,$CFCFCFCF,$CFCFCFCF,$CFCFCFCF
+	move.w	#10,ccr
 	dc.w	$FE0A,$4441	; SPLATB 10,4
 	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	10,4
 	dc.l	$4A4A4A4A,$4A4A4A4A,$4A4A4A4A,$4A4A4A4A
+	move.w	#11,ccr
 	dc.w	$FE4B,$4041	; SPLATB 11,16
 	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	11,4
 	dc.l	$9B9B9B9B,$9B9B9B9B,$9B9B9B9B,$9B9B9B9B
+	move.w	#12,ccr
 	dc.w	$FE4C,$4B41	; SPLATB 12,27
 	dc.w	$FEB9,$B045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	12,4
 	dc.l	$89898989,$89898989,$89898989,$89898989
+	move.w	#13,ccr
 	dc.w	$FE0D,$4A41	; SPLATB 13,10
 	dc.w	$FE39,$A045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	13,4
 	dc.l	$76767676,$76767676,$76767676,$76767676
+	move.w	#14,ccr
 	dc.w	$FE0E,$4341	; SPLATB 14,3
 	dc.w	$FE39,$3045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	14,4
 	dc.l	$ADADADAD,$ADADADAD,$ADADADAD,$ADADADAD
+	move.w	#15,ccr
 	dc.w	$FE0F,$4541	; SPLATB 15,5
 	dc.w	$FE39,$5045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	15,4
 	dc.l	$B5B5B5B5,$B5B5B5B5,$B5B5B5B5,$B5B5B5B5
+	move.w	#16,ccr
 	dc.w	$FF40,$4841	; SPLATB 16,24
 	dc.w	$FEB9,$8045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	16,4
 	dc.l	$24242424,$24242424,$24242424,$24242424
+	move.w	#17,ccr
 	dc.w	$FF41,$4241	; SPLATB 17,18
 	dc.w	$FEB9,$2045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	17,4
 	dc.l	$CDCDCDCD,$CDCDCDCD,$CDCDCDCD,$CDCDCDCD
+	move.w	#18,ccr
 	dc.w	$FF02,$4F41	; SPLATB 18,15
 	dc.w	$FE39,$F045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	18,4
 	dc.l	$34343434,$34343434,$34343434,$34343434
+	move.w	#19,ccr
 	dc.w	$FF43,$4241	; SPLATB 19,18
 	dc.w	$FEB9,$2045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	19,4
 	dc.l	$43434343,$43434343,$43434343,$43434343
+	move.w	#20,ccr
 	dc.w	$FF04,$4241	; SPLATB 20,2
 	dc.w	$FE39,$2045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	20,4
 	dc.l	$0E0E0E0E,$0E0E0E0E,$0E0E0E0E,$0E0E0E0E
+	move.w	#21,ccr
 	dc.w	$FF45,$4D41	; SPLATB 21,29
 	dc.w	$FEB9,$D045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	21,4
 	dc.l	$FFFFFFFF,$FFFFFFFF,$FFFFFFFF,$FFFFFFFF
+	move.w	#22,ccr
 	dc.w	$FF06,$4B41	; SPLATB 22,11
 	dc.w	$FE39,$B045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	22,4
 	dc.l	$4D4D4D4D,$4D4D4D4D,$4D4D4D4D,$4D4D4D4D
+	move.w	#23,ccr
 	dc.w	$FF07,$4A41	; SPLATB 23,10
 	dc.w	$FE39,$A045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	23,4
 	dc.l	$09090909,$09090909,$09090909,$09090909
+	move.w	#24,ccr
 	dc.w	$FF48,$4141	; SPLATB 24,17
 	dc.w	$FEB9,$1045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	24,4
 	dc.l	$07070707,$07070707,$07070707,$07070707
+	move.w	#25,ccr
 	dc.w	$FF49,$4C41	; SPLATB 25,28
 	dc.w	$FEB9,$C045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	25,4
 	dc.l	$71717171,$71717171,$71717171,$71717171
+	move.w	#26,ccr
 	dc.w	$FF0A,$4041	; SPLATB 26,0
 	dc.w	$FE39,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	26,4
 	dc.l	$A1A1A1A1,$A1A1A1A1,$A1A1A1A1,$A1A1A1A1
+	move.w	#27,ccr
 	dc.w	$FF4B,$4041	; SPLATB 27,16
 	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	27,4
 	dc.l	$BEBEBEBE,$BEBEBEBE,$BEBEBEBE,$BEBEBEBE
+	move.w	#28,ccr
 	dc.w	$FF4C,$4741	; SPLATB 28,23
 	dc.w	$FEB9,$7045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	28,4
 	dc.l	$ADADADAD,$ADADADAD,$ADADADAD,$ADADADAD
+	move.w	#29,ccr
 	dc.w	$FF4D,$4541	; SPLATB 29,21
 	dc.w	$FEB9,$5045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	29,4
 	dc.l	$45454545,$45454545,$45454545,$45454545
+	move.w	#30,ccr
 	dc.w	$FF4E,$4441	; SPLATB 30,20
 	dc.w	$FEB9,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	30,4
 	dc.l	$03030303,$03030303,$03030303,$03030303
+	move.w	#31,ccr
 	dc.w	$FF0F,$4F41	; SPLATB 31,15
 	dc.w	$FE39,$F045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	31,4
 	dc.l	$5A5A5A5A,$5A5A5A5A,$5A5A5A5A,$5A5A5A5A
 	lea	($020C011F).l,a2
 	dc.w	$FE12,$4241	; SPLATB ind,2
@@ -314,165 +346,197 @@ start:	move.l	(OPTS).l,d0
 	dc.l	$F8F8F8F8,$F8F8F8F8,$F8F8F8F8,$F8F8F8F8
 	bsr.l	all
 	dc.l	$A5C48654,$C9ED252B,$373F693F,$6FC70559,$649C152F,$077ADAF0
+	move.w	#0,ccr
 	dc.w	$FE40,$C841	; SPLATW 0,24
 	dc.w	$FEB9,$8045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	0,4
 	dc.l	$13F513F5,$13F513F5,$13F513F5,$13F513F5
+	move.w	#1,ccr
 	dc.w	$FE41,$CC41	; SPLATW 1,28
 	dc.w	$FEB9,$C045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	1,4
 	dc.l	$000B000B,$000B000B,$000B000B,$000B000B
+	move.w	#2,ccr
 	dc.w	$FE02,$C341	; SPLATW 2,3
 	dc.w	$FE39,$3045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	2,4
 	dc.l	$EB86EB86,$EB86EB86,$EB86EB86,$EB86EB86
+	move.w	#3,ccr
 	dc.w	$FE03,$C141	; SPLATW 3,1
 	dc.w	$FE39,$1045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	3,4
 	dc.l	$B98DB98D,$B98DB98D,$B98DB98D,$B98DB98D
+	move.w	#4,ccr
 	dc.w	$FE04,$CF41	; SPLATW 4,15
 	dc.w	$FE39,$F045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	4,4
 	dc.l	$FFF5FFF5,$FFF5FFF5,$FFF5FFF5,$FFF5FFF5
+	move.w	#5,ccr
 	dc.w	$FE45,$CF41	; SPLATW 5,31
 	dc.w	$FEB9,$F045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	5,4
 	dc.l	$00010001,$00010001,$00010001,$00010001
+	move.w	#6,ccr
 	dc.w	$FE46,$C041	; SPLATW 6,16
 	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	6,4
 	dc.l	$CB77CB77,$CB77CB77,$CB77CB77,$CB77CB77
+	move.w	#7,ccr
 	dc.w	$FE07,$C041	; SPLATW 7,0
 	dc.w	$FE39,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	7,4
 	dc.l	$2A1F2A1F,$2A1F2A1F,$2A1F2A1F,$2A1F2A1F
+	move.w	#8,ccr
 	dc.w	$FE48,$CD41	; SPLATW 8,29
 	dc.w	$FEB9,$D045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	8,4
 	dc.l	$E9E5E9E5,$E9E5E9E5,$E9E5E9E5,$E9E5E9E5
+	move.w	#9,ccr
 	dc.w	$FE09,$C441	; SPLATW 9,4
 	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	9,4
 	dc.l	$1ECF1ECF,$1ECF1ECF,$1ECF1ECF,$1ECF1ECF
+	move.w	#10,ccr
 	dc.w	$FE0A,$C541	; SPLATW 10,5
 	dc.w	$FE39,$5045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	10,4
 	dc.l	$D04AD04A,$D04AD04A,$D04AD04A,$D04AD04A
+	move.w	#11,ccr
 	dc.w	$FE0B,$C441	; SPLATW 11,4
 	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	11,4
 	dc.l	$259B259B,$259B259B,$259B259B,$259B259B
+	move.w	#12,ccr
 	dc.w	$FE4C,$CE41	; SPLATW 12,30
 	dc.w	$FEB9,$E045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	12,4
 	dc.l	$F889F889,$F889F889,$F889F889,$F889F889
+	move.w	#13,ccr
 	dc.w	$FE4D,$C041	; SPLATW 13,16
 	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	13,4
 	dc.l	$29762976,$29762976,$29762976,$29762976
+	move.w	#14,ccr
 	dc.w	$FE0E,$C441	; SPLATW 14,4
 	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	14,4
 	dc.l	$F6ADF6AD,$F6ADF6AD,$F6ADF6AD,$F6ADF6AD
+	move.w	#15,ccr
 	dc.w	$FE4F,$C041	; SPLATW 15,16
 	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	15,4
 	dc.l	$2AB52AB5,$2AB52AB5,$2AB52AB5,$2AB52AB5
+	move.w	#16,ccr
 	dc.w	$FF00,$CF41	; SPLATW 16,15
 	dc.w	$FE39,$F045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	16,4
 	dc.l	$47244724,$47244724,$47244724,$47244724
+	move.w	#17,ccr
 	dc.w	$FF01,$CD41	; SPLATW 17,13
 	dc.w	$FE39,$D045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	17,4
 	dc.l	$23CD23CD,$23CD23CD,$23CD23CD,$23CD23CD
+	move.w	#18,ccr
 	dc.w	$FF02,$CE41	; SPLATW 18,14
 	dc.w	$FE39,$E045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	18,4
 	dc.l	$10341034,$10341034,$10341034,$10341034
+	move.w	#19,ccr
 	dc.w	$FF43,$CD41	; SPLATW 19,29
 	dc.w	$FEB9,$D045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	19,4
 	dc.l	$47434743,$47434743,$47434743,$47434743
+	move.w	#20,ccr
 	dc.w	$FF44,$CF41	; SPLATW 20,31
 	dc.w	$FEB9,$F045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	20,4
 	dc.l	$D60ED60E,$D60ED60E,$D60ED60E,$D60ED60E
+	move.w	#21,ccr
 	dc.w	$FF45,$C841	; SPLATW 21,24
 	dc.w	$FEB9,$8045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	21,4
 	dc.l	$5EFF5EFF,$5EFF5EFF,$5EFF5EFF,$5EFF5EFF
+	move.w	#22,ccr
 	dc.w	$FF06,$C441	; SPLATW 22,4
 	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	22,4
 	dc.l	$8B4D8B4D,$8B4D8B4D,$8B4D8B4D,$8B4D8B4D
+	move.w	#23,ccr
 	dc.w	$FF47,$CE41	; SPLATW 23,30
 	dc.w	$FEB9,$E045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	23,4
 	dc.l	$01090109,$01090109,$01090109,$01090109
+	move.w	#24,ccr
 	dc.w	$FF48,$C241	; SPLATW 24,18
 	dc.w	$FEB9,$2045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	24,4
 	dc.l	$14071407,$14071407,$14071407,$14071407
+	move.w	#25,ccr
 	dc.w	$FF09,$C241	; SPLATW 25,2
 	dc.w	$FE39,$2045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	25,4
 	dc.l	$67716771,$67716771,$67716771,$67716771
+	move.w	#26,ccr
 	dc.w	$FF0A,$CC41	; SPLATW 26,12
 	dc.w	$FE39,$C045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	26,4
 	dc.l	$98A198A1,$98A198A1,$98A198A1,$98A198A1
+	move.w	#27,ccr
 	dc.w	$FF0B,$C441	; SPLATW 27,4
 	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	27,4
 	dc.l	$39BE39BE,$39BE39BE,$39BE39BE,$39BE39BE
+	move.w	#28,ccr
 	dc.w	$FF0C,$C941	; SPLATW 28,9
 	dc.w	$FE39,$9045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	28,4
 	dc.l	$B6ADB6AD,$B6ADB6AD,$B6ADB6AD,$B6ADB6AD
+	move.w	#29,ccr
 	dc.w	$FF4D,$C541	; SPLATW 29,21
 	dc.w	$FEB9,$5045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	29,4
 	dc.l	$8E458E45,$8E458E45,$8E458E45,$8E458E45
+	move.w	#30,ccr
 	dc.w	$FF4E,$C041	; SPLATW 30,16
 	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	30,4
 	dc.l	$3D033D03,$3D033D03,$3D033D03,$3D033D03
+	move.w	#31,ccr
 	dc.w	$FF4F,$C341	; SPLATW 31,19
 	dc.w	$FEB9,$3045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	31,4
 	dc.l	$E45AE45A,$E45AE45A,$E45AE45A,$E45AE45A
 	lea	($020C022D).l,a0
 	dc.w	$FE10,$C841	; SPLATW ind,8
@@ -536,165 +600,197 @@ start:	move.l	(OPTS).l,d0
 	dc.l	$FF00FF00,$FF00FF00,$FF00FF00,$FF00FF00
 	bsr.l	all
 	dc.l	$2CF7CE85,$C9ED252B,$CC0C895D,$86C47A3B,$649C152F,$077ADAF0
+	move.w	#0,ccr
 	dc.w	$FE00,$8941	; SPLATL 0,9
 	dc.w	$FE39,$9045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	0,4
 	dc.l	$BB2313F5,$BB2313F5,$BB2313F5,$BB2313F5
+	move.w	#1,ccr
 	dc.w	$FE41,$8A41	; SPLATL 1,26
 	dc.w	$FEB9,$A045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	1,4
 	dc.l	$FFFFFFFA,$FFFFFFFA,$FFFFFFFA,$FFFFFFFA
+	move.w	#2,ccr
 	dc.w	$FE42,$8641	; SPLATL 2,22
 	dc.w	$FEB9,$6045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	2,4
 	dc.l	$CA44EB86,$CA44EB86,$CA44EB86,$CA44EB86
+	move.w	#3,ccr
 	dc.w	$FE43,$8841	; SPLATL 3,24
 	dc.w	$FEB9,$8045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	3,4
 	dc.l	$78E4B98D,$78E4B98D,$78E4B98D,$78E4B98D
+	move.w	#4,ccr
 	dc.w	$FE44,$8441	; SPLATL 4,20
 	dc.w	$FEB9,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	4,4
 	dc.l	$FFFFFFF5,$FFFFFFF5,$FFFFFFF5,$FFFFFFF5
+	move.w	#5,ccr
 	dc.w	$FE05,$8741	; SPLATL 5,7
 	dc.w	$FE39,$7045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	5,4
 	dc.l	$00000001,$00000001,$00000001,$00000001
+	move.w	#6,ccr
 	dc.w	$FE46,$8541	; SPLATL 6,21
 	dc.w	$FEB9,$5045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	6,4
 	dc.l	$00000004,$00000004,$00000004,$00000004
+	move.w	#7,ccr
 	dc.w	$FE07,$8041	; SPLATL 7,0
 	dc.w	$FE39,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	7,4
 	dc.l	$CEFE2A1F,$CEFE2A1F,$CEFE2A1F,$CEFE2A1F
+	move.w	#8,ccr
 	dc.w	$FE48,$8441	; SPLATL 8,20
 	dc.w	$FEB9,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	8,4
 	dc.l	$B91EE9E5,$B91EE9E5,$B91EE9E5,$B91EE9E5
+	move.w	#9,ccr
 	dc.w	$FE49,$8541	; SPLATL 9,21
 	dc.w	$FEB9,$5045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	9,4
 	dc.l	$597A1ECF,$597A1ECF,$597A1ECF,$597A1ECF
+	move.w	#10,ccr
 	dc.w	$FE4A,$8941	; SPLATL 10,25
 	dc.w	$FEB9,$9045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	10,4
 	dc.l	$F979D04A,$F979D04A,$F979D04A,$F979D04A
+	move.w	#11,ccr
 	dc.w	$FE0B,$8741	; SPLATL 11,7
 	dc.w	$FE39,$7045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	11,4
 	dc.l	$149E259B,$149E259B,$149E259B,$149E259B
+	move.w	#12,ccr
 	dc.w	$FE0C,$8C41	; SPLATL 12,12
 	dc.w	$FE39,$C045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	12,4
 	dc.l	$1A26F889,$1A26F889,$1A26F889,$1A26F889
+	move.w	#13,ccr
 	dc.w	$FE0D,$8041	; SPLATL 13,0
 	dc.w	$FE39,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	13,4
 	dc.l	$78572976,$78572976,$78572976,$78572976
+	move.w	#14,ccr
 	dc.w	$FE4E,$8241	; SPLATL 14,18
 	dc.w	$FEB9,$2045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	14,4
 	dc.l	$5675F6AD,$5675F6AD,$5675F6AD,$5675F6AD
+	move.w	#15,ccr
 	dc.w	$FE4F,$8041	; SPLATL 15,16
 	dc.w	$FEB9,$0045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	15,4
 	dc.l	$7B8F2AB5,$7B8F2AB5,$7B8F2AB5,$7B8F2AB5
+	move.w	#16,ccr
 	dc.w	$FF40,$8741	; SPLATL 16,23
 	dc.w	$FEB9,$7045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	16,4
 	dc.l	$FC394724,$FC394724,$FC394724,$FC394724
+	move.w	#17,ccr
 	dc.w	$FF01,$8441	; SPLATL 17,4
 	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	17,4
 	dc.l	$9C3A23CD,$9C3A23CD,$9C3A23CD,$9C3A23CD
+	move.w	#18,ccr
 	dc.w	$FF42,$8941	; SPLATL 18,25
 	dc.w	$FEB9,$9045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	18,4
 	dc.l	$007D1034,$007D1034,$007D1034,$007D1034
+	move.w	#19,ccr
 	dc.w	$FF43,$8841	; SPLATL 19,24
 	dc.w	$FEB9,$8045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	19,4
 	dc.l	$E8C14743,$E8C14743,$E8C14743,$E8C14743
+	move.w	#20,ccr
 	dc.w	$FF04,$8441	; SPLATL 20,4
 	dc.w	$FE39,$4045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	20,4
 	dc.l	$5810D60E,$5810D60E,$5810D60E,$5810D60E
+	move.w	#21,ccr
 	dc.w	$FF45,$8741	; SPLATL 21,23
 	dc.w	$FEB9,$7045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	21,4
 	dc.l	$A4A45EFF,$A4A45EFF,$A4A45EFF,$A4A45EFF
+	move.w	#22,ccr
 	dc.w	$FF46,$8B41	; SPLATL 22,27
 	dc.w	$FEB9,$B045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	22,4
 	dc.l	$D5AB8B4D,$D5AB8B4D,$D5AB8B4D,$D5AB8B4D
+	move.w	#23,ccr
 	dc.w	$FF47,$8141	; SPLATL 23,17
 	dc.w	$FEB9,$1045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	23,4
 	dc.l	$1EB20109,$1EB20109,$1EB20109,$1EB20109
+	move.w	#24,ccr
 	dc.w	$FF08,$8341	; SPLATL 24,3
 	dc.w	$FE39,$3045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	24,4
 	dc.l	$63771407,$63771407,$63771407,$63771407
+	move.w	#25,ccr
 	dc.w	$FF49,$8141	; SPLATL 25,17
 	dc.w	$FEB9,$1045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	25,4
 	dc.l	$B6246771,$B6246771,$B6246771,$B6246771
+	move.w	#26,ccr
 	dc.w	$FF0A,$8641	; SPLATL 26,6
 	dc.w	$FE39,$6045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	26,4
 	dc.l	$330698A1,$330698A1,$330698A1,$330698A1
+	move.w	#27,ccr
 	dc.w	$FF0B,$8341	; SPLATL 27,3
 	dc.w	$FE39,$3045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	27,4
 	dc.l	$E39639BE,$E39639BE,$E39639BE,$E39639BE
+	move.w	#28,ccr
 	dc.w	$FF4C,$8241	; SPLATL 28,18
 	dc.w	$FEB9,$2045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	28,4
 	dc.l	$6F15B6AD,$6F15B6AD,$6F15B6AD,$6F15B6AD
+	move.w	#29,ccr
 	dc.w	$FF0D,$8941	; SPLATL 29,9
 	dc.w	$FE39,$9045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	29,4
 	dc.l	$A2C68E45,$A2C68E45,$A2C68E45,$A2C68E45
+	move.w	#30,ccr
 	dc.w	$FF0E,$8F41	; SPLATL 30,15
 	dc.w	$FE39,$F045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	30,4
 	dc.l	$16353D03,$16353D03,$16353D03,$16353D03
+	move.w	#31,ccr
 	dc.w	$FF4F,$8141	; SPLATL 31,17
 	dc.w	$FEB9,$1045,$010D,$0000
 	bsr.l	chk
-	dc.w	-1,4
+	dc.w	31,4
 	dc.l	$F237E45A,$F237E45A,$F237E45A,$F237E45A
 	lea	($020C0183).l,a4
 	dc.w	$FE54,$8B41	; SPLATL ind,27

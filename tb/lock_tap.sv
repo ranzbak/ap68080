@@ -25,9 +25,12 @@
 `define FPU_U `DUT.backend.g_units.units.g_fpu.fpif.fpu
 `define WB_U `DUT.backend.wb
 `define AMMX_U `DUT.backend.g_units.units.ammx
+`ifndef AMMX128
+`define AMMX128 0
+`endif
 module lock_tap;
 	import "DPI-C" function void lock_init(input string image, input string corrupt, input int corrupt_at, input int sr_mask,
-		input bit x080, input bit fint_hw, input bit ftrans_hw, input int fpu_bank, input int pcr_mode, input bit amiga);
+		input bit x080, input bit fint_hw, input bit ftrans_hw, input int fpu_bank, input int pcr_mode, input bit amiga, input bit ammx128);
 	import "DPI-C" function void lock_reset();
 	import "DPI-C" function void lock_bus(input int a, input int d, input bit rd, input bit err);
 	import "DPI-C" function void lock_frame(input int fa, input int ssw, input int wb1s, input int d0, input int d1, input int d2, input int d3);
@@ -39,6 +42,7 @@ module lock_tap;
 		input bit exc, input int vec);
 	import "DPI-C" function bit lock_fp(input int r, input int se, input longint m);
 	import "DPI-C" function bit lock_wide(input int r, input int we, input longint v);
+	import "DPI-C" function bit lock_v(input int n, input longint hi, input longint lo);      // V registers, if they are not in the commit port (rnum 32 to 63)
 
 	// The bits of `sr` the core reports
 	localparam logic [15:0] SR_MASK = 16'hFFFF;
@@ -51,7 +55,7 @@ module lock_tap;
 		if (!$value$plusargs("prog=%s", prog)) prog = "";
 		if (!$value$plusargs("corrupt=%s", corrupt)) corrupt = "";
 		if (!$value$plusargs("corrupt_at=%d", corrupt_at)) corrupt_at = 100;
-		lock_init(prog, corrupt, corrupt_at, 32'(SR_MASK), 1'(`X080), 1'(`FINT_HW), 1'(`FTRANS_HW), `X080 && `FINT_HW ? `FPU_BANK : 0, `PCR_MODE, $test$plusargs("amiga") != 0);
+		lock_init(prog, corrupt, corrupt_at, 32'(SR_MASK), 1'(`X080), 1'(`FINT_HW), 1'(`FTRANS_HW), `X080 && `FINT_HW ? `FPU_BANK : 0, `PCR_MODE, $test$plusargs("amiga") != 0, 1'(`AMMX128));
 	end
 	// The commit port may be behind the core (rtl/ap68080_cmtq.sv): a bus event waits until what committed before it is reported
 	typedef struct packed { int unsigned n; int a, d; bit rd, err; } bev_t;
