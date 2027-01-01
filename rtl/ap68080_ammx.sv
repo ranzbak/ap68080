@@ -41,6 +41,8 @@ module ap68080_ammx
 	input  wire logic        st_pk,
 	input  wire logic [31:0] st_lo,
 	output logic     [127:0] st_rd,                // the operand's first byte on top
+	output logic      [15:0] st_be,                // one clock behind it, from a register: its bytes that are written
+	input  wire logic        v_n,                  // T: a step of the 128-bit form (not here)
 	input  wire logic        ldw_n,                // T: a load comes with the uop
 	input  wire logic [127:0] ldw,                 // T+1: its data
 	input  wire logic        ex_v,
@@ -100,6 +102,7 @@ module ap68080_ammx
 		wire logic low = LSW == 16 && h == 0 && st_ra[4:3] == 2'd0;
 		assign sr_d[32*h +: 32] = v3 && we3[low ? 1 : h] && d3 == st_ra[4:0] ? r[32*h +: 32] : wq_we[low ? 1 : h] && wq_d == st_ra[4:0] ? wq_r[32*h +: 32] : low ? st_lo : fs[32*h +: 32];
 	end
+	assign st_be = '1;
 	assign st_rd = {LSW == 16 && st_pk ? (v2 && s2 == AM_STH ? {pva, pv} : q) : sr_d, 64'd0};
 	wire logic [3:0] trw = mtn ? AM_TR1 : AM_TR2;                // the uop with TRANS's, MINTERM's result
 	wire logic [7:0] mb  = v2 && mt && s2 == AM_TR2 ? b[7:0] : m;

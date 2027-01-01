@@ -11,9 +11,10 @@ module tb_ammx;
 	logic  [3:0] sub, sub_n;                     // *_n: the uop in T, a clock before the unit has it
 	logic [15:0] opw, ext, opw_n, ext_n;
 	logic  [5:0] st_ra = '0;
-	logic        st_pk = 1'b0, ldw_n = 1'b0;     // (LSW=16: tb/asm/t_ammx*.s)
+	logic        st_pk = 1'b0, ldw_n = 1'b0, v_n = 1'b0;     // (LSW=16: tb/asm/t_ammx*.s)
 	logic [31:0] st_lo = '0;
 	logic [127:0] st_rd, ldw = '0;
+	logic [15:0] st_be;
 	logic [31:0] av, bv, res, want, w1, w2;
 	logic        c0, c1, c2, wb_v = 1'b0;
 	ap68080_ammx dut (.*);

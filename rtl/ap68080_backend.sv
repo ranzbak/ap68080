@@ -17,6 +17,7 @@ module ap68080_backend
 	parameter bit LINE_WB = ap68080_pkg::LINE_WB,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
 	parameter int LSW   = ap68080_pkg::LSW,
+	parameter bit TWO_LN = ap68080_pkg::TWO_LN,
 	parameter bit FPU_ON  = ap68080_pkg::FPU,
 	parameter bit X080_ON = ap68080_pkg::X080,
 	parameter bit FINT_ON = ap68080_pkg::FINT_HW,
@@ -157,6 +158,7 @@ module ap68080_backend
 	logic  [1:0]                 wst_k;
 	logic  [2:0]                 now;
 	logic [127:0]                wst_rd, st_wn;  // st_wn: st_w a clock earlier
+	logic [15:0]                 wst_be;
 	logic [31:0]                 wst_f2, fst_r2, fget_r2;
 	logic  [9:0]                 fst_ra;
 	logic  [7:0]                 fp_bsy;
@@ -217,7 +219,7 @@ module ap68080_backend
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
-	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LINE_WB(LINE_WB), .EXT_IDLE(EXT_IDLE), .LSW(LSW)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
+	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LINE_WB(LINE_WB), .EXT_IDLE(EXT_IDLE), .LSW(LSW), .TWO_LN(TWO_LN)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
 		.st_ln, .st_hit, .st_new, .ex_code, .st_code, .xi_v, .xi_ln, .if_v(fill_req), .if_dc(fill_dc), .if_ln(fill_addr[31:6]), .if_ok, .clear, .flush(rst_req || quiet), .flushed,
 		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
 		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
@@ -248,12 +250,14 @@ module ap68080_backend
 		if (wst_k == WS_AM) st_wn = wst_rd;
 	end
 	generate if (LSW == 16) begin : g_stw
-		always_ff @(posedge clk) begin st_w <= st_wn; st_be <= 16'hFF00; end
+		logic am;
+		always_ff @(posedge clk) begin st_w <= st_wn; am <= wst_k == WS_AM; end
+		assign st_be = am ? wst_be : '1;
 	end
 	else begin : g_stw
 		assign st_w = '0;
 		assign st_be = '0;
-		wire unused = &{1'b0, st_wn};
+		wire unused = &{1'b0, st_wn, wst_be};
 	end endgenerate
 `ifndef SYNTHESIS
 	logic [3:0][1:0] wd;                         // WB, EX, DC3, DC2: ag_t.wide
@@ -266,7 +270,7 @@ module ap68080_backend
 	generate if (1) begin : g_units
 		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON), .FINT_ON(FINT_ON), .FTRANS_ON(FTRANS_ON), .FPU_BANK(FPU_BANK), .PCR_M(PCR_M), .LSW(LSW)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
 			.a(ua), .b(ub), .ld(ld_q), .ld_w, .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .we_v, .fin(u_fin), .fin_wait(u_wfin), .wake(u_wake), .no(u_no),
-			.u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_pk, .wst_lo(wb_res[0]), .wst_rd, .fst_ra, .fst_rd, .fst_r2, .fget_r2, .fst_rn, .ex_fcp, .ex_fbc, .fbc_tk, .fp_bsy, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_piped, .fp_slow, .fp_stsy, .fp_ccb, .rej(u_rej), .rej_x, .rej_d(u_rejd), .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
+			.u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_pk, .wst_lo(wb_res[0]), .wst_rd, .wst_be, .fst_ra, .fst_rd, .fst_r2, .fget_r2, .fst_rn, .ex_fcp, .ex_fbc, .fbc_tk, .fp_bsy, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_piped, .fp_slow, .fp_stsy, .fp_ccb, .rej(u_rej), .rej_x, .rej_d(u_rejd), .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .cm_addr, .dc_do, .dc_op, .dc_rdy, .irq(x_irq), .dc_int, .dc_cut, .dc_wrap, .tt);
 	end endgenerate
 	ap68080_biu #(.LONG_LINE(LONG_LINE), .STORE_B2B(STORE_B2B), .LINE_WB(LINE_WB)) biu (.clk, .rst, .sup(smode), .quiet, .idle, .dw_pend, .dw_v(dw_go), .dw, .dw_data, .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .w_bad, .w_addr, .w_data, .dw_rdy(dw_free), .dw_busy, .dw_bus, .dr_v, .dr_fill, .dr,

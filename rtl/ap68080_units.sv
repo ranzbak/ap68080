@@ -51,6 +51,7 @@ module ap68080_units
 	input  wire logic        wst_pk,                // ... or PACK's result
 	input  wire logic [31:0] wst_lo,                // ... the lower half that the integer file has, for D0-D7
 	output logic     [127:0] wst_rd,                // its first byte on top
+	output logic      [15:0] wst_be,                // ... one clock behind it: the bytes that are written
 	input  wire logic  [9:0] fst_ra,                // an FP register to store: format, register, long word
 	output logic      [31:0] fst_rd, fst_r2, fget_r2,   // ... a double's second one, and that of the last one the state machine has made
 	input  wire logic  [4:0] fst_rn,                // the CHK of a store of this register is in EX next clock
@@ -400,7 +401,7 @@ module ap68080_units
 	// AMMX
 	//----------------------------------------------------------------------
 	logic [31:0] am_res;                            // in T+3
-	ap68080_ammx #(.LSW(LSW)) ammx (.clk, .rst, .sub_n(x.cond), .opw_n(x.alt[15:0]), .ext_n(x.alt[31:16]), .st_ra(wst_ra), .st_pk(wst_pk), .st_lo(wst_lo), .st_rd(wst_rd), .ldw_n(rd), .ldw(uldw), .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
+	ap68080_ammx #(.LSW(LSW)) ammx (.clk, .rst, .sub_n(x.cond), .opw_n(x.alt[15:0]), .ext_n(x.alt[31:16]), .st_ra(wst_ra), .st_pk(wst_pk), .st_lo(wst_lo), .st_rd(wst_rd), .st_be(wst_be), .v_n(1'b0), .ldw_n(rd), .ldw(uldw), .ex_v(u1 && u.un == U_AM), .sub(u.cond), .opw(u.w[15:0]), .ext(u.w[31:16]), .av(ua), .bv(ub), .res(am_res));
 
 	//----------------------------------------------------------------------
 	// control registers; NOP; cache maintenance.  The instruction cache is emptied when CACR.IE is cleared: no fetch hits while it

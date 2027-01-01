@@ -31,14 +31,14 @@ lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LONG_LINE'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'STORE_B2B'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LINE_WB'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LSW'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'TWO_LN'*"
 // sums whose lower bits only make the carry
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'e8'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'e16'*"
 // the 64-bit unit has 32 registers and no operand of 16 bytes
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'st_ra'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'ldw'*"
-// T087, until its part 1 (data cache) is in
-lint_off -rule UNUSEDPARAM -file "*/ap68080_dcache.sv" -match "*'LSW'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'v_n'*"
 // the counters of a line write are read again in the same clock
 lint_off -rule BLKSEQ -file "*/mem_port_model.sv"
 lint_off -rule PINCONNECTEMPTY -file "*/full.sv" -match "*snd_ok*"      // (no sound unit in that top)
