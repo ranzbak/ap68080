@@ -195,6 +195,12 @@ package ap68080_pkg;
 		logic [4:0] leg0;                         // EA0 is legal: bit 0 for modes 0 to 6, else bit r of mode 7
 	} pdt_t;
 
+	// a move of the 128-bit AMMX (ap68080_v128.sv): a V register is the source, the destination; 8 bytes; k: counted, the mask (vmove_dec); ill: vector 4;
+	// one: both addresses are of the same register, which moves once, for the destination
+	typedef struct packed {
+		logic       v, ill, rs, rd, b8, one;
+		logic [2:0] k;
+	} mv128_t;
 	// D2 to D3: an instruction, its address fields worked out
 	typedef struct packed {
 		logic [31:0] pc, npc;

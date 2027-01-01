@@ -4,6 +4,7 @@
 // The decoder of the 128-bit AMMX (ap68080_v128.sv in ap68080_dlane.sv): every second word behind the operation words $FE00 to $FFFF, against
 // the reference model (ref/, Config::ammx128: does it trap?) and the table (ref/gen_v128.h: which step routine, which size).
 // Of every mode of <ea> one register, +all: all eight.  Parameter AMMX128=0: the 128-bit codes must trap, all others be as before.
+// Then every second word behind $04C0, $0AC0, $0CC0 and $0EC0 to ..FF, where VMOVE16 and the others lie between CAS and CMP2: is it one of them, vector 4, how long.
 // The model runs every instruction, so a difference in the traps of the 64-bit form shows too.  TEX and REX must trap: they are not built.
 #include "Vv128dec.h"
 #include "../../ref/ap68080_ref.h"
@@ -48,18 +49,25 @@ int main(int argc, char **argv) {
 	const bool all = *ctx.commandArgsPlusMatch("all");
 	Vv128dec top{&ctx};
 	const bool on = (top.eval(), top.on);
-	struct Want { u16 op, x; bool trap, v; int k, sz; };
+	struct Want { u16 op, x; bool trap, v; int k, sz, vec = -2, len = 0; };          // vec, len: of the moves
 	std::deque<Want> q;
 	Mem m;
 	Config c; c.x080 = true; c.ammx128 = on;
 	Ref ref(m, c);
 	ref.reset();
-	long n = 0, n128 = 0, ntrap = 0, bad = 0, used[16] = {};
+	long n = 0, nmove = 0, n128 = 0, ntrap = 0, bad = 0, used[16] = {};
 	auto clock = [&] {
 		top.clk = 0; top.eval(); top.clk = 1; top.eval();
 		if (!top.r_v) return;
 		if (q.empty()) { puts("FAIL v128dec: a record too many"); exit(1); }
 		const Want w = q.front(); q.pop_front();
+		if (w.vec != -2) {
+			const int vec = top.exc ? top.exc : -1;
+			n++; nmove += w.v && vec < 0; ntrap += vec > 0;
+			if ((vec != w.vec || (vec < 0 && ((top.k != 31) != w.v || (w.len && top.ilen != w.len)))) && ++bad <= 20)
+				printf("%04x %04x: exc %d routine %d length %d; expected %d, a move %d, length %d\n", w.op, w.x, top.exc, top.k, top.ilen, w.vec, w.v, w.len);
+			return;
+		}
 		const bool trap = top.exc == 11;
 		const bool err = trap != w.trap || (top.exc && !trap) || (w.trap ? 0 : bool(top.r_128) != w.v) ||
 			(w.v && (top.k != w.k || top.pre != (w.op >> 8 & 1 && (w.op >> 3 & 7) > 1) || (w.sz >= 0 && top.sz != w.sz) || (steps_of[w.k] > 0 && top.steps != steps_of[w.k])));
@@ -83,10 +91,24 @@ int main(int argc, char **argv) {
 			if ((op & 0x3F) == 0x3C) { top.part = 1; clock(); }
 		}
 	}
+	for (unsigned o : {0x04C0, 0x0AC0, 0x0CC0, 0x0EC0}) for (unsigned op = o; op < o + 0x40; op++) {
+		if (!all && (op >> 3 & 7) < 7 && (op & 7) != 2) continue;
+		for (unsigned x = 0; x < 0x10000; x++) {
+			m.w[0] = op << 16 | x; m.w[1] = m.w[2] = 0;
+			for (int i = 0; i < 16; i++) ref.r[i] = i < 8 ? 0x50005001 : 0x8000;
+			ref.set_sr(0x2700); ref.pc = 0x1000;
+			const int vec = ref.step().vec;
+			// (a CAS, CMP2 or CHK2 of these values sets C)
+			Want w{u16(op), u16(x), false, !(ref.sr & 31), 0, -1, vec == 6 ? -1 : vec, int(ref.pc - 0x1000) / 2};
+			if (vec == 6) w.v = false, w.len = 0;
+			q.push_back(w);
+			top.v = 1; top.op = op; top.x = x; top.part = 0; clock();
+		}
+	}
 	top.v = 0;
 	for (int i = 0; i < 10; i++) clock();
 	if (!q.empty()) bad++;
 	for (int k = 0; k < 16; k++) if (on && !used[k]) { printf("routine %d never came\n", k); bad++; }
-	printf("%s v128dec AMMX128=%d: %ld instructions, %ld of the 128-bit form, %ld traps, %ld wrong\n", bad ? "FAIL" : "PASS", on, n, n128, ntrap, bad);
+	printf("%s v128dec AMMX128=%d: %ld instructions, %ld of the 128-bit form, %ld moves, %ld traps, %ld wrong\n", bad ? "FAIL" : "PASS", on, n, n128, nmove, ntrap, bad);
 	return bad != 0;
 }

@@ -84,7 +84,7 @@ Status: **build** = documented well enough, in the plan; **have** = in the core 
 | CLR8, CLR16 | PRM `prm/integer/clr8.md`, DS `decoder/int-0.md` | PRM; address steps from G (`new-instructions-core-12893.md`) | have |
 | MOVS.B/W, MOVZ.B/W at `$0E00`/`$0E40` | DS `decoder/int-0.md` | Names only | trap |
 | MOVE16 (AMMX) (An)+,(Am)+ `$0ED8 $541x` | DS; PRM page `move16.md` | PRM | have. Every other `$0EC0`-`$0EFF` word with `0101 01` in bits 15-10 of the second one: vector 4 (not `$0EFC`, CAS2) |
-| Its other modes and V registers, MOVE8, the .bm/.wm forms, MOVE16C | DS; PRM pages `move16.md`, `move16c.md`, `move16bm-wm.md`, `move16cbm-wm.md` | PRM | with `AMMX128` only, in work (T087); else as below |
+| Its other modes and V registers, MOVE8, the .bm/.wm forms, MOVE16C | DS; PRM pages `move16.md`, `move16c.md`, `move16bm-wm.md`, `move16cbm-wm.md` | PRM | have, with `AMMX128` only (3.2a); else as below |
 | MOVE32 | PRM page `move8-16-32.md` of the older edition | not in the new one | trap |
 | CLR32, MOVE.byte/word/tripple/long, HINT | DS, marked planned | none | trap |
 | RPC `$4E78`, BGND `$4AFA` | DS | none | trap |
@@ -152,8 +152,7 @@ set real software uses (survey of released programs in the AP68040's `doc/AMMX.m
 
 ### 3.2a AMMX in 64 and in 128 bits
 
-Status: in work (T087). The core has the instructions behind the parameter `AMMX128`, default 0 (it needs `LSW=16`); with 0 their codes are line F. Not built yet: VMOVE8, VMOVE16 and
-the counted moves (vector 4); TEX and REX (line F).
+Status: in work (T087). The core has the instructions behind the parameter `AMMX128`, default 0 (it needs `LSW=16`); with 0 their codes are line F. Not built: TEX and REX (line F).
 
 **How a program finds out.** On the bench bit 17 of the long word `$F2E8` is `AMMX128`. That word is the bench's memory, not a register of the core, and the core has no register with such a bit, for Apollo's documents name none for this form. On a
 board a program runs one instruction of this form (`VAND V0,V0,V0`, `$FE00 $0048`) with a line F handler of its own.
@@ -170,6 +169,10 @@ V0-V31 at a task switch, nor E0-E23.
 **Register lists.** Each of the six list instructions is one instruction for an interrupt: it waits for the whole list, which for 32 V registers takes about 5 us from cached memory and about 73 us to or from
 chip RAM (calculated). After an access error the instruction starts again from its beginning; what gives the address, and A7, still have their old values then. D8-D31 and B0-B7 are stored at one
 register in 5 clocks (they pass through the integer side), D0-D7, A0-A7 and V registers at one a clock.
+
+**VMOVE8, VMOVE16, VMOVE16.bm, .wm, VMOVE16C and its masked forms** lie between CAS, CMP2 and CHK2; bit 10 of their second word is 1, which these leave 0. Every other word there is what it was. The whole operand is read before the first byte is
+written. Both addresses come from the registers as they were; if both are of the same register, it moves once, for the destination. An instruction that is stopped (a bus error, an interrupt) has moved no register. A bus error of the load of VMOVE16
+between two places in memory names the line, as MOVE16's does, all others the long word. VMOVE8 with a V register, and a counted move to one: vector 4.
 
 The codes are in `tools/v128.py` and nowhere else; the instructions, their modes, what traps and what Apollo leaves open in `plan/in-progress/T087-design.md` section 2.
 

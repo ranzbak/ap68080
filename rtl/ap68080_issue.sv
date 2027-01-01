@@ -332,7 +332,7 @@ module ap68080_issue
 			else begin
 				emit = 1'b1;
 				done = uw.last && !h.po && !(uw.loop && !mv_one);
-				post = uw.last && h.po;                             // (the word stays for a clock, as a jump)
+				post = uw.last && h.po && !(uw.loop && !mv_one);                       // (the word stays for a clock, as a jump)
 				if (!uw.loop && !uw.last) na = upc + 10'd1;
 			end
 		end

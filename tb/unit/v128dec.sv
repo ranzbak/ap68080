@@ -31,7 +31,7 @@ module v128dec
 	ap68080_pkg::drec_t [0:0] r;
 	logic [0:0]          rv;
 	always_ff @(posedge clk) begin p[0] <= '{v, part, op, x}; p[1] <= p[0]; p[2] <= p[1]; len <= ap68080_pkg::pd_dec(pd); end
-	ap68080_predec #(.PIPES(1)) pdc (.clk, .en(1'b1), .iw(op), .q(pdl));
+	ap68080_predec #(.PIPES(1), .AMMX128(AMMX128)) pdc (.clk, .en(1'b1), .iw(op), .q(pdl));
 	ap68080_pdlen  #(.PIPES(1)) pl (.d(pdl), .w({32'd0, p[1].x}), .wv(3'b111), .pre(1'b0), .pd);
 	wire logic two = len.len == 3'd0;              // (6 words: #imm.Q)
 	always_comb begin
@@ -51,6 +51,7 @@ module v128dec
 		UA_AM_2R: k = 5'd6;  UA_AM_2M: k = 5'd7;  UA_AM_2Q: k = 5'd8;  UA_AM_SR: k = 5'd9;  UA_AM_PS: k = 5'd10; UA_AM_ST: k = 5'd11;
 		UA_MOVEM_MR + 10'd1: k = 5'd12;  UA_MOVEM_RM + 10'd1: k = 5'd13;
 		UA_AM_M + 10'd1: k = 5'd14;  UA_AM_ST + 10'd1: k = 5'd15;       // VLOADM of one register; STOREMask
+		UA_VMV_M, UA_VMV_R, UA_VMV_8: k = 5'd16;  UA_M16U: k = 5'd17;    // VMOVE16 and the others
 		default:  k = 5'd31;
 	endcase
 	always_comb begin

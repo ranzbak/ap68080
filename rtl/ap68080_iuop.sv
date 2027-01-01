@@ -315,6 +315,7 @@ module ap68080_iuop
 				if (lv) begin mn.vx = 1'b1; mn.msz = 2'd3; end
 			end
 		end
+		if (AMMX128 && !S1 && mn.op == OP_AM && uw.cval[3]) mn.ext1[5:1] = 5'h03;       // VMOVE8, VMOVE16: the store takes what the unit has, as PACK's does
 		mn.ser = uw.ser || mn.op == OP_SRLOG;
 		mn.words = (mn.op == OP_FPU && uw.br == BR_NONE) || mn.op == OP_AM || mn.op == OP_PERM || (mn.op == OP_MUL && mn.cnd[2]);
 		// the unit
@@ -396,6 +397,7 @@ module ap68080_iuop
 		if (m.opw[11:9] == 3'b111) fsz = 8'd8;
 		if (m.opw[15:12] == 4'h0)                 // CLR8, CLR16; MOVE2 (ap68080_x080.sv)
 			fsz = !m.ext1[10] && m.ext1[3] ? (m.opw[6] ? 8'd16 : 8'd8) : {4'd0, m.opw[7], m.opw[6], m.opw[7:6] == 2'd0, 1'b0};
+		if (AMMX128 && m.opw[15:12] == 4'h1) fsz = m.ext1[1] ? 8'd16 : 8'd8;      // VMOVE16, VMOVE8 (ap68080_dlane.sv)
 	end
 	always_comb begin
 		logic [31:0] dsv, x, y;
@@ -422,7 +424,7 @@ module ap68080_iuop
 		// the access's attributes
 		nu.mfc   = m.uw.mfc == MFC_EAP ? MFC_NORM : m.uw.mfc;
 		nu.mprog = m.uw.mfc == MFC_EAP ? m.pgm : m.use_me && (m.me.m == EM_PC16 || (m.me.m == EM_PCX && !m.me.bs && !(m.me.mi != 2'd0 && m.ind)));
-		nu.mlock = m.uw.lock; nu.mlocke = m.uw.locke; nu.mwi = m.uw.wi;
+		nu.mlock = m.uw.lock; nu.mlocke = m.uw.locke && !(AMMX128 && m.vx && m.opw[11:9] != 3'd0); nu.mwi = m.uw.wi;
 		nu.dyn   = m.uw.dyn == 3'd4 ? 3'd0 : m.uw.dyn; nu.dynk = m.uw.dynk;
 		nu.t0cof = m.t0;
 		// displacements
