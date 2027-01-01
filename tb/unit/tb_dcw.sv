@@ -42,7 +42,8 @@ module tb_dcw
 	logic [AW-1:0] bad_a = '0;
 	logic [7:0] gold [1 << AW];
 	bit  dma_v = 1'b0; logic [AW-1:4] dma_b = '0;                     // the block that belongs to a device now: no access touches it
-	logic [31:0] u_old [1 << AW-2]; longint u_t [1 << AW-2];      // what the unit has written over, and when
+	logic [31:0] u_old [1 << AW-2]; longint u_t [1 << AW-2], u_x [1 << AW-2];      // what the unit has written over, when, and until when a load may still have it
+	logic [3:0] uf = '0; logic [17:6] ufl = '0;
 	int n_unit = 0, n_cm = 0, n_cut = 0, n_rst = 0, n_dma = 0;
 	function automatic int  rnd(input int k); return int'($urandom % 32'(k)); endfunction
 	function automatic int  nb(input op_t o); return o.wide[1] ? 16 : o.wide[0] ? 8 : o.size == SZ_B ? 1 : o.size == SZ_W ? 2 : 4; endfunction
@@ -146,15 +147,11 @@ module tb_dcw
 			if ((a_reg(o.ea) ^ a_reg(o.ea + AW'(nb(o) - 1))) || (o.rd && a_reg(o.ea))) o.ea[13:12] = 2'd1;
 		end
 		end
-		begin                                               // bytes of the device's block, or of the unit's: a wide store leaves them out
-			logic d, u;
-			d = 1'b0; u = 1'b0;
-			for (int i = 0; i < nb(o); i++) begin
-				if (dma_v && (o.ea + AW'(i)) >> 4 == AW'(dma_b)) begin d = 1'b1; if (o.wide != 2'd0 && !o.rd) o.be[15-i] = 1'b0; end
-				if (o.wr && a_unit(o.ea + AW'(i)))               begin u = 1'b1; if (o.wide != 2'd0 && !o.rd) o.be[15-i] = 1'b0; end
-			end
-			if (u && !(o.wide != 2'd0 && !o.rd)) o.ea[17:14] = 4'd2;
-			else if (d && !(o.wide != 2'd0 && !o.rd)) o.ea[13:12] ^= 2'd1;
+		for (int q = 0; q < 2; q++) begin                       // bytes of the unit's, then of the device's block: a wide store leaves them out, anything else goes elsewhere
+			logic d;
+			d = 1'b0;
+			for (int i = 0; i < nb(o); i++) if (q == 0 ? o.wr && a_unit(o.ea + AW'(i)) : dma_v && (o.ea + AW'(i)) >> 4 == AW'(dma_b)) begin d = 1'b1; if (o.wide != 2'd0 && !o.rd) o.be[15-i] = 1'b0; end
+			if (d && !(o.wide != 2'd0 && !o.rd)) begin if (q == 0) o.ea[17:14] = 4'd2; else o.ea[13:12] ^= 2'd1; end
 		end
 		if (err && o.wr && (o.ea >> 2) <= (bad_a >> 2) && ((o.ea + AW'(nb(o) - 1)) >> 2) >= (bad_a >> 2)) begin o.wr = 1'b0; o.rd = 1'b1; o.be = '1; end
 		if (err && o.rd && a_cach(o.ea) && !a_cach(o.ea + AW'(nb(o) - 1))) o.ea[5:0] = '0;      // (a device's second half is read before the error in front of it, as today)
@@ -290,20 +287,11 @@ module tb_dcw
 			if (o.rd) begin
 				automatic logic [127:0] want = '0;
 				n_ld++;
-				for (int m = 0; m < 32; m++) begin            // (a long word that the unit has written over since the access began: the old one will do too)
-					automatic logic may = 1'b1, same = 1'b1;
-					automatic logic [127:0] x = '0;
-					for (int i = 0; i < nb(o); i++) begin
-						automatic logic [AW-1:0] a = o.ea + AW'(i); automatic int w = int'(a >> 2) - int'(o.ea >> 2);
-						if (m[w]) may &= a_unit(a) && u_t[a >> 2] >= tf[cp % M] - 80;
-						x[8*(15-i) +: 8] = m[w] ? u_old[a >> 2][8*(3 - a % 4) +: 8] : gold[a];
-					end
-					if (o.wide == 2'd0) x = {o.size == SZ_B ? {24'd0, x[127:120]} : o.size == SZ_W ? {{16{o.sxw && x[127]}}, x[127:112]} : x[127:96], 96'd0};
-					if (m == 0) want = x;
-					for (int i = 0; i < (o.wide == 2'd0 ? 4 : nb(o)); i++) same &= got_w[8*(15-i) +: 8] === x[8*(15-i) +: 8];
-					if (may && same) begin want = x; break; end
-					if (!(EXT && MAP)) break;
+				for (int i = 0; i < nb(o); i++) begin            // (a byte that the unit has written over since the access began, or in a line that was on its way then: the old one will do too)
+					automatic logic [AW-1:0] a = o.ea + AW'(i); automatic logic [7:0] g = u_old[a >> 2][8*(3 - a % 4) +: 8];
+					want[8*(15-i) +: 8] = EXT && MAP && a_unit(a) && u_x[a >> 2] >= tf[cp % M] && got_w[8*(15 - i - (o.wide == 2'd0 ? 4 - nb(o) : 0)) +: 8] === g ? g : gold[a];
 				end
+				if (o.wide == 2'd0) want = {o.size == SZ_B ? {24'd0, want[127:120]} : o.size == SZ_W ? {{16{o.sxw && want[127]}}, want[127:112]} : want[127:96], 96'd0};
 				for (int i = 0; i < (o.wide == 2'd0 ? 4 : nb(o)); i++) if (got_w[8*(15-i) +: 8] !== want[8*(15-i) +: 8]) begin
 					$display("load %0d bytes at %05x: %032x, must be %032x, hold %b part %b", nb(o), o.ea, got_w, want, sw_.hold, sw_.part); fail("a load has wrong data");
 				end
@@ -411,11 +399,15 @@ module tb_dcw
 	// the unit: a long word at a time, the same one not soon again
 	always @(posedge clk) begin
 		ext_stb <= 1'b0;
+		for (int i = 0; i < 4; i++) if (uf[i]) begin        // loads take what is there of the line on its way until its end.  No program can know of the write so soon: a register is read behind the fill, an interrupt takes longer
+			if (dut.filling && dut.fl_ln[17:6] == ufl) u_x[{ufl, 2'd3, 2'(i)}] = $time + 80; else uf[i] = 1'b0;
+		end
 		if (EXT && MAP && !nocm && !rst && ngen > n_dir && !ext_stb && rnd(dut.filling && dut.fl_ln[17:14] == 4'd9 ? 20 : 60) == 0) begin
 			automatic logic [AW-1:0] a = {4'd9, rnd(3) == 0 ? 8'hFF : 8'(rnd(3)), 2'd3, 4'(4 * rnd(4))}; automatic logic [31:0] d = $urandom;
 			if (dut.filling && dut.fl_ln[17:14] == 4'd9) a[13:6] = dut.fl_ln[13:6];      // (the line that is on its way)
 			if ($time - u_t[a >> 2] > 30000) begin
-				u_old[a >> 2] = mp.mem[a >> 2]; u_t[a >> 2] = $time; mp.mem[a >> 2] = d; n_unit++;
+				u_old[a >> 2] = mp.mem[a >> 2]; u_t[a >> 2] = $time; u_x[a >> 2] = $time + 80; mp.mem[a >> 2] = d; n_unit++;
+				if (dut.filling && dut.fl_ln[17:6] == 12'(a >> 6)) begin uf[a[3:2]] = 1'b1; ufl = 12'(a >> 6); end
 				for (int b = 0; b < 4; b++) gold[a + AW'(b)] = d[8*(3-b) +: 8];
 				ext_stb <= 1'b1; ext_ln <= 16'(a >> 6);
 			end
