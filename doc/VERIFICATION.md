@@ -198,6 +198,13 @@ References for the arithmetic itself (T026), in order of rank; all must agree:
 
 ## 3. Reference model and random programs
 
+**A directed program about distances must run its code from the instruction cache**: in a loop, or with the line loaded before (`warm` in `tb/tools/gen_v128.py`). Code that runs once is fetched
+while it runs, and the wait hides most short distances: two planted faults of T087 went unseen that way. `tb/tools/path_met.py` counts which distances came.
+
+**One fresh operand at a time is not enough**: a wait that one operand lifts can be missing for the other one (T087: STOREMask wrote with an old mask when its data register *and* its mask had just been made,
+by different units). `tb/tools/gen_v128two.py` makes every operand of every step by every kind of maker, 1 to 4 places in front, always two operands at once: `t_v128_two*` and `t_path_two*` (the 64-bit form, also
+without `AMMX128`) are a choice; `GEN=two tb/run_v128.sh 0 120` and `GEN=two64 tb/run_v128.sh 0 40` are all of them, due after every change to the cache path or to a wait in RR.
+
 The pipeline is new, so directed tests are not enough.
 
 - **Reference model** `ref/` (C++, T013): an instruction-level model of ISA.md, written from the manuals and the directed

@@ -7,7 +7,7 @@
 ;  3  every access to one long word ends in a bus error, until the handler turns that off; lines are brought in
 ;  4  ... not cached		5  ... write-through: the line is here (a load does not see it)
 ; (Memory in the handler: with a path of 4 bytes the long words in front of the one that fails are written already.  With LSW=16 none is, but for STOREM, which
-; stays two read-modify-writes of a long word: its first may be written.  +cap=32775, or any other number with bit 15, asks for that; W = 16 always does.)
+; stays two read-modify-writes of a long word: its first may be written.  The bench says which path it is.)
 ; The error must name what a MOVE.L of the first long word that fails would (FA, SSW); no register, An or byte of memory has changed in the handler, and the
 ; stacked PC is the instruction's (but for a store that ended in a bus error: that is over, and the handler does the write that failed).  After RTE
 ; the instruction does all of it, once.  (1: no fault or too many, 2: PC, 3: FA, 4: SSW, 5: a register, 6: An, 7: memory in the handler, 8: the result)
@@ -272,8 +272,8 @@ one:	lea	codes(pc),a5
 	beq.s	.n5
 	cmp.w	#2,d6
 	beq.s	.n6
-	tst.w	(CAP).l
-	bpl.s	.n6
+	btst	#2,(OPTS+1).l		; LSW=16
+	beq.s	.n6
 	endc
 .n5:	tst.w	(memok).l
 	bne	err

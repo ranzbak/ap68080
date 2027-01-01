@@ -31,6 +31,7 @@ package ap68080_pkg;
 	parameter bit LINE_WB  = 0;      // the dirty blocks of a line leave in one request (mem_lreq)
 	parameter bit STORE_B2B = 0;     // the bus unit takes the next store while it ends one
 	parameter int LSW      = 4;      // bytes that one step moves between the data cache and the AMMX unit or the FPU: 4, or 16 (plan T087)
+	parameter bit BLOCK_ST = 1;      // with LSW=16 and LINE_WB: stores that are not copyback go to the bus in blocks of 16 bytes, up to four in one job; 0: as long words
 	parameter bit TWO_LN   = 1;      // with LSW=16: a load over the end of a line reads both lines at once (two block RAM tiles); 0: in two passes
 	parameter int EXT_IDLE = 17;     // ... log2 of the clocks after its last use until stores are copyback again: 1.2 ms
 	parameter bit AMMX128  = 1'b0;   // the 128-bit AMMX, V0 to V31 (plan T087); needs LSW=16 and X080.  0: its codes are line F

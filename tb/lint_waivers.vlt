@@ -26,6 +26,7 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fetch.sv" -match "*'a'*"
 // The parameters repeat the package's names on purpose: a module's default is the package's value.
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'DC_KB'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'SB_N'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'BLOCK_ST'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'EXT_*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LONG_LINE'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'STORE_B2B'*"
@@ -103,6 +104,9 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "Bits of signal are not 
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "*'z3ram_rtg'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "*'inv_hit'*"
 lint_off -rule PINCONNECTEMPTY -file "*/ap68080.sv" -match "*'w_rd'*"
+// (T087: the data cache's hints about time are for LSW=16)
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'dep_*'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'st_cnt'*"
 // T028.  A late result is handed on whole; T017's state machine waits for u_late; the filler stores no AMMX register.
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_*" -match "*'lw'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_cmtq.sv" -match "*'wl'*"

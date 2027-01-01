@@ -10,7 +10,7 @@ VEC_IRQ	equ	unexp
 M	equ	$20000			; the lines A = D and B = D + 64
 D	equ	CA+M
 SH	equ	CW+$8000		; what they must be
-TURNS	equ	400
+TURNS	equ	512
 CLOCK	equ	$F2AC
 
 	begin	WT
@@ -38,6 +38,17 @@ t:	lea	(M).l,a0
 	rndd0
 	move.l	d0,(seed).l
 	move.l	d0,d5
+	move.w	(turn).l,d0		; the clock, and loads or stores: each with each
+	moveq	#63,d1
+	and.w	d0,d1
+	swap	d5
+	and.w	#$FFC0,d5
+	or.w	d1,d5
+	swap	d5
+	lsr.w	#4,d0
+	and.w	#4,d0
+	and.w	#$FFFB,d5
+	or.w	d0,d5
 	btst	#0,d5			; the lines that are here
 	beq.s	.na
 	tst.b	(D).l

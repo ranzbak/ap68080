@@ -497,6 +497,8 @@ ovl	macro
 	addq.w	#1,d1
 	cmp.w	#66,d1
 	bne	.fo
+	moveq	#2,d4			; (more than once: from the cache)
+again:
 	move.w	#5090,d5		; four registers right behind each other
 	lea	(four).l,a0
 	lea	(OUT).l,a1
@@ -528,6 +530,7 @@ ovl	macro
 	move.l	12(a1),d6
 	cmp.l	4(a0),d6
 	fail_ne
+	dbra	d4,again
 	move.w	#5100,d5		; what the FPU does not take at once: zeros, infinities, NaN, denormals
 	lea	(odd).l,a0
 	lea	(OUT).l,a1

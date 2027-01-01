@@ -25,3 +25,7 @@ t_v128_stw
 t_v128_tex
 t_v128_texflt
 t_v128_trap
+t_v128_two0
+t_v128_two1
+t_v128_two2
+t_v128_unit
