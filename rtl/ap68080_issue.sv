@@ -103,7 +103,7 @@ module ap68080_issue
 			logic       s0, s1;                   // may be in slot 0, 1
 			logic       u0, u1, ux, w0, w1;
 			logic [3:0] f0, f1, fx;
-			logic       vs, mm, ws;               // an AMMX instruction; an operand in memory, or a stack; a store of 16 bytes
+			logic       vs, mm;                   // an AMMX instruction; an operand in memory, or a stack
 			logic       ad, ix, aq, ma, frd, fwr, br; // uses the address stage; ... with an index; ... but is ADDQ or SUBQ #,An; ... or MOVEA.L Rn,An; reads, writes flags; a branch
 			dord_t      o;
 		} pat_t;
@@ -145,7 +145,6 @@ module ap68080_issue
 			// an AMMX instruction whose last step may have an integer one beside it: none that writes D0-D7, for that comes late
 			p.mm = m0 || m1 || t.sp;
 			p.vs = 1'b0;
-			p.ws = PAIR_V && d.v && d.rt inside {UA_AM_ST, UA_AM_PS};
 			if (PAIR_V) begin
 				logic vm;
 				vm = d.ea0.m >= EM_AI && d.ea0.m != EM_IMM && d.ea0.m != EM_NONE;
@@ -166,8 +165,6 @@ module ap68080_issue
 		pat_t       a, b;
 		dord_t      oh;
 		logic       tn, hl, two;
-		logic [2:0] ws_n;                         // stores of 16 bytes in a row, up to 4.  They leave the store buffer in clocks without a load: with a load right behind more of them it gets full, 9 to 11
-		logic       ws_x;                         // clocks.  So from the fifth on they go alone, as without PAIR_V.  ws_x: one other instruction (or pair) since, two end the row
 		for (genvar g = 0; g < 2; g++) begin : g_p
 			assign pi[g] = pat(r[g], ro[g]);
 			ap68080_lutram #(.AW(QA), .DW($bits(pat_t))) p (.clk, .we(we[g]), .wa(qw[g][QA-1:0]), .wd(pi[g]), .ra(qr[g][QA-1:0]), .q(pq[g]));
@@ -184,17 +181,11 @@ module ap68080_issue
 		wire logic flg = a.fwr && b.frd && !(FUSE && b.br && !b.w0);      // (a Bcc may read them, not a DBcc: ex_t.lb)
 		assign pair = &ne && (turn || a.o.fol) && a.s0 && b.s1 && !(two && !(a.ma && !b.ix) && !(b.aq && !a.ix)) && !(a.br && b.br) &&       // rules 2, 3
 		              !hit(a.w0, a.f0, b) && !hit(a.w1, a.f1, b) && !flg &&             // rule 4
-		              !(PAIR_V && a.vs && (b.mm || ws_n[2] && a.ws || (b.br && (b.ad || b.w0))));
+		              !(PAIR_V && a.vs && (b.mm || (b.br && (b.ad || b.w0))));
 		assign pop[0] = h_free && (turn ? pair : have);
 		assign pop[1] = h_free && (turn ? have : pair);
 		always_ff @(posedge clk) begin
 			if (h_free) hl <= turn;
-			if (h_free && have) begin
-				ws_x <= PAIR_V && !(ne[turn] ? a.ws : pi[0].ws);
-				if (ne[turn] ? a.ws : pi[0].ws) ws_n <= ws_n[2] ? ws_n : ws_n + 3'd1;
-				else if (ws_x) ws_n <= 3'd0;
-			end
-			if (rst || flush) begin ws_n <= 3'd0; ws_x <= 1'b0; end
 			if (h_free) begin h_aq <= pair && two && !(b.aq && !a.ix); h_mv <= !a.aq; h2_aq <= two && b.aq && !a.ix; end
 			if (pop[0])      tn <= oh.fol && !(pop[1] && !turn);
 			else if (pop[1]) tn <= 1'b0;
