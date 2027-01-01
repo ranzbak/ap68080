@@ -1447,6 +1447,7 @@ module ap68080_dcache
 					if (mw.a.be[6:7] != '1) acc[8] <= 1'b1;
 					if (far) hw <= 1'b1;        // (it went because every store is write-through: that must stay)
 				end
+				if (!ext_scr && !sp) md[16] <= 1'b0;            // (in front of the store: the mode that switches the screen on counts)
 				if (st_push && c_p[2]) begin
 					sq <= 1'b0;
 					if (s_adr) flp <= ext_scr && !scr_all && !sp;
@@ -1484,7 +1485,6 @@ module ap68080_dcache
 				end
 				if (st_push && s_p[2]) asked <= 1'b0;
 				if (irq) begin ask <= ask || asked; sq <= 1'b0; xp <= 1'b0; end       // (between two questions its handler goes first, or another task, and may use the units itself)
-				if (!ext_scr && !sp) md[16] <= 1'b0;
 				spn <= sp && !dw_busy ? spn + 4'd1 : 4'd0;
 				if (spn == '1) sp <= 1'b0;                      // (it has arrived, and scr_all is up if the length has to be worked out)
 				if (all_ok && flp && !hw && !bad[3] && !sq && !busyw && !scr_all && s_p == '0 && c_p == '0 && w_p == '0 && !(v2 && (win || nm3 || wreg))) begin wt <= 1'b0; xok <= 1'b0; end      // (its blocks are marked, and nothing is dirty)

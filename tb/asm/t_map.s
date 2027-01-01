@@ -134,7 +134,7 @@ again:	lea	table(pc),a3
 	bsr	names
 	move.w	#8,(START).l
 	bsr	stain
-	move.l	#0,(WLO).l
+	move.l	#0,(WLO).l		; all writes: the bench counts $11xxxxxx as the first megabyte.  Without that it counts none of them, and 24 has no other check
 	move.l	#$00100000,(WHI).l
 	nop
 	clr.l	(WWR).l
