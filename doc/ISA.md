@@ -199,7 +199,8 @@ written. Both addresses come from the registers as they were; if both are of the
 between two places in memory names the line, as MOVE16's does, all others the long word. VMOVE8 with a V register, and a counted move to one: vector 4.
 
 **A masked store into a write-protected place** (STOREMask, VMOVE16.bm, .wm, VMOVE16C and its masked forms) is an access error as if it wrote all 16 bytes, also if none of the bytes it writes lies there, or if it writes none at
-all. The frame has the first long word of the operand that is protected, size long word, not the first byte written. Nothing has been written. Apollo describes no frame for it. (`t_v128_wp`)
+all. The frame has the first long word of the operand that is protected, size long word, not the first byte written. Nothing has been written. Apollo describes no frame for it. (`t_v128_wp`) No frame has
+the mask either, that of a bus error (4.1) names a long word and its data only: a handler cannot do what is left of a masked store, for it does not know which bytes of the long word belong to it.
 
 **TEX and REX.** `TEX (An,Ax,Ay*Dm),Dn` reads the byte at An + X + Y x Dm into Dn, `REX Dn,(An,Ax,Ay*Dm)` writes it there. X and Y are the upper words of Ax and Ay; Dm and Dn are data registers, D0-D7 or D8-D31. They run as microcode:
 13 clocks with the byte in the cache (measured), and up to 5 more if Dm or Dn is one of D8-D31. Only this form is built. The forms that read a compressed texture, TEX8.512, TEX16.256 and TEX24.64, are line F: they are marked as not available. Not
@@ -261,6 +262,9 @@ boundary (behind a NOP at the latest), the stacked PC is the next instruction's,
 store that fails gets a frame of its own; if there are several, the handler sees them in program order. No load reads the old memory in between. A line that is pushed: SIZE = line,
 TT = TM = 0, PD0 to PD3. An error in the long words of a line that the operand does not need counts only when the program uses them. The core halts on an error in the processing of an
 access error, address error or reset, or on the fetch of its handler's first instruction. C23 in section 6 has the differences from the 68040.
+- *A store that is not on a long word's address* can fail in its second long word when its first one is in memory and a younger store has written over that. The frame has the whole operand, so a handler that does the write again
+  puts the older bytes over the younger ones. With `LSW=4` and 16. (`t_sterr_young`)
+- *The 64-bit STOREM, STOREC and STOREM3* read and write two long words, one after the other. The late error of an earlier store may come between them: the first long word is written then, and RTE starts the instruction again, with the same result.
 
 ### 4.2 Vector and frame in the two modes
 
