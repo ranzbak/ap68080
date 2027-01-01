@@ -97,6 +97,7 @@ module ap68080_fpu
 	output logic        st_ok,       // ... raises nothing but INEX2, and rounds as a move does (the next clock)
 	input  wire   [9:0] st_ra,       // a register to store: format, register, long word; or FPCR, FPSR: 4 or 2, any, 3
 	output logic [31:0] st_rd,
+	output logic [31:0] st_r2,       // a double's second long word
 	output logic  [7:0] fr_ns,       // register r may hold a denormal or unnormal: an operation that reads it may trap (FP8 to FP31 never do)
 	output logic        en0,         // no exception is enabled
 	output wire         pbusy,
@@ -491,6 +492,7 @@ wire   [68:0] st_v  = fr_valid[st_r] ? st_q : DEFNAN;
 wire          pend_u = BANK ? pend_wa[RA-1] && RA > DW : 5'(pend_wa) >= 5'd8;       // the register of a program
 wire          st_up = !(&st_v[67:66]) && round_up(rnd_mode, st_v[68], st_v[29], st_v[28], |st_v[27:0]);
 ap68080_lutram #(.AW(RW), .DW(69)) rf_st (.clk(clk), .we(ce && pend_we && !pend_u), .wa(pend_wa[RW-1:0]), .wd(pend_wd), .ra(st_r), .q(st_q));
+assign st_r2 = st_v[31:0];
 always_comb
 	casez ({st_ra[9:7], st_ra[1:0]})
 		{3'd0, 2'd0}, {3'd4, 2'd0}, {3'd6, 2'd0}: st_rd = dout[95:64];     // an integer, which went through the pipeline

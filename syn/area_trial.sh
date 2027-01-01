@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.." || exit 1
 export TMO=${TMO:-9000} OPT_DIRECTIVE=ExploreArea
 u=backend/g_units.units
-most="$u/ammx $u/bf $u/md"     # not the slow ALU (400 LUTs): get_cells does not find it before synthesis
+most="$u/g_am.ammx $u/bf $u/md"     # not the slow ALU (400 LUTs): get_cells does not find it before synthesis
 want() { [[ " ${FITS:-area_0 area_all area_most} " == *" $1 "* ]]; }
 want area_0 && syn/ooc.sh area_0 ap68080 8.815 PIPES=2 FUSE=1 &
 want area_all && AREA="$u/g_fpu.fpif/fpu $most" syn/ooc.sh area_all ap68080 8.815 PIPES=2 FUSE=1 &

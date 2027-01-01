@@ -32,7 +32,7 @@ begin	macro
 	cnop	0,16
 .l\1:
 	endm
-finish	macro				; number, clocks of one round; with two pipes, if not the same: slot 1 takes the DBRA or an addition
+finish	macro				; number, clocks of one round; with two pipes, if not the same: slot 1 takes the DBRA or an addition; so many fewer with LSW=16
 	dbra	d7,.l\1
 	clock	d6
 	sub.l	d5,d6
@@ -44,6 +44,12 @@ finish	macro				; number, clocks of one round; with two pipes, if not the same: 
 	beq.s	.o\@
 	add.l	#N*((\2)-(\3)),d6
 .o\@:
+	endc
+	ifnc	'\4',''
+	btst	#2,(OPTS+1).l
+	beq.s	.w\@
+	add.l	#N*(\4),d6
+.w\@:
 	endc
 	add.l	#N/8,d6
 	cmp.l	#N/8+N-1,d6
@@ -241,7 +247,7 @@ loops:	begin	10			; DBRA alone
 	rept	24
 	add.l	d1,d2
 	endr
-	finish	19,29,28
+	finish	19,29,28,1
 	begin	24			; a compare of what is in the register file: its branch comes right behind it (T081)
 	fcmp.x	fp0,fp3
 	fbgt	.n
@@ -446,7 +452,7 @@ media:	amx	1,8,0,8			; e0, e1 from themselves: known values
 	amx	17,11,14,14		; paddw e3,e6,e6
 	amx	17,13,14,14		; paddw e5,e6,e6
 	endr
-	finish	22,27
+	finish	22,27,27,4		; (each load is one step)
 	; a result in Dn: 4 clocks to its reader
 	begin	23
 	rept	4
