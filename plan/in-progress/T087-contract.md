@@ -22,21 +22,22 @@
 | `ld_ex`, `ld_wb` | 1 | never for a wide load |
 | `st_w` (new) | 128 | a wide store's data, first byte in bits 127-120, from a register, ONE CLOCK AFTER `st_push` |
 | `st_be` (new) | 16 | byte enables of a wide store, bit 15 = first byte, from a register, in the same clock as `st_w`; driven for every wide store. Until then the entry counts as touching all its bytes, covers no load and does not leave; an entry without a byte is taken out without a request |
-| `wb_ea`, `wb_ssw` | | with a fault the cache has added 4 x (number of the first long word that failed) to the address, and set MA if that is in the second line. No port `ex_half` |
+| `wb_ea`, `wb_ssw` | | as of a MOVE.L at `ea` + 4k, k the first long word of the operand that failed: that address (never the line's start), MA if this long word itself crosses the line's end and its second part is what is forbidden. Operands of up to 4 bytes: as today. Without a fault `wb_ea` is `ea`, for the commit side takes an old An from it. No port `ex_half` |
 | `dw_w` (new) | 128 | the store that leaves, first byte of the 16-byte block on top |
 | `dw_ln` | 1 | now also: one block of 16 bytes out of the buffer |
 
 Rules
 1. One wide access is one group and one pass through DC1 to DC3, at any address inside a line; loads over a line's end too, when both lines are here and DTT0/1 judge them the same.
-2. Row of lane l: `ea[13:3]`, plus 1 if `l < ea[2:0]`, plus 1 on port B. The count goes on into the set.
-3. Port B: wide load of 16 bytes, then a fill, then a store. A store of 16 bytes leaves only when DC1 has no load. A fill that cannot wait makes the load a conflict.
-4. A store is one entry of the buffer, two if it crosses a line (`push2`). Entry: line, first byte, last byte, data by lanes in two rows, ways, `loc`, `winfo`.
-5. Forwarding from the buffer only, for loads of up to 8 bytes that one entry covers. Every other overlap: conflict.
+2. Row of lane l: `ea[13:3]`, plus 1 if `l < ea[2:0]`, plus 1 on port B. The count goes on into the set; in the pass over the second line (`part`, `ea` 64 higher) it wraps inside the line, so a lane has the same byte of the operand in both passes.
+3. Port B: wide load of 16 bytes, then a fill, then a store. A store of 16 bytes writes only when DC1 has no load; up to 8 bytes: no load of 16 bytes and no pair of a fill. A fill that cannot wait (the next pair comes, or the tag is written) makes the load a conflict: neither tag nor `got` is ever ahead of the data. A write-through store of a line that is here goes to the bus in the clock its bytes enter the RAMs, or later.
+4. A store is one entry of the buffer, two if it crosses a line (`push2`). Entry: line, first byte, last byte, data by address modulo 16 with a mask of the bytes to write, ways, `loc`, `winfo`. The data of a wide store come a clock later: until then it neither leaves nor forwards.
+5. A wide store forwards from the buffer only, to loads of up to 8 bytes that lie in this one entry, and never if it leaves bytes out. Every other overlap: conflict; loads of 16 bytes take nothing by forwarding. Integer store to integer load: as today, in every stage.
 6. Not cachable: long words on the bus, lowest first, each once.
 7. All bytes or none: a killed group has written no register, no An and no entry.
-8. A wide load over a line's end whose lines are the last and the first set takes the second pass.
+8. Loads over a line's end read both lines at once through a second copy of the tags (`TWO_LN`, a parameter: 0 takes every one in two passes). If the second line is in the first set (a 16 KB border, so every 16 MB border too), not here, or on its way, the second pass does it, and cachability and DTT0/1 are judged for that line's own address.
 9. The commit port (simulation) reports a wide store as one: `st_size` 3 (8 bytes) or 4, `st_be` as above.
-10. The bus port (`mem_*`) does not change. A 16-byte write uses the signals of `LINE_WB` with one block.
+10. A store of 8 or 16 bytes into the 64 bytes of the registers that name something (`$DFF240`, `$DFF1C0`) is not taken apart: first everything goes to memory, and then the unit's names count as not known, so every later store is write-through until the CPU has named them with stores of up to 4 bytes or the unit has been idle for 2^`EXT_IDLE` clocks. Right, but slow. No program of ours does it (looked through: masagin, demo-intrinic, elemental-square-garden, maggie-samples-rtg).
+11. The bus port (`mem_*`) does not change. A 16-byte write uses the signals of `LINE_WB` with one block.
 
 ## Microcode
 | Routine | `LSW=4` | `LSW=16` |
