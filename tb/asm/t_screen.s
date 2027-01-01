@@ -65,6 +65,11 @@ idle	macro				; copyback again
 start:	move.l	(OPTS).l,d0
 	btst	#15,d0
 	beq	pass
+	moveq	#0,d6
+	swap	d0
+	lsr.b	#3,d0
+	cmp.b	#12,d0			; EXT_IDLE: every wait here is for that (run_tests.sh takes care of it)
+	need	eq,50
 	move.l	#$0200C020,d0
 	movec	d0,dtt0
 	move.l	#$0000C040,d0
@@ -92,6 +97,13 @@ start:	move.l	(OPTS).l,d0
 	bsr	nothing
 	lea	none1(pc),a3
 	bsr	nothing
+	lea	nonew(pc),a3		; 64 bits at once.  LSW=16: nobody takes them apart, so they push everything, whatever they name
+	btst	#2,(OPTS+1).l
+	bne.s	.w16
+	bsr	nothing
+	bra.s	.w
+.w16:	bsr	picture
+.w:
 ; what names a picture
 	bsr	kept
 	moveq	#0,d4
@@ -389,8 +401,9 @@ memok:	movem.l	d0/a0,-(sp)		; eq: memory has what fill stored
 
 	cnop	0,4
 none0:	dc.l	n4,0
-none:	dc.l	n1,n2,n3,n5,n6,n7,n8,n9,n10,n11,n12,n13,n14,n15,n16,n17,n18,n19,n20,n21,n22,n23,n24,n25,0
-none1:	dc.l	o1,o2,o3,o4,o5,o6,o7,o8,o9,o10,0
+none:	dc.l	n1,n2,n3,n5,n6,n7,n8,n9,n10,n11,n12,n13,n14,n15,n16,n17,n18,n19,n20,n21,n22,n23,0
+none1:	dc.l	o1,o2,o3,o4,o5,o6,o7,o8,o9,0
+nonew:	dc.l	n24,n25,o10,0
 pic:	dc.l	p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22,p23,p24,p25,0
 pic1:	dc.l	n4,q1,q2,q3,q4,q5,q6,q7,q8,q9,q10,q11,q12,0
 
