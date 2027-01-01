@@ -135,6 +135,17 @@ is used once. Kickstart adds up its ROM that way: 111 ms instead of 960 (M, Kick
   new one leaves the buffer (`we_frz`). A pushed line is clean then: its data is in the frame.
 - A fill with an error is not kept (`nofill`). The load that wanted a good long word of it reads it alone; a copyback store goes to the bus.
 
+**With `LSW=16`** (T087; rules between the parts: `plan/in-progress/T087-contract.md`; bench: `tb/unit/tb_dcw.sv`) the data cache also takes loads and stores of 8 and 16 bytes, at any address, as one access:
+- The data RAMs are 8 byte lanes a way, each with an address of its own on both ports. Port A reads the first eight bytes of an operand, port B the next eight, or it writes: a pair of long words of a fill, else a store of up
+  to 8 bytes. A store of 16 bytes needs both ports, so it writes in a clock without a load. Neither the tag nor the "block is here" bit of a fill is ever set before the data is written; if a load of 16 bytes holds port B
+  for too long, it is issued again.
+- A load over a line's end looks up both lines at once (`TWO_LN`: a second copy of the tags, always written with the first). Across a 16 KB border, or if the second line is not here, it takes two passes as with `LSW=4`.
+- The store buffer's entry has the first and the last byte in its line, and a mask of the bytes that are written (STOREM and its kind). Its data come a clock after the entry; until then it neither leaves nor forwards. An entry that
+  leaves bytes out is never forwarded, and one without any makes no bus access. Loads of 16 bytes wait for every store that shares a byte with them.
+- On the bus an entry becomes long words, lowest address first, each once; a noncachable load too. The frame of a fault is that of the first long word that failed, as if the operand were long words.
+- **A store of 8 or 16 bytes into `$DFF240` to `$DFF27F` or `$DFF1C0` to `$DFF1FF`** (the registers that name what a unit reads or writes, section 4) is right but slow: all dirty lines are written first, and every store is write-through
+  until the unit has been idle for 2^`EXT_IDLE` clocks. Use `MOVE.L` and `MOVE.W` there.
+
 ## 4. Coherency
 
 | Event | Rule | Mechanism (kept from the AP68040) |
