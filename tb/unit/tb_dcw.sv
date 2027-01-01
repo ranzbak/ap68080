@@ -103,6 +103,7 @@ module tb_dcw
 		if (LSW == 16 && (run_n != 0 || rnd(24) == 0)) begin
 			o = stream();
 			if (err && o.wr && (o.ea >> 2) <= (bad_a >> 2) && ((o.ea + AW'(nb(o) - 1)) >> 2) >= (bad_a >> 2)) begin o.wr = 1'b0; o.rd = 1'b1; o.be = '1; end
+			if (err && o.rd && a_cach(o.ea) && !a_cach(o.ea + AW'(nb(o) - 1))) o.ea[5:0] = '0;
 			if (!a_wp(o.ea + AW'(nb(o) - 1))) return o;
 		end
 		a[17:14] = 4'(rnd(16)); if (rnd(3) != 0) a[17:14] = rnd(5) == 0 ? 4'd8 : 4'(rnd(6));
@@ -382,7 +383,7 @@ module tb_dcw
 				if (ngen == n_dir || (ngen > n_dir && ngen % 4096 == 0)) begin
 					settle();
 					de <= rnd(4) != 0;
-					if (err) begin bad_a = {4'(rnd(10)), 8'(rnd(3) - 1), 6'(rnd(64))}; mp.berr_on = 1'b1; mp.berr_a = 32'(bad_a); end
+					if (err) begin bad_a = {4'(rnd(10)), 8'(rnd(3) - 1), 6'(rnd(64))}; if (a_reg(bad_a)) bad_a[17:14] = 4'd2; mp.berr_on = 1'b1; mp.berr_a = 32'(bad_a); end
 				end
 			end
 			else @(posedge clk);

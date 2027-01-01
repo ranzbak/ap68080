@@ -1133,8 +1133,8 @@ module ap68080_dcache
 		if (BLOCK_ST && LINE_WB) begin : g_blk
 			logic [SB_N-1:0] bk, cn, bh, be_;         // entry: may be (part of) a block; begins where the one before it ends, in its line; ... is here, with every byte; a block begins here and is whole
 			logic [31:6]     e_ln;                    // the last one that has entered: line, double word behind it (8: the next line)
-			logic            e_su;
 			logic  [3:0]     e_n;
+			// (a job has the function code of its first store: only memory that has no use for it takes blocks)
 			logic            more, jl, jr, jref;      // a next block for the job; this is the last one; its first long word has gone; refused
 			logic [4:0][31:0] jd;                     // the long words on their way.  (No reset: a shift register in LUTs)
 			wire logic [SW-1:0] nx = sr + (he.dbl ? SW'(1) : SW'(2));
@@ -1153,9 +1153,9 @@ module ap68080_dcache
 			assign j_d   = jd[4];
 			always_ff @(posedge clk) begin
 				if (push) begin
-					bk[sw] <= !push2 && mw.w != 2'd0 && mw.blk && mw.a.o[2:0] == 3'd0 && !(mw.w[1] && mw.a.o[3]) && wayw == '0;
-					cn[sw] <= !push2 && mw.a.ln == e_ln && mw.a.su == e_su && {1'b0, mw.a.o[5:3]} == e_n;
-					e_ln <= push_e.a.ln; e_su <= push_e.a.su; e_n <= {1'b0, push_e.a.o[5:3]} + (push_e.dbl ? 4'd2 : 4'd1);
+					bk[sw] <= mw.w != 2'd0 && mw.blk && mw.a.o[2:0] == 3'd0 && wayw == '0;
+					cn[sw] <= mw.a.ln == e_ln && {1'b0, mw.a.o[5:3]} == e_n;
+					e_ln <= push_e.a.ln; e_n <= {1'b0, push_e.a.o[5:3]} + (push_e.dbl ? 4'd2 : 4'd1);
 				end
 				more <= be_[nx] && cn[nx] && !pop;    // (behind a pop `nx` is another one: a clock without)
 				jd   <= {jd[3:0], hd_d};

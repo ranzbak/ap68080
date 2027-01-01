@@ -50,6 +50,26 @@ row_wraps||s/2'(h_f\[5:4\] + 2'(h_lt\[l\])), 1'b0}/h_f[5:4], 1'b0}/
 regs_unseen|EXT=1|s/wire logic wreg = W16/wire logic wreg = 1'b0/
 regs_names|EXT=1|s/bad <= '1; tw <= 1'b1; sw_ <= 1'b1; acc\[8\] <= 1'b1;//
 regs_screen|EXT=1|s/(EXT_SCREEN \&\& m2.wr \&\& !m2.part/(1'b0/
+block_serialized||s/m3.blk <= BLOCK_ST \&\& d1_blk/m3.blk <= BLOCK_ST/
+block_line||s/mw.a.ln == e_ln \&\& //
+block_place||s/ \&\& {1'b0, mw.a.o\[5:3\]} == e_n;/;/
+block_offset||s/ \&\& mw.a.o\[2:0\] == 3'd0//
+block_half||s/bh\[i\] \&\& !sb\[i\].a.o\[3\]/bh[i]/
+block_narrow||s/bk\[sw\] <= mw.w != 2'd0 \&\& /bk[sw] <= /
+block_in_ram||s/== 3'd0 \&\& wayw == '0;/== 3'd0;/
+block_hole||s/bk\[i\] \&\& !shol\[i\]/bk[i]/
+block_hole2||s/!sb\[k\].dbl \&\& !shol\[k\]/!sb[k].dbl/
+block_late||s/ \&\& !(late \&\& late_i == SW'(i));\( *\)$/;/
+block_late2||s/ \&\& !(late \&\& late_i == k)));/));/
+block_next_late||s/assign j_1   = !more || shut;/logic mq; always_ff @(posedge clk) mq <= more; assign j_1 = !mq || shut;/
+block_next_stale|+lgap=4|s/cn\[nx\] \&\& !pop;/cn[nx];/
+block_freed_early||s/assign j_pop = jr \&\& hd_last;/assign j_pop = jr \&\& (hm \& (hm - 4'd1) \& ((hm \& (hm - 4'd1)) - 4'd1)) == '0;/
+block_pipe||s/assign j_d   = jd\[4\];/assign j_d   = jd[3];/
+block_last||s/if (mem_lroom) jl <= j_1;/jl <= j_1;/
+block_job_lost||s/if (dw_v \&\& !kv \&\& dw_ln \&\& dw_rdy) jon/if (dw_v \&\& !kv \&\& dw_ln \&\& dw_rdy \&\& !w_end) jon/
+block_over_job||s/assign dw_v    = !jon \&\& /assign dw_v    = /
+block_refused|+lno=1|s/if (jon \&\& mem_lno) jref <= 1'b1;//
+block_begun||s/assign jb    = be_\[sr\] \&\& pdone == '0/assign jb    = be_[sr]/
 L
 if grep -q "NOT FOUND\|NO PLACE" build/dcw_faults.log; then echo "FAULTS FAIL"; exit 1; fi
 echo "FAULTS PASS: $(wc -l < build/dcw_faults.log) found"
