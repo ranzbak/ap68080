@@ -6,7 +6,7 @@
 ;   3  one that names a picture (pic[], pic1[] with a mode on) pushes all dirty lines	4  ... has been done, once		5  stores are write-through then
 ;   6  4096 clocks later they are copyback again						7  while the unit holds, never
 ;   8  with write-through on, a store that names a picture pushes nothing			9  a lapse with the mode on: the address pushes again
-;  10  an interrupt during the push: 1, and memory is right					11  ... its latency
+;  10  an interrupt during the push: 1		18  ... and memory is right					11  ... its latency
 ; 14  a name right before the 4096 clocks are over, at every clock: the unit's hold comes in time
 ;  12  ... taken in front of the store, which has not been done				13  interrupts around a store that names nothing
 ; 15  ... and the handler names a picture: that the store in front of it was asked must not let this one pass
@@ -230,11 +230,13 @@ nexti:	move.w	(a2)+,d3
 	move.w	d3,(IRQIN).l
 	nop
 unitst:	move.w	#$0205,(MODE).l
+.wi:	tst.l	(nirq).l		; (with LINE_WB the push may end before it comes)
+	beq.s	.wi
 	move.w	#$2700,sr
 	cmp.l	#1,(nirq).l
 	need	eq,10
 	bsr	memok
-	need	eq,10
+	need	eq,18
 	bra	nexti
 endi:	move.l	(maxl).l,($F104).l
 	cmp.l	#LIMIT,(maxl).l
@@ -295,7 +297,7 @@ endi:	move.l	(maxl).l,($F104).l
 	clr.l	(flip).l
 pass:	move.w	#$600D,(DONEREG).l
 	bra.s	*
-delays:	dc.w	200,777,3001,9973,20011,30103,41,0
+delays:	dc.w	200,777,1499,3001,5003,9973,20011,30103,41,0
 
 fail:	lsl.w	#8,d6
 	or.w	d6,d7
