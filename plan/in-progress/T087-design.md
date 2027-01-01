@@ -6,7 +6,7 @@
 ## 1. Recommendation
 1. Owner's decision, 2027-01-01: "I would like the full 128-bit pipeline, because 2 64-bit steps would have less performance." So: unit at full width, sharing its circuits with the 64-bit form, **and** 16 bytes a step to and from the cache.
 2. The path first. It is useful alone: 64-bit programs get 64-bit loads and stores in one step (today two) and stores that wait 3 clocks less.
-3. Size together: **3,850 to 4,350 LUTs, 2,100 FFs, 4 DSPs, 2 block RAM tiles** (section 5). That needs space from F02: on paper it fits, by empty slices it does not.
+3. Size together: **3,850 to 4,350 LUTs, 2,100 FFs, 4 DSPs, 2 block RAM tiles** (section 5). The critic expects **4,500 to 5,300 LUTs** (1,400 to 1,600 slices; `T087-critic.md`): plan with that. That needs space from F02: on paper it fits, by empty slices it does not.
 4. Gain: most loops with their data in the cache run 2 to 4 times as fast as 64-bit AMMX today, and about twice as fast as 64-bit code on the new path. Texture look-ups only 1.4 times.
 5. An integer instruction beside a V instruction gains 0 to 1 clock a turn (0 to 17 %): last step, dropped if the issue logic gets too slow.
 
@@ -238,12 +238,12 @@ The path's own list is in `T087-path.md` section 11.
 |---|---|---|---:|---|
 | P1 | Path: lanes, both ports, buffer, tags | `ap68080_dcache.sv`, `ap68080_ram.sv`, `acc_t` in `ap68080_pkg.sv`, `tb/unit/` cache bench | 8 to 12 | |
 | P2 | Path, core side: 64-bit forms in one step, store data in WB, PACK to memory, FP doubles | AMMX and FPU routines in `tools/ucode.py`, `ap68080_iuop.sv`, `ap68080_agen.sv`, `ap68080_units.sv`, `ap68080_ammx.sv`, `ap68080_exec.sv` | 5 to 7 | its tests: P1's stop 1 |
-| P3 | 16-byte requests to the card | `ap68080_biu.sv`, and the front of the DDR3 in the superproject | 3 to 4 | P1 |
+| P3 | 16-byte requests to the card: jobs of 1 to 4 neighbouring blocks of one line (critic: one block a job costs about 17 clocks against 24 today, so 1.4 times at best). First step: measure it in the wrapper | `ap68080_biu.sv` and `ap68080_werr.sv` after P1's stop 2 (P1 owns them until then), and the front of the DDR3 in the superproject | 3 to 4 | P1 |
 | A | The opcode table, model, emulator | `tools/v128.py`, `rtl/gen/`, `ref/` | 3 to 4 | |
 | B | The unit with its bench, out of context | `ap68080_ammx.sv`, `tb/unit/tb_ammx128.sv` | 5 to 7 | A; P2 merged |
 | C | Decoding, waiting rules, lists, traps | `ap68080_dlane.sv`, `ap68080_issue.sv`, `ap68080_agen.sv`, `tools/isa.py`, `tools/ucode.py` | 5 to 7 | A; P2 merged |
 | D | Programs, random, mixed, planted faults | `tb/asm/t_v128*`, `tb/tools/`, `tools/mutants/` | 4 to 5 | A |
-| E | VMOVE8, VMOVE16 and the others | `ap68080_dlane.sv`, `tools/ucode.py` | 2 to 3 | C |
+| E | VMOVE8, VMOVE16 and the others. First: `un_d` in `ap68080_commit.sv` tells (An)+ from -(An) by the low 3 bits and adds at most 4, wrong for steps of 8 and 16 | `ap68080_dlane.sv`, `tools/ucode.py`, `ap68080_commit.sv` | 2 to 3 | C |
 | G | An integer instruction beside | `ap68080_issue.sv`, lane 1's decoder | 3 | C |
 | F | Fits: path and unit out of context, then whole images | | builds | P1, B, C |
 

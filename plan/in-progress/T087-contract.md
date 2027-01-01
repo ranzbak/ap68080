@@ -18,7 +18,8 @@
 | `ld_q` | 32 | as today, always the first 4 bytes of the operand |
 | `ld_w` (new) | 128 | EX, with `ld_q`: the operand's first byte in bits 127-120. 8 bytes: bits 63-0 undefined |
 | `ld_ex`, `ld_wb` | 1 | never for a wide load |
-| `st_w` (new) | 128 | WB: a wide store's data, first byte in bits 127-120, from DC2 or from the unit |
+| `st_w` (new) | 128 | a wide store's data, first byte in bits 127-120, from a register, ONE CLOCK AFTER `st_push` |
+| `st_be` (new) | 16 | byte enables of a wide store, bit 15 = first byte, from a register, in the same clock as `st_w`; driven for every wide store. Until then the entry counts as touching all its bytes, covers no load and does not leave; an entry without a byte is taken out without a request |
 | `ex_half` (new) | 2 | with a fault: number of the first long word that failed; FA = `ea` + 4 x it |
 | `dw_w` (new) | 128 | the store that leaves, first byte of the 16-byte block on top |
 | `dw_ln` | 1 | now also: one block of 16 bytes out of the buffer |
@@ -55,7 +56,9 @@ It writes `rtl/gen/ap68080_v128.svh`, `ref/gen_v128.h` and `tb/asm/v128.i` (macr
 - Register numbers have 6 bits: 0-31 as today's wide file, 32-63 = V0-V31. Waiting and forwarding compare all 6.
 - A uop has `v` (128-bit form) and a step: EXV (operation, also with a wide load), BS1 and BS2 (multiply), SEC (second result of a pair), PKL, STV.
 - SEC takes a and b from the operand registers; they change only with `ex_v`.
-- Lists: MOVEM's walker; the base register moves with the last step; no interrupt inside.
+- Lists: a walker of their own (start, count, offset up to 512 bytes; MOVEM's has an 18-bit mask and a 7-bit offset); the base register moves with the last step; no interrupt inside.
+  - **Held back to the end** (critic, for C): a base or index register that DATALDM or ADDRLDM loads, as MOVEM does with `mv_tb` and `mv_ti`, else the restart after a fault works out another address; and A7 in ADDRLDM, else the frame of a later fault goes to the new stack pointer.
+  - **Interrupts wait for the whole list** (for `doc/ISA.md`): about 5 us from cached memory, but 32 V registers to or from chip RAM are 128 long words, about 73 us (calculated at 570 ns each; MOVEM: at most 9). Rare, left as it is.
 - **Operands in data registers.** D0-D7 are in the low file, D8-D31 (E0-E23) in the wide file inside the AMMX unit; the register's number tells which, so each of these forms needs both ways.
   `v128_dec` marks the field: `dn_ea` (SPLAT: mode 000, 001 and A), `dn_d` (STOREMask), `dn_b` (the lists), `dn_b` and `dn_d` (TEX, REX); `vmove_dec`: `cnt`.
 
@@ -68,6 +71,7 @@ It writes `rtl/gen/ap68080_v128.svh`, `ref/gen_v128.h` and `tb/asm/v128.i` (macr
   Waiting: 0-31 in the 6-bit number is the data register for both files, so one compare covers both. A result for D0-D7 that is still on its way comes by the integer side's forwarding, for D8-D31 by the unit's.
 - ADDRSTM, ADDRLDM: B, D and bit 6 are not looked at; A = 1 takes the base from A8-A15 (our B0-B7); registers 8-15 are B0-B7.
 - No register inside the unit carries a value from one instruction to the next.
+- **An integer instruction beside an AMMX step** (`PAIR_V`; critic, for G): never beside a 64-bit step whose d is 0 to 7 if it writes the same register. The step writes D0-D7 late, so the younger result would be overwritten, and `l_hold` compares with earlier groups only. Simplest: no partner for a 64-bit step with d = 0 to 7.
 
 ## CAS, CMP2 and the moves
 `$0AC0`, `$0CC0`, `$0EC0` (never `xxFC`) and `$04C0` with bit 10 of word 2 set, in the modes of the design's section 2 (the counted ones without (An)+ and -(An)): the 128-bit moves. Everything else there is as now: CAS, CAS2, CMP2, CHK2, or vector 4, also for other modes of `0101 01xx` at `$0EC0`. With `AMMX128=0`: today's decoding, `m16u` included.
