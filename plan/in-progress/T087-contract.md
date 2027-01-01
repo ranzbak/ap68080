@@ -62,7 +62,7 @@ It writes `rtl/gen/ap68080_v128.svh`, `ref/gen_v128.h` and `tb/asm/v128.i` (macr
 - SEC takes a and b from the operand registers. They load with `ex_v` and a step other than SEC: SEC has `ex_v` too, and would overwrite them in T+1 before it uses them in T+2.
 - The second register of a pair is d + 1 over all 5 bits, with the carry into bit 4 (V15:V16). The 64-bit form keeps its `d OR 1`.
 - BSEL reads a, b and d, the unit has two read ports at that time: two steps, BS1 and BS2, as in 64 bits.
-- STOREMask, one step: V[b] goes the way of every store (third copy, DC2), Dn through port a. `st_be` (16 bits, bit 15 = first byte) is valid in WB, behind a register read and one multiplexer, not out of a register; all ones with every other store.
+- STOREMask, one step: V[b] goes the way of every store (third copy, DC2), Dn through port a. The unit reads it in WB and has `st_be` in a register one clock later, with `st_w`; all ones with every other store.
 - Lists: a walker of their own (start, count, offset up to 512 bytes; MOVEM's has an 18-bit mask and a 7-bit offset); the base register moves with the last step; no interrupt inside.
   - **Held back to the end** (critic, for C): a base or index register that DATALDM or ADDRLDM loads, as MOVEM does with `mv_tb` and `mv_ti`, else the restart after a fault works out another address; and A7 in ADDRLDM, else the frame of a later fault goes to the new stack pointer.
   - **Interrupts wait for the whole list** (for `doc/ISA.md`): about 5 us from cached memory, but 32 V registers to or from chip RAM are 128 long words, about 73 us (calculated at 570 ns each; MOVEM: at most 9). Rare, left as it is.
