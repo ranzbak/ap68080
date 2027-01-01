@@ -49,6 +49,9 @@ module ap68080_agen
 	input  wire logic                          go,          // RR may issue
 	input  wire logic                          part_next,   // the replayed group's first pass: its second line
 	input  wire logic                          solo,        // the replayed group runs alone until it has committed
+	input  wire logic                          solo3,       // ... no, only for SOLO clocks
+	input  wire logic                          dep_cf, dep_ov, // LSW=16, the group in WB: its load is issued again, too close behind a store; its load overlaps a store (or it has none)
+	input  wire logic [2:0]                    st_cnt,      // stores in the buffer
 	input  wire logic                          mnt,         // nothing is under way: the long word at mnt_a goes through DC1 to DC3
 	input  wire logic      [31:2]              mnt_a,
 	input  wire logic                          u_fin, u_dk, // a unit's last clock; its uop does not write its register
@@ -179,6 +182,8 @@ module ap68080_agen
 	logic        in_fire, rr_go, rr_take, rr_hold;
 	logic        rr_v;
 	grp_t        rr, win_q;
+	localparam int SOLO = 3;
+	logic [SOLO-2:0] al;                     // solo3: the group that runs alone has left RR 1, 2 ... clocks ago
 	logic        first, alone;               // the next group to leave RR was replayed; it runs alone
 	logic        lbh;                        // the group of the clock before has a late branch
 	logic        blk;                        // the last group is in a unit, or on the way there
@@ -200,7 +205,7 @@ module ap68080_agen
 	always_ff @(posedge clk) begin
 		if (rst) begin
 			wp <= '0; rp <= '0; cp <= '0;
-			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; blk <= 1'b0; lbh <= 1'b0; bad <= 1'b0; empty <= 1'b0; clear <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
+			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; al <= '0; blk <= 1'b0; lbh <= 1'b0; bad <= 1'b0; empty <= 1'b0; clear <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
 		end
 		else begin
 			wp <= wp_n;
@@ -219,7 +224,8 @@ module ap68080_agen
 			end
 			if (kill) first <= !redir;
 			else if (rr_go) first <= 1'b0;
-			if (kill || commit) alone <= 1'b0;
+			al <= (SOLO-1)'({al, rr_go && first && solo && solo3}) & {(SOLO-1){!kill}};
+			if (kill || commit || al[SOLO-2]) alone <= 1'b0;
 			else if (rr_go && first) alone <= solo;
 			if (kill || u_fin || u_wake) blk <= 1'b0;
 			else if (rr_go) blk <= rr.a.late ? rr.x[0].n == N_ROX : rr.x[0].n != 3'd0 && !f_left;
@@ -267,6 +273,55 @@ module ap68080_agen
 		if (LSW == 16) for (int s = 1; s < 3; s++)
 			if (rr.a.wst && rr.a.wb.v && (rr.a.wb.r >> 3) == '0 && hv[s] && hr[s] == rr.a.wb.r) own_am = 1'b1;
 	end
+	// LSW=16: two waits that save an access from being issued again (8 clocks or more).  They change nothing but the time, and end by themselves: both only look at stores that have left RR in the last clocks.
+	// d_hold: a load that was too close behind a store that it needs (dep_cf) waits the next time until the cache can forward: 3 clocks behind a store of 4 bytes or less, 5 behind a wider one.
+	// The addresses of the last DN such loads; one that overlaps no store any more is forgotten.
+	// b_hold: a load takes the ports that stores of 16 bytes leave the buffer by.  It waits while those under way would not find room behind it.
+	localparam int DN = 2, DT = 12;
+	logic             d_hold, b_hold;
+	generate if (LSW == 16) begin : g_wait
+		logic [DN-1:0][DT:0] dep;             // valid, the PC's low bits
+		logic [DN-1:0]       dm;
+		logic                dr;              // the group in RR is one of them
+		logic [6:0]          s_, sw, s16;     // [k]: a store, one of 8 or 16 bytes, one of 16 has left RR k + 1 clocks ago; 5: it enters the buffer now; 6: the data of a wide one come now
+		logic [1:0]          l_;              // ... a load: 1: it has the ports now
+		logic [2:0]          nf;              // stores under way: the last one of them in EX when this load would have the ports or one clock later
+		logic                p0, p1;          // one leaves the buffer now, in the next clock
+		wire logic           st = rr_go && rr.a.wr;
+		always_comb begin
+			for (int i = 0; i < DN; i++) dm[i] = dep[i] == {1'b1, rr_n.pc[DT:1]};
+			nf = 3'd0;
+			for (int k = 1; k < 6; k++) nf += 3'(s_[k]);
+			p0 = st_cnt != 3'(sw[6]) && !l_[1];
+			p1 = st_cnt != 3'(p0) && !l_[0];
+		end
+		assign d_hold = dr && rr.a.rd && (s_[1:0] != '0 || sw[3:0] != '0);
+		assign b_hold = rr.a.rd && s16 != '0 && 4'(st_cnt) + 4'(nf) - 4'(p0) - 4'(p1) > 4'd4;
+		always_ff @(posedge clk) begin
+			if (rr_take) dr <= dm != '0;
+			s_  <= {s_[5:0], st};
+			sw  <= {sw[5:0], st && rr.a.msz == 2'd3};
+			s16 <= {s16[5:0], st && rr.a.msz == 2'd3 && rr.a.v};
+			l_  <= {l_[0], rr_go && rr.a.rd};
+			if (kill) {s_, sw, s16, l_} <= '0;
+			if (kill && !redir && dep_cf) dep <= (DN*(DT+1))'({dep, 1'b1, cp_pc[DT:1]});
+			else if (commit && !dep_ov) for (int i = 0; i < DN; i++) if (dep[i][DT-1:0] == cp_pc[DT:1]) dep[i][DT] <= 1'b0;
+			if (rst) begin dep <= '0; dr <= 1'b0; end
+`ifdef DEPRAND
+			dr <= $urandom_range(1) == 1;
+`endif
+		end
+`ifndef SYNTHESIS
+		int held;
+		always_ff @(posedge clk) begin
+			held <= d_hold || b_hold ? held + 1 : 0;
+			if (!rst && held > 7) begin $display("FAIL: agen: a load waits for stores that are long gone, pc %08x", rr.pc); $finish; end
+		end
+`endif
+	end
+	else begin : g_nowait
+		assign {d_hold, b_hold} = '0;
+	end endgenerate
 	always_comb begin
 		l_hold = (rr.a.frd[0] && cn != 3'd0) || (rr.a.frd[1] && cx != 3'd0) ||
 		         ((rr.a.upd_v || rr.x[0].swp) && wr[0]) || (rr.a.res && ((rr.x[0].n == N_SH && wr[1]) || (rr.x[0].n == N_ROX && wr[2]))) ||
@@ -409,7 +464,7 @@ module ap68080_agen
 			.ra(rrn[g]), .q(front[g]));
 	end endgenerate
 	always_comb begin
-		rr_hold = rr.bad || l_hold || f_hold || (lbh && rr.x[0].un != ap68080_pkg::U_NONE);
+		rr_hold = rr.bad || d_hold || b_hold || l_hold || f_hold || (lbh && rr.x[0].un != ap68080_pkg::U_NONE);
 		for (int k = 0; k < 2; k++) begin
 			if (rrv[k] && aq_h[k]) rr_hold = 1'b1;
 			for (int s = 0; s < 4; s++) for (int p = 0; p < 2; p++)

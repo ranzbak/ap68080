@@ -124,6 +124,8 @@ module ap68080_backend
 	logic [PIPES:0]              rf_we;
 	logic [PIPES:0][4:0]         rf_wa;
 	logic [PIPES:0][31:0]        rf_wd;
+	logic                        solo3, dep_cf, dep_ov;
+	logic [2:0]                  st_cnt;
 	logic                        ld_ex, ld_wb, wb_slot, ex_slow, ex_st, ex_slot, st_push;
 	logic [31:0]                 ld_q, ex_ea, ex_upd_val;
 	logic  [1:0]                 ex_size;
@@ -216,7 +218,7 @@ module ap68080_backend
 		.ra({ra_ex, ra_ag}), .xd((32*PIPES)'({n_res, ex_upd_val})), .fv({rfv_ex, 2'b00}), .fs({rfs_ex, 6'd0}), .rd({rd_ex, rd_ag}));
 	ap68080_rf #(.NW(1), .NR(3), .DW(64)) wide (.clk, .we(w_we), .wa(w_wa), .wd(w_wd), .ra(w_ra), .xd('0), .fv('0), .fs('0), .rd(w_rd));
 	ap68080_agen #(.PAIR_V(PAIR_V), .PIPES(PIPES), .FUSE(FUSE_ON), .FPU_BANK(FPU_BANK), .LSW(LSW), .AMMX128(AMMX128)) agen (.clk, .rst, .in_v, .in_uop, .in_rdy, .in_room, .empty, .ra(ra_ag), .rd(rd_ag),
-		.commit, .kill, .redir(kredir), .wb_res, .go, .clear, .part_next, .solo, .mnt(dc_mnt), .mnt_a, .u_fin(u_wfin), .u_dk, .u_wake, .u_no, .fp_jam, .fp_odd, .fp_slow, .fp_stsy, .fp_ccb, .fp_bsy, .frej, .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .smode, .sfc2, .dfc2, .ln_v, .ln_d, .u_res, .cp_bs, .cp_bs1, .cp_pc0, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
+		.commit, .kill, .redir(kredir), .wb_res, .go, .clear, .part_next, .solo, .solo3, .dep_cf, .dep_ov, .st_cnt, .mnt(dc_mnt), .mnt_a, .u_fin(u_wfin), .u_dk, .u_wake, .u_no, .fp_jam, .fp_odd, .fp_slow, .fp_stsy, .fp_ccb, .fp_bsy, .frej, .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .smode, .sfc2, .dfc2, .ln_v, .ln_d, .u_res, .cp_bs, .cp_bs1, .cp_pc0, .cp_pc, .cp_ilen, .cp_exc, .cp_t0, .bad, .ag_v, .ag_x, .d1_v, .d1
 `ifndef SYNTHESIS
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
@@ -224,8 +226,8 @@ module ap68080_backend
 	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LINE_WB(LINE_WB), .EXT_IDLE(EXT_IDLE), .LSW(LSW), .TWO_LN(TWO_LN)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
 		.st_ln, .st_hit, .st_new, .ex_code, .st_code, .xi_v, .xi_ln, .if_v(fill_req), .if_dc(fill_dc), .if_ln(fill_addr[31:6]), .if_ok, .clear, .flush(rst_req || quiet), .flushed,
 		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
-		.ld_ex, .ld_wb, .dep_cf(), .dep_ov(), .wb_slot, .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
-		.go, .part_next, .solo, .solo3(), .st_cnt(), .dw_v, .dw, .dw_data, .dw_i, .dw_rdy(dw_free && !we_frz), .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .mem_lroom, .mem_lno, .dr_v, .dr_fill, .dr,
+		.ld_ex, .ld_wb, .dep_cf, .dep_ov, .wb_slot, .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
+		.go, .part_next, .solo, .solo3, .st_cnt, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy(dw_free && !we_frz), .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .mem_lroom, .mem_lno, .dr_v, .dr_fill, .dr,
 		.dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(fill_data), .dr_done, .dr_err(rd_err), .dr_bad(fill_bad));
 	assign dw_go = dw_v && !we_frz;
 	ap68080_werr werr (.clk, .rst, .dw_take(dw_go && dw_free), .dw_su(dw.su), .dw_be({dw.be[2], dw.be[1]}), .dw_i, .w_end, .w_bad, .w_addr, .w_data, .v(we_v), .st(we_st), .over(we_over), .pop(we_pop),
