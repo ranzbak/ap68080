@@ -254,12 +254,13 @@ module ap68080_agen
 	wire logic [1:0]  rrv = {rr.a.idx_v, rr.a.base_v};
 	wire logic        l_new = rr_go && rr.a.late && rr.x[0].d_v;
 	wire logic [3:0]  l_ix  = {rr.x[0].d_reg[4], rr.x[0].d_reg[2:0]};
-	// LSW=16: a store of D0-D7 takes the lower half from the AMMX unit, too, if the last AMMX step but one or two has made it
+	// LSW=16: a store of D0-D7 takes the lower half from the AMMX unit, too, if the last AMMX step but one or two has made it.  Nothing else can have written Dn
+	// since then: it waits here for its late register (d_v)
 	logic             own_am;
 	always_comb begin
 		own_am = 1'b0;
 		if (LSW == 16) for (int s = 1; s < 3; s++)
-			if (rr.a.wst && rr.a.wb.v && hv[s] && hr[s] == rr.a.wb.r && lv[s] && lr[s] == {1'b0, rr.x[0].a_reg[2:0]}) own_am = 1'b1;
+			if (rr.a.wst && rr.a.wb.v && hv[s] && hr[s] == rr.a.wb.r) own_am = 1'b1;
 	end
 	always_comb begin
 		l_hold = (rr.a.frd[0] && cn != 3'd0) || (rr.a.frd[1] && cx != 3'd0) ||
@@ -438,7 +439,7 @@ module ap68080_agen
 	logic [1:0][31:0] ag_o;
 	logic [1:0][1:0]  ag_s;
 	logic [31:0]      ag_disp, ag_udisp;
-	logic [13:0]      ag_d8, ag_d16;         // LSW=16: disp + 8, + 16
+	logic [13:0]      ag_d8, ag_d16;         // LSW=16: disp + 8, + 16; the same in the pass over the second line, whose bytes lie there behind the end of the first
 	logic  [5:0]      ag_de;
 	logic  [1:0]      ag_scale;
 	logic             ag_idx_l;
@@ -464,7 +465,6 @@ module ap68080_agen
 		e4  = b[5:0] + si[5:0] + ag_de;
 		e8  = b[13:0] + si[13:0] + ag_d8;
 		e16 = b[13:0] + si[13:0] + ag_d16;
-		if (ag.part) begin e8[13:6] = ea[13:6]; e16[13:6] = ea[13:6]; end
 	end
 	always_ff @(posedge clk) begin
 		if (rst || kill) begin

@@ -108,6 +108,8 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'u_late'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'opw_n'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'ext_n'*"
 lint_off -rule PINCONNECTEMPTY -file "*/filler.sv" -match "*'st_rd'*"
+lint_off -rule PINCONNECTEMPTY -file "*/filler.sv" -match "*'st_be'*"
+lint_off -rule PINCONNECTEMPTY -file "*/fpu53_sh.sv" -match "*'st_r2'*"
 // Two slots: no units yet (T060).
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'now'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'wst_ra'*"
