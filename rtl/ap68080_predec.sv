@@ -17,17 +17,19 @@ module ap68080_predec import ap68080_pkg::pdl_t; #(
 initial begin
 	`include "gen/ap68080_predec_rom.svh"
 end
-for (genvar i = 0; i < 2; i++) begin : g_w
-	logic [PW-1:0] r;
+logic [PW-1:0] r0, r1;
+always_ff @(posedge clk) if (en) r0 <= rom[iw[0][15:6]];
+always_ff @(posedge clk) if (en) r1 <= rom[iw[1][15:6]];
+genvar g;
+generate for (g = 0; g < 2; g++) begin : g_w
 	pcol_t         k;
 	logic          amw, no1;          // no1: lane 1 of D2 cannot do it, whatever the table says
-	always_ff @(posedge clk) if (en) r <= rom[iw[i][15:6]];
 	always_ff @(posedge clk) if (en) begin
-		k   <= pcol(iw[i][5:0]);
-		amw <= iw[i][8];
-		q[i]     <= ppat(r, k);
-		q[i].amw <= amw;
-		if (no1) q[i].one <= 1'b0;
+		k   <= pcol(iw[g][5:0]);
+		amw <= iw[g][8];
+		q[g]     <= ppat(g == 0 ? r0 : r1, k);
+		q[g].amw <= amw;
+		if (no1) q[g].one <= 1'b0;
 	end
 	if (PIPES == 1) begin : g_p1
 		assign no1 = 1'b1;
@@ -35,9 +37,9 @@ for (genvar i = 0; i < 2; i++) begin : g_w
 		assign no1 = 1'b0;
 	end else begin : g_040
 		`include "gen/ap68040_dec_pla.svh"
-		always_ff @(posedge clk) if (en) no1 <= x080_only(iw[i]);
+		always_ff @(posedge clk) if (en) no1 <= x080_only(iw[g]);
 	end
-end
+end endgenerate
 endmodule
 
 module ap68080_pdlen import ap68080_pkg::*; #(

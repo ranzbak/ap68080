@@ -1440,10 +1440,13 @@ def emit_predec(bits_match):
         f.write('localparam int PW = %d;\n' % pos)
         f.write('typedef struct packed { %s} pcol_t;     // codes of bits 5:0 of the operation word\n' %
                 ''.join('logic [%d:0] %s; ' % (w - 1, g) for g, w, _ in regs))
-        f.write('function automatic pcol_t pcol(input logic [5:0] ea);\n\tcase (ea)\n')
-        for c in range(64):
-            f.write("\t\t6'o%02o: pcol = '{%s};\n" % (c, ', '.join("%d'd%d" % (w, code[c]) for _, w, code in regs)))
-        f.write('\tendcase\nendfunction\n')
+        f.write('function automatic pcol_t pcol(input logic [5:0] ea);    // (a case ends Quartus 20.1 with an internal error)\n')
+        cols = [(g, i, sum((code[c] >> i & 1) << c for c in range(64))) for g, w, code in regs for i in range(w)]
+        for g, i, t in cols:
+            f.write("\tlocalparam logic [63:0] C_%s%d = 64'h%x;\n" % (g.upper(), i, t))
+        for g, i, t in cols:
+            f.write('\tpcol.%s[%d] = C_%s%d[ea];\n' % (g, i, g.upper(), i))
+        f.write('endfunction\n')
         f.write('function automatic pdl_t ppat(input logic [PW-1:0] r, input pcol_t k);   // r: the word of bits 15:6\n')
         fld = {'b2': 'b[2]', 'b1': 'b[1]', 'b0': 'b[0]', 'l0h': 'l0[1]', 'l0l': 'l0[0]', 'l1h': 'l1[1]', 'l1l': 'l1[0]'}
         for n, t, p, ib, g, w in funcs:
