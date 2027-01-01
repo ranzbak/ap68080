@@ -98,7 +98,9 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "Bits of signal are not 
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "*'z3ram_rtg'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "*'inv_hit'*"
 lint_off -rule PINCONNECTEMPTY -file "*/ap68080.sv" -match "*'w_rd'*"
-lint_off -rule PINCONNECTEMPTY -file "*/ap68080_backend.sv" -match "*'dep_*'*"      // (T087: hints about time, for the pairing rules to come)
+lint_off -rule PINCONNECTEMPTY -file "*/ap68080_backend.sv" -match "*'dep_*'*"      // (T087: hints about time, for the pairing rules to come; these two and the next two)
+lint_off -rule PINCONNECTEMPTY -file "*/ap68080_backend.sv" -match "*'solo3'*"
+lint_off -rule PINCONNECTEMPTY -file "*/ap68080_backend.sv" -match "*'st_cnt'*"
 // T028.  A late result is handed on whole; T017's state machine waits for u_late; the filler stores no AMMX register.
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_*" -match "*'lw'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_cmtq.sv" -match "*'wl'*"

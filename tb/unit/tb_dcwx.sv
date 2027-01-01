@@ -292,7 +292,7 @@ module tb_dcwx
 	ap68080_dcache #(.PIPES(PIPES), .EXT_WRITER(EXT), .EXT_SCREEN(EXT), .EXT_MAP(EXT && MAP), .EXT_SOUND(SND), .EXT_IDLE(10), .LINE_WB(LWB), .LSW(LSW), .TWO_LN(TWO_LN), .BLOCK_ST(BLOCK)) dut (.clk, .rst(dc_rst), .de, .cm, .cm_op('{all: oc.cm == 3'd3, page: oc.cm inside {3'd2, 3'd3}, push: oc.cm != 3'd4, vic: 1'b0, keep: 1'b0}), .cm_addr(28'(full(oc.ea) >> 4)), .rdy, .cm_int(irq), .cm_cut, .cm_wrap(),
 		.mnt, .mnt_a, .d1_v, .d1, .d1_cach, .d1_cb, .d1_wp, .d1_blk, .irq, .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy, .ext_scr(1'b0), .ext_wtb('0), .ext_card(1'b0), .scr_n('0), .scr_all(1'b0),
 		.snd_req, .snd_ln, .snd_ok, .wt, .ex_ag, .ld_ex, .ld_wb, .dep_cf, .dep_ov, .wb_slot(), .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd(), .ex_slow, .ex_st(), .ex_slot(), .ex_flt, .ex_ea(), .ex_size(),
-		.kill, .redir, .we_ld(1'b0), .st_push, .wb_res, .wb_ea, .wb_ssw, .go, .part_next, .solo, .clear, .st_ln(), .st_hit(1'b0), .st_new(1'b0), .ex_code(), .st_code(1'b0), .xi_v(), .xi_ln(),
+		.kill, .redir, .we_ld(1'b0), .st_push, .wb_res, .wb_ea, .wb_ssw, .go, .part_next, .solo, .solo3(), .st_cnt(), .clear, .st_ln(), .st_hit(1'b0), .st_new(1'b0), .ex_code(), .st_code(1'b0), .xi_v(), .xi_ln(),
 		.if_v, .if_dc, .if_ln, .if_ok, .flush, .flushed, .dw_pend, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy, .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .mem_lroom, .mem_lno,
 		.dr_v, .dr_fill, .dr, .dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(rd_data), .dr_done, .dr_err(rd_err), .dr_bad(rd_bad));
 	ap68080_biu #(.LONG_LINE(LONG), .STORE_B2B(B2B), .LINE_WB(LWB)) biu (.clk, .rst, .sup(1'b1), .quiet(1'b0), .idle(), .dw_pend, .dw_v, .dw, .dw_data, .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .w_bad(), .w_addr(), .w_data(), .dw_rdy, .dw_busy, .dw_bus,

@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# Planted faults of the 16-byte path of the data cache (T087, LSW=16), and of CPUSH, CINV, resets and the unit's writes beside it: tb/unit/tb_dcw.sv must find each.  Works on copies (build/dcw).  J=<n>: so many at a time (2).
+# Planted faults of the 16-byte path of the data cache (T087, LSW=16), and of CPUSH, CINV, resets and the unit's writes beside it: tb/unit/tb_dcw.sv must find each.  Works on copies (build/dcw), each gone with its verdict.  J=<n>: so many at a time (2).
 # Last line: FAULTS PASS or FAULTS FAIL.
 cd "$(dirname "$0")/.." || exit 1
 one() {
@@ -69,6 +69,16 @@ half_part||s/\&\& (sa \& ~(ch ^ cl)) == '0;/;/
 half_wide_too||s/(sa \& ~(ch ^ cl)) == '0;/(sa \& ~(ch | cl)) == '0;/
 half_from_ram||s/if (ql\[l\] ? fwlo : fwh) n1\[l\] = 1'b0;/if (fwlo) n1[l] = 1'b0;/
 half_not_here||s/assign fw_all = .*/assign fw_all = fwh;/
+cross_way||s/hway <= xs3 ? xway : way3/hway <= way3/
+cross_next_one||s/wire logic              xk3 = .*/wire logic xk3 = xs3;/
+cross_load_behind||s/px  <= W16 \&\& .*/px <= 1'b0;/
+cross_in_fill|+wait=rand +n=200000|s/(!cb \&\& !flx)/!cb/
+cross_fill_end|+wait=rand +n=200000|s/(!cb \&\& !flx)/(!cb \&\& !filling)/
+cross_old_mark||s/part_ok <= 1'b0; hx <= 1'b0; part_next/part_ok <= 1'b0; part_next/
+cross_half_lost||s/ha.pm <= xpm; //
+cross_half_twice||s/ha.sec <= 1'b1; //
+cross_code||s/if (v3 \&\& (m3.part || xk3)) hcode/if (v3 \&\& m3.part) hcode/
+cross_old_prot||s/else if (replay \&\& xsw) hwp <= 1'b0;//
 unit_in_fill|EXT=1|s/fl_kill <= !f_go \&\& (fl_kill || fhit);/fl_kill <= 1'b0;/
 unit_line|EXT=1|s/dp\[w\] <= (x1 \&\& cq\[w\] == rc) || /dp[w] <= /
 block_serialized||s/m3.blk <= BLOCK_ST \&\& d1_blk/m3.blk <= BLOCK_ST/

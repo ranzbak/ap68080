@@ -111,6 +111,7 @@ module ap68080_dcache
 	output logic                       ld_ex, ld_wb,
 	// LSW=16, WB, a hint about time only: the load is issued again for stores that could have served it from the store buffer; 0: a load goes that no store stood in front of
 	output logic                       dep_cf, dep_ov,
+	output logic [2:0]                 st_cnt,     // stores in the buffer
 	output logic                       wb_slot,
 	output logic [31:0]                ld_q,       // EX
 	output logic [127:0]               ld_w,       // LSW=16: of a wide load (d1.wide); the first byte on top
@@ -132,6 +133,7 @@ module ap68080_dcache
 	output logic [11:0]                wb_ssw,     // ... MA, ATC, LK, RW, 0, SIZE, TT, TM
 	// issue
 	output logic                       go, part_next, solo,
+	output logic                       solo3,      // LSW=16, with solo: it is a store; what follows may leave RR 3 clocks after it
 	input  wire logic                  clear,      // two clocks after go has fallen or later: nothing is between RR and WB
 	// stores into code (ap68080_fetch.sv): the line in DC2, the answer in DC3
 	output logic [31:6]                st_ln,
@@ -273,6 +275,7 @@ module ap68080_dcache
 	logic [SB_N-1:0] sa, sc;                  // in the store buffer (or going there from WB): overlap; covers
 	logic [SB_N-1:0] ch, cl;                  // LSW=16: has all bytes of the load's first four, of its last four (of a load of up to 4: both, all)
 	logic [2:0]      pg;                      // ... pa's: would have, once in the buffer
+	logic            px;                      // LSW=16: the line is the second one of the store in EX or WB, whose entry for it is not there yet
 	logic            qh4, ql4, ld8;           // ... the store in EX has them; a load of 8 bytes
 	logic [SB_N-1:0] sl;                      // EXT_SOUND: in the store buffer: any byte of this line
 	logic [SW-1:0]   sw2;
@@ -293,6 +296,7 @@ module ap68080_dcache
 	function automatic logic is_l4(input mp_t m); is_l4 = W16 && m.w == 2'd0 && m.size == SZ_L && !m.xline && !m.part; endfunction
 	always_ff @(posedge clk) begin
 		ld8 <= m1.w == 2'd1;
+		px  <= W16 && ((ve && me.wr && me.hold && me.xline) || (st_push && mw.xline)) && m1.a.ln[IW+5:6] == ha.ln[IW+5:6];      // (a load that crosses there too overlaps the first line)
 		{qh4, ql4} <= half(is_l4(me), oe) & {2{ve && me.wr && me.w == 2'd0 && oe.any}};
 		pg  <= {half(is_l4(me), oe) != '0, half(is_l4(m3), o3) != '0, half(is_l4(m2), o2) != '0};
 		for (int i = 0; i < SB_N; i++) {ch[i], cl[i]} <= sbv[i] ? half(sb[i].l4, os[i]) & {2{os[i].any}} : half(push_e.l4, ow) & {2{push && sw == SW'(i) && ow.any}};
@@ -429,6 +433,7 @@ module ap68080_dcache
 			if (filling && vic[g] && {g_dirty[3].d.mem[fl_ln[IW+5:6]], g_dirty[2].d.mem[fl_ln[IW+5:6]], g_dirty[1].d.mem[fl_ln[IW+5:6]], g_dirty[0].d.mem[fl_ln[IW+5:6]]} != '0) begin $display("FAIL: dcache: a fill into a way with dirty blocks"); $finish; end
 			if (!unsafe && ks == K_SEL && ks_w[g] && dirty_q[g] != '0 && !tq[g][TW]) begin $display("FAIL: dcache: a line with dirty blocks has no valid tag"); $finish; end
 			if (filling && !(ks inside {K_IDLE, K_LOOK, K_ANS})) begin $display("FAIL: dcache: a push beside a fill"); $finish; end
+			if (push && tag.mem[push_e.a.ln[IW+5:6]] == {1'b1, push_e.a.ln[31:IW+6]} && !push_e.way[g] && !(twe[g] && twa == push_e.a.ln[IW+5:6])) begin $display("FAIL: dcache: a store does not know that its line is here"); $finish; end
 			if (!unsafe && sloc && (sb[sr].a.ln[31:IW+6] != own[sset] || !tag.mem[sset][TW])) begin $display("FAIL: dcache: a copyback store into a line that is not there"); $finish; end
 		end
 `endif
@@ -450,6 +455,12 @@ module ap68080_dcache
 	logic [0:7]             need, fbe;
 	logic                   nd, nda;          // something of this line is needed; of this or the next one
 	logic                   lost;             // LSW=16: the load had to give port B to a fill
+	// LSW=16, TWO_LN: a store over the end of a line whose first pass has found the second line too (xs2, in DC3 xs3, in WB xsw) needs no pass over it: ways, set, last byte and long words there are kept
+	logic                   xs2, xs3, xse, xsw, hx, hst;      // hx: the pass that is issued again has come this way; hst: it is a store
+	wire logic              xk3 = xs3 && !kill && !(ve && (me.part || xse));      // ... that is kept, if no such pass in front of it, which is issued again, has its own there
+	logic [WAYS-1:0]        xway;
+	logic [IW-1:0]          xset;
+	logic [3:0]             xt, xpm;
 	logic                   cr3, h23;         // LSW=16, DC3: the access has a second line that is not in the hold register; but the load has found its bytes there
 	logic [0:15]            s3;               // LSW=16: the slots that a pass over the second line reads
 	logic [0:15][WAYS-1:0]  hs_n;             // ... way select of every slot
@@ -475,8 +486,8 @@ module ap68080_dcache
 			if (pa != '0) one[i] = 1'b0;
 		end
 		fw_sb = pf[2] || |one;
-		conf0 = |(pf & ~pc_) || |(one & ~sc);
-		pair  = W16 && pa[1:0] == '0 && (!pa[2] || qh4 || ql4) && (sa & ~(ch ^ cl)) == '0;
+		conf0 = |(pf & ~pc_) || |(one & ~sc) || px;
+		pair  = W16 && !px && pa[1:0] == '0 && (!pa[2] || qh4 || ql4) && (sa & ~(ch ^ cl)) == '0;
 		conf  = (conf0 && !pair) || lost;
 		dep2  = W16 && conf0 && !pair && (pa & ~pg) == '0 && (sa & ~(ch | cl)) == '0;
 		fw_d  = pf[2] ? push_d : '0;
@@ -529,6 +540,7 @@ module ap68080_dcache
 		if (!ex_w) me <= m3;
 		m3.a.cach <= d1_cach; m3.cb <= cb; m3.blk <= BLOCK_ST && d1_blk;
 		if (v2 && m2.part) hwp <= d1_wp && (m2.wr || m2.wi);
+		else if (replay && xsw) hwp <= 1'b0;
 		m3.flt    <= !m2.part && ((d1_wp && (m2.wr || m2.wi)) || (m2.hold && ((part_ok && hwp) || aerr || (we_ld && m2.rd))));
 		sw2 <= sw + SW'(push);                // the free entry after the ones compared in DC1
 		// DC2 -> DC3
@@ -565,10 +577,10 @@ module ap68080_dcache
 	//----------------------------------------------------------------------
 	// (a store that waits in EX for its data: what is fetched meanwhile may have been its line)
 	logic          hcode;                     // ... of the second line
-	assign st_ln   = m2.a.ln;
+	assign st_ln   = {m2.a.ln[31:IW+6], W16 && hx && m2.hold ? ha.ln[IW+5:6] : m2.a.ln[IW+5:6]};
 	always_ff @(posedge clk) begin
 		ex_code <= ex_w ? ex_code || (me.wr && st_new) : v3 && m3.wr && (st_hit || (m3.xline && hcode));
-		if (v3 && m3.part) hcode <= st_hit;
+		if (v3 && (m3.part || xk3)) hcode <= st_hit;      // (xs3: the first line's; that of the second is asked for in the last pass)
 		else if (st_new) hcode <= 1'b1;
 	end
 	assign full    = me.wr && !me.part && scnt + (SW+1)'(push) >= (SW+1)'(me.xline ? SB_N - 1 : SB_N);
@@ -866,6 +878,8 @@ module ap68080_dcache
 	end
 	assign snd_ok = (is == I_OK && snd) || (EXT_SOUND && sok);
 	assign solo    = part_ok;
+	assign solo3   = W16 && part_ok && hst;
+	assign st_cnt  = 3'(scnt);
 	assign dr_v    = (filling || st == W_BUS) && !dw_pend;     // (nothing else comes before the bus unit has taken a fill)
 	assign f_go = f_rdy && !s_in;
 	assign dr_fill = filling;
@@ -874,7 +888,7 @@ module ap68080_dcache
 	logic [0:15] ra_s, mw_s;                  // ... its lanes (slots) in this line; those of the group in WB
 	always_ff @(posedge clk) begin
 		if (rst) begin
-			st <= W_LINE; go <= 1'b0; part_next <= 1'b0; part_ok <= 1'b0; hold_be <= '0;
+			st <= W_LINE; go <= 1'b0; part_next <= 1'b0; part_ok <= 1'b0; hold_be <= '0; hx <= 1'b0;
 			filling <= 1'b0; wf <= 1'b0; got <= '0; aerr <= 1'b0; nofill <= 1'b0;
 		end
 		else begin
@@ -907,14 +921,14 @@ module ap68080_dcache
 			end
 			if (dr_done && filling && dr_err) nofill <= 1'b1;
 			if (replay) begin
-				if (!mw.hold) begin hold_be <= '0; part_ok <= 1'b0; part_next <= 1'b0; aerr <= 1'b0; nofill <= 1'b0; end
+				if (!mw.hold) begin hold_be <= '0; part_ok <= 1'b0; hx <= 1'b0; part_next <= 1'b0; aerr <= 1'b0; nofill <= 1'b0; end
 				case (cw)
 					C_NONE: begin             // the pass over the second line has what it needs
 						part_next <= 1'b0; part_ok <= 1'b1;
 						if (mw.rd) hold_be <= (mw.hold ? hold_be : '0) | mw_s;
 					end
 					C_CROSS: begin
-						part_next <= 1'b1;
+						part_next <= !xsw; part_ok <= xsw; hx <= xsw;
 						if (mw.rd && !mw.a.cach) begin st <= W_BUS; go <= 1'b0; end
 					end
 					C_FULL:  begin st <= W_FULL;  go <= 1'b0; end
@@ -926,9 +940,13 @@ module ap68080_dcache
 				endcase
 			end
 		end
+		if (replay) hst <= mw.wr && !mw.rd;
 		if (replay) begin ra_q <= mw.a; turn <= turn_d; ra_part <= mw.part; ra_rd <= mw.rd; ra_end <= (mw.wr && mw.cb) || !mw.a.cach; end
 		if (f_go) fl_ln <= ra_q.ln;
-		if (v3 && m3.part) begin ha <= m3.a; hway <= way3; hcb <= m3.cb; end
+		if (v3 && (m3.part || xk3)) begin
+			ha <= m3.a; hway <= xs3 ? xway : way3; hcb <= m3.cb;
+			if (xs3) begin ha.ln[IW+5:6] <= xset; ha.t <= {2'd0, xt}; ha.pm <= xpm; ha.sec <= 1'b1; end
+		end
 		if (EXT_MAP && xrun) hcb <= 1'b0;                     // (the push came between the two halves of a store: what cb was then no longer holds)
 		for (int l = 0; l < 8; l++)
 			if (!W16) begin
@@ -947,7 +965,7 @@ module ap68080_dcache
 	generate if (!W16) begin : g_w4
 		assign nd = need != '0;
 		assign nda = nd;
-		assign {cr3, h23, lost, set1, fw_all} = '0;
+		assign {cr3, h23, lost, set1, fw_all, xs2, xs3, xse, xsw, xway, xset, xt, xpm} = '0;
 		assign {raa, rab, rda, rdb, wea, web} = '0;
 		assign {hs_n, fd_n, hsb, fdb, s3} = '0;
 		assign {fp_v, fp_w, fp_ok, fp_a, rk, ek} = '0;
@@ -1103,6 +1121,11 @@ module ap68080_dcache
 		logic [0:15]     s1, s2, n1, se;
 		logic            xl2;                     // both lines are looked up
 		logic [WAYS-1:0] raw2;
+		logic [IW-1:0]   xset2;
+		logic [3:0]      xt2_, xpm2;
+		logic            flx;
+		// (one 16 KB block: protection, mode and marks are those of the first line.  Write-through: it need not be here, but must not have been on its way when the tags were read)
+		assign xs2 = m2.wr && !m2.rd && xl2 && !(m2.hold && part_ok) && d1_cach && (raw2 != '0 || (!cb && !flx));
 		logic [7:0]      qh, ql;                  // the half of 16 in which this lane's byte of the first eight lies; it is one of the last four
 		logic [0:7][7:0] fwl;
 		wire logic [31:0] fdh = qh4 ? push_d : sbd[fh], fdl = ql4 ? push_d : sbd[fl_];
@@ -1115,6 +1138,11 @@ module ap68080_dcache
 			s2  <= slots(d1.ea[5:0], d1.size, d1.wide, 1'b1) & {16{m1.xline}};
 			xl2 <= TWO_LN && m1.xline && set1 != '0;
 			for (int l = 0; l < 8; l++) begin qh[l] <= d1.ea[3] ^ (3'(l) < d1.ea[2:0]); ql[l] <= d1.wide[0] && 3'(3'(l) - d1.ea[2:0]) > 3'd3; end
+			flx <= filling; xset2 <= set1; xt2_ <= last1[3:0];
+			for (int k = 0; k < 4; k++) xpm2[k] <= 4'(4 * k) <= bytes1(d1.size, d1.wide) && (5'({1'b0, d1.ea[5:2]} + 5'(k)) > 5'd15 || ({1'b0, d1.ea[5:2]} + 5'(k) == 5'd15 && d1.ea[1:0] != 2'd0));
+			xs3 <= xs2; xway <= raw2; xset <= xset2; xt <= xt2_; xpm <= xpm2;
+			if (!ex_w) xse <= xs3;
+			xsw <= xse;
 			cr3 <= m2.xline && (m2.rd || m2.wr) && !(m2.hold && part_ok);
 			h23 <= m2.rd && !m2.wr && xl2 && d1_cach && raw2 != '0;      // (what it writes there needs the pass over the second line: way, protection)
 			s3  <= s1;
