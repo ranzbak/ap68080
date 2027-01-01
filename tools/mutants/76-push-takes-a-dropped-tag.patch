@@ -1,5 +1,5 @@
 fault: the push of everything writes a dirty line to the address of the last fill, if the unit has dropped another line of its set just before
-test: tb/run_unit.sh extw LONG=1 MAP=1 SOUND=1 B2B=1 +drops +seeds=10
+test: tb/run_unit.sh extw LONG=1 MAP=1 SOUND=1 B2B=1 +drops +seeds=5
 --- a/rtl/ap68080_dcache.sv
 +++ b/rtl/ap68080_dcache.sv
 @@ -548 +548,2 @@

@@ -200,7 +200,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	wire [AW-1:0] ra = ph({xfer_addr[31:2], 2'b00});
 	assign rdata    = dev ? {15'd0, qn != 0, 16'd0} : {m[ra], m[ra + 1], m[ra + 2], m[ra + 3]};
 	int n_loc = 0, n_wt = 0, n_all = 0, n_asy = 0, n_only = 0;
-	int now, n_job = 0, n_ln = 0, n_irq = 0, n_ent = 0, n_drop = 0, n_kill = 0, n_blk = 0, n_cut = 0, n_poll = 0, n_edge = 0, n_aim = 0, n_hit = 0, aim = 0, fcnt = 0, flen = 0, errors = 0, seed, seeds, first, irqs;
+	int now, n_job = 0, n_ln = 0, n_irq = 0, n_ent = 0, n_drop = 0, n_kill = 0, n_blk = 0, n_cut = 0, n_poll = 0, n_edge = 0, n_aim = 0, n_hit = 0, n_hita = 0, aim = 0, fcnt = 0, flen = 0, errors = 0, seed, seeds, first, irqs;
 	always_ff @(posedge clk) begin
 		now <= now + 1;
 		ext_stb <= 1'b0;
@@ -241,6 +241,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		if (dut.backend.dcache.g_ext.x1 && !dut.backend.dcache.filling && dut.backend.dcache.fl_ln[21:6] == dut.backend.dcache.g_ext.ln1 && fcnt != 0) n_edge <= n_edge + 1;
 		// the unit
 		if (dut.backend.dcache.dp_go && dut.backend.dcache.ks == 1 && dut.backend.dcache.kn == 2 && dut.backend.dcache.kop.page && !dut.backend.dcache.kop.all && dut.backend.dcache.dp_set == dut.backend.dcache.kln[13:6]) n_hit <= n_hit + 1;
+		if (dut.backend.dcache.dp_go && (dut.backend.dcache.ks == 1 || dut.backend.dcache.ks == 2) && dut.backend.dcache.kop.all && dut.backend.dcache.dp_set == dut.backend.dcache.kln[13:6] && dut.backend.dcache.dirty != '0) n_hita <= n_hita + 1;
 		if (jgap != 0) jgap <= jgap - 1;
 		else if (q.size() != 0) begin
 			int o;
@@ -251,11 +252,11 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 				aim <= aim + 1;
 				if (dut.backend.dcache.filling) begin aim <= 300; jgap <= $urandom_range(2) == 0 || flen < 6 ? $urandom_range(flen) : flen - 6 + $urandom_range(7); end
 			end
-			// +drops: a job of 6 bytes waits for a CPUSHP or CPUSHA that is one set in front of its line, and drops that line while the push looks at it
+			// +drops: a job of 6 bytes waits for a CPUSHP or CPUSHA that is a set or two in front of its line, and drops that line while the push looks at it
 			else if (drops && !run && j.n == 6 && aim < 3000) begin
 				aim <= aim + 1;
-				if (dut.backend.dcache.kcm && dut.backend.dcache.ks != 0 && !dut.backend.dcache.ins && dut.backend.dcache.kop.page && dut.backend.dcache.kln[13:6] + 8'd1 == 8'(j.d >> 6) &&
-				    (dut.backend.dcache.kop.all || dut.backend.dcache.kln[31:12] == 20'(j.d >> 12))) begin aim <= 3000; n_aim <= n_aim + 1; jgap <= $urandom_range(9); end
+				if (dut.backend.dcache.kcm && dut.backend.dcache.ks != 0 && !dut.backend.dcache.ins && dut.backend.dcache.kop.page && dut.backend.dcache.kln[13:6] + (dut.backend.dcache.kop.all ? 8'd2 : 8'd1) == 8'(j.d >> 6) &&
+				    (dut.backend.dcache.kop.all || dut.backend.dcache.kln[31:12] == 20'(j.d >> 12))) begin aim <= 3000; n_aim <= n_aim + 1; jgap <= $urandom_range(dut.backend.dcache.kop.all ? 4 : 9); end
 			end
 			else if (!run && j.n == 5 && aim < 2) begin aim <= aim + 1; jgap <= 1500; end    // (longer than 2**EXT_IDLE clocks: only ext_busy says that the unit is in use)
 			else if (!run && j.n != 7 && j.n != 5 && !(drops && j.n == 6) && $urandom_range(3) == 0) jgap <= $urandom_range(300);
@@ -513,10 +514,12 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		end
 		// +drops: a line is read, another one of its set is dirty, a job writes into the first, and its page or the whole cache is pushed meanwhile
 		if (drops && !nojob) for (int i = 0; i < 24; i++) begin
-			int o; o = MAP ? 8 : 72;                          // (behind the first set of a page)
+			int o, o2;
+			o = MAP ? 8 : 72;                                // (behind the first set of a page)
+			o2 = MAP ? int'((a[1] + 32'(o) - a[5]) & 32'h3FFF) : o;     // (the same set, in a block that the unit does not write: it stays dirty)
 			s = '{k: 0, sz: 2, n: 5, m: 0, a: 1, off: o, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
 			s = '{k: 8, sz: 2, n: 0, m: 0, a: 0, off: 64, d: 1, doff: o, len: 6}; p.push_back(s); encode(s);
-			s = '{k: 1, sz: 2, n: i % 6, m: 0, a: 2, off: o + 16 * (i % 3), d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
+			s = '{k: 1, sz: 2, n: i % 6, m: 0, a: MAP ? 5 : 2, off: o2 + 16 * (i % 3), d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
 			s = '{k: 7, sz: 2, n: 0, m: i[0] ? 2 : 4, a: 1, off: 0, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
 			s.k = 9; p.push_back(s); encode(s);
 			s = '{k: 0, sz: 2, n: i % 6, m: 0, a: 1, off: o, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
@@ -666,7 +669,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		if (!big && rstq == 0 && gap < 0 && seeds >= (SCREEN ? 40 : 20) && (n_ent < 100 || n_cut < 10 || n_irq < 200 || n_drop < 1000 || n_kill < 5 || n_blk < 1 || n_edge < 1 || fw_max == 0)) fail("too little has happened");
 		if (SCREEN) $display("screen: %0d stores looked at, %0d of them during a fill, %0d pushes; %0d looks at memory (3 rounds), %0d changes by the Copper, %0d seeds without a name", n_name, n_fil, n_nent, n_look, n_cop, n_quiet);
 		if (SCREEN && seeds >= 20 && (n_nent < 20 || n_fil < 10 || n_look < 100 || n_cop < 100)) fail("too little has happened with the screen");
-		if (drops) $display("drops: %0d jobs aimed at a push, %0d dropped a line while the push of its page looked at the set", n_aim, n_hit);
+		if (drops) $display("drops: %0d jobs aimed at a push, %0d dropped a line while the push of its page looked at the set, %0d beside a dirty line of a CPUSHA", n_aim, n_hit, n_hita);
 		if (drops && !SCREEN && seeds >= 20 && n_hit < 5) fail("too few drops in a push");
 		if (MAP) $display("map: %0d stores stayed in the cache while the unit was in use, %0d into fast RAM went through; %0d jobs of the program (3 rounds) wrote the start only; %0d pushes for everything; %0d for a Copper", n_loc, n_wt, n_only, n_all, n_asy);
 		if (!big && rstq == 0 && gap < 0 && MAP && seeds >= 40 && (n_loc < 1000 || n_only < seeds || (SCREEN && n_asy < 10))) fail("too little has happened with the map");
