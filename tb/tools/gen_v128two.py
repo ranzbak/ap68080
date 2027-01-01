@@ -6,6 +6,7 @@ makers of their own, at two different distances (T087).  Model, checks and failu
   gen_v128two.py set N K   > asm/t_v128_two<N>.s   part N of K of a choice: every step, pair of operands, both distances and kinds of makers (early, late, integer) once
   gen_v128two.py all N K   > build/x.s             part N of K of the whole product
   gen_v128two.py count                             how many cases that is
+  set64, all64, count64                            the same with what a core without AMMX128 has: the 64-bit form and integer code (failure 7: memory)   > asm/t_path_two<N>.s
 
 A case: fresh values in all registers concerned, so that an old one is seen; then, out of the cache, the makers with fillers between them, the step.  In one of three, each operand also has a maker in front of its maker.
 """
@@ -25,18 +26,31 @@ EM = dict(por='e', pmull='l', load='l', list='l', start='l', last='l', pair1='e'
 DM = dict(add='i', ld='i', muls='i', ror='i', **EM)
 AM_ = dict(lea='i', ld='i', inc='i', vinc='l', list='l', move='l')
 MAK = {'V': VM, 'D': DM, 'E': EM, 'A': AM_, 'X': DM, 'C': DM, 'CE': EM}      # X: an index, C: a count
+if sys.argv[1:] and sys.argv[1].endswith('64'):
+    EM = {m: EM[m] for m in ('por', 'pmull', 'load', 'pair1', 'pair2')}; DM = {m: k for m, k in DM.items() if m in EM or k == 'i'}; AM_ = dict(lea='i', ld='i', inc='i', einc='l')
+    MAK = {'D': DM, 'E': EM, 'A': AM_, 'X': DM, 'N': DM}                     # N: the number of a register
+    W64 = True
+else: W64 = False
 V = [8, 14, 20]                              # the operands' registers; a maker may write 3 below and 2 above
-D = {'D': [2, 6], 'X': [2, 6], 'C': [2, 6], 'E': [10, 14], 'CE': [10, 14]}   # ... one below or above
+D = {'N': [2, 6], 'D': [2, 6], 'X': [2, 6], 'C': [2, 6], 'E': [10, 14], 'CE': [10, 14]}   # ... one below or above
 
 
 class T(G.P):
     def __init__(self, what, seed):
-        super().__init__(what, seed); self.hook = {}; self.start()
+        super().__init__(what, seed); self.hook = {}; self.start64() if W64 else self.start()
     def catch(self, f):
         """what f emits: (values and addresses, which go in front; the rest)"""
         o, self.o = self.o, []; f(); x, self.o = self.o, o
         p = [y for y in x if y.startswith(('\tlea\t($', '\tmove.l\t#')) or '; lea ($' in y]
         return p, [y for y in x if y not in p]
+    def start64(self):
+        self.p('lea\t(regs0).l,a0')
+        for i in range(32): self.dcw([0xFE18 | (i >> 4) << 6, (i & 15) << 8 | 1], 'load (a0)+')
+        self.R0 = [y for v in self.D for y in (v >> 32, v & M32)]
+        for i in range(7): self.seta(i, self.A[i])
+    def all(self):
+        k = len(self.o); super().all()
+        if W64: x = self.o[k + 1].split(','); self.o[k + 1] = '\tdc.l\t' + ','.join(x[1:4] + x[5:])      # (no V, no B)
     def seta(self, n, v): self.hook.pop(('a', n), super().seta)(n, v)
     def setd(self, n, v): self.hook.pop(('d', n), super().setd)(n, v)
 
@@ -59,6 +73,7 @@ def maker(g, t, m, n, i):
     sl = 16 + 8 * (i + 2 * (t == 'A')); at, ptr = BUF + sl, AT + sl
     if t == 'A':
         def f(_, v, m=m):
+            if m == 'einc' and not BUF <= (v & 0xFFFFF) - 8 <= BUF + G.BUFN - 8: m = 'ld'
             if m in ('vinc', 'move') and not BUF <= (v & 0xFFFFF) - 16 <= BUF + G.BUFN - 16: m = 'list'      # (a displacement out of the buffer)
             g.A[n] = v
             if m == 'lea': k = r.randrange(-200, 200); return ['\tlea\t($%08X).l,a%d' % (v - k & M32, n)], ['\tlea\t(%d,a%d),a%d' % (k, n, n)]
@@ -66,6 +81,7 @@ def maker(g, t, m, n, i):
                 g.wr(at, v, 4); p = ['\tmove.l\t#$%08X,($%08X).l' % (v, ptr)]
                 return p, ['\tmove.l\t($%08X).l,a%d' % (ptr, n)] if m == 'ld' else ['\tdc.w\t$FE39,$%04X,$%04X,$%04X\t; addrldm' % (n << 12 | 0x82, ptr >> 16, ptr & 0xFFFF)]
             if m == 'inc': return ['\tlea\t($%08X).l,a%d' % (v - 4, n)], ['\ttst.l\t(a%d)+' % n]
+            if m == 'einc': g.D[21 + i] = g.rd(v - 8, 8); return ['\tlea\t($%08X).l,a%d' % (v - 8, n)], ['\tdc.w\t$%04X,$%04X\t; load (a%d)+,e%d' % (0xFE58 | n, 0x501 + 256 * i, n, 21 + i)]
             x = [4, 27][i]
             if m == 'vinc': g.V[x] = g.rd(v - 16, 16); return ['\tlea\t($%08X).l,a%d' % (v - 16, n)], ['\tdc.w\t$%04X,$%04X\t; vloadm (a%d)+,v%d' % (0xFE18 | (x >> 4) << 7 | n, (x & 15) << 12 | 0x43, n, x)]
             x = [0, 704][i]; g.wr(BUF + x, g.rd(v - 16, 16), 16); g.A[5 + i] = AT + x
@@ -145,6 +161,17 @@ def steps(g):
          'storemd': ('D D A', lambda b, d, a: oldm('storem', memm(), a, b, d)), 'storeme': ('E E A', lambda b, d, a: oldm('storem', memm(), a, b, d)), 'storemx': ('D E A', lambda b, d, a: oldm('storem', memm(), a, b, d)),
          'packd': ('D D A', lambda b, d, a: oldm('pack3216', memm(), a, b, d)), 'packe': ('E D A', lambda b, d, a: oldm('packuswb', memm(), a, b, d)),
          'iadd': ('D D', iadd), 'isto': ('D A', isto), 'ild': ('A X', ild)}
+    def pair64(op, a, b): g.dcw(AM.enc(op, AM.rea(a), b, 18), op); g.D[18], g.D[19] = AM.two(op, g.D[a], g.D[b])
+    def loadi(n, a): e, ext, at, up = g.ea('idx', 8, an=a, dx=7); g.dcw(list(AM.enc('loadi', (e >> 3, e & 7, 0), 1, n)) + ext, 'loadi e18'); g.D[18] = g.rd(at, 8)
+    def storei(n, b, a):
+        e, ext, at, up = g.ea('ind', 8, an=a); g.dcw(list(AM.enc('storei', (e >> 3, e & 7, 0), n, 1)) + ext, 'storei %d' % b); g.wr(at, g.D[b], 8)
+    if W64:
+        S = {k: x for k, x in S.items() if not set(x[0]) & set('VC') and k not in ('splatd', 'splate', 'splatmem', 'vload', 'dstm', 'dstm2', 'estm2', 'astm', 'vmm')}
+        S |= {'bflyw': ('D E', lambda a, b: pair64('bflyw', a, b)), 'bflyb': ('E E', lambda a, b: pair64('bflyb', b, a)), 'unpack': ('E', lambda a: pair64('unpack1632', a, 0)),
+              'storec': ('E D A', lambda b, d, a: oldm('storec', memm(), a, b, d)), 'storeilm': ('D E A', lambda b, d, a: oldm('storeilm', memm(), a, b, d)),
+              'storem3': ('E A', lambda b, a: oldm('storem3', memm(), a, b, r.randrange(3))), 'pmula': ('E D', lambda a, b: old('pmula', a, b, 18)), 'lslq': ('D E', lambda a, b: old('lslq', a, b, 18)),
+              'mulmem': ('E A', lambda b, a: oldm('pmulh', memm(), a, b, 18)), 'bselmem': ('E E A', lambda b, d, a: oldm('bsel', memm(), a, b, d)),
+              'loadi': ('N A', loadi), 'storei': ('N E A', storei)}
     return {k: (a.split(), f) for k, (a, f) in S.items()}
 
 
@@ -192,19 +219,25 @@ def case(g, S, s, c):
     if s in ('vmove', 'vmovec', 'vmovece', 'vmm', 'vmmc', 'vmmce'): regs = [(t, i, 1 + 3 * i if s[:3] == 'vmm' and t == 'A' else 3 if t == 'A' else x) for t, i, x in regs]
     pre, _ = [], 0
     def new(f): o, g.o = g.o, []; f(); x, g.o = g.o, o; return x
-    pre += new(lambda: g.list('VLOADM', 'ind', 1, 3, an=0)) + new(lambda: g.list('VLOADM', 'ind', 5, 18, an=0)) + new(lambda: g.list('DATALDM', 'ind', 0, 20, an=0))
+    if W64:
+        def fresh(): e, ext, at, up = g.ea('ind', 160, an=0); [(g.dcw([0xFE18 | (i >> 4) << 6, (i & 15) << 8 | 1], 'load (a0)+'), g.D.__setitem__(i, g.rd(at + 8 * i, 8))) for i in range(20)]; g.A[0] += 160
+        pre += new(fresh)
+    else: pre += new(lambda: g.list('VLOADM', 'ind', 1, 3, an=0)) + new(lambda: g.list('VLOADM', 'ind', 5, 18, an=0)) + new(lambda: g.list('DATALDM', 'ind', 0, 20, an=0))
     place = {0: []}; hooks = []
     used = {i for m, i in mk.values()}
     ms = sorted(((i, k, m) for k, (m, i) in mk.items()), reverse=True)
     def val(t):                                                              # where the step does not ask for a value of its own
+        if t == 'N': return r.getrandbits(58) << 6 | (32 + regs[1][2] if s == 'storei' else 50)
         if t == 'C' or t == 'CE': return r.getrandbits(32) << 32 | r.choice([0, 1, 2, 5, 9, 15, 16, r.getrandbits(15)])
         return r.getrandbits(64)
+    for k, (t, i, x) in enumerate(regs):
+        if t == 'N' and k not in mk: pre += g.catch(lambda: g.setd(x, val(t)))[0]
     for pos in range(4, 0, -1):
         k = next((k for k in mk if mk[k][1] == pos), None)
         if k is None:
             if pos < max(used):
                 def fill():
-                    q = r.randrange(4)
+                    q = r.randrange(W64, 4)
                     if q == 0: x = r.randrange(24, 27); g.op('VADD.B', 'reg', x, x, a=x)
                     elif q == 1: g.p('add.l\td4,d4'); g.D[4] = g.D[4] & ~M32 | g.D[4] * 2 & M32
                     elif q == 2: g.dcw(AM.enc('paddb', AM.rea(20), 20, 20), 'paddb'); g.D[20] = AM.alu('paddb', g.D[20], g.D[20], 0)
@@ -233,8 +266,8 @@ def case(g, S, s, c):
 
 
 def program(what, part, of):
-    l = chosen() if what == 'set' else list(cases())
-    if what == 'all': random.Random(2).shuffle(l)
+    l = chosen() if what[:3] == 'set' else list(cases())
+    if what[:3] == 'all': random.Random(2).shuffle(l)
     g = T('%s %d %d' % (what, part, of), 9000 + part); S = steps(g)
     for i, (s, c) in enumerate(l[part::of]):
         case(g, S, s, c)
@@ -244,5 +277,10 @@ def program(what, part, of):
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if a[0] == 'count': print(len(list(cases())), 'cases,', len(chosen()), 'in the set')
+    if W64:
+        i, j = G.HEAD.index('\tbtst\t#17'), G.HEAD.index('\tmove.l\t#$%08X,d0'); G.HEAD = G.HEAD[:i] + G.HEAD[j:]
+        for x, y in (('\tdc.w\t$FE58,$0F45\t\t; vstorem v0-v31,(a0)+\n', '\tlea\t(512,a0),a0\n'), ('\tlea\t(SAV+796).l,a0\n\tdc.w\t$FE10,$8780\t\t; addrstm a8-a15,(a0)\n', ''),
+                     ('\tmove.w\t#3,(tno).l\n\tlea\t(SAV).l,a0\n\tmove.w\t#128,d1\n\tbsr.s\tdig\n', '\tmove.w\t#4,(tno).l\n\tlea\t(SAV+512).l,a0\n'), ('\tmoveq\t#8,d1\n\tbsr.s\tdig\n', '')):
+            assert x in G.SUBS, x; G.SUBS = G.SUBS.replace(x, y)
+    if a[0][:5] == 'count': print(len(list(cases())), 'cases,', len(chosen()), 'in the set')
     else: program(a[0], int(a[1]), int(a[2])).write()

@@ -11,3 +11,5 @@ t_path_map
 t_path_rmw
 t_path_stc
 t_path_stw
+t_path_two0
+t_path_two1
