@@ -251,18 +251,25 @@ module ap68080_agen
 	wire logic [1:0]  rrv = {rr.a.idx_v, rr.a.base_v};
 	wire logic        l_new = rr_go && rr.a.late && rr.x[0].d_v;
 	wire logic [3:0]  l_ix  = {rr.x[0].d_reg[4], rr.x[0].d_reg[2:0]};
+	// LSW=16: a store of D0-D7 takes the lower half from the AMMX unit, too, if the last AMMX step but one or two has made it
+	logic             own_am;
+	always_comb begin
+		own_am = 1'b0;
+		if (LSW == 16) for (int s = 1; s < 3; s++)
+			if (rr.a.wst && rr.a.wb.v && hv[s] && hr[s] == rr.a.wb.r && lv[s] && lr[s] == {1'b0, rr.x[0].a_reg[2:0]}) own_am = 1'b1;
+	end
 	always_comb begin
 		l_hold = (rr.a.frd[0] && cn != 3'd0) || (rr.a.frd[1] && cx != 3'd0) ||
 		         ((rr.a.upd_v || rr.x[0].swp) && wr[0]) || (rr.a.res && ((rr.x[0].n == N_SH && wr[1]) || (rr.x[0].n == N_ROX && wr[2]))) ||
 		         (rr.x[0].n != 3'd0 && !rr.a.late && !f_left && far);               // a unit that stays in EX has the result bus alone
 		for (int p = 0; p < PIPES; p++)
 			if (rr.v[p] &&
-			   ((rr.x[p].a_src == OS_REG && !rr.x[p].a_reg[3] && bx[{rr.x[p].a_reg[4], rr.x[p].a_reg[2:0]}]) ||
+			   ((rr.x[p].a_src == OS_REG && !rr.x[p].a_reg[3] && bx[{rr.x[p].a_reg[4], rr.x[p].a_reg[2:0]}] && !(p == 0 && own_am)) ||
 			    (rr.x[p].b_src == OS_REG && !rr.x[p].b_reg[3] && bx[{rr.x[p].b_reg[4], rr.x[p].b_reg[2:0]}]) ||
 			    (rr.x[p].d_v             && !rr.x[p].d_reg[3] && bx[{rr.x[p].d_reg[4], rr.x[p].d_reg[2:0]}]))) l_hold = 1'b1;
 		for (int k = 0; k < 2; k++) if (rrv[k] && !rrn[k][3] && ba[{rrn[k][4], rrn[k][2:0]}]) l_hold = 1'b1;
 		if (hv[0] && ((rr.a.wa.v && hr[0] == rr.a.wa.r) || (rr.a.wb.v && hr[0] == rr.a.wb.r))) l_hold = 1'b1;
-		for (int s = 1; s < 4; s++) if (rr.a.wst && hv[s] && hr[s] == rr.a.wb.r) l_hold = 1'b1;
+		if (LSW == 4) for (int s = 1; s < 4; s++) if (rr.a.wst && hv[s] && hr[s] == rr.a.wb.r) l_hold = 1'b1;
 	end
 	always_ff @(posedge clk) begin
 		logic [3:0] wn;
@@ -496,7 +503,7 @@ module ap68080_agen
 		ag_d16   <= (mnt ? {mnt_a[13:2], 2'b00} : rr.a.disp[13:0]) + 14'd16;
 		ag_udisp <= none ? 32'd0 : rr.a.pinc ? {{24{rr.a.amt[7]}}, rr.a.amt} : rr.a.disp;
 		ag_upd_reg <= rr.a.upd_reg;
-		ag <= '{ea: '0, ie: '0, row1: '0, row2: '0, size: rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W, wide: 2'd0,
+		ag <= '{ea: '0, ie: '0, row1: '0, row2: '0, size: LSW == 16 && rr.a.msz == 2'd3 ? SZ_L : rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W, wide: {1'b0, LSW == 16 && rr.a.msz == 2'd3 && (rr.a.rd || rr.a.wr)},
 		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, su: rr.a.sfc ? sfc2 : rr.a.dfc ? dfc2 : smode, lk: rr.a.lk, wi: rr.a.wi, l16: rr.a.l16, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,
 		        part: first && part_next, hold: first, upd_v: rr.a.upd_v, upd_reg: rr.a.upd_reg, upd_val: '0};
 		if (mnt) begin

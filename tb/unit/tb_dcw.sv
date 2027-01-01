@@ -1,0 +1,325 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// The data cache with the bus unit and a memory, against an array of bytes: loads and stores of 1, 2, 4, 8 and 16 bytes at every offset of a line (T087, LSW=16; with LSW=4 up to 4 bytes).
+// LSW=<4, 16>  TWO_LN=<0, 1>  LWB=<0, 1>  PIPES=<1, 2>  +n=<random accesses> (40000) +seed=<n> +err (one long word of memory gives a bus error) +dir (the directed part only)
+// and the plusargs of mem_port_model.sv.  +cover: every special case that is counted must have been met
+//
+// The bench stands for ap68080_agen.sv (RR, AG), ap68080_exec.sv (EX) and ap68080_commit.sv (WB, kill).  What a 16 KB block is, by address bits 17-14:
+// 0 to 7, 14, 15 copyback; 8, 9 write-through; 10, 11 a device, not cachable: every byte once and in order; 12 copyback, 13 write-through, both protected: a store there faults
+`default_nettype none
+module tb_dcw
+	import ap68080_pkg::*, ap68040_pkg::SZ_B, ap68040_pkg::SZ_W, ap68040_pkg::SZ_L;
+#(
+	parameter int LSW = 16,
+	parameter bit TWO_LN = 1, LWB = 1, B2B = 1, LONG = 1,
+	parameter int PIPES = 2
+);
+	localparam int AW = 18, M = 64;
+	logic clk = 1'b0, rst = 1'b1;
+	initial forever #5 clk = !clk;
+
+	//---------------------------------------------------------------- the accesses
+	typedef struct packed {
+		logic         rd, wr, sxw, nofw, slot, wi;
+		logic   [1:0] size, wide;
+		logic [AW-1:0] ea;
+		logic [127:0] d;                // left-aligned
+		logic  [15:0] be;
+		logic   [3:0] exw, gap;
+	} op_t;
+	op_t op [M];
+	int  ngen = 0, rp = 0, cp = 0, n_rand, n_dir, total, seed;
+	bit  err, dir, cover_;
+	logic [AW-1:0] bad_a = '0;
+	logic [7:0] gold [1 << AW];
+	function automatic int  rnd(input int k); return int'($urandom % 32'(k)); endfunction
+	function automatic int  nb(input op_t o); return o.wide[1] ? 16 : o.wide[0] ? 8 : o.size == SZ_B ? 1 : o.size == SZ_W ? 2 : 4; endfunction
+	function automatic logic a_cach(input logic [AW-1:0] a); return !(a[17:14] inside {4'd10, 4'd11}); endfunction
+	function automatic logic a_cb(input logic [AW-1:0] a); return !(a[17:14] inside {4'd8, 4'd9, 4'd10, 4'd11, 4'd13}); endfunction
+	function automatic logic a_wp(input logic [AW-1:0] a); return a[17:14] inside {4'd12, 4'd13}; endfunction
+	task automatic fail(input string s);
+		$display("FAIL tb_dcw: %s, access %0d of %0d, clock %0t", s, cp, total, $time / 10); $finish;
+	endtask
+
+	function automatic op_t mk(input bit wr, input int kind, input logic [AW-1:0] ea);      // kind: 0 to 4: 1, 2, 4, 8, 16 bytes
+		mk = '0;
+		mk.rd = !wr; mk.wr = wr; mk.ea = ea; mk.be = '1;
+		mk.size = kind == 0 ? SZ_B : kind == 1 ? SZ_W : SZ_L; mk.wide = kind == 3 ? 2'd1 : kind == 4 ? 2'd2 : 2'd0;
+		mk.d = {$urandom, $urandom, $urandom, $urandom};
+		mk.slot = PIPES > 1 && $urandom % 2 == 0;
+	endfunction
+	// directed: for every size and offset a line that is not there, a load, again, a store, the load behind it at 0 to 3 clocks, one byte on, a byte in the middle of it
+	localparam int KINDS = LSW == 16 ? 5 : 3, STEPS = 16;
+	function automatic op_t directed(input int i);
+		int s, o, k; logic [AW-1:0] a;
+		s = i % STEPS; o = (i / STEPS) % 64; k = i / STEPS / 64;
+		a = AW'((i / STEPS) * 128 + o);                              // (every second line of 40 KB: 16 KB crossings come at random)
+		case (s)
+			0, 1, 2: directed = mk(1'b0, k, a);
+			3:       directed = mk(1'b1, k, a);
+			4:       directed = mk(1'b0, k, a);
+			5:       directed = mk(1'b1, k, a);
+			6:       begin directed = mk(1'b0, k, a); directed.gap = 4'd1; end
+			7:       directed = mk(1'b1, k, a);
+			8:       begin directed = mk(1'b0, k, a); directed.gap = 4'd2; end
+			9:       directed = mk(1'b1, k, a);
+			10:      begin directed = mk(1'b0, k, a); directed.gap = 4'd3; end
+			11:      directed = mk(1'b1, k, a);
+			12:      begin directed = mk(1'b0, k, a); directed.gap = 4'd9; end
+			13:      directed = mk(1'b0, k, a + 1'b1);
+			14:      directed = mk(1'b1, 0, a + AW'(nb(mk(1'b0, k, a)) / 2));
+			default: directed = mk(1'b0, k, a);
+		endcase
+	endfunction
+	logic [AW-1:0] near_ = '0;
+	function automatic op_t random();
+		logic [AW-1:0] a; int k; op_t o;
+		a[17:14] = 4'(rnd(16)); if (rnd(3) != 0) a[17:14] = 4'(rnd(6));
+		a[13:6]  = rnd(3) == 0 ? 8'hFF : 8'(rnd(3));
+		a[5:0]   = rnd(2) == 0 ? 6'(rnd(64)) : 6'(48 + rnd(16));
+		if (rnd(3) != 0) a = near_ + AW'(rnd(33)) - AW'(16);
+		if (rnd(12) == 0) a = near_ + AW'(64);
+		if (rnd(10) == 0) a[13:0] = '1 - 14'(rnd(16));
+		if (a > {AW{1'b1}} - AW'(64)) a[6] = 1'b0;
+		near_ = a;
+		k = rnd(3) == 0 ? rnd(3) : LSW == 16 ? rnd(5) : rnd(3);
+		o = mk(rnd(5) < 2, k, a);
+		o.nofw = rnd(4) == 0; o.sxw = o.rd && k == 1 && rnd(2) == 0;
+		if (o.wide != 2'd0 && o.wr && rnd(4) == 0) o.be = rnd(3) == 0 ? 16'd0 : rnd(3) == 0 ? 16'hF0F0 >> rnd(8) : 16'($urandom);
+		if (rnd(12) == 0) o.exw = 4'(1 + rnd(9));
+		o.gap = rnd(3) == 0 ? 4'(rnd(8)) : 4'd0;
+		if (o.rd && !err && rnd(16) == 0 && a_cach(a)) o.wi = 1'b1;         // (a device's first line would be read before the second one faults, as today)
+		if (err && o.wr && (o.ea >> 2) <= (bad_a >> 2) && ((o.ea + AW'(nb(o) - 1)) >> 2) >= (bad_a >> 2)) begin o.wr = 1'b0; o.rd = 1'b1; o.be = '1; end
+		return o;
+	endfunction
+
+	//---------------------------------------------------------------- the pipeline
+	typedef struct packed { logic v; logic [31:0] n; logic hold, part; } sg_t;
+	sg_t  ag = '0, s1 = '0, s2 = '0, s3 = '0, sx = '0, sw_ = '0;
+	logic kill = 1'b0, redir = 1'b0, first = 1'b0, alone = 1'b0, blk = 1'b0, clear = 1'b0, mnt_q = 1'b0, pausing = 1'b0;
+	logic [31:2] mnt_aq = '0;
+	int   gap = 0, xcnt = 0;
+	logic go, part_next, solo, mnt, rdy, ex_slow, ex_flt, ld_ex, ld_wb, flush = 1'b0, flushed, de = 1'b1;
+	logic [31:2] mnt_a;
+	logic [31:0] ld_q, wb_ea;
+	logic [11:0] wb_ssw;
+	logic [127:0] ld_w, st_w = '0;
+	logic [15:0]  st_be = '0;
+	logic d1_v;
+	ag_t  d1 = '0;
+	logic d1_cach = 1'b0, d1_cb = 1'b0, d1_wp = 1'b0;
+	wire  ex_w = xcnt != 0;
+	wire  fire = !rst && go && !alone && !kill && !blk && gap == 0 && rp < ngen && !pausing;
+	wire op_t o1 = op[ag.n % M], ox = op[sx.n % M], ow = op[sw_.n % M], on_ = op[rp % M];
+	wire  commit = sw_.v;
+	wire  st_push = sw_.v && ow.wr;
+	logic [PIPES-1:0][31:0] wb_res;
+	function automatic logic [31:0] narrow(input op_t o);
+		return o.size == SZ_B ? {24'd0, o.d[127:120]} : o.size == SZ_W ? {16'd0, o.d[127:112]} : o.d[127:96];
+	endfunction
+	logic [31:0] junk = '0;
+	always_comb begin
+		for (int p = 0; p < PIPES; p++) wb_res[p] = junk ^ 32'(p);
+		if (sw_.v) wb_res[PIPES > 1 && ow.slot ? PIPES-1 : 0] = ow.size == SZ_L ? narrow(ow) : ow.size == SZ_W ? {junk[31:16], ow.d[127:112]} : {junk[31:8], ow.d[127:120]};
+	end
+	assign d1_v = s1.v;
+	logic f1 = 1'b0, f2 = 1'b0, fx = 1'b0; logic [31:0] v1 = '0, v2 = '0;      // the load in EX takes a store's data; the first clock there
+	logic [127:0] got_x, got_w = '0;
+	always_comb begin
+		got_x = LSW == 16 ? ld_w : {ld_q, 96'd0};
+		if (ox.wide == 2'd0) begin
+			logic [31:0] r;
+			r = f1 ? v1 : f2 ? v2 : ld_q;
+			if (ox.size == SZ_W) r = {(f1 || f2) ? {16{ox.sxw && r[15]}} : r[31:16], r[15:0]};
+			got_x = {r, 96'd0};
+		end
+	end
+	always_ff @(posedge clk) begin
+		automatic logic [31:0] e, e8, e16;
+		junk <= $urandom;
+		if (fire) begin rp <= rp + 1; gap <= rp + 1 < ngen ? int'(op[(rp + 1) % M].gap) : 0; end
+		else if (gap != 0) gap <= gap - 1;
+		ag <= '{v: fire, n: rp, hold: first, part: first && part_next};
+		mnt_q <= mnt; mnt_aq <= mnt_a;
+		if (mnt && fire) fail("an access is issued beside mnt");
+		s1 <= ag; if (kill) s1.v <= 1'b0;
+		e = {{32-AW{1'b0}}, o1.ea} + (ag.part ? (LSW == 16 ? 32'd64 : 32'd4) : 32'd0);
+		if (mnt_q) e = {mnt_aq, 2'b00};
+		e8 = e + 32'd8; e16 = e + 32'd16;
+		d1 <= '{ea: e, ie: 3'((e + 32'd4) >> 3), row1: ag.part ? {e[13:6], e8[5:3]} : e8[13:3], row2: ag.part ? {e[13:6], e16[5:3]} : e16[13:3], size: mnt_q ? SZ_L : o1.size, wide: mnt_q ? 2'd0 : o1.wide,
+		        rd: o1.rd, wr: o1.wr, su: 1'b1, lk: 1'b0, wi: o1.wi, l16: 1'b0, sxw: o1.sxw, nofw: o1.nofw, slot: o1.slot, part: ag.part && !mnt_q, hold: ag.hold && !mnt_q, upd_v: 1'b0, upd_reg: '0, upd_val: '0};
+		d1_cach <= mnt || a_cach(d1.ea[AW-1:0]); d1_cb <= a_cb(d1.ea[AW-1:0]); d1_wp <= a_wp(d1.ea[AW-1:0]) && !mnt;
+		s2 <= s1; s3 <= s2;
+		if (!ex_w) begin sx <= s3; xcnt <= s3.v && !kill ? int'(op[s3.n % M].exw) : 0; end
+		else xcnt <= xcnt - 1;
+		fx <= s3.v && !ex_w; f1 <= ld_ex; f2 <= ld_wb; v1 <= narrow(ox); v2 <= narrow(ow);
+		if (fx) got_w <= got_x;
+		sw_ <= sx; sw_.v <= sx.v && !ex_w && !ex_slow && !kill;
+		kill <= sx.v && ex_slow && !kill; redir <= ex_flt;
+		if (kill) begin {ag.v, s1.v, s2.v, s3.v, sx.v} <= '0; xcnt <= 0; rp <= redir ? cp + 1 : cp; first <= !redir; gap <= 0; end
+		else if (fire) first <= 1'b0;
+		if (kill || commit) alone <= 1'b0; else if (fire && first) alone <= solo;
+		if (kill || (commit && ow.exw != 4'd0)) blk <= 1'b0;
+		if (fire && on_.exw != 4'd0) blk <= 1'b1;
+		clear <= !fire && !kill && rp == cp;
+		st_w  <= st_push && ow.wide != 2'd0 ? {ow.d[127:64], ow.wide[1] ? ow.d[63:0] : {junk, ~junk}} : {4{junk}};
+		st_be <= st_push && ow.wide != 2'd0 ? {ow.be[15:8], ow.wide[1] ? ow.be[7:0] : junk[7:0]} : junk[15:0];
+		if (kill && redir) cp <= cp + 1; else if (commit) cp <= cp + 1;
+		if (rst) begin rp <= 0; cp <= 0; first <= 1'b0; {ag.v, s1.v, s2.v, s3.v, sx.v, sw_.v} <= '0; kill <= 1'b0; end
+	end
+
+	//---------------------------------------------------------------- the units
+	logic dw_pend, dw_v, dw_rdy, dw_ln, l_1, l_v, l_e, w_end, mem_lroom, mem_lno, dr_v, dr_fill, dr_beat, dr_done, rd_err, rd_bad, dw_busy, dw_bus;
+	acc_t dw, dr;
+	logic [31:0] dw_data, rd_data, mem_addr, mem_wdata, mem_rdata;
+	winfo_t dw_i;
+	logic [3:0] l_a, rd_word, mem_blk;
+	logic [0:7] rd_be;
+	logic lq_busy, mem_req, mem_write, mem_line, mem_cach, mem_ack, mem_burst, mem_berr, mem_lreq, mem_wv, ev, ev_rd, ev_err;
+	logic [1:0] mem_size;
+	logic [2:0] mem_fc;
+	logic [31:0] ev_addr, ev_data; logic [3:0] ev_be;
+	wire dc_rst = rst;
+	ap68080_dcache #(.PIPES(PIPES), .EXT_WRITER(0), .EXT_SCREEN(0), .EXT_MAP(0), .EXT_SOUND(0), .LINE_WB(LWB), .LSW(LSW), .TWO_LN(TWO_LN)) dut (.clk, .rst(dc_rst), .de, .cm(1'b0), .cm_op('0), .cm_addr('0), .rdy, .cm_int(1'b0), .cm_cut(), .cm_wrap(),
+		.mnt, .mnt_a, .d1_v, .d1, .d1_cach, .d1_cb, .d1_wp, .irq(1'b0), .dw_busy, .dw_bus, .ext_stb(1'b0), .ext_ln('0), .ext_busy(1'b0), .ext_scr(1'b0), .ext_wtb('0), .ext_card(1'b0), .scr_n('0), .scr_all(1'b0),
+		.snd_req(1'b0), .snd_ln('0), .snd_ok(), .wt(), .ex_ag(), .ld_ex, .ld_wb, .wb_slot(), .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd(), .ex_slow, .ex_st(), .ex_slot(), .ex_flt, .ex_ea(), .ex_size(),
+		.kill, .redir, .we_ld(1'b0), .st_push, .wb_res, .wb_ea, .wb_ssw, .go, .part_next, .solo, .clear, .st_ln(), .st_hit(1'b0), .st_new(1'b0), .ex_code(), .st_code(1'b0), .xi_v(), .xi_ln(),
+		.if_v(1'b0), .if_dc(1'b0), .if_ln('0), .if_ok(), .flush, .flushed, .dw_pend, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy, .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .mem_lroom, .mem_lno,
+		.dr_v, .dr_fill, .dr, .dr_beat, .dr_word(rd_word), .dr_be(rd_be), .dr_data(rd_data), .dr_done, .dr_err(rd_err), .dr_bad(rd_bad));
+	ap68080_biu #(.LONG_LINE(LONG), .STORE_B2B(B2B), .LINE_WB(LWB)) biu (.clk, .rst, .sup(1'b1), .quiet(1'b0), .idle(), .dw_pend, .dw_v, .dw, .dw_data, .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .w_bad(), .w_addr(), .w_data(), .dw_rdy, .dw_busy, .dw_bus,
+		.dr_v, .dr_fill, .dr, .if_v(1'b0), .if_addr('0), .if_cach(1'b0), .if_last(), .if_keep(), .dr_beat, .if_beat(), .rd_word, .rd_be, .rd_data, .dr_done, .rd_err, .rd_bad,
+		.mem_req, .mem_write, .mem_instr(), .mem_line, .mem_cach, .mem_blk, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_lreq, .mem_wv, .mem_lroom, .mem_lno, .mem_rdata);
+	mem_port_model #(.AW(AW)) mp (.clk, .nreset(!rst), .mem_req, .mem_write, .mem_line, .mem_blk, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_rdata, .snoop_stb(), .snoop_addr(), .hold(1'b0), .tea_req(1'b0), .ext_rdata('0),
+		.mem_lreq, .mem_wv, .mem_lroom, .mem_lno, .lq_busy, .xfer_v(), .xfer_rd(), .xfer_addr(), .xfer_fc(), .ev, .ev_rd, .ev_err, .ev_addr, .ev_data, .ev_be, .ev_fc());
+
+	//---------------------------------------------------------------- the checks
+	// bytes on the bus that must come once and in order: reads of a device, stores there and into write-through memory
+	typedef logic [AW+8:0] be_t;                    // read, address, data
+	be_t qe [$], qb [$];
+	int  n_flt = 0, n_ld = 0, n_st = 0, n_dev = 0;
+	function automatic logic first_bad(input op_t o, output int k);      // the long word of the operand with the bus error
+		first_bad = 1'b0; k = 0;
+		if (mp.berr_on && o.rd) for (int i = nb(o) - 1; i >= 0; i--) if ((o.ea + AW'(i)) >> 2 == bad_a >> 2) begin first_bad = 1'b1; k = i / 4; end
+	endfunction
+	always @(negedge clk) if (!rst) begin
+		if (commit) begin
+			automatic op_t o = ow; automatic int k;
+			if (first_bad(o, k)) fail("a load with a bus error completes");
+			if ((o.wr || o.wi) && (a_wp(o.ea) || a_wp(o.ea + AW'(nb(o) - 1)))) fail("an access to protected memory completes");
+			if (o.rd) begin
+				automatic logic [127:0] want = '0;
+				n_ld++;
+				for (int i = 0; i < nb(o); i++) want[8*(15-i) +: 8] = gold[o.ea + AW'(i)];
+				if (o.wide == 2'd0) want = {o.size == SZ_B ? {24'd0, want[127:120]} : o.size == SZ_W ? {{16{o.sxw && want[127]}}, want[127:112]} : want[127:96], 96'd0};
+				for (int i = 0; i < (o.wide == 2'd0 ? 4 : nb(o)); i++) if (got_w[8*(15-i) +: 8] !== want[8*(15-i) +: 8]) begin
+					$display("load %0d bytes at %05x: %032x, must be %032x, hold %b part %b", nb(o), o.ea, got_w, want, sw_.hold, sw_.part); fail("a load has wrong data");
+				end
+				for (int i = 0; i < nb(o); i++) if (!a_cach(o.ea + AW'(i))) qe.push_back({1'b1, o.ea + AW'(i), gold[o.ea + AW'(i)]});
+			end
+			if (o.wr) begin
+				n_st++;
+				for (int i = 0; i < nb(o); i++) if (o.wide == 2'd0 || o.be[15-i]) begin
+					gold[o.ea + AW'(i)] = o.d[8*(15-i) +: 8];
+					if (!a_cb(o.ea + AW'(i))) qe.push_back({1'b0, o.ea + AW'(i), o.d[8*(15-i) +: 8]});
+				end
+			end
+		end
+		if (kill && redir) begin
+			automatic op_t o = op[cp % M]; automatic int k; automatic logic [31:0] fa; automatic logic ma, atc;
+			n_flt++; fa = 32'(o.ea); ma = 1'b0; atc = 1'b1;
+			if ((o.wr || o.wi) && a_wp(o.ea)) ;
+			else if ((o.wr || o.wi) && a_wp(o.ea + AW'(nb(o) - 1))) begin
+				if (o.wide == 2'd0) ma = 1'b1;
+				else begin fa += 32'((64 - int'(o.ea[5:0])) / 4 * 4); ma = o.ea[1:0] != 2'd0; end
+			end
+			else if (first_bad(o, k)) begin fa += 32'(4 * k); atc = 1'b0; end
+			else fail("a fault without a reason");
+			if (wb_ea != fa || wb_ssw[11] != ma || wb_ssw[10] != atc) begin $display("%0d bytes at %05x: address %08x, must be %08x, MA %b, must be %b, ATC %b", nb(o), o.ea, wb_ea, fa, wb_ssw[11], ma, wb_ssw[10]); fail("the frame of a fault"); end
+			for (int i = 0; i < nb(o); i++) if (o.rd && !a_cach(o.ea + AW'(i))) fail("(bench) a device's load has faulted");
+		end
+		if (ev && !ev_err) for (int i = 0; i < 4; i++) if (ev_be[3-i]) begin
+			automatic logic [AW-1:0] a = {ev_addr[AW-1:2], 2'(i)};
+			if (ev_rd ? !a_cach(a) : !a_cb(a)) begin qb.push_back({ev_rd, a, ev_data[8*(3-i) +: 8]}); n_dev++; end
+		end
+		while (qe.size() != 0 && qb.size() != 0) begin
+			if (qe[0] != qb[0]) begin $display("on the bus: read %b %05x %02x, must be: read %b %05x %02x", qb[0][AW+8], qb[0][AW+7:8], qb[0][7:0], qe[0][AW+8], qe[0][AW+7:8], qe[0][7:0]); fail("order or bytes on the bus"); end
+			void'(qe.pop_front()); void'(qb.pop_front());
+		end
+		if (qb.size() > 32) fail("accesses on the bus that no program has made");
+		if (mp.bad != 0) fail("the handshake of the memory port");
+	end
+
+	//---------------------------------------------------------------- what must have been met
+	localparam int NC = 13;
+	int cov [NC] = '{default: 0};
+	string cname [NC] = '{"both lines in one pass", "a load over a 16 KB border in two passes", "port B taken from a load by a fill", "a pair of a fill waits while a store wants the port", "a store with holes", "a store without a byte",
+		"a wide store's data comes when its entry is the first", "a wide load meets that entry", "a 16-byte store waits for port A", "a 16-byte store to the bus waits for the RAMs", "a second pass takes lanes from the hold register", "a protected second line", "a 16-byte store over a line's end"};
+	logic [63:0] off16 = '0, off8 = '0;
+	generate if (LSW == 16) begin : g_cov
+		always @(negedge clk) if (!rst) begin
+			if (dut.v3 && dut.cr3 && dut.h23 && !ex_slow && !kill) cov[0]++;
+			if (commit && ow.rd && ow.ea[13:6] == '1 && int'(ow.ea[5:0]) + nb(ow) > 64) cov[1]++;
+			if (dut.g_w16.ldw && dut.g_w16.fp_must) cov[2]++;
+			if (dut.fp_v && dut.dw_pend) cov[3]++;
+			if (dut.pop && dut.sb[dut.sr].wide && dut.shol[dut.sr]) cov[4]++;
+			if (dut.pop && dut.hd_none) cov[5]++;
+			if (dut.dw_pend && dut.g_w16.wait_d) cov[6]++;
+			if (dut.late && d1_v && o1.rd && dut.os[dut.late_i].any) cov[7]++;
+			if (dut.dw_pend && dut.sb[dut.sr].dbl && dut.g_w16.ld1) cov[8]++;
+			if (dut.dw_pend && !dut.sb[dut.sr].loc && !dut.hd_ok && !dut.g_w16.wait_d) cov[9]++;
+			if (commit && ow.rd && sw_.hold && dut.part_ok) cov[10]++;
+			if (kill && redir && dut.hwf) cov[11]++;
+			if (commit && ow.wr && ow.wide[1] && ow.ea[5:0] > 6'h30) cov[12]++;
+			if (s1.v && s1.part) begin if (d1.wide[1]) off16[d1.ea[5:0]] = 1'b1; if (d1.wide[0]) off8[d1.ea[5:0]] = 1'b1; end
+		end
+	end endgenerate
+
+	//---------------------------------------------------------------- the run
+	int idle = 0, cpq = 0;
+	always @(posedge clk) begin idle <= cp != cpq || rst || pausing ? 0 : idle + 1; cpq <= cp; if (idle > 20000) fail("nothing happens"); end
+	task automatic settle();                           // everything to memory, and compare
+		while (cp != ngen) @(posedge clk);
+		pausing <= 1'b1;
+		repeat (4) @(posedge clk);
+		flush <= 1'b1;
+		for (int i = 0; !flushed; i++) begin @(posedge clk); if (i > 200000) fail("the flush does not end"); end
+		flush <= 1'b0;
+		while (dw_busy || lq_busy) @(posedge clk);
+		repeat (4) @(posedge clk);
+		for (int a = 0; a < 1 << AW; a++) if (gold[a] !== mp.mem[a >> 2][8*(3 - a % 4) +: 8]) begin $display("at %05x: %02x, must be %02x", a, mp.mem[a >> 2][8*(3 - a % 4) +: 8], gold[a]); fail("memory is wrong"); end
+		if (qe.size() != 0) fail("bytes that never came on the bus");
+		pausing <= 1'b0;
+	endtask
+	initial begin
+		if (!$value$plusargs("n=%d", n_rand)) n_rand = 40000;
+		if (!$value$plusargs("seed=%d", seed)) seed = 1;
+		err = $test$plusargs("err") != 0; dir = $test$plusargs("dir") != 0; cover_ = $test$plusargs("cover") != 0;
+		#1 void'($urandom(seed));
+		for (int a = 0; a < 1 << (AW - 2); a++) begin mp.mem[a] = $urandom; for (int b = 0; b < 4; b++) gold[4 * a + b] = mp.mem[a][8*(3-b) +: 8]; end
+		n_dir = KINDS * 64 * STEPS; if (dir) n_rand = 0;
+		total = n_dir + n_rand;
+		repeat (5) @(posedge clk);
+		rst <= 1'b0;
+		while (ngen < total) begin
+			if (ngen - cp < 8) begin
+				op[ngen % M] = ngen < n_dir ? directed(ngen) : random();
+				ngen = ngen + 1;
+				if (ngen == n_dir || (ngen > n_dir && ngen % 4096 == 0)) begin
+					settle();
+					de <= rnd(4) != 0;
+					if (err) begin bad_a = {4'(rnd(10)), 8'(rnd(3) - 1), 6'(rnd(64))}; mp.berr_on = 1'b1; mp.berr_a = 32'(bad_a); end
+				end
+			end
+			else @(posedge clk);
+		end
+		settle();
+		if (LSW == 16) for (int i = 0; i < NC; i++) $display("%7d  %s", cov[i], cname[i]);
+		if (LSW == 16) $display("offsets seen in a second pass: 16 bytes %016x, 8 bytes %016x", off16, off8);
+		if (cover_ && LSW == 16) begin
+			for (int i = 0; i < NC; i++) if (cov[i] == 0 && !(i == 0 && !TWO_LN)) fail({"never met: ", cname[i]});
+			if (off16[63:49] != '1 || off8[63:57] != '1) fail("offsets that no second pass has had");
+		end
+		$display("PASS tb_dcw: %0d loads, %0d stores, %0d faults, %0d bytes in order on the bus, %0d clocks", n_ld, n_st, n_flt, n_dev, $time / 10);
+		$finish;
+	end
+endmodule
+`default_nettype wire
