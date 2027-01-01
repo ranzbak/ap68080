@@ -1,0 +1,69 @@
+# T087: the contract between the parts
+
+2027-01-01. Reasons and figures: `T087-design.md` (unit), `T087-path.md` (path). Who has to change something here tells the other parts first.
+
+## Switches (`ap68080_pkg.sv`, parameters of the core)
+| Name | Values | Off |
+|---|---|---|
+| `LSW` | bytes a step between data cache and AMMX or FPU: 4, 16 | 4 = today's logic, clock for clock |
+| `AMMX128` | 0, 1 | 0 = today's logic; codes with bit 6 set are line F |
+| `PAIR_V` | 0, 1: an integer instruction beside an AMMX step | 0 |
+
+`AMMX128=1` needs `LSW=16` and `X080` (checked at elaboration). Plain SystemVerilog: RAMs through `ap68080_lutram`, `ap68080_bram` and a true dual port wrapper with 9-bit lanes in `ap68080_ram.sv`; multipliers by inference; Xilinx primitives only behind `XC7`.
+
+## Cache <-> units (`LSW=16`)
+| Signal | Width | Meaning |
+|---|---|---|
+| `ag_t.wide` (new) | 2 | 0: as `size` says; 1: 8 bytes; 2: 16 bytes. With 1 and 2 `size` is long word, for the frames |
+| `ld_q` | 32 | as today, always the first 4 bytes of the operand |
+| `ld_w` (new) | 128 | EX, with `ld_q`: the operand's first byte in bits 127-120. 8 bytes: bits 63-0 undefined |
+| `ld_ex`, `ld_wb` | 1 | never for a wide load |
+| `st_w` (new) | 128 | WB: a wide store's data, first byte in bits 127-120, from DC2 or from the unit |
+| `ex_half` (new) | 2 | with a fault: number of the first long word that failed; FA = `ea` + 4 x it |
+| `dw_w` (new) | 128 | the store that leaves, first byte of the 16-byte block on top |
+| `dw_ln` | 1 | now also: one block of 16 bytes out of the buffer |
+
+Rules
+1. One wide access is one group and one pass through DC1 to DC3, at any address inside a line; loads over a line's end too, when both lines are here and DTT0/1 judge them the same.
+2. Row of lane l: `ea[13:3]`, plus 1 if `l < ea[2:0]`, plus 1 on port B. The count goes on into the set.
+3. Port B: wide load of 16 bytes, then a fill, then a store. A store of 16 bytes leaves only when DC1 has no load. A fill that cannot wait makes the load a conflict.
+4. A store is one entry of the buffer, two if it crosses a line (`push2`). Entry: line, first byte, last byte, data by lanes in two rows, ways, `loc`, `winfo`.
+5. Forwarding from the buffer only, for loads of up to 8 bytes that one entry covers. Every other overlap: conflict.
+6. Not cachable: long words on the bus, lowest first, each once.
+7. All bytes or none: a killed group has written no register, no An and no entry.
+8. The bus port (`mem_*`) does not change. A 16-byte write uses the signals of `LINE_WB` with one block.
+
+## Microcode
+| Routine | `LSW=4` | `LSW=16` |
+|---|---|---|
+| `AM_M` | LDH, EXM | EXM, wide 1 |
+| `AM_BM` | LDH, BSM, BS2 | BSM, wide 1; BS2 |
+| `AM_2M` | LDH, EXM, SEC | EXM, wide 1; SEC |
+| `AM_ST` | STH, STL | STQ, wide 1 |
+| `AM_PS` | STH, STL | PKL (to the unit's store register), STQ from it |
+| `FPU_K_LD8` | LD, LAST | LAST, wide 1: a = bits 127-96 of `ld_w`, b = 95-64; `cond 10` with it |
+
+`AM_SM` (STOREC, STOREM, STOREM3) stays.
+
+**Distances that issue keeps** (between leaving RR): AMMX result to AMMX 2; to store data 5 with `LSW=4`, 2 with `LSW=16`; to D0-D7 read by an integer instruction 4. The unit's result must lie in a register at the start of the store's WB when the store left RR 2 clocks later.
+
+## One table of opcodes
+`tools/v128.py` is the only place with 128-bit opcodes. A line: name, code (word 2 bits 7-0), fixed bits of the b field, kind (`EA_B_D`, `EA_D`, `PAIR`, `STORE`, `LIST_V`, `LIST_D`, `LIST_A`, `SPLAT`, `MASK`), operation, bytes in memory.
+It writes `rtl/gen/ap68080_v128.svh`, `ref/gen_v128.h` and `tb/asm/v128.i` (macros). When Apollo moves a code, this file changes and nothing else. `00` and `02` with bit 6 clear keep today's meaning.
+
+## Decoder -> issue -> unit
+- Register numbers have 6 bits: 0-31 as today's wide file, 32-63 = V0-V31. Waiting and forwarding compare all 6.
+- A uop has `v` (128-bit form) and a step: EXV (operation, also with a wide load), BS1 and BS2 (multiply), SEC (second result of a pair), PKL, STV.
+- SEC takes a and b from the operand registers; they change only with `ex_v`.
+- Lists: MOVEM's walker; the base register moves with the last step; no interrupt inside.
+- SPLAT Dn and STOREMask read Dn as operand b of the integer side.
+- No register inside the unit carries a value from one instruction to the next.
+
+## CAS, CMP2 and the moves
+`$0AC0`, `$0CC0`, `$0EC0` (never `xxFC`) and `$04C0` with bit 10 of word 2 set, in the modes of the design's section 2: the 128-bit moves. Everything else there is CAS, CAS2, CMP2, CHK2 as now. With `AMMX128=0`: today's decoding, `m16u` included.
+
+## Traps
+Line F, vector 11, PC of the instruction, decided in the decoder before any access: a code not in the table; a fixed field with another value; StartReg + Count over 31; d = 31 for a pair; A = 1 with an address mode; #imm as a destination.
+
+## Done means
+Path: `T087-path.md` section 11. Unit: `T087-design.md` section 8. Both: with the switches off every program of `tb/run_tests.sh` takes today's clocks, and the 64-bit AMMX tests pass with them on.
