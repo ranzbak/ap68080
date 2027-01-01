@@ -3,6 +3,7 @@ t_v128_cas
 t_v128_dist
 t_v128_ea
 t_v128_ext
+t_v128_unit
 t_v128_fill
 t_v128_flt
 t_v128_fw

@@ -230,48 +230,61 @@ wire   [3:0] ipl_sk = ({ipl_20, ipl_lvl} & ~ipl_lagm) | (ipl_old & ipl_lagm);
 );
 
 // +sndq=<n>: a sound unit asks for a line that the CPU has stored into lately, 20 to 20 + n clocks behind the last answer (EXT_SOUND).  At the answer memory must hold what was stored when it asked, or something newer.
-// Only the first megabyte is compared: memory repeats every megabyte, a store through another megabyte ends the comparison with what was stored before.
+// Memory repeats every megabyte: a byte is compared if its last store came through the same one.  Printed at the end: how often a store of 8 or 16 bytes came into the line that is asked for,
+// 0 to 31 clocks in front of the question, and as many behind it.
 logic        snq = 1'b0, sno;
 logic [31:6] snl = '0, rec [8];
 `ifndef NETLIST
 int          sndq = 0, sgap = 1000, ep = 1, n_sq = 0, n_sb = 0, slong = 0, st_ = 0;
 logic  [7:0] shd [1 << 20], sqw [64];
 int          she [1 << 20];
+logic [11:0] shu [1 << 20];
+int          tw [logic [31:6]], ha [32], hb [32];
+function automatic logic smem(input logic [31:0] a); smem = a[31:20] != 12'h00D && a[19:12] != 8'h0F; endfunction
 logic [63:0] sqv = '0;
-initial begin if (!$value$plusargs("sndq=%d", sndq)) sndq = 0; for (int i = 0; i < 8; i++) rec[i] = '0; for (int i = 0; i < (1 << 20); i++) she[i] = 0; end
+initial begin if (!$value$plusargs("sndq=%d", sndq)) sndq = 0; for (int i = 0; i < 8; i++) rec[i] = '0; for (int i = 0; i < (1 << 20); i++) she[i] = 0; for (int i = 0; i < 32; i++) begin ha[i] = 0; hb[i] = 0; end end
 function automatic logic [19:0] six(input logic [31:0] a); six = a[19:0]; endfunction
 logic        ws_ = 1'b0; logic [31:0] wsa = '0; int wsn = 0;       // LSW=16: a store of 8 or 16 bytes has gone into the store buffer: its data come a clock later, and until then these bytes are not compared
 always_ff @(posedge clk) if (sndq != 0) begin
 	ws_ <= rst_n && dut.backend.dcache.st_push && dut.backend.dcache.mw.w != 2'd0; wsa <= dut.backend.dcache.mw.ea; wsn <= dut.backend.dcache.mw.w[1] ? 16 : 8;
-	if (ws_ && wsa[31:20] == '0) for (int i = 0; i < wsn; i++) if (dut.backend.dcache.st_be[15 - i]) begin logic [19:0] x; x = six(wsa + i); shd[x] <= dut.backend.dcache.st_w[8 * (15 - i) +: 8]; she[x] <= ep; end
+	if (ws_ && smem(wsa)) begin
+		logic [31:6] l1; l1 = 26'((wsa + wsn - 1) >> 6);
+		for (int i = 0; i < wsn; i++) if (dut.backend.dcache.st_be[15 - i]) begin logic [19:0] x; x = six(wsa + i); shd[x] <= dut.backend.dcache.st_w[8 * (15 - i) +: 8]; she[x] <= ep; shu[x] <= wsa[31:20]; end
+		rec[$urandom_range(7)] <= l1; tw[wsa[31:6]] = cycles; tw[l1] = cycles;
+		if (snq && !sno && st_ < 32 && (snl == wsa[31:6] || snl == l1)) hb[st_] <= hb[st_] + 1;
+	end
 	if (dut.backend.dcache.st_push && dut.backend.dcache.mw.w != 2'd0) for (int i = 0; i < (dut.backend.dcache.mw.w[1] ? 16 : 8); i++) begin logic [19:0] x; x = six(dut.backend.dcache.mw.ea + i); she[x] <= 0; end
 	st_ <= snq && !sno ? st_ + 1 : 0; if (st_ > slong) slong <= st_;
-	if (dut.backend.dcache.push && dut.backend.dcache.push_e.a.ln[31:20] == '0 && dut.backend.dcache.push_e.a.ln[19:12] != 8'h0F) begin
+	if (dut.backend.dcache.push && smem({dut.backend.dcache.push_e.a.ln, 6'd0})) begin
 		rec[$urandom_range(7)] <= dut.backend.dcache.push_e.a.ln;
 		for (int l = 0; l < 8; l++) if (dut.backend.dcache.push_e.a.be[l]) begin
 			logic [19:0] x; x = six({dut.backend.dcache.push_e.a.ln, l < 4 ? dut.backend.dcache.push_e.a.ie : dut.backend.dcache.push_e.a.io, 3'(l)});
-			shd[x] <= dut.backend.dcache.push_d[8 * (3 - l % 4) +: 8]; she[x] <= ep;
+			shd[x] <= dut.backend.dcache.push_d[8 * (3 - l % 4) +: 8]; she[x] <= ep; shu[x] <= dut.backend.dcache.push_e.a.ln[31:20];
 		end
 	end
-	if (!rst_n || (dut.backend.dcache.cm && !dut.backend.dcache.cm_op.push) || (ev && ev_err) || (dut.backend.dcache.push && dut.backend.dcache.push_e.a.ln[31:20] != '0) || pk_cnt != 0 || pk_wait != 0) ep <= ep + 1;
+	if (!rst_n || (dut.backend.dcache.cm && !dut.backend.dcache.cm_op.push) || (ev && ev_err) || pk_cnt != 0 || pk_wait != 0) ep <= ep + 1;
 	if (!rst_n) begin snq <= 1'b0; sgap <= 1500; end
 	else if (sgap != 0) sgap <= sgap - 1;
 	else if (!snq && !sno) begin
 		logic [31:6] n; n = rec[$urandom_range(7)];
 		snq <= 1'b1; snl <= n; n_sq <= n_sq + 1;
-		for (int i = 0; i < 64; i++) begin sqw[i] <= shd[six({n, 6'(i)})]; sqv[i] <= she[six({n, 6'(i)})] == ep; end
+		for (int i = 0; i < 64; i++) begin sqw[i] <= shd[six({n, 6'(i)})]; sqv[i] <= she[six({n, 6'(i)})] == ep && shu[six({n, 6'(i)})] == n[31:20]; end
+		if (tw.exists(n) && cycles - tw[n] < 32) ha[cycles - tw[n]] <= ha[cycles - tw[n]] + 1;
 	end
 	else if (snq && sno && !lq_busy) begin
 		snq <= 1'b0; sgap <= 20 + $urandom_range(sndq); if (sqv != '0) n_sb <= n_sb + 1;
 		for (int i = 0; i < 64; i++) begin
 			logic [31:0] ad; logic [7:0] v; ad = {snl, 6'(i)}; v = mem.mem[ad[19:2]][8 * (3 - ad[1:0]) +: 8];
-			if (sqv[i] && she[six(ad)] == ep) begin
+			if (sqv[i] && she[six(ad)] == ep && shu[six(ad)] == ad[31:20]) begin
 				if (v != sqw[i] && v != shd[six(ad)]) begin $display("FAIL: the sound reads %02x at %08x, stored was %02x, now %02x, cycle %0d pc %08x", v, ad, sqw[i], shd[six(ad)], cycles, debug_pc); $finish; end
 			end
 		end
 	end
 end
-final if (sndq != 0) $display("SNDQ %0d questions, %0d lines compared, the longest answer %0d clocks", n_sq, n_sb, slong);
+final if (sndq != 0) begin
+	$display("SNDQ %0d questions, %0d lines compared, the longest answer %0d clocks", n_sq, n_sb, slong);
+	$write("SNDQ wide stores in front"); for (int i = 0; i < 32; i++) $write(" %0d", ha[i]); $write("; behind"); for (int i = 0; i < 32; i++) $write(" %0d", hb[i]); $write("\n");
+end
 `endif
 
 // +cb: dc_cb belongs to the address of the clock before
