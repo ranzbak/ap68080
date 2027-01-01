@@ -54,14 +54,17 @@ It writes `rtl/gen/ap68080_v128.svh`, `ref/gen_v128.h` and `tb/asm/v128.i` (macr
 ## Decoder -> issue -> unit
 - Register numbers have 6 bits: 0-31 as today's wide file, 32-63 = V0-V31. Waiting and forwarding compare all 6.
 - A uop has `v` (128-bit form) and a step: EXV (operation, also with a wide load), BS1 and BS2 (multiply), SEC (second result of a pair), PKL, STV.
-- SEC takes a and b from the operand registers; they change only with `ex_v`.
+- SEC takes a and b from the operand registers. They load with `ex_v` and a step other than SEC: SEC has `ex_v` too, and would overwrite them in T+1 before it uses them in T+2.
+- The second register of a pair is d + 1 over all 5 bits, with the carry into bit 4 (V15:V16). The 64-bit form keeps its `d OR 1`.
+- BSEL reads a, b and d, the unit has two read ports at that time: two steps, BS1 and BS2, as in 64 bits.
+- STOREMask, one step: V[b] goes the way of every store (third copy, DC2), Dn through port a. `st_be` (16 bits, bit 15 = first byte) is valid in WB, behind a register read and one multiplexer, not out of a register; all ones with every other store.
 - Lists: MOVEM's walker; the base register moves with the last step; no interrupt inside.
 - **Operands in data registers.** D0-D7 are in the low file, D8-D31 (E0-E23) in the wide file inside the AMMX unit; the register's number tells which, so each of these forms needs both ways.
   `v128_dec` marks the field: `dn_ea` (SPLAT: mode 000, 001 and A), `dn_d` (STOREMask), `dn_b` (the lists), `dn_b` and `dn_d` (TEX, REX); `vmove_dec`: `cnt`.
 
   | Form | D0-D7 | D8-D31 |
   |---|---|---|
-  | SPLAT, STOREMask | low file, operand b of the integer side (`ARCHITECTURE.md` 8) | wide file, read port d (the third one, which reads STOREM's mask today), bits 31-0; nothing goes through the integer side |
+  | SPLAT, STOREMask | low file, operand b of the integer side (`ARCHITECTURE.md` 8) | wide file, read port a with the field's number (STOREM's mask goes that way today, step MSK; there is no port d), bits 31-0. V operands come from their own RAMs, so port a is free in this step |
   | DATASTM, DATALDM | low file, as MOVEM | wide file: the store's copy; bits 31-0 written, 63-32 kept |
   | TEX, REX (Dm, Dn), the count of the counted moves | low file | wide file through the temporaries T4 and T5 (`PRE_*`, `POST_*`), as other integer instructions with E registers |
 

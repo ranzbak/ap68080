@@ -208,7 +208,7 @@ Board, image i13a, RiVA 0.55 unmodified, 640x360, 751 pictures, no sound, no ski
 |---|---:|
 | Register to register; VLOADM and VSTOREM for each register | 1 |
 | Operand in memory with the operation | 1 |
-| Multiply, operand in a register or in memory | 2 |
+| Multiply, BSEL; operand in a register or in memory | 2 |
 | Pair d:d+1 | 2 |
 | PACKUSWB, PACKPIX to memory | 2 |
 | STOREMask | 1, and Dn read from the integer file |
