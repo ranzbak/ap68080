@@ -119,7 +119,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		end
 	end endgenerate
 	// the sound
-	logic [31:0] sad; logic [7:0] was [64]; int sgap = 0, n_snd = 0, n_sdir = 0;
+	logic [31:0] sad; logic [7:0] was [64], wasa [64]; logic okq = 1'b0; int sgap = 0, n_snd = 0, n_sdir = 0;
 	int slow = 0, nfl = 0, behind = 0, late = 0, swt = 0, swmax = 0, n_sbus = 0, n_sps = 0, n_scut = 0; logic drd = 1'b0, sdirty, swown, did = 1'b0; int n_ovt = 0; ap68080_pkg::dcop_t cm_was; logic [31:12] cm_pg;
 	localparam int SNDMAX = 1000;            // (the memory of some seeds is slower than the board's; twice as much where it is slow and every long word is a cycle of its own, where 750 is the limit: sim/kick/natty.sh wait of MinimigAGA_TC64)
 	always_comb begin
@@ -164,6 +164,8 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 			begin errors++; $display("FAIL extw seed %0d clock %0d: a CPUSH goes on as another", seed, now); end
 	end
 	always_ff @(posedge clk) if (SOUND) begin
+		okq <= snd_ok;
+		if (snd_ok && !okq) for (int i = 0; i < 64; i++) wasa[i] = sh[ph({sad[31:6], 6'(i)})];      // (with LINE_WB the look at memory comes some clocks behind the answer: the CPU may have stored two more by then)
 		if (!rst_n) begin snd_req <= 1'b0; sgap <= 1000; end
 		else if (sgap != 0) sgap <= sgap - 1;
 		else if (!snd_req && !snd_ok) begin
@@ -179,7 +181,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 				logic [AW-1:0] p; logic [7:0] v;
 				p = ph({sad[31:6], 6'(i)}); v = m[p];
 				if (pv && p[AW-1:2] == pa[AW-1:2] && pb[3 - p[1:0]]) v = pd[8 * (3 - p[1:0]) +: 8];
-				if (v != was[i] && v != sh[p]) begin errors++; $display("FAIL extw seed %0d clock %0d: the sound reads %02x at %08x, stored was %02x, now %02x", seed, now, v, {sad[31:6], 6'(i)}, was[i], sh[p]); end
+				if (v != was[i] && v != wasa[i] && v != sh[p]) begin errors++; $display("FAIL extw seed %0d clock %0d: the sound reads %02x at %08x, stored was %02x, now %02x", seed, now, v, {sad[31:6], 6'(i)}, was[i], sh[p]); end
 				if (v != was[i]) n_sdir <= n_sdir + 1;
 			end
 		end
