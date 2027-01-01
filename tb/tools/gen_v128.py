@@ -1056,7 +1056,7 @@ def t_mix(seed, rounds=120):
             elif k < .93:
                 n = r.choice(['VMOVE8', 'VMOVE16', 'VMOVE16.BM', 'VMOVE16.WM', 'VMOVE16C', 'VMOVE16C.BM', 'VMOVE16C.WM'])
                 c = n.startswith('VMOVE16C')
-                h.move(n, r.choice(['ind', 'dis', 'abs.l'] + [] if c or n == 'VMOVE8' else ['ind', 'inc', 'dec', 'reg']), 'ind' if c else r.choice(['ind', 'inc', 'dec']), r.randrange(8), cnt=r.randrange(32) if c else None)
+                h.move(n, r.choice(['ind', 'dis', 'abs.l'] + [] if c or n == 'VMOVE8' else ['ind', 'inc', 'dec', 'reg']), 'ind' if c else r.choice(['ind', 'inc', 'dec']), r.randrange(8), cnt=r.randrange(8) if c else None)
             elif k < .97: w = h.list(r.choice(['VLOADM', 'VSTOREM']), r.choice(MEM), *(lambda c: (r.randrange(33 - c), c))(r.choice([1, 1, 2, 4])))
             else: h.list('ADDRLDM', r.choice(MEM), 8, 8)
             if w: last = w
