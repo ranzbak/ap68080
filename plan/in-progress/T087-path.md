@@ -115,6 +115,18 @@ For programs of today, 64 bits, clocks with the data in the cache:
 | mpega, good mode (the usual one) | | nothing to notice | 28 AMMX instructions, outside the inner loops |
 | mpega, fast mode | | at most 10 % | E: 37 loads, 39 stores, 68 operands in memory among 290 AMMX instructions |
 
+Measured 2027-01-01 (`~/.cache/v01/loops`, 96 turns, data in the cache, the image's switches, cache of 3e514ca in P2's core), clocks a turn:
+| Loop | LSW=4 | LSW=16, `TWO_LN=0` | LSW=16, `TWO_LN=1` |
+|---|---:|---:|---:|
+| Half a pixel across, 8 bytes, source aligned / 3 bytes off | 14.3 / 14.8 | 9.6 / 12.3 | **7.0 / 7.0** |
+| ... both directions | 36.2 / 36.5 | 28.2 / 33.7 | **23.0 / 23.0** |
+| ... across, added | 16.8 / 16.8 | 11.6 / 14.3 | **9.0 / 9.0** |
+| AMMX copy, 8 bytes | 6.0 | 3.0 | 3.0 |
+| Masagin, alpha run, 4 pixels | 32.2 | 27.2 | 27.2 |
+| Ink: blend, mean, solver | 19 / 14.5 / 29 | 13 / 10 / 21 | 13 / 10 / 21 |
+
+So the second copy of the tags saves 21 clocks for each load over a line's end: 19 to 43 % of the motion loops, nothing where the data is aligned. In the film counted for section 9 (3,387 crossings a picture) that is 0.63 ms of a picture of about 40 ms.
+
 Stops inside the part, each with all tests green:
 1. Lanes with addresses of their own, port A only: 64-bit LOAD, STORE, operands in one step, PACKUSWB, store data in WB. Already worth an image.
 2. Both ports: 16 bytes (tested from the bench, no instruction uses it yet).
