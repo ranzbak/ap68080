@@ -409,6 +409,8 @@ the instruction in EX, then 11 clocks to the first uop of the routine in WB. Mea
 | `ap68080_ammxv.sv` | new | the same unit with the 128-bit form and V0-V31, in place of `ap68080_ammx.sv` with `AMMX128=1` (T087) |
 | `ap68080.sv` | new | top |
 
+**The microcode ROM has 1,024 words, and 954 of them are used** (`tools/ucode.py` prints the number at every run; a jump has 10 bits). Look here before adding a routine: 70 words are left.
+
 **Divide** (`ap68080_div.sv`, T065). Not iterative: twelve clocks in a row, each with its own multipliers, so nothing is multiplexed; it uses DSP blocks (18), which are free, instead of LUTs.
 Divisor and dividend are multiplied by the same power of two, each with its own sign, so that both are positive and the divisor is D' in [2^31, 2^32]. A table of 512 straight lines gives
 1/D' from below with an error under 2^-17.9. Two estimates of 16 bits (q1, q2) follow, each with its exact remainder; q1 * 2^16 + q2 is the quotient or one more, and the sign of the second
