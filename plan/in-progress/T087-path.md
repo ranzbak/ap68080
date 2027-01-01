@@ -129,6 +129,52 @@ Measured 2027-01-01 (`~/.cache/v01/loops`, 96 turns, data in the cache, the imag
 
 So the second copy of the tags saves 21 clocks for each load over a line's end: 19 to 43 % of the motion loops, nothing where the data is aligned. In the film counted for section 9 (3,387 crossings a picture) that is 0.63 ms of a picture of about 40 ms.
 
+**Accesses that meet a store under way** (1f15474: P1's halves from two stores, and three waits in `ap68080_agen.sv`). Without them such an access is issued again, 8 to 12 clocks.
+1. A load that was issued again because a store in front of it was too close waits in RR the next time, until the cache can forward (3 clocks behind a store of 4 bytes or less, 5 behind a wider one). Two such loads are kept, by the PC's bits 12-1; one that overlaps no store any more is forgotten.
+2. A load waits while 16-byte stores under way would not find room in the store buffer behind it. It is the load that waits: when the fifth store is in RR, nobody knows yet whether loads follow.
+3. What follows a store over a line's end leaves RR 3 clocks after it, not when it has committed.
+
+They change the time only. 1 and 2 look at shift registers that move every clock, so they end after 7 clocks at most, whatever stands still; an assertion checks it.
+
+Measured, copyback, data in the cache, clocks a round, 0 / 1 / 2 / 3 clocks between the last store and the load:
+| Row | LSW=4 | LSW=16, before | LSW=16, now |
+|---|---|---|---|
+| 2 MOVE.L, FMOVE.D load | 5.5 / 5.6 / 6.5 / 7.4 | 12.6 / 12.6 / 13.5 / 14.4 | 6.6 / 6.6 / 6.5 / 6.4 |
+| FMOVE.D store, FMOVE.D load | 7.4 / 8.5 / 9.5 / 10.4 | 13.4 / 14.5 / 15.5 / 8.4 | 8.4 / 8.5 / 8.5 / 8.4 |
+| FMOVE.D store, 2 MOVE.L loads | 6.4 / 6.5 / 7.4 / 8.4 | 13.4 / 13.5 / 14.4 / 15.4 | 8.5 / 8.5 / 8.4 / 8.4 |
+| STORE, LOAD | 5.4 / 6.4 / 7.4 / 8.4 | 11.4 / 12.4 / 13.4 / 14.3 | 7.4 / 7.4 / 7.4 / 7.4 |
+| the first row, write-through | 8.7 / 8.7 / 8.7 / 8.6 | 12.6 / 12.6 / 13.5 / 14.4 | 8.8 / 8.8 / 8.7 / 8.7 |
+
+| Loop | LSW=4 | LSW=16, before | LSW=16, now |
+|---|---:|---:|---:|
+| f(double, double), arguments from memory / constants / FP registers | 18.5 / 14.5 / 18.5 | 25.5 / 21.5 / 23.4 | 19.5 / 15.5 / 17.5 |
+| four doubles from FP registers | 38.5 | 40.5 | 34.5 |
+| a conflict in every other round only (the worst case of wait 1) | 13.3 | 15.3 | 16.8 |
+| y = a * x + y, doubles, no conflict | 28.8 | 26.8 | 26.8 |
+| 1 FMOVE.D store at 60 of a line, 12 clocks behind it | 16.5 | 37.5 | 25.5 |
+| ... at 61 | 38.5 | 37.5 | 25.5 |
+| 32 FMOVE.D stores, aligned / at 4 mod 8 / odd | 129.7 / 129.6 / 217.6 | 97.6 / 185.6 / 185.7 | 97.6 / 137.7 / 137.6 |
+| B's row pass of the DCT, 8 x 8 words, 128 bits, unrolled | | 91.8 | 84.0 |
+| B's DCT + add, a block, 128 bits, unrolled | | 221.8 | 214.0 |
+
+Main has accepted that f(double, double) and the two MOVE.L stay 1 clock behind LSW=4.
+
+**How often programs do it** (simulator with the image's switches, `+slowack=28 +wrack=7`; loads and stores of 8 bytes):
+| Program | Clocks | Loads | on a store under way | Stores | over a line's end |
+|---|---|---:|---:|---:|---:|
+| Ink, real pictures | 8.5 M, whole | 194,194 | 0 | 52,080 | 4,020 |
+| Masagin, the CPU draws | 6.9 M, whole | 29,189 | 0 | 173,869 | 0 |
+| Masagin, with the engine | 10.0 M, whole | 0 | 0 | 0 | 0 |
+| Garden, with the engine | 6.3 M, whole | 0 | 0 | 0 | 0 |
+| Garden, without it | **part**, the first 7.5 M | 0 | 0 | 0 | 0 |
+| Mesh | 8.6 M, whole | 0 | 0 | 0 | 0 |
+| Beta, one picture | 0.1 M, whole | 0 | 0 | 0 | 0 |
+| Bad Apple, with the engine | 2.0 M, whole | 0 | 0 | 0 | 0 |
+| Gravity | **part**, the first 3.5 M, not as far as the cubes or the eye | 0 | 0 | not counted | not counted |
+| RiVA, colour output | 1.1 M, the test program | 7,988 | 0 | 37,120 | 0 |
+
+Ink's 4,020 are about 1,300 a picture, most of them single, at 2 mod 4: 0.5 % of a picture at most (calculated), and such a store is dearer with `LSW=4`. So no dearer way for the line's end is needed. Open: the rest of Gravity, and mpega (no program for the simulator).
+
 Stops inside the part, each with all tests green:
 1. Lanes with addresses of their own, port A only: 64-bit LOAD, STORE, operands in one step, PACKUSWB, store data in WB. Already worth an image.
 2. Both ports: 16 bytes (tested from the bench, no instruction uses it yet).
