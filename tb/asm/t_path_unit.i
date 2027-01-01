@@ -3,7 +3,7 @@
 ; 0 to 7 clocks behind it.  Memory must have what lies in the blocks that this store names: both lines, or with a border of 64 KB between them only the second one
 ; or only the first (EXT_MAP; without it nothing is tested).
 ; Each distance with the lines not here, here, and changed, for both units and these three places: 432 turns, each in blocks that have never been named.
-; Failure: 1 memory	2 the cache	3 no line was ever in copyback mode.  Logged: turn, both addresses, got, expected.
+; Failure: 1 memory	2 the cache	3 no line was ever in copyback mode.  Logged: turn, both stores' addresses, the address, got, expected.
 VEC_AE	equ	unexp
 VEC_IRQ	equ	unexp
 	include	"t_path.i"
@@ -157,6 +157,9 @@ turn:	move.l	d5,d0			; the lines: a0 as the program sees them, a2 memory
 	lea	(SH).l,a3
 	bsr	cmp16
 	bsr	cmp16
+	cpushl	dc,(a4)			; (the next turn has the same memory by another address)
+	lea	64(a4),a5
+	cpushl	dc,(a5)
 	addq.l	#1,d5
 	cmp.l	#TURNS,d5
 	bne	turn
@@ -180,6 +183,8 @@ cmp16:	moveq	#15,d1
 .bad:	move.l	d5,(LOGREG).l
 	move.l	a0,(LOGREG).l
 	move.l	a1,(LOGREG).l
+	subq.l	#4,a5
+	move.l	a5,(LOGREG).l
 	move.l	d0,(LOGREG).l
 	move.l	-(a3),(LOGREG).l
 	bra	fail
