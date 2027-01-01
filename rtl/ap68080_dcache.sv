@@ -64,7 +64,8 @@ module ap68080_dcache
 	parameter bit EXT_MAP = ap68080_pkg::EXT_MAP,
 	parameter bit EXT_SOUND = ap68080_pkg::EXT_SOUND,
 	parameter bit LINE_WB = ap68080_pkg::LINE_WB,
-	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE
+	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
+	parameter int LSW = ap68080_pkg::LSW
 )(
 	input  wire logic                  clk, rst,
 	input  wire logic                  de,         // a miss fills a line (CACR.DE); lines that are there serve and take stores without it
@@ -103,6 +104,9 @@ module ap68080_dcache
 	output logic                       ld_ex, ld_wb,
 	output logic                       wb_slot,
 	output logic [31:0]                ld_q,       // EX
+	output logic [127:0]               ld_w,       // LSW=16: of a wide load (d1.wide); the first byte on top
+	input  wire logic [127:0]          st_w,       // ... the data of a wide store, one clock behind st_push, from a register
+	input  wire logic [15:0]           st_be,      // ... in the same clock, from a register: its bytes that are written, bit 15 the first: all of the operand, but for STOREMask
 	// EX
 	input  wire logic                  ex_w,       // the group stays in EX
 	output logic                       ex_rd,
@@ -154,6 +158,7 @@ module ap68080_dcache
 	input  wire logic                  dr_bad
 );
 	localparam int WAYS = 4;
+	assign ld_w = '0;
 	localparam int IW = $clog2(DC_KB * 1024 / WAYS / 64);      // set index
 	localparam int TW = 26 - IW;                                // tag
 	localparam int SW = $clog2(SB_N);
