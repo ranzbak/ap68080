@@ -4,6 +4,7 @@
 ; addresses are of one register.  A move whose load failed starts again: all as without the error.  (A store that fails is over: memory is not compared then.)
 ; Failure number: 100 x the case + 1 a0 or a1 in a handler (logged: PC, a0, a1, what they should be)	2 no trace behind it, or no interrupt
 ; 3 the result (logged: its place, want, have)	4 a load that failed, but PC is not the instruction's	5 fewer than 3 long words with an error.
+; 6 the size in the SSW of a load that failed: a line for a plain VMOVE16 between two places in memory (m1-m8, m20), else a long word
 ; Not for LOCK=1: the model takes a bus error anywhere in a wide load for one of its first long word
 ; Logged at a failure: the turn (0 none, 1-32 a bus error, 33 traced, 34 ... the clock of the interrupt + 33).
 W	equ	16
@@ -183,6 +184,18 @@ h_ae:	movem.l	d2/a2,-(sp)
 	beq.s	.w
 	moveq	#4,d7
 	cmp.l	(insn).l,d2
+	bne	bad
+	moveq	#6,d7
+	move.w	$C+8(sp),d2
+	and.w	#$60,d2
+	cmp.l	#m9,(insn).l
+	bcs.s	.ln
+	cmp.l	#m20,(insn).l
+	beq.s	.ln
+	tst.w	d2
+	bne	bad
+	bra.s	.e
+.ln:	cmp.w	#$60,d2
 	bne	bad
 	bra.s	.e
 .w:	move.l	#1,(wf).l
