@@ -109,6 +109,10 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 
 	//---------------------------------------------------------------- the screen (S05's registers, the length of H01)
 	logic [15:0] smode = '0, smod = '0, ah = '0; logic [31:0] sptr = '0; logic half = 1'b0, cop = 1'b0, exempt = 1'b0;
+	// case 10.  +cw=<k>: what the Copper writes: 0 the modulo, 1 a mode of another length, 2 a mode, and the CPU's own was 0, 3 an address, 4 the mode 0 (+cper: off and on).  +cper=<n>: a new modulo every n clocks from then on (case 13: always).
+	// +fd=<n>: the flip and what follows it are in fast RAM, changed lines all, and begin n words behind the start of one: the fetch stops the CPU, as the sound's question does.  +fg=<n>: n words behind the flip a jump into the next such line.  +free: no write is on the bus then; +pre: the CPU has made the same flip before, so there is no push
+	int cw = 0, cper = 0, fd = -1, fg = -1; logic [15:0] cmo = '0; logic free = 1'b0, pre = 1'b0; initial begin free = $test$plusargs("free") != 0; pre = $test$plusargs("pre") != 0; end
+	initial begin void'($value$plusargs("cw=%d", cw)); void'($value$plusargs("cper=%d", cper)); void'($value$plusargs("fd=%d", fd)); void'($value$plusargs("fg=%d", fg)); end
 	int slate = 0, sbusy = 0, since = 0, ctrig = 0, cwait = 0, ci = -1; int slen = 0;
 	rng_t pic;
 	int lim = 6000000; initial void'($value$plusargs("lim=%d", lim));
@@ -185,12 +189,17 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 	endtask
 
 	//---------------------------------------------------------------- the sound
-	snap_t dummy; logic [7:0] was [64]; int sgap = 0;
+	// +snda=<n>: one question only, n clocks behind the end of each push; +sndx=<k>: ... behind the k-th permission for a store of the screen's once the case has begun
+	snap_t dummy; logic [7:0] was [64]; int sgap = 0, snda = -1, sac = -1; logic xr_ = 1'b0, xp_ = 1'b0; int sndx = 0, sxn = 1; initial void'($value$plusargs("sndx=%d", sndx)); initial void'($value$plusargs("snda=%d", snda));
 	always_ff @(posedge clk) if (SOUND) begin
+		xr_ <= dut.backend.dcache.xrun;
+		xp_ <= dut.backend.dcache.g_ext.xp; if (m[ph(32'h5E08)] != 8'h55) sxn <= 1; else if (!xp_ && dut.backend.dcache.g_ext.xp) sxn <= sxn + 1;
+		if (sndx != 0 ? !xp_ && dut.backend.dcache.g_ext.xp && m[ph(32'h5E08)] == 8'h55 && sxn == sndx : xr_ && !dut.backend.dcache.xrun) sac <= snda; else if (sac > 0) sac <= sac - 1;
 		if (!rst_n) begin snd_req <= 1'b0; sgap <= 1000; end
-		else if (sgap != 0) sgap <= sgap - 1;
+		else if (snda >= 0 && !snd_req && !snd_ok && sac != 0) ;
+		else if (snda < 0 && sgap != 0) sgap <= sgap - 1;
 		else if (!snd_req && !snd_ok) begin
-			int x; x = $urandom_range(NL - 1);
+			int x; x = $urandom_range(NL - 1); sac <= -1;
 			snd_req <= 1'b1; snd_ln <= hl[x][31:6];
 			for (int i = 0; i < 64; i++) was[i] <= sh[ph(hl[x] + 32'(i))];
 		end
@@ -284,7 +293,9 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 				end
 			end
 		end
-		else if (rst_n && dcase == 10) begin if (cwait > 0) begin cwait--; if (cwait == 0) begin cwait = -1; tq.push_back({1'b0, 5'h13, 16'd2000}); $display("%0d the Copper's modulo, xrun %0d hold %0d, waiting on the bus %08x", now, dut.backend.dcache.xrun, ehold, xfer_addr); end end
+		else if (rst_n && cper != 0 && (dcase == 13 ? now > 50000 : cwait < 0)) begin if (now % cper == 0) begin cmo = cw == 4 ? 16'h0101 - cmo : cmo == 16'd2000 ? 16'd1900 : 16'd2000; tq.push_back({1'b0, cw == 4 ? 5'h1A : 5'h13, cmo}); end end
+		else if (rst_n && dcase == 10) begin if (cwait > 0) begin cwait--; if (cwait == 0) begin cwait = -1;
+				case (cw) 1, 2: tq.push_back({1'b0, 5'h1A, 16'h0B05}); 3: begin tq.push_back({1'b0, 5'h16, 16'h1106}); tq.push_back({1'b0, 5'h17, 16'd0}); end 4: tq.push_back({1'b0, 5'h1A, 16'd0}); default: tq.push_back({1'b0, 5'h13, 16'd2000}); endcase $display("%0d the Copper's modulo, xrun %0d hold %0d, waiting on the bus %08x", now, dut.backend.dcache.xrun, ehold, xfer_addr); end end
 			else if (cwait == 0 && m[ph(32'h5E08)] == 8'h55) cwait = dnop + 1; end
 		else if (rst_n && dcase == 9) begin if (cwait > 0) begin cwait--; if (cwait == 0) begin tq.push_back({1'b0, 5'h13, 16'd2000}); $display("%0d the Copper's modulo, pushes so far %0d, xrun %0d hold %0d", now, n_push, dut.backend.dcache.xrun, ehold); end end
 			else if (cwait == 0 && dut.backend.dcache.xrun && irqs == 0 && m[ph(32'h5E08)] == 8'h55) cwait = dnop + 1; if (cwait == 0 && tq.size() != 0) cwait = -1; end
@@ -507,7 +518,7 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 		else begin w16(16'h33FC); w16(16'(rn(2048))); w32(32'h00DFF25E); end
 	endtask
 	task automatic build();
-		int top;
+		int top, back; logic [31:0] a4;
 		void'($urandom(seed));
 		foreach (m[i]) m[i] = 8'($urandom);
 		prof = $urandom_range(3);
@@ -576,8 +587,19 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 			w16(16'h23FC); w32(32'h40100000); w32(32'h00DFF250); w16(16'h23FC); w32(32'h40200000); w32(32'h00DFF254); w16(16'h23FC); w32(32'h40300000); w32(32'h00DFF258);
 			w16(16'h33FC); w16(16'd5); w32(32'h00DFF260);
 			w16(16'h33FC); w16(16'd16); w32(32'h00DFF25E); w16(16'h33FC); w16(16'd16); w32(32'h00DFF25E); w16(16'h3C3C); w16(16'd100); w16(16'h51CE); w16(16'hFFFE);
-			w16(16'h13FC); w16(16'h0055); w32(32'h5E08); w16(16'h33FC); w16(16'd5); w32(32'h00DFF260);
-			w16(16'h23FC); w32(32'h11000000); w32(32'h00DFF1EC); w16(16'h3C3C); w16(16'd30000); w16(16'h51CE); w16(16'hFFFE);
+			if (cw == 2) begin w16(16'h33FC); w16(16'h0000); w32(32'h00DFF1F4); w16(16'h3C3C); w16(16'd6000); w16(16'h51CE); w16(16'hFFFE); end
+			if (pre) begin      // the same flip, and back to the card, so that nothing is new to the second one
+				for (int k = 0; k < 2; k++) begin w16(16'h23FC); w32(k == 0 ? 32'h11000000 : 32'h40050000); w32(32'h00DFF1EC); w16(16'h3C3C); w16(16'd6000); w16(16'h51CE); w16(16'hFFFE); end w16(16'h13FC); w16(16'h0055); w32(32'h5E08);
+			end
+			if (fd >= 0) begin back = pc; pc = 32'h11900000; repeat (fd) w16(16'h7C00); end
+			if (!pre) begin w16(16'h13FC); w16(16'h0055); w32(32'h5E08); end if (!free) begin w16(16'h33FC); w16(16'd5); w32(32'h00DFF260); end
+			if (cw == 2) begin w16(16'h33FC); w16(16'h0000); w32(32'h00DFF1F4); end      // (an address is asked with the screen off only right behind a mode)
+			w16(16'h23FC); w32(32'h11000000); w32(32'h00DFF1EC); if (fg >= 0) begin repeat (fg) w16(16'h7C00); w16(16'h4EF9); w32(32'h11900200); pc = 32'h11900200; end w16(16'h3C3C); w16(16'd30000); w16(16'h51CE); w16(16'hFFFE);
+			if (fd >= 0) begin
+				w16(16'h4EF9); w32(32'(back + 56)); pc = back;
+				for (int k = 0; k < 9; k += k == 3 ? 5 : 1) begin w16(16'h23FC); for (int i = 0; i < 4; i++) a4[8 * (3 - i) +: 8] = m[ph(32'h1190003C + 32'(64 * k + i))]; w32(a4); w32(32'h1190003C + 32'(64 * k)); end
+				w16(16'h4EF9); w32(32'h11900000);
+			end
 			w16(16'h4240 | 16'd7);
 		end
 		else if (dcase == 8) begin       // CPUSHA, CPUSHP, CPUSHL and CINV beside pushes for a job, with interrupts: at $5F20 everything stored in $1190xxxx must be in memory
@@ -717,6 +739,20 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 	// case 11: the search has met the clock that it looks for
 	generate if (MAP) begin : g_met
 		always_ff @(posedge clk) if (dcase == 11 && dut.backend.dcache.v2 && dut.backend.dcache.g_ext.nam && dut.backend.dcache.g_ext.cnt[IDLE]) $display("a name in the clock in which it ends");
+		// the longest wait of a store of the screen's registers, from the first question to the store buffer, the most pushes in one, and the oldest permission
+		int t0 = 0, xl = 0, xm = 0, tm = 0, tx = 0, np = 0, w = 0, wp = 0, ws = 0; logic xr = 1'b0;
+		always_ff @(posedge clk) begin
+			xr <= dut.backend.dcache.xrun;
+			xl <= dut.backend.dcache.g_ext.xp ? xl + 1 : 0; if (rst_n && xl > xm) xm <= xl;
+			if (m[ph(32'h5E08)] != 8'h55) tm <= now; else if (dut.backend.dcache.g_ext.xp && xl == 0) tx <= now - tm;
+			if (!rst_n || irq) t0 <= 0;
+			else if (t0 == 0 && dut.backend.dcache.g_ext.g_map.q_v && dut.backend.dcache.g_ext.g_map.c_p[2]) begin t0 <= now; np <= 0; end
+			else if (t0 != 0) begin
+				if (!xr && dut.backend.dcache.xrun) np <= np + 1;
+				if (dut.backend.dcache.st_push && dut.backend.dcache.g_ext.g_map.c_p[2]) begin if (now - t0 > w) w <= now - t0; if (np > wp) wp <= np; ws <= ws + 1; t0 <= 0; end
+			end
+		end
+		final $display("%0d asked stores of the screen, the longest wait %0d clocks, at most %0d pushes, a permission %0d clocks old; the last one %0d behind the case's begin", ws, w, wp, xm, tx);
 	end endgenerate
 endmodule
 `default_nettype wire

@@ -39,6 +39,8 @@ if want real 9; then       # the length changes n clocks into the push for the a
 fi
 if want real 10; then      # ... behind the last look at the address, which waits for the 3D unit; an interrupt about when it arrives
 	for l in 100 400 3600; do for n in 1 2000; do echo "R +case=10 $q +ln=$l +nop=$n"; for i in $(seq 0 24) 30 40 60; do echo "R +case=10 $q +ln=$l +nop=$n +irqo=$i"; done; done; done
+	# ... or a question of the sound's behind the push for the address, which stops the CPU before the store leaves
+	[[ " $* " != *" SOUND=1 "* ]] || for n in 700 2000; do for s in $(seq 0 8); do echo "R +case=10 $q +ln=100 +nop=$n +snda=$s"; done; done
 fi
 if want real 11; then for f in $(seq 400 500); do echo "R +case=11 +first=1 +seeds=1 +irqp=999999999 +nop=2 +fill=$f"; echo "R +case=11 +first=13 +seeds=1 +irqp=999999999 +nop=3 +fill=$f"; done; fi
 if want real 12; then for f in $(seq 1 40); do echo "R +case=12 $q +fill=$f"; done; fi
