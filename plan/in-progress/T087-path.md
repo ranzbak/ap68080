@@ -69,7 +69,8 @@ Without this (the cheaper form): 2 tiles and about 150 LUTs less, 22 clocks for 
 | Load | Older store in the buffer | |
 |---|---|---|
 | 1 to 8 bytes | holds all of them, and writes all of its bytes | forwarded, also out of a 16-byte store. Needed: there is no instruction from a V register to Dn, so programs go through memory |
-| 1 to 8 bytes | holds some | issued again when the store is in the cache, as today |
+| 8 bytes in one line | is one or two long words, each of them the load's first or last half | at once; a half that no store has comes from the cache (built after stop 3: gcc passes every double this way) |
+| 1 to 8 bytes | holds some, otherwise | issued again when the store is in the cache, as today |
 | more than 8 | holds any of them | issued again when it is in the cache. Forwarding these too: +75 LUTs (E). No loop looked at does it |
 | any AMMX load | the store is not in the buffer yet | issued again |
 
@@ -149,7 +150,7 @@ Block RAM: data the same 16 tiles; tags +2 tiles. DSPs: none. First savings if s
 **What the data cache could still give back** (not built: the first four cost clocks, the owner wants the full width; LUTs are estimates, 2027-01-01, for the day space runs out)
 | | LUTs | Price |
 |---|---:|---|
-| `TWO_LN=0` (a switch) | about -110, and 2 block RAM tiles | 22 clocks for each load over a line's end: 15 of 64 addresses |
+| `TWO_LN=0` (a switch) | about -110, and 2 block RAM tiles | 22 clocks for each load over a line's end: 15 of 64 addresses; about 10 for each such store. Main: stays at 1 |
 | No forwarding from stores of 8 and 16 bytes | about -150 | some 10 clocks more for each V to Dn through memory |
 | A store of 16 bytes writes the cache in two steps, through port B only | about -80 | a copy loop of load 16, store 16 takes 3 clocks in place of 2 |
 | Loads compared with waiting stores by line only | about -100 | every load near a waiting store to its line comes again, about 10 clocks: do not |
