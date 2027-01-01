@@ -10,6 +10,7 @@ module ap68080_dlane
 #(
 	parameter bit X080 = ap68080_pkg::X080,
 	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
+	parameter bit AMMX128 = ap68080_pkg::AMMX128,
 	parameter bit LONG = 1'b1,
 	parameter int AW   = 1                        // bits of a word of the attribute ROM
 )(
@@ -313,6 +314,14 @@ module ap68080_dlane
 	end else begin : g_x
 		assign q_x = '0;
 	end endgenerate
+	logic              v_v;                       // R: an instruction of the 128-bit AMMX, its routine, its size
+	logic [9:0]        v_rt;
+	logic [1:0]        v_sz;
+	generate if (AMMX128 && X080 && LONG) begin : g_v
+		ap68080_v128 v128 (.clk, .en(take && !cont), .op(d1.opw), .w(d1.ext[0]), .m(r_pd.i0), .v(v_v), .rt(v_rt), .sz(v_sz));
+	end else begin : g_v
+		assign v_v = 1'b0; assign v_rt = '0; assign v_sz = '0;
+	end endgenerate
 	always_ff @(posedge clk) begin
 		if (take && !cont) begin
 			r_pre <= LONG && pre; r_ppc <= ppc; r_x <= q_x;
@@ -355,7 +364,7 @@ module ap68080_dlane
 		logic               abs, direct, uncond, ret, br_v, dbl;
 		brk_t               kind;
 		pred_t              pr;
-		logic               m16, m16u;
+		logic               m16, m16u, v;
 		logic               pre;                      // with a BANK prefix
 		logic        [31:1] ppc;                      // ... its address
 		x80_t               x;
@@ -378,8 +387,9 @@ module ap68080_dlane
 		fd = {w2[15], w2} + 17'd2;                    // FDBcc: its displacement counts from the third word
 		sn = '0;
 		fpg = LONG && op[15:6] == 10'b1111_0010_00;
+		sn.v = v_v;
 		am  = LONG && op[15:9] == 7'h7F;
-		sn.pc = r_pc; sn.pc2 = r_pc2; sn.ilen = r_len; sn.sz = r_pd.sz; sn.pr = r_pr;
+		sn.pc = r_pc; sn.pc2 = r_pc2; sn.ilen = r_len; sn.sz = v_v ? v_sz : r_pd.sz; sn.pr = r_pr;
 		sn.npc = r_pc + 31'(r_len);
 		sn.pcb = LONG ? r_pc + 31'(r_pd.b) : 31'd0;
 		sn.w   = {w2, w1, op};
@@ -451,7 +461,7 @@ module ap68080_dlane
 		else if (an.priv && !smode && !user) sn.exc = 8'd8;
 		else if (op[15:4] == 12'h4E4) sn.exc = {4'd2, op[3:0]};                                   // TRAP
 		else if (op[15:1] == 15'b0100_1110_0111_101 && !mvx) sn.exc = 8'd4;
-		else if (am && (op[5:0] == 6'h3F ? w1[7:4] != 4'd0 : !am_ok(op, w1, r_pd.i0))) sn.exc = 8'd11;
+		else if (am && (op[5:0] == 6'h3F ? w1[7:4] != 4'd0 : !am_ok(op, w1, r_pd.i0) && !v_v)) sn.exc = 8'd11;
 		if (!LONG) sn.exc = 8'd0;
 		sn.ex = sn.exc != 8'd0;
 	end
@@ -472,7 +482,7 @@ module ap68080_dlane
 		end
 		// (predicted taken by a stale entry of the branch cache: FBcc's routine turns it back)
 		else if (op == 16'hF280 && w[1] == 16'd0 && !r_pr.taken) k_rt = UA_FNOP;
-		else if (op[15:9] == 7'h7F && op[5:0] != 6'h3F) k_rt = am_k(op, w[1], r_pd.i0);
+		else if (op[15:9] == 7'h7F && op[5:0] != 6'h3F) k_rt = v_v ? v_rt : am_k(op, w[1], r_pd.i0);
 		// MOVE16 always goes long word by long word
 		else if (sn.m16u || (sn.m16 && op[5])) k_rt = X080 ? UA_M16U : UA_M16UA;
 		else if (sn.m16) k_rt = op[3] ? (X080 ? UA_M16L : UA_M16LA) : (X080 ? UA_M16S : UA_M16SA);
@@ -518,7 +528,7 @@ module ap68080_dlane
 `endif
 		r.eop  = a.eop; r.econd = a.econd; r.ccr = a.ccr;
 		r.sz   = s.dbl ? SZ_L : s.sz;
-		r.exc  = s.exc;
+		r.exc  = s.exc;  r.v = s.v;
 		r.imm  = (a.immk == 3'd2 || (a.immk == 3'd1 && s.sz == SZ_B)) ? {24'd0, s.imm[7:0]} : s.imm;
 		r.ea0  = mk_ea(s.i0, op[2:0], s.il, {s.pcb, 1'b0}, s.x0[0], s.x0[1], s.x0[2], s.x0[3], s.x0[4]);
 		r.ea1  = mk_ea(s.i1, op[11:9], 3'd0, 32'd0, s.x1[0], s.x1[1], s.x1[2], s.x1[3], s.x1[4]);

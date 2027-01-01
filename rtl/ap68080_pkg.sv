@@ -31,6 +31,7 @@ package ap68080_pkg;
 	parameter bit STORE_B2B = 0;     // the bus unit takes the next store while it ends one
 	parameter int LSW      = 4;      // bytes that one step moves between the data cache and the AMMX unit or the FPU: 4, or 16 (plan T087)
 	parameter int EXT_IDLE = 17;     // ... log2 of the clocks after its last use until stores are copyback again: 1.2 ms
+	parameter bit AMMX128  = 1'b0;   // the 128-bit AMMX, V0 to V31 (plan T087); needs LSW=16 and X080.  0: its codes are line F
 	parameter bit XC7      = 1'b0;   // Artix-7 primitives
 
 	// Fetch unit (ap68080_fetch), doc/INTERFACES.md section 2
@@ -219,6 +220,7 @@ package ap68080_pkg;
 		logic        ba;
 		logic  [4:0] wx, wy;
 		fbank_t      fb;
+		logic        v;            // of the 128-bit AMMX
 `ifndef SYNTHESIS
 		logic [15:0] opc;          // for the commit port: opw, or the prefix in front of it
 `endif
@@ -229,13 +231,24 @@ package ap68080_pkg;
 		lane1_rec.ilen[3:2] = 2'd0; lane1_rec.ext2 = 16'd0; lane1_rec.exc = 8'd0; lane1_rec.mi = 1'b0; lane1_rec.t0 = 1'b0;
 		lane1_rec.ea0.bs = 1'b0; lane1_rec.ea0.is = 1'b0; lane1_rec.ea0.mi = 2'd0; lane1_rec.ea0.od = 32'd0;
 		lane1_rec.ea1.bs = 1'b0; lane1_rec.ea1.is = 1'b0; lane1_rec.ea1.mi = 2'd0; lane1_rec.ea1.od = 32'd0;
-		lane1_rec.rt2 = 10'd0; lane1_rec.po = 1'b0; lane1_rec.wr = 2'd0; lane1_rec.ren = 4'd0; lane1_rec.ba = 1'b0; lane1_rec.wx = 5'd0; lane1_rec.wy = 5'd0; lane1_rec.fb = '0;
+		lane1_rec.rt2 = 10'd0; lane1_rec.po = 1'b0; lane1_rec.wr = 2'd0; lane1_rec.ren = 4'd0; lane1_rec.ba = 1'b0; lane1_rec.wx = 5'd0; lane1_rec.wy = 5'd0; lane1_rec.fb = '0; lane1_rec.v = 1'b0;
 	endfunction
 	// ... and with two decoders, beside it: a direct branch to an odd address; the next instruction comes from decoder 1
 	typedef struct packed {
 		logic        odd, fol;
 	} dord_t;
 
+	// One uop of a register list of the 128-bit AMMX (ap68080_vlist.sv)
+	typedef struct packed {
+		logic        t, lt, last;  // a transfer, the last one: the base moves with it by amt (pinc); the list's last uop
+		logic  [4:0] n;            // the register, in the list's own numbers: V0-V31, D0-D31, A0-A7 and B0-B7
+		logic        low;          // it is in the integer file
+		logic        tmp;          // T<k> instead of it: a load goes there, or a move comes from there
+		logic  [1:0] k;
+		logic        drop;         // what is loaded is not written
+		logic  [9:0] off;          // bytes from the base
+		logic [10:0] amt;
+	} vlist_t;
 	// The sequencer of slot 0 to its uop (ap68080_issue.sv to ap68080_iuop.sv)
 	typedef struct packed {
 		logic        s_use1, ptr, ptr1, ind0, ind1;       // memory-indirect addresses: this uop loads a pointer (EA1's); EA0's, EA1's is there
@@ -244,6 +257,7 @@ package ap68080_pkg;
 		logic  [3:0] mv_n;
 		logic  [6:0] mv_off, mv_add;
 		logic [17:0] mv_mask;
+		vlist_t      vl;
 	} iseq_t;
 
 	// Units beside the ALU (ap68080_units.sv).  Their uops stay in EX until the result is there; n is the number of
