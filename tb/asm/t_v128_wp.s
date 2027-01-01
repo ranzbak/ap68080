@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-2.0-only
-; T087: masked 16-byte stores into a region that DTT1 protects (doc/ISA.md 3.2a): STOREMask, VMOVE16.bm, VMOVE16.wm, VMOVE16C, with bytes written only behind
+; T087: masked 16-byte stores into a region that DTT1 protects (doc/ISA.md 3.2a): STOREMask, VMOVE16.bm, VMOVE16.wm, VMOVE16C, and VMOVE16 (A0),(A1), with bytes written only behind
 ; the first protected long word, only in front of it, or nowhere.  The frame has the first protected long word of the 16 bytes, as for a VSTORE; nothing is written.
 ; Failure number: 100 x the instruction + 1 no access error	2 the fault address	3 the SSW	4 an address register	5 memory
 ; Logged: the offset from the border, the mask, want, have
@@ -150,8 +150,10 @@ i4:	lea	16(a0),a0
 	bra	back
 i5:	vmove16c	4,ind+0,ind+1
 	bra	back
+i6:	dc.w	$0ED0,$5411		; VMOVE16 (A0),(A1)
+	bra	back
 	cnop	0,4
-itab:	dc.l	i1,i2,i3,i4,i5
+itab:	dc.l	i1,i2,i3,i4,i5,i6
 itab_e:
 offs:	dc.w	-15,-13,-12,-8,-5,-4,-1,0,1,7,16
 offs_e:

@@ -372,10 +372,15 @@ void Ref::store(const Acc &x, u32 d) {
 }
 
 // UM 4.4, 7.4.2: the read may hit the cache, a miss allocates nothing; the write invalidates a line it hits
-void Ref::move16(u32 from, u32 to) {
+void Ref::move16(u32 from, u32 to, bool whole) {
 	if (cfg.x080 && ((from | to) & 15)) {        // 68080: any address (move16.md); all is read before the first write
 		u32 d[4];
 		for (int i = 0; i < 4; i++) d[i] = load({from + 4 * i, 4, dfcode(), true, false, true, 1});
+		if (whole) for (int i = 0; i < 4; i++) {        // VMOVE16 is one store: if a part is protected, nothing is written.  MOVE16 is four, one after the other
+			Acc x{to + 4 * i, 4, dfcode(), false, false, true, 1};
+			mode_of(x, false);
+			if (int n1 = 16 - (x.a & 15); n1 < 4) mode_of(x, false, n1);
+		}
 		for (int i = 0; i < 4; i++) store({to + 4 * i, 4, dfcode(), false, false, true, 1}, d[i]);
 		return;
 	}
@@ -1913,7 +1918,7 @@ bool Ref::vmove() {
 	const u32 next = dm == 3 ? ad + n : to;
 	if (sm) from = ea(n, ALL).a;
 	if (dm == 3 || dm == 4) ad = next;
-	if (sm && dm && !counted && !t->skip && n == 16) { move16(from, to); return true; }
+	if (sm && dm && !counted && !t->skip && n == 16) { move16(from, to, cfg.ammx128); return true; }
 	Vec v;
 	if (sm) rd_v(from, v.data(), n); else v = vr[aa << 3 | (op & 7)];
 	if (!dm) { vr[bb_ << 3 | dr] = v; return true; }        // (not masked)
