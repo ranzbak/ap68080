@@ -21,7 +21,7 @@ Bit 6 of word 2 is 1 for the 128-bit form, 0 for the 64-bit one. No instruction 
 | `43` | VLOADM | Count + 1 registers from 16 bytes each. First register B:15-12, Count D:11-8 | yes | yes | vloadm |
 | `45` | VSTOREM | the same to memory | yes | yes | vloadm |
 | `44` | STOREMask | bit 15-n of Dn (number in D:11-8) = 1: byte n of b is written | 8-byte columns | ends of runs | storemask |
-| `41` | SPLATB, W, L | bits 15-12 = 4, C, 8: the lowest byte, word or long of D0-D15, or 1, 2, 4 bytes in memory, or #imm, to all lanes | yes | yes | splat |
+| `41` | SPLATB, W, L | bits 15-12 = 4, C, 8: the lowest byte, word or long of D0-D31 (A is the number's bit 4), or 1, 2, 4 bytes in memory, to all lanes | yes | yes | splat |
 | `46` | PACKUSWB | the 8 words of d, then the 8 of b, each limited to 0..255, to `<ea>` | yes | yes | packuswb |
 | `47` | PACKPIX | 8 pixels of 32 bits to RGB565; order d high, b high, d low, b low | 16-bit output | Intrinsic | packpix |
 | `48` `49` `4A` | VAND, VOR, VEOR | | yes | yes | vlogic |
@@ -36,13 +36,13 @@ Bit 6 of word 2 is 1 for the 128-bit form, 0 for the 64-bit one. No instruction 
 | `59` | VMULA | 4 pixels: a + (b x a's alpha >> 8), at most 255; alpha 255 gives b; alpha of d = 0 | | | vmula |
 | `5A` `5B` | VMULHW, VMULLW | signed words, bits 31-16; bits 15-0 | | yes | vmul |
 | `60` | UNPACKPIX | 8 pixels RGB565 to d:d+1; d has pixel pairs 1 and 3, d+1 pairs 2 and 4; upper bits repeated below, alpha 0 | | | packpix |
-| `61` | UNPACKBUSW | 16 bytes to 16 words in d:d+1 | yes | yes | packuswb |
+| `61` | UNPACKBUSW | 16 bytes to 16 words in d:d+1; the b field is ignored (Apollo's test has 3 there) | yes | yes | packuswb |
 | `62` `63` `64` | MERGEB, W, L | b0 a0 b1 a1 ... into d:d+1 | yes | yes | merge |
 | `68` | VAVG.B | (a + b + 1) >> 1, unsigned | yes | | vavg |
 | `70` `71` | VLSR1, VLSL1 | all 128 bits by 1; bits 15-12 = 1 | | Masagin | vshift |
 | `40` `42` | DATASTM, DATALDM | Count + 1 long words, D0-D31 | | | datastm |
-| `80` `82` | ADDRSTM, ADDRLDM | the same, A0-A15; bit 6 makes no difference | | | addrstm |
-| `3E` `3F` | TEX, REX | a byte at An + X + Y x Dm to, or from, Dn; X and Y are 16.16; a third word. Bit 6 is 0: not vectors | | textures | tex |
+| `80` `82` | ADDRSTM, ADDRLDM | the same, A0-A15 (A8-A15 are our B0-B7); B, D and bit 6 make no difference; A = 1: the base is A8-A15 | | | addrstm |
+| `3E` `3F` | TEX, REX | a byte at An + X + Y x Dm to, or from, Dn; X and Y are 16.16; a third word `1 yyy 000000001 xxx`. EA mode 101 or 110, both work. Bit 6 is 0: not vectors | | textures | tex |
 
 42 forms in Apollo's sheet: 36 on V registers, 4 register lists, TEX and REX.
 
@@ -56,15 +56,28 @@ Bit 6 of word 2 is 1 for the 128-bit form, 0 for the 64-bit one. No instruction 
 | d:d+1 with d = 31 | line F |
 | ... with an odd d; or d or d+1 the same as a or b | works; operands are read first |
 | StartReg + Count over 31 | line F |
-| A b field that is not 0 in UNPACKxx, C2P, P2C; other bits 15-12 in `41`, `70`, `71` | line F |
+| A b field that is not 0 in UNPACKPIX, C2P, P2C (Apollo: "set it to 0"); other bits 15-12, or B = 1, in `41`, `70`, `71` | line F |
 | abs.W, abs.L, and PC-relative for operands that are read | work, as for the 64-bit form |
-| A = 1 with an address mode; #imm as destination | line F |
+| A = 1 with an address mode, but for ADDRSTM and ADDRLDM; #imm or PC-relative as destination | line F |
+| ADDRSTM, ADDRLDM: StartReg + Count over 15 | line F |
+| A list whose base or index register is in the list | stored: the value before the instruction; loaded: the address is worked out first, and with (An)+ or -(An) the base gets the new address, not the value loaded |
+| DATALDM, TEX: bits 63-32 of our data registers | kept |
+| SPLAT #imm: Apollo's sheet lists it, no page says how many words follow | line F: a wrong guess would run data as code |
+| SPLATB (A7)+, -(A7) | by 2, as the 68020 |
+| PACKPIX to a V register | works, as PACKUSWB, the only page that says so |
+| STOREMask to a V register; the lists with a register or #imm as `<ea>` | line F |
+| TEX, REX: bits 31-8 of Dn after TEX; sign of X and Y; width of Dm | kept; signed; 32 bits |
+| TEX, REX: another third word; A = 1 (B registers are "not allowed") | line F |
+| VMOVE8 from or to a V register (which half, and the rest); a counted move to a V register (the rest) | vector 4 |
+| VMOVE16 and the counted moves, AA or BB not 0 with an address mode | as a mode outside the list, below |
+| The same An twice in a move | both addresses from its value before; then it moves once, as `$F620` |
+| A counted move: more than 15 in the masked forms | 16 bytes, as VMOVE16C; the count is the whole long word, unsigned |
 | V registers after a reset | undefined (0 in simulation) |
 | The frame of an access fault in 16 bytes | as if it were long words |
 
 There is **no** minimum, maximum, compare, byte permute, shift by more than 1, signed saturation or butterfly in the 128-bit set.
 
-**The one true collision in line F**: DATASTM and DATALDM with bit 6 clear are `00` and `02`, and `02` is our 64-bit TRANSHI. It stays TRANSHI, `00` stays line F. Apollo says bit 6 makes no difference, so a program may use the short code; such a program would go wrong here. The other way round would break RiVA.
+**The one true collision in line F**: DATASTM and DATALDM with bit 6 clear are `00` and `02`, and `02` is our 64-bit TRANSHI. It stays TRANSHI, `00` stays line F. Apollo says bit 6 makes no difference, so a program may use the short code; such a program would go wrong here. The other way round would break RiVA. Apollo's own test program is one: it has to be rewritten with bit 6 set.
 
 ### Which ones the programs need
 No 128-bit list of RiVA was found (`riva-ammx`, branch `ammx128`, has two commits of the original). Counted from the 64-bit code:
@@ -86,7 +99,8 @@ Seven moves share opcodes with them (`decoder/int-0.md`, `prm/integer/move16.md`
 - Apollo does not say how its decoder does it; its sheet lists both forms side by side with these bits.
 - Our core does this already for one of them: `m16u` in `ap68080_dlane.sv` takes `$0ED8` with `010101` in bits 15-10 as MOVE16 (An)+,(Am)+. (`doc/ISA.md` 3.1 and row 1 of section 8 still say CAS.L: to be corrected.)
 - First word `xxFC` is CAS2 and never a move. Mode 000 is a V register; for CAS and CMP2 that mode is illegal, so nothing is lost.
-- Modes outside Apollo's list (source V, (An), (An)+, -(An), d16(An), abs.L; destination V, (An), (An)+, -(An)) keep today's meaning.
+- Modes: source V, (An), (An)+, -(An), d16(An), abs.L; destination V, (An), (An)+, -(An). The three counted moves have neither (An)+ nor -(An) (`move16c.md`, `move16cbm-wm.md`).
+- Other modes keep today's meaning: CAS, CMP2 or CHK2, and where these do not have the mode, vector 4. But second words `0101 01xx` (VMOVE16) are vector 4 today, never CAS.L, and stay so.
 - What changes: a CAS or CMP2 with this reserved bit set by mistake, which a 68040 ignores. Same policy as C15 for MOVES.
 
 So **all seven are possible**. With a V register VMOVE16 is VLOADM or VSTOREM of one register; Apollo names it for task switches. RiVA and the demos need none of them.
