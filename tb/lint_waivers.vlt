@@ -31,6 +31,7 @@ lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LONG_LINE'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'STORE_B2B'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LINE_WB'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LSW'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'AMMX128'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'TWO_LN'*"
 // sums whose lower bits only make the carry
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'e8'*"
@@ -120,3 +121,10 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'u'*"
 lint_off -rule BLKSEQ -file "*/ap68080_agen.sv"
 // Of an access, what only the data cache reads (T087).
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_biu.sv" -match "*'a'[16:0]*"
+// A pixel has more bits than a word of 16; what the table of the 128-bit moves does not look at.
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammxv.sv" -match "*'x'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gen/ap68080_v128.svh" -match "*'w2'*"
+// What the benches look at.
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammxv.sv" -match "*'wq_*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammxv.sv" -match "*'vq_*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammxv.sv" -match "*'fw*"

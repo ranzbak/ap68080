@@ -159,5 +159,6 @@ the unit's state and does not wait. A divide has `N_WAIT` because it may trap; w
 | compare for CAS, CAS2, CHK2 (in `ap68080_units.sv`) | registered operands (T+1); CAS and CHK2 take the second value from the latch | T+2; `cas2_eq` kept until the next CAS2C | 2 to 3 |
 | FPU (`ap68080_fpu`) through `ap68040_fpif` | `fp_start` (on a clock where the FPU enable is high, if `FPU_DIV` = 2) | `fp_done` | FADD/FSUB/FMUL 5 to 6 for a dependent one, one accepted per clock; FDIV 21, FSQRT 24; others: T026 |
 | `ap68080_ammx` | `sub_n`, `opw_n`, `ext_n` in T; `ex_v` with the uop, registered operands (T+1) | `res` in T+3 | 3, one accepted per clock; a reader of its register not right behind it |
+| `ap68080_ammxv` (`AMMX128=1`) | the same ports; `v_n` in T: a step of the 128-bit form; `ldw_n`, `ldw`: an operand of 8 or 16 bytes | the same; `st_be` in T+2: the bytes that STOREMask writes | the same |
 | `ap68080_biu`, instruction line | `fill_req` (level), `fill_addr[31:4]`, `fill_cach` | `fill_v` with `fill_data` per long word: the 16 bytes at `fill_addr` first, then on, round the line; `fill_last` with the 16th, or the 4th without `fill_cach`; `fill_keep`: the line may be kept | by the memory |
 | `ap68080_biu`, data | `dw_v` (store, taken when `dw_rdy`), `dr_v` (level until `dr_done`) | `dr_beat`, `dr_done` | by the memory |
