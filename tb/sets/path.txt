@@ -7,5 +7,6 @@ t_path_io
 t_path_irq
 t_path_ld
 t_path_map
+t_path_rmw
 t_path_stc
 t_path_stw

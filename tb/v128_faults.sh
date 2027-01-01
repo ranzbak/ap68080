@@ -42,13 +42,14 @@ border_of_the_sets|dcache|t_v128_ld|s/m1.xline \&\& set1 != '0;/m1.xline;/
 store_through_one_port|dcache|t_v128_stc|s/wea\[w\]\[l\] = st_wr/wea[w][l] = 1'b0/
 last_byte_of_store|dcache|t_path_fw t_v128_fw t_path_dist|s/lf <= s.t/lf < s.t/
 last_byte_of_load|dcache|t_path_fw t_v128_fw t_path_dist|s/ln \&\& lf <= s.t \&\& sf <= l.t/ln \&\& lf <= s.t \&\& sf < l.t/
-data_of_store_late|dcache|t_v128_fw t_path_fw|s/(late \&\& (late_i == SW'(i) || late_x))/1'b0/
+data_of_store_late|dcache|t_path_fw t_v128_fw|s/(late \&\& (late_i == SW'(i) || late_x))/1'b0/
 store_before_its_data|dcache|t_v128_stc t_v128_stw|s/wire logic wait_d = .*/wire logic wait_d = 1'b0;/
 store_of_wrong_path|commit|t_v128_dist t_v128_irq t_v128_flt|s/st    <= done \&\& ex_st/st    <= (done || lmis || (kill \&\& redir)) \&\& ex_st/
+both_lines_at_once|dcache|t_path_rmw|s/h23 <= m2.rd \&\& !m2.wr/h23 <= m2.rd/
 chip_register_swapped|dcache|t_v128_io t_path_io|s/h_d\[{2'(hs_\[3:2\] + /h_d[{2'(~hs_[3:2] + /
 fault_address|dcache|t_v128_flt t_path_flt|s/wire logic \[1:0\] fk = .*/wire logic [1:0] fk = 2'd0;/
-block_before_its_pair|dcache|t_path_ld t_v128_ld t_path_fill|s/if (W16 \&\& fp_w \&\& fp_a\[0\] \&\& fp_ok) got\[fp_a\[2:1\]\]/if (W16 \&\& fbeat \&\& dr_word[1:0] == 2'd3) got[dr_word[3:2]]/
-pair_of_a_fill_lost|dcache|t_path_ld t_v128_ld t_path_fill|s/fp_v \&\& ((fbeat \&\& dr_word\[0\]) || /fp_v \&\& (/
+block_before_its_pair|dcache|t_path_fill t_v128_ld|s/if (W16 \&\& fp_w \&\& fp_a\[0\] \&\& fp_ok) got\[fp_a\[2:1\]\]/if (W16 \&\& fbeat \&\& dr_word[1:0] == 2'd3) got[dr_word[3:2]]/
+pair_of_a_fill_lost|dcache|t_v128_ld t_v128_fill|s/fp_v \&\& ((fbeat \&\& dr_word\[0\]) || /fp_v \&\& (/
 L
 )
 [ $# = 0 ] || list=$(for n; do grep "^$n|" <<< "$list"; done)
