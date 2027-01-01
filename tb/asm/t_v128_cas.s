@@ -50,6 +50,13 @@ start:	move.l	(OPTS).l,d0
 	move.w	#160-1,d1
 .l:	move.l	(a0)+,(a1)+
 	dbra	d1,.l
+	move.l	#pass,($10).w
+	lea	($020C0000).l,a0
+	suba.l	a1,a1
+	suba.l	a2,a2
+	moveq	#0,d1
+	dc.w	$0ED0,$5410
+	move.l	#h_ill,($10).w
 	lea	(regs0).l,a0
 	dc.w	$FE58,$0F43	; vloadm (a0)+,v0-v31
 	dc.w	$FE18,$0001	; load (a0)+

@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 # Random programs with the 128-bit AMMX (tb/tools/gen_v128.py rand), each in the memory mode of its seed.
-# Usage: tb/run_v128.sh [first seed] [count] [+plusarg ...]     JOBS=<n> (2).  DEFS, SIM: see run_tests.sh.  REF=1: on the reference model.  LOCK=1: in lock step with it.  GEN=mix: gen_v128.py mix.
+# Usage: tb/run_v128.sh [first seed] [count] [+plusarg ...]     JOBS=<n> (2).  DEFS, SIM: see run_tests.sh.  REF=1: on the reference model.  LOCK=1: in lock step with it.  GEN=mix: gen_v128.py mix.  MOVE=1: with VMOVE8, VMOVE16.
 # Last line: V128 PASS or V128 FAIL.  The program of a seed that fails stays: build/v128/t_<GEN><seed>.s.
 set -e
 cd "$(dirname "$0")/.."
