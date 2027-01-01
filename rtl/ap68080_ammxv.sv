@@ -122,7 +122,7 @@ module ap68080_ammxv
 	//----------------------------------------------------------------------
 	// the controls of T+2
 	//----------------------------------------------------------------------
-	logic         sec2, lnk, cin, inv, avg, shr, pa, us;         // the adder
+	logic         sec2, lnk, cin, inv, shr, pa, us;         // the adder
 	logic   [2:0] ac [4][2];                                     // [pixel][its alpha byte]: what goes on from its sums
 	logic   [7:0] lt [2][2];                                     // logic in bits 127-64: the result for {q, a, b}; [pixel][its alpha byte]
 	logic   [2:0] lc [2][2];                                     // ... in bits 63-0: which function
@@ -240,7 +240,7 @@ module ap68080_ammxv
 		mski <= v && sub == AM_MSK;
 		// the sums
 		lnk <= wdn; inv <= subn; cin <= avgn && !shn || cmpn && (opn[3:1] == 3'd1 || opn[3:1] == 3'd7);
-		avg <= avgn; shr <= shn; pa <= mula; us <= usn;
+		shr <= shn; pa <= mula; us <= usn;
 		for (int k = 0; k < 4; k++) begin
 			logic ff;
 			ff = mula && a[32*k + 24 +: 8] == 8'hFF;             // (a holds the multiply's operand since the first step)
@@ -475,7 +475,7 @@ module ap68080_ammxv
 		v4 <= v3 && wl3 && d3[5:3] == 3'd0 && !rst; d4 <= d3[2:0]; r4 <= r[95:64];
 	end
 	assign res = r[95:64];
-	wire unused = &{1'b0, opw_n[15:9], opw_n[5:4], opw[15:9], u_n.ok, u_n.kind, u_n.rb, u_n.rd, u_n.dn_ea, u_n.dn_b, u_n.dn_d, u_n.bytes,
+	wire unused = &{1'b0, opw_n[15:9], opw_n[5:4], opw[15:9], opw[7], opw[5:4], ext[15:12], u_n.ok, u_n.kind, u_n.rb, u_n.rd, u_n.dn_ea, u_n.dn_b, u_n.dn_d, u_n.bytes,
 	                u.ok, u.kind, u.rb, u.rd, u.dn_ea, u.dn_b, u.dn_d, u.bytes[4:2], xl[63:32], yl[63:32]};
 endmodule
 `default_nettype wire

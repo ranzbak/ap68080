@@ -120,3 +120,6 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'u'*"
 lint_off -rule BLKSEQ -file "*/ap68080_agen.sv"
 // Of an access, what only the data cache reads (T087).
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_biu.sv" -match "*'a'[16:0]*"
+// A pixel has more bits than a word of 16; what the table of the 128-bit moves does not look at.
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammxv.sv" -match "*'x'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gen/ap68080_v128.svh" -match "*'w2'*"
