@@ -187,7 +187,8 @@ costs 2 clocks a miss; only when a line of the same set is dirty does issue stop
   goes. 900 dirty lines took 173,000 clocks (1.5 ms) with a memory like the board's (E: measured as a CPUSHA). An interrupt ends the push behind 16 bytes, and is taken in front of the store.
 - *Later stores there* are plain device stores. A job costs what its register writes cost, and what write-through costs around it.
 - *The unit's writes* (`ext_stb`, `ext_addr`) drop the line, also one that is being filled. `ext_addr` is the address modulo 4 MB, which is the same on the Amiga's side and in the DDR3 chip; lines 4 MB apart are taken for
-  each other, which costs a fill now and then. No line is dirty then, so nothing can be lost.
+  each other, which costs a fill now and then. No line is dirty then, so nothing can be lost. The tag that a drop leaves is not the line's own (that of the last fill): a push takes the tag of a dirty way only, which no drop has touched, and keeps the
+  address of its page. If a program lets the unit write where it has named nothing, a changed line can be dropped: it is lost, and a push then writes nothing for that way.
 - *2**`EXT_IDLE` clocks* (17: 1.2 ms) after the last store there and after `ext_busy` has fallen stores are copyback again. The next store there pushes again.
 
 What the wrapper does: (1) the write that starts a job is acknowledged only when memory has every store that was posted before it (`wr_idle` of `ddr3_fastram`; no new one can come, the port is held by this very write).
@@ -243,6 +244,8 @@ With no mode on, a store to `$DFF1F4` is issued twice; no other store moves. The
   it to the Copper: the push begins with the Copper's first store (64 KB of dirty lines: 1.5 ms), so that picture may be shown before it is out. Once; from then on everything is write-through.
 - *A length that changes on the way* (the Copper writes the modulo while the CPU's store of the address waits for its push, or for a busy unit in the store buffer): the picture that then begins is longer than what was marked. So `scr_all` anywhere between
   question and store makes it "everything", and `scr_all` with `scr_n[0]` and `ext_busy` is remembered (`lag`) until everything is out: the two signals of `eaga_all` meet for one clock only, and an interrupt or a walk may be in the way in that one.
+- *... and while the CPU stands still* behind the last question: one of the sound's, or a fetch of a line that is changed in this cache, can stop it between the permission (`xp`) and the store. So the permission is taken back when the length changes,
+  the screen goes on or an interrupt comes before the store has passed. Asked again it becomes "everything", and that holds whatever the Copper changes next: a store waits for one push more at the most, not for each change.
 - *A program that flips with two MOVE.W* instead of one MOVE.L stays at "everything write-through" (in a loop of 20,480 stores 19,456 written through and 1,024 kept, the reverse with a long word). Speed only.
 
 What the wrapper does beside: `ext_card` with `ext_stb`. `scr_n`: the length in blocks of 64 KB, rounded up. `scr_all`: high whenever `scr_n` does not count, **whether `ext_busy` holds a picture or not** (a program may write the mode first and
@@ -251,8 +254,17 @@ negative, or the Copper or a driver has written the address, the mode or the mod
 nor for a mode or modulo that is the one before. While `scr_all` is high, `scr_n[0]` says whether `ext_busy` is high for a picture: `scr_all` is high all day when nobody but a driver has named one, and a job of the other unit must not make everything write-through then.
 
 **A unit that reads memory line by line** (`EXT_SOUND`, off by default, a sound unit; `tb_extw SOUND=1`). It asks for each 64 bytes before it reads them: `snd_req` high with `snd_ln` until `snd_ok`; the core writes the line back if it is
-dirty (it stays, clean), and answers when every store that it had taken before the question is out of the core. Nothing is marked. It uses the instruction fill's check and waits for one: 2 clocks, or about 15 and the writes. The unit then
+dirty (it stays, clean), and answers when every store into that line that it had taken before the question is out of the core. Nothing is marked. It uses the instruction fill's check and waits for one: 2 clocks, or about 15 and the writes. The unit then
 reads behind the stores that the memory controller has posted.
+Where the CPU is held, the line is looked at beside it (T089): in a push of everything or of a page (CPUSHA, CPUSHP, the pushes for the units) between two ways of a set, while the CPU waits for a read that takes no line, for room in the store buffer
+or for a miss, and in front of a fill. The push then goes on where it was. The sound goes in front of a fetch, and one that waits for the store buffer makes room: a stream of stores could keep both waiting.
+*Stores in front of a question:* only those into its own line go first, a store that crosses lines with both halves; the line, if it is dirty, overtakes the others in the store buffer. That is what copyback allows anyway: a dirty line may leave at any time.
+A question while the CPU runs stops it for some clocks, unless the store buffer is empty and nothing of the set is dirty.
+*How long an answer takes* (the whole machine, `sim/kick/natty.sh wait` of MinimigAGA_TC64): 32,092 questions, step by step 2 to 92 clocks on average, 653 at most (a CPUSHA of 64 KB, behind a fill and a fetch). Beside stores into chip RAM with 16 channels at 60 kHz 187 at most.
+*The gap between two questions* may be anything: a push does a way at least between two answers, and what the CPU waits for goes on in the clock behind each.
+**What stays:** a *dirty* line cannot leave while the CPU waits for such a read, for the core has one memory port: the answer comes when the read ends, behind a blit with BLTPRI up to 5.6 ms. A program that plays samples it has just written pushes them (CPUSH, CacheClearU)
+before it starts the blit, or does without BLTPRI while it reads chip RAM. Clean lines are answered at once there.
+A store into the line of the question that waits behind others, or behind such a blit, holds up the answer too, and so does a fill or a fetch that is on the bus (653 clocks at most in `wait`).
 
 **Resets.** The 68040's reset leaves the data cache alone and its RESET instruction touches neither cache (UM 8.2.1, 4.1; `t_halt` 5 checks the first). On the Amiga both
 take the Zorro RAM from its address, Kickstart starts with CINVA BC, and the host may write memory while `rst_n` is low. A dirty line that waits for the program would be lost, or
@@ -287,14 +299,29 @@ The rules, as today's bridge and `TG68K.vhd` keep them. `tb/mem_port_model.sv` a
 breaks one:
 
 - `mem_req` rises with all fields valid; they do not change until the last answer. The core drops `mem_req` on the clock
-  edge at which it takes that answer, so it is low for at least one clock between two requests.
+  edge at which it takes that answer, so it is low for at least one clock between two requests. Between two stores that wait
+  in a row it is low for three clocks, with `STORE_B2B=1` for two; the parts of one misaligned store follow after one. Each store
+  is a request of its own in either case, in program order, and behind a bus error the next one takes the longer way.
 - `mem_size`: 0 byte, 1 word, 2 long. Words are on even addresses, long words on multiples of 4: the core splits
   misaligned accesses. Write data and read data are right-aligned; read bits above the operand are not defined.
 - `mem_line` comes only with a long-word read. Answered as a burst: four `mem_ack` with `mem_burst` high, the addressed
   long word first, then upwards, wrapping inside the 16 bytes; there may be clocks between them. Answered with one
   `mem_ack` and `mem_burst` low: only the addressed long word was read, and the core asks for the other three.
+- `mem_blk` (`LONG_LINE=1`; else always 0): 0 is a request as above. All ones, only with `mem_line`, asks for the whole
+  64-byte line: `mem_addr` is long word 0 of the 16 bytes that hold the wanted one, and the answer is 16 `mem_ack` with
+  `mem_burst` high, upwards and wrapping inside the 64 bytes, with clocks between them wherever the memory likes. One
+  `mem_ack` with `mem_burst` low refuses that: it is the addressed long word, the core reads the other three of its 16
+  bytes one by one and the rest of the line with 16-byte requests. A core or a memory without `mem_blk` works with one
+  that has it. Behind such a line `mem_req` is low for three clocks (the Minimig's wrapper needs two).
 - `mem_berr` for one clock in place of a `mem_ack` ends the request, in a burst at any beat. (The design ties it low today.)
-- Lines are written as four long-word requests.
+- Lines are written as four long-word requests for each dirty block of 16 bytes; with `LINE_WB=1` in one job, if the memory takes it:
+  `mem_lreq` is a level, never together with `mem_req`, with `mem_addr` in the line. The memory answers with a pulse of
+  `mem_lroom` for each 16 bytes it has room for, at least five clocks apart, or, in place of the first one, with a pulse of `mem_lno`: it does
+  not do that, nothing has been written, and the core sends this line as long-word requests. For every `mem_lroom` come
+  four long words, one a clock, upwards, with `mem_wv` on `mem_addr` and `mem_wdata`, a fixed seven clocks behind it; a block comes once, only if it is
+  dirty, and the lowest first. `mem_lreq` falls in the clock behind the last `mem_lroom`. The next `mem_req` or `mem_lreq` comes behind
+  the last `mem_wv`. There is no bus error for them: a memory that could give one has to refuse. The store counts as done when its last
+  `mem_wv` has been there, so what asks "is it in memory" (`snd_ok`, `rst_ack`, a fence) must also look at what the memory still holds.
 
 Clock: the core runs on the design's `clk_114` (113.44 MHz), or on a slower output of the same MMCM if the
 gate of T012 says so (the choices and their bus consequences: `BUDGET.md`, section "Clock choices"). On

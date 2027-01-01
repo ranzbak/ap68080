@@ -1,0 +1,7 @@
+fault: the store buffer stays open while the way is chosen
+test: tb/run_unit.sh extw SOUND=1 LONG=1 +gap=5 +first=8000 +seeds=2
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -513 +513 @@
+-	assign shut  = EXT_SOUND && ins && ks != K_LOOK;
++	assign shut  = EXT_SOUND && ins && (ks == K_RD || ks == K_WR);

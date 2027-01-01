@@ -97,7 +97,8 @@ module tb_backend
 	logic fill_req, fill_cach, fill_v, fill_last, fill_keep;
 	logic [31:4] fill_addr;
 	logic [31:0] fill_data;
-	logic mem_req, mem_write, mem_instr, mem_line, mem_cach, mem_ack, mem_burst, mem_berr;
+	logic [3:0] mem_blk;
+	logic mem_req, mem_write, mem_instr, mem_line, mem_cach, mem_ack, mem_burst, mem_berr, mem_lreq, mem_wv, mem_lroom, mem_lno, lq_busy;
 	logic [1:0] mem_size;
 	logic [31:0] mem_addr, mem_wdata, mem_rdata;
 	logic [2:0] mem_fc;

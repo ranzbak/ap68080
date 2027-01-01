@@ -6,6 +6,7 @@ module tb_mem_port_model;
 	always #5 clk = ~clk;
 	logic nreset = 0;
 	logic mem_req = 0, mem_write = 0, mem_line = 0;
+	logic [3:0] mem_blk = 0;
 	logic [1:0] mem_size = 0;
 	logic [31:0] mem_addr = 0, mem_wdata = 0;
 	logic [2:0] mem_fc = 3'd5;
@@ -15,7 +16,7 @@ module tb_mem_port_model;
 	logic [31:0] ev_addr, ev_data, xfer_addr;
 	logic [3:0] ev_be;
 	logic [2:0] ev_fc, xfer_fc;
-	mem_port_model #(.AW(16)) u (.*, .hold(1'b0), .tea_req(1'b0), .ext_rdata(32'd0));
+	mem_port_model #(.AW(16)) u (.*, .hold(1'b0), .tea_req(1'b0), .ext_rdata(32'd0), .mem_lroom(), .mem_lno(), .lq_busy(), .mem_lreq(1'b0), .mem_wv(1'b0));
 
 	logic [7:0] sh [65536];          // what the memory must hold
 	int errors = 0, clocks = 0, snoops = 0, beats = 0, first = 0;
@@ -65,13 +66,13 @@ module tb_mem_port_model;
 			check(s_burst == burst, "mem_burst", {31'd0, s_burst}, {31'd0, burst});
 			if (!wr) begin
 				logic [31:0] e, ba;
-				ba = {a[31:4], a[3:2] + 2'(n), 2'b00};
+				ba = mem_blk != 0 ? {a[31:6], a[5:2] + 4'(n), 2'b00} : {a[31:4], a[3:2] + 2'(n), 2'b00};
 				e  = line ? shl(ba) : sz == 0 ? {24'd0, sh[a[15:0]]} : sz == 1 ? {16'd0, sh[a[15:0]], sh[a[15:0] + 1]} : shl(a);
 				check(sz == 0 ? s_rdata[7:0] == e[7:0] : sz == 1 ? s_rdata[15:0] == e[15:0] : s_rdata == e, "read data", s_rdata, e);
 			end
 			n++;
 			beats++;
-			if (!burst || n == 4) break;
+			if (!burst || n == (mem_blk != 0 ? 16 : 4)) break;
 		end
 		mem_req = 0;
 		tick();
@@ -97,11 +98,13 @@ module tb_mem_port_model;
 				end
 				default: begin
 					a[1:0] = 0;
+					if ($urandom % 2 == 1) begin a[3:2] = 0; mem_blk = 4'hF; end
 					request(0, 1, 2, a, 0, err, n);
-					check(n == (u.noburst ? 1 : 4), "beats of a line", n, u.noburst ? 1 : 4);
+					check(n == (u.noburst ? 1 : mem_blk != 0 ? 16 : 4), "beats of a line", n, u.noburst ? 1 : 4);
 				end
 			endcase
 			check(!err, "bus error", 1, 0);
+			mem_blk = 0;
 			if (!u.wait_rand) check(first == u.wait_n + u.slowack + 1, "clocks to the first beat", first, u.wait_n + u.slowack + 1);
 			repeat ($urandom % 3) tick();
 		end
@@ -151,7 +154,8 @@ module tb_mem_port_model;
 		b = u.bad; mem_req = 1; repeat (3) tick(); mem_addr = 32'h44; violates("changed address", b);
 		b = u.bad; mem_req = 1; mem_addr = 32'h41;                        violates("misaligned long word", b);
 		b = u.bad; mem_req = 1; mem_addr = 32'h40; mem_line = 1; mem_write = 1; violates("line write", b);
-		mem_line = 0; mem_write = 0; u.wait_n = 0;
+		b = u.bad; mem_req = 1; mem_write = 0; mem_addr = 32'h44; mem_blk = 4'hF; violates("a whole line from the middle of 16 bytes", b);
+		mem_line = 0; mem_blk = 0; u.wait_n = 0;
 		b = u.bad; mem_req = 1; repeat (5) tick();                 violates("no gap between requests", b);
 		if (errors == 0) $display("PASS mem_port_model: %0d beats, %0d snoops", beats, snoops);
 		else $display("FAIL mem_port_model: %0d errors", errors);

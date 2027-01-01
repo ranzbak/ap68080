@@ -3,7 +3,7 @@
 // As tb_h01crit, but with the screen unit's own registers and raster (EAGA, rtl/eaga of MinimigAGA_TC64) in place of a model of them, a driver and resets.
 // LIB=<its rtl/eaga> tb/run_unit.sh h01real [+first=<n>] [+seeds=<n>] [+ln=<clocks a line>] [+case=1..13: a finding, the seed moves its timing] [NAME=value ...]; tb/run_h01crit.sh: all of it
 `default_nettype none
-module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter bit MAP = 1, parameter bit SOUND = 0, parameter int IDLE = 10);
+module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter bit MAP = 1, parameter bit SOUND = 0, LONG = 0, B2B = 0, LWB = 0, parameter int IDLE = 10);
 	localparam int AW = 21, NB = 18, NL = 60;
 	logic [15:0] blk [NB];
 	initial blk = '{16'h1100, 16'h1101, 16'h1105, 16'h1106, 16'h1145, 16'h1146, 16'h1109, 16'h110A, 16'h110B, 16'h110E, 16'h5105, 16'h2005, 16'h4005, 16'h4009, 16'h4000, 16'h4045, 16'h1180, 16'h5106};
@@ -16,17 +16,18 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 	endfunction
 	logic clk = 1'b0, rst_n = 1'b0;
 	always #5 clk = !clk;
+	logic [3:0] mem_blk; logic mem_lreq, mem_lroom, mem_lno, mem_wv, lq_busy;
 	logic mem_req, mem_write, mem_line, mem_ack, mem_burst, mem_berr, halted, xfer_v, xfer_rd, ev, ev_rd, ev_err, hold;
 	logic [1:0] mem_size; logic [2:0] mem_fc, xfer_fc, ev_fc; logic [3:0] ev_be;
 	logic [31:0] mem_addr, mem_wdata, mem_rdata, xfer_addr, ev_addr, ev_data, dpc;
 	logic ext_stb = 1'b0, ext_busy, mgb = 1'b0; logic [31:0] ext_addr = '0; logic irq = 1'b0;
 	logic snd_req = 1'b0, snd_ok; logic [31:6] snd_ln = '0; logic [6:0] sn = '0; logic sall = 1'b0, son = 1'b0, held = 1'b0;
-	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .EXT_IDLE(IDLE)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
-		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .z2ram_ena(1'b0), .z3ram_base0(5'b01000), .z3ram_ena0(1'b1), .z3ram_blk(16'h0022), .z3ram_base2(8'h20),
+	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .LONG_LINE(LONG), .STORE_B2B(B2B), .LINE_WB(LWB), .EXT_IDLE(IDLE)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
+		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .z2ram_ena(1'b0), .z3ram_base0(5'b01000), .z3ram_ena0(1'b1), .z3ram_blk(16'h0022), .z3ram_base2(8'h20),
 		.z3ram_ena2(1'b1), .ichip_ena(1'b1), .chip8m(1'b0), .slow_cfg(2'd0), .z3ram_rtg(1'b1), .snoop_stb(1'b0), .snoop_addr(32'd0), .ext_stb, .ext_addr(ext_addr[21:6]), .ext_busy, .ext_scr(escr), .ext_card(ext_addr[31:24] == 8'h40), .scr_n({en[6:1], eall ? ehold : en[0]}), .scr_all(eall), .snd_req, .snd_ln, .snd_ok, .ipl_n(irq ? 3'b011 : 3'b111), .ipl_v20(1'b0),
 		.cacr_out(), .vbr_out(), .nresetout(nrst), .cache_maint(), .debug_halted(halted), .debug_pc(dpc), .debug_fe());
 	logic [31:0] rdata;
-	mem_port_model #(.AW(20), .EXT(1)) mp (.clk, .nreset(rst_n), .mem_req, .mem_write, .mem_line, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_rdata,
+	mem_port_model #(.AW(20), .EXT(1)) mp (.clk, .nreset(rst_n), .mem_req, .mem_write, .mem_line, .mem_blk, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .lq_busy, .mem_rdata,
 		.snoop_stb(), .snoop_addr(), .hold, .tea_req(1'b0), .ext_rdata(rdata), .xfer_v, .xfer_rd, .xfer_addr, .xfer_fc, .ev, .ev_rd, .ev_err, .ev_addr, .ev_data, .ev_be, .ev_fc);
 
 	int now = 0, errors = 0, seed, seeds, first, nops, verbose = 0;
@@ -108,6 +109,11 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 
 	//---------------------------------------------------------------- the screen (S05's registers, the length of H01)
 	logic [15:0] smode = '0, smod = '0, ah = '0; logic [31:0] sptr = '0; logic half = 1'b0, cop = 1'b0, exempt = 1'b0;
+	// case 10.  +cw=<k>: what the Copper writes: 0 the modulo, 1 a mode of another length, 2 a mode, and the CPU's own was 0, 3 an address, 4 the mode 0 (+cper: off and on), 5 the mode 0, and the CPU's store is a mode without a size, which counts only with the screen on.  +cper=<n>: a new modulo every n clocks from then on (case 13: always).
+	// +fd=<n>: the flip and what follows it are in fast RAM, changed lines all, and begin n words behind the start of one: the fetch stops the CPU, as the sound's question does.  +fg=<n>: n words behind the flip a jump into the next such line.  +free: no write is on the bus then; +pre: the CPU has made the same flip before, so there is no push;
+	// +chg=<n>: ... and has changed n lines elsewhere since
+	int cw = 0, cper = 0, fd = -1, fg = -1, chg = 0; logic [15:0] cmo = '0; logic free = 1'b0, pre = 1'b0; initial begin free = $test$plusargs("free") != 0; pre = $test$plusargs("pre") != 0; end
+	initial begin void'($value$plusargs("cw=%d", cw)); void'($value$plusargs("cper=%d", cper)); void'($value$plusargs("fd=%d", fd)); void'($value$plusargs("fg=%d", fg)); void'($value$plusargs("chg=%d", chg)); end
 	int slate = 0, sbusy = 0, since = 0, ctrig = 0, cwait = 0, ci = -1; int slen = 0;
 	rng_t pic;
 	int lim = 6000000; initial void'($value$plusargs("lim=%d", lim));
@@ -184,16 +190,22 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 	endtask
 
 	//---------------------------------------------------------------- the sound
-	snap_t dummy; logic [7:0] was [64]; int sgap = 0;
+	// +snda=<n>: one question only, n clocks behind the end of each push; +sndx=<k>: ... behind the k-th permission for a store of the screen's once the case has begun
+	snap_t dummy; logic [7:0] was [64]; int sgap = 0, snda = -1, sac = -1; logic xr_ = 1'b0, xp_ = 1'b0; int sndx = 0, sxn = 1; initial void'($value$plusargs("sndx=%d", sndx)); initial void'($value$plusargs("snda=%d", snda));
 	always_ff @(posedge clk) if (SOUND) begin
+		xr_ <= dut.backend.dcache.xrun;
+		xp_ <= dut.backend.dcache.g_ext.xp; if (m[ph(32'h5E08)] != 8'h55) sxn <= 1; else if (!xp_ && dut.backend.dcache.g_ext.xp) sxn <= sxn + 1;
+		if (sndx > 0 ? !xp_ && dut.backend.dcache.g_ext.xp && m[ph(32'h5E08)] == 8'h55 && sxn == sndx : sndx == 0 && xr_ && !dut.backend.dcache.xrun) sac <= snda; else if (sndx < 0 && sh[ph(32'h5E08)] == 8'h55 && dut.backend.dcache.g_ext.g_map.q_v && dut.backend.dcache.g_ext.g_map.c_p[2] && !dut.backend.dcache.g_ext.g_map.sq) sac <= snda; else if (sac > 0) sac <= sac - 1;
 		if (!rst_n) begin snd_req <= 1'b0; sgap <= 1000; end
-		else if (sgap != 0) sgap <= sgap - 1;
+		else if (snda >= 0 && !snd_req && !snd_ok && sac != 0) ;
+		else if (snda < 0 && sgap != 0) sgap <= sgap - 1;
 		else if (!snd_req && !snd_ok) begin
-			int x; x = $urandom_range(NL - 1);
+			int x; x = $urandom_range(NL - 1); sac <= -1;
+			if (sndx < 0) for (int i = 0; i < NL; i++) for (int b = 16; b < 64; b += 16) if (m[ph(hl[i] + 32'(b))] != sh[ph(hl[i] + 32'(b))]) x = i;        // (a changed line stops the CPU)
 			snd_req <= 1'b1; snd_ln <= hl[x][31:6];
 			for (int i = 0; i < 64; i++) was[i] <= sh[ph(hl[x] + 32'(i))];
 		end
-		else if (snd_req && snd_ok) begin
+		else if (snd_req && snd_ok && !lq_busy) begin
 			snd_req <= 1'b0; sgap <= $urandom_range(3) == 0 ? $urandom_range(3000) : $urandom_range(100); n_snd <= n_snd + 1;
 			for (int i = 0; i < 64; i++) begin
 				logic [31:0] a; logic [7:0] v;
@@ -283,8 +295,10 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 				end
 			end
 		end
-		else if (rst_n && dcase == 10) begin if (cwait > 0) begin cwait--; if (cwait == 0) begin cwait = -1; tq.push_back({1'b0, 5'h13, 16'd2000}); $display("%0d the Copper's modulo, xrun %0d hold %0d, waiting on the bus %08x", now, dut.backend.dcache.xrun, ehold, xfer_addr); end end
-			else if (cwait == 0 && m[ph(32'h5E08)] == 8'h55) cwait = dnop + 1; end
+		else if (rst_n && cper != 0 && (dcase == 0 ? now > 3000 : dcase == 13 ? now > 50000 : cwait < 0)) begin if (now % cper == 0) begin cmo = cw == 4 ? 16'h0101 - cmo : cmo == 16'd2000 ? 16'd1900 : 16'd2000; tq.push_back({1'b0, cw == 4 ? 5'h1A : 5'h13, cmo}); end end
+		else if (rst_n && dcase == 10) begin if (cwait > 0) begin cwait--; if (cwait == 0) begin cwait = -1;
+				case (cw) 1, 2: tq.push_back({1'b0, 5'h1A, 16'h0B05}); 3: begin tq.push_back({1'b0, 5'h16, 16'h1106}); tq.push_back({1'b0, 5'h17, 16'd0}); end 4, 5: tq.push_back({1'b0, 5'h1A, 16'd0}); default: tq.push_back({1'b0, 5'h13, 16'd2000}); endcase $display("%0d the Copper's modulo, xrun %0d hold %0d, waiting on the bus %08x", now, dut.backend.dcache.xrun, ehold, xfer_addr); end end
+			else if (cwait == 0 && cxp < 0 && m[ph(32'h5E08)] == 8'h55) cwait = dnop + 1; end
 		else if (rst_n && dcase == 9) begin if (cwait > 0) begin cwait--; if (cwait == 0) begin tq.push_back({1'b0, 5'h13, 16'd2000}); $display("%0d the Copper's modulo, pushes so far %0d, xrun %0d hold %0d", now, n_push, dut.backend.dcache.xrun, ehold); end end
 			else if (cwait == 0 && dut.backend.dcache.xrun && irqs == 0 && m[ph(32'h5E08)] == 8'h55) cwait = dnop + 1; if (cwait == 0 && tq.size() != 0) cwait = -1; end
 		else if (rst_n && dcase == 0 && escr | (rst_n && dcase == 0 && $urandom_range(9) == 0) && $urandom_range(cmix == 0 ? 300 : cmix == 1 ? 3000 : cmix == 2 ? 30000 : 3000000) == 0 && tq.size() == 0) begin
@@ -369,7 +383,7 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 		cbyte = v[8 * (3 - b % 4) +: 8];
 	endfunction
 	int q1 = 0, q2 = 0;
-	wire logic still = dut.backend.dcache.scnt == 0 && !dpush && !dut.backend.dcache.push2 && !dut.backend.dcache.dw_busy && !pv && !ev && !(xfer_v && !xfer_rd) && !ext_stb;
+	wire logic still = dut.backend.dcache.scnt == 0 && !dpush && !dut.backend.dcache.push2 && !dut.backend.dcache.dw_busy && !lq_busy && !pv && !ev && !(xfer_v && !xfer_rd) && !ext_stb;
 	task automatic check(input logic full);
 		for (int i = 0; i < NL; i++) begin
 			int s, w; logic [3:0] dd; logic a;
@@ -506,7 +520,7 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 		else begin w16(16'h33FC); w16(16'(rn(2048))); w32(32'h00DFF25E); end
 	endtask
 	task automatic build();
-		int top;
+		int top, back; logic [31:0] a4;
 		void'($urandom(seed));
 		foreach (m[i]) m[i] = 8'($urandom);
 		prof = $urandom_range(3);
@@ -569,14 +583,29 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 			w16(16'h4240 | 16'd7);
 		end
 		else if (dcase == 10) begin      // as 9, but nothing is dirty in the first block, and the address waits behind a write that the 3D unit does not take
-			w16(16'h33FC); w16(16'h0101); w32(32'h00DFF1F4); w16(16'h3C3C); w16(16'd6000); w16(16'h51CE); w16(16'hFFFE);
-			repeat (6) begin w16(16'h23FC); w32(32'h40050000); w32(32'h00DFF1EC); w16(16'h3C3C); w16(16'd6000); w16(16'h51CE); w16(16'hFFFE); end
+			w16(16'h33FC); w16(16'h0101); w32(32'h00DFF1F4); w16(16'h3C3C); w16(16'(quick ? 900 : 6000)); w16(16'h51CE); w16(16'hFFFE);
+			repeat (6) begin w16(16'h23FC); w32(32'h40050000); w32(32'h00DFF1EC); w16(16'h3C3C); w16(16'(quick ? 900 : 6000)); w16(16'h51CE); w16(16'hFFFE); end
 			for (int k = 0; k < 4; k++) begin w16(16'h207C); w32(hl[2 + k % 2 + NB * (k / 2)]); w16(16'h2140); w16(16'd16); w16(16'h2140); w16(16'd32); end
 			w16(16'h23FC); w32(32'h40100000); w32(32'h00DFF250); w16(16'h23FC); w32(32'h40200000); w32(32'h00DFF254); w16(16'h23FC); w32(32'h40300000); w32(32'h00DFF258);
 			w16(16'h33FC); w16(16'd5); w32(32'h00DFF260);
 			w16(16'h33FC); w16(16'd16); w32(32'h00DFF25E); w16(16'h33FC); w16(16'd16); w32(32'h00DFF25E); w16(16'h3C3C); w16(16'd100); w16(16'h51CE); w16(16'hFFFE);
-			w16(16'h13FC); w16(16'h0055); w32(32'h5E08); w16(16'h33FC); w16(16'd5); w32(32'h00DFF260);
-			w16(16'h23FC); w32(32'h11000000); w32(32'h00DFF1EC); w16(16'h3C3C); w16(16'd30000); w16(16'h51CE); w16(16'hFFFE);
+			if (cw == 2) begin w16(16'h33FC); w16(16'h0000); w32(32'h00DFF1F4); w16(16'h3C3C); w16(16'(quick ? 900 : 6000)); w16(16'h51CE); w16(16'hFFFE); end
+			if (pre) begin      // the same flip, and back to the card, so that nothing is new to the second one (+cw=5: the picture stays in fast RAM)
+				for (int k = 0; k < 2; k++) begin w16(16'h23FC); w32(k == int'(cw == 5) ? 32'h11000000 : 32'h40050000); w32(32'h00DFF1EC); w16(16'h3C3C); w16(16'(quick ? 900 : 6000)); w16(16'h51CE); w16(16'hFFFE); end
+				if (chg != 0) begin w16(16'h207C); w32(32'h11800000); w16(16'h323C); w16(16'(chg - 1)); w16(16'h2080); w16(16'h2140); w16(16'd32); w16(16'h41E8); w16(16'd64); w16(16'h51C9); w16(16'hFFF4); end
+				w16(16'h13FC); w16(16'h0055); w32(32'h5E08);
+			end
+			if (fd >= 0) begin back = pc; pc = 32'h11900000; repeat (fd) w16(16'h7C00); end
+			if (!pre) begin w16(16'h13FC); w16(16'h0055); w32(32'h5E08); end if (!free) begin w16(16'h33FC); w16(16'd5); w32(32'h00DFF260); end
+			if (cw == 2) begin w16(16'h33FC); w16(16'h0000); w32(32'h00DFF1F4); end      // (an address is asked with the screen off only right behind a mode)
+			if (cw == 5) begin w16(16'h33FC); w16(16'h0005); w32(32'h00DFF1F4); end
+			else begin w16(16'h23FC); w32(32'h11000000); w32(32'h00DFF1EC); end
+			if (fg >= 0) begin repeat (fg) w16(16'h7C00); w16(16'h4EF9); w32(32'h11900200); pc = 32'h11900200; end w16(16'h3C3C); w16(16'(quick ? 6000 : 30000)); w16(16'h51CE); w16(16'hFFFE);
+			if (fd >= 0) begin
+				w16(16'h4EF9); w32(32'(back + 56)); pc = back;
+				for (int k = 0; k < 9; k += k == 3 ? 5 : 1) begin w16(16'h23FC); for (int i = 0; i < 4; i++) a4[8 * (3 - i) +: 8] = m[ph(32'h1190003C + 32'(64 * k + i))]; w32(a4); w32(32'h1190003C + 32'(64 * k)); end
+				w16(16'h4EF9); w32(32'h11900000);
+			end
 			w16(16'h4240 | 16'd7);
 		end
 		else if (dcase == 8) begin       // CPUSHA, CPUSHP, CPUSHL and CINV beside pushes for a job, with interrupts: at $5F20 everything stored in $1190xxxx must be in memory
@@ -713,9 +742,38 @@ module tb_h01real #(parameter int PIPES = 2, parameter bit SCREEN = 1, parameter
 		else if (io > 0) io <= io - 1;
 		if (io == 0) begin irq <= 1'b1; io <= -1; end
 	end
+	// case 10, by its critic: +cxp=<n>: the Copper's write (+cw) n clocks behind each permission for a store of the screen's once the case has begun, +cxn=<k>: behind the k-th only; +ixp=<n>: an interrupt
+	// n clocks behind it, +iw=<n>: which is taken back n clocks later, so that the program may go on without its handler.  +sndx=-1: the sound's question +snda clocks behind the first look at such a store
+	logic quick = 1'b0; initial quick = $test$plusargs("quick") != 0;      // (with +ln=100 or less)
+	int cxp = -1, cxn = 0, ixp = -1, iw = 0, kxp = 0, ca = -1, ia = -1, iv = -1; logic xq = 1'b0;
+	initial begin void'($value$plusargs("cxp=%d", cxp)); void'($value$plusargs("cxn=%d", cxn)); void'($value$plusargs("ixp=%d", ixp)); void'($value$plusargs("iw=%d", iw)); end
+	always_ff @(posedge clk) if (rst_n && dcase == 10 && (cxp >= 0 || ixp >= 0)) begin
+		logic xx; xx = dut.backend.dcache.g_ext.xp && sh[ph(32'h5E08)] == 8'h55;
+		xq <= xx;
+		if (xx && !xq) begin kxp = kxp + 1; if (cxn == 0 || kxp == cxn) begin ca = cxp < 0 ? -1 : cxp + 1; ia = ixp < 0 ? -1 : ixp + 1; end end
+		if (ca >= 0) ca = ca - 1; if (ia >= 0) ia = ia - 1; if (iv >= 0) iv = iv - 1;
+		if (ca == 0) begin cmo = cmo == 16'd2000 ? 16'd1900 : 16'd2000;
+			case (cw) 1, 2: tq.push_back({1'b0, 5'h1A, 16'h0B05}); 3: begin tq.push_back({1'b0, 5'h16, 16'h1106}); tq.push_back({1'b0, 5'h17, 16'd0}); end 4: begin tq.push_back({1'b0, 5'h1A, 16'd0}); tq.push_back({1'b0, 5'h1A, 16'h0101}); end default: tq.push_back({1'b0, 5'h13, cmo}); endcase end
+		if (ia == 0) begin irq <= 1'b1; iv = iw == 0 ? -1 : iw + 1; end
+		if (iv == 0) irq <= 1'b0;
+	end
 	// case 11: the search has met the clock that it looks for
 	generate if (MAP) begin : g_met
 		always_ff @(posedge clk) if (dcase == 11 && dut.backend.dcache.v2 && dut.backend.dcache.g_ext.nam && dut.backend.dcache.g_ext.cnt[IDLE]) $display("a name in the clock in which it ends");
+		// the longest wait of a store of the screen's registers, from the first question to the store buffer, the most pushes in one, and the oldest permission
+		int t0 = 0, xl = 0, xm = 0, tm = 0, tx = 0, np = 0, w = 0, wp = 0, ws = 0; logic xr = 1'b0;
+		always_ff @(posedge clk) begin
+			xr <= dut.backend.dcache.xrun;
+			xl <= dut.backend.dcache.g_ext.xp ? xl + 1 : 0; if (rst_n && xl > xm) xm <= xl;
+			if (m[ph(32'h5E08)] != 8'h55) tm <= now; else if (dut.backend.dcache.g_ext.xp && xl == 0) tx <= now - tm;
+			if (!rst_n || irq) t0 <= 0;
+			else if (t0 == 0 && dut.backend.dcache.g_ext.g_map.q_v && dut.backend.dcache.g_ext.g_map.c_p[2]) begin t0 <= now; np <= 0; end
+			else if (t0 != 0) begin
+				if (!xr && dut.backend.dcache.xrun) np <= np + 1;
+				if (dut.backend.dcache.st_push && dut.backend.dcache.g_ext.g_map.c_p[2]) begin if (now - t0 > w) w <= now - t0; if (np > wp) wp <= np; ws <= ws + 1; t0 <= 0; end
+			end
+		end
+		final $display("%0d asked stores of the screen, the longest wait %0d clocks, at most %0d pushes, a permission %0d clocks old; the last one %0d behind the case's begin", ws, w, wp, xm, tx);
 	end endgenerate
 endmodule
 `default_nettype wire

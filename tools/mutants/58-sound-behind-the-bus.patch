@@ -1,0 +1,7 @@
+fault: a fetch that has its answer and waits for the bus does
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -642 +642 @@
+-			default: if (snd ? !snd_req : !if_v || EXT_SOUND) is <= I_IDLE;
++			default: if (snd ? !snd_req : !if_v) is <= I_IDLE;

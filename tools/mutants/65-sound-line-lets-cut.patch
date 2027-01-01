@@ -1,0 +1,7 @@
+fault: the line of the sound counts as work done: an interrupt ends a CPUSHA that has pushed nothing
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +gap=3 +first=2050 +seeds=10 +lim=60000000
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -574 +574 @@
+-				if (kl == 2'd3) begin kd[kb] <= 1'b0; if (!(EXT_SOUND && ins)) kmay <= 1'b1; end
++				if (kl == 2'd3) begin kd[kb] <= 1'b0; kmay <= 1'b1; end

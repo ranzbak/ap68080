@@ -8,6 +8,8 @@
 //   +noburst         a line request is answered with one long word and mem_burst low; the core asks for the rest itself
 //   +berr=<hex>      every access to this long word ends in mem_berr (as every access outside the memory always does)
 //   +snoop=<n>       a snoop_stb about every n clocks, at a random long word of the first 64 KB (the memory keeps its value)
+//   +gap16=<n>       with mem_blk: n clocks more before each further 16 bytes of the line
+//   +lno=<n>         LINE_WB: one line in n is refused, at random (0, the default: none; 1: all).  Always refused with +noburst, with +berr in the line, outside the memory, and with ltea_req
 //   +seed=<n>        for the random modes
 // It also checks the core's side of the handshake: each violation prints a FAIL line and counts in `bad`.
 //
@@ -24,6 +26,7 @@ module mem_port_model #(
 	input  logic        nreset,
 
 	input  logic        mem_req, mem_write, mem_line,
+	input  logic  [3:0] mem_blk = 4'd0,  // LONG_LINE
 	input  logic  [1:0] mem_size,        // 0 byte, 1 word, 2 long
 	input  logic [31:0] mem_addr, mem_wdata,
 	input  logic  [2:0] mem_fc,
@@ -35,6 +38,9 @@ module mem_port_model #(
 	input  logic        hold,
 	input  logic        tea_req,
 	input  logic [31:0] ext_rdata,
+	input  logic        mem_lreq = 1'b0, mem_wv = 1'b0,        // LINE_WB
+	input  logic        ltea_req = 1'b0,                       // ... a store into the line at mem_addr would get a bus error: refused
+	output logic        mem_lroom, mem_lno, lq_busy,           // lq_busy: long words of a line are on their way into the memory: they are answered (xfer_*, ev_*) before the next request
 	output logic        xfer_v, xfer_rd,
 	output logic [31:0] xfer_addr,
 	output logic  [2:0] xfer_fc,
@@ -67,14 +73,34 @@ initial begin
 	void'($urandom(seed));
 end
 
-logic [1:0] beat;
+logic [3:0] beat;
+wire  [3:0] blast = mem_blk != 4'd0 ? 4'd15 : 4'd3;       // the last beat of a burst
+int         gap16 = 0;
+initial void'($value$plusargs("gap16=%d", gap16));
 logic       run;                     // the request has been seen
 logic       fin, fin_d;              // its last answer is on the port; the clock after
 int         waits;
 
-assign xfer_v    = nreset && mem_req && !fin && !fin_d;
-assign xfer_addr = mem_line ? {mem_addr[31:4], mem_addr[3:2] + beat, 2'b00} : mem_addr;
-assign xfer_rd   = !mem_write;
+// LINE_WB: the long words of a line wait here.  At most two blocks are promised or here, as with the DDR3
+logic [63:0] lq [$];
+int          owed = 0;                           // long words that may come
+int          lcnt = 0;                           // long words in lq
+int          lskip = 0;                          // a pause between two of them, as between two requests
+int          gap = 0, age = 0;                   // clocks until the next room; clocks since the last long word that is owed
+logic        lq_q = 1'b0, lone = 1'b0, lref = 1'b0;    // mem_lreq a clock ago; it has had an answer; ... was refused
+logic [31:6] la;                                 // the line
+logic  [3:0] lseen;                              // its blocks that have come
+logic  [1:0] lw;
+wire         linmem = EXT || (mirror8 && mem_addr < 32'h0090_0000) || (mem_addr >> AW) == 0 || (MIRROR01 && mem_addr[31:26] == '0 && mem_addr[23:0] >> AW == '0);
+wire         lbad = noburst || ltea_req || (berr_on && mem_addr[31:6] == berr_a[31:6]) || !linmem;
+logic        lqv = 1'b0, lqv_q = 1'b0;             // (lqv_q: ev_* has the last long word)
+logic [63:0] lqh = '0;
+int          lno_n = 0;
+initial void'($value$plusargs("lno=%d", lno_n));
+assign lq_busy   = lqv || lqv_q || lcnt != 0 || owed != 0;
+assign xfer_v    = nreset && (lqv || (mem_req && !lq_busy && !fin && !fin_d));
+assign xfer_addr = lqv ? lqh[63:32] : !mem_line ? mem_addr : mem_blk != 4'd0 ? {mem_addr[31:6], mem_addr[5:2] + beat, 2'b00} : {mem_addr[31:4], mem_addr[3:2] + beat[1:0], 2'b00};
+assign xfer_rd   = !lqv && !mem_write;
 assign xfer_fc   = mem_fc;
 
 wire [31:0] junk  = 32'hBAD0_0BAD ^ {8{4'(bad)}};
@@ -83,8 +109,8 @@ bit         mirror8 = 0;                         // the memory also up to $8FFFF
 wire        inmem = EXT || (mirror8 && xfer_addr < 32'h0090_0000) || (xfer_addr >> AW) == 0 || (MIRROR01 && (xfer_addr[31:26] == '0 && (xfer_addr[23:0] >> AW == '0 || (xfer_addr[25:24] != 2'd0 && &xfer_addr[23:AW])))) || dev;
 wire [AW-1:2] mi  = dev ? (AW-2)'({4'hF, xfer_addr[11:2]}) : xfer_addr[AW-1:2];
 wire [31:0] rlong = EXT ? ext_rdata : mem[mi];
-wire [31:0] wlong = mem_size == 2'd0 ? {4{mem_wdata[7:0]}} : mem_size == 2'd1 ? {2{mem_wdata[15:0]}} : mem_wdata;
-wire  [3:0] be    = mem_size == 2'd0 ? 4'b1000 >> xfer_addr[1:0] : mem_size == 2'd1 ? (xfer_addr[1] ? 4'b0011 : 4'b1100) : 4'b1111;
+wire [31:0] wlong = lqv ? lqh[31:0] : mem_size == 2'd0 ? {4{mem_wdata[7:0]}} : mem_size == 2'd1 ? {2{mem_wdata[15:0]}} : mem_wdata;
+wire  [3:0] be    = lqv ? 4'b1111 : mem_size == 2'd0 ? 4'b1000 >> xfer_addr[1:0] : mem_size == 2'd1 ? (xfer_addr[1] ? 4'b0011 : 4'b1100) : 4'b1111;
 
 function automatic int pick_wait();
 	return wait_rand ? int'($urandom % 4) : wait_n;
@@ -95,6 +121,7 @@ task automatic violation(input string what);
 	$display("FAIL mem_port_model: %s (addr %08x size %0d line %b write %b, %0t)", what, mem_addr, mem_size, mem_line, mem_write, $time);
 endtask
 
+int   lwaits = 0;
 always_ff @(posedge clk) begin
 	int w;
 	mem_ack   <= 1'b0;
@@ -106,11 +133,19 @@ always_ff @(posedge clk) begin
 	fin_d     <= fin;
 	if (!nreset) begin
 		run  <= 1'b0;
-		beat <= 2'd0;
+		beat <= 4'd0;
+	end
+	else if (lqv) begin
+		if (lwaits != 0) lwaits <= lwaits - 1;
+		else if (!hold) begin
+			if (!EXT) mem[mi] <= wlong;
+			ev <= 1'b1; ev_rd <= 1'b0; ev_err <= 1'b0; ev_addr <= xfer_addr; ev_data <= wlong; ev_be <= be; ev_fc <= mem_fc;
+			void'(lq.pop_front()); lwaits <= pick_wait(); lskip = 3;
+		end
 	end
 	else if (!mem_req) begin
 		run  <= 1'b0;                // (dropped too early: reported below)
-		beat <= 2'd0;
+		beat <= 4'd0;
 	end
 	else if (xfer_v) begin
 		w = run ? waits : (mem_write && wrack >= 0 ? wrack : slowack) + pick_wait();
@@ -137,21 +172,52 @@ always_ff @(posedge clk) begin
 			ev_data <= mem_write ? wlong : rlong;
 			ev_be   <= be;
 			ev_fc   <= mem_fc;
-			waits   <= pick_wait();
-			if (!err && burst && beat != 2'd3) beat <= beat + 2'd1;
+			waits   <= pick_wait() + (beat[1:0] == 2'd3 ? gap16 : 0);
+			if (!err && burst && beat != blast) beat <= beat + 4'd1;
 			else begin
-				beat <= 2'd0;
+				beat <= 4'd0;
 				run  <= 1'b0;
 				fin  <= 1'b1;
 			end
 		end
 	end
+	// LINE_WB: room for the line's blocks, and the core's side of that
+	mem_lroom <= 1'b0; mem_lno <= 1'b0;
+	lq_q <= mem_lreq;
+	if (gap != 0) gap = gap - 1;
+	if (lskip != 0) lskip = lskip - 1;
+	if (!nreset) begin owed = 0; gap = 0; lone = 1'b0; lref = 1'b0; lw = 2'd0; age = 0; lq.delete(); end
+	else begin
+		if (mem_lreq && mem_req) violation("mem_lreq and mem_req");
+		if (mem_req && owed != 0) violation("mem_req before the long words of a line are here");
+		if (lq_q && !mem_lreq && !lone) violation("mem_lreq dropped without an answer");
+		if (mem_lreq && lq_q && mem_addr[31:6] != la) violation("the line changed");
+		if (mem_wv) begin
+			if (owed == 0) violation("mem_wv without room");
+			if (mem_addr[31:6] != la || mem_addr[3:0] != {lw, 2'b00}) violation("mem_wv: not the next long word of a block of the line");
+			if (lw == 2'd0 && lseen[mem_addr[5:4]]) violation("mem_wv: a block comes twice");
+			lseen[mem_addr[5:4]] = 1'b1; lw = lw + 2'd1; owed--;
+			lq.push_back({mem_addr, mem_wdata});
+		end
+		if (mem_lreq && !lq_q) begin
+			gap = 2 + (wrack >= 0 ? wrack : slowack) / 2 + pick_wait(); lone = 1'b0; lref = 1'b0; la <= mem_addr[31:6]; lseen = '0;
+		end
+		else if (mem_lreq && !lref && gap == 0 && owed + lq.size() <= 4) begin
+			if (!lone && (lbad || (lno_n != 0 && $urandom % lno_n == 0))) begin mem_lno <= 1'b1; lref = 1'b1; end
+			else begin mem_lroom <= 1'b1; owed += 4; end
+			lone = 1'b1; gap = 5 + pick_wait();
+		end
+		age = owed == 0 || mem_wv ? 0 : age + 1;
+		if (age == 20) violation("a long word that had room does not come");
+	end
+	lcnt <= lq.size(); lqv_q <= lqv; lqv <= lq.size() != 0 && lskip == 0;
+	if (lq.size() != 0) lqh <= lq[0];
 end
 
 //--------------------------------------------------------------------------
 // the core's side of the handshake
 //--------------------------------------------------------------------------
-wire [71:0] fields = {mem_write, mem_line, mem_size, mem_addr, mem_write ? mem_wdata : 32'd0, mem_fc, 1'b0};
+wire [71:0] fields = {mem_write, mem_line, mem_size, mem_addr, mem_write ? mem_wdata : 32'd0, mem_fc, |mem_blk};
 logic [71:0] fields_q;
 always_ff @(posedge clk) begin
 	fields_q <= fields;
@@ -163,6 +229,7 @@ always_ff @(posedge clk) begin
 			if (mem_size == 2'd3 || (mem_size == 2'd1 && mem_addr[0]) || (mem_size == 2'd2 && mem_addr[1:0] != 2'd0))
 				violation("size and address do not fit");
 			if (mem_line && (mem_write || mem_size != 2'd2)) violation("a line request must be a long-word read");
+			if (mem_blk != 4'd0 && (mem_blk != 4'hF || !mem_line || mem_addr[3:2] != 2'd0)) violation("mem_blk is for a whole line, from the first long word of 16 bytes on");
 		end
 	end
 end

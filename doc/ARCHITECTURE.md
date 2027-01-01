@@ -601,6 +601,8 @@ third copy of FP0 to FP7 (`rf_st`), rounds a single, and writes the long word in
   must find both as they were. A status whose store has failed goes with the next request that the state machine or the pipeline takes. With an exception enabled, or an unusual operand, FPSR is written before the store.
 - Only a register that may hold a denormal is rejected in EX (`ns`). Infinity is a number that is far too large. Of a quiet NaN the upper bits are the result: P1 gives the shift count that puts them there
   (`p2_in`), nothing rounds, negates or limits it. A signalling NaN and the other unusual operands go to the state machine, which holds `jam` until it is done; for a number it uses the same pipeline (`X_INT`).
+- Behind its CHK an integer's store may still turn to the unit (C04): beside an unusual operand (`fp_odd`) a store of another format behind it takes the old way, and its CHK has written `f_way` when the integer's access is issued again (a line that
+  is not in the cache). The unit then converts the same register once more; the status replaces the one that waits in `i_st`, and END writes it once. Other formats keep the way of their CHK (what turns it for them comes with a kill). `ap68080_units.sv` checks both.
 - 12 clocks from one to the next with the loop's DBRA, 5 more behind the operation that makes the number.
 
 **FPCR and FPSR beside the pipeline** (T080). FMOVE.L of FPCR or FPSR alone is one uop, a CRW or a CRR without a CHK (bit 3 of its constant), for every address mode but An; FPIAR and FMOVEM of several

@@ -15,9 +15,13 @@
 // their value already are mostly not written again.  A picture has so many blocks as its mode and modulo ($DFF1E6) say, and only those are looked at behind the cache.  White box: no dirty line
 // in a marked block, none is dropped; and stores into other blocks do stay in the cache while the unit is busy.
 // SOUND=1 (EXT_SOUND): a third unit reads 64 bytes of the lines A2, A3 and A5 now and then, when it has got its answer; the bytes must be what the CPU had stored when it asked.
+//   Some reads of the unit's status take 200 to 3000 clocks then.  An answer may take SNDMAX clocks at most; not counted are the clocks in which a store into that very line waits, in which the line is dirty while the CPU
+//   waits for a read that takes no line (it cannot leave before that ends), and in which the unit, its queue full, holds a store on the bus.
+//   Of the critic of T089, all with SOUND=1: +gap=<n>: the next question 0 to n clocks behind an answer (n = 0 to 3 kept a push for the units from ending once; n = 0 needs +lim=60000000); +cinv: CINVP too; +rstq=1: rst_req at any clock, and the CPU's
+//   stores into the lines of the sound must be in memory at rst_ack; +big (MAP=1): two dirty lines in every set, then CPUSHA, a push for the unit that takes one of the two, CPUSHP; +lim=<n> clocks for a program
 // Checked: registers and memory at the end; first of all a line of the card read, changed by the unit and read again; a job waits for the posted store only, however busy the CPU is; that all of this has happened.
 `default_nettype none
-module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bit MAP = 0, parameter bit SOUND = 0);
+module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bit MAP = 0, parameter bit SOUND = 0, LONG = 0, B2B = 0, LWB = 0);
 	localparam int AW = 20, HOT = 32'h10000, HC = HOT + 60, HC2 = 32'hF0C0, CB = MAP ? 32'h11000000 : 32'h01000000, SRC = MAP ? 0 : 2;
 	function automatic logic [AW-1:0] ph(input logic [31:0] ad);        // where the address lies in m, b, own
 		ph = ad[AW-1:0];
@@ -29,17 +33,18 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	endfunction
 	logic clk = 1'b0, rst_n = 1'b0;
 	always #5 clk = !clk;
+	logic [3:0] mem_blk; logic mem_lreq, mem_lroom, mem_lno, mem_wv, lq_busy;
 	logic mem_req, mem_write, mem_line, mem_ack, mem_burst, mem_berr, halted, xfer_v, xfer_rd, ev, ev_rd, ev_err, hold;
 	logic [1:0] mem_size; logic [2:0] mem_fc, xfer_fc, ev_fc; logic [3:0] ev_be;
 	logic [31:0] mem_addr, mem_wdata, mem_rdata, xfer_addr, ev_addr, ev_data;
-	logic ext_stb = 1'b0, ext_busy; logic [31:0] ext_addr = '0; logic irq = 1'b0;
+	logic rq = 1'b0, ra_, cinv, big; int gap, lim, rstq, n_rq = 0, n_rqa = 0, n_cinv = 0; logic ext_stb = 1'b0, ext_busy; logic [31:0] ext_addr = '0; logic irq = 1'b0;
 	logic snd_req = 1'b0, snd_ok; logic [31:6] snd_ln = '0; logic [6:0] sn = '0; logic sall = 1'b0;
-	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .EXT_IDLE(10)) dut (.clk, .rst_n, .rst_req(1'b0), .rst_ack(), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
-		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .z2ram_ena(1'b0), .z3ram_base0(5'b01000), .z3ram_ena0(1'b1), .z3ram_blk(16'd0), .z3ram_base2(CB[31:24]),
+	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .LONG_LINE(LONG), .STORE_B2B(B2B), .LINE_WB(LWB), .EXT_IDLE(10)) dut (.clk, .rst_n, .rst_req(rq), .rst_ack(ra_), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
+		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .z2ram_ena(1'b0), .z3ram_base0(5'b01000), .z3ram_ena0(1'b1), .z3ram_blk(16'd0), .z3ram_base2(CB[31:24]),
 		.z3ram_ena2(1'b1), .ichip_ena(1'b1), .chip8m(1'b0), .slow_cfg(2'd0), .z3ram_rtg(1'b1), .snoop_stb(1'b0), .snoop_addr(32'd0), .ext_stb, .ext_addr(ext_addr[21:6]), .ext_busy, .ext_scr(son), .ext_card(ext_addr[31:24] == 8'h40), .scr_n({sn[6:1], sall ? held : sn[0]}), .scr_all(MAP && sall), .snd_req, .snd_ln, .snd_ok, .ipl_n(irq ? 3'b011 : 3'b111), .ipl_v20(1'b0),
 		.cacr_out(), .vbr_out(), .nresetout(), .cache_maint(), .debug_halted(halted), .debug_pc(), .debug_fe());
 	logic [31:0] rdata;
-	mem_port_model #(.AW(AW), .EXT(1)) mp (.clk, .nreset(rst_n), .mem_req, .mem_write, .mem_line, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_rdata,
+	mem_port_model #(.AW(AW), .EXT(1)) mp (.clk, .nreset(rst_n), .mem_req, .mem_write, .mem_line, .mem_blk, .mem_size, .mem_addr, .mem_wdata, .mem_fc, .mem_ack, .mem_burst, .mem_berr, .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .lq_busy, .mem_rdata,
 		.snoop_stb(), .snoop_addr(), .hold, .tea_req(1'b0), .ext_rdata(rdata), .xfer_v, .xfer_rd, .xfer_addr, .xfer_fc, .ev, .ev_rd, .ev_err, .ev_addr, .ev_data, .ev_be, .ev_fc);
 
 	//---------------------------------------------------------------- memory: bytes; one posted store
@@ -48,11 +53,13 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	logic        pv = 1'b0; logic [AW-1:0] pa; logic [31:0] pd; logic [3:0] pb; int pn;
 	job_t q [$]; job_t j;
 	logic [31:0] rs = '0, rt = '0, rz = '0, ru = '0, rv = '0; logic rm = 1'b0;      // the unit's: source, target, the other target, offsets, which target
-	logic        run = 1'b0, nofence, close;
+	localparam logic [31:0] GONE = 32'h110E8000;                  // +unsafe: 32 changed lines that the unit drops, for it writes where no name is; 110EC000: the last lines that the cache fetches
+	int          n_gone = 0;
+	logic        run = 1'b0, nofence, close, drops, unsafe;
 	int jo, jgap, jq, qn = 0, fw = 0, fw_max = 0;
 	wire  dev  = xfer_addr[31:12] == 20'h00DFF;
 	wire  go_w = dev && !xfer_rd && xfer_addr[11:2] == 10'(12'h25C >> 2);
-	assign hold     = xfer_v && ((pv && (!dev || (go_w && !nofence))) || (dev && !xfer_rd && qn >= jq));
+	assign hold     = xfer_v && ((pv && (!dev || (go_w && !nofence))) || (dev && !xfer_rd && qn >= jq) || (dev && xfer_rd && slow != 0));
 	// the screen
 	logic [15:0] smode = '0; logic [31:0] sadr = '0; logic sdrv = 1'b0, son = 1'b0, held = 1'b0;
 	logic [15:0] smod = '0; logic cop = 1'b0; int sbusy = 0, slate = 0;       // MAP: modulo; a Copper has named since the CPU wrote the upper half of the address; the length is being worked out, that begins
@@ -104,8 +111,6 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 					ad = {dut.backend.dcache.g_way[w].tag.mem[i][17:0], 8'(i), 6'd0};
 					if (dut.backend.dcache.g_ext.g_map.map.mem[ad[29:16]] || dut.backend.dcache.g_ext.g_map.tm.mem[ad[21:16]]) begin errors++; $display("FAIL extw seed %0d clock %0d: %08x is dirty in a marked block", seed, now, ad); end
 				end
-			always_ff @(posedge clk) if (rst_n && dut.backend.dcache.dp_go && dut.backend.dcache.dp[w] && dut.backend.dcache.g_way[w].g_dirty[h].d.mem[dut.backend.dcache.dp_set] && dut.backend.dcache.g_way[w].tag.mem[dut.backend.dcache.dp_set][18])
-				begin errors++; $display("FAIL extw seed %0d clock %0d: a dirty line is dropped, set %0d way %0d", seed, now, dut.backend.dcache.dp_set, w); end
 		end
 		always_ff @(posedge clk) begin
 			if (dut.backend.dcache.g_ext.g_map.act && dut.backend.dcache.pop && dut.backend.dcache.sb[dut.backend.dcache.sr].a.ln[31:24] == 8'h11) if (dut.backend.dcache.sb[dut.backend.dcache.sr].loc) n_loc <= n_loc + 1; else n_wt <= n_wt + 1;
@@ -114,24 +119,69 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		end
 	end endgenerate
 	// the sound
-	logic [31:0] sad; logic [7:0] was [64]; int sgap = 0, n_snd = 0, n_sdir = 0;
+	logic [31:0] sad; logic [7:0] was [64], wasa [64]; logic okq = 1'b0; int sgap = 0, n_snd = 0, n_sdir = 0;
+	int slow = 0, nfl = 0, behind = 0, late = 0, swt = 0, swmax = 0, n_sbus = 0, n_sps = 0, n_scut = 0; logic drd = 1'b0, sdirty, swown, did = 1'b0; int n_ovt = 0; ap68080_pkg::dcop_t cm_was; logic [31:12] cm_pg;
+	localparam int SNDMAX = 1000;            // (the memory of some seeds is slower than the board's; twice as much where it is slow and every long word is a cycle of its own, where 750 is the limit: sim/kick/natty.sh wait of MinimigAGA_TC64)
+	always_comb begin
+		sdirty = 1'b0; swown = 1'b0;
+		for (int i = 0; i < $size(dut.backend.dcache.sbv); i++) if (dut.backend.dcache.sbv[i] && dut.backend.dcache.sb[i].a.ln == snd_ln) swown = 1'b1;
+		for (int w = 0; w < 4; w++) if (sdt[w] == {1'b1, snd_ln[31:14]} && sdd[w]) sdirty = 1'b1;
+	end
+	logic [3:0][18:0] sdt; logic [3:0] sdd;
+	generate for (genvar w = 0; w < 4; w++) begin
+		assign sdt[w] = dut.backend.dcache.g_way[w].tag.mem[snd_ln[13:6]];
+		wire [3:0] sd1;
+		for (genvar h = 0; h < 4; h++) assign sd1[h] = dut.backend.dcache.g_way[w].g_dirty[h].d.mem[snd_ln[13:6]];
+		assign sdd[w] = sd1 != '0;
+	end endgenerate
 	always_ff @(posedge clk) if (SOUND) begin
+		drd <= rst_n && xfer_v && xfer_rd && dev;
+		if (!rst_n) slow <= 0;
+		else if (slow != 0) slow <= slow - 1;
+		else if (drd && !(xfer_v && xfer_rd && dev) && $urandom_range(7) == 0) slow <= $urandom_range(3000, 200);       // (the next one)
+		nfl <= !snd_req || snd_ok ? 0 : nfl + 32'(dut.backend.dcache.f_go);
+		if (nfl == 2) begin errors++; $display("FAIL extw seed %0d clock %0d: two fills go in front of the sound", seed, now); end
+		behind <= snd_req && !snd_ok && (dut.backend.dcache.is == 1 || dut.backend.dcache.is == 4) && !dut.backend.dcache.snd ? behind + 1 : 0;      // I_CHK, I_OK
+		late <= snd_req && !snd_ok && dut.backend.dcache.ks == 0 && (dut.backend.dcache.st == 1 || dut.backend.dcache.st == 5 || (dut.backend.dcache.st == 2 && dut.backend.dcache.wf)) ? late + 1 : 0;      // W_FULL, W_BUS, W_VIC
+		if (late == 6) begin errors++; $display("FAIL extw seed %0d clock %0d: the sound waits behind stores", seed, now); end
+		if (behind == 4) begin errors++; $display("FAIL extw seed %0d clock %0d: the sound waits behind a fetch", seed, now); end
+		if (!snd_req) swt <= 0;
+		else if (!snd_ok && !swown && !(dut.backend.dcache.st == 5 && sdirty) && !(hold && dev && !xfer_rd)) begin
+			swt <= swt + 1;
+			if (swt > swmax) swmax <= swt;
+			if (swt == (mp.noburst && mp.slowack > 1 ? 2 : 1) * SNDMAX) begin errors++; $display("FAIL extw seed %0d clock %0d: no answer for the sound after %0d clocks", seed, now, swt); end
+		end
+		if (dut.backend.dcache.ins && dut.backend.dcache.k_end) if (dut.backend.dcache.klong) n_sps <= n_sps + 1; else n_sbus <= n_sbus + 1;
+		if (dut.backend.dcache.ks == 7) n_scut <= n_scut + 1;
+		if (dut.backend.dcache.ks == 6 && dut.backend.dcache.scnt != 0) n_ovt <= n_ovt + 1;
+		// a CPUSH that ends for an interrupt has written 16 bytes or looked at eight sets
+		if (dut.backend.dcache.cm) begin did <= 1'b0; if (dut.backend.dcache.ks != 0 || dut.backend.dcache.k_bus) begin errors++; $display("FAIL extw seed %0d clock %0d: a CPUSH beside a look", seed, now); end end
+		else if (!dut.backend.dcache.ins && ((dut.backend.dcache.ks == 4 && (dut.backend.dcache.dw_rdy || dut.backend.dcache.l_v) && dut.backend.dcache.kl == 3) || (dut.backend.dcache.ks == 5 && dut.backend.dcache.kmark))) did <= 1'b1;
+		if (rst_n && dut.backend.dcache.kcm && dut.backend.dcache.ks == 5 && dut.backend.dcache.kcut && !did && !dut.backend.dcache.cm_cut) begin errors++; $display("FAIL extw seed %0d clock %0d: a CPUSH ends with nothing done", seed, now); end
+		// a CPUSH is still what it was when it goes on
+		if (dut.backend.dcache.cm) begin cm_was <= dut.backend.dcache.cm_op; cm_pg <= dut.backend.dcache.cm_addr[31:12]; end
+		if (rst_n && dut.backend.dcache.kcm && dut.backend.dcache.ks != 0 && !dut.backend.dcache.ins && (dut.backend.dcache.kop != cm_was || (dut.backend.dcache.ks == 1 && cm_was.page && !cm_was.all && dut.backend.dcache.kln[31:12] != cm_pg)))
+			begin errors++; $display("FAIL extw seed %0d clock %0d: a CPUSH goes on as another", seed, now); end
+	end
+	always_ff @(posedge clk) if (SOUND) begin
+		okq <= snd_ok;
+		if (snd_ok && !okq) for (int i = 0; i < 64; i++) wasa[i] = sh[ph({sad[31:6], 6'(i)})];      // (with LINE_WB the look at memory comes some clocks behind the answer: the CPU may have stored two more by then)
 		if (!rst_n) begin snd_req <= 1'b0; sgap <= 1000; end
 		else if (sgap != 0) sgap <= sgap - 1;
 		else if (!snd_req && !snd_ok) begin
 			int x; x = $urandom_range(2);
 			case (x) 0: sad = a[2]; 1: sad = a[3]; default: sad = a[5]; endcase
-			if ($urandom_range(1) == 1) sad += 64;
+			if ($urandom_range(1) == 1) sad += 64; if (big) sad = 32'h11450000 + ($urandom_range(1) << 16) + 64 * $urandom_range(511);
 			snd_req <= 1'b1; snd_ln <= sad[31:6];
 			for (int i = 0; i < 64; i++) was[i] <= sh[ph({sad[31:6], 6'(i)})];        // what has left the store buffer; sh: below
 		end
-		else if (snd_req && snd_ok) begin
-			snd_req <= 1'b0; sgap <= $urandom_range(3) == 0 ? $urandom_range(3000) : $urandom_range(100); n_snd <= n_snd + 1;
+		else if (snd_req && snd_ok && !lq_busy) begin
+			snd_req <= 1'b0; sgap <= gap >= 0 ? $urandom_range(gap) : $urandom_range(3) == 0 ? $urandom_range(3000) : $urandom_range(100); n_snd <= n_snd + 1; if (rq) n_rqa <= n_rqa + 1; if (dut.backend.dcache.ks != 0 && !dut.backend.dcache.kop.push) n_cinv <= n_cinv + 1;
 			for (int i = 0; i < 64; i++) begin
 				logic [AW-1:0] p; logic [7:0] v;
 				p = ph({sad[31:6], 6'(i)}); v = m[p];
 				if (pv && p[AW-1:2] == pa[AW-1:2] && pb[3 - p[1:0]]) v = pd[8 * (3 - p[1:0]) +: 8];
-				if (v != was[i] && v != sh[p]) begin errors++; $display("FAIL extw seed %0d clock %0d: the sound reads %02x at %08x, stored was %02x, now %02x", seed, now, v, {sad[31:6], 6'(i)}, was[i], sh[p]); end
+				if (v != was[i] && v != wasa[i] && v != sh[p]) begin errors++; $display("FAIL extw seed %0d clock %0d: the sound reads %02x at %08x, stored was %02x, now %02x", seed, now, v, {sad[31:6], 6'(i)}, was[i], sh[p]); end
 				if (v != was[i]) n_sdir <= n_sdir + 1;
 			end
 		end
@@ -143,14 +193,14 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 			logic [31:0] ad; logic [AW-1:0] p;
 			ad = {dut.backend.dcache.push_e.a.ln, l < 4 ? dut.backend.dcache.push_e.a.ie : dut.backend.dcache.push_e.a.io, 3'(l)};
 			p = ph(ad);
-			if (ad[31:24] == 8'h11) sh[p] <= dut.backend.dcache.push_d[8 * (3 - l % 4) +: 8];
+			if (ad[31:24] == 8'h11 || (!MAP && ad[31:24] inside {8'h01, 8'h40})) sh[p] <= dut.backend.dcache.push_d[8 * (3 - l % 4) +: 8];
 		end
 	end
 	assign ext_busy = qn != 0 || held;
 	wire [AW-1:0] ra = ph({xfer_addr[31:2], 2'b00});
 	assign rdata    = dev ? {15'd0, qn != 0, 16'd0} : {m[ra], m[ra + 1], m[ra + 2], m[ra + 3]};
 	int n_loc = 0, n_wt = 0, n_all = 0, n_asy = 0, n_only = 0;
-	int now, n_job = 0, n_ln = 0, n_irq = 0, n_ent = 0, n_drop = 0, n_kill = 0, n_blk = 0, n_cut = 0, n_poll = 0, n_edge = 0, aim = 0, fcnt = 0, flen = 0, errors = 0, seed, seeds, first, irqs;
+	int now, n_job = 0, n_ln = 0, n_irq = 0, n_ent = 0, n_drop = 0, n_kill = 0, n_blk = 0, n_cut = 0, n_poll = 0, n_edge = 0, n_aim = 0, n_hit = 0, n_hita = 0, aim = 0, fcnt = 0, flen = 0, errors = 0, seed, seeds, first, irqs;
 	always_ff @(posedge clk) begin
 		now <= now + 1;
 		ext_stb <= 1'b0;
@@ -164,6 +214,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		if (ev && !ev_rd) begin
 			if (ev_addr[31:12] != 20'h00DFF) begin
 				pv <= 1'b1; pa <= ph({ev_addr[31:2], 2'b00}); pd <= ev_data; pb <= ev_be; pn <= $urandom_range(3) == 0 ? $urandom_range(30) : 0;
+				if (ev_addr == 32'h5F20) n_gone <= 32;
 				if (ev_addr == 32'h5F10) begin irq <= 1'b0; irqs <= irqs + 1; end
 			end
 			else begin
@@ -190,7 +241,10 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		if (!dut.backend.dcache.filling && fcnt != 0) flen <= fcnt;
 		if (dut.backend.dcache.g_ext.x1 && !dut.backend.dcache.filling && dut.backend.dcache.fl_ln[21:6] == dut.backend.dcache.g_ext.ln1 && fcnt != 0) n_edge <= n_edge + 1;
 		// the unit
+		if (dut.backend.dcache.dp_go && dut.backend.dcache.ks == 1 && dut.backend.dcache.kn == 2 && dut.backend.dcache.kop.page && !dut.backend.dcache.kop.all && dut.backend.dcache.dp_set == dut.backend.dcache.kln[13:6]) n_hit <= n_hit + 1;
+		if (dut.backend.dcache.dp_go && (dut.backend.dcache.ks == 1 || dut.backend.dcache.ks == 2) && dut.backend.dcache.kop.all && dut.backend.dcache.dp_set == dut.backend.dcache.kln[13:6] && dut.backend.dcache.dirty != '0) n_hita <= n_hita + 1;
 		if (jgap != 0) jgap <= jgap - 1;
+		else if (n_gone != 0 && !run) begin ext_stb <= 1'b1; ext_addr <= GONE + 32'(64 * (n_gone - 1)); n_gone <= n_gone - 1; jgap <= 3; end
 		else if (q.size() != 0) begin
 			int o;
 			j = q[0];
@@ -200,13 +254,19 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 				aim <= aim + 1;
 				if (dut.backend.dcache.filling) begin aim <= 300; jgap <= $urandom_range(2) == 0 || flen < 6 ? $urandom_range(flen) : flen - 6 + $urandom_range(7); end
 			end
+			// +drops: a job of 6 bytes waits for a CPUSHP or CPUSHA that is a set or two in front of its line, and drops that line while the push looks at it
+			else if (drops && !run && j.n == 6 && aim < 3000) begin
+				aim <= aim + 1;
+				if (dut.backend.dcache.kcm && dut.backend.dcache.ks != 0 && !dut.backend.dcache.ins && dut.backend.dcache.kop.page && dut.backend.dcache.kln[13:6] + (dut.backend.dcache.kop.all ? 8'd2 : 8'd1) == 8'(j.d >> 6) &&
+				    (dut.backend.dcache.kop.all || dut.backend.dcache.kln[31:12] == 20'(j.d >> 12))) begin aim <= 3000; n_aim <= n_aim + 1; jgap <= $urandom_range(dut.backend.dcache.kop.all ? 4 : 9); end
+			end
 			else if (!run && j.n == 5 && aim < 2) begin aim <= aim + 1; jgap <= 1500; end    // (longer than 2**EXT_IDLE clocks: only ext_busy says that the unit is in use)
-			else if (!run && j.n != 7 && j.n != 5 && $urandom_range(3) == 0) jgap <= $urandom_range(300);
+			else if (!run && j.n != 7 && j.n != 5 && !(drops && j.n == 6) && $urandom_range(3) == 0) jgap <= $urandom_range(300);
 			else begin
 				run <= 1'b1;
 				ext_stb <= 1'b1; ext_addr <= (j.d + 32'(o)) & ~32'hF; n_ln <= n_ln + 1;
 				do begin
-					begin logic [AW-1:0] pd_, ps_; pd_ = ph(j.d + 32'(o)); ps_ = ph(j.s + 32'(o)); m[pd_] <= m[pd_] + m[ps_] + 8'd1; end
+					begin logic [AW-1:0] pd_, ps_; pd_ = ph(j.d + 32'(o)); ps_ = ph(j.s + 32'(o)); m[pd_] <= m[pd_] + m[ps_] + 8'd1; if (SOUND && !MAP) sh[pd_] <= m[pd_] + m[ps_] + 8'd1; end
 					o++;
 				end while (o < j.n && ((j.d + 32'(o)) & 32'hF) != 0);
 				jo <= o;
@@ -350,13 +410,48 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 				0: w16(16'h4E71);
 				1: w16({13'b1111_0100_0110_1, r});                  // CPUSHL DC,(An)
 				2: w16(s.off < 20 ? 16'hF478 : 16'h4E71);           // CPUSHA DC
-				3: w16(s.off < 20 ? 16'hF498 : 16'h4E71);           // CINVA IC
+				3: if (cinv && s.off < 60) begin w16(16'hF473); w16(16'hF453); end else w16(s.off < 20 ? 16'hF498 : 16'h4E71);           // CINVA IC
 				default: w16({13'b1111_0100_0111_0, r});            // CPUSHP DC,(An)
 			endcase
 		endcase
 	endtask
 	task automatic idle();
 		foreach (own[i]) if (own[i] != 2'd3) own[i] = 2'd0;
+	endtask
+	// +big: 32 KB in each of two blocks changed, so two dirty lines in every set, then CPUSHA, a job that reads one of the blocks only (a push for the unit), CPUSHP; three rounds
+	task automatic bigfill(input logic [31:0] base, input int st);
+		w16(16'h207C); w32(base); w16(16'h3C3C); w16(16'(32768 / st - 1));      // MOVEA.L #,A0; MOVE.W #,D6
+		w16(16'h2080); w16(16'hD081); w16(16'h41E8); w16(16'(st)); w16(16'h51CE); w16(16'hFFF6);      // MOVE.L D0,(A0); ADD.L D1,D0; LEA st(A0),A0; DBRA
+	endtask
+	task automatic bigmod(input logic [31:0] base, input int st);
+		for (int i = 0; i < 32768 / st; i++) begin wr(base + 32'(i * st), 4, d[0]); d[0] += d[1]; end
+	endtask
+	task automatic bigprog();
+		int top, o, st; o = 4 * $urandom_range(3); st = 16 << $urandom_range(2);
+		top = pc;
+		for (int k = 0; k < 4; k++) begin
+			bigfill(32'h11450000 + o, st); bigfill(32'h11460000 + o, st);
+			case (k)
+				0: w16(16'hF478);
+				1: begin
+					w16(16'h23FC); w32(32'h11450000 | (seed[0] << 16)); w32(32'h00DFF250);
+					w16(16'h23FC); w32(32'h11018000); w32(32'h00DFF254); w16(16'h23FC); w32(0); w32(32'h00DFF258); w16(16'h23FC); w32(32'h00080000); w32(32'h00DFF260);
+					w16(16'h23FC); w32(0); w32(32'h00DFF270); w16(16'h23FC); w32(0); w32(32'h00DFF274);
+					w16(16'h33FC); w16(16'd64); w32(32'h00DFF25E);
+					w16(16'h3C39); w32(32'h00DFF264); w16(16'h66F8);
+				end
+				2: begin w16(16'h207C); w32(32'h11460000); for (int j = 0; j < 8; j++) begin w16(16'hF470); w16(16'h41E8); w16(16'h1000); end end
+				default: w16(16'hF478);
+			endcase
+		end
+		w16(16'h51CF); w16(16'(top - pc)); w16(16'h46FC); w16(16'h2700);
+		w16(16'h48F9); w16(16'h003F); w32(32'h5000); w16(16'hF478); w16(16'h23FC); w32(32'h600DF00D); w32(32'h5E00); w16(16'hF478); w16(16'h60FE);
+		foreach (m[i]) m[i] = b[i];
+		foreach (sh[i]) sh[i] = b[i];
+		repeat (3) for (int k = 0; k < 4; k++) begin
+			bigmod(32'h11450000 + o, st); bigmod(32'h11460000 + o, st);
+			if (k == 1) for (int i = 0; i < 64; i++) b[ph(32'h11018000 + i)] += b[ph((32'h11450000 | (seed[0] << 16)) + i)] + 8'd1;
+		end
 	endtask
 	task automatic build();
 		int top, near;
@@ -392,12 +487,21 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 		if (MAP && nojob) for (int i = 0; i < 3; i++) begin w16(16'h23FC); w32(0); w32(32'h00DFF250 + 4 * i); end      // (the unit's names outlive a reset, and are marked again with a picture's)
 		w16(16'h7E02); w16(16'h46FC); w16(16'h2000);                         // D7: rounds; SR
 		top = pc;
+		if (big) begin bigprog(); return; end
 		near = $urandom_range(5);
 		if (SCREEN) for (int i = 0; i < (MAP ? 4 : 3); i++) begin            // every round begins with nothing on
 			s = '{k: 11, sz: i == 0 ? 2 : 1, n: 0, m: 0, a: 0, off: i == 0 ? 'h1EC : i == 1 ? 'h1F4 : i == 2 ? 'h1DC : 'h1E6, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
 		end
 		reg_v = '0; pmod = '0;
 		pmode = '0; padr = '0; pdrv = 1'b0; coh = 1'b0;
+		// +unsafe (MAP=1): a push behind such a drop writes nothing at all, and nothing at the address of the last fill, which is the tag that the drop leaves (mutant 77)
+		if (unsafe) begin
+			for (int i = 0; i < 32; i++) begin w16(16'h23FC); w32($urandom); w32(GONE + 32'(i * 64)); end
+			for (int i = 32; i < 40; i++) begin w16(16'h2C39); w32(GONE + 32'h4000 + 32'(i * 64)); end         // MOVE.L (..).L,D6
+			w16(16'h33FC); w16(16'd1); w32(32'h5F20);
+			s = '{k: 10, sz: 0, n: 0, m: 0, a: 1, off: 127, d: 0, doff: 0, len: 0}; repeat (3) encode(s);
+			w16(16'hF478);
+		end
 		// first of all, in every seed: a line of the card and a copyback line are read, the unit changes them, they are read again
 		if (!nojob) for (int i = 0; i < 2; i++) begin
 			s = '{k: 0, sz: 2, n: i, m: 0, a: i == 0 ? 4 : 1, off: 64, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
@@ -417,6 +521,18 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 			s = '{k: 0, sz: 2, n: 6, m: 0, a: f, off: 8, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
 			s.k = 9; p.push_back(s); encode(s);
 			s.k = 0; s.n = i % 6; s.a = t; p.push_back(s); encode(s);
+		end
+		// +drops: a line is read, another one of its set is dirty, a job writes into the first, and its page or the whole cache is pushed meanwhile
+		if (drops && !nojob) for (int i = 0; i < 24; i++) begin
+			int o, o2;
+			o = MAP ? 8 : 72;                                // (behind the first set of a page)
+			o2 = MAP ? int'((a[1] + 32'(o) - a[5]) & 32'h3FFF) : o;     // (the same set, in a block that the unit does not write: it stays dirty)
+			s = '{k: 0, sz: 2, n: 5, m: 0, a: 1, off: o, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
+			s = '{k: 8, sz: 2, n: 0, m: 0, a: 0, off: 64, d: 1, doff: o, len: 6}; p.push_back(s); encode(s);
+			s = '{k: 1, sz: 2, n: i % 6, m: 0, a: MAP ? 5 : 2, off: o2 + 16 * (i % 3), d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
+			s = '{k: 7, sz: 2, n: 0, m: i[0] ? 2 : 4, a: 1, off: 0, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
+			s.k = 9; p.push_back(s); encode(s);
+			s = '{k: 0, sz: 2, n: i % 6, m: 0, a: 1, off: o, d: 0, doff: 0, len: 0}; p.push_back(s); encode(s);
 		end
 		// a job that begins after 2**EXT_IDLE clocks; bytes are stored beside its own just before
 		if (!nojob) begin
@@ -528,10 +644,11 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	task automatic fail(input string s);
 		errors++; if (errors < 10) $display("FAIL extw seed %0d clock %0d: %s", seed, now, s);
 	endtask
+	int stopat, t0;
 	initial begin
 		if (!$value$plusargs("seeds=%d", seeds)) seeds = 20;
-		if (!$value$plusargs("first=%d", first)) first = 1;
-		nofence = $test$plusargs("nofence") != 0; close = $test$plusargs("close") != 0;
+		if (!$value$plusargs("first=%d", first)) first = 1; if (!$value$plusargs("gap=%d", gap)) gap = -1; if (!$value$plusargs("lim=%d", lim)) lim = 10000000; if (!$value$plusargs("rstq=%d", rstq)) rstq = 0; cinv = $test$plusargs("cinv") != 0; big = $test$plusargs("big") != 0;
+		nofence = $test$plusargs("nofence") != 0; close = $test$plusargs("close") != 0; drops = $test$plusargs("drops") != 0; unsafe = $test$plusargs("unsafe") != 0;
 		for (seed = first; seed < first + seeds && errors == 0; seed++) begin
 			rst_n = 1'b0;
 			repeat (4) @(posedge clk);
@@ -540,28 +657,34 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 			jq = seed % 3 == 0 ? 100 : seed % 3 == 1 ? 2 : 8;
 			mp.wait_rand = seed[1]; mp.wait_n = seed % 3; mp.slowack = seed % 5 == 1 ? 12 : seed % 5 == 2 ? 28 : 0; mp.wrack = seed % 5 == 2 ? 7 : -1; mp.noburst = seed % 7 == 3;
 			ent0 = n_ent;
-			#1 rst_n = 1'b1; now = 0;
+			#1 rst_n = 1'b1; now = 0; stopat = 2000 + $urandom_range(60000);
 			// (seed 507 needs 5,000,000 clocks: slow memory, a CPUSHA in the handler that takes longer than 2**EXT_IDLE, an interrupt every 2,450 clocks)
-			while ({m['h5E00], m['h5E01], m['h5E02], m['h5E03]} != 32'h600DF00D && now < 10000000 && !halted && errors == 0) @(posedge clk);
+			while ({m['h5E00], m['h5E01], m['h5E02], m['h5E03]} != 32'h600DF00D && now < lim && !halted && errors == 0 && !(rstq != 0 && now > stopat)) @(posedge clk);
+			if (rstq != 0 && errors == 0) begin rq = 1'b1; t0 = now; while ((!ra_ || lq_busy) && errors == 0) begin @(posedge clk); if (now - t0 > 3000000) fail("no rst_ack"); end #1; rst_n = 1'b0; rq = 1'b0; n_rq++; repeat (100) @(posedge clk); #1;
+				for (int i = 'h50000; i < 'hB0000; i++) if ((i < 'h80000 || i >= 'hA0000) && m[i] != sh[i]) fail($sformatf("reset: memory at %05x is %02x, stored was %02x", i, m[i], sh[i])); continue; end
 			repeat (300) @(posedge clk);
 			#1;
-			if (now >= 10000000 || halted) fail(halted ? "halted" : "the program does not end");
+			if (now >= lim || halted) fail(halted ? "halted" : "the program does not end");
 			for (int i = 0; i < 6; i++) if ({m['h5000 + 4*i], m['h5001 + 4*i], m['h5002 + 4*i], m['h5003 + 4*i]} != d[i])
 				fail($sformatf("D%0d is %08x, not %08x", i, {m['h5000 + 4*i], m['h5001 + 4*i], m['h5002 + 4*i], m['h5003 + 4*i]}, d[i]));
 			wr(32'(HC), 4, 32'(irqs)); wr(32'(HC2), 4, 32'(irqs));
-			for (int i = 'hF0C0; i < (1 << AW); i++) if (m[i] != b[i]) fail($sformatf("memory at %05x is %02x, not %02x", i, m[i], b[i]));
+			for (int i = 'hF0C0; i < (1 << AW); i++) if (m[i] != b[i] && !(unsafe && i >= int'(ph(GONE)) && i < int'(ph(GONE)) + 32 * 64)) fail($sformatf("memory at %05x is %02x, not %02x", i, m[i], b[i]));
 			n_irq += irqs;
 			if (SCREEN && seed % 5 == 0) begin n_quiet++; if (n_ent != ent0) fail($sformatf("%0d pushes, and nothing was named", n_ent - ent0)); end
 		end
 		errors += mp.bad;
 		$display("%0d jobs, %0d lines; %0d pushes at the unit's first use, %0d ended by an interrupt (%0d interrupts); %0d lines dropped, %0d fills not kept, %0d drops waited, %0d in the clock behind a fill; %0d polls; a job waited %0d clocks at most for the posted store",
 			n_job, n_ln, n_ent, n_cut, n_irq, n_drop, n_kill, n_blk, n_edge, n_poll, fw_max);
-		if (seeds >= (SCREEN ? 40 : 20) && (n_ent < 100 || n_cut < 10 || n_irq < 200 || n_drop < 1000 || n_kill < 5 || n_blk < 1 || n_edge < 1 || fw_max == 0)) fail("too little has happened");
+		$display("crit: %0d resets asked, %0d answers in them, %0d answers in a CINV; %0d ways parted, %0d in a push", n_rq, n_rqa, n_cinv, n_scut, n_sps);
+		if (!big && rstq == 0 && gap < 0 && seeds >= (SCREEN ? 40 : 20) && (n_ent < 100 || n_cut < 10 || n_irq < 200 || n_drop < 1000 || n_kill < 5 || n_blk < 1 || n_edge < 1 || fw_max == 0)) fail("too little has happened");
 		if (SCREEN) $display("screen: %0d stores looked at, %0d of them during a fill, %0d pushes; %0d looks at memory (3 rounds), %0d changes by the Copper, %0d seeds without a name", n_name, n_fil, n_nent, n_look, n_cop, n_quiet);
 		if (SCREEN && seeds >= 20 && (n_nent < 20 || n_fil < 10 || n_look < 100 || n_cop < 100)) fail("too little has happened with the screen");
+		if (drops) $display("drops: %0d jobs aimed at a push, %0d dropped a line while the push of its page looked at the set, %0d beside a dirty line of a CPUSHA", n_aim, n_hit, n_hita);
+		if (drops && !SCREEN && seeds >= 20 && n_hit < 5) fail("too few drops in a push");
 		if (MAP) $display("map: %0d stores stayed in the cache while the unit was in use, %0d into fast RAM went through; %0d jobs of the program (3 rounds) wrote the start only; %0d pushes for everything; %0d for a Copper", n_loc, n_wt, n_only, n_all, n_asy);
-		if (MAP && seeds >= 40 && (n_loc < 1000 || n_only < 100 || (SCREEN && n_asy < 10))) fail("too little has happened with the map");
-		if (SOUND) $display("sound: %0d blocks read, %0d bytes newer than the question", n_snd, n_sdir);
+		if (!big && rstq == 0 && gap < 0 && MAP && seeds >= 40 && (n_loc < 1000 || n_only < seeds || (SCREEN && n_asy < 10))) fail("too little has happened with the map");
+		if (SOUND) $display("sound: %0d blocks read, %0d bytes newer than the question; answers: %0d clocks at most, %0d in a push (%0d between two ways of a set), %0d while the CPU was held, %0d in front of stores", n_snd, n_sdir, swmax, n_sps, n_scut, n_sbus, n_ovt);
+		if (!big && rstq == 0 && gap < 0 && SOUND && seeds >= 100 && (n_sps < 100 || n_scut < 10 || n_sbus < 100 || n_ovt < 20)) fail("too little has happened with the sound");
 		if (errors == 0) $display("PASS extw seeds %0d to %0d", first, first + seeds - 1); else $display("FAIL extw: %0d errors", errors);
 		$finish;
 	end

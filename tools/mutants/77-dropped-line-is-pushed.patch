@@ -1,0 +1,7 @@
+fault: a changed line that the unit has dropped (it writes where no name is) is pushed to the address of the last fill
+test: tb/run_unit.sh extw LONG=1 MAP=1 SOUND=1 B2B=1 +unsafe +seeds=3
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -569 +569 @@
+-		for (int w = 0; w < WAYS; w++) if (ks_w[w]) begin ks_d |= dirty_q[w] & {4{tq[w][TW]}}; ks_t |= tq[w][TW-1:0]; end
++		for (int w = 0; w < WAYS; w++) if (ks_w[w]) begin ks_d |= dirty_q[w]; ks_t |= tq[w][TW-1:0]; end

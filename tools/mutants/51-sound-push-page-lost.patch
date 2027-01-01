@@ -1,0 +1,7 @@
+fault: CPUSHP goes on in the page of the sound
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -593 +593 @@
+-				kop <= '{all: klong && kall, page: klong, push: 1'b1, vic: !klong && wf, keep: klong && kx}; kln <= {cm_addr[31:IW+6], ksv};      // (the page of a CPUSHP; with a push of everything, or in front of a fill, these bits say nothing)
++				kop <= '{all: klong && kall, page: klong, push: 1'b1, vic: !klong && wf, keep: klong && kx}; kln <= {kln[31:IW+6], ksv};      // (the page of a CPUSHP; with a push of everything, or in front of a fill, these bits say nothing)

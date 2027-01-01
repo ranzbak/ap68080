@@ -1,0 +1,7 @@
+fault: ... does not even wait for the stores into its own line
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -538 +538 @@
+-				else if (filling || (EXT_SOUND && ins && sl != '0)) kn <= 3'd0;      // (its tag is not there yet; a store into it waits)
++				else if (filling) kn <= 3'd0;      // (its tag is not there yet; a store into it waits)

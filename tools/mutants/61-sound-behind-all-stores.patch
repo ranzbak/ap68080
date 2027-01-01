@@ -1,0 +1,7 @@
+fault: a question waits until the store buffer is empty
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -625 +625 @@
+-	wire logic k_bus = EXT_SOUND && want && cpu_w && rdy;
++	wire logic k_bus = EXT_SOUND && want && cpu_w && rdy && !dw_pend;

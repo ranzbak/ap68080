@@ -1,0 +1,7 @@
+fault: ... leaves a line dirty that no unit but the sound uses
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +seeds=100
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -567 +567 @@
+-				if (EXT_MAP && kx && !wt && !mark && !(EXT_SOUND && ins)) begin     // (DC2 has had this address for two clocks) a line that nobody else uses stays dirty
++				if (EXT_MAP && kx && !wt && !mark) begin     // (DC2 has had this address for two clocks) a line that nobody else uses stays dirty

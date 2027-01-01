@@ -1,0 +1,11 @@
+fault: the push of everything writes a dirty line to the address of the last fill, if the unit has dropped another line of its set just before
+test: tb/run_unit.sh extw LONG=1 MAP=1 SOUND=1 B2B=1 +drops +seeds=5
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -548 +548,2 @@
+-	assign kset  = kop.all && (!kop.push || dirty == '0);
++	assign kset  = kop.all && (!kop.push || dirty == '0);
++	logic [7:0] m_dp = '0; always_ff @(posedge clk) m_dp <= {m_dp[6:0], dp_go && dp_set == kln[IW+5:6]};
+@@ -590 +591 @@
+-					if (kop.vic || kop.all) kln[31:IW+6] <= ks_t;      // (found by its tag: kln has it, and a page goes on with it; a drop may have written the way's tag since)
++					if (kop.vic || kop.all) kln[31:IW+6] <= m_dp != '0 ? fl_ln[31:IW+6] : ks_t;

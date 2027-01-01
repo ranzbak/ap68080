@@ -1,0 +1,7 @@
+fault: the unit writes into a line that a CPUSHP or CINVP looks at: the tag of the last fill, which the drop puts there, becomes the page that goes on
+test: tb/run_unit.sh extw LONG=1 MAP=1 SOUND=1 B2B=1 +drops +seeds=5
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -590 +590 @@
+-					if (kop.vic || kop.all) kln[31:IW+6] <= ks_t;      // (found by its tag: kln has it, and a page goes on with it; a drop may have written the way's tag since)
++					kln[31:IW+6] <= ks_t;

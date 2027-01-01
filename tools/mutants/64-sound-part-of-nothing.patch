@@ -1,0 +1,7 @@
+fault: a part of a set that has only passed lines that stay dirty: the push for the unit never ends
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +gap=3 +first=200 +seeds=1 +lim=2000000
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -569 +569 @@
+-					if (EXT_SOUND) kc <= '0;                  // (nothing done: no K_PART for it)
++					if (1'b0) kc <= '0;                  // (nothing done: no K_PART for it)

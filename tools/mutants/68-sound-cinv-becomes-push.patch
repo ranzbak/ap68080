@@ -1,0 +1,7 @@
+fault: a question in a CINVP: it goes on as a CPUSHP
+test: tb/run_unit.sh extw MAP=1 SOUND=1 +cinv +first=1000 +seeds=30
+--- a/rtl/ap68080_dcache.sv
++++ b/rtl/ap68080_dcache.sv
+@@ -534 +534 @@
+-			K_LOOK: if (EXT_SOUND && want && kop.page && kop.push && kn == '0) begin
++			K_LOOK: if (EXT_SOUND && want && kop.page && kn == '0) begin
