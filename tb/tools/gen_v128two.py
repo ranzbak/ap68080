@@ -9,6 +9,7 @@ makers of their own, at two different distances (T087).  Model, checks and failu
   set64, all64, count64                            the same with what a core without AMMX128 has: the 64-bit form and integer code (failure 7: memory)   > asm/t_path_two<N>.s
 
 A case: fresh values in all registers concerned, so that an old one is seen; then, out of the cache, the makers with fillers between them, the step.  In one of three, each operand also has a maker in front of its maker.
+Behind the step, in three of four: integer instructions without an operand in memory, which go beside it with PAIR_V=1; where a place and a register are free, their operand has a maker of its own, too.
 """
 import os
 import random
@@ -208,6 +209,18 @@ def chosen():
     return out
 
 
+def beside(g, x):
+    """integer instructions behind the step; x: a data register"""
+    k = g.r.randrange(4); lo = lambda n: g.D[n] & M32
+    def add(y, v): g.D[y] = g.D[y] & ~M32 | (lo(y) + v) & M32
+    if k == 0: g.p('add.l\td%d,d4' % x); add(4, lo(x))
+    if k == 1: g.p('addq.l\t#4,a0'); g.A[0] += 4; g.p('add.l\td%d,d4' % x); add(4, lo(x))
+    if k == 2: n = g.r.randrange(128); g.p('moveq\t#%d,d0' % n); g.D[0] = g.D[0] & ~M32 | n
+    if k == 3:
+        g.labels += 1; g.p('cmp.l\td%d,d4' % x); g.p('bhi.s\tn%d' % g.labels); g.p('addq.l\t#1,d4'); g.o.append('n%d:' % g.labels)
+        if not lo(4) > lo(x): add(4, 1)
+
+
 def case(g, S, s, c):
     r = g.r; ops, f = S[s]; n = {'V': 0, 'D': 0, 'A': 0}; regs = []
     mk = {p: (m, i) for p, m, i in c}
@@ -217,7 +230,9 @@ def case(g, S, s, c):
         m = mk.get(k, ('',))[0]
         regs.append((t, i, V[i] if b == 'V' else 2 + i if b == 'A' else D[t][i] + (m == 'pair2')))
     if s in ('vmove', 'vmovec', 'vmovece', 'vmm', 'vmmc', 'vmmce'): regs = [(t, i, 1 + 3 * i if s[:3] == 'vmm' and t == 'A' else 3 if t == 'A' else x) for t, i, x in regs]
-    pre, _ = [], 0
+    extra = r.random() < .75 and n['D'] < 2 and s != 'loadi'                 # (LOADI has an index in D7)
+    if extra: free = r.choice([i for i in range(1, 5) if i not in {i for m, i in mk.values()}]); m = r.choice(list(DM)); mk[len(ops)] = (m, free); regs.append(('D', n['D'], D['D'][n['D']] + (m == 'pair2')))
+    pre = []
     def new(f): o, g.o = g.o, []; f(); x, g.o = g.o, o; return x
     if W64:
         def fresh(): e, ext, at, up = g.ea('ind', 160, an=0); [(g.dcw([0xFE18 | (i >> 4) << 6, (i & 15) << 8 | 1], 'load (a0)+'), g.D.__setitem__(i, g.rd(at + 8 * i, 8))) for i in range(20)]; g.A[0] += 160
@@ -259,8 +274,9 @@ def case(g, S, s, c):
             if twice and t == 'D' and m not in ('add', 'muls', 'ror'):         # (these start from what the register has)
                 pre.append('\tmove.l\t#$%08X,d0' % y0); g.D[0] = g.D[0] & ~M32 | y0; place[5] = place.get(5, []) + ['\tmove.l\td0,d%d' % x]
             p, b = h(x, val(t)); pre += p; place[pos] = b
-    p, b = g.catch(lambda: f(*(x for t, i, x in regs))); pre += p
+    p, b = g.catch(lambda: f(*(x for t, i, x in regs[:len(ops)]))); pre += p
     body = place.get(5, []) + place[4] + place[3] + place[2] + place[1]
+    if r.random() < .75 and sum(map(size, body + b)) <= 56: b += new(lambda: beside(g, regs[-1][2] if extra else r.choice([4, 6])))
     assert sum(map(size, body + b)) <= 62 and not g.hook, (s, c)
     g.o += ['; %s %s' % (s, ' '.join('%d:%s-%d' % x for x in c))] + pre + g.warm() + body + b
 
