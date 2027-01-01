@@ -97,7 +97,11 @@ does with a read of FPSR between all parts (an FNOP does not wait for the FPU's 
 **The media unit with both forms** (T087). `tb/run_unit.sh ammx128 [+n=<instructions>] [+verilator+seed+<n>]`: whole instructions of 64 and 128 bits in every
 order, as the uops of the microcode, as close together as issue may send them or with gaps of junk, stores held in WB now and then, against a model of
 its own: Apollo's example of each instruction, corner values with all equal registers, then 200,000 at random, in which each of the 91 kinds must have followed each
-other and every register must have been every operand. `tb/ammxv_faults.sh`: 36 planted faults, each found. `tb/run_unit.sh ammx V=1`: its 64-bit form against the AP68040's unit.
+other and every register must have been every operand. `tb/ammxv_faults.sh`: 36 planted faults, each found (those of the moves: `tb/v128_faults.sh`). `tb/run_unit.sh ammx V=1`: its 64-bit form against the AP68040's unit.
+**An integer instruction beside an AMMX step** (`PAIR_V`, T087). `tb/asm/t_pairv.s` (written by `tb/tools/gen_pairv.py`): 60 random blocks, each once so that it runs in pairs and once with a NOP behind every
+instruction; registers, flags and memory must be the same. `tb/pairv_faults.sh`: 8 planted faults, each found in lock step by it or by `tb/run_v128.sh`.
+**Lock step with `LSW=16`** (T087). An access of up to 16 bytes that fails: `lock_tap.sv` takes the address of the error from the bus, not from the core, and the model writes a store of 8 or 16 bytes whole or not at all.
+`tb/lock_faults.sh`: one planted fault for each, both found.
 
 **Divide** (T065). `tools/divrom.py check`: the table's error over every divisor, and from it the proof that one correction is enough. `tb/run_unit.sh div`: the unit against the simulator's division,
 all dividends of 14 bits by all divisors of 8, signed and unsigned, then random ones with corner values at full width. The limits on the clocks of every form are loops 25 to 31 of `t_overlap`.
