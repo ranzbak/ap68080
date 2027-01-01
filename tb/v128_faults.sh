@@ -62,6 +62,29 @@ second_line_without_its_mark|dcache|t_v128_unit t_path_unit|s/hway <= way3; hcb 
 mask_of_storem_not_waited_for|agen|t_v128_two0 t_v128_two1 t_v128_two2|s/ \&\& (rr.a.wb.r >> 3) == '0 \&\& hv/ \&\& hv/
 mask_of_storem64_not_waited_for|agen|t_path_two0 t_path_two1|s/bx\[{rr.x\[p\].b_reg\[4\], rr.x\[p\].b_reg\[2:0\]}\])/& \&\& !(p == 0 \&\& own_am))/; s/(rr.x\[p\].b_src == OS_REG \&\& !rr.x\[p\].b_reg\[3\]/((rr.x[p].b_src == OS_REG \&\& !rr.x[p].b_reg[3]/
 pair_of_a_fill_lost|dcache|t_v128_ld t_v128_fill|s/fp_v \&\& ((fbeat \&\& dr_word\[0\]) || /fp_v \&\& (/
+list_loads_what_addresses|vlist|t_v128_lflt|s/hold   = ld ? at \& {2'b11, !step_an} : 3'd0;/hold   = 3'd0;/
+list_loads_its_base|vlist|t_v128_lflt|s/hold   = ld ? at \& {2'b11, !step_an} : 3'd0;/hold   = ld ? at \& 3'b110 : 3'd0;/
+list_loads_its_index|vlist|t_v128_lflt|s/hold   = ld ? at \& {2'b11, !step_an} : 3'd0;/hold   = ld ? at \& {2'b10, !step_an} : 3'd0;/
+list_loads_a7|vlist|t_v128_lflt|s/hold   = ld ? at \& {2'b11, !step_an} : 3'd0;/hold   = ld ? at \& {2'b01, !step_an} : 3'd0;/
+list_loads_moving_base|vlist|t_v128_lists t_v128_lflt|s/q.drop = t \&\& ld \&\& at\[0\] \&\& step_an;/q.drop = 1'b0;/
+list_moves_base_first|iuop|t_v128_lflt|s/m.vl.lt \&\& (pd || pi)/m.vl.off == 8'd0 \&\& (pd || pi)/
+list_old_address_copy|issue|t_v128_lists t_v128_lflt t_v128_mix|s/mv_t11: mv_t11 \&\& (mv_act || !AMMX128)/mv_t11: mv_t11/
+list_amount_8_bits|agen|t_v128_lists|s/{{21{rr.a.amt_h\[2\]}}, rr.a.amt_h}/{24{rr.a.amt[7]}}/
+list_store_not_read_first|iuop|t_v128_lists|s/if (sq.vl.rs) mn.od = t5;/if (sq.vl.rs) mn.od.v = 1'b0;/
+splat_reads_v|iuop|t_v128_haz t_v128_ops t_v128_mix|s/assign v_spl = t.kind == VK_SPLAT;/assign v_spl = 1'b0;/
+step_opw6_of_form|iuop|t_v128_regs t_v128_ops t_v128_mix|s/mn.opw\[6\] = h.opw\[7\]; //
+wide_store_is_8|iuop|t_v128_stc t_v128_ea|s/amt = m.vx \&\& m.msz == 2'd3 ? 8'd16 : /amt = /
+list_ends_at_its_base|issue|t_v128_lflt|s/post = uw.last \&\& h.po \&\& !(uw.loop \&\& !mv_one);/post = uw.last \&\& h.po;/
+move_one_register_twice|dlane|t_v128_mvflt|s/if (s.mv.one) begin/if (1'b0) begin/
+move_source_goes_first|iuop|t_v128_mvflt|s/nu.upd_v = 1'b1; nu.upd_reg = m.rw;$/nu.upd_v = 1'b1; nu.upd_reg = m.opw[15:12] == 4'h1 ? m.bre : m.rw;/
+move8_steps_16|iuop|t_v128_mvflt|s/fsz = m.ext1\[1\] ? 8'd16 : 8'd8;/fsz = 8'd16;/
+move_bm_as_plain|ammxv|t_v128_move|s/opw\[9\] \&\& r\[8\*i +: 8\] == 8'd0/1'b0/
+move_wm_first_byte|ammxv|t_v128_move|s/r\[16\*(i\/2) +: 16\] == 16'hF81F/r[16*(i\/2) +: 8] == 8'h1F/
+move_count_bits_31_4|ammxv|t_v128_move|s/a\[95:68\] != 28'd0/a[68]/
+move_from_v_is_one_word|predec|t_v128_move|s/if (AMMX128 \&\& o\[15:12\] == 4'h0/if (1'b0 \&\& o[15:12] == 4'h0/
+move_half_register|v128|t_v128_move t_v128_cas|s/(t2.bytes\[3\] \&\& (sm == 3'd0 || dm == 3'd0))/1'b0/
+move_count_from_e_as_d|dlane|t_v128_move|s/r.opw\[6\] = s.mv.k\[2\] \&\& w1\[11\];/r.opw[6] = 1'b0;/
+move_line_of_masked|iuop|t_v128_mvflt|s/ \&\& !(AMMX128 \&\& m.vx \&\& m.opw\[11:9\] != 3'd0)//
 L
 )
 [ $# = 0 ] || list=$(for n; do grep "^$n|" <<< "$list"; done)
