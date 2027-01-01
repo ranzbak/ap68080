@@ -56,7 +56,16 @@ It writes `rtl/gen/ap68080_v128.svh`, `ref/gen_v128.h` and `tb/asm/v128.i` (macr
 - A uop has `v` (128-bit form) and a step: EXV (operation, also with a wide load), BS1 and BS2 (multiply), SEC (second result of a pair), PKL, STV.
 - SEC takes a and b from the operand registers; they change only with `ex_v`.
 - Lists: MOVEM's walker; the base register moves with the last step; no interrupt inside.
-- SPLAT Dn and STOREMask read Dn, D0-D31, as operand b of the integer side.
+- **Operands in data registers.** D0-D7 are in the low file, D8-D31 (E0-E23) in the wide file inside the AMMX unit; the register's number tells which, so each of these forms needs both ways.
+  `v128_dec` marks the field: `dn_ea` (SPLAT: mode 000, 001 and A), `dn_d` (STOREMask), `dn_b` (the lists), `dn_b` and `dn_d` (TEX, REX); `vmove_dec`: `cnt`.
+
+  | Form | D0-D7 | D8-D31 |
+  |---|---|---|
+  | SPLAT, STOREMask | low file, operand b of the integer side (`ARCHITECTURE.md` 8) | wide file, read port d (the third one, which reads STOREM's mask today), bits 31-0; nothing goes through the integer side |
+  | DATASTM, DATALDM | low file, as MOVEM | wide file: the store's copy; bits 31-0 written, 63-32 kept |
+  | TEX, REX (Dm, Dn), the count of the counted moves | low file | wide file through the temporaries T4 and T5 (`PRE_*`, `POST_*`), as other integer instructions with E registers |
+
+  Waiting: 0-31 in the 6-bit number is the data register for both files, so one compare covers both. A result for D0-D7 that is still on its way comes by the integer side's forwarding, for D8-D31 by the unit's.
 - ADDRSTM, ADDRLDM: B, D and bit 6 are not looked at; A = 1 takes the base from A8-A15 (our B0-B7); registers 8-15 are B0-B7.
 - No register inside the unit carries a value from one instruction to the next.
 
