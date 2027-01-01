@@ -55,7 +55,7 @@ start:	move.l	(OPTS).l,d0
 	suba.l	a1,a1
 	suba.l	a2,a2
 	moveq	#0,d1
-	dc.w	$FE28,$123E,$A009	; tex
+	dc.w	$FE28,$123E,$A009
 	move.l	#h_lf,($2C).w
 	lea	(regs0).l,a0
 	dc.w	$FE58,$0F43	; vloadm (a0)+,v0-v31
@@ -860,7 +860,9 @@ start:	move.l	(OPTS).l,d0
 pass:	move.w	#$2700,sr
 	move.w	#$600D,(DONEREG).l
 	stop	#$2700
-unexp:	moveq	#9,d7
+unexp:	move.l	(tpc).l,(LOGREG).l	; the trap that was expected: where, its vector (0 none)
+	move.l	(tvec).l,(LOGREG).l
+	moveq	#9,d7
 fail:	move.w	#$2700,sr
 	move.w	d7,(FAILREG).l
 	move.w	#$BAD0,(DONEREG).l

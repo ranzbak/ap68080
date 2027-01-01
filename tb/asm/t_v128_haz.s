@@ -7988,558 +7988,325 @@ start:	move.l	(OPTS).l,d0
 	dc.w	$FE09,$8B0A	; peor
 	bsr.l	all
 	dc.l	$2072C744,$2EE6ADBD,$1CCEC18C,$73BCE913,$F8CC8D1A,$90635CB4
-	move.l	#$00000001,d7
-	move.l	#$00000007,d3
-	lea	($020C0057).l,a5
-	lea	($020C0132).l,a2
+	lea	($020C004B).l,a0
 	nop
-	add.l	d7,d3
-	add.l	d6,d6
-	add.l	d6,d6
-	dc.w	$04D2,$3415	; VMOVE16C ind,ind
+	dc.w	$FE10,$1142	; DATALDM 1+2,ind
+	add.l	d1,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A211	; paddw
+	add.l	d2,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A318	; pmul88
+	add.l	d3,d0
+	add.l	d0,d7
+	lea	($020C0278).l,a0
+	nop
+	dc.w	$FE18,$3142	; DATALDM 3+2,inc
+	add.l	d4,d0
+	add.l	d0,d7
 	bsr.l	all
-	dc.l	$2072C744,$2EE6ADBD,$E036E712,$73ACA213,$F8CC8D1A,$1CCEFA80
-	move.l	#$00000001,d7
-	lea	($020C0276).l,a4
-	lea	($020C009E).l,a2
+	dc.l	$2072C744,$2EE6ADBD,$7947C4E7,$78B0E913,$F8CC8D1A,$90635CB4
+	lea	($020C0132).l,a0
 	nop
-	dc.w	$FE09,$CC08	; pand
+	dc.w	$FE10,$5142	; DATALDM 5+2,ind
+	dc.w	$FE00,$004A	; VEOR 0,0,0
+	add.l	d5,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A111	; paddw
+	dc.w	$FFCB,$BB4A	; VEOR 27,27,27
+	add.l	d1,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A218	; pmul88
+	dc.w	$FFC0,$004A	; VEOR 16,16,16
+	add.l	d2,d0
+	add.l	d0,d7
+	lea	($020C01DA).l,a0
+	nop
+	dc.w	$FE18,$2142	; DATALDM 2+2,inc
+	dc.w	$FE03,$334A	; VEOR 3,3,3
+	add.l	d3,d0
+	add.l	d0,d7
+	bsr.l	all
+	dc.l	$C043B96B,$2EE6ADBD,$C89FF750,$7638E913,$F8CC8D1A,$90635CB4
+	lea	($020C0253).l,a0
+	nop
+	dc.w	$FE10,$4142	; DATALDM 4+2,ind
+	add.l	d6,d6
+	add.l	d6,d6
+	add.l	d4,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A511	; paddw
+	add.l	d6,d6
+	add.l	d6,d6
+	add.l	d5,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A118	; pmul88
+	add.l	d6,d6
+	add.l	d6,d6
+	add.l	d1,d0
+	add.l	d0,d7
+	lea	($020C0276).l,a0
+	nop
+	dc.w	$FE18,$1142	; DATALDM 1+2,inc
+	add.l	d6,d6
+	add.l	d6,d6
+	add.l	d2,d0
+	add.l	d0,d7
+	bsr.l	all
+	dc.l	$C043B96B,$2EE6ADBD,$D0724253,$78A8E913,$F8CC8D1A,$90635CB4
+	lea	($020C017C).l,a0
+	nop
+	dc.w	$FE10,$3142	; DATALDM 3+2,ind
+	dc.w	$FE02,$224A	; VEOR 2,2,2
+	dc.w	$FE02,$224A	; VEOR 2,2,2
+	dc.w	$FE02,$224A	; VEOR 2,2,2
+	add.l	d3,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A411	; paddw
+	dc.w	$FFC6,$664A	; VEOR 22,22,22
+	dc.w	$FFC6,$664A	; VEOR 22,22,22
+	dc.w	$FFC6,$664A	; VEOR 22,22,22
+	add.l	d4,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A518	; pmul88
+	dc.w	$FFC3,$334A	; VEOR 19,19,19
+	dc.w	$FFC3,$334A	; VEOR 19,19,19
+	dc.w	$FFC3,$334A	; VEOR 19,19,19
+	add.l	d5,d0
+	add.l	d0,d7
+	lea	($020C0056).l,a0
+	nop
+	dc.w	$FE18,$0142	; DATALDM 0+2,inc
+	dc.w	$FE07,$774A	; VEOR 7,7,7
+	dc.w	$FE07,$774A	; VEOR 7,7,7
+	dc.w	$FE07,$774A	; VEOR 7,7,7
+	add.l	d1,d0
+	add.l	d0,d7
+	bsr.l	all
+	dc.l	$93244E8E,$2EE6ADBD,$15874DD9,$7028E913,$F8CC8D1A,$90635CB4
+	lea	($020C006E).l,a0
+	nop
+	dc.w	$FE10,$2142	; DATALDM 2+2,ind
+	add.l	d2,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A311	; paddw
+	add.l	d3,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A418	; pmul88
+	add.l	d4,d0
+	add.l	d0,d7
+	lea	($020C0258).l,a0
+	nop
+	dc.w	$FE18,$4142	; DATALDM 4+2,inc
+	add.l	d5,d0
+	add.l	d0,d7
+	bsr.l	all
+	dc.l	$93244E8E,$2EE6ADBD,$65B25D73,$7830E913,$F8CC8D1A,$90635CB4
+	lea	($020C022E).l,a0
+	nop
+	dc.w	$FE10,$1142	; DATALDM 1+2,ind
+	dc.w	$FE00,$004A	; VEOR 0,0,0
+	add.l	d1,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A211	; paddw
 	dc.w	$FFC2,$224A	; VEOR 18,18,18
-	dc.w	$04D2,$C414	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$2072C744,$7DE116A7,$E036E712,$73A3B593,$F8CC8D1A,$E18A99FC
-	move.l	#$00000003,d7
-	move.l	#$00000003,d5
-	lea	($020C00AF).l,a3
-	lea	($020C0122).l,a1
+	add.l	d2,d0
+	add.l	d0,d7
 	nop
-	add.l	d7,d5
+	dc.w	$FE09,$A318	; pmul88
+	dc.w	$FFC1,$114A	; VEOR 17,17,17
+	add.l	d3,d0
+	add.l	d0,d7
+	lea	($020C0198).l,a0
+	nop
+	dc.w	$FE18,$3142	; DATALDM 3+2,inc
+	dc.w	$FE06,$664A	; VEOR 6,6,6
+	add.l	d4,d0
+	add.l	d0,d7
+	bsr.l	all
+	dc.l	$93244E8E,$2EE6ADBD,$D4764574,$7530E913,$F8CC8D1A,$90635CB4
+	lea	($020C01A1).l,a0
+	nop
+	dc.w	$FE10,$5142	; DATALDM 5+2,ind
 	add.l	d6,d6
 	add.l	d6,d6
-	dc.w	$04D1,$5413	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$2072C744,$7DE116A7,$BBB48533,$7314E793,$F8CC8D1A,$DFA059FC
-	move.l	#$00000001,d7
-	lea	($020C0198).l,a3
-	lea	($020C019B).l,a2
+	add.l	d5,d0
+	add.l	d0,d7
 	nop
-	dc.w	$FE49,$C508	; pand
-	dc.w	$FFC2,$224A	; VEOR 18,18,18
-	dc.w	$04D2,$5C13	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$2072C744,$0D2D1FB5,$BBB48531,$73268993,$F8CC8D1A,$B190EAD5
-	move.l	#$00000003,d7
-	move.l	#$00000006,d3
-	lea	($020C009B).l,a4
-	lea	($020C0255).l,a2
-	nop
-	add.l	d7,d3
-	dc.w	$04D2,$3414	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$2072C744,$0D2D1FB5,$BCB48533,$7331B2D3,$F8CC8D1A,$0F819CAE
-	move.l	#$00000002,d7
-	lea	($020C0096).l,a5
-	lea	($020C0066).l,a2
-	nop
-	dc.w	$FE09,$CC08	; pand
-	dc.w	$04D2,$C415	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$2072C744,$0D2D1FB5,$BCB48532,$7312C4CB,$F8CC8D1A,$D1E02ED4
-	move.l	#$00000002,d7
-	move.l	#$00000000,d5
-	lea	($020C01FF).l,a4
-	lea	($020C025E).l,a1
-	nop
-	add.l	d7,d5
+	dc.w	$FE09,$A111	; paddw
 	add.l	d6,d6
 	add.l	d6,d6
-	dc.w	$04D1,$5414	; VMOVE16C ind,ind
+	add.l	d1,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A218	; pmul88
+	add.l	d6,d6
+	add.l	d6,d6
+	add.l	d2,d0
+	add.l	d0,d7
+	lea	($020C0152).l,a0
+	nop
+	dc.w	$FE18,$2142	; DATALDM 2+2,inc
+	add.l	d6,d6
+	add.l	d6,d6
+	add.l	d3,d0
+	add.l	d0,d7
 	bsr.l	all
-	dc.l	$2072C744,$0D2D1FB5,$BCB44532,$73B11DCB,$F8CC8D1A,$D0A540BC
-	move.l	#$00000002,d7
-	lea	($020C01EC).l,a5
+	dc.l	$93244E8E,$2EE6ADBD,$A91C3E73,$7418E913,$F8CC8D1A,$90635CB4
+	lea	($020C009B).l,a0
+	nop
+	dc.w	$FE10,$4142	; DATALDM 4+2,ind
+	dc.w	$FFCD,$DD4A	; VEOR 29,29,29
+	dc.w	$FFCD,$DD4A	; VEOR 29,29,29
+	dc.w	$FFCD,$DD4A	; VEOR 29,29,29
+	add.l	d4,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A511	; paddw
+	dc.w	$FFC0,$004A	; VEOR 16,16,16
+	dc.w	$FFC0,$004A	; VEOR 16,16,16
+	dc.w	$FFC0,$004A	; VEOR 16,16,16
+	add.l	d5,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A118	; pmul88
+	dc.w	$FFC5,$554A	; VEOR 21,21,21
+	dc.w	$FFC5,$554A	; VEOR 21,21,21
+	dc.w	$FFC5,$554A	; VEOR 21,21,21
+	add.l	d1,d0
+	add.l	d0,d7
+	lea	($020C00BA).l,a0
+	nop
+	dc.w	$FE18,$1142	; DATALDM 1+2,inc
+	dc.w	$FE04,$444A	; VEOR 4,4,4
+	dc.w	$FE04,$444A	; VEOR 4,4,4
+	dc.w	$FE04,$444A	; VEOR 4,4,4
+	add.l	d2,d0
+	add.l	d0,d7
+	bsr.l	all
+	dc.l	$A220F732,$2EE6ADBD,$505226D4,$71B8E913,$F8CC8D1A,$90635CB4
+	lea	($020C0096).l,a0
+	nop
+	dc.w	$FE10,$3142	; DATALDM 3+2,ind
+	add.l	d3,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A411	; paddw
+	add.l	d4,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A518	; pmul88
+	add.l	d5,d0
+	add.l	d0,d7
+	lea	($020C007E).l,a0
+	nop
+	dc.w	$FE18,$0142	; DATALDM 0+2,inc
+	add.l	d1,d0
+	add.l	d0,d7
+	bsr.l	all
+	dc.l	$A220F732,$2EE6ADBD,$1ADF4092,$70C8E913,$F8CC8D1A,$90635CB4
+	lea	($020C01CA).l,a0
+	nop
+	dc.w	$FE10,$2142	; DATALDM 2+2,ind
+	dc.w	$FFC1,$114A	; VEOR 17,17,17
+	add.l	d2,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A311	; paddw
+	dc.w	$FFCC,$CC4A	; VEOR 28,28,28
+	add.l	d3,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A418	; pmul88
+	dc.w	$FFC9,$994A	; VEOR 25,25,25
+	add.l	d4,d0
+	add.l	d0,d7
+	lea	($020C01FE).l,a0
+	nop
+	dc.w	$FE18,$4142	; DATALDM 4+2,inc
+	dc.w	$FE0E,$EE4A	; VEOR 14,14,14
+	add.l	d5,d0
+	add.l	d0,d7
+	bsr.l	all
+	dc.l	$57254CCA,$2EE6ADBD,$65155754,$76C8E913,$F8CC8D1A,$90635CB4
+	lea	($020C025E).l,a0
+	nop
+	dc.w	$FE10,$1142	; DATALDM 1+2,ind
+	add.l	d6,d6
+	add.l	d6,d6
+	add.l	d1,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A211	; paddw
+	add.l	d6,d6
+	add.l	d6,d6
+	add.l	d2,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A318	; pmul88
+	add.l	d6,d6
+	add.l	d6,d6
+	add.l	d3,d0
+	add.l	d0,d7
+	lea	($020C01DD).l,a0
+	nop
+	dc.w	$FE18,$3142	; DATALDM 3+2,inc
+	add.l	d6,d6
+	add.l	d6,d6
+	add.l	d4,d0
+	add.l	d0,d7
+	bsr.l	all
+	dc.l	$57254CCA,$2EE6ADBD,$0841E94E,$7644E913,$F8CC8D1A,$90635CB4
+	lea	($020C01EC).l,a0
+	nop
+	dc.w	$FE10,$5142	; DATALDM 5+2,ind
+	dc.w	$FE07,$774A	; VEOR 7,7,7
+	dc.w	$FE07,$774A	; VEOR 7,7,7
+	dc.w	$FE07,$774A	; VEOR 7,7,7
+	add.l	d5,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A111	; paddw
+	dc.w	$FFCA,$AA4A	; VEOR 26,26,26
+	dc.w	$FFCA,$AA4A	; VEOR 26,26,26
+	dc.w	$FFCA,$AA4A	; VEOR 26,26,26
+	add.l	d1,d0
+	add.l	d0,d7
+	nop
+	dc.w	$FE09,$A218	; pmul88
+	dc.w	$FFCB,$BB4A	; VEOR 27,27,27
+	dc.w	$FFCB,$BB4A	; VEOR 27,27,27
+	dc.w	$FFCB,$BB4A	; VEOR 27,27,27
+	add.l	d2,d0
+	add.l	d0,d7
 	lea	($020C026D).l,a0
 	nop
-	dc.w	$FE49,$C508	; pand
-	add.l	d6,d6
-	add.l	d6,d6
-	dc.w	$04D0,$5C15	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$2072C744,$0D2D1FB5,$BCB44532,$7859287B,$F8CC8D1A,$3792FEB8
-	move.l	#$00000003,d7
-	move.l	#$00000000,d3
-	lea	($020C0052).l,a3
-	lea	($020C024E).l,a0
-	nop
-	add.l	d7,d3
-	dc.w	$FE08,$884A	; VEOR 8,8,8
-	dc.w	$04D0,$3413	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$2072C744,$0D2D1FB5,$B6B44533,$77DA9C7B,$F8CC8D1A,$146CBEE8
-	move.l	#$00000001,d7
-	lea	($020C00BE).l,a5
-	lea	($020C00C6).l,a1
-	nop
-	dc.w	$FE09,$CC08	; pand
-	add.l	d6,d6
-	add.l	d6,d6
-	dc.w	$04D1,$C415	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$2072C744,$0D2D1FB5,$B6B44531,$770E930B,$F8CC8D1A,$6AF47781
-	move.l	#$00000002,d7
-	move.l	#$00000006,d5
-	lea	($020C01DE).l,a4
-	lea	($020C02A3).l,a0
-	nop
-	add.l	d7,d5
-	add.l	d6,d6
-	add.l	d6,d6
-	dc.w	$04D0,$5414	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$2072C744,$0D2D1FB5,$B6B4A532,$78628ACB,$F8CC8D1A,$8D8AABD5
-	move.l	#$00000002,d7
-	lea	($020C010F).l,a4
-	lea	($020C0168).l,a0
-	nop
-	dc.w	$FE49,$C508	; pand
-	dc.w	$FFC4,$444A	; VEOR 20,20,20
-	dc.w	$04D0,$5C14	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$2072C744,$0D2D1FB5,$B6B4A532,$7376570B,$F8CC8D1A,$B4F2C2EE
-	move.l	#$00000005,d7
-	move.l	#$00000003,d3
-	lea	($020C01C8).l,a3
-	lea	($020C0059).l,a1
-	nop
-	add.l	d7,d3
-	dc.w	$04D1,$3413	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$2072C744,$0D2D1FB5,$BBB4A535,$7342C30B,$F8CC8D1A,$2424178B
-	move.l	#$00000003,d7
-	lea	($020C00A0).l,a3
-	lea	($020C006A).l,a2
-	nop
-	dc.w	$FE09,$CC08	; pand
-	dc.w	$FFC3,$334A	; VEOR 19,19,19
-	dc.w	$04D2,$C413	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$D29DC764,$0D2D1FB5,$BBB4A533,$7340B30B,$F8CC8D1A,$3A7017F1
-	move.l	#$00000002,d7
-	move.l	#$00000002,d5
-	lea	($020C0253).l,a5
-	lea	($020C0086).l,a1
-	nop
-	add.l	d7,d5
-	dc.w	$FE03,$334A	; VEOR 3,3,3
-	dc.w	$04D1,$5415	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$6F60B88C,$0D2D1FB5,$BBB46532,$73573FB3,$F8CC8D1A,$CE5D503A
-	move.l	#$00000001,d7
-	lea	($020C0118).l,a5
-	lea	($020C02A7).l,a2
-	nop
-	dc.w	$FE49,$C508	; pand
-	add.l	d6,d6
-	add.l	d6,d6
-	dc.w	$04D2,$5C15	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$6F60B88C,$0D2D1FB5,$BBB46531,$737B05DB,$F8CC8D1A,$C0B6D63A
-	move.l	#$00000003,d7
-	move.l	#$00000002,d3
-	lea	($020C0259).l,a5
-	lea	($020C00AE).l,a1
-	nop
-	add.l	d7,d3
-	dc.w	$04D1,$3415	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$6F60B88C,$0D2D1FB5,$B8B46533,$738F0FE3,$F8CC8D1A,$721FB82B
-	move.l	#$00000005,d7
-	lea	($020C01FC).l,a4
-	lea	($020C00D3).l,a2
-	nop
-	dc.w	$FE09,$CC08	; pand
-	dc.w	$FE00,$004A	; VEOR 0,0,0
-	dc.w	$04D2,$C414	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$6F60B88C,$0D2D1FB5,$B8B46535,$73720B23,$F8CC8D1A,$4B013F06
-	move.l	#$00000001,d7
-	move.l	#$00000007,d5
-	lea	($020C01E0).l,a3
-	lea	($020C0214).l,a0
-	nop
-	add.l	d7,d5
-	add.l	d6,d6
-	add.l	d6,d6
-	dc.w	$04D0,$5413	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$6F60B88C,$0D2D1FB5,$B8B4A531,$76248B23,$F8CC8D1A,$D39ADA92
-	move.l	#$00000002,d7
-	lea	($020C0118).l,a5
-	lea	($020C0113).l,a1
-	nop
-	dc.w	$FE49,$C508	; pand
-	add.l	d6,d6
-	add.l	d6,d6
-	dc.w	$04D1,$5C15	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$6F60B88C,$0D2D1FB5,$B8B4A532,$7657011B,$F8CC8D1A,$4FCD2454
-	move.l	#$00000003,d7
-	move.l	#$00000003,d3
-	lea	($020C0298).l,a4
-	lea	($020C0087).l,a2
-	nop
-	add.l	d7,d3
-	dc.w	$FE0B,$BB4A	; VEOR 11,11,11
-	dc.w	$04D2,$3414	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$6F60B88C,$0D2D1FB5,$B9B4A533,$7652681B,$F8CC8D1A,$478F290E
-	move.l	#$00000001,d7
-	lea	($020C0090).l,a3
-	lea	($020C012B).l,a0
-	nop
-	dc.w	$FE09,$CC08	; pand
-	add.l	d6,d6
-	add.l	d6,d6
-	dc.w	$04D0,$C413	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$6F60B88C,$0D2D1FB5,$B9B4A531,$72ABC81B,$F8CC8D1A,$CF564CD4
-	move.l	#$00000005,d7
-	move.l	#$00000004,d5
-	lea	($020C005D).l,a5
-	lea	($020C02AC).l,a2
-	nop
-	add.l	d7,d5
-	dc.w	$FE0D,$DD4A	; VEOR 13,13,13
-	dc.w	$04D2,$5415	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$6F60B88C,$0D2D1FB5,$B9B4B535,$72CE1243,$F8CC8D1A,$4EF32E69
-	move.l	#$00000001,d7
-	lea	($020C0242).l,a5
-	lea	($020C00F9).l,a2
-	nop
-	dc.w	$FE49,$C508	; pand
-	add.l	d6,d6
-	add.l	d6,d6
-	dc.w	$04D2,$5C15	; VMOVE16C ind,ind
-	bsr.l	all
-	dc.l	$6F60B88C,$0D2D1FB5,$B9B4B531,$72B2F16B,$F8CC8D1A,$81AD0424
-	lea	($020C023D).l,a0
-	nop
-	dc.w	$FE10,$1142	; DATALDM 1+2,ind
-	add.l	d1,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A211	; paddw
-	add.l	d2,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A318	; pmul88
-	add.l	d3,d0
-	add.l	d0,d7
-	lea	($020C0217).l,a0
-	nop
-	dc.w	$FE18,$3142	; DATALDM 3+2,inc
-	add.l	d4,d0
-	add.l	d0,d7
-	bsr.l	all
-	dc.l	$6F60B88C,$0D2D1FB5,$97E4E541,$7682F16B,$F8CC8D1A,$81AD0424
-	lea	($020C00E4).l,a0
-	nop
-	dc.w	$FE10,$5142	; DATALDM 5+2,ind
-	dc.w	$FFC7,$774A	; VEOR 23,23,23
-	add.l	d5,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A111	; paddw
-	dc.w	$FE0A,$AA4A	; VEOR 10,10,10
-	add.l	d1,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A218	; pmul88
-	dc.w	$FE0E,$EE4A	; VEOR 14,14,14
-	add.l	d2,d0
-	add.l	d0,d7
-	lea	($020C023F).l,a0
-	nop
 	dc.w	$FE18,$2142	; DATALDM 2+2,inc
-	dc.w	$FFCD,$DD4A	; VEOR 29,29,29
+	dc.w	$FFC6,$664A	; VEOR 22,22,22
+	dc.w	$FFC6,$664A	; VEOR 22,22,22
+	dc.w	$FFC6,$664A	; VEOR 22,22,22
 	add.l	d3,d0
 	add.l	d0,d7
 	bsr.l	all
-	dc.l	$54A3556A,$0D2D1FB5,$64C61CC7,$7722F16B,$F8CC8D1A,$81AD0424
-	lea	($020C0292).l,a0
-	nop
-	dc.w	$FE10,$4142	; DATALDM 4+2,ind
-	add.l	d6,d6
-	add.l	d6,d6
-	add.l	d4,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A511	; paddw
-	add.l	d6,d6
-	add.l	d6,d6
-	add.l	d5,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A118	; pmul88
-	add.l	d6,d6
-	add.l	d6,d6
-	add.l	d1,d0
-	add.l	d0,d7
-	lea	($020C0171).l,a0
-	nop
-	dc.w	$FE18,$1142	; DATALDM 1+2,inc
-	add.l	d6,d6
-	add.l	d6,d6
-	add.l	d2,d0
-	add.l	d0,d7
-	bsr.l	all
-	dc.l	$54A3556A,$0D2D1FB5,$65B9C68E,$73EAF16B,$F8CC8D1A,$81AD0424
-	lea	($020C0285).l,a0
-	nop
-	dc.w	$FE10,$3142	; DATALDM 3+2,ind
-	dc.w	$FFC1,$114A	; VEOR 17,17,17
-	dc.w	$FFC1,$114A	; VEOR 17,17,17
-	dc.w	$FFC1,$114A	; VEOR 17,17,17
-	add.l	d3,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A411	; paddw
-	dc.w	$FFCD,$DD4A	; VEOR 29,29,29
-	dc.w	$FFCD,$DD4A	; VEOR 29,29,29
-	dc.w	$FFCD,$DD4A	; VEOR 29,29,29
-	add.l	d4,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A518	; pmul88
-	dc.w	$FE07,$774A	; VEOR 7,7,7
-	dc.w	$FE07,$774A	; VEOR 7,7,7
-	dc.w	$FE07,$774A	; VEOR 7,7,7
-	add.l	d5,d0
-	add.l	d0,d7
-	lea	($020C0047).l,a0
-	nop
-	dc.w	$FE18,$0142	; DATALDM 0+2,inc
-	dc.w	$FFC5,$554A	; VEOR 21,21,21
-	dc.w	$FFC5,$554A	; VEOR 21,21,21
-	dc.w	$FFC5,$554A	; VEOR 21,21,21
-	add.l	d1,d0
-	add.l	d0,d7
-	bsr.l	all
-	dc.l	$30CC1E3A,$0D2D1FB5,$AE9A8411,$6F42F16B,$F8CC8D1A,$81AD0424
-	lea	($020C00BC).l,a0
-	nop
-	dc.w	$FE10,$2142	; DATALDM 2+2,ind
-	add.l	d2,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A311	; paddw
-	add.l	d3,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A418	; pmul88
-	add.l	d4,d0
-	add.l	d0,d7
-	lea	($020C0194).l,a0
-	nop
-	dc.w	$FE18,$4142	; DATALDM 4+2,inc
-	add.l	d5,d0
-	add.l	d0,d7
-	bsr.l	all
-	dc.l	$30CC1E3A,$0D2D1FB5,$71807F07,$7476F16B,$F8CC8D1A,$81AD0424
-	lea	($020C00E6).l,a0
-	nop
-	dc.w	$FE10,$1142	; DATALDM 1+2,ind
-	dc.w	$FFCC,$CC4A	; VEOR 28,28,28
-	add.l	d1,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A211	; paddw
-	dc.w	$FFC8,$884A	; VEOR 24,24,24
-	add.l	d2,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A318	; pmul88
-	dc.w	$FFCA,$AA4A	; VEOR 26,26,26
-	add.l	d3,d0
-	add.l	d0,d7
-	lea	($020C016C).l,a0
-	nop
-	dc.w	$FE18,$3142	; DATALDM 3+2,inc
-	dc.w	$FFC3,$334A	; VEOR 19,19,19
-	add.l	d4,d0
-	add.l	d0,d7
-	bsr.l	all
-	dc.l	$739E3C58,$0D2D1FB5,$1B5CFC25,$73D6F16B,$F8CC8D1A,$81AD0424
-	lea	($020C0070).l,a0
-	nop
-	dc.w	$FE10,$5142	; DATALDM 5+2,ind
-	add.l	d6,d6
-	add.l	d6,d6
-	add.l	d5,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A111	; paddw
-	add.l	d6,d6
-	add.l	d6,d6
-	add.l	d1,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A218	; pmul88
-	add.l	d6,d6
-	add.l	d6,d6
-	add.l	d2,d0
-	add.l	d0,d7
-	lea	($020C0274).l,a0
-	nop
-	dc.w	$FE18,$2142	; DATALDM 2+2,inc
-	add.l	d6,d6
-	add.l	d6,d6
-	add.l	d3,d0
-	add.l	d0,d7
-	bsr.l	all
-	dc.l	$739E3C58,$0D2D1FB5,$DE7E7141,$77F6F16B,$F8CC8D1A,$81AD0424
-	lea	($020C012A).l,a0
-	nop
-	dc.w	$FE10,$4142	; DATALDM 4+2,ind
-	dc.w	$FE08,$884A	; VEOR 8,8,8
-	dc.w	$FE08,$884A	; VEOR 8,8,8
-	dc.w	$FE08,$884A	; VEOR 8,8,8
-	add.l	d4,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A511	; paddw
-	dc.w	$FFCA,$AA4A	; VEOR 26,26,26
-	dc.w	$FFCA,$AA4A	; VEOR 26,26,26
-	dc.w	$FFCA,$AA4A	; VEOR 26,26,26
-	add.l	d5,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A118	; pmul88
-	dc.w	$FFCC,$CC4A	; VEOR 28,28,28
-	dc.w	$FFCC,$CC4A	; VEOR 28,28,28
-	dc.w	$FFCC,$CC4A	; VEOR 28,28,28
-	add.l	d1,d0
-	add.l	d0,d7
-	lea	($020C0156).l,a0
-	nop
-	dc.w	$FE18,$1142	; DATALDM 1+2,inc
-	dc.w	$FE0D,$DD4A	; VEOR 13,13,13
-	dc.w	$FE0D,$DD4A	; VEOR 13,13,13
-	dc.w	$FE0D,$DD4A	; VEOR 13,13,13
-	add.l	d2,d0
-	add.l	d0,d7
-	bsr.l	all
-	dc.l	$739E3C58,$0D2D1FB5,$4218487A,$737EF16B,$F8CC8D1A,$81AD0424
-	lea	($020C00AD).l,a0
-	nop
-	dc.w	$FE10,$3142	; DATALDM 3+2,ind
-	add.l	d3,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A411	; paddw
-	add.l	d4,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A518	; pmul88
-	add.l	d5,d0
-	add.l	d0,d7
-	lea	($020C0196).l,a0
-	nop
-	dc.w	$FE18,$0142	; DATALDM 0+2,inc
-	add.l	d1,d0
-	add.l	d0,d7
-	bsr.l	all
-	dc.l	$739E3C58,$0D2D1FB5,$505473B0,$747EF16B,$F8CC8D1A,$81AD0424
-	lea	($020C00E6).l,a0
-	nop
-	dc.w	$FE10,$2142	; DATALDM 2+2,ind
-	dc.w	$FFC2,$224A	; VEOR 18,18,18
-	add.l	d2,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A311	; paddw
-	dc.w	$FE07,$774A	; VEOR 7,7,7
-	add.l	d3,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A418	; pmul88
-	dc.w	$FE0A,$AA4A	; VEOR 10,10,10
-	add.l	d4,d0
-	add.l	d0,d7
-	lea	($020C00A3).l,a0
-	nop
-	dc.w	$FE18,$4142	; DATALDM 4+2,inc
-	dc.w	$FE06,$664A	; VEOR 6,6,6
-	add.l	d5,d0
-	add.l	d0,d7
-	bsr.l	all
-	dc.l	$739E3C58,$0D2D1FB5,$6F48AF8A,$70B2F16B,$F8CC8D1A,$81AD0424
-	lea	($020C0140).l,a0
-	nop
-	dc.w	$FE10,$1142	; DATALDM 1+2,ind
-	add.l	d6,d6
-	add.l	d6,d6
-	add.l	d1,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A211	; paddw
-	add.l	d6,d6
-	add.l	d6,d6
-	add.l	d2,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A318	; pmul88
-	add.l	d6,d6
-	add.l	d6,d6
-	add.l	d3,d0
-	add.l	d0,d7
-	lea	($020C013B).l,a0
-	nop
-	dc.w	$FE18,$3142	; DATALDM 3+2,inc
-	add.l	d6,d6
-	add.l	d6,d6
-	add.l	d4,d0
-	add.l	d0,d7
-	bsr.l	all
-	dc.l	$739E3C58,$0D2D1FB5,$CBAD480B,$7312F16B,$F8CC8D1A,$81AD0424
-	lea	($020C015A).l,a0
-	nop
-	dc.w	$FE10,$5142	; DATALDM 5+2,ind
-	dc.w	$FFC7,$774A	; VEOR 23,23,23
-	dc.w	$FFC7,$774A	; VEOR 23,23,23
-	dc.w	$FFC7,$774A	; VEOR 23,23,23
-	add.l	d5,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A111	; paddw
-	dc.w	$FFCB,$BB4A	; VEOR 27,27,27
-	dc.w	$FFCB,$BB4A	; VEOR 27,27,27
-	dc.w	$FFCB,$BB4A	; VEOR 27,27,27
-	add.l	d1,d0
-	add.l	d0,d7
-	nop
-	dc.w	$FE09,$A218	; pmul88
-	dc.w	$FE03,$334A	; VEOR 3,3,3
-	dc.w	$FE03,$334A	; VEOR 3,3,3
-	dc.w	$FE03,$334A	; VEOR 3,3,3
-	add.l	d2,d0
-	add.l	d0,d7
-	lea	($020C00DA).l,a0
-	nop
-	dc.w	$FE18,$2142	; DATALDM 2+2,inc
-	dc.w	$FE03,$334A	; VEOR 3,3,3
-	dc.w	$FE03,$334A	; VEOR 3,3,3
-	dc.w	$FE03,$334A	; VEOR 3,3,3
-	add.l	d3,d0
-	add.l	d0,d7
-	bsr.l	all
-	dc.l	$739E3C58,$0D2D1FB5,$A5D52268,$718EF16B,$F8CC8D1A,$81AD0424
+	dc.l	$57254CCA,$2EE6ADBD,$FBB0BD01,$7884E913,$F8CC8D1A,$90635CB4
 	bra.l	pass
 pass:	move.w	#$2700,sr
 	move.w	#$600D,(DONEREG).l
 	stop	#$2700
-unexp:	moveq	#9,d7
+unexp:	move.l	(tpc).l,(LOGREG).l	; the trap that was expected: where, its vector (0 none)
+	move.l	(tvec).l,(LOGREG).l
+	moveq	#9,d7
 fail:	move.w	#$2700,sr
 	move.w	d7,(FAILREG).l
 	move.w	#$BAD0,(DONEREG).l
