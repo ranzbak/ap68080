@@ -17,6 +17,7 @@ module ap68080_backend
 	parameter bit LINE_WB = ap68080_pkg::LINE_WB,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
 	parameter int LSW   = ap68080_pkg::LSW,
+	parameter bit BLOCK_ST = ap68080_pkg::BLOCK_ST,
 	parameter bit FPU_ON  = ap68080_pkg::FPU,
 	parameter bit X080_ON = ap68080_pkg::X080,
 	parameter bit FINT_ON = ap68080_pkg::FINT_HW,
@@ -213,7 +214,7 @@ module ap68080_backend
 		, .cp_pcs, .cp_opw, .cp_fused, .cp_last
 `endif
 		);
-	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LINE_WB(LINE_WB), .EXT_IDLE(EXT_IDLE), .LSW(LSW)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
+	ap68080_dcache #(.PIPES(PIPES), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LINE_WB(LINE_WB), .EXT_IDLE(EXT_IDLE), .LSW(LSW), .BLOCK_ST(BLOCK_ST)) dcache (.clk, .rst, .irq(x_irq), .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy, .ext_scr, .ext_wtb, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .wt(dc_wt), .ex_ag, .we_ld, .de(dc_de), .cm(dc_do), .cm_op(dc_op), .cm_addr, .rdy(dc_rdy), .cm_int(dc_int), .cm_cut(dc_cut), .cm_wrap(dc_wrap), .mnt(dc_mnt), .mnt_a,
 		.st_ln, .st_hit, .st_new, .ex_code, .st_code, .xi_v, .xi_ln, .if_v(fill_req), .if_dc(fill_dc), .if_ln(fill_addr[31:6]), .if_ok, .clear, .flush(rst_req || quiet), .flushed,
 		.d1_v, .d1, .d1_cach(dc_cach), .d1_cb(dc_cb), .d1_wp(dc_wp), .d1_blk(dc_blk), .ex_flt, .wb_ea, .wb_ssw, .dw_pend,
 		.ld_ex, .ld_wb, .wb_slot, .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd, .ex_slow, .ex_st, .ex_slot, .ex_ea, .ex_size, .kill, .redir(kredir), .st_push, .wb_res,
