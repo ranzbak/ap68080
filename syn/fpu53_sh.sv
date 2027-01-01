@@ -90,7 +90,7 @@ ap68080_fpu #(.PIPE(PIPE), .BANK(BANK)) u_fpu (
 	.ia_we(1'b0), .ia_wdata(32'd0),
 	.fm_sel(fmsel), .fm_we(fmwe), .fm_wdata(din), .fm_rdata(o.fm_rdata),
 	.st_end(st_end), .use_set(1'b0), .fpu_used(o.used), .pdone(o.pdone), .src_n({2'd0, n_sr}), .dst_n({2'd0, n_dr}), .aok_n(n_aok), .bok_n(n_bok), .sel_x(1'b1), .aok_x(aok), .bok_x(bok),
-	.opmode_n(n_opm), .op_class_n(n_cls), .src_fmt_n(n_fmt), .n_ld(1'b1), .taken(un.taken), .fr_ns(un.ns), .nmw(un.nmw), .wr_n(un.wr), .st_rn({2'd0, dr}), .st_ok(un.st_ok), .st_ra({n_fmt, 2'd0, dr, fmsel[1:0]}), .st_rd(un.st), .en0(un.en0), .pbusy(o.pbusy), .soon(un.soon),
+	.opmode_n(n_opm), .op_class_n(n_cls), .src_fmt_n(n_fmt), .n_ld(1'b1), .taken(un.taken), .fr_ns(un.ns), .nmw(un.nmw), .wr_n(un.wr), .st_rn({2'd0, dr}), .st_ok(un.st_ok), .st_ra({n_fmt, 2'd0, dr, fmsel[1:0]}), .st_rd(un.st), .st_r2(), .en0(un.en0), .pbusy(o.pbusy), .soon(un.soon),
 	.fstate_unimp(o.fs_unimp), .fstate_busy(o.fs_busy), .fstate_wbte15(o.fs_wbte15),
 	.frestore_e1_pend(o.e1_pend), .frestore_resume(o.resume),
 	.fstate_cmd1(o.fs_cmd1), .fstate_cmd3(o.fs_cmd3),

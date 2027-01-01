@@ -16,6 +16,7 @@ module ap68080_iuop
 	parameter bit FINT_HW = ap68080_pkg::FINT_HW,
 	parameter bit FTRANS_HW = ap68080_pkg::FTRANS_HW,
 	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
+	parameter int LSW     = ap68080_pkg::LSW,
 	parameter bit S1      = 1'b0,
 	parameter bit VB      = 1'b0       // MOVEA.L Rn,An has Rn as base: beside uop_t.aq the index is not free
 )(
@@ -335,7 +336,7 @@ module ap68080_iuop
 		sx17 = {{15{x[16]}}, x};
 	endfunction
 	function automatic logic [7:0] bytes(input logic [1:0] s, input logic is_sp);
-		bytes = (s == SZ_L) ? 8'd4 : (s == SZ_W || is_sp) ? 8'd2 : 8'd1;
+		bytes = (LSW == 16 && s == 2'd3) ? 8'd8 : (s == SZ_L) ? 8'd4 : (s == SZ_W || is_sp) ? 8'd2 : 8'd1;
 	endfunction
 	uop_t        nu;
 	logic [7:0]  fsz;                             // bytes of an FPU or AMMX operand
@@ -545,6 +546,10 @@ module ap68080_iuop
 		          r: m.cnd inside {AM_BS2, AM_MSK} ? rd : m.cnd == AM_VPM ? {m.opw[8], m.ext1[3:0]} : m.cnd == AM_TR2 ? {rv[4:2], 2'b10} : rv};
 		am_b  = '{v: !(m.cnd inside {AM_LDH, AM_MRH, AM_MRL, AM_SEC}),
 		          r: m.cnd inside {AM_TR1, AM_TR2} ? {rv[4:2], m.cnd == AM_TR2, 1'b1} : am_pk && m.cnd != AM_STH ? rd : {m.opw[7], m.ext1[15:12]}};
+		if (LSW == 16 && am_pk) begin           // one step: <PACK> of b, then of d
+			am_a = '{v: m.cnd inside {AM_STH, AM_STR}, r: {m.opw[7], m.ext1[15:12]}};
+			am_b = '{v: m.cnd inside {AM_STH, AM_STR}, r: rd};
+		end
 		am_d  = '{v: m.cnd inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_VPM, AM_SEC} || m.cnd == (m.ext1[5:0] == 6'h2A ? AM_TR1 : AM_TR2),
 		          r: m.cnd == AM_STR ? rv : {rd[4:1], rd[0] || m.cnd == AM_SEC}};
 	end
@@ -622,7 +627,17 @@ module ap68080_iuop
 		if (!S1 && !m.mv && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE && m.un != U_FP) ? N_WAIT : m.n; end
 		if (!S1 && !m.mv && !m.ptr) begin
 			if (m.un == U_AM) begin u.wa = am_a; u.wb = am_b; u.wd = am_d; end
-			if (m.un == U_AM && m.cnd inside {AM_STH, AM_STL} && !am_pk) begin u.wst = 1'b1; u.un = U_NONE; u.n = 3'd0; end
+			if (LSW == 4 && m.un == U_AM && m.cnd inside {AM_STH, AM_STL} && !am_pk) begin u.wst = 1'b1; u.un = U_NONE; u.n = 3'd0; end
+			if (LSW == 16 && m.un == U_AM) begin
+				// (a number above 7 is no register of the integer file, unless the long word is for that: ext1[7])
+				if (am_a.v && am_a.r[4:3] != 2'd0 && !m.ext1[7]) u.u.a_src = OS_ZERO;
+				if (am_b.v && am_b.r[4:3] != 2'd0 && !m.ext1[7]) u.u.b_src = OS_ZERO;
+				// a store of 8 bytes: the lower half of D0-D7 goes through the ALU, everything else is read in WB
+				if (m.cnd == AM_STL && nu.mem[1]) begin
+					u.wst = 1'b1; u.un = U_NONE; u.n = 3'd0;
+					u.u.a_src = u.u.b_src; u.u.a_reg = nu.b_reg; u.u.b_src = OS_ZERO;
+				end
+			end
 			if (fm_d) begin u.wst = 1'b1; u.un = U_NONE; u.n = 3'd0; u.u.target[28:23] = {3'd2, mr}; u.u.imm[3:0] = {mw, 2'd0}; end
 			if (fm_l && m.cnd == FC_END) u.n = 3'd0;             // (nothing to wait for, no exception)
 			u.late = u.un inside {U_SH, U_AM, U_MD} && m.op != OP_DIV && !nu.mem[1] && !(nu.d_v && nu.d_reg[3]);

@@ -11,19 +11,19 @@ progs=("$@")
 rows="t_x080_have t_x080_moviw t_x080_perm t_x080_movex t_x080_moveh t_x080_move2 t_x080_clr8 t_x080_touch t_x080_breg t_x080_mac t_accst t_x080_bank t_x080_rnd t_x080_ammx t_x080_ammx2 t_x080_ammx3 t_x080_ammx_trap t_ammx_ops t_ammx_rand "
 ext=" t_conf_c7 t_conf_c8 t_conf_c9 t_conf_c10 t_conf_c15 t_conf_c21 t_pcr t_ammx t_ammx2 t_ammxi t_ammxirq t_bccsx t_dbccl t_m16u t_x080 t_fint t_fmove_dn t_fmoverz t_fdbcc_l t_skel t_berr_sweep $rows"
 empty=" t_ammx t_ammx2 t_ammxi t_ammxirq t_dbccl t_m16u t_x080 t_fint t_fmove_dn t_fmoverz t_fdbcc_l $rows"
-# With them four stop at the first thing the AP68040 has otherwise (doc/VERIFICATION.md 3a), after this many steps.
-# Six measure what the model does not have: t_icway the beats of code, t_cache2 and t_cmodes the beats of 64-byte lines, t_dcway a 64 KB data cache, t_region (72) those of a
+# t_v128*: with the 128-bit AMMX too.
+# Six stop after this many steps (doc/VERIFICATION.md 3a): they measure what the model does not have: t_icway the beats of code, t_cache2 and t_cmodes the beats of 64-byte lines, t_dcway a 64 KB data cache, t_region (72) those of a
 # device's 16-byte blocks of code, t_overlap clocks.
-stops=" t_ammxi+x080:2274023 t_ammxirq+x080:45729 t_m16u+x080:3557 t_x080+x080:3698 t_cache2:42 t_cmodes:32 t_region:16510 t_overlap:1116 t_dcway:24406 t_icway:8388 "
+stops=" t_cache2:42 t_cmodes:32 t_region:16510 t_overlap:1116 t_dcway:24406 t_icway:8388 "
 mkdir -p build/ref
 tb/build_asm.sh "${progs[@]}" > build/ref/asm.log 2>&1 || { cat build/ref/asm.log; exit 1; }
 make -s -f ref/Makefile
 export TRACE
 fail=0 pass=0 none=0 stop=0
 runs=()
-for p in "${progs[@]}"; do case "$ext" in *" $p "*) runs+=("$p+x080");; esac; runs+=("$p"); done
+for p in "${progs[@]}"; do case "$ext" in *" $p "*) runs+=("$p+x080");; esac; case $p in t_v128*) runs+=("$p+x080");; *) runs+=("$p");; esac; done
 out=$(printf '%s\n' "${runs[@]}" | xargs -P 2 -I{} bash -c '
-	case $1 in t_fint+x080) x="x080 fint";; *+x080) x=x080;; esac
+	case $1 in t_fint+x080) x="x080 fint";; t_v128*) x="x080 ammx128";; *+x080) x=x080;; esac
 	build/ref/ref_main tb/build/${1%+x080}.hex $x ${TRACE:+trace} > build/ref/$1.log 2>&1
 	echo "$1 $(tail -1 build/ref/$1.log)"' _ {} | sort)
 [ -n "$TRACE" ] && for p in "${runs[@]}"; do cat "build/ref/$p.log"; done

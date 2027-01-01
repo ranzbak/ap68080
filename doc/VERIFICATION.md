@@ -91,6 +91,11 @@ every trap, also traced and with `+irq=rand`. `t_overlap` checks the clocks of 5
 the clocks of a branch that is resolved a clock behind another one and has been taught the wrong direction.
 **Vector 55 for an operand that is not there yet** (T085). `t_fpu_lateden`: 14 ways to make FP5 denormal, 29 operations that read it, 11 states of the FPU before and 8 things between the two, put together in memory; each must do what it
 does with a read of FPSR between all parts (an FNOP does not wait for the FPU's state machine). It takes one of 17 combinations; `STEP` = 1 takes all 35,000 (some 10 minutes in lock step). Run it after any change of `jam`, `ns`, `nmw`, or of what RR holds back.
+**The media unit with both forms** (T087). `tb/run_unit.sh ammx128 [+n=<instructions>] [+verilator+seed+<n>]`: whole instructions of 64 and 128 bits in every
+order, as the uops of the microcode, as close together as issue may send them or with gaps of junk, stores held in WB now and then, against a model of
+its own: Apollo's example of each instruction, corner values with all equal registers, then 200,000 at random, in which each of the 91 kinds must have followed each
+other and every register must have been every operand. `tb/ammxv_faults.sh`: 35 planted faults, each found. `tb/run_unit.sh ammx V=1`: its 64-bit form against the AP68040's unit.
+
 **Divide** (T065). `tools/divrom.py check`: the table's error over every divisor, and from it the proof that one correction is enough. `tb/run_unit.sh div`: the unit against the simulator's division,
 all dividends of 14 bits by all divisors of 8, signed and unsigned, then random ones with corner values at full width. The limits on the clocks of every form are loops 25 to 31 of `t_overlap`.
 **Lane 1 of the decoder** (T060). `tb/build_decode.sh`: every operation word that the predecoder lets into lane 1, with six sets of words behind it, gives the same record as in lane 0;
@@ -213,16 +218,11 @@ The pipeline is new, so directed tests are not enough.
 `inject_irq(level, vector)` and `inject_berr(address)` count for the next step only. A store's bus error is raised at the next boundary, as in the core; in lock
 step `set_access_error(frame)` gives the core's time and frame instead. A store marked `undefined` has a value
 the manual does not define; `optional`: the 68040 may leave it out (CAS). A step that ends in a double bus fault has
-vector 2 and `halted`. `Config::x080` switches the 68080 part on; `w` has its registers, `q(n)` numbers them as AMMX does.
+vector 2 and `halted`. `Config::x080` switches the 68080 part on, `Config::ammx128` the 128-bit AMMX with V0-V31 (`vr`); `w` has its registers, `q(n)` numbers them as AMMX does.
 
-**The 68080 part and the AP68040's programs.** They agree in every value. Four programs stop where the AP68040 has something
-else, at the step `ref/run_ref.sh` knows; with that place changed in a copy they pass to the end (T033, Result):
+**The 68080 part and the AP68040's programs.** They agree in every value, and all run to the end since the model has MOVE16 (AMMX) `$0ED8` as the core does (T087).
 
-| Program | What the AP68040 has otherwise |
-|---|---|
-| t_ammxi, t_ammxirq, t_m16u, t_x080 | MOVE16 (AMMX) `$0ED8`, which ISA.md 3.1 does not build (section 8, 1) |
-
-Six more stop there because they measure what the model does not have (T019): `t_icway` counts the beats of code, `t_cache2` and `t_cmodes` count the beats of 64-byte lines, `t_dcway` those of a 64 KB data cache, `t_region` 72 the
+Six programs stop on the model, at the step `ref/run_ref.sh` knows, because they measure what the model does not have (T019): `t_icway` counts the beats of code, `t_cache2` and `t_cmodes` count the beats of 64-byte lines, `t_dcway` those of a 64 KB data cache, `t_region` 72 the
 beats of a device's 16-byte code blocks, `t_overlap` clocks. All before that place is checked, and in lock step all six pass to the end.
 
 `t_ammxi`, `t_ammx` and `t_ammxirq` have the whole list of `ISA.md` 3.2 since T032 and expect traps only where that table has them. Of the 68040 programs only `t_fpu` notices
