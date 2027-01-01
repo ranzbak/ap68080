@@ -41,11 +41,14 @@ if want real 10; then      # ... behind the last look at the address, which wait
 	for l in 100 400 3600; do for n in 1 2000; do echo "R +case=10 $q +ln=$l +nop=$n"; for i in $(seq 0 24) 30 40 60; do echo "R +case=10 $q +ln=$l +nop=$n +irqo=$i"; done; done; done
 	# ... or a question of the sound's behind the push for the address, which stops the CPU before the store leaves
 	[[ " $* " != *" SOUND=1 "* ]] || { for n in 700 2000; do for s in $(seq 0 8); do echo "R +case=10 $q +ln=100 +nop=$n +snda=$s"; done; done; echo "R +case=10 $q +ln=100 +nop=2000 +snda=0 +cw=1"
-		for s in 0 2 4 6 8; do echo "R +case=10 $q +ln=100 +nop=2000 +sndx=1 +snda=$s +cw=2"; done; }
+		for s in 0 2 4 6 8; do echo "R +case=10 $q +ln=100 +nop=2000 +sndx=1 +snda=$s +cw=2"; done
+		# ... or the screen goes on behind a mode 0 and the look at the address, which are out by then; the push of the sound's line must take longer than the 60 clocks that the bench forgives: not with LWB=1
+		for c in 4 8 12 20; do echo "R +case=10 +first=3 +seeds=1 +irqp=999999999 +quick +lim=600000 +ln=100 +cw=2 +free +snda=4 +sndx=-1 +cxp=$c +cxn=2"; done; }
 	# ... the screen goes off between two questions for a mode without a size: that must go out
 	for n in $(seq 1 40); do echo "R +case=10 $q +ln=100 +nop=$n +pre +cw=5 +lim=400000"; done
 	# ... or a fetch behind the flip, which stops it too, also with an interrupt in that time; and a new length again and again: the store must go out all the same
 	for f in 8 11; do for g in $(seq 0 15); do echo "R +case=10 $q +ln=100 +nop=1000 +pre +fd=$f +fg=$g"; echo "R +case=10 $q +ln=100 +pre +fd=$f +fg=$g +ixp=43 +cxp=50"; done; done
+	for f in 2 29; do echo "R +case=10 +first=9 +seeds=1 +irqp=999999999 +quick +lim=600000 +ln=100 +pre +fd=$f +fg=0 +cxp=50 +ixp=10 +iw=20"; done      # (an interrupt that goes away again)
 	for c in 50 1000; do echo "R +case=10 $q +ln=100 +nop=700 +snda=0 +cper=$c"; echo "R +case=13 $q +ln=100 +cper=$c"; done
 fi
 if want real 11; then for f in $(seq 400 500); do echo "R +case=11 +first=1 +seeds=1 +irqp=999999999 +nop=2 +fill=$f"; echo "R +case=11 +first=13 +seeds=1 +irqp=999999999 +nop=3 +fill=$f"; done; fi
