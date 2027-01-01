@@ -5,7 +5,8 @@
   gen_v128.py ops         > asm/t_v128_ops.s    corner values in every lane, all operations: a digest for each set of operands
   gen_v128.py ea          > asm/t_v128_ea.s     every instruction in every mode and register bank, d = a, d = b, pairs
   gen_v128.py lists       > asm/t_v128_lists.s  the lists in every mode, also with the base or the index in the list
-  gen_v128.py regs        > asm/t_v128_regs.s   SPLAT, masks, TEX, REX and the counted moves with every data register
+  gen_v128.py regs        > asm/t_v128_regs.s   SPLAT, masks and the counted moves with every data register
+  gen_v128.py tex         > asm/t_v128_tex.s    TEX and REX; passes at once on a core without them
   gen_v128.py haz         > asm/t_v128_haz.s    a result and its user 0 to 3 instructions apart, all kinds
   gen_v128.py trap        > asm/t_v128_trap.s   what must be line F or illegal, and changes nothing
   gen_v128.py cas         > asm/t_v128_cas.s    CAS, CAS2, CMP2, CHK2 beside the moves that share their words
@@ -674,11 +675,6 @@ def t_regs():
         g.store('STOREMASK', P.MEM[d % 8], r.randrange(32), d); g.all()
     for m in [0, 0xFFFF, 0x8000, 1, 0xA53C, 0x00FF, 0xFF00, 0x0180, 0x7FFE]:
         g.setd(3, m | 0xFFFF0000); g.store('STOREMASK', 'inc', r.randrange(32), 3); g.all()
-    for i in range(64):
-        an, ax, ay = r.sample(range(6), 3)
-        if i % 8 == 7: ay = ax
-        dm, dn = (i, r.randrange(32)) if i < 32 else (r.randrange(32), i - 32)
-        g.tex(i & 1, an, ax, ay, dm, dn, i >> 1 & 1); g.all()
     for name in ('VMOVE8', 'VMOVE16', 'VMOVE16.BM', 'VMOVE16.WM'):
         for sm in ['reg', 'ind', 'inc', 'dec', 'dis', 'abs.l']:
             for dm in ['reg', 'ind', 'inc', 'dec']:
@@ -873,9 +869,13 @@ def t_cas():
     return g
 
 
-def t_haz():
+def t_haz(tex=False):
     """a result and its user 0 to 3 instructions apart: V registers, E registers of the same number beside them, D registers between integer code and AMMX"""
-    g = P('haz', 8); r = g.r; g.start()
+    g = P('tex' if tex else 'haz', 8); r = g.r
+    if tex:                                                                  # TEX and REX have a program of their own, as a core may leave them out: then the first one ends it
+        g.p('move.l\t#pass,($2C).w'); g.p('lea\t($%08X).l,a0' % (BUF | CA)); g.p('suba.l\ta1,a1'); g.p('suba.l\ta2,a2'); g.p('moveq\t#0,d1')
+        g.dcw(w12('TEX', 0x28, 0, 1, 2) + [0x8008 | 2 << 12 | 1], 'tex'); g.p('move.l\t#h_lf,($2C).w')
+    g.start()
     def seq(steps):
         """the steps right behind each other: what sets addresses and values goes in front"""
         o, pre, body = g.o, [], []
@@ -892,6 +892,17 @@ def t_haz():
     def iadd(x, y): g.p('add.l\td%d,d%d' % (x, y)); g.D[y] = g.D[y] & ~M32 | (g.D[x] + g.D[y]) & M32
     def old(op, a, b, d):
         g.dcw(AM.enc(op, AM.rea(a), b, d), op); g.D[d] = AM.alu(op, g.D[a], g.D[b], g.D[d])
+    if tex:
+        for i in range(64):
+            an, ax, ay = r.sample(range(6), 3)
+            if i % 8 == 7: ay = ax
+            dm, dn = (i, r.randrange(32)) if i < 32 else (r.randrange(32), i - 32)
+            g.tex(i & 1, an, ax, ay, dm, dn, i >> 1 & 1); g.all()
+        for i in range(32):                                                      # a result, and what uses it
+            an, ax, ay = r.sample(range(6), 3); dn = r.choice([2, 3, 12, 30]); m = i >> 2 & 1
+            seq([lambda: g.tex(0, an, ax, ay, 4, dn, m), *fill(i & 3, ()), lambda: iadd(dn, 1) if dn < 8 else old('por', dn, 9, 13), lambda: g.splat('SPLATB', 'reg', 5, a=dn)])
+            g.all()
+        return g
     a, b = 3, 20
     PV = [('logic', lambda d: g.op('VEOR', 'reg', b, d, a=a)), ('mul', lambda d: g.op('VMULLW', 'reg', b, d, a=a)), ('mem', lambda d: g.op('VSUB.W', 'ind', b, d, an=0)),
           ('mulmem', lambda d: g.op('VMUL88', 'inc', b, d, an=0)), ('first', lambda d: g.op('MERGEW', 'reg', b, d, a=a)), ('second', lambda d: g.op('MERGEB', 'reg', b, d - 1, a=a)),
@@ -942,11 +953,10 @@ def t_haz():
         d, l, gap = 1 + i % 5, load[i % 4], i // 4 % 4
         seq([lambda: l(d), *fill(gap, ()), lambda: iadd(d, 0), lambda: iadd(0, 7)])
         if i % 4 == 3: g.all()
-    for i in range(32):                                                      # TEX gives a data register, REX stores one
-        an, ax, ay = r.sample(range(6), 3); dn = r.choice([2, 3, 12, 30]); m = i >> 2 & 1
-        seq([lambda: g.tex(0, an, ax, ay, 4, dn, m), *fill(i & 3, ()), lambda: iadd(dn, 1) if dn < 8 else old('por', dn, 9, 13), lambda: g.splat('SPLATB', 'reg', 5, a=dn)])
-        g.all()
     return g
+
+
+def t_tex(): return t_haz(True)
 
 
 def t_rand(seed, blocks=90):
@@ -968,7 +978,6 @@ def t_rand(seed, blocks=90):
             elif k < .78: w = g.list(r.choice(['VLOADM', 'VSTOREM']), r.choice(P.MEM), *(lambda c: (r.randrange(33 - c), c))(r.choice([1, 1, 1, 2, 3, 6])))
             elif k < .81: g.list(r.choice(['DATALDM', 'DATASTM']), r.choice(P.MEM), *(lambda c: (r.randrange(33 - c), c))(r.choice([1, 2, 5])))
             elif k < .83: g.list(r.choice(['ADDRLDM', 'ADDRSTM']), r.choice(P.MEM), *r.choice([(0, 3), (8, 8), (11, 2), (4, 2)]))
-            elif k < .86: g.tex(r.randrange(2), *r.sample(range(6), 3), r.randrange(32), r.randrange(32), r.randrange(2))
             elif k < .90:
                 n = r.choice(['VMOVE8', 'VMOVE16', 'VMOVE16.BM', 'VMOVE16.WM', 'VMOVE16C', 'VMOVE16C.BM', 'VMOVE16C.WM'])
                 c = n.startswith('VMOVE16C')
@@ -1109,7 +1118,7 @@ rs:	dc.l	$1234567
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    g = {'rand': t_rand, 'mix': t_mix}[a[0]](int(a[1])) if a[1:] else {'ops': t_ops, 'ea': t_ea, 'lists': t_lists, 'regs': t_regs, 'trap': t_trap, 'cas': t_cas, 'haz': t_haz, 'add32': t_add32}[a[0]]()
+    g = {'rand': t_rand, 'mix': t_mix}[a[0]](int(a[1])) if a[1:] else {'ops': t_ops, 'ea': t_ea, 'lists': t_lists, 'regs': t_regs, 'trap': t_trap, 'cas': t_cas, 'haz': t_haz, 'tex': t_tex, 'add32': t_add32}[a[0]]()
     if a[0] == 'mix':
         i, j = SUBS.index('; an interrupt: it uses'), SUBS.index('; line F (11)')
         SUBS = SUBS[:i] + MIXSUB + SUBS[j:]

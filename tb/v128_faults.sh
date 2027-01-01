@@ -11,15 +11,19 @@ one() {
 	d=build/v128f/$name; rm -rf "$d"; mkdir -p "$d/tb"; cp -r rtl "$d/"; f=$d/rtl/ap68080_$f.sv
 	sed -i "$sedx" "$f"; ! cmp -s "$f" "rtl/${f##*/}" || { echo "$name: NO PLACE for the fault"; return; }
 	[ -z "$PLACES" ] || { echo "$name: has its place"; return; }
-	cp tb/*.sv tb/*.cpp tb/*.sh tb/*.vlt tb/*.py "$d/tb/" 2> /dev/null; cp -r ref "$d/"
+	cp tb/*.sv tb/*.cpp tb/*.sh tb/*.vlt tb/*.py "$d/tb/" 2> /dev/null; cp -r ref tools "$d/"
 	s=$(cd "$d" && tb/build_sim.sh 2> build.log) || { echo "$name: NOT FOUND (does not build)"; return; }
-	for p in $progs; do for m in "+wait=0" "+wait=rand +noburst +slowack=6"; do
-		r=$(timeout 300 "$s" +prog=tb/build/$p.hex +timeout=20000000 $m 2>&1 | grep -a "^FAIL" | head -1 | cut -c1-120)
-		[ -z "$r" ] || { echo "$name: $p $m: $r"; rm -rf "$d"; return; }
-	done; done
+	for p in $progs; do r=$(run "$s" $p); [ -z "$r" ] || { echo "$name: $r"; rm -rf "$d"; return; }; done
 	echo "$name: NOT FOUND"
 }
-export -f one
+# the first failure of a program, nothing if it passes in both memory modes
+run() {
+	for m in "+wait=0" "+wait=rand +noburst +slowack=6"; do
+		r=$(timeout 300 "$1" +prog=tb/build/$2.hex +timeout=20000000 $m 2>&1 | grep -aE "^(PASS|FAIL)" | head -1 | cut -c1-120)
+		[[ $r == PASS* ]] || { echo "$2 $m: ${r:-no end}"; return; }
+	done
+}
+export -f one run
 list=$(grep -v "^$" <<'L'
 carry_between_lanes|ammxv|t_v128_ops t_v128_add32|s/x\[15:8\], !lnk \&\& cin, x/x[15:8], 1'b1, x/
 lsr1_between_halves|ammxv|t_v128_ops|s/up = !shr ? c\[i\] : i == 15 ? 1'b0 : /up = !shr ? c[i] : i % 8 == 7 ? 1'b0 : /
@@ -49,7 +53,12 @@ L
 )
 [ $# = 0 ] || list=$(for n; do grep "^$n|" <<< "$list"; done)
 mkdir -p build/v128f
-[ -n "$PLACES" ] || tb/build_asm.sh $(cut -d'|' -f3 <<< "$list" | tr ' ' '\n' | sort -u) || exit 1
+if [ -z "$PLACES" ]; then                # without a fault all of them pass
+	P=$(cut -d'|' -f3 <<< "$list" | tr ' ' '\n' | sort -u)
+	tb/build_asm.sh $P && S=$(tb/build_sim.sh) || exit 1
+	r=$(xargs -P "${J:-2}" -I{} bash -c 'run "$0" {}' "$S" <<< "$P")
+	[ -z "$r" ] || { echo "$r"; echo "FAULTS FAIL: without a fault"; exit 1; }
+fi
 tr '\n' '\0' <<< "$list" | sed -z '/^$/d' | xargs -0 -P "${J:-2}" -I{} bash -c 'one "$1"' _ {} | tee build/v128f/log
 if grep -q "NOT FOUND\|NO PLACE" build/v128f/log; then echo "FAULTS FAIL"; exit 1; fi
 echo "FAULTS PASS: $(wc -l < build/v128f/log) faults"
