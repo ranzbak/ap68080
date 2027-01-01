@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Runs an assembled self-checking program (tb/build/<name>.hex) on the reference model alone.
-// ref_main <image.hex> [fp_bits=53] [pcr_mode=0|1|2] [x080] [fint] [ftrans] [fpu_bank=0|1|2] [trace]
+// ref_main <image.hex> [fp_bits=53] [pcr_mode=0|1|2] [x080] [ammx128] [fint] [ftrans] [fpu_bank=0|1|2] [trace]
 #include "ref_bench.h"
 
 int main(int argc, char **argv) {
@@ -10,6 +10,7 @@ int main(int argc, char **argv) {
 	for (int i = 2; i < argc; i++) {
 		if (!strcmp(argv[i], "trace")) trace = true;
 		else if (!strcmp(argv[i], "x080")) c.x080 = true;
+		else if (!strcmp(argv[i], "ammx128")) c.ammx128 = true;
 		else if (!strcmp(argv[i], "fint")) c.fint_hw = true;
 		else if (!strcmp(argv[i], "ftrans")) c.ftrans_hw = true;
 		else if (!strncmp(argv[i], "pcr_mode=", 9)) c.pcr_mode = atoi(argv[i] + 9);

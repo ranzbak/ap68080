@@ -213,16 +213,11 @@ The pipeline is new, so directed tests are not enough.
 `inject_irq(level, vector)` and `inject_berr(address)` count for the next step only. A store's bus error is raised at the next boundary, as in the core; in lock
 step `set_access_error(frame)` gives the core's time and frame instead. A store marked `undefined` has a value
 the manual does not define; `optional`: the 68040 may leave it out (CAS). A step that ends in a double bus fault has
-vector 2 and `halted`. `Config::x080` switches the 68080 part on; `w` has its registers, `q(n)` numbers them as AMMX does.
+vector 2 and `halted`. `Config::x080` switches the 68080 part on, `Config::ammx128` the 128-bit AMMX with V0-V31 (`vr`); `w` has its registers, `q(n)` numbers them as AMMX does.
 
-**The 68080 part and the AP68040's programs.** They agree in every value. Four programs stop where the AP68040 has something
-else, at the step `ref/run_ref.sh` knows; with that place changed in a copy they pass to the end (T033, Result):
+**The 68080 part and the AP68040's programs.** They agree in every value, and all run to the end since the model has MOVE16 (AMMX) `$0ED8` as the core does (T087).
 
-| Program | What the AP68040 has otherwise |
-|---|---|
-| t_ammxi, t_ammxirq, t_m16u, t_x080 | MOVE16 (AMMX) `$0ED8`, which ISA.md 3.1 does not build (section 8, 1) |
-
-Six more stop there because they measure what the model does not have (T019): `t_icway` counts the beats of code, `t_cache2` and `t_cmodes` count the beats of 64-byte lines, `t_dcway` those of a 64 KB data cache, `t_region` 72 the
+Six programs stop on the model, at the step `ref/run_ref.sh` knows, because they measure what the model does not have (T019): `t_icway` counts the beats of code, `t_cache2` and `t_cmodes` count the beats of 64-byte lines, `t_dcway` those of a 64 KB data cache, `t_region` 72 the
 beats of a device's 16-byte code blocks, `t_overlap` clocks. All before that place is checked, and in lock step all six pass to the end.
 
 `t_ammxi`, `t_ammx` and `t_ammxirq` have the whole list of `ISA.md` 3.2 since T032 and expect traps only where that table has them. Of the 68040 programs only `t_fpu` notices
