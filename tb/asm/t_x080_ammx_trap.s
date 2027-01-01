@@ -22,6 +22,9 @@ start:	move.l	($F2E8).l,d0
 	sne	d0
 	cmp.b	#-X080,d0
 	bne	pass
+	move.l	($F2E8).l,d0
+	btst	#17,d0
+	bne	pass
 	move.l	#recs,recp
 	clr.w	num
 next:	move.w	#$2700,sr

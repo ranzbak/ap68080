@@ -327,9 +327,11 @@ def d_int(p, num):
     p('\tmove.w\t#%d,d7\n\tcmp.l\t#BUF+144,a2\n\tbne\tfail' % num())
     # CAS.L, whose operation word it shares, and the forms that are not here
     p('\tlea\t(BUF+60).l,a0\n\tmove.l\t#5,(a0)\n\tmoveq\t#5,d1\n\tmoveq\t#9,d2\n\tcas.l\td1,d2,(a0)+\n\tmove.w\t#%d,d7\n\tcmp.l\t#9,(BUF+60).l\n\tbne\tfail\n\tcmp.l\t#BUF+64,a0\n\tbne\tfail' % num())
+    p('\tmove.l\t($F2E8).l,d0\n\tbtst\t#17,d0\n\tbne\tk128')          # (with the 128-bit AMMX some are VMOVE16: t_v128_cas)
     for i, w in enumerate([(0x0ED0, 0x5419), (0x0ED8, 0x5411), (0x0ED8, 0x5519), (0x0ED8, 0x5459)]):
         p('\tmove.w\t#%d,d7\n\tclr.l\t(lfn).l\n\tmove.l\t#k%d,(lfpc).l\n\tmove.l\t#k%dn,(lfnx).l' % (num(), i, i))
         p('k%d:' % i + dcw(w) + '\nk%dn:\tcmp.l\t#1,(lfn).l\n\tbne\tfail' % i)
+    p('k128:')
     p('\tmove.l\t#$0000C040,d0\n\tmovec\td0,dtt0')          # cache-inhibited: every access on the bus
     # ... and in MOVE16's first store (to $F140): starts again
     p('\tclr.l\t(ben).l\n\tlea\t(BUF+128).l,a0\n\tlea\t($F140).l,a1\n\tmove.w\t#1,($F146-4).l')
@@ -465,7 +467,7 @@ def d_ammx(p, num, ldr, chk, chkm, X):
            (0xFE3A, 0x1206, 'packuswb d16(pc)'), (0xFE00, 0x131D, 'bflyw to d3:d4'), (0xFE00, 0x131C, 'bflyb to d3:d4'),
            (0xFE00, 0x031E, 'unpack1632 to d3:d4'), (0xFE00, 0x121E, 'unpack1632, b'), (0xFE80, 0x021E, 'unpack1632, B'), (0xFE10, 0x121F, 'free'), (0xFE10, 0x120D, 'free'), (0xFE10, 0x120E, 'pabsb'),
            (0xFE3F, 0x1210, 'vperm bit 4'), (0xFE3D, 0x1210, 'mode 7.5'), (0xFE01, 0x062A, 'minterm d1-d4'), (0xFE10, 0x062A, 'minterm (a0)'), (0xFE00, 0x162A, 'minterm, b'),
-           (0xFE10, 0x123A, 'free'), (0xFE10, 0x123E, 'tex'), (0xFE10, 0x1290, 'bit 7'), (0xFE10, 0x1250, 'opcode 50'),
+           (0xFE10, 0x123A, 'free'), (0xFE10, 0x123E, 'tex'), (0xFE10, 0x1290, 'bit 7'), (0xFE10, 0x125C, 'opcode 5C'),
            (0xFF3A, 0x1210, 'd16(pc), A set'), (0xFF38, 0x1004, 'store abs.w, A set'), (0xFE3A, 0x1004, 'store d16(pc)'),
            (0xFF39, 0x1210, 'abs.l, A set')]
     for i, (w0, w1, nm) in enumerate(bad):
