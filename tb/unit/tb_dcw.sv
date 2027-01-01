@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// The data cache with the bus unit and a memory, against an array of bytes: loads and stores of 1, 2, 4, 8 and 16 bytes at every offset of a line (T087, LSW=16; with LSW=4 up to 4 bytes).
+// The data cache with the bus unit and a memory, against an array of bytes: loads, stores and accesses that do both, of 1, 2, 4, 8 and 16 bytes at every offset of a line (T087, LSW=16; with LSW=4 up to 4 bytes).
 // LSW=<4, 16>  TWO_LN=<0, 1>  LWB=<0, 1>  PIPES=<1, 2>  +n=<random accesses> (40000) +seed=<n> +err (one long word of memory gives a bus error) +dir (the directed part only)
 // and the plusargs of mem_port_model.sv.  +cover: every special case that is counted must have been met
 //
@@ -54,8 +54,8 @@ module tb_dcw
 		mk.d = {$urandom, $urandom, $urandom, $urandom};
 		mk.slot = PIPES > 1 && $urandom % 2 == 0;
 	endfunction
-	// directed: for every size and offset a line that is not there, a load, again, a store, the load behind it at 0 to 3 clocks, one byte on, a byte in the middle of it
-	localparam int KINDS = LSW == 16 ? 5 : 3, STEPS = 16;
+	// directed: for every size and offset a line that is not there, a load, again, a store, the load behind it at 0 to 3 clocks, one byte on, a byte in the middle of it, a load and store in one
+	localparam int KINDS = LSW == 16 ? 5 : 3, STEPS = 18;
 	function automatic op_t directed(input int i);
 		int s, o, k; logic [AW-1:0] a;
 		s = i % STEPS; o = (i / STEPS) % 64; k = i / STEPS / 64;
@@ -74,6 +74,8 @@ module tb_dcw
 			12:      begin directed = mk(1'b0, k, a); directed.gap = 4'd9; end
 			13:      directed = mk(1'b0, k, a + 1'b1);
 			14:      directed = mk(1'b1, 0, a + AW'(nb(mk(1'b0, k, a)) / 2));
+			15:      begin directed = mk(1'b1, k, a); directed.rd = 1'b1; directed.nofw = 1'b1; directed.exw = 4'd3; end
+			16:      begin directed = mk(1'b0, k, a); directed.gap = 4'd9; end
 			default: directed = mk(1'b0, k, a);
 		endcase
 	endfunction
@@ -92,6 +94,7 @@ module tb_dcw
 		o = mk(rnd(5) < 2, k, a);
 		o.nofw = rnd(4) == 0; o.sxw = o.rd && k == 1 && rnd(2) == 0;
 		if (o.wide != 2'd0 && o.wr && rnd(4) == 0) o.be = rnd(3) == 0 ? 16'd0 : rnd(3) == 0 ? 16'hF0F0 >> rnd(8) : 16'($urandom);
+		if (rnd(8) == 0) begin o.rd = 1'b1; o.wr = 1'b1; o.nofw = 1'b1; if (rnd(4) != 0) o.exw = 4'(1 + rnd(9)); end      // (read-modify-write in one group: STOREM, TAS, ADD to memory)
 		if (rnd(12) == 0) o.exw = 4'(1 + rnd(9));
 		o.gap = rnd(3) == 0 ? 4'(rnd(8)) : 4'd0;
 		if (o.rd && !err && rnd(16) == 0 && a_cach(a)) o.wi = 1'b1;         // (a device's first line would be read before the second one faults, as today)
@@ -104,6 +107,7 @@ module tb_dcw
 			if ((a_reg(o.ea) ^ a_reg(o.ea + AW'(nb(o) - 1))) || (o.rd && a_reg(o.ea))) o.ea[13:12] = 2'd1;
 		end
 		if (err && o.wr && (o.ea >> 2) <= (bad_a >> 2) && ((o.ea + AW'(nb(o) - 1)) >> 2) >= (bad_a >> 2)) begin o.wr = 1'b0; o.rd = 1'b1; o.be = '1; end
+		if (o.wr && !a_cach(o.ea) && a_wp(o.ea + AW'(nb(o) - 1))) o.rd = 1'b0;     // (a device's half in front of a protected one is read before the fault, doc/MEMORY.md section 3)
 		return o;
 	endfunction
 

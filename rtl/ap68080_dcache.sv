@@ -1040,7 +1040,7 @@ module ap68080_dcache
 			xl2 <= TWO_LN && m1.xline && set1 != '0;
 			for (int l = 0; l < 8; l++) qh[l] <= d1.ea[3] ^ (3'(l) < d1.ea[2:0]);
 			cr3 <= m2.xline && (m2.rd || m2.wr) && !(m2.hold && part_ok);
-			h23 <= m2.rd && xl2 && d1_cach && raw2 != '0;
+			h23 <= m2.rd && !m2.wr && xl2 && d1_cach && raw2 != '0;      // (what it writes there needs the pass over the second line: way, protection)
 			s3  <= s1;
 		end
 		always_comb begin

@@ -34,6 +34,7 @@ forward_dc3||s/ \&\& m3.w == 2'd0, / , /
 read_wrong_half||s/rk\[1\] == 1'(k)/rk[1] != 1'(k)/
 held_twice||s/(s2\[s\] \&\& !held\[s\] \&\& raw2\[w\])/(s2[s] \&\& raw2[w])/
 cross_unseen||s/cr3 \&\& !h23 ? C_CROSS/1'b0 ? C_CROSS/
+rmw_one_pass||s/h23 <= m2.rd \&\& !m2.wr/h23 <= m2.rd/
 frame||s/wire logic \[1:0\] fk = .*/wire logic [1:0] fk = 2'd0;/
 frame_bus|+err|s/ek <= rk; end/ek <= 2'd0; end/
 frame_ma||s/ \&\& !(mw.w != 2'd0 \&\& mw.ea\[1:0\] == 2'd0), !berr/, !berr/
