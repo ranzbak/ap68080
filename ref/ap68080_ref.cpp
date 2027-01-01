@@ -1718,25 +1718,20 @@ void Ref::ammx() {
 void Ref::rd_v(u32 a, u8 *p, int n) {
 	for (int k = std::min(n, 4); n > 0; n -= k, a += k) for (u32 d = rd(a, k), i = k; i--;) *p++ = d >> 8 * i;
 }
-// bit i of on: byte i is written.  Protection is looked at before the first byte: all bytes or none
+// bit i of on: byte i is written.  Protection is looked at before the first byte, and for all bytes of the operand, written or not: the frame has the
+// first long word that is protected, as the core has it
 void Ref::wr_v(u32 a, const u8 *p, int n, u32 on) {
-	auto each = [&](auto f) {
-		for (int i = 0; i < n;) {
-			int k = n - i >= 4 && (on >> i & 15) == 15 ? 4 : 1;
-			if (on >> i & 1) f(i, k);
-			i += k;
-		}
-	};
-	each([&](int i, int k) {
-		Acc x{a + i, k, dfcode(), false, false, false, 0};
+	for (int i = 0; i < n; i += 4) {
+		Acc x{a + i, 4, dfcode(), false, false, false, 0};
 		mode_of(x, false);
-		if (int n1 = 16 - (x.a & 15); n1 < k) mode_of(x, false, n1);
-	});
-	each([&](int i, int k) {
+		if (int n1 = 16 - (x.a & 15); n1 < 4) mode_of(x, false, n1);
+	}
+	for (int i = 0, k; i < n; i += k) {
+		k = n - i >= 4 && (on >> i & 15) == 15 ? 4 : 1;
 		u32 d = 0;
 		for (int j = 0; j < k; j++) d = d << 8 | p[i + j];
-		wr(a + i, k, d);
-	});
+		if (on >> i & 1) wr(a + i, k, d);
+	}
 }
 
 void Ref::ammx128(u16 x, const v128::Row &t) {

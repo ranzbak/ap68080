@@ -198,6 +198,9 @@ written. Both addresses come from the registers as they were; if both are of the
 (our choice: Apollo's page says nothing about it). So with (An)+ and -(An) of one register the 16 bytes at An go to An - 16, and An ends there. An instruction that is stopped (a bus error, an interrupt) has moved no register. A bus error of the load of VMOVE16
 between two places in memory names the line, as MOVE16's does, all others the long word. VMOVE8 with a V register, and a counted move to one: vector 4.
 
+**A masked store into a write-protected place** (STOREMask, VMOVE16.bm, .wm, VMOVE16C and its masked forms) is an access error as if it wrote all 16 bytes, also if none of the bytes it writes lies there, or if it writes none at
+all. The frame has the first long word of the operand that is protected, size long word, not the first byte written. Nothing has been written. Apollo describes no frame for it. (`t_v128_wp`)
+
 **TEX and REX.** `TEX (An,Ax,Ay*Dm),Dn` reads the byte at An + X + Y x Dm into Dn, `REX Dn,(An,Ax,Ay*Dm)` writes it there. X and Y are the upper words of Ax and Ay; Dm and Dn are data registers, D0-D7 or D8-D31. They run as microcode:
 13 clocks with the byte in the cache (measured), and up to 5 more if Dm or Dn is one of D8-D31. Only this form is built. The forms that read a compressed texture, TEX8.512, TEX16.256 and TEX24.64, are line F: they are marked as not available. Not
 documented by Apollo, our choice:
