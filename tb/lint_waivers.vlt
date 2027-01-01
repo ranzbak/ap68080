@@ -32,6 +32,7 @@ lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'STORE_B2B'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LINE_WB'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LSW'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'AMMX128'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'PAIR_V'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'TWO_LN'*"
 // sums whose lower bits only make the carry
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'e8'*"

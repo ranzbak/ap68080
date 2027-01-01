@@ -8,6 +8,7 @@ package ap68080_pkg;
 	parameter bit PAIR_MA  = 1'b1;   // ... MOVEA.L Rn,An in slot 0 beside an address
 	parameter bit PAIR_LU  = 1'b1;   // ... the last uop of a MOVE from memory to memory or a PEA in slot 0
 	parameter bit PAIR_UN  = 1'b1;   // ... NEG, NEGX, NOT
+	parameter bit PAIR_V   = 1'b0;   // with LSW=16: an integer instruction without an operand in memory beside an AMMX step
 	parameter bit X080     = 1'b1;   // 68080 instructions
 	parameter bit FINT_HW  = 1'b1;   // FINT and FINTRZ in hardware
 	parameter int FPU_BANK = 0;      // 68080 before core 12969: FP8 to FP31 (E0 to E23) behind a BANK prefix.  1: two operands, 2: and three.  Without X080 or FINT_HW: as 0
