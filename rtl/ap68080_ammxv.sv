@@ -20,7 +20,7 @@
 //   ldw   the operand in memory is the 16 or 8 bytes at ldw
 // 128-bit uops, v:
 //   EX1, EXM    the operation; a list's LOAD and STORE are single uops with their register's number in D:d.  EXM: ldw, or the #imm's second
-//               half at av behind LDH, which both halves of a get.  SPLAT: a = Dn or av, right aligned
+//               half at av behind LDH, which both halves of a get.  SPLAT, EX1 or EXM: a = Dn, or av for D0-D7 and for memory, right aligned
 //   BS1, BSM, BS2   the multiplies and BSEL
 //   SEC         d + 1
 //   STR, STH    PACKUSWB, PACKPIX, as above, but a = register d, b = register b
@@ -115,6 +115,7 @@ module ap68080_ammxv
 		if (sub_n == AM_EXM || sub_n == AM_BSM || im_n) begin
 			sa_h <= {1'b1, !ldw_n}; sa_l <= {1'b1, !ldw_n}; sa_v <= {1'b1, !ldw_n};
 		end
+		if (v_n && u_n.op == VO_SPLAT && opw_n[5:4] != 2'd0) sa_l <= 2'd3;       // memory: an ordinary load
 		fb_h <= hb && we2[2]; fb_l <= hb && we2[1]; fb_v <= hb && we2[0];
 		b_lo <= rb_n[5:3] == 3'd0;
 	end
@@ -475,7 +476,17 @@ module ap68080_ammxv
 		v4 <= v3 && wl3 && d3[5:3] == 3'd0 && !rst; d4 <= d3[2:0]; r4 <= r[95:64];
 	end
 	assign res = r[95:64];
-	wire unused = &{1'b0, opw_n[15:9], opw_n[5:4], opw[15:9], opw[7], opw[5:4], ext[15:12], u_n.ok, u_n.kind, u_n.rb, u_n.rd, u_n.dn_ea, u_n.dn_b, u_n.dn_d, u_n.bytes,
+`ifndef SYNTHESIS
+	// what the benches look at, as in ap68080_ammx.sv: what the wide file has got in the clock before; what came from r
+	logic       [1:0] wq_we;
+	logic       [4:0] wq_d;
+	logic      [63:0] wq_r;
+	logic [1:0][1:0]  fwa, fwb;
+	always_ff @(posedge clk) begin wq_we <= v3 && !d3[5] && !rst ? we3[2:1] : 2'd0; wq_d <= d3[4:0]; wq_r <= r[127:64]; end
+	assign fwa = {1'b0, sa_h == 2'd1, 1'b0, sa_l == 2'd1};
+	assign fwb = {1'b0, fb_h, 1'b0, fb_l};
+`endif
+	wire unused = &{1'b0, opw_n[15:9], opw[15:9], opw[7], opw[5:4], ext[15:12], u_n.ok, u_n.kind, u_n.rb, u_n.rd, u_n.dn_ea, u_n.dn_b, u_n.dn_d, u_n.bytes,
 	                u.ok, u.kind, u.rb, u.rd, u.dn_ea, u.dn_b, u.dn_d, u.bytes[4:2], xl[63:32], yl[63:32]};
 endmodule
 `default_nettype wire

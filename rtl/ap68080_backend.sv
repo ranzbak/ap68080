@@ -18,6 +18,7 @@ module ap68080_backend
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
 	parameter int LSW   = ap68080_pkg::LSW,
 	parameter bit TWO_LN = ap68080_pkg::TWO_LN,
+	parameter bit AMMX128 = ap68080_pkg::AMMX128,
 	parameter bit FPU_ON  = ap68080_pkg::FPU,
 	parameter bit X080_ON = ap68080_pkg::X080,
 	parameter bit FINT_ON = ap68080_pkg::FINT_HW,
@@ -268,7 +269,7 @@ module ap68080_backend
 	end
 `endif
 	generate if (1) begin : g_units
-		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON), .FINT_ON(FINT_ON), .FTRANS_ON(FTRANS_ON), .FPU_BANK(FPU_BANK), .PCR_M(PCR_M), .LSW(LSW)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
+		ap68080_units #(.FPU_ON(FPU_ON), .X080_ON(X080_ON), .FINT_ON(FINT_ON), .FTRANS_ON(FTRANS_ON), .FPU_BANK(FPU_BANK), .PCR_M(PCR_M), .LSW(LSW), .AMMX128(AMMX128)) units (.clk, .rst, .go(ex_v[0] && ex_first && !again && !kill), .x(ux), .now, .rd(ex_rd),
 			.a(ua), .b(ub), .ld(ld_q), .ld_w, .ea(ex_ea), .pc(cp_pc), .ccr, .st_busy(dw_busy), .we_v, .fin(u_fin), .fin_wait(u_wfin), .wake(u_wake), .no(u_no),
 			.u_res, .n_res, .u_fl, .u_fm, .lw, .ln_v, .ln_d, .u_late, .wst_ra, .wst_pk, .wst_lo(wb_res[0]), .wst_rd, .wst_be, .fst_ra, .fst_rd, .fst_r2, .fget_r2, .fst_rn, .ex_fcp, .ex_fbc, .fbc_tk, .fp_bsy, .ix_v, .ix, .dk(u_dk), .tk(u_tk), .bf_nb, .cas2_eq, .fp_slots, .fp_frame, .fp_jam, .fp_piped, .fp_slow, .fp_stsy, .fp_ccb, .rej(u_rej), .rej_x, .rej_d(u_rejd), .smode, .master, .sfc2, .dfc2, .cacr, .vbr, .sr, .ux(uexc), .sr_we, .sr_d,
 			.inv_v, .inv_all, .inv_addr, .inv_rdy, .inv_done, .cm_addr, .dc_do, .dc_op, .dc_rdy, .irq(x_irq), .dc_int, .dc_cut, .dc_wrap, .tt);

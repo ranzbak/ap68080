@@ -24,7 +24,7 @@
 `endif
 `define FPU_U `DUT.backend.g_units.units.g_fpu.fpif.fpu
 `define WB_U `DUT.backend.wb
-`define AMMX_U `DUT.backend.g_units.units.ammx
+`define AMMX_U `DUT.backend.g_units.units.g_am.ammx
 module lock_tap;
 	import "DPI-C" function void lock_init(input string image, input string corrupt, input int corrupt_at, input int sr_mask,
 		input bit x080, input bit fint_hw, input bit ftrans_hw, input int fpu_bank, input int pcr_mode, input bit amiga);

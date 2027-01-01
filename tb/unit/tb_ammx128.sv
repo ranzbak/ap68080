@@ -264,8 +264,8 @@ module tb_ammx128;
 					logic [31:0] x;
 					w2[15:12] = op == S_SPW ? 4'hC : op == S_SPL ? 4'h8 : 4'h4; w1[7] = 1'b0;
 					x = src == REG ? E_[ra][4:7] : mem[4:7];
-					u = mk(1, src == REG ? AM_EX1 : AM_EXM, w1, w2);
-					if (src == REG) u.ra = ra;
+					u = mk(1, src == REG || $urandom % 2 == 0 ? AM_EX1 : AM_EXM, w1, w2);
+					if (src == REG) u.ra = ra; else u.ldw = 1'($urandom);          // (an ordinary load: ldw is junk)
 					if (src != REG || ra < 8) u.av = x;
 					m128(op, {32'd0, x, 64'd0}, b, d, o, o2);
 					u.wr = 32 + rd; u.want = o; u.care = ALL; V_[rd] = o; uq.push_back(u);

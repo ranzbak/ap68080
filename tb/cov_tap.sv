@@ -257,13 +257,13 @@ module cov_tap;
 	// the units' own forwarding
 	generate if (1) begin : g_u
 		always_ff @(posedge clk) if (fd != 0 && tb_ap68080.rst_n) begin
-			`COV("fwd ammx a t3",    |{`BE.g_units.units.ammx.fwa[0][0], `BE.g_units.units.ammx.fwa[1][0]})
-			`COV("fwd ammx a t4",    |{`BE.g_units.units.ammx.fwa[0][1], `BE.g_units.units.ammx.fwa[1][1]})
-			`COV("fwd ammx b t3",    |{`BE.g_units.units.ammx.fwb[0][0], `BE.g_units.units.ammx.fwb[1][0]})
-			`COV("fwd ammx b t4",    |{`BE.g_units.units.ammx.fwb[0][1], `BE.g_units.units.ammx.fwb[1][1]})
+			`COV("fwd ammx a t3",    |{`BE.g_units.units.g_am.ammx.fwa[0][0], `BE.g_units.units.g_am.ammx.fwa[1][0]})
+			`COV("fwd ammx a t4",    |{`BE.g_units.units.g_am.ammx.fwa[0][1], `BE.g_units.units.g_am.ammx.fwa[1][1]})
+			`COV("fwd ammx b t3",    |{`BE.g_units.units.g_am.ammx.fwb[0][0], `BE.g_units.units.g_am.ammx.fwb[1][0]})
+			`COV("fwd ammx b t4",    |{`BE.g_units.units.g_am.ammx.fwb[0][1], `BE.g_units.units.g_am.ammx.fwb[1][1]})
 			if (`EX.v2[0] && `EX.x2[0].wst) begin
-				`COV("fwd ammx store t3", `BE.g_units.units.ammx.v3 && |`BE.g_units.units.ammx.we3 && `BE.g_units.units.ammx.d3 == `EX.wst_ra)
-				`COV("fwd ammx store t4", |`BE.g_units.units.ammx.wq_we && `BE.g_units.units.ammx.wq_d == `EX.wst_ra)
+				`COV("fwd ammx store t3", `BE.g_units.units.g_am.ammx.v3 && |`BE.g_units.units.g_am.ammx.we3 && `BE.g_units.units.g_am.ammx.d3 == `EX.wst_ra)
+				`COV("fwd ammx store t4", |`BE.g_units.units.g_am.ammx.wq_we && `BE.g_units.units.g_am.ammx.wq_d == `EX.wst_ra)
 			end
 		end
 	end endgenerate
