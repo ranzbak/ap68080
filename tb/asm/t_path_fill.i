@@ -1,8 +1,8 @@
 ; SPDX-License-Identifier: GPL-2.0-only
 ; T087: accesses to a line that is on its way, and beside it, while wide loads of other lines keep the cache busy.
 ; Failure number: the turn; logged: access, delay, got, expected.
-; A byte of the line F is read: it comes in, the 16 bytes that hold this byte first.  Delay n later (0 to 63 clocks, as loads of W bytes at any address of
-; the lines G, which are here) comes the access; 12 more such loads follow.  Odd turns: the fill begins with the line's second 16 bytes, so its first come last.
+; A byte of the line F is read: it comes in, the 16 bytes that hold this byte first.  Then come 0 to 63 loads of W bytes at any address of
+; the lines G, which are here, sometimes one clock more, and then the access; 12 more such loads follow.  Odd turns: the fill begins with the line's second 16 bytes, so its first come last.
 ; The accesses, in turn:
 ;  0 LOAD the last 8 bytes of F	1 STORE there	2 STORE the first 8 bytes of F	3 FMOVE.D from the last	4 FMOVE.D to them
 ;  5 long word store, then LOAD	6 STORE over the end of F, the next line is here	7 STORE into G, then LOAD from there
@@ -67,7 +67,7 @@ turn:	move.w	d5,d7
 	swap	d3
 	ext.l	d3
 	divu	#OPN,d3
-	move.w	d3,d4			; d4: the delay
+	move.w	d3,d4			; d4: the loads
 	swap	d3			; d3: the access
 	lea	(EXP).l,a0
 	moveq	#4,d2
@@ -107,11 +107,18 @@ turn:	move.w	d5,d7
 	beq.s	.ev
 	moveq	#16,d0
 .ev:	lea	back(pc),a6
+	moveq	#1,d1
+	and.l	(EXP).l,d1
 	lea	(a1),a3
 	nop
 	bra.w	.go
 	cnop	0,16
 .go:	tst.b	(a0,d0.l)
+	tst.w	d1
+	bne.s	.x1
+	jmp	(a4)
+	cnop	0,16
+.x1:	add.l	d1,d1
 	jmp	(a4)
 	cnop	0,16
 KK	set	0
@@ -120,7 +127,6 @@ KK	set	0
 	endr
 chend:	jmp	(a5)
 mk	macro
-	cnop	0,16
 	move.l	a5,a5
 	endm
 ; the store goes to F + the first word, second: bytes, then the code
@@ -142,32 +148,41 @@ what:	dc.w	0,0
 	dc.l	x7
 	dc.w	64-W,W
 	dc.l	x8
+	cnop	0,16
 x0:	mk
 	loadq	13,dis+0,64-W
 	bra	rest
+	cnop	0,16
 x1:	mk
 	storeq	8,dis+0,64-W
 	bra	rest
+	cnop	0,16
 x2:	mk
 	storeq	8,ind+0
 	bra	rest
+	cnop	0,16
 x3:	mk
 	fmove.d	56(a0),fp2
 	bra	rest
+	cnop	0,16
 x4:	mk
 	fmove.d	fp1,56(a0)
 	bra	rest
+	cnop	0,16
 x5:	mk
 	move.l	d2,56(a0)
 	loadq	13,dis+0,64-W
 	bra	rest
+	cnop	0,16
 x6:	mk
 	storeq	8,dis+0,61
 	bra	rest
+	cnop	0,16
 x7:	mk
 	storeq	8,dis+1,165
 	loadq	13,dis+1,165
 	bra	rest
+	cnop	0,16
 x8:	mk
 	storeq	8,dis+0,64-W
 	loadq	13,dis+0,64-W-W/2
@@ -250,11 +265,11 @@ back:	storeq	13,absl
 	lea	(F-CA).l,a2
 	lea	(SH).l,a1
 	moveq	#320/4-1,d2
-.l:	move.l	(a2)+,d0
+.l2:	move.l	(a2)+,d0
 	move.l	(a1)+,d1
 	cmp.l	d0,d1
 	bne	bad
-	dbra	d2,.l
+	dbra	d2,.l2
 	cmp.w	#NT*2,d5
 	bne	turn
 	bra	pass

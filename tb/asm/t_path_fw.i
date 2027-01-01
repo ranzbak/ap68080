@@ -1,6 +1,6 @@
 ; SPDX-License-Identifier: GPL-2.0-only
 ; T087: a load behind stores that it overlaps, in every way.  Failure number: the turn; logged: load x 8 + store x 64 + gap, offset of the store, of the load, got, expected.
-; Each store of 1, 2, 4 and W bytes and FMOVE.D in front of each load of these sizes, 0 to 6 dependent instructions between: 175 sequences (252 with W = 16), 4 rounds.
+; Each store of 1, 2, 4 and W bytes and FMOVE.D in front of each load of these sizes, 0 to 6 dependent instructions between: 175 sequences (252 with W = 16), 4 rounds (5).
 ; The load lies anywhere from just in front of the store's bytes to just behind them, both anywhere in a line or over its end.  Sometimes an older
 ; store of W bytes overlaps them too, sometimes up to 5 stores to other lines fill the store buffer.  Rounds in turn: copyback, write-through.
 VEC_AE	equ	unexp
@@ -11,10 +11,12 @@ M	equ	CA+$20FC0		; 128 bytes are used, lines over 4 KB
 SCR	equ	CA+$22200		; the stores that fill the buffer
 	ifeq	W-8
 KINDS	equ	5
+ROUNDS	equ	4
 	else
 KINDS	equ	6
+ROUNDS	equ	5
 	endc
-N	equ	KINDS*KINDS*7*4
+N	equ	KINDS*KINDS*7*ROUNDS	; a multiple of 35
 
 lab	macro
 sq\<SN>:

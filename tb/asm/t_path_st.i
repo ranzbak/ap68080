@@ -9,6 +9,14 @@ TAG	equ	$4000
 N	equ	64*11
 SH	equ	CW+$8800		; 256 bytes for each pair of lines: 32 in front of them, 128, 96 behind
 
+; all 16-byte lines of the two (our lines have 64 bytes, a 68040's and the model's 16)
+push8	macro
+	move.l	a1,a3
+	moveq	#7,d0
+.p\@:	cpushl	dc,(a3)
+	lea	16(a3),a3
+	dbra	d0,.p\@
+	endm
 	begin	MODE
 	lea	bases(pc),a5
 	moveq	#3,d5
@@ -91,8 +99,7 @@ turn:	move.w	d5,d7
 .s1:	addq.l	#1,a3
 	addq.l	#1,a4
 	dbra	d0,.s
-	cpushl	dc,(a1)
-	cpushl	dc,(a2)
+	push8
 	lea	ops(pc),a5
 	add.w	(a5,d3.w*2),a5
 	move.l	d5,d0
@@ -200,6 +207,7 @@ o5:	w64	$01,2,0,20		; ... in d20, our e12
 	lea	-24(a0),a0
 	bra	done
 o6:	unpackbusw 8,12
+	lea	W(a0),a0
 	packuswb v13,v12,dec+0
 	endc
 
@@ -221,15 +229,16 @@ done:	cmp.l	d3,a0
 	cmp.l	d0,d1
 	bne	bad
 	dbra	d2,.r
+	move.l	a3,-(sp)
 	ifeq	MODE-CB
 	moveq	#3,d0
 	and.l	d5,d0
 	subq.l	#3,d0
-	bne.s	.next
-	cpushl	dc,(a1)
-	cpushl	dc,(a2)
+	bne	.nextp
+	push8
 	endc
 	nop
+	move.l	(sp)+,a3
 	sub.l	#CA+4*(W/4+3),a3
 	lea	-4*(W/4+3)(a4),a4
 	moveq	#W/4+2,d2
@@ -238,6 +247,8 @@ done:	cmp.l	d3,a0
 	cmp.l	d0,d1
 	bne	bad
 	dbra	d2,.v
+	bra.s	.next
+.nextp:	addq.l	#4,sp
 .next:	addq.l	#1,d5
 	cmp.l	#N,d5
 	bne	turn
