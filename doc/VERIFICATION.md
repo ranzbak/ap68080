@@ -104,6 +104,8 @@ its own: Apollo's example of each instruction, corner values with all equal regi
 other and every register must have been every operand. `tb/ammxv_faults.sh`: 36 planted faults, each found (those of the moves: `tb/v128_faults.sh`). `tb/run_unit.sh ammx V=1`: its 64-bit form against the AP68040's unit.
 **An integer instruction beside an AMMX step** (`PAIR_V`, T087). `tb/asm/t_pairv.s` (written by `tb/tools/gen_pairv.py`): 60 random blocks, each once so that it runs in pairs and once with a NOP behind every
 instruction; registers, flags and memory must be the same. `tb/pairv_faults.sh`: 8 planted faults, each found in lock step by it or by `tb/run_v128.sh`.
+**FPU stores over a line's end** (T087). `t_fpx` (written by `tb/tools/gen_fpx.py`, from the critic of the merged cache): 450 FMOVEs of all sizes that wait in EX for their conversion, with either line here, pushed out or asked for just before, read back through the cache and from memory. It finds `xse` moving on although EX waits, which `tb_dcw` and `t_fpstore` do not (`tb/lsw_faults.sh`).
+
 **Lock step with `LSW=16`** (T087). An access of up to 16 bytes that fails: `lock_tap.sv` takes the address of the error from the bus, not from the core, and the model writes a store of 8 or 16 bytes whole or not at all.
 `tb/lock_faults.sh`: one planted fault for each, both found.
 
