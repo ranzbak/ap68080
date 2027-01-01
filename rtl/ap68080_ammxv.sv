@@ -484,6 +484,12 @@ module ap68080_ammxv
 	end
 	assign res = r[95:64];
 `ifndef SYNTHESIS
+	// BS2 names the same register b as the step in front of it, and nothing writes it in between: loading b again there (the critic's fault bsel_mask_lost) changes nothing.
+	// (64-bit form: only the upper half; the lower one may be a V register that is written just now)
+	always_ff @(posedge clk) if (!rst && ex_v && bs2 && ({fb_h ? r[127:96] : fb[127:96], b_lo && !ls_n ? bv : fb_l ? r[95:64] : fb[95:64]} != b[127:64] ||
+	                                                     (v && (fb_v ? r[63:0] : fb[63:0]) != b[63:0]))) begin
+		$display("FAIL: ammxv: operand b is not the same in the second step"); $finish;
+	end
 	// what the benches look at, as in ap68080_ammx.sv: what the wide file has got in the clock before; what came from r
 	logic       [1:0] wq_we;
 	logic       [4:0] wq_d;

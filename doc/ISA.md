@@ -190,7 +190,8 @@ MOVEM of 15 registers to chip RAM: 9 us. So a program that uses chip RAM and nee
 
 **A full `#imm`** (8 bytes behind the two words) costs 10 clocks, each time: a constant belongs in a register (`ARCHITECTURE.md`, the table of the 128-bit form).
 
-**Register lists.** After an access error the instruction starts again from its beginning; what gives the address, and A7, still have their old values then. D8-D31 and B0-B7 are stored at one
+**Register lists.** After an access error the instruction starts again from its beginning; what gives the address, and A7, still have their old values then. A list that
+is loaded (VLOADM, DATALDM, ADDRLDM) has loaded the other registers in front of the error, as MOVEM does (4.1): a handler sees the new values in them, and the instruction loads them again. Apollo's pages say nothing about it. D8-D31 and B0-B7 are stored at one
 register in 5 clocks (they pass through the integer side), D0-D7, A0-A7 and V registers at one a clock.
 
 **VMOVE8, VMOVE16, VMOVE16.bm, .wm, VMOVE16C and its masked forms** lie between CAS, CMP2 and CHK2; bit 10 of their second word is 1, which these leave 0. Every other word there is what it was. The whole operand is read before the first byte is
