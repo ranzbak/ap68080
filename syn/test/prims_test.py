@@ -61,7 +61,9 @@ for m in re.finditer(r"\n  (" + "|".join(prims) + r")(?: #\((.*?)\)\) ?)?\s*(\\\
     for port, v in con.items():
         if port in SKIP: continue
         b = bits(v)
-        if len(b) != decl[p][port]: b = ["-" if set(b) == {"-"} else "s"] * decl[p][port]      # (a whole bus without its width)
+        if len(b) != decl[p][port]:                 # a whole bus without its width: unconnected bits left of it stay unconnected
+            lead = len(b) if set(b) == {"-"} else next(i for i, x in enumerate(b) if x != "-")
+            b = ["-"] * (decl[p][port] if lead == len(b) else lead) + ["s"] * (0 if lead == len(b) else decl[p][port] - lead)
         tie[port] = b
         if port not in OUT or p[:4] in ("RAMB", "DSP4"): k.append(port + "".join(sorted(set(b))) if port in OUT else port + "".join(b))
     k = tuple(k)
@@ -75,7 +77,9 @@ for m in re.finditer(r"\n  (" + "|".join(prims) + r")(?: #\((.*?)\)\) ?)?\s*(\\\
             body.append(f"  wire [{w-1}:0] {a}_{port}_v, {a}_{port}_m;")
             cons.append((port, f"{a}_{port}_v", f"{a}_{port}_m"))
             use = "".join("0" if x == "-" else "1" for x in b)
-            if "1" in use: comp.append(f"    if (({a}_{port}_v & {w}'b{use}) !== ({a}_{port}_m & {w}'b{use})) begin bad = bad + 1; if (!{a}_{port}_x) $display(\"DIFFERS {p} {a} {port}: vendor %h ours %h at %0t\", {a}_{port}_v, {a}_{port}_m, $time); {a}_{port}_x = 1; end")
+            # block RAM: bits that are unknown in the vendor's model do not count once ours has seen a clash, too (prims_test.sh compares the numbers of clashes)
+            tol = f"{a}_m.ram.clash != 0 ? |(({a}_{port}_v ^ {a}_{port}_m) & {w}'b{use}) : " if p[:4] == "RAMB" else ""
+            if "1" in use: comp.append(f"    if ({tol}({a}_{port}_v & {w}'b{use}) !== ({a}_{port}_m & {w}'b{use})) begin bad = bad + 1; if (!{a}_{port}_x) $display(\"DIFFERS {p} {a} {port}: vendor %h ours %h at %0t\", {a}_{port}_v, {a}_{port}_m, $time); {a}_{port}_x = 1; end")
             body.append(f"  reg {a}_{port}_x = 0;")
         elif port in CLK and p + port != "DSP48E1C": cons.append((port, "clk", "clk") if "s" in b else (port, "1'b0", "1'b0"))
         else:
@@ -94,4 +98,4 @@ for m in re.finditer(r"\n  (" + "|".join(prims) + r")(?: #\((.*?)\)\) ?)?\s*(\\\
 with open(sys.argv[2], "w") as f:
     f.write("`timescale 1ps/1ps\nmodule prims_tb;\n  reg clk = 0; integer bad = 0;\n  initial begin #150000; forever #5000 clk = ~clk; end\n")
     f.write("\n".join(body))
-    f.write(f"\n  initial begin #100000000; $display(\"%s prims: {n} pairs, {' '.join(f'{a} {b}' for a, b in sorted(count.items()))}, 9985 clocks, %0d differences\", bad ? \"FAIL\" : \"PASS\", bad); $finish; end\nendmodule\n")
+    f.write(f"\n  initial begin #100000000; $display(\"%s prims: {n} pairs, {' '.join(f'{a} {b}' for a, b in sorted(count.items()))}, 9985 clocks, %0d differences\", bad ? \"FAIL\" : \"PASS\", bad); $finish; end\n  always @(negedge clk) if (bad != 0 && $test$plusargs(\"stop\")) begin $display(\"FAIL prims: stopped at the first difference\"); $finish; end\nendmodule\n")
