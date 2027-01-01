@@ -29,7 +29,7 @@ second_cb||s/if (EXT_MAP \&\& xrun) hcb <= 1'b0;//
 ports_ks||s/raa\[l\] = ld1 || !he.dbl || !dw_pend || shut ?/raa[l] = ld1 || !he.dbl ?/
 L
 else
-	for a in "" "TWO_LN=0" "MAP=0" "SND=0" "PIPES=1" "LWB=0 B2B=0 LONG=0" "LSW=4"; do for m in "+wait=0" "+wait=rand +lno=3" "+slowack=12 +wrack=7 +gap16=5" "+wait=rand +noburst"; do for s in $(seq "$n"); do
+	for a in "" "TWO_LN=0" "MAP=0" "SND=0" "PIPES=1" "LWB=0 B2B=0 LONG=0" "LSW=4"; do for m in "+wait=0" "+wait=rand +lno=3" "+slowack=12 +wrack=7 +gap16=5" "+wait=rand +noburst" "+wait=rand +err"; do for s in $(seq "$n"); do
 		printf '%s\0' "$a $m +n=30000 +seed=$s"; done; done; done | xargs -0 -P "${J:-2}" -I{} bash -c 'one . $1' _ {} | tee build/dcwx.log
 fi
 if grep -q "FAIL\|NOT FOUND\|NO PLACE\|no result" build/dcwx.log && [ "$2" != faults ] || grep -q "NOT FOUND\|NO PLACE\|no result" build/dcwx.log; then echo "CRIT FAIL"; exit 1; fi

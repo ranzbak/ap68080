@@ -479,7 +479,7 @@ module tb_dcwx
 				if (ngen == n_dir || (loop_ == 0 && ngen > n_dir && ngen % 4096 == 0)) begin
 					settle();
 					de <= rnd(4) != 0;
-					if (err) begin bad_a = {4'(rnd(10)), 8'(rnd(3) - 1), 6'(rnd(64))}; mp.berr_on = 1'b1; mp.berr_a = 32'(bad_a); end
+					if (err) begin bad_a = {4'(rnd(10)), 8'(rnd(3) - 1), 6'(rnd(64))}; if (a_reg(bad_a)) bad_a[12] = 1'b0; mp.berr_on = 1'b1; mp.berr_a = 32'(bad_a); end
 				end
 			end
 			else @(posedge clk);
