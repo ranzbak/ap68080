@@ -88,6 +88,7 @@ module tb_dcw
 		if (rnd(3) != 0) a = near_ + AW'(rnd(33)) - AW'(16);
 		if (rnd(12) == 0) a = near_ + AW'(64);
 		if (rnd(10) == 0) a[13:0] = '1 - 14'(rnd(16));
+		if (rnd(100) == 0) a = 18'h30000 - AW'(4 * (1 + rnd(3)));           // (the next line is protected, MA is not set)
 		if (a > {AW{1'b1}} - AW'(64)) a[6] = 1'b0;
 		near_ = a;
 		k = rnd(3) == 0 ? rnd(3) : LSW == 16 ? rnd(5) : rnd(3);
@@ -285,10 +286,11 @@ module tb_dcw
 	end
 
 	//---------------------------------------------------------------- what must have been met
-	localparam int NC = 13;
+	localparam int NC = 15;
 	int cov [NC] = '{default: 0};
 	string cname [NC] = '{"both lines in one pass", "a load over a 16 KB border in two passes", "port B taken from a load by a fill", "a pair of a fill waits while a store wants the port", "a store with holes", "a store without a byte",
-		"a wide store's data comes when its entry is the first", "a wide load meets that entry", "a 16-byte store waits for port A", "a 16-byte store to the bus waits for the RAMs", "a second pass takes lanes from the hold register", "a protected second line", "a 16-byte store over a line's end"};
+		"a wide store's data comes when its entry is the first", "a wide load meets that entry", "a 16-byte store waits for port A", "a 16-byte store to the bus waits for the RAMs", "a second pass takes lanes from the hold register", "a protected second line", "a 16-byte store over a line's end",
+		"a load in DC1 needs bytes of a wide store in the clock in which that enters the buffer", "... in the next clock, and takes them from the RAM"};
 	logic [63:0] off16 = '0, off8 = '0;
 	generate if (LSW == 16) begin : g_cov
 		always @(negedge clk) if (!rst) begin
@@ -305,6 +307,8 @@ module tb_dcw
 			if (commit && ow.rd && sw_.hold && dut.part_ok) cov[10]++;
 			if (kill && redir && dut.hwf) cov[11]++;
 			if (commit && ow.wr && ow.wide[1] && ow.ea[5:0] > 6'h30) cov[12]++;
+			if (dut.push && dut.push_e.wide && d1_v && o1.rd && dut.ow.any) cov[13]++;
+			if (dut.late && d1_v && o1.rd && o1.wide != 2'd2 && dut.os[dut.late_i].all && !dut.hole) cov[14]++;
 			if (s1.v && s1.part) begin if (d1.wide[1]) off16[d1.ea[5:0]] = 1'b1; if (d1.wide[0]) off8[d1.ea[5:0]] = 1'b1; end
 		end
 	end endgenerate
