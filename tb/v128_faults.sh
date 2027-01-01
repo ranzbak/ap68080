@@ -43,7 +43,7 @@ border_of_the_sets|dcache|t_v128_ld|s/m1.xline \&\& set1 != '0;/m1.xline;/
 store_through_one_port|dcache|t_v128_stc|s/wea\[w\]\[l\] = st_wr/wea[w][l] = 1'b0/
 last_byte_of_store|dcache|t_path_fw t_v128_fw t_path_dist|s/lf <= s.t/lf < s.t/
 last_byte_of_load|dcache|t_path_fw t_v128_fw t_path_dist|s/ln \&\& lf <= s.t \&\& sf <= l.t/ln \&\& lf <= s.t \&\& sf < l.t/
-data_of_store_late|dcache|t_path_fw t_v128_fw|s/(late \&\& (late_i == SW'(i) || late_x))/1'b0/
+data_of_store_late|dcache|t_path_fw t_v128_fw|s/(late \&\& late_i == SW'(i) ? hole : shol\[i\])/shol[i]/
 store_before_its_data|dcache|t_v128_stc t_v128_stw|s/wire logic wait_d = .*/wire logic wait_d = 1'b0;/
 store_of_wrong_path|commit|t_v128_dist t_v128_irq t_v128_flt|s/st    <= done \&\& ex_st/st    <= (done || lmis || (kill \&\& redir)) \&\& ex_st/
 both_lines_at_once|dcache|t_path_rmw|s/h23 <= m2.rd \&\& !m2.wr/h23 <= m2.rd/
