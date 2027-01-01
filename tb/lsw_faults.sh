@@ -4,7 +4,8 @@
 # Not in the list, for no program can show them:
 #   ag.wide not cleared under mnt: a push takes the four bytes at mnt_a only, and those come from the same lanes of a wide access;
 #   own_am a clock longer (s < 4): at distance 4 the integer file has the late result already, so the store does not wait anyway;
-#   STL's b_src not OS_ZERO for E0-E23: the unit gives all 64 bits of such a store, the integer register only costs a wait.
+#   STL's b_src not OS_ZERO for E0-E23: the unit gives all 64 bits of such a store, the integer register only costs a wait;
+#   wst_f2 a clock early (f2[1]): behind the store comes END of the same FMOVE.D, with the same register fields, so the value is the same.
 # Usage: tb/lsw_faults.sh [name ...]   J=<n>: so many at a time (2).  Last line: FAULTS PASS or FAULTS FAIL.
 cd "$(dirname "$0")/.." || exit 1
 [ $# = 0 ] || export ONLY=" $* "
@@ -45,9 +46,8 @@ load_over_a_held_step@t_ammx@ammx@s/a_ldw <= LSW == 16 && ldw_n/a_ldw <= LSW == 
 double_second_word@t_lsw@units@s/fp_ldw ? ld_w\[95:64\] : b/b/
 double_no_address@t_lsw@units@s/ || fp_ldw);/);/
 double_zero@t_lsw@units@s/dz  = LSW == 16 && rd ? ld_w\[95:64\] == 32'd0 :/dz  = 1'b1 ? 1'b1 :/
-double_store_a_clock_early@t_lsw@exec@s/assign wst_f2 = f2\[2\]/assign wst_f2 = f2[1]/
 double_store_from_the_unit@t_fpstore@exec@s/fpx ? ap68080_pkg::WS_FR/fpx ? ap68080_pkg::WS_FU/
-double_store_always_register@t_fpstore@exec@s/: ap68080_pkg::WS_FU;/: ap68080_pkg::WS_FR;/
+double_store_always_register@t_lsw@exec@s/: ap68080_pkg::WS_FU;/: ap68080_pkg::WS_FR;/
 pack_bit@t_lsw@exec@s/wst_pk <= ex_x\[0\].alt\[21:17\] == 5'h03/wst_pk <= 1'b0/
 L
 n=$(grep -c "NOT FOUND\|NO PLACE" build/lsw_faults.log)
