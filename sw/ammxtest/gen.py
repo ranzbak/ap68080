@@ -1227,6 +1227,13 @@ def files():
     sub = [trap_file, 'TRAPOP'], [trap_file, 'TRAPBN'], [trap_file, 'TRAPEA'], [trapmac_file, 'TRAPMAC'], [trapint_file, 'TRAPINT'], \
         [undef_file, 'UNDEF']
     allf, sub = [[f(n, 'ammx ' + n) for f, n in l] for l in (allf, sub)]
+    # what the 128-bit AMMX gives a meaning (VADD.B, SPLAT, TEX, REX, VMOVE16): a file of its own, the last one, that tb/asm/t_ammxi.s leaves out on such a core
+    v = File('TRAP64', 'ammx TRAP64')
+    is_v = lambda c: c[1].startswith(('opcode $50', 'SPLAT', 'TEX', 'REX', 'MOVE16 '))
+    for s in sub:
+        if s.name in ('TRAPOP', 'TRAPINT'):
+            v.cases += filter(is_v, s.cases); s.cases = [c for c in s.cases if not is_v(c)]
+    sub.append(v)
     for i, s in enumerate(allf + sub):
         s.num = i + 1
     return allf, sub

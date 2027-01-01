@@ -21,9 +21,18 @@ DEL	equ	64
 OPN	equ	9
 NT	equ	DEL*OPN
 sum	equ	12			; the loads add up here
+sum2	equ	14			; ... and here
 wl	macro				; load number K of the chain
 	op3	$11,vaddw,dis+3,sum,sum,16+((KK*29)&(127-W))
 KK	set	KK+1
+	endm
+wl2	macro				; the same: eight, one a clock, from two chains, then eight, one in two clocks
+	ifeq	KK&9
+	op3	$11,vaddw,dis+3,sum2,sum2,16+((KK*29)&(127-W))
+KK	set	KK+1
+	else
+	wl
+	endc
 	endm
 
 	begin	WT
@@ -95,6 +104,7 @@ turn:	move.w	d5,d7
 	move.l	(EXP).l,d2
 	immq	sum,0,0,0,0
 	immq	13,0,0,0,0
+	immq	sum2,0,0,0,0
 	lea	(G).l,a1
 	move.l	4(a4,d3.w*8),a5
 	moveq	#0,d0
@@ -123,7 +133,7 @@ turn:	move.w	d5,d7
 	cnop	0,16
 KK	set	0
 	rept	DEL
-	wl
+	wl2
 	endr
 chend:	jmp	(a5)
 mk	macro
@@ -191,13 +201,14 @@ x8:	mk
 rest:
 KK	set	0
 	rept	12
-	wl
+	wl2
 	endr
 	jmp	(a6)
 
 ; what the access read, or the place it wrote
 back:	storeq	13,absl
 	dc.l	RES
+	op3	$11,vaddw,sum2,sum,sum
 	storeq	sum,absl
 	dc.l	RES+32
 	cmp.w	#3,d3

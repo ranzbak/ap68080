@@ -32,6 +32,7 @@ lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'STORE_B2B'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LINE_WB'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LSW'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'AMMX128'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'PAIR_V'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'TWO_LN'*"
 // sums whose lower bits only make the carry
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'e8'*"
@@ -72,6 +73,10 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_dlane.sv" -match "Bits of signal ar
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_issue.sv" -match "Bits of signal are not used*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_iuop.sv" -match "Bits of signal are not used*"
 lint_off -rule VARHIDDEN -file "*/ap68080_dlane.sv" -match "*'r'*"
+// T087.  The decoder of the 128-bit AMMX takes its table's row, the walker the instruction's record, and read the bits they need.
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_v128.sv" -match "Bits of signal are not used*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_v128.svh" -match "Bits of signal are not used*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_vlist.sv" -match "Bits of signal are not used*"
 // T060.  What only two slots look at, with one of them.
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_issue.sv" -match "*'ro'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fetch.sv" -match "*'wl1'*"

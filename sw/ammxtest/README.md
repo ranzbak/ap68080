@@ -15,6 +15,7 @@ Two lists:
   has a subset: there BFLYB, PMULA, LSLQ, LSRQ, MINTERM, LOADI, STOREI and `BBASE` (a B register as base, in every addressing mode) end with `unexpected exception`.
 - `subset`: holds for this core only. Instructions a 68080 has and this core must refuse with an exception, and results the
   manual leaves open (`UNDEF`). A 68080 fails these.
+  `TRAP64` holds only without the 128-bit AMMX (AMMX128 = 0), which uses these codes.
 
 ## Build
 
