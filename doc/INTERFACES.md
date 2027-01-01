@@ -102,8 +102,8 @@ Between units and data cache: `dc_do` (a pulse) starts `dc_op` (`dcop_t`: `all`,
 
 ## 3. Commit port (bench only)
 
-`cmt[1:0]`, one `commit_t` (`ap68080_pkg.sv`) per slot: `valid`, `pc`, `opw`, `fused`, `last`, `reg_we`, `rnum`, `val[63:0]`, `sr`,
-`store` with `st_addr`, `st_size` and `st_data`, `exc` with `vec`, and `upd_we`, `upd_reg`, `upd_val`: a uop with (An)+ or
+`cmt[1:0]`, one `commit_t` (`ap68080_pkg.sv`) per slot: `valid`, `pc`, `opw`, `fused`, `last`, `reg_we`, `rnum`, `val[127:0]`, `sr`,
+`store` with `st_addr`, `st_size` (log2 of the bytes), `st_be` and `st_data[127:0]`, `exc` with `vec`, and `upd_we`, `upd_reg`, `upd_val`: a uop with (An)+ or
 -(An) changes a second register. Register numbers have 6 bits; bit 5 is not used (the wide registers: below). `val` is the whole register.
 The reference model compares against exactly these (`VERIFICATION.md` section 3). The port is under
 `` `ifndef SYNTHESIS `` so that it costs nothing in an image.
