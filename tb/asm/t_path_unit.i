@@ -1,7 +1,8 @@
 ; SPDX-License-Identifier: GPL-2.0-only
 ; T087: a store of W bytes over a line's end, 0 to 23 clocks in front of the store that starts the 3D unit or shows a picture, and another one into the same two lines
-; 0 to 7 clocks behind it.  Both lines lie in a block that this store names, so then memory must have all of it (EXT_MAP; without it nothing is tested).
-; Each distance with the lines not here, here, and changed, for both units: 144 turns, twice, each in a block that has never been named.
+; 0 to 7 clocks behind it.  Memory must have what lies in the blocks that this store names: both lines, or with a border of 64 KB between them only the second one
+; or only the first (EXT_MAP; without it nothing is tested).
+; Each distance with the lines not here, here, and changed, for both units and these three places: 432 turns, each in blocks that have never been named.
 ; Failure: 1 memory	2 the cache	3 no line was ever in copyback mode.  Logged: turn, both addresses, got, expected.
 VEC_AE	equ	unexp
 VEC_IRQ	equ	unexp
@@ -11,7 +12,7 @@ MODE	equ	$00DFF1F4
 ADR	equ	$00DFF1EC
 SH	equ	CW+$8000
 ND	equ	24
-TURNS	equ	ND*3*2*2
+TURNS	equ	ND*3*2*3
 
 	begin	$100FC020
 	move.l	(OPTS).l,d0
@@ -36,13 +37,20 @@ TURNS	equ	ND*3*2*2
 	moveq	#0,d5
 turn:	move.l	d5,d0			; the lines: a0 as the program sees them, a2 memory
 	lsr.l	#8,d0
-	mulu.w	#3,d0
+	mulu.w	#6,d0			; block 3 or 9 of a megabyte
 	addq.l	#3,d0
 	swap	d0
+	move.l	d5,d1
+	divu	#ND*6,d1
+	move.w	d1,(place).l
+	bne.s	.e
 	move.l	d5,d1
 	mulu.w	#$5C0,d1
 	and.l	#$7FC0,d1
 	add.l	d1,d0
+	bra.s	.in
+.e:	add.l	#$FFC0,d0
+.in:
 	move.l	d0,a2
 	moveq	#0,d1
 	move.b	d5,d1
@@ -109,6 +117,17 @@ turn:	move.l	d5,d0			; the lines: a0 as the program sees them, a2 memory
 	bsr	shadow
 	move.l	a4,d3
 	clr.w	d3
+	move.w	(place).l,d0
+	beq.s	.pl
+	subq.w	#1,d0
+	bne.s	.p2
+	add.l	#$10000,d3		; the second line's block
+	bra.s	.pl
+.p2:	sub.l	#$10000,d3		; up to the first line's: tex names two blocks, a picture is three long
+	btst	#0,d4
+	beq.s	.pl
+	sub.l	#$10000,d3
+.pl:
 	lea	(ADR).l,a3
 	lea	.back(pc),a6
 	lea	seqs(pc),a5
@@ -123,11 +142,21 @@ turn:	move.l	d5,d0			; the lines: a0 as the program sees them, a2 memory
 	jmp	(a5)
 .back:	nop
 	moveq	#1,d7
+	cmp.w	#1,(place).l
+	beq.s	.n1
 	move.l	a2,a5
-	bsr	cmp32
-	moveq	#2,d7
+	lea	(SH).l,a3
+	bsr	cmp16
+.n1:	cmp.w	#2,(place).l
+	beq.s	.n2
+	lea	64(a2),a5
+	lea	(SH+64).l,a3
+	bsr	cmp16
+.n2:	moveq	#2,d7
 	move.l	a4,a5
-	bsr	cmp32
+	lea	(SH).l,a3
+	bsr	cmp16
+	bsr	cmp16
 	addq.l	#1,d5
 	cmp.l	#TURNS,d5
 	bne	turn
@@ -142,8 +171,7 @@ shadow:	sub.l	a4,d0
 .s:	move.b	(a5)+,(a3)+
 	dbra	d0,.s
 	rts
-cmp32:	lea	(SH).l,a3
-	moveq	#31,d1
+cmp16:	moveq	#15,d1
 .c:	move.l	(a5)+,d0
 	cmp.l	(a3)+,d0
 	bne.s	.bad
@@ -196,3 +224,4 @@ K	set	0
 K	set	K+1
 	endr
 ncb:	dc.l	0
+place:	dc.w	0

@@ -16,10 +16,11 @@ one() {
 	for p in $progs; do r=$(run "$s" $p); [ -z "$r" ] || { echo "$name: $r"; rm -rf "$d"; return; }; done
 	echo "$name: NOT FOUND"
 }
-# the first failure of a program, nothing if it passes in both memory modes
+# the first failure of a program (program+plusarg), nothing if it passes in both memory modes
 run() {
+	local p=${2%%+*}
 	for m in "+wait=0" "+wait=rand +noburst +slowack=6"; do
-		r=$(timeout 300 "$1" +prog=tb/build/$2.hex +timeout=20000000 $m 2>&1 | grep -aE "^(PASS|FAIL)" | head -1 | cut -c1-120)
+		r=$(timeout 300 "$1" +prog=tb/build/$p.hex +timeout=20000000 $m ${2#$p} 2>&1 | grep -aE "^(PASS|FAIL)" | head -1 | cut -c1-120)
 		[[ $r == PASS* ]] || { echo "$2 $m: ${r:-no end}"; return; }
 	done
 }
@@ -56,6 +57,8 @@ count_one_too_many|ammxv|t_v128_move|s/a\[67:64\] > 4'(15 - i)/a[67:64] >= 4'(15
 zero_bytes_left_out_of_all|ammxv|t_v128_move|s/: opw\[9\] \&\& r\[8/: r[8/
 move_writes_a_register|ammxv|t_v128_move|s/{AM_EX1, AM_EXM} \&\& opw\[15\] || sec/{AM_EX1, AM_EXM} || sec/
 register_moves_twice|v128|t_v128_move|s/ \&\& op\[2:0\] == w\[2:0\];/ \&\& 1'b0;/
+sound_passes_a_wide_store|dcache|t_v128_stw+sndq=1 t_v128_stc+sndq=1|s/sl\[i\] <= EXT_SOUND \&\& sbv\[i\]/& \&\& !sb[i].wide/
+second_line_has_the_firsts_mark|dcache|t_v128_unit t_path_unit|s/{ha, hway, hcb \&\&/{ha, hway, mw.cb \&\&/
 pair_of_a_fill_lost|dcache|t_v128_ld t_v128_fill|s/fp_v \&\& ((fbeat \&\& dr_word\[0\]) || /fp_v \&\& (/
 L
 )
@@ -63,7 +66,7 @@ L
 mkdir -p build/v128f
 if [ -z "$PLACES" ]; then                # without a fault all of them pass
 	P=$(cut -d'|' -f3 <<< "$list" | tr ' ' '\n' | sort -u)
-	tb/build_asm.sh $P && S=$(tb/build_sim.sh) || exit 1
+	tb/build_asm.sh $(sed "s/+.*//" <<< "$P" | sort -u) && S=$(tb/build_sim.sh) || exit 1
 	r=$(xargs -P "${J:-2}" -I{} bash -c 'run "$0" {}' "$S" <<< "$P")
 	[ -z "$r" ] || { echo "$r"; echo "FAULTS FAIL: without a fault"; exit 1; }
 fi
