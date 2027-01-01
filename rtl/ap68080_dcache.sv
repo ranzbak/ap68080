@@ -285,6 +285,19 @@ module ap68080_dcache
 		twa = k_end ? kln[IW+5:6] : dp_go ? dp_set : fl_ln[IW+5:6];
 		twd = {!k_end && !dp_go && dr_done && !dr_err && !fl_kill, fl_ln[31:IW+6]};
 	end
+`ifndef SYNTHESIS
+	// +unsafe: a program that breaks the rules of the unit on purpose (MinimigAGA_TC64, sim/kick/cophcrit.c) runs on, and the lines are counted
+	logic unsafe; int n_dd = 0;
+	logic [WAYS-1:0][3:0] dd;
+	initial unsafe = $test$plusargs("unsafe") != 0;
+	/* verilator lint_off BLKSEQ */
+	always_ff @(posedge clk) if (!rst && dp_go) for (int w = 0; w < WAYS; w++) if (dp[w] && dd[w] != '0) begin
+		if (!unsafe) begin $display("FAIL: dcache: a line with dirty blocks is dropped"); $finish; end
+		n_dd = n_dd + 1;
+	end
+	/* verilator lint_on BLKSEQ */
+	final if (n_dd != 0) $display("dcache: %0d lines with dirty blocks were dropped", n_dd);
+`endif
 	genvar g, h;
 	generate for (g = 0; g < WAYS; g++) begin : g_way
 		for (h = 0; h < 2; h++) begin : g_bank
@@ -299,18 +312,22 @@ module ap68080_dcache
 			ap68080_lutram #(.AW(IW), .DW(1)) d (.clk, .we(st || (k_end && (kw[g] || (kcut && kc[g] && !kd[h])))), .wa(k_end ? kln[IW+5:6] : sb[sr].a.ln[IW+5:6]),
 				.wd(!k_end), .ra(kln[IW+5:6]), .q(dirty[g][h]));
 `ifndef SYNTHESIS
-			always_ff @(posedge clk) if (!rst && dp_go && dp[g] && d.mem[dp_set]) begin $display("FAIL: dcache: a line with dirty blocks is dropped"); $finish; end
+			assign dd[g][h] = d.mem[dp_set];
 `endif
 		end
 `ifndef SYNTHESIS
-		// What the way holds, from its fills alone: no drop can change it.  A dirty line goes to this address and no other, and a store goes into no other line
+		// What the way holds, from its fills alone: no drop can change it.  A dirty line goes to this address and no other, and a store goes into no other line, and into none that is on its way:
+		// so a line with dirty blocks has a valid tag until it is pushed, and a fill meets none
 		logic [31:IW+6] own [1 << IW];
 		wire logic      sloc = pop && sb[sr].loc && sb[sr].way[g];
 		wire logic [IW-1:0] sset = sb[sr].a.ln[IW+5:6];
 		always_ff @(posedge clk) if (!rst) begin
 			if (twe[g] && !k_end && !dp_go) own[twa] <= fl_ln[31:IW+6];
 			if (ks == K_RD && kc[g] && kln[31:IW+6] != own[kln[IW+5:6]]) begin $display("FAIL: dcache: a line is pushed to a wrong address"); $finish; end
-			if (sloc && (sb[sr].a.ln[31:IW+6] != own[sset] || !(tag.mem[sset][TW] || (filling && vic[g])))) begin $display("FAIL: dcache: a copyback store into a line that is not there"); $finish; end
+			if (filling && vic[g] && {g_dirty[3].d.mem[fl_ln[IW+5:6]], g_dirty[2].d.mem[fl_ln[IW+5:6]], g_dirty[1].d.mem[fl_ln[IW+5:6]], g_dirty[0].d.mem[fl_ln[IW+5:6]]} != '0) begin $display("FAIL: dcache: a fill into a way with dirty blocks"); $finish; end
+			if (!unsafe && ks == K_SEL && ks_w[g] && dirty_q[g] != '0 && !tq[g][TW]) begin $display("FAIL: dcache: a line with dirty blocks has no valid tag"); $finish; end
+			if (filling && !(ks inside {K_IDLE, K_LOOK, K_ANS})) begin $display("FAIL: dcache: a push beside a fill"); $finish; end
+			if (!unsafe && sloc && (sb[sr].a.ln[31:IW+6] != own[sset] || !tag.mem[sset][TW])) begin $display("FAIL: dcache: a copyback store into a line that is not there"); $finish; end
 		end
 `endif
 	end endgenerate
@@ -548,8 +565,8 @@ module ap68080_dcache
 	assign kset  = kop.all && (!kop.push || dirty == '0);
 	always_comb begin
 		ks_w = kq & (~kq + 1'b1);
-		ks_d = '0; ks_t = '0;
-		for (int w = 0; w < WAYS; w++) if (ks_w[w]) begin ks_d |= dirty_q[w]; ks_t |= tq[w][TW-1:0]; end
+		ks_d = '0; ks_t = '0;      // (a line that was dropped although it was changed (a program that breaks the unit's rules) has no address any more: the tag is the last fill's.  Nothing is written for it)
+		for (int w = 0; w < WAYS; w++) if (ks_w[w]) begin ks_d |= dirty_q[w] & {4{tq[w][TW]}}; ks_t |= tq[w][TW-1:0]; end
 		if (!kop.push) ks_d &= kop.page || kop.all ? 4'd0 : ~(4'd1 << knm);
 		kb = kd[0] ? 2'd0 : kd[1] ? 2'd1 : kd[2] ? 2'd2 : 2'd3;
 	end
