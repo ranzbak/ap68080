@@ -492,7 +492,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($0B8A4C52).l,a5
 	lea	($FFFF0A86).l,a4
 	lea	($020BF6CF).l,a2
+	bra.s	p1wa
+p1wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p1wc
+	cnop	0,64
+p1wa:	bra.s	p1wb
+p1wc:
 	dc.w	$FE2A,$4C3E,$C00D	; tex
 	dc.w	$FE0C,$9D09	; por
 	dc.w	$FE0C,$4541	; SPLATB 12,5
@@ -502,7 +513,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($02830AAF).l,a3
 	lea	($0001B9AD).l,a2
 	lea	($020BFEF6).l,a1
+	bra.s	p2wa
+p2wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p2wc
+	cnop	0,64
+p2wa:	bra.s	p2wb
+p2wc:
 	dc.w	$FE29,$433E,$A00B	; tex
 	dc.w	$FFC3,$334A	; VEOR 19,19,19
 	add.l	d3,d1
@@ -513,7 +535,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($F9750360).l,a4
 	lea	($9F1D1D83).l,a1
 	lea	($020C69BA).l,a2
+	bra.s	p3wa
+p3wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p3wc
+	cnop	0,64
+p3wa:	bra.s	p3wb
+p3wc:
 	dc.w	$FE6A,$4E3E,$900C	; tex
 	add.l	d6,d6
 	add.l	d6,d6
@@ -525,7 +558,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($044606CF).l,a2
 	lea	($FFFF6611).l,a5
 	lea	($020BFCA8).l,a1
+	bra.s	p4wa
+p4wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p4wc
+	cnop	0,64
+p4wa:	bra.s	p4wb
+p4wc:
 	dc.w	$FE29,$423E,$D00A	; tex
 	dc.w	$FE0D,$DD4A	; VEOR 13,13,13
 	dc.w	$FE0D,$DD4A	; VEOR 13,13,13
@@ -538,7 +582,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($00330AB8).l,a5
 	lea	($00009EDE).l,a2
 	lea	($020C00F8).l,a3
+	bra.s	p5wa
+p5wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p5wc
+	cnop	0,64
+p5wa:	bra.s	p5wb
+p5wc:
 	dc.w	$FE33,$423E,$A00D	; tex
 	add.l	d2,d1
 	dc.w	$FE02,$4541	; SPLATB 2,5
@@ -548,7 +603,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($0A6CE936).l,a4
 	lea	($FFFFCE35).l,a1
 	lea	($B3571812).l,a3
+	bra.s	p6wa
+p6wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p6wc
+	cnop	0,64
+p6wa:	bra.s	p6wb
+p6wc:
 	dc.w	$FE33,$4C3E,$900C	; tex
 	dc.w	$FE06,$664A	; VEOR 6,6,6
 	dc.w	$FE0C,$9D09	; por
@@ -559,7 +625,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($F6AF26D9).l,a0
 	lea	($5F5F7E11).l,a4
 	lea	($020BAC10).l,a1
+	bra.s	p7wa
+p7wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p7wc
+	cnop	0,64
+p7wa:	bra.s	p7wb
+p7wc:
 	dc.w	$FE31,$4C3E,$C008	; tex
 	add.l	d6,d6
 	add.l	d6,d6
@@ -571,7 +648,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($FF905603).l,a5
 	lea	($FFFF116B).l,a3
 	lea	($020D6021).l,a1
+	bra.s	p8wa
+p8wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p8wc
+	cnop	0,64
+p8wa:	bra.s	p8wb
+p8wc:
 	dc.w	$FE31,$433E,$B00D	; tex
 	dc.w	$FFC9,$994A	; VEOR 25,25,25
 	dc.w	$FFC9,$994A	; VEOR 25,25,25
@@ -584,7 +672,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($F96F8E02).l,a4
 	lea	($0001B5A8).l,a3
 	lea	($020C08D4).l,a1
+	bra.s	p9wa
+p9wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p9wc
+	cnop	0,64
+p9wa:	bra.s	p9wb
+p9wc:
 	dc.w	$FE69,$4E3E,$B00C	; tex
 	dc.w	$FF0E,$9D09	; por
 	dc.w	$FF0E,$4541	; SPLATB 30,5
@@ -594,7 +693,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($F9266DCD).l,a3
 	lea	($2F9AF9A1).l,a0
 	lea	($82720ABA).l,a5
+	bra.s	p10wa
+p10wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p10wc
+	cnop	0,64
+p10wa:	bra.s	p10wb
+p10wc:
 	dc.w	$FE2D,$4C3E,$800B	; tex
 	dc.w	$FFCC,$CC4A	; VEOR 28,28,28
 	dc.w	$FE0C,$9D09	; por
@@ -605,7 +715,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($F8B5FE09).l,a0
 	lea	($FFFF018E).l,a1
 	lea	($020C0983).l,a5
+	bra.s	p11wa
+p11wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p11wc
+	cnop	0,64
+p11wa:	bra.s	p11wb
+p11wc:
 	dc.w	$FE2D,$423E,$9008	; tex
 	add.l	d6,d6
 	add.l	d6,d6
@@ -617,7 +738,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($FD612CA6).l,a4
 	lea	($0000F7B1).l,a0
 	lea	($020C0366).l,a5
+	bra.s	p12wa
+p12wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p12wc
+	cnop	0,64
+p12wa:	bra.s	p12wb
+p12wc:
 	dc.w	$FE6D,$4E3E,$800C	; tex
 	dc.w	$FFCD,$DD4A	; VEOR 29,29,29
 	dc.w	$FFCD,$DD4A	; VEOR 29,29,29
@@ -630,7 +762,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($082AE4DE).l,a2
 	lea	($0000F670).l,a4
 	lea	($020BF9BC).l,a3
+	bra.s	p13wa
+p13wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p13wc
+	cnop	0,64
+p13wa:	bra.s	p13wb
+p13wc:
 	dc.w	$FE73,$4E3E,$C00A	; tex
 	dc.w	$FF0E,$9D09	; por
 	dc.w	$FF0E,$4541	; SPLATB 30,5
@@ -640,7 +783,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($025086E5).l,a5
 	lea	($00012F13).l,a1
 	lea	($020BFCFF).l,a3
+	bra.s	p14wa
+p14wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p14wc
+	cnop	0,64
+p14wa:	bra.s	p14wb
+p14wc:
 	dc.w	$FE33,$423E,$900D	; tex
 	dc.w	$FFCC,$CC4A	; VEOR 28,28,28
 	add.l	d2,d1
@@ -651,7 +805,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($F779D40B).l,a0
 	lea	($93472CCB).l,a1
 	lea	($0A832B4C).l,a5
+	bra.s	p15wa
+p15wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p15wc
+	cnop	0,64
+p15wa:	bra.s	p15wb
+p15wc:
 	dc.w	$FE35,$433E,$9008	; tex
 	add.l	d6,d6
 	add.l	d6,d6
@@ -663,7 +828,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($FC3DB3B7).l,a3
 	lea	($00012B78).l,a1
 	lea	($020C0614).l,a4
+	bra.s	p16wa
+p16wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p16wc
+	cnop	0,64
+p16wa:	bra.s	p16wb
+p16wc:
 	dc.w	$FE34,$4C3E,$900B	; tex
 	dc.w	$FE01,$114A	; VEOR 1,1,1
 	dc.w	$FE01,$114A	; VEOR 1,1,1
@@ -676,7 +852,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($F75FFAE4).l,a0
 	lea	($000110DD).l,a2
 	lea	($020B0A47).l,a3
+	bra.s	p17wa
+p17wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p17wc
+	cnop	0,64
+p17wa:	bra.s	p17wb
+p17wc:
 	dc.w	$FE2B,$433E,$A008	; tex
 	add.l	d3,d1
 	dc.w	$FE03,$4541	; SPLATB 3,5
@@ -686,7 +873,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($F966FA38).l,a2
 	lea	($00004124).l,a5
 	lea	($020C0953).l,a1
+	bra.s	p18wa
+p18wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p18wc
+	cnop	0,64
+p18wa:	bra.s	p18wb
+p18wc:
 	dc.w	$FE29,$4C3E,$D00A	; tex
 	dc.w	$FFC8,$884A	; VEOR 24,24,24
 	dc.w	$FE0C,$9D09	; por
@@ -697,7 +895,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($0684E0A8).l,a3
 	lea	($00009156).l,a5
 	lea	($020BFBDD).l,a4
+	bra.s	p19wa
+p19wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p19wc
+	cnop	0,64
+p19wa:	bra.s	p19wb
+p19wc:
 	dc.w	$FE2C,$433E,$D00B	; tex
 	add.l	d6,d6
 	add.l	d6,d6
@@ -709,7 +918,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($0B05B4D8).l,a5
 	lea	($0001D1CA).l,a4
 	lea	($020AF63B).l,a3
+	bra.s	p20wa
+p20wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p20wc
+	cnop	0,64
+p20wa:	bra.s	p20wb
+p20wc:
 	dc.w	$FE2B,$423E,$C00D	; tex
 	dc.w	$FFC6,$664A	; VEOR 22,22,22
 	dc.w	$FFC6,$664A	; VEOR 22,22,22
@@ -722,7 +942,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($FE177B5A).l,a2
 	lea	($00008290).l,a1
 	lea	($020C0477).l,a0
+	bra.s	p21wa
+p21wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p21wc
+	cnop	0,64
+p21wa:	bra.s	p21wb
+p21wc:
 	dc.w	$FE30,$433E,$900A	; tex
 	add.l	d3,d1
 	dc.w	$FE03,$4541	; SPLATB 3,5
@@ -732,7 +963,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($FB1CEC3A).l,a3
 	lea	($00227BD3).l,a1
 	lea	($98B722F2).l,a5
+	bra.s	p22wa
+p22wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p22wc
+	cnop	0,64
+p22wa:	bra.s	p22wb
+p22wc:
 	dc.w	$FE75,$4E3E,$900B	; tex
 	dc.w	$FFC4,$444A	; VEOR 20,20,20
 	dc.w	$FF0E,$9D09	; por
@@ -743,7 +985,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($0803BD95).l,a0
 	lea	($000188C6).l,a1
 	lea	($020BF82E).l,a4
+	bra.s	p23wa
+p23wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p23wc
+	cnop	0,64
+p23wa:	bra.s	p23wb
+p23wc:
 	dc.w	$FE34,$4C3E,$9008	; tex
 	add.l	d6,d6
 	add.l	d6,d6
@@ -755,7 +1008,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($015E1458).l,a0
 	lea	($6E5EAC15).l,a1
 	lea	($020B91C1).l,a5
+	bra.s	p24wa
+p24wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p24wc
+	cnop	0,64
+p24wa:	bra.s	p24wb
+p24wc:
 	dc.w	$FE35,$433E,$9008	; tex
 	dc.w	$FE05,$554A	; VEOR 5,5,5
 	dc.w	$FE05,$554A	; VEOR 5,5,5
@@ -768,7 +1032,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($00D46A49).l,a4
 	lea	($0001287C).l,a3
 	lea	($0209DA1C).l,a1
+	bra.s	p25wa
+p25wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p25wc
+	cnop	0,64
+p25wa:	bra.s	p25wb
+p25wc:
 	dc.w	$FE69,$4E3E,$B00C	; tex
 	dc.w	$FF0E,$9D09	; por
 	dc.w	$FF0E,$4541	; SPLATB 30,5
@@ -778,7 +1053,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($FD434570).l,a3
 	lea	($FFA5F7DC).l,a5
 	lea	($81596E6D).l,a1
+	bra.s	p26wa
+p26wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p26wc
+	cnop	0,64
+p26wa:	bra.s	p26wb
+p26wc:
 	dc.w	$FE29,$4C3E,$D00B	; tex
 	dc.w	$FE00,$004A	; VEOR 0,0,0
 	dc.w	$FE0C,$9D09	; por
@@ -789,7 +1075,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($FA51F5AA).l,a1
 	lea	($0001B6BD).l,a0
 	lea	($020C071F).l,a2
+	bra.s	p27wa
+p27wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p27wc
+	cnop	0,64
+p27wa:	bra.s	p27wb
+p27wc:
 	dc.w	$FE2A,$423E,$8009	; tex
 	add.l	d6,d6
 	add.l	d6,d6
@@ -801,7 +1098,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($0452B631).l,a4
 	lea	($00003D01).l,a2
 	lea	($020BFC02).l,a1
+	bra.s	p28wa
+p28wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p28wc
+	cnop	0,64
+p28wa:	bra.s	p28wb
+p28wc:
 	dc.w	$FE29,$433E,$A00C	; tex
 	dc.w	$FFCA,$AA4A	; VEOR 26,26,26
 	dc.w	$FFCA,$AA4A	; VEOR 26,26,26
@@ -814,7 +1122,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($F4DA4AAD).l,a2
 	lea	($0000B039).l,a3
 	lea	($020C0BC1).l,a1
+	bra.s	p29wa
+p29wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p29wc
+	cnop	0,64
+p29wa:	bra.s	p29wb
+p29wc:
 	dc.w	$FE31,$4C3E,$B00A	; tex
 	dc.w	$FE0C,$9D09	; por
 	dc.w	$FE0C,$4541	; SPLATB 12,5
@@ -824,7 +1143,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($06B6B829).l,a3
 	lea	($FFEB1A0C).l,a5
 	lea	($020C1543).l,a0
+	bra.s	p30wa
+p30wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p30wc
+	cnop	0,64
+p30wa:	bra.s	p30wb
+p30wc:
 	dc.w	$FE70,$4E3E,$D00B	; tex
 	dc.w	$FFC1,$114A	; VEOR 17,17,17
 	dc.w	$FF0E,$9D09	; por
@@ -835,7 +1165,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($F6806CCF).l,a4
 	lea	($BBF02515).l,a1
 	lea	($461C0A7C).l,a0
+	bra.s	p31wa
+p31wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p31wc
+	cnop	0,64
+p31wa:	bra.s	p31wb
+p31wc:
 	dc.w	$FE30,$4C3E,$900C	; tex
 	add.l	d6,d6
 	add.l	d6,d6
@@ -847,7 +1188,18 @@ start:	move.l	(OPTS).l,d0
 	lea	($069B997F).l,a5
 	lea	($00004D9C).l,a1
 	lea	($020BFBAA).l,a0
+	bra.s	p32wa
+p32wb:
 	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	bra.s	p32wc
+	cnop	0,64
+p32wa:	bra.s	p32wb
+p32wc:
 	dc.w	$FE30,$433E,$900D	; tex
 	dc.w	$FFCC,$CC4A	; VEOR 28,28,28
 	dc.w	$FFCC,$CC4A	; VEOR 28,28,28
