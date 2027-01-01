@@ -95,9 +95,10 @@ module ap68080
 );
 	localparam int BANKS = X080 && FINT_HW ? FPU_BANK : 0;     // ap68080_x080.sv works out the destination of every FPU instruction
 `ifndef SYNTHESIS
-	initial if (PIPES > 2 || FPU_DIV != 1 || XC7 || ((EXT_SCREEN || EXT_MAP) && !EXT_WRITER) || !(LSW inside {4, 16}) || (AMMX128 && !(LSW == 16 && X080))) $error("ap68080: not implemented yet");
+	initial if (PIPES > 2 || FPU_DIV != 1 || XC7 || ((EXT_SCREEN || EXT_MAP) && !EXT_WRITER) || !(LSW inside {4, 16})) $error("ap68080: not implemented yet");
 `endif
-	if (PAIR_V && !(LSW == 16 && PIPES == 2)) begin : g_pair_v $error("ap68080: PAIR_V=1 needs LSW=16 and PIPES=2"); end      // (while it is elaborated, so for synthesis too)
+	if (AMMX128 && !(LSW == 16 && X080)) begin : g_ammx128 $error("ap68080: AMMX128=1 needs LSW=16 and X080=1"); end         // (while it is elaborated, so for synthesis too)
+	if (PAIR_V && !(LSW == 16 && PIPES == 2)) begin : g_pair_v $error("ap68080: PAIR_V=1 needs LSW=16 and PIPES=2"); end
 
 	// reset: one register per part of the core, so that no net crosses the whole of it.  Not to be merged into one
 	logic rst_q;
