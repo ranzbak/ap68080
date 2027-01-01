@@ -73,7 +73,7 @@ cross_way||s/hway <= xs3 ? xway : way3/hway <= way3/
 cross_next_one||s/wire logic              xk3 = .*/wire logic xk3 = xs3;/
 cross_load_behind||s/px  <= W16 \&\& .*/px <= 1'b0;/
 cross_in_fill|+wait=rand +n=200000|s/(!cb \&\& !flx)/!cb/
-cross_fill_end|+wait=rand +n=200000|s/(!cb \&\& !flx)/(!cb \&\& !filling)/
+cross_fill_end|+wait=rand +n=1000000 +seed=2|s/(!cb \&\& !flx)/(!cb \&\& !filling)/
 cross_old_mark||s/part_ok <= 1'b0; hx <= 1'b0; part_next/part_ok <= 1'b0; part_next/
 cross_half_lost||s/push2 <= st_push \&\& mw.xline;/push2 <= st_push \&\& mw.xline \&\& !filling;/
 cross_half_twice||s/ha.sec <= 1'b1; //
