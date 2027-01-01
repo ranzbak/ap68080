@@ -167,8 +167,14 @@ the other. And the 128-bit codes may still change until Apollo releases a core w
 Two programs, one in each form, can run at the same time, and an interrupt may use either one: the registers are separate, and nothing stays in the unit between two instructions. **AmigaOS does not save
 V0-V31 at a task switch**, nor E0-E23: a program that runs beside others which use them saves its own (`tc_Switch`, `tc_Launch`).
 
-**The order of a PACK's halves is not the same.** PACKUSWB (and PACK3216, PACKPIX) puts the bytes made from **b first**, then those from d, in the 64-bit form; in the 128-bit form those from **d first**, then those
-from b. So a loop that is rewritten for V registers must swap the two (`t_v128_add32`).
+**The order of a PACK's halves is not the same.** What the store gets, from the lowest address on:
+
+| | 64-bit form | 128-bit form |
+|---|---|---|
+| PACKUSWB | the words of b, then those of d | the words of **d, then those of b** |
+| PACK3216, PACKPIX | the pixels of b, then those of d | 2 pixels of d, 2 of b, 2 of d, 2 of b (high halves first) |
+
+So a loop that is rewritten for V registers cannot keep its b and d (`t_v128_ops`, `t_v128_add32`).
 
 **Lists and interrupts.** Each of the six list instructions is one instruction for an interrupt, which waits for the whole list. 32 V registers, measured in simulation at 56.7 MHz (`tb/asm/bench_vlist.s`; what an interrupt costs
 anyway is not in it):
