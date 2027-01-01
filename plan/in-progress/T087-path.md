@@ -62,6 +62,7 @@ Without this (the cheaper form): 2 tiles and about 150 LUTs less, 22 clocks for 
 ## 5. Stores
 - The third copy of the register file is read in DC2 as now, all 16 bytes, and goes along DC3, EX and WB.
 - **Store data from the unit in WB.** The result of the step 2 in front of the store is taken in WB in place of what DC2 read. `l_hold`'s rule for `wst` shrinks from four stages to one. About 120 LUTs (Y). It helps 64-bit programs the same way, and PACKUSWB to memory becomes "pack, then a store of the unit's register" (I234: 9 clocks less, M; why it costs them today is not proven).
+  As built: a store right behind the step that makes its value waits one clock; 2 clocks behind it takes the unit's `r`, 3 `wq_r`, from 4 on the register file. What the waiting costs is in the measured figures of section 9.
 - **Buffer**: four entries as today, each up to 16 bytes at any address inside a line: the line, first and last byte (6 bits each), and the data by lanes in two rows. A 64-bit or 128-bit store is **one** entry. A store over the end of a line is two, by `push2`.
 - **Forwarding**
 
@@ -99,21 +100,21 @@ For the 128-bit form Apollo describes no frame. A bus error of a write names the
 
 ## 9. What it gains, and its stops
 For programs of today, 64 bits, clocks with the data in the cache:
-| Loop | Today | With this part | How known |
-|---|---:|---:|---|
-| RiVA inverse DCT + add, a block | 566 | about 440 | M less 24 loads, 8 stores, 8 x 9 clocks of PACKUSWB, 8 x 3 clocks of waiting stores |
-| the same, reordered by hand (`riva-ammx`) | 433 | about 400 | M less 24 loads, 8 stores |
-| Motion, half a pixel across, 8 bytes, no line crossed | 11.5 | 8 | M / C |
-| ... both directions | 30.8 | 23 | M / C |
-| each load that crosses a line | + 22 | + 0 | M / C |
-| AMMX copy, 8 bytes | 6.0 | 3.0 | M / C |
-| YUV to TrueColor, a pixel | 14.0 | about 7 | M / C; to the card 6.1 clocks a pixel for writing alone |
-| RiVA 640x360, a picture (`T087-design.md` section 6) | 44.1 ms | 39 to 41 ms | M / C |
-| Masagin, alpha run (mysticdub), 4 pixels | 32.0 | 28 | M / C |
-| Masagin, fill, 8 bytes | 2.3 | 1.5 | M / C |
-| Ink: blend, mean, solver, 4 cells | 19 / 14.5 / 29 | 13 / 10 / 21 | M / C |
-| mpega, good mode (the usual one) | | nothing to notice | 28 AMMX instructions, outside the inner loops |
-| mpega, fast mode | | at most 10 % | E: 37 loads, 39 stores, 68 operands in memory among 290 AMMX instructions |
+| Loop | Today | With this part | How known | As built (M, `LSW=16`) |
+|---|---:|---:|---|---|
+| RiVA inverse DCT + add, a block | 566 | about 440 | M less 24 loads, 8 stores, 8 x 9 clocks of PACKUSWB, 8 x 3 clocks of waiting stores | 575 to **422** |
+| the same, reordered by hand (`riva-ammx`) | 433 | about 400 | M less 24 loads, 8 stores | 441 to **404** |
+| Motion, half a pixel across, 8 bytes, no line crossed | 11.5 | 8 | M / C | 14.25 to **7.0** (the loop measured takes 14.25 today, not 11.5) |
+| ... both directions | 30.8 | 23 | M / C | 36.3 to **23.0** |
+| each load that crosses a line | + 22 | + 0 | M / C | P1's tests |
+| AMMX copy, 8 bytes | 6.0 | 3.0 | M / C | 6.0 to **3.0** |
+| YUV to TrueColor, a pixel | 14.0 | about 7 | M / C; to the card 6.1 clocks a pixel for writing alone | 14.0 to **6.5** with a memory that answers at once; to a slow write-through memory (`+slowack=28 +wrack=7`) **12.0**: writing holds it up until stop 4 is in |
+| RiVA 640x360, a picture (`T087-design.md` section 6) | 44.1 ms | 39 to 41 ms | M / C |  |
+| Masagin, alpha run (mysticdub), 4 pixels | 32.0 | 28 | M / C | 32.0 to **27.0** |
+| Masagin, fill, 8 bytes | 2.3 | 1.5 | M / C | 2.25 to **1.25** |
+| Ink: blend, mean, solver, 4 cells | 19 / 14.5 / 29 | 13 / 10 / 21 | M / C | 19 / 14.5 / 29 to **13 / 10 / 21** |
+| mpega, good mode (the usual one) | | nothing to notice | 28 AMMX instructions, outside the inner loops |  |
+| mpega, fast mode | | at most 10 % | E: 37 loads, 39 stores, 68 operands in memory among 290 AMMX instructions |  |
 
 Measured 2027-01-01 (`~/.cache/v01/loops`, 96 turns, data in the cache, the image's switches, cache of 3e514ca in P2's core), clocks a turn:
 | Loop | LSW=4 | LSW=16, `TWO_LN=0` | LSW=16, `TWO_LN=1` |

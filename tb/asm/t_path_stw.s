@@ -1,0 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-only
+W	equ	8
+MODE	equ	WT
+	include	"t_path_st.i"

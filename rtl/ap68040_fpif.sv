@@ -124,6 +124,7 @@ module ap68040_fpif
 	output logic  [7:0] bsy,            // by the low three bits of its number (for a uop in RR, that reads three clocks later)
 	input  logic  [9:0] st_ra,
 	output logic [31:0] st_rd,
+	output logic [31:0] st_r2, get_r2,  // a double's second long word: with st_rd, and of the last DISP that was a store
 
 	// dynamic cancels at AG
 	output logic  [7:0] mv_slots,       // FMOVEM slots that hold a register
@@ -280,7 +281,7 @@ ap68080_fpu #(.PIPE(FPU_PIPE), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .X080(X
 	.fm_sel(f_fmsel), .fm_we(f_fmwe), .fm_wdata(f_din), .fm_rdata(f_fmrd),
 	.st_end(fse), .use_set(f_use), .fpu_used(f_used), .pbusy(f_pbusy), .soon(f_soon), .pdone(f_pdone),
 	.src_n(n_srcr), .dst_n(n_dstr), .aok_n(n_aok), .bok_n(n_bok), .sel_x(1'b1), .aok_x(f_aok), .bok_x(f_bok),
-	.opmode_n(n_opm), .op_class_n(n_class), .src_fmt_n(n_fmt), .n_ld(ld), .taken(f_taken), .fr_ns(ns), .en0(en0), .nmw(f_nmw), .wr_n(f_wn), .st_rn(st_rn), .st_ok(st_ok), .st_ra(st_ra), .st_rd(st_rd),
+	.opmode_n(n_opm), .op_class_n(n_class), .src_fmt_n(n_fmt), .n_ld(ld), .taken(f_taken), .fr_ns(ns), .en0(en0), .nmw(f_nmw), .wr_n(f_wn), .st_rn(st_rn), .st_ok(st_ok), .st_ra(st_ra), .st_rd(st_rd), .st_r2(st_r2),
 	.fstate_unimp(s_unimp),
 	.fstate_cmd1(s_cmd1), .fstate_cmd3(s_cmd3),
 	.fstate_stag(s_stag), .fstate_dtag(s_dtag), .fstate_flags(s_flags),
@@ -328,6 +329,7 @@ logic        mv_l;             // only the list's registers are visited (mv_slot
 logic  [2:0] slot;
 logic        crr_wait;         // CRR: the control register read's cycle
 logic [95:0] get_q;            // the long words GET returns
+assign get_r2 = get_q[63:32];
 
 // an operation that has left EX, in its one clock here
 wire        fst = ex_v && left && sub == FC_CHK && fuse;
