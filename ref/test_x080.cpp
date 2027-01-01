@@ -4,6 +4,7 @@
 // Every test compares the whole programmer's model and the whole memory: what is not expected to change must not.
 // With an argument: prints the tests instead, for tb/tools/gen_x080_rows.py, which makes programs for the core of them.
 #include "ap68080_ref.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -34,6 +35,7 @@ struct World {
 	u16 sr;
 	FpReg fp[32];
 	u32 fpsr, fpcr;
+	Ref::Vec v[32];
 	u8 m[1 << 16];
 };
 World in, out;
@@ -74,6 +76,7 @@ void test(const char *n) {
 	in.sr = 0x271F;                                              // every flag set: one that is cleared shows
 	for (auto &f : in.fp) f = {0x7FFF, 0xFFFFFFFFFFFFF800};
 	in.fpsr = in.fpcr = 0;
+	for (int i = 0; i < 512; i++) in.v[i / 16][i % 16] = 0xC3 ^ i * 13 ^ i >> 8;
 	for (u32 i = 0; i < sizeof in.m; i++) in.m[i] = i * 7 ^ i >> 8;
 	put_m(in, 0, u64(STACK) << 32 | CODE, 8);
 	for (int v = 2; v < 64; v++) put_m(in, 4 * v, HANDLER + 16 * v, 4);
@@ -93,6 +96,7 @@ Ref *run(W words) {
 	std::memcpy(cpu->r, in.r, sizeof in.r);
 	cpu->w = in.w;
 	std::memcpy(cpu->fp, in.fp, sizeof in.fp);
+	std::copy_n(in.v, 32, cpu->vr);
 	cpu->fpsr = in.fpsr;
 	cpu->fpcr = in.fpcr;
 	cpu->set_sp(1, STACK);
@@ -125,6 +129,7 @@ void compare(const Ref &c, const Step &s, int vec, u32 pc) {
 	for (int i = 0; i < 24; i++) eq("e", i, c.w.e[i], want.w.e[i]);
 	for (int i = 0; i < 2; i++) eq("acc", i, c.w.acc[i], want.w.acc[i]);
 	for (int i = 0; i < 32; i++) { eq("fp(se)", i, c.fp[i].se, want.fp[i].se); eq("fp", i, c.fp[i].m, want.fp[i].m); }
+	for (int i = 0; i < 512; i++) if (c.vr[i / 16][i % 16] != want.v[i / 16][i % 16]) { printf("     byte %d of ", i % 16); eq("v", i / 16, c.vr[i / 16][i % 16], want.v[i / 16][i % 16]); }
 	if (vec < 0) eq("fpsr ", 0, c.fpsr, out.fpsr);
 	failed += bad;
 }
@@ -431,7 +436,7 @@ void integer() {
 	// not built: they do what a 68040 does with them (MOVES)
 	test("MOVZ2 in user mode"); sr(0); a(0, BUF); trap(8, {0x0E50, 0x20D2});
 	test("CLR32 in user mode"); sr(0); a(0, BUF); trap(8, {0x0E90, 0x081E});
-	test("MOVE16 (AMMX) (a0)+,(a0)+ is a CAS.L d0,d0,(a0)+"); a(0, BUF); m(BUF, 0x01020300, 4); d(0, 0x01020300); xa(0, BUF + 4); xcc(0x14); ok({0x0ED8, 0x5418});
+	test("MOVE16 (AMMX) (a0)+,(a0)+"); a(0, BUF); xa(0, BUF + 16); ok({0x0ED8, 0x5418});
 	test("MOVEH.L in user mode"); sr(0); a(0, BUF); trap(8, {0x0E90, 0x3013});
 	test("MOVES still works"); a(0, BUF); m(BUF, 0x1234, 2); xd(1, (in.r[1] & 0xFFFF0000) | 0x1234); ok({0x0E50, 0x1000});
 	test("MOVES ([4,a0],8),d1 too"); a(0, BUF); m(BUF + 4, BUF + 64, 4); m(BUF + 72, 0x1234, 2); xd(1, (in.r[1] & 0xFFFF0000) | 0x1234); ok({0x0E70, 0x1000, 0x0162, 4, 8});
@@ -691,6 +696,191 @@ void fpu_bank() {
 	test("FPU banks off"); trap(4, {0x7101, 0xF200, 0x0080});
 }
 
+//------------------------------------------------------------------------------------------------- AMMX in 128 bits (core 13012's pages, T087)
+Ref::Vec hex(const char *s) { Ref::Vec v{}; for (u8 &x : v) { while (*s == ' ') s++; sscanf(s, "%2hhx", &x); s += 2; } return v; }
+void vr(int n, const Ref::Vec &v) { in.v[n] = out.v[n] = v; }
+void xv(int n, const Ref::Vec &v) { out.v[n] = v; }
+void mv(u32 at, const Ref::Vec &v) { for (int i = 0; i < 16; i++) m(at + i, v[i], 1); }
+void xmv(u32 at, const Ref::Vec &v) { for (int i = 0; i < 16; i++) xm(at + i, v[i], 1); }
+
+void ammx128() {
+	if (dump) return;                                            // (its rows have no V registers: tb/asm/t_v128* are the core's tests)
+	cfg.ammx128 = true;
+	const auto A = hex("0102030405060708 F0E0D0C0FF807F00"), B = hex("1020304050607080 0102030410FF8001");
+	// the results that the pages print: code with b = 3 and d = 4, (ea), b, d, d + 1
+	static const struct { const char *n; int w; const char *a, *b, *d, *d1; } t[] = {
+		{"VAND", 0x3448, 0, 0, "0000000000000000 0000000010800000", 0},
+		{"VOR", 0x3449, 0, 0, "1122334455667788 F1E2D3C4FFFFFF01", 0},
+		{"VEOR", 0x344A, 0, 0, "1122334455667788 F1E2D3C4EF7FFF01", 0},
+		{"VANDN", 0x344B, 0, 0, "1020304050607080 01020304007F8001", 0},
+		{"VNOR", 0x344C, 0, 0, "EEDDCCBBAA998877 0E1D2C3B000000FE", 0},
+		{"VADD.B", 0x3450, 0, 0, "1122334455667788 F1E2D3C40F7FFF01", 0},
+		{"VADD.W", 0x3451, 0, 0, "1122334455667788 F1E2D3C4107FFF01", 0},
+		{"VADDUS.B", 0x3454, 0, 0, "1122334455667788 F1E2D3C4FFFFFF01", 0},
+		{"VADDUS.W", 0x3455, 0, 0, "1122334455667788 F1E2D3C4FFFFFF01", 0},
+		{"VSUB.B", 0x3452, 0, 0, "0F1E2D3C4B5A6978 11223344117F0101", 0},
+		{"VSUB.W", 0x3453, 0, 0, "0F1E2D3C4B5A6978 10223244117F0101", 0},
+		{"VSUBUS.B", 0x3456, 0, 0, "0F1E2D3C4B5A6978 00000000007F0101", 0},
+		{"VSUBUS.W", 0x3457, 0, 0, "0F1E2D3C4B5A6978 0000000000000101", 0},
+		{"VAVG.B", 0x3468, 0, 0, "09111A222B333C44 79716A6288C08001", 0},
+		{"VMUL88", 0x3458, 0, 0, "1040918193C21704 F0C17183F780807F", 0},
+		{"VMULHW", 0x345A, 0, 0, "0010009101930317 FFF0FF71FFF7C080", 0},
+		{"VMULLW", 0x345B, 0, 0, "40408100C2400400 C1C0830080807F00", 0},
+		{"MERGEB", 0x3462, 0, 0, "1001200230034004 5005600670078008", "01F002E003D004C0 10FFFF80807F0100"},
+		{"MERGEW", 0x3463, 0, 0, "1020010230400304 5060050670800708", "0102F0E00304D0C0 10FFFF8080017F00"},
+		{"MERGEL", 0x3464, 0, 0, "1020304001020304 5060708005060708", "01020304F0E0D0C0 10FF8001FF807F00"},
+		{"UNPACKBUSW", 0x0461, 0, 0, "0001000200030004 0005000600070008", "00F000E000D000C0 00FF0080007F0000"},
+		{"UNPACKBUSW, b = 3 as in Apollo's test", 0x3461, 0, 0, "0001000200030004 0005000600070008", "00F000E000D000C0 00FF0080007F0000"},
+		{"UNPACKPIX", 0x0460, "F80007E0001FFFFF FFE0F81F07FF8410", 0, "00FF00000000FF00 00FFFF0000FF00FF", "000000FF00FFFFFF 0000FFFF00848284"},
+		{"VMULA", 0x3459, "401062DC00102030 80FFFFFFFF123456", "00FF80B000405060 004080FF00778899", "004F82FF00102030 00FFFFFF00778899", 0},
+		{"C2P", 0x044E, "FE00000000000007 0102030400000080", 0, "8001800080008000 80008110816001A0", 0},
+		{"P2C", 0x044F, "8001800080008000 80008110816001A0", 0, "FE00000000000007 0102030400000080", 0},
+		{"VLSR1", 0x1470, "8000000000000001 800000000000000F", 0, "4000000000000000 C000000000000007", 0},
+		{"VLSL1", 0x1471, "8000000000000001 800000000000000F", 0, "0000000000000003 000000000000001E", 0},
+	};
+	for (auto &x : t) {
+		const auto a_ = x.a ? hex(x.a) : A, b_ = x.b ? hex(x.b) : B;
+		auto want = [&](int d) { xv(d, hex(x.d)); if (x.d1) xv(d + 1, hex(x.d1)); };
+		test(x.n); vr(2, a_); vr(3, b_); want(4); ok({0xFE02, x.w});
+		test(x.n); vr(26, a_); vr(x.w >> 12 == 3 ? 19 : 3, b_); want(20); ok({(x.w >> 12 == 3 ? 0xFFCA : 0xFF4A), x.w});   // A, B, D set
+		test(x.n); vr(3, b_); a(0, BUF + 3); mv(BUF + 3, a_); xa(0, BUF + 19); want(4); ok({0xFE18, x.w});                 // (a0)+, no alignment
+		test(x.n); vr(4, a_); vr(3, b_); want(4); ok({0xFE04, x.w});                                                       // d = a
+		test(x.n); vr(2, a_); vr(x.w >> 12 == 3 ? 4 : 3, b_); want(4); ok({0xFE02, x.w >> 12 == 3 ? 0x4000 | (x.w & 0xFFF) : x.w});   // d = b
+	}
+	test("BSEL"); vr(2, A); vr(3, B); in.v[4] = hex("AAAAAAAAAAAAAAAA 5555555555555555"); xv(4, hex("AA8A8AAAAA8A8A2A 5455545155805554")); ok({0xFE02, 0x344D});
+	const auto pb = hex("00FF00000000FF00 000000FF00FFFFFF"), pd = hex("00FFFF0000FF00FF 0000FFFF00808080"), pp = hex("FFE0F81FF80007E0 07FF8410001FFFFF");
+	test("PACKPIX (a2)"); vr(3, pb); vr(4, pd); a(2, BUF); xmv(BUF, pp); ok({0xFE12, 0x3447});
+	test("PACKPIX v5"); vr(3, pb); vr(4, pd); xv(5, pp); ok({0xFE05, 0x3447});
+	const auto wb = hex("0009000A000B000C 000D000E7FFF8000"), wd = hex("0001000200030004 000500060100FFFF"), wp = hex("010203040506FF00 090A0B0C0D0EFF00");
+	test("PACKUSWB (a2)"); vr(3, wb); vr(4, wd); a(2, BUF); xmv(BUF, wp); ok({0xFE12, 0x3446});
+	test("PACKUSWB v21, -(a2)"); vr(19, wb); vr(20, wd); xv(21, wp); ok({0xFFC5, 0x3446});
+	test("PACKUSWB -(a2)"); vr(3, wb); vr(4, wd); a(2, BUF + 17); xa(2, BUF + 1); xmv(BUF + 1, wp); ok({0xFE22, 0x3446});
+
+	// splat.md
+	auto fill = [](u64 v) { Ref::Vec o; for (int i = 0; i < 16; i++) o[i] = v >> 8 * (7 - i % 8); return o; };
+	for (int n = 0; n < 32; n++) {                               // D0-D7, D8-D31
+		const int ea = (n & 16) << 4 | (n & 15);
+		test("SPLATB Dn"); q(n, 0x1122334455667788); xv(4, fill(0x8888888888888888)); ok({0xFE00 | ea, 0x4441});
+		test("SPLATW Dn"); q(n, 0x1122334455667788); xv(4, fill(0x7788778877887788)); ok({0xFE00 | ea, 0xC441});
+		test("SPLATL Dn"); q(n, 0x1122334455667788); xv(20, fill(0x5566778855667788)); ok({0xFE40 | ea, 0x8441});
+	}
+	test("SPLATB (a2)+"); a(2, BUF + 1); m(BUF + 1, 0xAB, 1); xa(2, BUF + 2); xv(4, fill(0xABABABABABABABAB)); ok({0xFE1A, 0x4441});
+	test("SPLATW (a2)+"); a(2, BUF + 1); m(BUF + 1, 0xABCD, 2); xa(2, BUF + 3); xv(4, fill(0xABCDABCDABCDABCD)); ok({0xFE1A, 0xC441});
+	test("SPLATL -(a2)"); a(2, BUF + 5); m(BUF + 1, 0xABCDEF01, 4); xa(2, BUF + 1); xv(4, fill(0xABCDEF01ABCDEF01)); ok({0xFE22, 0x8441});
+	test("SPLATB (a7)+ goes by 2"); out.r[15] = STACK + 2; m(STACK, 0xAB, 1); xv(4, fill(0xABABABABABABABAB)); ok({0xFE1F, 0x4441});
+
+	// storemask.md: bytes 0, 2, 5, 7, 10 to 13
+	for (int n : {1, 9, 24}) {
+		test("STOREMASK"); vr(3, B); q(n, 0xFFFFFFFFFFFFA53C); a(2, BUF + 5); for (int i : {0, 2, 5, 7, 10, 11, 12, 13}) xm(BUF + 5 + i, B[i], 1); ok({0xFE12 | (n >> 4) << 6, 0x3044 | (n & 15) << 8});
+	}
+	test("STOREMASK, nothing"); vr(3, B); d(1, 0xFFFF0000); a(2, BUF); xa(2, BUF + 16); ok({0xFE1A, 0x3144});
+
+	// ammx-format.md: the modes
+	auto mode = [&](const char *n, W w, u32 at) { test(n); vr(3, B); a(1, BUF); d(2, 0x20); mv(at, A); xv(4, hex(t[0].d)); ok(w); };
+	mode("VAND (a1)", {0xFE11, 0x3448}, BUF);
+	mode("VAND 7(a1)", {0xFE29, 0x3448, 7}, BUF + 7);
+	mode("VAND -5(a1,d2.l)", {0xFE31, 0x3448, 0x28FB}, BUF + 0x1B);
+	mode("VAND with a full extension word", {0xFE31, 0x3448, 0x2920, 0x40}, BUF + 0x60);
+	mode("VAND $4050.w", {0xFE38, 0x3448, BUF + 0x50}, BUF + 0x50);
+	mode("VAND $4050.l", {0xFE39, 0x3448, 0, BUF + 0x50}, BUF + 0x50);
+	mode("VAND $3000(pc)", {0xFE3A, 0x3448, 0x3000}, CODE + 4 + 0x3000);
+	test("VAND -(a1)"); vr(3, B); a(1, BUF + 16); xa(1, BUF); mv(BUF, A); xv(4, hex(t[0].d)); ok({0xFE21, 0x3448});
+	test("VOR #imm: four words for both halves"); vr(3, {}); xv(4, hex("1111222233334444 1111222233334444")); ok({0xFE3C, 0x3449, 0x1111, 0x2222, 0x3333, 0x4444});
+	test("user mode"); sr(0); vr(2, A); vr(3, B); xv(4, hex(t[0].d)); ok({0xFE02, 0x3448});
+
+	// vloadm.md
+	auto pat = [](int i) { Ref::Vec v; for (int k = 0; k < 16; k++) v[k] = i * 37 + k * 11; return v; };
+	test("VLOADM (a0)+,v2-v5"); a(0, BUF + 9); xa(0, BUF + 9 + 64); for (int i = 0; i < 4; i++) { mv(BUF + 9 + 16 * i, pat(i)); xv(2 + i, pat(i)); } ok({0xFE18, 0x2343});
+	test("VLOADM (a0),v18-v21"); a(0, BUF); for (int i = 0; i < 4; i++) { mv(BUF + 16 * i, pat(i)); xv(18 + i, pat(i)); } ok({0xFE90, 0x2343});
+	test("VLOADM (a0),v31"); a(0, BUF); mv(BUF, pat(1)); xv(31, pat(1)); ok({0xFE90, 0xF043});
+	test("VSTOREM v2-v5,(a1)"); a(1, BUF); for (int i = 0; i < 4; i++) { vr(2 + i, pat(i)); xmv(BUF + 16 * i, pat(i)); } ok({0xFE11, 0x2345});
+	test("VSTOREM v0-v31,(a0)+"); a(0, BUF); xa(0, BUF + 512); for (int i = 0; i < 32; i++) { vr(i, pat(i)); xmv(BUF + 16 * i, pat(i)); } ok({0xFE58, 0x0F45});
+	test("VSTOREM v0-v31,-(a0)"); a(0, BUF + 512); xa(0, BUF); for (int i = 0; i < 32; i++) { vr(i, pat(i)); xmv(BUF + 16 * i, pat(i)); } ok({0xFE60, 0x0F45});
+	// datastm.md
+	test("DATASTM d0-d3,(a2)+"); a(2, BUF); xa(2, BUF + 16); for (int i = 0; i < 4; i++) xm(BUF + 4 * i, in.r[i], 4); ok({0xFE1A, 0x0340});
+	test("DATASTM d0-d31,(a2)"); a(2, BUF); for (int i = 0; i < 32; i++) { q(i, 0xAAAAAAAA00000000 + i * 0x01010101); xm(BUF + 4 * i, i * 0x01010101, 4); } ok({0xFE52, 0x0F40});
+	test("DATALDM (a2)+,d8-d25: bits 63-32 stay"); a(2, BUF); xa(2, BUF + 72); for (int i = 0; i < 18; i++) { m(BUF + 4 * i, 0x81000000 + i, 4); q(8 + i, 0xAAAAAAAABBBBBBBB); xq(8 + i, 0xAAAAAAAA81000000 + i); } ok({0xFE5A, 0x8142});
+	// addrstm.md
+	for (int bd : {0, 0x80, 0x40, 0xC0}) for (int c : {0x80, 0xC0}) {
+		test("ADDRSTM a0-a15: B, D and bit 6 do nothing"); a(2, BUF); for (int i = 0; i < 8; i++) { xm(BUF + 4 * i, in.r[8 + i], 4); xm(BUF + 32 + 4 * i, in.w.b[i], 4); } ok({0xFE12 | bd, 0x0F00 | c});
+	}
+	test("ADDRSTM a8-a15,(a0)+"); a(0, BUF); xa(0, BUF + 32); for (int i = 0; i < 8; i++) xm(BUF + 4 * i, in.w.b[i], 4); ok({0xFE18, 0x8780});
+	test("ADDRLDM (a0)+,a8-a15"); a(0, BUF); xa(0, BUF + 32); for (int i = 0; i < 8; i++) { m(BUF + 4 * i, 0x900 + i, 4); xb(i, 0x900 + i); } ok({0xFE18, 0x8782});
+	test("ADDRSTM a8,(a9)+: A = 1"); b(1, BUF); xb(1, BUF + 4); xm(BUF, in.w.b[0], 4); ok({0xFF19, 0x8080});
+	test("ADDRLDM (a0)+,a0-a1: the base gets the new address"); a(0, BUF); m(BUF, 0x1234, 4); m(BUF + 4, 0x5678, 4); xa(0, BUF + 8); xa(1, 0x5678); ok({0xFE18, 0x0182});
+	test("ADDRLDM (a0),a0"); a(0, BUF); m(BUF, 0x1234, 4); xa(0, 0x1234); ok({0xFE10, 0x0082});
+
+	// tex.md: X 3.5, Y 2.25, 16 bytes a line: byte 35
+	for (int md : {0xFE2A, 0xFE32}) {
+		test("TEX (a2,a3,a4*d0),d1 (manual)"); a(2, BUF); a(3, 0x38000); a(4, 0x24000); d(0, 16); m(BUF + 35, 0x23, 1); xd(1, (in.r[1] & ~0xFFu) | 0x23); ok({md, 0x013E, 0xC00B});
+		test("REX d1,(a2,a3,a4*d0) (manual)"); a(2, BUF); a(3, 0x38000); a(4, 0x24000); d(0, 16); d(1, 0x12345677); xm(BUF + 35, 0x77, 1); ok({md, 0x013F, 0xC00B});
+	}
+	test("TEX (a2,a3,a4*d17),d30"); a(2, BUF); a(3, 0x38000); a(4, 0x24000); q(17, 16); m(BUF + 35, 0x23, 1); xq(30, (in.w.e[22] & ~u64(0xFF)) | 0x23); ok({0xFEEA, 0x1E3E, 0xC00B});
+
+	// move16.md, move16c.md, move16bm-wm.md, move16cbm-wm.md
+	const auto X = hex("0011F81F00F81FF8 1F22000033F81F00");
+	test("VMOVE16 (a0)+,(a1)+ (manual)"); a(0, BUF + 1); a(1, BUF + 64); xa(0, BUF + 17); xa(1, BUF + 80); mv(BUF + 1, X); xmv(BUF + 64, X); ok({0x0ED8, 0x5419});
+	test("VMOVE16 v20,(a0)+ (manual)"); vr(20, X); a(0, BUF); xa(0, BUF + 16); xmv(BUF, X); ok({0x0EC4, 0x5618});
+	test("VMOVE16 (a0)+,v20 (manual)"); a(0, BUF); xa(0, BUF + 16); mv(BUF, X); xv(20, X); ok({0x0ED8, 0x5484});
+	test("VMOVE8 (a0)+,(a1)+ (manual)"); a(0, BUF + 1); a(1, BUF + 64); xa(0, BUF + 9); xa(1, BUF + 72); m(BUF + 1, 0x0123456789ABCDEF); xm(BUF + 64, 0x0123456789ABCDEF); ok({0x0ED8, 0x4419});
+	test("VMOVE16 v9,v31"); vr(9, X); xv(31, X); ok({0x0EC1, 0x55C7});
+	test("VMOVE16 16(a0),-(a1)"); a(0, BUF); a(1, BUF + 80); xa(1, BUF + 64); mv(BUF + 16, X); xmv(BUF + 64, X); ok({0x0EE8, 0x5421, 16});
+	test("VMOVE16 $4010,v1"); mv(BUF + 16, X); xv(1, X); ok({0x0EF9, 0x5401, 0, BUF + 16});
+	test("VMOVE16 (a0)+,(a0)+"); a(0, BUF); xa(0, BUF + 16); ok({0x0ED8, 0x5418});
+	auto masked = [&](u32 at, auto f) { for (int i = 0; i < 16; i++) if (f(i)) xm(at + i, X[i], 1); };
+	auto byte = [&](int i) { return X[i] != 0; };
+	auto wrd = [&](int i) { return i / 2 != 1; };                 // word 1 is F81F on a word's address; the others that look like it are not
+	test("VMOVE16.BM (a0)+,(a1)+ (manual)"); a(0, BUF); a(1, BUF + 65); xa(0, BUF + 16); xa(1, BUF + 81); mv(BUF, X); masked(BUF + 65, byte); ok({0x0ED8, 0xC419});
+	test("VMOVE16.WM (a0)+,(a1)+ (manual)"); a(0, BUF); a(1, BUF + 65); xa(0, BUF + 16); xa(1, BUF + 81); mv(BUF, X); masked(BUF + 65, wrd); ok({0x0ED8, 0xD419});
+	test("VMOVE16.BM to a register: all bytes"); a(0, BUF); mv(BUF, X); xv(1, X); ok({0x0ED0, 0xC401});
+	for (u32 n : {0u, 1u, 7u, 15u, 16u, 17u, 0xFFFFFFFFu}) {
+		const int k = n > 16 ? 16 : n;
+		auto set = [&](const char *s) { test(s); d(0, n); a(0, BUF); a(1, BUF + 64); mv(BUF, X); };
+		set("VMOVE16C d0,(a0),(a1) (manual)"); masked(BUF + 64, [&](int i) { return i < k; }); ok({0x04D0, 0x0411});
+		set("VMOVE16C.BM (manual)"); masked(BUF + 64, [&](int i) { return i < k && byte(i); }); ok({0x0AD0, 0x0411});
+		set("VMOVE16C.WM (manual)"); masked(BUF + 64, [&](int i) { return i < k && wrd(i); }); ok({0x0CD0, 0x0411});
+	}
+	test("VMOVE16C d17,v2,(a1)"); q(17, 3); vr(2, X); a(1, BUF); masked(BUF, [](int i) { return i < 3; }); ok({0x04C2, 0x1C11});
+	// CAS, CAS2, CMP2 and CHK2 stay
+	test("CAS.L d1,d2,(a0)"); a(0, BUF); m(BUF, 5, 4); d(1, 5); d(2, 9); xm(BUF, 9, 4); xcc(0x14); ok({0x0ED0, 0x0081});
+	test("CAS.B d1,d2,(a0)+"); a(0, BUF); xa(0, BUF + 1); m(BUF, 5, 1); d(1, 5); d(2, 9); xm(BUF, 9, 1); xcc(0x14); ok({0x0AD8, 0x0081});
+	test("CAS2.L"); a(0, BUF); a(1, BUF + 4); m(BUF, 5, 4); m(BUF + 4, 6, 4); d(1, 5); d(2, 6); d(3, 7); d(4, 8); xm(BUF, 7, 4); xm(BUF + 4, 8, 4); xcc(0x14); ok({0x0EFC, 0x80C1, 0x9102});
+	test("CMP2.L (a0),d1"); a(0, BUF); m(BUF, 1, 4); m(BUF + 4, 9, 4); d(1, 5); xcc(0x1A); ok({0x04D0, 0x1000});
+	test("VMOVE16C with (a0)+ is a CAS.B, as before"); a(0, BUF); xa(0, BUF + 1); m(BUF, 5, 1); d(1, 5); d(0, 9); xm(BUF, 9, 1); xcc(0x14); ok({0x0AD8, 0x0401});
+
+	// what traps
+	for (int c = 0; c < 0x1000000; c += 0x1000) {                 // all codes with bit 6 set and every b field
+		const int code = c >> 12 & 0xFF, bf = c >> 20;
+		if (!(code & 0x40)) continue;
+		const bool reg = (code >= 0x46 && code <= 0x4D) || (code >= 0x50 && code <= 0x5B) || (code >= 0x61 && code <= 0x64) || code == 0x68;
+		if (reg || ((code == 0x4E || code == 0x4F || code == 0x60) && !bf) || ((code == 0x70 || code == 0x71) && bf == 1) || (code == 0x41 && (bf == 4 || bf == 8 || bf == 12))) continue;
+		test("code or field that is not in the table, or a list with a register"); trap(11, {0xFE02, bf << 12 | 0x400 | code});
+	}
+	static const int bad[][3] = {
+		{0xFE82, 0x0460}, {0xFE82, 0x044E}, {0xFE82, 0x1470}, {0xFE81, 0x4441},                     // B set in a fixed field
+		{0xFE42, 0x3F62}, {0xFE42, 0x0F61},                                                         // a pair from V31
+		{0xFF10, 0x3448}, {0xFF38, 0x3448, 0x4000}, {0xFF3C, 0x3448}, {0xFF10, 0x2343}, {0xFF10, 0x2340}, {0xFF38, 0x0080, 0x4000},     // A with an address
+		{0xFE3D, 0x3448}, {0xFE3F, 0x3448}, {0xFE3A, 0x3446}, {0xFE3B, 0x3447}, {0xFE3C, 0x3446}, {0xFE3A, 0x2045}, {0xFE3C, 0x2043}, {0xFE3A, 0x3144}, {0xFE3A, 0x0040}, {0xFE3A, 0x0080},
+		{0xFE3C, 0x4441}, {0xFE3C, 0x8441}, {0xFE05, 0x3144},                                       // SPLAT #, STOREMASK to V5
+		{0xFED0, 0xF143}, {0xFE50, 0x1F45}, {0xFE50, 0x1F40}, {0xFE10, 0x1F80}, {0xFE10, 0x8882},   // lists past the last register
+		{0xFE12, 0x013E, 0xC00B}, {0xFE2A, 0x013E, 0x400B}, {0xFE2A, 0x013E, 0xC01B}, {0xFF2A, 0x013E, 0xC00B}, {0xFE12, 0x017E}, {0xFE2A, 0x017E, 0xC00B},
+		{0xFE10, 0x0300}};                                                                          // DATASTM with bit 6 clear
+	for (auto &x : bad) { test("AMMX in 128 bits that traps"); a(0, BUF); a(2, BUF); a(3, 0); a(4, 0); trap(11, {x[0], x[1], x[2], 0}); }
+	test("VLOADM, a bus error in the third register: nothing has changed"); a(0, 0xFFE8); trap(2, {0xFE18, 0x2343});
+	test("VAND (a0)+, a bus error in the last long word"); a(0, 0xFFF4); trap(2, {0xFE18, 0x3448});
+	static const int bad4[][2] = {{0x0EC4, 0x4618}, {0x0ED8, 0x4484}, {0x04D0, 0x0401}, {0x0EFA, 0x5418}, {0x0ED0, 0x5429}, {0x0ED0, 0x5519}, {0x0EC4, 0x0418}, {0x04C0, 0x1000}};
+	for (auto &x : bad4) { test("move that traps"); a(0, BUF); trap(4, {x[0], x[1], 0, 0}); }
+	test("DATALDM with bit 6 clear is TRANSHI"); for (int i = 0; i < 4; i++) q(i, 0x1111222233334444 * (i + 1)); xq(4, 0x1111222233334444); xq(5, 0x2222444466668888); ok({0xFE00, 0x0402});
+	test("the 64-bit form beside it"); q(1, 0xFF); q(E0 + 2, 0xF0F0); xq(E0 + 3, 0xF0); ok({0xFE01, 0xAB08});
+
+	cfg.ammx128 = false;
+	for (int c = 0; c < 256; c++) if (c >= 0x40 || c == 0x3E || c == 0x3F) { test("128 bits off"); trap(11, {0xFE02, 0x0400 | c}); }
+	static const int off4[][2] = {{0x0EC4, 0x5618}, {0x0ED8, 0x5484}, {0x0ED0, 0x5419}};
+	for (auto &x : off4) { test("128 bits off"); a(0, BUF); trap(4, {x[0], x[1]}); }
+	test("128 bits off: VMOVE16 (a0)+,(a1)+ is there"); a(0, BUF + 1); a(1, BUF + 64); xa(0, BUF + 17); xa(1, BUF + 80); mv(BUF + 1, X); xmv(BUF + 64, X); ok({0x0ED8, 0x5419});
+	test("128 bits off: VMOVE8 is a CAS.L"); a(0, BUF); m(BUF, 5, 4); d(1, 5); d(0, 9); xa(0, BUF + 4); xm(BUF, 9, 4); xcc(0x14); ok({0x0ED8, 0x4401});
+}
+
 //------------------------------------------------------------------------------------------------- the switch off: a 68040
 void off() {
 	part = "off";
@@ -725,6 +915,7 @@ int main(int argc, char **) {
 	bank();
 	fpu();
 	fpu_bank();
+	ammx128();
 	off();
 	if (dump) return 0;
 	printf("%s: %d tests, %d failed\n", failed ? "FAIL" : "PASS", tests, failed);
