@@ -47,6 +47,7 @@ mul_sign|s/my\[k\] = !mpa ? 18'(\$signed(a\[16\*k +: 16\]))/my[k] = !mpa ? {2'd0
 mul_word|s/p\[k\]\[31:16\] : pm/p[k][30:15] : pm/
 imm_first_half|s/: {q\[63:32\], av};/: {av, av};/
 splat_word|s/N_SW:    nib\[k\] <= {3'd3, j\[0\]}/N_SW:    nib[k] <= 4'd7/
+splat_memory_from_file|s/opw_n\[5:4\] != 2'd0) sa_l <= 2'd3;/1'b0) sa_l <= 2'd3;/
 load_keeps_b|s/zb = v \&\& u.op inside {VO_LD, /zb = v \&\& u.op inside {/
 wide_from_memory|s/2'd2: a\[i\] <= ldw\[i\];/2'd2: a[i] <= ldw[i % 64 + 64];/
 L
