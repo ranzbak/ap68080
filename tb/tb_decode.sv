@@ -41,7 +41,7 @@ module tb_decode;
 	logic [63:0] l_x = '0;
 	logic [31:1] l_pc = '0;
 	pred_t       l_pred = '0;
-	ap68080_pkg::pdl_t  l_pdl;
+	ap68080_pkg::pdl_t  l_pdl [2];
 	ap68080_pkg::pd_t   l_pd;
 	ap68080_pkg::pdw_t  l_len = '0;
 	ap68080_pkg::dslot_t ld [2];
@@ -52,8 +52,8 @@ module tb_decode;
 	always_comb for (int i = 0; i < 2; i++) begin
 		ld[i] = '0; ld[i].opw = l_op; ld[i].ext = l_x; ld[i].pc = l_pc; ld[i].pred = l_pred; ld[i].len = l_len.len != 0 ? l_len.len : 3'd1;
 	end
-	ap68080_predec #(.PIPES(2)) lp (.clk, .en(1'b1), .iw(l_op), .q(l_pdl));
-	ap68080_pdlen  #(.PIPES(2)) ll (.d(l_pdl), .w(l_x[47:0]), .wv(3'b111), .pre(1'b0), .pd(l_pd));
+	ap68080_predec #(.PIPES(2)) lp (.clk, .en(1'b1), .iw({2{l_op}}), .q(l_pdl));
+	ap68080_pdlen  #(.PIPES(2)) ll (.d(l_pdl[0]), .w(l_x[47:0]), .wv(3'b111), .pre(1'b0), .pd(l_pd));
 	for (genvar x = 0; x < 2; x++) begin : gl
 		ap68080_decode #(.PIPES(2)) dd (.clk, .rst(1'b0), .flush(1'b0), .d1_v(x == 0 ? {1'b0, l_d1} : {l_d1 && l_v, 1'b0}), .d1(ld), .stall(1'b0), .d1_nop(l_nop[15:3]), .smode(1'b0),
 			.dec_v(), .dec_kind(), .dec_last(), .dec_target(), .ras_top('0), .r_v(lrv[x]), .r(lr[x]), .ro(lro[x]), .tg(ltg[x]));

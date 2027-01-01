@@ -47,7 +47,7 @@ to them.
 | `acc_t` | DC1 to the bus unit | one access inside a line: line, double words, byte lanes |
 
 D2 to D3 with two pipes: `r[lane]`, `r_v[lane]`, `ro[lane]`, and `tg[lane]` a clock later. When both lanes give a record in one clock, lane 1's is the *older* one (lane 1 runs a clock
-behind lane 0); `fol` has the order. Lane 1 has only instructions that `lane1()` of `ap68080_predec.sv` allows; `lane1_rec` zeroes the fields that none of them has.
+behind lane 0); `fol` has the order. Lane 1 has only instructions that `lane1()` of `tools/ucode.py` allows; `lane1_rec` zeroes the fields that none of them has.
 
 Load data (32 bits; T032 widens it to 64) and results are plain registers in `ap68080_exec.sv`.
 

@@ -10,7 +10,7 @@
 //   S   operand addresses, branch target; branches fetch did not know, or knew with a wrong target
 //
 // With PIPES=2 there are two lanes (ap68080_dlane).  Lane 1 has the fetch unit's second instruction, which is whole, at most 3
-// words long and one that ap68080_predec's lane1() allows, so it is no BANK prefix and not behind one.  It is one clock behind lane 0: what the table needs is a register for it then.  So of the records that come out together
+// words long and one that lane1() of tools/ucode.py allows, so it is no BANK prefix and not behind one.  It is one clock behind lane 0: what the table needs is a register for it then.  So of the records that come out together
 // lane 1's is the older one, and what is behind it in lane 0 is `ro.fol` of the record before (ap68080_issue.sv).
 //
 // X080=0: a plain 68040, without the 68080's instructions and exception rules
