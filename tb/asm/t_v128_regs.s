@@ -25,6 +25,11 @@ start:	move.l	(OPTS).l,d0
 	beq.l	pass
 	move.l	#$0000C040,d1
 	movec	d1,dtt1
+	move.l	#.be,($8).w		; (the first read at $xF140 is a bus error, and this program lies there too)
+	tst.w	($F140).l
+	nop
+.be:	lea	(STK).l,sp
+	move.l	#unexp,($8).w
 	btst	#17,d0			; the bench says that the form is there; if not, an instruction tells
 	bne.s	.have
 	move.l	#pass,($2C).w

@@ -10,6 +10,7 @@
   gen_v128.py cas         > asm/t_v128_cas.s    CAS, CAS2, CMP2, CHK2 beside the moves that share their words
   gen_v128.py add32       > asm/t_v128_add32.s  32-bit sums from 16-bit lanes; PACK in the 64- and the 128-bit form right behind each other
   gen_v128.py rand SEED   > build/x.s           random: everything above among integer code and 64-bit AMMX, with interrupts
+  gen_v128.py mix SEED    > build/x.s           two random programs, 64 and 128 bits, switched by interrupts (10: integer registers of the second)
 
 The model is written from Apollo's pages (ApolloKnowledgeBase 3d0baf5) and plan/in-progress/T087-contract.md, not from ref/ or the RTL:
 two models that agree are worth more than one that is shared.  Only the opcodes come from the one table, tools/v128.py.
@@ -21,6 +22,8 @@ import random
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools'))
 from v128 import V128, VMOVE
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gen_ammx as AM
 
 ROW = {r[0]: r for r in V128}
 M32, M64, M128 = (1 << 32) - 1, (1 << 64) - 1, (1 << 128) - 1
@@ -135,6 +138,11 @@ start:	move.l	(OPTS).l,d0
 	beq.l	pass
 	move.l	#$0000C040,d1
 	movec	d1,dtt1
+	move.l	#.be,($8).w		; (the first read at $xF140 is a bus error, and this program lies there too)
+	tst.w	($F140).l
+	nop
+.be:	lea	(STK).l,sp
+	move.l	#unexp,($8).w
 	btst	#17,d0			; the bench says that the form is there; if not, an instruction tells
 	bne.s	.have
 	move.l	#pass,($2C).w
@@ -204,7 +212,7 @@ class P:
         self.A = [BUF | CA] * 8 + [r.getrandbits(32) for _ in range(8)]       # (A7: not used)
         self.mem = {BUF: bytearray(r.randbytes(BUFN)), LOW: bytearray(r.randbytes(LOWN))}
         self.init = [bytes(self.mem[BUF]), bytes(self.mem[LOW])]
-        self.o, self.n, self.pool, self.labels = [], 0, [], 0
+        self.o, self.n, self.pool, self.labels, self.lo, self.hi, self.px = [], 0, [], 0, 64, BUFN - 64, 'p'
 
     def val(self):
         """corner values more often than others"""
@@ -243,14 +251,14 @@ class P:
     def ea(self, mode, n, an=None, off=None, step=None, dx=None):
         r = self.r
         an = r.randrange(6) if an is None else an
-        off = r.randrange(64, BUFN - 64 - n) if off is None else off
+        off = r.randrange(self.lo, self.hi - n) if off is None else off
         at, step = CA + BUF + off, n if step is None else step
         if mode == 'abs.w':
             at = LOW + off % (LOWN - n); return 0x38, [at], at, None
         if mode == 'abs.l': return 0x39, [at >> 16, at], at, None
         if mode in ('pc', 'pcx', 'imm'):
             v = (r.getrandbits(8 * n) if n > 16 else self.val() >> (128 - 8 * n)) if mode != 'imm' else None
-            self.labels += 1; l = 'p%d' % self.labels
+            self.labels += 1; l = '%s%d' % (self.px, self.labels)
             if mode == 'imm':
                 v = self.r.getrandbits(16) * 0x0001000100010001 if r.random() < .5 else r.getrandbits(64)
                 return 0x3C, [v >> 48, v >> 32 & 0xFFFF, v >> 16 & 0xFFFF, v & 0xFFFF], v << 64 | v, None
@@ -274,6 +282,7 @@ class P:
         self.setd(x, k & M32); self.p('move.l\t#$%08X,(PTR).l' % (at - (k << sc) - od)); self.seta(an, 0x010D0800 - 20)
         return 0x30 | an, [x << 12 | 1 << 11 | sc << 9 | 0x126, 20, od & 0xFFFF], at, None
 
+    M64 = ['ind', 'inc', 'dec', 'dis', 'idx', 'abs.l']
     MEM = ['ind', 'inc', 'dec', 'dis', 'idx', 'mi', 'abs.w', 'abs.l']
     RDM = MEM + ['pc', 'pcx']
 
@@ -337,7 +346,7 @@ class P:
 
     def tex(self, rex, an, ax, ay, dm, dn, mode):
         r = self.r
-        at = CA + BUF + r.randrange(64, BUFN - 64)
+        at = CA + BUF + r.randrange(self.lo, self.hi)
         x, y = r.randrange(-3000, 3000), r.choice([0, 1, -1, r.randrange(-100, 100), r.randrange(-30000, 30000)])
         if ax == ay: y = x
         if dm == dn or dm >= 8: w = self.D[dm] & M32                         # (what is there)
@@ -371,16 +380,36 @@ class P:
             if u: self.A[u[0]] = u[1]
         return [dv] if dm == 'reg' else []
 
-    def old(self, op, b, d, a):
-        """some 64-bit AMMX on D0-D7, E0-E23, beside"""
-        A, B = self.D[a], self.D[b]
-        c, v = {'por': (0x09, A | B), 'peor': (0x0A, A ^ B), 'pand': (0x08, A & B),
-                'paddw': (0x11, jo([(A >> k & 0xFFFF) + (B >> k & 0xFFFF) for k in (48, 32, 16, 0)], 16)),
-                'psubw': (0x13, jo([(B >> k & 0xFFFF) - (A >> k & 0xFFFF) for k in (48, 32, 16, 0)], 16)),
-                'pmull': (0x1B, jo([(B >> k & 0xFFFF) * (A >> k & 0xFFFF) for k in (48, 32, 16, 0)], 16)),
-                'pmul88': (0x18, jo([s(B >> k & 0xFFFF, 16) * s(A >> k & 0xFFFF, 16) >> 8 for k in (48, 32, 16, 0)], 16))}[op]
-        self.dcw([0xFE00 | (a >> 4) << 8 | (b >> 4) << 7 | (d >> 4) << 6 | a & 15, (b & 15) << 12 | (d & 15) << 8 | c], op)
-        self.D[d] = v
+    def old(self):
+        """an instruction of the 64-bit form on D0-D7, E0-E23 (gen_ammx.py's model)"""
+        r = self.r
+        R, T, PK = self.D, AM.TRANS, AM.PAIRS
+        op = r.choice([x for x in AM.OPS if x not in AM.INDEX]) if r.random() < .7 else r.choice(['load', 'store', 'bsel', 'paddw', 'pmul88', *AM.PACKS, *T, *PK])
+        st, b, d = op in AM.STORES + AM.PACKS, r.randrange(32), r.randrange(32)
+        if r.random() < .05:
+            a, n = r.randrange(32), r.getrandbits(32); self.dcw(AM.vperm(n, a, b, d), 'vperm'); R[d] = AM.perm(n, R[a], R[b]); return
+        if op in T + PK: d &= ~1
+        if op in T + ('unpack1632', 'minterm', 'load', 'c2p'): b = 0
+        if op == 'store': d = 0
+        if op == 'storem3': d &= 15
+        at = up = None; ext = []
+        if op in T + ('minterm',): a = r.randrange(8) * 4; e = AM.rea(a)
+        elif r.random() < .5: a = r.randrange(32); e = AM.rea(a)
+        else:
+            x, ext, at, up = self.ea(r.choice(self.M64), 8); e = (x >> 3, x & 7, 0)
+        self.dcw(list(AM.enc(op, e, b, d)) + ext, '%s %d,%d' % (op, b, d))
+        if op in AM.PACKS or (st and at is None):
+            v = AM.pack(op, R[b], R[d]) if op in AM.PACKS else R[b]
+            if at is None: R[a] = v
+            else: self.wr(at, v, 8)
+        elif op in T: R[d], R[d + 1] = AM.two(op, R[a:a + 4])
+        elif op == 'minterm': R[d] = AM.minterm(R[a:a + 4])
+        elif st: self.wr(at, R[b], 8, AM.mask(op, R[b], R[d], d))
+        else:
+            v = R[a] if at is None else self.rd(at, 8)
+            if op in PK: R[d], R[d + 1] = AM.two(op, v, R[b])
+            else: R[d] = AM.alu(op, v, R[b], R[d])
+        if up: self.A[up[0]] = up[1]
 
     # ---- checks
     def chk(self, regs, ccr=-1):
@@ -860,7 +889,7 @@ def t_rand(seed, blocks=90):
                 n = r.choice(['VMOVE8', 'VMOVE16', 'VMOVE16.BM', 'VMOVE16.WM', 'VMOVE16C', 'VMOVE16C.BM', 'VMOVE16C.WM'])
                 c = n.startswith('VMOVE16C')
                 g.move(n, r.choice(['ind', 'dis', 'abs.l'] + [] if c or n == 'VMOVE8' else ['ind', 'inc', 'dec', 'reg']), 'ind' if c else r.choice(['ind', 'inc', 'dec']), r.randrange(8), cnt=r.randrange(32) if c else None)
-            elif k < .96: g.old(r.choice(['por', 'peor', 'pand', 'paddw', 'psubw', 'pmull', 'pmul88']), r.randrange(32), r.randrange(32), r.randrange(32))
+            elif k < .96: g.old()
             else:
                 x, y = r.randrange(8), r.randrange(8); g.p('add.l\td%d,d%d' % (x, y)); g.D[y] = g.D[y] & ~M32 | (g.D[x] + g.D[y]) & M32
             if w: last = w
@@ -871,7 +900,134 @@ def t_rand(seed, blocks=90):
     return g
 
 
+def t_mix(seed, rounds=120):
+    """two programs, one in the 64-bit and one in the 128-bit form, and an interrupt that goes from one to the other.  The switch saves the integer registers only:
+    what circuits both forms share must keep the E registers and the V registers apart.  Expected is what each one gives alone."""
+    g = P('mix %d' % seed, 5000 + seed, dtt0=[0x0200C020, 0x0200C000, 0x0200C020, 0x0200C040][seed % 4]); r = g.r
+    g.start()
+    h = P('', 0); h.r, h.V, h.D, h.mem = r, g.V, [0] * 32, g.mem             # the 128-bit one: V and B registers, D0-D7 and A0-A6 of its own; no E register
+    g.hi, h.lo, h.px = 320, 384, 'q'
+    h.A = [BUF | CA] * 8 + g.A[8:]; MEM = [m for m in P.MEM if m not in ('abs.w', 'mi')]
+    g.p('movem.l\td0-d7/a0-a6,(AREA).l')
+    for i, x in enumerate(h.D[:8] + h.A[:7]): g.p('move.l\t#$%08X,(AREA+%d).l' % (x, 64 + 4 * i))
+    for rnd in range(rounds):
+        g.p('jsr\t(go).l'); g.p('dc.l\tra%d,rb%d' % (rnd, rnd)); mark = len(g.o)
+        g.o.append('ra%d:' % rnd)
+        for _ in range(r.randrange(25, 70)):
+            if r.random() < .85: g.old()
+            else: x, y = r.randrange(8), r.randrange(8); g.p('add.l\td%d,d%d' % (x, y)); g.D[y] = g.D[y] & ~M32 | (g.D[x] + g.D[y]) & M32
+        g.p('jmp\t(tend).l')
+        h.o.append('rb%d:' % rnd); last = [0, 1]
+        reg = lambda top=32: min(r.choice(last), top - 1) if r.random() < .4 else r.randrange(top)
+        h.list('VLOADM', 'ind', r.randrange(28), 4)
+        for _ in range(r.randrange(20, 50)):
+            k, w = r.random(), []
+            if k < .7: n = r.choice(LANEOPS); w = h.op(n, r.choice(['reg', 'reg', r.choice(MEM + ['pc', 'imm'])]), reg(), reg(31 if ROW[n][3] == 'PAIR' else 32), a=reg())
+            elif k < .8: w = h.store(r.choice(['PACKUSWB', 'PACKPIX']), r.choice(MEM + ['reg']), reg(), reg(), a=reg())
+            elif k < .84: h.store('STOREMASK', r.choice(MEM), reg(), r.randrange(8))
+            elif k < .88: w = h.splat('SPLAT' + r.choice('BWL'), 'reg', r.randrange(32), a=r.randrange(8))
+            elif k < .97: w = h.list(r.choice(['VLOADM', 'VSTOREM']), r.choice(MEM), *(lambda c: (r.randrange(33 - c), c))(r.choice([1, 1, 2, 4])))
+            else: h.list('ADDRLDM', r.choice(MEM), 8, 8)
+            if w: last = w
+        h.p('jmp\t(tend).l'); h.pools()
+        g.o += h.o; h.o = []; g.pools(); g.o.append('\tcnop\t0,2')
+        g.A[8:] = h.A[8:]
+        g.o.insert(mark, 'rc%d:' % rnd); body, g.o = g.o[mark:], g.o[:mark]
+        g.all()                                                              # (the call and the digests; A: those of the 64-bit program)
+        q = [x & M32 for x in h.D[:8]] + h.A[:7]
+        g.p('jsr\t(all2).l'); g.p('dc.l\t$%08X' % digest(q)); g.p('bra.w\trd%d' % rnd)
+        g.o += body + ['rd%d:' % rnd]
+    return g
+
+
+MIXSUB = """; both programs of a round: their addresses follow the call
+AREA	equ	$010D1000		; D0-D7, A0-A6 of the 64-bit program, + 64 of the other one
+STK2	equ	$01006000
+go:	movem.l	(sp)+,a0
+	movem.l	(a0)+,a1/a2
+	move.l	a0,(ret).l
+	move.l	sp,(msp).l
+	clr.l	(cur).l			; cur, done
+	lea	(STK2).l,sp		; the other one: as if it had been interrupted in front of its first instruction
+	clr.w	-(sp)
+	move.l	a2,-(sp)
+	move.w	#$2000,-(sp)
+	lea	(AREA+124).l,a0
+	moveq	#14,d0
+.c:	move.l	-(a0),-(sp)
+	dbra	d0,.c
+	move.l	sp,(tcb).l
+	lea	(STK-256).l,sp
+	move.l	a1,-(sp)
+	bsr.s	timer
+	movem.l	(AREA).l,d0-d7/a0-a6
+	move.w	#$2000,sr
+	rts
+timer:	move.l	(rs).l,d0		; 30 to 93 clocks from here
+	mulu.l	#$2C9277B5,d0
+	add.l	#$AC564B05,d0
+	move.l	d0,(rs).l
+	swap	d0
+	and.w	#63,d0
+	add.w	#30,d0
+	move.w	d0,(IRQIN).l
+	rts
+h_irq:	move.w	#0,(IPLREG).l
+	movem.l	d0-d7/a0-a6,-(sp)
+	tst.w	(done).l
+	bne.s	.back
+	addq.l	#1,(nsw).l
+	move.l	(tcb).l,d0		; the other one's stack
+	move.l	sp,(tcb).l
+	move.l	d0,sp
+	eor.w	#1,(cur).l
+	bsr.s	timer
+.back:	movem.l	(sp)+,d0-d7/a0-a6
+	rte
+; a program has ended
+tend:	move.w	#$2700,sr
+	tst.w	(cur).l
+	bne.s	.b
+	movem.l	d0-d7/a0-a6,(AREA).l
+	bra.s	.e
+.b:	movem.l	d0-d7/a0-a6,(AREA+64).l
+.e:	tst.w	(done).l
+	bne.s	.both
+	move.w	#1,(done).l
+	eor.w	#1,(cur).l
+	move.l	(tcb).l,sp
+	movem.l	(sp)+,d0-d7/a0-a6
+	rte
+.both:	move.w	#0,(IPLREG).l
+	move.l	(msp).l,sp
+	move.l	(ret).l,-(sp)
+	movem.l	(AREA).l,d0-d7/a0-a6
+	rts
+all2:	movem.l	d0/d1/a0/a1,-(sp)
+	move.l	16(sp),a1
+	move.w	#10,(tno).l
+	lea	(AREA+64).l,a0
+	moveq	#15,d1
+	bsr	dig
+	move.l	a1,16(sp)
+	movem.l	(sp)+,d0/d1/a0/a1
+	rts
+	cnop	0,4
+cur:	dc.w	0
+done:	dc.w	0
+tcb:	dc.l	0
+msp:	dc.l	0
+ret:	dc.l	0
+nsw:	dc.l	0
+rs:	dc.l	$1234567
+"""
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
-    g = t_rand(int(a[1])) if a[0] == 'rand' else {'ops': t_ops, 'ea': t_ea, 'lists': t_lists, 'regs': t_regs, 'trap': t_trap, 'cas': t_cas, 'add32': t_add32}[a[0]]()
+    g = {'rand': t_rand, 'mix': t_mix}[a[0]](int(a[1])) if a[1:] else {'ops': t_ops, 'ea': t_ea, 'lists': t_lists, 'regs': t_regs, 'trap': t_trap, 'cas': t_cas, 'add32': t_add32}[a[0]]()
+    if a[0] == 'mix':
+        i, j = SUBS.index('; an interrupt: it uses'), SUBS.index('; line F (11)')
+        SUBS = SUBS[:i] + MIXSUB + SUBS[j:]
+        g.p('move.l\t(nsw).l,(LOGREG).l')
     g.write()
