@@ -131,45 +131,7 @@ turn:	move.w	d5,d7
 .w:	nop
 	jmp	(a4)
 
-s1:	tst.l	(a1)
-	bra.s	s0
-s2:	tst.l	(a2)
-	bra.s	s0
-s4:	tst.l	(a3)
-	tst.l	64+TAG(a3)
-s3:	tst.l	(a1)
-	tst.l	(a2)
-	bra.s	s0
-s8:	bsr.s	full
-	bra.s	s0
-s9:	tst.l	(a1)
-	tst.l	(a2)
-	tst.l	(a3)
-	tst.l	TAG(a3)
-s0:	nop
-	jmp	(a5)
-s5:	tst.l	(a1)
-	nop
-	tst.b	63(a2)
-	jmp	(a5)
-s6:	tst.l	(a2)
-	nop
-	tst.b	63(a1)
-	jmp	(a5)
-s7:	nop
-	tst.b	(a1)
-	jmp	(a5)
-s10:	nop
-	tst.b	(a1)
-	tst.b	(a2)
-	jmp	(a5)
-full:	moveq	#3,d1
-.f:	tst.l	(a3)
-	tst.l	64(a3)
-	lea	TAG(a3),a3
-	dbra	d1,.f
-	rts
-states:	dc.w	s0-states,s1-states,s2-states,s3-states,s4-states,s5-states,s6-states,s7-states,s8-states,s9-states,s10-states
+	include	"t_path_state.i"
 ops:	dc.w	o0-ops,o1-ops,o2-ops,o3-ops,o4-ops,o5-ops,o6-ops
 	cnop	0,16
 o0:	storeq	8,ind+0

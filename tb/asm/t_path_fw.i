@@ -1,6 +1,6 @@
 ; SPDX-License-Identifier: GPL-2.0-only
 ; T087: a load behind stores that it overlaps, in every way.  Failure number: the turn; logged: load x 8 + store x 64 + gap, offset of the store, of the load, got, expected.
-; Each store of 1, 2, 4 and W bytes and FMOVE.D in front of each load of these sizes, 0 to 6 dependent instructions between: 175 sequences (252 with W = 16), 4 rounds (5).
+; Each store of 1, 2, 4 and W bytes (with a mask) and FMOVE.D in front of each load of these sizes, 0 to 6 dependent instructions between: 175 sequences (252 with W = 16), 4 rounds (5).
 ; The load lies anywhere from just in front of the store's bytes to just behind them, both anywhere in a line or over its end.  Sometimes an older
 ; store of W bytes overlaps them too, sometimes up to 5 stores to other lines fill the store buffer.  Rounds in turn: copyback, write-through.
 VEC_AE	equ	unexp
@@ -39,13 +39,13 @@ SN	set	SN+1
 	move.l	d2,(a0)
 	endc
 	ifeq	\1-3
-	w64	$04,ind+0,12,0		; STORE e4,(a0)
+	w64	$05,ind+0,12,2		; STOREM e4,d2,(a0)
 	endc
 	ifeq	\1-4
 	fmove.d	fp1,(a0)
 	endc
 	ifeq	\1-5
-	vstorem	v8,1,ind+0
+	storemask	v8,2,ind+0
 	endc
 	rept	\3
 	add.l	d6,d6
@@ -121,6 +121,16 @@ turn:	move.w	d5,d7
 	lea	CW+size,a5
 	moveq	#0,d2
 	move.b	(a5,d3.w),d2		; bytes of the store
+	moveq	#-1,d0			; of STOREM and STOREMASK, every other time, only some
+	cmp.w	#3,d3
+	beq.s	.hm
+	cmp.w	#5,d3
+	bne.s	.nm
+.hm:	tst.l	(seed).l
+	bmi.s	.nm
+	move.l	(seed).l,d0
+	lsr.l	#8,d0
+.nm:	move.l	d0,(mask).l
 	swap	d3
 	moveq	#0,d4
 	move.b	(a5,d3.w),d4		; ... of the load
@@ -183,7 +193,16 @@ turn:	move.w	d5,d7
 	add.l	d3,a4
 	lea	(EXP).l,a5
 	move.l	d2,d1
-.p:	move.b	(a5)+,(a4)+
+	move.l	(mask).l,d0		; the first byte's bit on top
+	cmp.w	#16,d2
+	beq.s	.p2
+	lsl.l	#8,d0
+.p2:	swap	d0
+.p:	add.l	d0,d0
+	bcc.s	.p1
+	move.b	(a5),(a4)
+.p1:	addq.l	#1,a5
+	addq.l	#1,a4
 	subq.l	#1,d1
 	bne.s	.p
 	lea	(SH).l,a4
@@ -210,7 +229,10 @@ turn:	move.w	d5,d7
 	cmp.w	#1,d2
 	beq.s	.v
 	rol.l	#8,d6
-.v:	move.l	d6,d2
+.v:	cmp.w	#8,d2
+	bcs.s	.v2
+	move.l	(mask).l,d6
+.v2:	move.l	d6,d2
 	moveq	#0,d1
 	moveq	#1,d6
 	lea	seqtab(pc),a5
@@ -339,6 +361,7 @@ bad3:	moveq	#0,d0
 	bra	fail
 	cnop	0,4
 llen:	dc.l	0
+mask:	dc.l	0
 snum:	dc.w	0
 knum:	dc.w	0
 size:	dc.b	1,2,4,8,8,16
