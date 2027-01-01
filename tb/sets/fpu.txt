@@ -29,3 +29,4 @@ t_fbsun
 t_fnop
 t_fpstore
 t_fpmove_clk
+t_fpstway

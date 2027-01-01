@@ -303,7 +303,8 @@ module ap68080_agen
 	// A store of an FP register: DC2 reads it (r+3), so what writes it left RR 12 clocks earlier (FMOVEM's: 3, its END takes longer); fv knows 6 of them, then fp_bsy does.
 	// Then it needs no unit, and what follows its CHK does not either (f_way; bit 0 of the CHK's constant).  Not for a register
 	// that is not ordinary: that one was rejected (frq), or the last operations had such numbers.  f_way needs no copy for a kill: a store that
-	// waits lets no CHK pass before its last long word is in EX, and what turns the way of the next one (frq, fp_odd, fp_slow) comes with a kill.
+	// waits lets no CHK pass before its last long word is in EX, and what turns the way of the next one (frq, fp_odd, fp_slow) comes with a kill.  But beside unusual operands (fp_odd) an
+	// integer's store goes this way and another one behind it does not: if the integer's is issued again then, it takes the unit, which makes the same number and status once more.
 	//----------------------------------------------------------------------
 	// FBcc (fp.bc) leaves EX as a Bcc does.  bsr: where it finds the condition codes, which depends on the last FPU uop.  Behind a compare whose registers are in the
 	// register file (as for a store) it waits for nothing: DC2 reads them, and the answer is in EX with FBcc.  Behind another one it leaves RR in r+4, for P2 (an integer
