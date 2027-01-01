@@ -1118,6 +1118,8 @@ module ap68080_dcache
 		logic              xt3, xsb;                // xsb: such a store may still be on its way
 		logic [EXT_IDLE:0] cnt;
 		wire logic win = m2.wr && !m2.part && m2.a.ln[31:8] == 24'h00DFF2;
+		// LSW=16: a store of 8 or 16 bytes into the 64 bytes of the registers that name something, or of the screen's.  Nobody takes it apart: it is "everything", whatever it names
+		wire logic wreg = W16 && m2.w != 2'd0 && ((win && m2.a.ln[7:6] == 2'b01) || (EXT_SCREEN && m2.wr && !m2.part && m2.a.ln[31:6] == 26'(32'h00DFF1C0 >> 6)));
 		// the screen's: the mode ($DFF1F4), the address ($DFF1EC to $1EF)
 		logic              nam, names, xp;          // names: the value of the store in WB counts
 		localparam logic [15:0] FORMATS = 16'h4F7E;          // 1 to 6, 8 to B, E
@@ -1130,10 +1132,10 @@ module ap68080_dcache
 				logic [3:0] nz;
 				always_ff @(posedge clk) exw <= ex_w;
 				always_comb begin
-					nam = m2.wr && !m2.part && m2.a.ln[31:6] == 26'(32'h00DFF1C0 >> 6) && ((m2.a.io == 3'd6 && m2.a.be[4:5] != '0) || (ext_scr && m2.a.io == 3'd5 && m2.a.be[4:7] != '0));
+					nam = (wreg && !win) || (m2.wr && !m2.part && m2.a.ln[31:6] == 26'(32'h00DFF1C0 >> 6) && ((m2.a.io == 3'd6 && m2.a.be[4:5] != '0) || (ext_scr && m2.a.io == 3'd5 && m2.a.be[4:7] != '0)));
 					for (int i = 0; i < 4; i++) nz[i] = mw.a.be[7-i] && rot[8*i +: 8] != 8'd0;
 					// a size of 1 to 21, or 0 (the driver's) with a screen on, and a format of the list; of a store of one byte only that one
-					names = mw.a.ln[9] || exw || (!mw.a.io[1] ? nz != '0 && !(mw.a.be[4] && {1'b1, rot[31:27]} == ext_wtb) :
+					names = mw.a.ln[9] || exw || mw.w != 2'd0 || (!mw.a.io[1] ? nz != '0 && !(mw.a.be[4] && {1'b1, rot[31:27]} == ext_wtb) :
 					        (!mw.a.be[4] || (rot[31:24] <= 8'd21 && (rot[31:24] != 8'd0 || (ext_scr && mw.a.be[5])))) &&
 					        (!mw.a.be[5] || (rot[23:20] == 4'd0 && FORMATS[rot[19:16]])));
 				end
@@ -1169,7 +1171,7 @@ module ap68080_dcache
 			// A marked block has no dirty line, or pend is up.  The marks go when nothing has been used for 2**EXT_IDLE clocks; then the kept names need a walk again.
 			localparam int MW = 14;                 // blocks of 64 KB: 1 GB
 			// DC3, EX, WB: the start; a name; the screen's
-			logic [2:0]  s_p, n_p, c_p;
+			logic [2:0]  s_p, n_p, c_p, w_p;        // ... w_p: wreg
 			logic        nm3;                       // the last kind, whether it names something now or not: the address is kept
 			wire logic   w40  = win && m2.a.ln[7:6] == 2'b01;
 			wire logic   st2  = w40 && m2.a.io == 3'd3 && m2.a.be[6:7] != '0;
@@ -1201,7 +1203,7 @@ module ap68080_dcache
 			wire logic   all_ok = wt && xok;
 			wire logic   far    = tw || sw_ || bad[2:0] != '0;
 			wire logic   askn   = ask || acc[8];
-			assign xt2 = (st2 && (n_p != '0 || busyw || pend || askn || !act || (wt ? !xok : far))) || (nam && !(xp || all_ok));
+			assign xt2 = (wreg && !all_ok) || (st2 && (n_p != '0 || w_p != '0 || busyw || pend || askn || !act || (wt ? !xok : far))) || (nam && !(xp || all_ok));
 			// WB
 			wire logic   hi0   = mw.a.be[0:1] != '0, hi4 = mw.a.be[4:5] != '0, lo4 = mw.a.be[6:7] != '0;
 			wire logic   q_v   = replay && xtw && cw == C_CONF;
@@ -1240,7 +1242,7 @@ module ap68080_dcache
 			assign cov0 = (ck && !(ma && (tm_oq || !ck_t))) || (wt && !wt_q);      // (a block more, or all of them)
 			assign fsel = f[0] ? 2'd0 : f[1] ? 2'd1 : f[2] ? 2'd2 : 2'd3;
 			wire logic   load  = f != '0 && (act || f[3]) && !wk;
-			wire logic   lapse = cnt[EXT_IDLE] && !(v2 && (win || nam)) && !busyw;
+			wire logic   lapse = cnt[EXT_IDLE] && !(v2 && (win || nam || wreg)) && !busyw;
 			// a picture that no store has named here (a Copper's), or that lost its push to an interrupt, or whose length has changed behind the last look at the store of its address: then
 			// scr_all falls as that arrives, a clock after ext_busy has risen for it.  So it is remembered (lag)
 			logic        lag;
@@ -1249,9 +1251,9 @@ module ap68080_dcache
 			always_ff @(posedge clk) begin
 				tm_q <= tm_d; tm_oq <= tm_o;
 				xt3 <= xt2; xtw <= xte;
-				s_p[0] <= st2 && v2; n_p[0] <= nm2 && v2; c_p[0] <= nm3 && v2;
-				s_p[2] <= s_p[1]; n_p[2] <= n_p[1]; c_p[2] <= c_p[1];
-				if (!ex_w) begin xte <= xt3; s_p[1] <= s_p[0]; n_p[1] <= n_p[0]; c_p[1] <= c_p[0]; end
+				s_p[0] <= st2 && v2; n_p[0] <= nm2 && v2; c_p[0] <= nm3 && v2; w_p[0] <= wreg && v2;
+				s_p[2] <= s_p[1]; n_p[2] <= n_p[1]; c_p[2] <= c_p[1]; w_p[2] <= w_p[1];
+				if (!ex_w) begin xte <= xt3; s_p[1] <= s_p[0]; n_p[1] <= n_p[0]; c_p[1] <= c_p[0]; w_p[1] <= w_p[0]; end
 				// the push has ended
 				if (frun && rdy && kx) begin
 					xrun <= 1'b0;
@@ -1296,6 +1298,10 @@ module ap68080_dcache
 						if (!same) begin sp <= 1'b1; spw <= names; flp <= 1'b0; end
 					end
 				end
+				if (st_push && w_p[2]) begin                    // (what the units have now is not known)
+					bad <= '1; tw <= 1'b1; sw_ <= 1'b1; acc[8] <= 1'b1;
+					sp <= 1'b1; spw <= 1'b1; flp <= 1'b0; md[16] <= 1'b0;
+				end
 				// (the asked store is the next access of all.  But the sound or a fetch may stop the CPU in front of it, and then the length may change, or the screen go on
 				// (an address right behind a mode is asked with the screen off too, and gets a permission without a walk): it is asked again.
 				// Once: what comes of it is "everything", and that holds)
@@ -1307,6 +1313,7 @@ module ap68080_dcache
 					if (far || (askn && (exw || rot[15] || mw.a.be[6:7] != '1))) begin hw <= 1'b1; wt <= 1'b1; xrun <= !all_ok; end
 					else if (!busyw && (pend || (wt && !xok))) xrun <= 1'b1;
 				end
+				if (q_v && w_p[2]) begin act <= 1'b1; hw <= 1'b1; wt <= 1'b1; xrun <= !all_ok; flp <= 1'b0; end
 				if (q_v && c_p[2]) begin
 					if (!names) begin xp <= 1'b1; sq <= 1'b0; end
 					else begin
@@ -1323,12 +1330,12 @@ module ap68080_dcache
 				if (!ext_scr && !sp) md[16] <= 1'b0;
 				spn <= sp && !dw_busy ? spn + 4'd1 : 4'd0;
 				if (spn == '1) sp <= 1'b0;                      // (it has arrived, and scr_all is up if the length has to be worked out)
-				if (all_ok && flp && !hw && !bad[3] && !sq && !busyw && !scr_all && s_p == '0 && c_p == '0 && !(v2 && (win || nm3))) begin wt <= 1'b0; xok <= 1'b0; end      // (its blocks are marked, and nothing is dirty)
+				if (all_ok && flp && !hw && !bad[3] && !sq && !busyw && !scr_all && s_p == '0 && c_p == '0 && w_p == '0 && !(v2 && (win || nm3 || wreg))) begin wt <= 1'b0; xok <= 1'b0; end      // (its blocks are marked, and nothing is dirty)
 				if (all_ok || !ext_scr) lag <= 1'b0; else if (alien) lag <= 1'b1;
 				if (alien) flp <= 1'b0;
 				if (async) begin act <= 1'b1; wt <= 1'b1; xrun <= 1'b1; flp <= 1'b0; end
 				// the end
-				if (v2 && (win || nam)) begin cnt <= '0; xsb <= 1'b1; end
+				if (v2 && (win || nam || wreg)) begin cnt <= '0; xsb <= 1'b1; end
 				else if (ext_busy || !(wt || act) || xrun) cnt <= '0;
 				else if (!(xsb && cnt[8])) cnt <= cnt + 1'b1;          // (256 clocks: longer than a store waits in EX)
 				else if (!dw_busy) xsb <= 1'b0;
