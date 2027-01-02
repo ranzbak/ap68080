@@ -62,7 +62,7 @@ The AP68080 is a clean-room style reimplementation. What we mean by that:
 | | |
 |---|---|
 | Board | OpenAARS v5 with a QMTech XC7A100T module (Artix-7, speed grade 2) |
-| System | [Twilight](https://github.com/ranzbak/twilight), the Minimig AGA chipset |
+| System | [Twilight](https://github.com/OpenAARS/twilight), the Minimig AGA chipset |
 | Fast RAM | SDRAM and DDR3 |
 | Clock | 113.44 MHz, the same clock as the memory controllers |
 | Tools | Vivado 2023.2 |
