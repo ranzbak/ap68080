@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """T027: the FPU functions a 68040 leaves to software, run through the FPSP of 68040.library in the reference model,
 against exact values from mpmath.
 

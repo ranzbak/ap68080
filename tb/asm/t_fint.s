@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; FINT and FINTRZ in hardware.  Written by tb/tools/gen_fint.py: 466 operands, the results in the four rounding modes.
 ; Each operand in every mode, in one of the three precisions (FINT ignores them: PRM, "extended precision"), and once more with an
 ; exception enabled that does not come (the slow way through the FPU); from a register and as an extended number in memory.  Then

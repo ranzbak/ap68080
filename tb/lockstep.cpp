@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Lock step (doc/VERIFICATION.md section 3): every instruction the core commits is executed by the reference model
 // (ref/) too, and registers, SR, PC, stores, FP registers and exceptions are compared.  The first difference ends the
 // run.  Sources of commits:

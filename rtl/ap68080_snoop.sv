@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The chipset's writes on their way to the instruction cache (doc/MEMORY.md section 4).
 //
 // Each one is compared with the lines that matter:

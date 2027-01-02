@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; The youngest of several overlapping stores (doc/TRAPS.md V10, task T050).
 ;
 ; Two stores to the same bytes wait in the store buffer, and a load reads

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T061 on the VM: the core alone with two pipes, with and without FUSE, both at 8.815 ns.  Needs 8 cores and 32 GB, about an hour.
 #   skelf_113  PIPES=2 FUSE=1      skel2_113  PIPES=2 FUSE=0
 # Exit 1 if a fit or a check fails or if WNS is under 0.  The LUTs of FUSE are the difference (at most 300).

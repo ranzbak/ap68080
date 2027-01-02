@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; Frame of t_conf_c*.s: a row of doc/ISA.md section 6 as a 68040 (X080 = 0) and as a 68080, in one program.  Every check has
 ; both expectations; bit 3 of $F2E8 (the bench's X080) picks.  An instruction runs through RTE, with the registers as the
 ; program set them, and always ends in an exception: its own or the TRAP #0 behind it.

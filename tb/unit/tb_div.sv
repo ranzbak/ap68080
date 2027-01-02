@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // ap68080_div against the simulator's own division: all dividends of 14 bits by all divisors of 8, signed and not (+few=1: of 11 by 6);
 // then n (400000) operations in which the quotient, the remainder and the divisor are corner values or random of any width.
 `default_nettype none

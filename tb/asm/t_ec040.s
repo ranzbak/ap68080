@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: what a 68040 without an MMU does (doc/ISA.md section 4), every row in supervisor and in user mode:
 ; the MMU registers and instructions, MOVEC, MOVES, CINV/CPUSH, FSAVE/FRESTORE, the write protection of DTT0/1,
 ; and the opcodes and registers programs use to find out which CPU they run on.

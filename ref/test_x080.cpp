@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Unit tests of the 68080 additions of the reference model (doc/ISA.md sections 3 and 6), one instruction each.
 // "manual" marks the example of the instruction's page in the 68080 manual (ApolloKnowledgeBase core/cpu-68080/prm/).
 // Every test compares the whole programmer's model and the whole memory: what is not expected to change must not.

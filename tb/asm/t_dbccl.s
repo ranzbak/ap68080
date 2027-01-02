@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; 68080, DBcc with an odd displacement word: the counter is the whole register (doc/ISA.md C7; X080 = 1 only; without it: passes at once).
 ; Failure: 1 (the two logged registers must be FFFFFFFF and 0000FFFF)
 	org	0

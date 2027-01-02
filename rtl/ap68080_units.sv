@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The units beside the ALU: shifts and BCD, multiply and divide, bit fields, the compare of CAS, CAS2 and CHK2, FPU, AMMX, control registers.
 //
 //   T        the uop's first clock in EX: its operands go into u_*.  `go` says that no kill can come any more: from the

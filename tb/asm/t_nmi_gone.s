@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; Interrupt requests that go away before they are taken, and level 7 on the pins through a reset (UM 8.2.9: a request is
 ; held until it is acknowledged; level 7 asks when the level changes from a lower one to 7).
 ;   1  IPL 7 through the reset and 1 to 12 clocks after it: a normal reset

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """FPU registers 8 to 31 (FPU_BANK, T082): writes tb/asm/t_fpbank.s, two operands, and t_fpbank3.s, three.
 
 vasm does not know these instructions: every one is written as words, and run on the small model below, which decodes the words again

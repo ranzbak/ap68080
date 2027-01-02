@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The model with 53 mantissa bits against the references of tb/unit/tb_fpu53.cpp, which the RTL unit has passed:
 //   tb/run_unit.sh fpu53 +seeds=5 +dump=$PWD/build/ref/fpu53.txt && build/ref/ref_fpu53 build/ref/fpu53.txt
 // Every line is one instruction with its operands, FPCR and FPSR, and what it must give.

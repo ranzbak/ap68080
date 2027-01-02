@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # syn/netlist_regress.sh must see what synthesis changes: faults of doc/TRAPS.md put back into a copy of rtl/.  For each the
 # programs must pass on the RTL alone and fail on its netlist.  On the VM; 8 minutes for each fault.
 # Usage: syn/test/netlist_test.sh [nosim] [v1] [v10]

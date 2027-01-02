@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The chipset's writes (ap68080_snoop.sv) in front of the real fetch unit: no stale instruction, no stop.
 //   +rounds=<n> (300) +seed=<n> (1)
 // Memory: LINES lines, half of them in the sets of the other half; each write of the bench makes the 32 words of a line MOVEQ #version.

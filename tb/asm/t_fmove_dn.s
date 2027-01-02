@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; A double in a data register (68080, doc/ISA.md 3.3): FMOVE.D and other operations from D0, D3 and D7 and FMOVE.D to them, each
 ; against the same instruction with the operand in memory: FPn, FPSR, the exception, all 64 bits of Dn; Bn, which shares the wide
 ; register with the upper half of Dn, stays.  On a 68040 (or a core without the 68080's instructions) both trap to vector 11.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """E14: wrong predictions by kind of branch: Bcc.S over one instruction (the 68080 executes that one conditionally) against the rest.
 Usage: predicate.py <trace>   The predictor is the gshare of E2b, 4096 counters; per 1000 instructions."""
 import sys, collections, pipe, sweep

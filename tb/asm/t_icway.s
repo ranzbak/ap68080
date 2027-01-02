@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; The instruction cache uses all four ways of every set (doc/MEMORY.md section 2): straight code of up to 30 KB is not read again in its second round.
 ; For every step and span: code is written into memory that was never fetched, one line of 64 bytes at every step (64: every set, 128: every other one, and a
 ; branch at the end of a line's first 16 bytes), and called twice.  The bench counts the beats of code read there ($F2CC); printed: $0SSSPPPP, step and span / 16, then the

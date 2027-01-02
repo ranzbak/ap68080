@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 //--------------------------------------------------------------------------//
 // tb_ap68080.sv - runs an assembled self-checking program on the core      //
 //                                                                          //

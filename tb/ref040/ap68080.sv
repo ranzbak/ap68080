@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The AP68040 behind the AP68080's ports: the superproject's bridge, with nothing posted so that write bus errors
 // reach the program.  tb/ref040/build.sh builds the benches with it, to check the benches and the test lists
 // before the new core can run them.  Not part of the core.

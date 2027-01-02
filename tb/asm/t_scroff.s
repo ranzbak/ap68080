@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080 (S04, EXT_SCREEN; without it there is nothing to test): a picture is switched off, the mode first, so the address of 0 is asked (first pass) while ext_scr is high, and ext_scr falls before its second pass.
 ; The mode of the next picture must be pushed: it is not the store that was asked.  At every clock of the fall; the clock it is about comes only with +wait=rand +noburst +slowack=6.  Reported: 256 * the case + 1 (not pushed), 2 (a push for nothing).
 FAILREG	equ	$F100

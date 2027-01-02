@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080 (S04): the data cache and a screen unit whose pictures lie in cached memory (EXT_SCREEN; without it there is nothing to test; with EXT_MAP only the lists of modes).  tb/unit/tb_extw.sv +screen has the random programs.
 ; $02xxxxxx (DTT0) is copyback, $00xxxxxx (DTT1) noncachable: what memory holds.  $F2FC bit 4: a mode is on; bit 5: the unit's registers name a picture (hold).  +define+EXT_IDLE=12, the bench's default.
 ; The number that is reported at a failure: 256 * the case in its list + one of these

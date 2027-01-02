@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080 (T083): the data cache beside a unit that writes to memory (EXT_WRITER; without it there is nothing to test).  tb/unit/tb_extw.sv has the random programs.
 ; $02xxxxxx (DTT0) is copyback, $00xxxxxx (DTT1) noncachable: what memory holds.  A poke with bit 0 of $F2FC is the unit's write.  +define+EXT_IDLE=12, the bench's default.
 ;   1  stores are copyback: memory does not have them		2  a store into the unit's registers pushes 300 dirty lines, all

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // D2: from the words of an instruction to a record (drec_t) with its first micro-instruction and its two operand
 // addresses worked out.  Functions and exception rules: ap68040_decode.sv.  Three clocks, nothing in them ever waits
 // (ap68080_issue.sv has room for what is on the way):

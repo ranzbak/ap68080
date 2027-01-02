@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The mantissas of FDIV and FSQRT (T067): three digits of 18 bits, each an estimate from the remainder and a table's
 // value for 1 / a or 1 / (2 sqrt x), then taken out of the remainder exactly.  tools/fdiv.py makes the table, explains the
 // method and proves that q (54 places, times 2) is the result, or one unit in place 54 above it: then the remainder is negative.

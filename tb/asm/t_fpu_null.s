@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; FSAVE writes a NULL frame until the FPU has been used (since reset, or since FRESTORE of a NULL frame).  Every instruction that is none
 ; of the conditional ones uses it, also when it moves no FP number: M68000PRM FSAVE, MC68040UM 9.8.
 ; Failure: the number of the case; the frame's long word goes to $F104.

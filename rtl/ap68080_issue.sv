@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // D3: records to micro-operations, up to two of them a clock.  From ap68040_useq.sv: the meaning of every field of the microcode word is the same.
 //
 //   queue   records of D2 (16, one queue for each lane of D2); `stall`, a register, holds fetch when it is half full: D2 never waits

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T083 on the VM: the core alone, two pipes, at 8.815 ns, without and with EXT_WRITER.  Needs 8 cores and 28 GB, about an hour.
 #   ext0_114  EXT_WRITER=0      ext1_114  EXT_WRITER=1
 # Exit 1 if a fit or a check fails, if WNS is under +0.2 ns, or if EXT_WRITER=1 has more than 300 LUTs more.  Without it the core should be what main gives (T081's gate: 29,207 LUTs, +0.276 ns): printed, for main

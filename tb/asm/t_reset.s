@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: the caches and the two resets (doc/MEMORY.md section 4).  Before a reset of the core the bench raises rst_req and waits for
 ; rst_ack, as the wrapper has to.  The bench's memory repeats every megabyte: $01 noncachable, $02 copyback, $03 write-through.
 ; assembled with vasmm68k_mot -Fbin -m68040 -no-opt

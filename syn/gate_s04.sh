@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task S04 on the VM: the core alone, two pipes, EXT_WRITER=1, at 8.815 ns, without and with EXT_SCREEN.  Needs 8 cores and 28 GB, about an hour.
 #   scr0_114  EXT_SCREEN=0      scr1_114  EXT_SCREEN=1
 # Exit 1 if a fit or a check of the log fails, if WNS is under +0.2 ns, or if EXT_SCREEN has more than 60 LUTs more.

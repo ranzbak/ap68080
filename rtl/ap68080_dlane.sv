@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // D2, one lane: from the words of an instruction to a record (ap68080_decode.sv).  LONG=0, lane 1: only instructions that
 // lane1() of tools/ucode.py allows, of at most 3 words and without full extension words; without exceptions, FPU, AMMX, B and E registers
 `default_nettype none

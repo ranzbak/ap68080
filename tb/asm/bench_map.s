@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T086: the CPU beside a unit that is at work, a measurement: DEFS="+define+EXT_WRITER=1", with and without +define+EXT_MAP=1.  Stamps are the clocks of a loop.
 ; tag $1xx nothing is in use, $2xx a job is running and the CPU works in fast RAM that it does not use, $3xx ... in the job's own target
 ;   1  fill 48 KB, MOVE.L D0,(A0)+		2  copy 24 KB, MOVE.L (A0)+,(A1)+

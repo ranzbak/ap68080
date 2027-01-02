@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # from the repository's root: make -f ref/Makefile; or make -C ref
 ifeq ($(wildcard ref/Makefile),)
 all test:

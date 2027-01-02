@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // FDIV and FSQRT in every precision and mode: the FPU against the one before T067, one operation at a time.
 // top: fdiv_pair
 //   +n=<operations> (100000) +seed=<n> (1)

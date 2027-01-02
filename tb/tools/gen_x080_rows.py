@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Programs for the 68080's integer additions out of the reference model's unit tests (ref/test_x080.cpp, whose expected
 values are from the manual): one program per row of doc/ISA.md 3.1, tb/asm/t_x080_<row>.s, and t_x080_off.s for X080 = 0.
 
@@ -15,7 +15,7 @@ ROWS = [                                 # tests by the start of their name; els
 ]
 # LOAD (a7)+ reads above $7FFF, where a word address does not reach; t_m16u has MOVE16; PCR: T043; VBR is the program's here; no FPU registers here
 SKIP = r'LOAD \(a7\)\+|MOVE16|MOVEC (pcr|d0,pcr|vbr|d1,pcr)|PCR|FMOVE'
-HEAD = r'''; SPDX-License-Identifier: GPL-2.0-only
+HEAD = r'''; SPDX-License-Identifier: GPL-2.0-or-later
 ; %s
 ; Written by tb/tools/gen_x080_rows.py from ref/test_x080.cpp.
 ; Each test: registers and memory loaded, its instruction at CODE between ILLEGALs, everything compared behind it.  Failure

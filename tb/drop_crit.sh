@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # drop_crit.sh [PLANT=1] [SEEDS=<n>] "<B2B> <LINE_WB> <SCREEN>" ..: a unit's write drops a line of the data cache in the clock in which a CPUSHP or CPUSHA looks at its set (H02 step C, the critic's).
 # tb_extw with a unit that aims its writes, on a copy (build/drop).  Counted for each configuration:
 #   page       the bench's "a CPUSH goes on as another": a CPUSHP went on in another page

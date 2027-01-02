@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; Critic's random FPU program for tb/f02_crit/fpu.sh (the core before and after the change, every output at every clock).  It judges nothing by itself.
 ; Each round: three registers with random images of every class, a random FPCR, a random operation (arithmetic, stores, unimplemented ones, every
 ; format), one or two instructions behind it, FNOP.  The handler stores the FSAVE frame, then often overwrites words of it with random ones, FRESTOREs

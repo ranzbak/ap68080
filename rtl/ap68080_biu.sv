@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Bus unit: runs one job at a time on the memory port (handshake: doc/MEMORY.md section 5).  Jobs, in this order when
 // several wait: a store, a data read (line fill, or single reads), an instruction line.  So a read that is asked for
 // when the store buffer is empty sees every store.

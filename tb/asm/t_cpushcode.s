@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: code that empties the caches under itself, as WHDLoad's resload does (nop; cpusha bc; nop; movec d2,cacr; nop; cinva bc; nop;
 ; movec cacr,d2), copied to every place of a line, beside dirty lines, with every cache mode before and behind it.  Found on the board (Frontier).
 ; Test number: 1000 * pass + place in the line (0 to 62); 9999: an unexpected exception, its vector offset in d6, its PC in a6

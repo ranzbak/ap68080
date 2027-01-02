@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T074 on the VM: the core alone with two pipes and with one, both at 8.815 ns.  Needs 8 cores and 28 GB, about an hour.
 #   skel2_113  PIPES=2 FUSE=1      skel1_113  PIPES=1
 # Exit 1 if a fit or a check fails, if WNS is under 0, or if a path that T074 has touched has more than 9 levels: the state machine of CPUSH

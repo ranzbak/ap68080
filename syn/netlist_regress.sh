@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # The core as Vivado builds it runs the programs (doc/VERIFICATION.md section 6, doc/TRAPS.md V5):
 #   1. synthesis with the image's options (syn/netlist.tcl; 7 minutes, skipped when rtl/ is as it was), syn/check_log.sh on its log
 #   2. the netlist drives the bus of tb_ap68080, the RTL runs beside it and every output is compared at every clock

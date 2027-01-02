@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """check_util.py must pass T067's report (util_good.rpt, two pipes), alone and as a part of an image, and fail on each fault below."""
 import os, re, subprocess, sys, tempfile
 

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T027: runs FPU instructions that a 68040 leaves to software through the FPSP of 68040.library, in the reference model.
 ;
 ; tools/fpacc_ref.py puts the relocated library at LIB and the calls at RECS.  The library's own start-up code runs here

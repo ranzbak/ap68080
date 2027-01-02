@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The adversary of EXT_MAP (T086, by its critic): random code, no rules for its registers; the real units' reach; memory and cache compared with a shadow of what has committed.
 // As tb_h01crit, but with the screen unit's own registers and raster (EAGA, rtl/eaga of MinimigAGA_TC64) in place of a model of them, a driver and resets.
 // LIB=<its rtl/eaga> tb/run_unit.sh h01real [+first=<n>] [+seeds=<n>] [+ln=<clocks a line>] [+case=1..13: a finding, the seed moves its timing] [NAME=value ...]; tb/run_h01crit.sh: all of it

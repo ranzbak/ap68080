@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # A program on the core in lock step with the reference model: tb/lockstep.cpp compares every commit.
 # Usage: tb/run_lock.sh <program> [+self] [+corrupt=reg|wide|sr|pc|stdata|staddr|fp] [+corrupt_at=<commit>] [+plusarg ...]
 # +self: the model against itself (+x080=0: without the 68080 part, for t_fpu), no simulator (this is the only mode while rtl/ap68080.sv does not exist).

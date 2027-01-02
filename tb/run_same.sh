@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Another checkout's core beside this one on the same inputs, every output compared at every clock (syn/sim/ap68080_pair.sv, there with
 # the netlist): is a change behind a switch nothing with the switch off?  An input that the other core does not have must be 0 in the programs.
 # So t_vec20 must differ from a core without ipl_v20, and says that the comparison sees something.

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: a group cut in front of the branch in its second slot: the next instruction is that branch, not what is at its target.
 ;   1     trace, BRA, BSR and a predicted Bcc behind another instruction: the exceptions' addresses, in order
 ;   2     the push of a BSR has an access error, the instruction in front of it has not

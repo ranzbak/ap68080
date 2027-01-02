@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // DC1 to DC3 and the store buffer (doc/MEMORY.md sections 2 and 3): DC_KB Kbytes, 4 ways, 64-byte lines, write-through or
 // copyback with a dirty bit for each 16 bytes.
 //

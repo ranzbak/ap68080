@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """T067: the table behind FDIV and FSQRT (rtl/ap68080_fdiv.sv), and the proof that they are correctly rounded.
 
   tools/fdiv.py           proves the bound, then writes rtl/gen/ap68080_fdiv_rom.svh

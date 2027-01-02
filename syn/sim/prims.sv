@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The Artix-7 primitives of the core's netlist, small and two-state, for Verilator (syn/netlist_regress.sh).
 // Written from UG953 and checked against Vivado's own models by syn/test/prims_test.sh.  What is not modelled stops the run
 // ($fatal at time 0): no inverted clocks, ECC, cascades, two clocks.

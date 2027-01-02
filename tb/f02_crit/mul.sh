@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Critic's check of dea3b8e: the FPU's multiplier, cut out of ap68080_fpu.sv as it stands in git, before and after, in lock step with random
 # stalls, and against 53 x 53 bits of integer arithmetic.  ./mul.sh [clocks]   MUT=<sed expression>: a planted fault in the new one
 # Why this is enough: no kill reaches these registers (only ce).  Every width is checked below for the largest partial products, and with no

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: pairs whose first instruction is a store, MOVEA.L Rn,An, NEG or NOT, or ends with a store of its own (MOVE from memory to memory, PEA):
 ; doc/ARCHITECTURE.md section 4, PAIR_ST, PAIR_MA, PAIR_LU, PAIR_UN.  A divide in front of every place lets the instructions behind it gather in the queue;
 ; every place comes with none and with one more in front, so both ways to pair them are there, and three times, for the caches.

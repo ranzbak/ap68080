@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: a store into code counts from the very next instruction on (doc/ISA.md C18, doc/MEMORY.md section 4), without CINV or CPUSH.
 ; The program runs in the mirror of the bench's memory at $02000000, whose cache mode DTT0 sets, in four passes: write-through, copyback,
 ; without the data cache, without both caches.  assembled with vasmm68k_mot -Fbin -m68040 -no-opt

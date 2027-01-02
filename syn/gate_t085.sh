@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T085 on the VM: the core alone with two pipes at 8.815 ns, FPU_BANK=0 and 2, beside the same two fits without T085.  Needs 16 cores and 56 GB, about an hour.
 # First, for the VM has no .git:  mkdir -p obj/base_t085 && git archive be8ebfc rtl syn tools | tar x -C obj/base_t085
 # Exit 1 if a fit or a check fails, if WNS is under +0.2 ns, or with more than 100 LUTs more than without T085.  (The placement alone moves the WNS of a fit by 0.4 ns: read it beside its base.)

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; The frame of an FPU trap shows the operation that trapped, whatever FPU instruction stands behind it (a load, a store, FMOVEM, FSIN, FREM, ...),
 ; directly or with integer instructions in between, and whatever the FPU did before: every frame must be the one of the same trap with FNOP behind it.
 ; Failure: the cause (1 DZ, 2 SNAN, 3 OVFL, 4 UNFL, 5 INEX2, 6 FREM) * 100 + the instruction behind it (flw); $F104: the word of the frame, twice

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Random programs for lock step with the reference model (doc/VERIFICATION.md section 3); tb/run_rand.sh runs them.
 
   tools/rand/gen.py <first seed> <count> <directory>            <directory>/r<seed>.hex for each
@@ -812,7 +812,7 @@ def main(argv):
         Path(out, 'r%d.hex' % seed).write_text('\n'.join('%04x' % w for w in m) + '\n')
         if '--asm' in flags:
             names = {}
-            s = ['; SPDX-License-Identifier: GPL-2.0-only', '; Written by tools/rand/gen.py %d%s: only of use in lock step (tb/run_lock.sh).' % (seed, ' --drop ' + ','.join(map(str, sorted(drop))) if drop else ''),
+            s = ['; SPDX-License-Identifier: GPL-2.0-or-later', '; Written by tools/rand/gen.py %d%s: only of use in lock step (tb/run_lock.sh).' % (seed, ' --drop ' + ','.join(map(str, sorted(drop))) if drop else ''),
                  "\tinclude\t'../../tools/rand/frame.s'"]
             for a in sorted(t):
                 s.append('\torg\t$%X' % a)

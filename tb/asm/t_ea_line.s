@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T015: operands that cross a 64-byte line and a 4 KB boundary, and long instructions that do.
 ;
 ; Every routine under T runs with a0 = base + offset for the offsets -8 to 4 and a1 at a boundary of its own (base + $840, -8 to 7

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: a store over a line end, where there is no memory: two bus errors, some clocks apart (doc/MEMORY.md section 4).  Whatever
 ; else asks for the instruction boundary in between (an interrupt, a changed instruction cache), both are access errors with
 ; a frame of their own; the second is no double fault.  (The model alone makes one of the two, so the number is not tested.)

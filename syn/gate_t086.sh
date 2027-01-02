@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T086 (H01 of the superproject) on the VM: the core alone, two pipes, EXT_WRITER=1 EXT_SCREEN=1, at 8.815 ns, without and with EXT_MAP.  Needs 8 cores and 28 GB, about an hour.
 #   map0_114  EXT_MAP=0      map1_114  EXT_MAP=1
 # Exit 1 if a fit or a check of the log fails, if WNS is under +0.2 ns, or if EXT_MAP has more than 250 LUTs or more than half a block RAM more.

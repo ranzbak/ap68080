@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The integer unit, the caches and the exceptions of the reference model (ap68080_ref.h).
 // UM = MC68040UM (MC68040RC25A.PDF), PRM = M68000PRM.
 #include "ap68080_ref.h"

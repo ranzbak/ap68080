@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T022 on the VM: the core that sees the chipset's writes into code (ap68080_snoop.sv, a third copy of the tags).  Needs 7 cores and 32 GB, about an hour.
 #   skel_137            the core alone at 7.315 ns
 #   full_128            the core in a device filled like the final image (13 filler blocks, as in T012), at 7.815 ns

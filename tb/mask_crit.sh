@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # mask_crit.sh <folder> [<fault 1..6>]: a copy of rtl/, tb/ and tools/ in which the data cache watches its own pushes (T086c: a way without a valid tag has nothing to write).  The critic's.
 # Any bench runs in the copy then.  At the end "CRIT mask: ..."; FAIL and the end if
 #   lost   a push clears the dirty bit of a block of a valid line that it has not written since the look at the set

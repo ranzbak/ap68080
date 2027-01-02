@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # The core for an Intel Cyclone V with Quartus Prime Lite 20.1 (T051): syn/quartus/run.sh [map|fit]
 #   map   analysis and synthesis (3 to 5 minutes, 2.5 GB)
 #   fit   ... then place, route and timing, the ports as virtual pins (13 minutes)

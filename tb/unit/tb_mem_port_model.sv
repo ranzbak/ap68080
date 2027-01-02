@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // A small bus master against tb/mem_port_model.sv, in every mode: data, burst order, wait clocks, bus errors, snoops, and the
 // model's own handshake checks (each must fire).
 module tb_mem_port_model;

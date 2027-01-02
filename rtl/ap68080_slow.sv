@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Shifts, rotates, BCD, PACK and UNPK (ap68080_units.sv).  Function and flags: ap68040_alu_slow.sv; tb/unit/tb_slow.sv
 // compares the two.
 //

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Planted faults: every one must be found by the one test that it names (doc/VERIFICATION.md section 4).
 # Usage: tools/mutants/run.sh [patch file ...]      no file: all of tools/mutants/.  JOBS=<n> (2) builds and simulations at a time
 # A patch file: "fault: <what is wrong>", "test: <command>", then the output of diff -U0.  The command is one of tb/, or

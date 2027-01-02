@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # syn/sim/prims.sv against Vivado's models, for all that a netlist uses (prims_test.py), and faults in ours that must show.
 # Usage: syn/test/prims_test.sh [net.v] (build/netlist/main/net.v).  Needs iverilog and Vivado's data directory (UNISIMS).  A minute.
 cd "$(dirname "$0")/../.." || exit 1

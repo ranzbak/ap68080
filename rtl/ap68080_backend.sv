@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // RR to WB: the wiring of register files, address stage, data cache, execute, commit and bus unit.
 `default_nettype none
 module ap68080_backend

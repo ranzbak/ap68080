@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T020: what CACR's enable bits do when they are cleared over a filled cache.
 ; - Instruction cache, IE off: the program runs what is in memory (a changed routine, without CINV).
 ; - Data cache, DE off: only filling stops; a hit is still served, as on a 68040 (AP68040 rtl/ap68040_dmu.sv: cputest on real boards

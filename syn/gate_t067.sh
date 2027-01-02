@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T067 on the VM: FDIV and FSQRT with 18 bits a step.  Needs 12 cores and 48 GB, about an hour.
 #   fpu_128             first and by itself, minutes: the FPU in its shell of registers at 7.815 ns; if it fails, the others are not started
 #   old_137, skel_137   the core with one pipe at 7.315 ns, before the task and now: what it costs

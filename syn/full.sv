@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // T012: the core in a device filled by NF blocks of syn/filler.sv on a second, relaxed clock (17.63 ns); they compete for
 // placement and routing as the rest of an image does.  A register at every port of the core, so that its ports are timed.
 // NB of the blocks have block RAMs: the rest of the design has 68 tiles.

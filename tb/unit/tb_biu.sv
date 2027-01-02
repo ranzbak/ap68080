@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The bus unit alone: random stores, data reads and instruction lines against a memory with random waits, refused bursts and bus errors.
 // B2B=<0, 1> (STORE_B2B)  LONG=<0, 1> (LONG_LINE)  +n=<stores> (200000) +seed=<n> (1)
 // Checked at every clock: each store goes out once, alone, in order, with its bytes and nothing else, lowest address first; w_end, w_addr, w_data and w_bad belong to it;

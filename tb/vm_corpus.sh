@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # The cputest corpus as a long run on the VM (T019), in pieces that a later run, also on another VM, continues.
 #
 #   mkdir -p obj/fpu && cp -r <superproject>/findings/ap040-pipelined/tests/cputest/fpu/F* obj/fpu/      (once: the FPU groups)

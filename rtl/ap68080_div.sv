@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The integer divide, 64 by 32 bits, signed or not: two steps of 16 bits with a reciprocal, on multipliers.
 //
 //   0  start: the divisor's leading zeros                        5  the reciprocal, a straight line: rec = c0 - c1 * x

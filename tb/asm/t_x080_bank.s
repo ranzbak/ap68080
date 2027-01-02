@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080, 68080 integer additions: bank
 ; Written by tb/tools/gen_x080_rows.py from ref/test_x080.cpp.
 ; Each test: registers and memory loaded, its instruction at CODE between ILLEGALs, everything compared behind it.  Failure

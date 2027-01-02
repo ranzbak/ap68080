@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # T062f on the VM: fits of the fetch unit alone (syn/fetch_fit.sv: a register at every port) at 8.815 ns.  Needs 14 cores and 32 GB.
 #   before   the RTL of main before T062f (syn/gate_t062f/before.patch takes the changes out again)
 #   items12  only T062's items 1 and 2: queue written with r_v, a copy of the read pointer (items12.patch)

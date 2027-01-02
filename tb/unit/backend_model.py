@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Programs for tb_backend.sv with what every micro-operation must commit: backend_model.py <seed> <pipes> <file> [flat] [odd]
 
 flat: the groups of two are given as two groups, for a back end with one slot.  odd: jumps through registers and memory also go to

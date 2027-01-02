@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; doc/ISA.md C8: MOVE SR,<ea> in user mode.  68040: privilege violation, nothing written, no address register changed.  68080: it runs.
 	include	"asm/conf.i"
 setup	macro

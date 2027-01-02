@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; doc/ISA.md C21: MOVE16 with address bits 3-0 not zero.  68040: ignored, the lines that hold the addresses are moved.  68080: 16
 ; bytes from and to any address.  An (An)+ grows by 16 on both, from the value it had.
 	include	"asm/conf.i"

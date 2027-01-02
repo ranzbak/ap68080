@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // DC1 to EX of the slots: operand read in DC3, one ALU per slot, flags, branch resolution.
 //
 // Operands a and b are read in DC3, three clocks before the write back of the group in front of the one in EX: every

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T030 on the VM: the core with the 68080's integer additions (BANK, E and B registers, MACL).  Needs 7 cores and 32 GB, about an hour.
 #   skel_137            the core alone at 7.315 ns
 #   full_128            the core in a device filled like the final image (13 filler blocks, as in T012), at 7.815 ns

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Does the core as convert.py writes it for Quartus still do the same?  All programs of tb/run_tests.sh (or those named) on both,
 # every result line with its clock count must be equal.  JOBS=<n> simulations in parallel (2).  Needs VASM.
 #   hzsim.sh run $PWD . -- env VASM=/root/tools/vasmm68k_mot JOBS=6 bash syn/quartus/same.sh

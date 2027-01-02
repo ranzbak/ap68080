@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T069 on the VM: the core alone with two pipes, with its new pairs and without them, and with one pipe, all at 8.815 ns.  Needs 12 cores and 48 GB, about an hour.
 #   skelr_113  PIPES=2 (PAIR_ST, _MA, _LU, _UN = 1)      skel2_113  PIPES=2, the four = 0      skel1_113  PIPES=1
 # Exit 1 if a fit or a check fails, if WNS is under 0, if the four rules cost more than 300 LUTs, or if a path that starts or ends in issue, or goes to the

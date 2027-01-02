@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The models of syn/sim/prims.sv against Vivado's own, in every way the netlist uses them.
 
 prims_test.py <net.v> <out.v> writes a bench for iverilog: one pair (vendor's model, ours as my_<name>) for each primitive of the

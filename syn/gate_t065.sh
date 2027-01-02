@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T065 on the VM: the core alone with two pipes and with one, both at 8.815 ns, and the divider alone.  Needs 9 cores and 34 GB, about an hour.
 #   skel2_113  PIPES=2 FUSE=1      skel1_113  PIPES=1      div_113  ap68080_div
 # Exit 1 if a fit or a check fails, if WNS is under 0, if the divider has more than 450 LUTs (the old one: 832) or not its one RAMB18, or if a path

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; PCR (MOVEC $808, doc/ISA.md C11) in the three settings of PCR_MODE, which the bench gives in bits 5 and 6 of $F2E8:
 ; 0 never there, 1 there after the key, 2 always there.  Without X080 (bit 3) never.
 ; In the frame of t_conf_c*.s the two expectations of a check are here: PCR hidden, as on a 68040; PCR there.

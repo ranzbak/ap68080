@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // D3, clocks I1 and I2 of one slot: from a record and a microcode word to a micro-operation (ap68080_issue.sv).
 //
 // S1: slot 1, for instructions of one uop that ap68080_pair.svh has with `s1`.  It leaves out what none of them needs: jumps, MOVEM, pointers,

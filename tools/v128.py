@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The one table of the 128-bit AMMX's opcodes (T087).  When Apollo moves one, this file changes and nothing else.
 
   tools/v128.py           writes rtl/gen/ap68080_v128.svh, ref/gen_v128.h, tb/asm/v128.i

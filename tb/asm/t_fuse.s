@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: a Bcc in one group with the instruction that sets its flags (FUSE, ex_t.lb).  The branch goes by a random bit, so half of its
 ; predictions are wrong, and the instruction on the path that was wrong is in EX when that is known.  It must not leave anything behind: every
 ; place counts the times when it was on the right path, and that has to be the number of ones.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T075 on the VM: the core alone with two pipes and with one, both at 8.815 ns.  Needs 8 cores and 28 GB, about an hour.
 #   skel2_113  PIPES=2 FUSE=1      skel1_113  PIPES=1
 # Exit 1 if a fit or a check fails, if WNS is under 0, if the data cache has more than 30 LUTs more than with T074 (gate_t074.sh at 137284a: 1,460 with two pipes,

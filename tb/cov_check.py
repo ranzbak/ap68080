@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Points of tb/cov_points.txt that the programs do not hit.
 
   tb/cov_check.py                                   what the random programs reached: COV=1 tb/run_rand.sh writes build/rand/cov/

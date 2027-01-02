@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # FDIV and FSQRT against the FPU before T067 (one bit a clock), both at once: tb/run_fdiv_old.sh [+n=<operations>] [+seed=<n>]
 # OLD=<revision> (31f9f2e).  Without git (the VM) tb/unit/fpu53_sh_old.sv must be there already: PREP=1 only makes it.
 cd "$(dirname "$0")/.." || exit 1

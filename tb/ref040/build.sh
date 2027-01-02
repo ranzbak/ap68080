@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # tb/build_sim.sh with the AP68040 as the core, its MMU registers forced to the EC040 behaviour of doc/ISA.md
 # section 4: writes to TC, URP, SRP and MMUSR and PTEST's result do nothing.  Prints the simulator's path:
 #   SIM=$(tb/ref040/build.sh) tb/run_tests.sh ...

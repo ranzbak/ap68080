@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // WB: a group commits here, or everything from it on is killed; and everything that is not the next instruction starts
 // here: exceptions, trace, interrupts, STOP, RESET (doc/ARCHITECTURE.md sections 3 and 6).
 //

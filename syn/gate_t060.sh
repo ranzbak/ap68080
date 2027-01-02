@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T060 on the VM: the core alone with two pipes and with one, both at 8.815 ns.  Needs 8 cores and 32 GB, about an hour.
 #   skel2_113  PIPES=2      skel1_113  PIPES=1
 # Exit 1 if a fit or a check fails or if WNS is under 0.  The LUTs of the second pipe are the difference (doc/BUDGET.md has 4,700 for it).

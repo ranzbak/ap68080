@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080 (T029): stores of the FPU to a write-protected region (T020), each behind operations that run beside the CPU: one access error
 ; each, nothing done twice, the operations in front of it done.  FMOVEM to -(An) is left out: the EA in its frame differs from the model.
 ; assembled with vasmm68k_mot -Fbin -m68040 -no-opt; in lock step with the model (tb/run_lock.sh)

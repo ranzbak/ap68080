@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; ipl_v20: a level 4 that goes to vector 20 (VBR + $50) in place of autovector 28.  Two devices, as in the machine: device 4
 ; (autovector) hides device 2 (vector 20) on the pins while both ask.  A handler answers its own device and shows its number:
 ; `seq` collects them, the first one in the upper digit.  Every handler checks the frame's format word and its own SR.

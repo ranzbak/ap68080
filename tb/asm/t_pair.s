@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: events at and between the two instructions of a group (doc/ARCHITECTURE.md section 4).  A divide in front of every place lets the
 ; instructions behind it gather in the queue, so that they go in pairs; every place comes with none and with one more in front, so both
 ; ways to pair them are there.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The WinUAE cputest corpus on the reference model alone: takes the place of the simulator in tb/run_cputest.py
 // (CPUTEST_SIM=$PWD/build/ref/ref_cputest), with the plusargs, the records and the checks of tb/tb_cputest.sv.
 // The monitor program is not needed: the round's registers go straight into the model.

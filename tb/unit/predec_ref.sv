@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Reference for tb_predec.sv: the fetch unit's predecoder of one word as it was before F02, from the decoder's own table.
 `default_nettype none
 module predec_ref import ap68040_pkg::*, ap68040_upkg::*, ap68080_pkg::pdl_t; #(

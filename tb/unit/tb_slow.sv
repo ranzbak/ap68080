@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // ap68080_slow against ap68040_alu_slow, which runs on the board: every operation, size and count, random operands.
 // +seeds=<n>: passes over all of them (20).
 module tb_slow;

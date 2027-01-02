@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # What area synthesis of single units saves and costs in time: the core alone with two pipes, opt_design as in the image.
 #   area_0    nothing    area_all  FPU, AMMX, bit fields, divide    area_most  the same without the FPU
 # Needs 6 cores, about an hour.  Exit 1 if a fit fails or a unit named did not get the property.

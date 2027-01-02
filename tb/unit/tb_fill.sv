@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The core while lines are being filled (doc/MEMORY.md section 2): random programs of loads and stores to a few lines, most of them of one
 // set, straight through cold code.  +seeds=<n> (20) +first=<n> (1) +noerr  LONG=1: LONG_LINE
 // Beside the program: chipset writes to the line on the bus (which change nothing), and in every second seed bus errors, each once, on any

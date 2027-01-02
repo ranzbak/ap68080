@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T084 on the VM: the core alone with two pipes and with one, both at 8.815 ns.  Needs 8 cores and 28 GB, about an hour.
 #   skel2_114  PIPES=2 FUSE=1      skel1_114  PIPES=1
 # BASE=<fetch unit of main> (git show e38bf92:rtl/ap68080_fetch.sv > <file> first: the VM has no .git): skel2_114 is fitted with it too, in a copy (base2_114), for the

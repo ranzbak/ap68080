@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """FINT and FINTRZ (doc/ISA.md section 5): operands of every class and size, the results in the four rounding modes by exact
 arithmetic (fractions; round, math.trunc, floor, ceil of Python).  With an argument the same for FMOVERZ and FMOVEURZ.
 
@@ -64,7 +64,7 @@ if len(sys.argv) > 1:
         n = v.numerator.bit_length() - v.denominator.bit_length()
         n -= v < Fraction(2) ** n
         ops.append((0, 16383 + n, int(v / Fraction(2) ** n * TOP)))
-    print(r"""; SPDX-License-Identifier: GPL-2.0-only
+    print(r"""; SPDX-License-Identifier: GPL-2.0-or-later
 ; FMOVERZ and FMOVEURZ FPn,<ea> of a long, a word, a byte.  Written by tb/tools/gen_fint.py rz.
 ; Failure: 1 Dn, 2 FPSR, 3 memory, 4 and 5 OPERR enabled (the exception, Dn unchanged), 6 without the 68080's instructions: it is an
 ; FMOVE, 9 an exception; $F104 gets the operand's number, the command word, what came and what should have.
@@ -180,7 +180,7 @@ for x in range(-3, 56):                             # every place of the binary 
 for e in (1, 16000, 16322, 16323, 16370, 16442, 16443, 16444, 17000, 0x7FFE):         # far exponents: no pipeline
     ops += [(0, e, TOP), (1, e, ones)]
 ops = list(dict.fromkeys(ops))
-print('; SPDX-License-Identifier: GPL-2.0-only')
+print('; SPDX-License-Identifier: GPL-2.0-or-later')
 print('; FINT and FINTRZ in hardware.  Written by tb/tools/gen_fint.py: %d operands, the results in the four rounding modes.' % len(ops))
 print(r'''; Each operand in every mode, in one of the three precisions (FINT ignores them: PRM, "extended precision"), and once more with an
 ; exception enabled that does not come (the slow way through the FPU); from a register and as an extended number in memory.  Then

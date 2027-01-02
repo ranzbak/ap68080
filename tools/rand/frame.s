@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: the fixed part of the random programs of tools/rand/gen.py: vectors, handlers, tables.  gen.py assembles it
 ; once and puts code, data, lengths and the second vector table over it.
 ; An exception whose stacked PC is that of the instruction itself goes on behind it: `lens` has the length of every

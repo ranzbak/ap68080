@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; doc/ISA.md C9: SR bit 11, the Apollo bit.  68040: it does not exist, ORI and ANDI to SR are privileged.  68080: a user program sets
 ; and clears it, exactly with ORI #$0800,SR and ANDI #$F7FF,SR, and it reads back as written.
 	include	"asm/conf.i"

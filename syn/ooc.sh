@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # One out-of-context fit: syn/ooc.sh <name> <top> <period ns> [NAME=value ...]
 # Results in build/syn/<name>/: result.txt (one line, also printed), util.rpt, hier.rpt, top20.rpt, timing.rpt, vivado.log.
 # Several fits can run at the same time under different names. The environment reaches ooc.tcl:

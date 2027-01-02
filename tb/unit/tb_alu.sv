@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // ap68080_alu with its control word against ap68040_alu, which runs on the board: every operation code, size, condition and
 // CCR, random operands with a bias to equal ones, opposite ones and few bits.  +n=<cases> (8000000).
 module tb_alu;

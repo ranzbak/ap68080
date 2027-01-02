@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: BSUN is taken in front of the conditional (MC68040UM 9.7.1, a pre-instruction exception), so FScc and FDBcc have
 ; written nothing: no destination, no memory, no address register, no counter.  Found by tools/rand/gen.py (seeds 20, 28).
 ;

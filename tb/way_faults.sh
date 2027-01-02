@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Planted faults of the way that the store of an FP register takes (f_way in ap68080_agen.sv): the check in ap68080_units.sv must find each (C04), and nothing without one.
 # Works on a copy (build/way).  Last line: FAULTS PASS or FAULTS FAIL.
 cd "$(dirname "$0")/.." || exit 1

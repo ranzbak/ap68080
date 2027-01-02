@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Stores that had a bus error.  Their instruction has committed long ago, so the exception comes at the next instruction boundary
 // and the handler completes the write (MC68040UM 8.4.6: WB1 of the frame, a push: PD0 to PD3).  Until that boundary more stores
 // may fail: a stack keeps them, each gets its own frame, the newest first; so the handler sees the oldest first.

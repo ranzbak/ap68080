@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; State frames: what a program wrote into a BUSY or UNIMP frame comes back from FRESTORE and FSAVE in every bit the frame has, whatever
 ; frame or operation was there before; and the clocks of a task switch with an IDLE and with a NULL frame (exec does it at each switch).
 ; Failure: the number of the case; the word found goes to $F104.

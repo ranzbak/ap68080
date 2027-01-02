@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Reference model of the AP68080: the 68040 part of doc/ISA.md, one instruction per step() (doc/VERIFICATION.md
 // section 3).  Written from the manuals and the directed programs, not from the RTL: keep it that way.
 //

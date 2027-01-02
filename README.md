@@ -341,10 +341,10 @@ On the sampled cputest corpus 7,722 of 7,745 parts pass. The other 23 are listed
 
 ## Licence
 
-The whole core is free software under the **GNU General Public License, version 2**; see [LICENSE](LICENSE). If you distribute a bitstream that contains this
+The whole core is free software under the **GNU General Public License, version 2 or, at your option, any later version**; see [LICENSE](LICENSE). If you distribute a bitstream that contains this
 core, the GPL applies to it: you must offer the matching source code as well.
 
-- New files are marked `SPDX-License-Identifier: GPL-2.0-only`.
+- New files are marked `SPDX-License-Identifier: GPL-2.0-or-later`.
 - `rtl/ap68040_*`, `rtl/fpu`, `rtl/gen`, `tools`, `tb/asm` and the scripts around them started as parts of the AP68040, Copyright (C) 2026 Adam Polkosnik, "GPL v2 or later".
   They came from its [pipelined version](https://github.com/ranzbak/AP68040-pipelined).
 

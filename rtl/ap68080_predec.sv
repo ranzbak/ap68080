@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Instruction lengths, computed while a line is filled (pdl_t and its functions are in ap68080_pkg.sv):
 //   ap68080_predec   the operation words of a long word -> lengths assuming brief index extensions (pdl_t): block RAM for bits 15:6
 //                    (one, both words use it), then logic for bits 5:0.  Made by tools/ucode.py from the decoder's table (tools/isa.py)

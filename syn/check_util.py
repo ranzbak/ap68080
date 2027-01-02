@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Checks a hierarchical utilisation report (report_utilization -hierarchical, depth down to the cache RAMs) against a budget.
 
     syn/check_util.py <util_hier.rpt> syn/budget.json

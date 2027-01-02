@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080 (T074): an interrupt ends CPUSHA and CPUSHP behind the 16 bytes in progress; RTE starts the instruction again.
 ; Memory repeats every megabyte: data goes through $02xxxxxx (DTT0, copyback), $00xxxxxx (DTT1, noncachable) shows what memory holds.
 ; Every interrupt is timed, from the clock in which the bench raises it to the read of the clock by the handler's first instruction:

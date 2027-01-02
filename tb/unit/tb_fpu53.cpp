@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // ap68080_fpu (53 mantissa bits) against its references (doc/VERIFICATION.md section 2a).
 // top: fpu53
 //   +seeds=<n> (1) +seed=<first> (1) +n=<commands per seed> (20000) +maxerr=<n> (5) +notiming

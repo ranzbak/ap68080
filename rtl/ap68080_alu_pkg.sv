@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // What the ALU (ap68080_alu.sv) has to do, decoded from operation and size in the clock before EX.
 `default_nettype none
 package ap68080_alu_pkg;

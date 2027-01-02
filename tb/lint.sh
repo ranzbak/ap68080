@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # verilator --lint-only -Wall on every top in syn/tops.txt; exit 1 on any warning not waived in tb/lint_waivers.vlt.
 # A top is a module of rtl/, or the module of syn/<top>.sv, tb/<top>.sv or tb/unit/<top>.sv.
 cd "$(dirname "$0")/.."

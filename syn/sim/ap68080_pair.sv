@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // In place of the core in tb_ap68080.sv (+define+NETLIST, syn/netlist_regress.sh): the netlist drives the bus, the RTL runs
 // beside it on the same inputs, and every output is compared at every clock.  While `bad` is 0 the two are the same machine
 // for this program, clock counts included.

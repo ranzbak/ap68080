@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # A new switch is off: is the core what it was?  The core of another checkout and this one side by side on the programs of tb/asm/, every output compared at every clock (syn/sim/ap68080_pair.sv).
 # Usage: OLD=<folder with the older rtl/> [XDEFS=<+define+EXT_WRITER=1 ...>] [JOBS=<n>] syn/same_core.sh [program or pattern ...] [+plusarg ...]
 #   FAULT='s/...'   sed for rtl/ap68080_dcache.sv of this one, a planted fault: must FAIL

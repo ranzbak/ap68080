@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T016 on the VM: the core with the bit field unit and the compare for CAS, CAS2 and CHK2.  Needs 10 cores and 48 GB, about an hour.
 #   skel_137 skel_113   the core alone at 7.315 and 8.815 ns
 #   full_128            the core in a device filled like the final image (13 filler blocks, as in T014), at 7.815 ns

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The fetch unit: stages F1 to F4 and D1 (doc/ARCHITECTURE.md sections 2, 3 and 7).
 //
 //   F1  the address chosen in the clock before is in the branch cache and direction RAMs; their outputs are compared

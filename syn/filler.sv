@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // One block of filler for syn/full.sv: an AMMX unit (logic, LUT RAM, multipliers) and BR block RAMs, all fed from the
 // block before, so that nothing merges and nothing is trimmed.
 `default_nettype none

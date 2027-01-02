@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T072 on the VM: the core with FSIN, FCOS, FSINCOS and FTAN (FTRANS_HW=1).  Needs 10 cores and 48 GB, about an hour.
 #   skel_137_0, skel_137_1   the core alone at 7.315 ns with FTRANS_HW=0 and 1: what it costs
 #   full_128                 the core with FTRANS_HW=1 in a device filled like the final image (13 filler blocks), at 7.815 ns

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; FMOVERZ and FMOVEURZ FPn,<ea> of a long, a word, a byte.  Written by tb/tools/gen_fint.py rz.
 ; Failure: 1 Dn, 2 FPSR, 3 memory, 4 and 5 OPERR enabled (the exception, Dn unchanged), 6 without the 68080's instructions: it is an
 ; FMOVE, 9 an exception; $F104 gets the operand's number, the command word, what came and what should have.

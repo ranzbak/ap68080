@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Fit wrapper of ap68080_fetch: a register at every port, as in the core (EX, D2, D3 and the bus unit drive registers).
 // Without it the stall and redirect paths would start at ports and not be timed.
 `default_nettype none

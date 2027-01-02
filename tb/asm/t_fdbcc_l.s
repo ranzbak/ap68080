@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; FDBcc with an odd displacement word: the counter is all of Dn (68080, doc/ISA.md 3.3).  On a 68040 it is an address error.
 ; Failure: the test's number (99 an exception).
 	org	0

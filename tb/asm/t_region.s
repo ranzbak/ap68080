@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: accesses to devices (doc/MEMORY.md sections 1 and 3).  The bench has an Amiga's map ($F180): chip RAM at 0, fast RAM
 ; at $01000000, a device at $00DFF000 whose data accesses it logs ($F188, $F300) and whose instruction fetches it counts ($F184).
 ; Every access must be on the bus once, in program order, lower addresses first; none may come from a wrong path.

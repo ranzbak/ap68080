@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The ALU of a slot: arithmetic, logic, bit operations, condition codes; res = b OP a, flags {X,N,Z,V,C}.
 // Function: ap68040_alu.sv, with its comments on undefined flags; tb/unit/tb_alu.sv compares the two.  Different here:
 //   - the controls are registers (ap68080_alu_pkg.sv), so an operand goes straight into the adder

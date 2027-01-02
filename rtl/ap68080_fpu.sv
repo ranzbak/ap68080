@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // AP68080 FPU arithmetic: 53 mantissa bits, 15 exponent bits, full clock (doc/ARCHITECTURE.md section 9, task T026).
 // Ports, operand classes, NaN rules, status and state frames are those of rtl/fpu/ap040_fpu.v (the reference; its
 // comments explain the 68040 behaviour).  The datapath is new: ONE pipeline does every add, multiply, normalise,

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; doc/ISA.md C7: branches with an odd displacement.  68040: address error at the branch (format $2, the target without its bit 0
 ; in the frame), taken or not, nothing pushed or counted.  68080: Bcc, BRA and BSR go 128 bytes further ($FF is the long form on
 ; both); DBcc goes to the even address and counts with 32 bits.

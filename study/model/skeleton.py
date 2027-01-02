@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """E13: the model with the clocks of the skeleton core that passed the clock gate (T012; doc/ARCHITECTURE.md sections 2, 3).
 One pipe at 113.44 MHz, no fusing, 64 KB data cache.  Usage: skeleton.py <trace>   One line: speed against single issue at 56.7 MHz.
 "overlapped" is the plan for T028, "T028" the core as it is then: the clocks that tb/asm/t_overlap.s measures, and AMMX uops

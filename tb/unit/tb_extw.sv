@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The data cache beside a unit that reads and writes memory behind it (EXT_WRITER, doc/MEMORY.md section 4): random programs against a model.
 // PIPES=<1, 2>  SCREEN=<0, 1>  MAP=<0, 1>  SOUND=<0, 1>  +seeds=<n> (20) +first=<n> (1) +nofence, +close (planted faults of the wrapper: a job is taken while a posted store has not reached memory; two of the unit's writes in clocks one behind the other)
 //

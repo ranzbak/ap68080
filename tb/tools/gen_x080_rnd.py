@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Random program of the 68080's integer additions between ordinary and AMMX instructions, for tb/run_lock.sh (it checks
 nothing itself): dependencies through D, A, E and B registers, flags and accumulators, all addressing modes, some encodings
 that trap; caches on, a stretch with trace (T1, T0), the second half in user mode.  Every register of the wide file is
@@ -241,7 +241,7 @@ def main():
         pick(KINDS)()
     dump()
 
-    print('''; SPDX-License-Identifier: GPL-2.0-only
+    print('''; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080, 68080 integer additions, random: written by tb/tools/gen_x080_rnd.py, whose header is the description.
 ; Only of use in lock step (tb/run_lock.sh).  Without the 68080 part: passes at once.
 	org	0

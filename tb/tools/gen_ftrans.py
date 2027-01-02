@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """FSIN, FCOS, FTAN and FSINCOS in the core (T072): the table of tb/asm/t_ftrans.s.
 The bits come from the reference model (the program is assembled with DUMP=1 and prints what it gets); here every one is held
 against the exact value (mpmath) in its precision and rounding mode, and its FPSR against the rule, before it goes into the file.

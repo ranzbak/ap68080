@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The decoder and the sequencer (ap68080_decode, ap68080_issue) against the AP68040's (ap68040_decode, ap68040_useq), which
 // run on the board.  Both get the same instructions, one after the other, with random stalls.
 // The AP68040 delays address register updates and MOVEM goes through temporaries, so the uops themselves differ.  Compared is

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T014 on the VM: the core with the complete decoder.  Needs 10 cores and 48 GB, about an hour.
 #   skel_137 skel_113   the core alone at 7.315 and 8.815 ns
 #   full_128            the core in a device filled like the final image (13 filler blocks, as in T012), at 7.815 ns

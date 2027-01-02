@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T026 on the VM: the fits of the 53-bit FPU side by side, then the log scans and one line per fit.
 #   fpu53        the bare unit: only its register-to-register paths are timed
 #   fpu53_sh     in its shell of registers (syn/fpu53_sh.sv): the paths from the command and to pdone and okv_next too

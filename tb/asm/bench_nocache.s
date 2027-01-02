@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; Loops with both caches off, as Kickstart's checksum of its ROM (doc/MEMORY.md section 4, "Code without the cache"): a measurement that checks its own sums.
 ; Stamps (log of the bench): the clocks of 512 rounds; tag = 10 * loop + the loop's place in its 16 bytes.
 ;   loop 1  add.l (a0)+,d5; bcc.s; addq.l; dbra	(10 bytes)

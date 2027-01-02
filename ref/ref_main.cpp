@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Runs an assembled self-checking program (tb/build/<name>.hex) on the reference model alone.
 // ref_main <image.hex> [fp_bits=53] [pcr_mode=0|1|2] [x080] [ammx128] [fint] [ftrans] [fpu_bank=0|1|2] [trace]
 #include "ref_bench.h"

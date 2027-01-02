@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Random programs (tools/rand/gen.py) on the core in lock step with the reference model; at the end memory is compared too.
 # Usage: tb/run_rand.sh [first seed] [count] [+plusarg ...] [NAME=value ...], NAME an option of the core (PIPES=1)
 # Every seed has its own program, options of the core (X080, FINT_HW) and mode of the memory port, see opts below; a plusarg

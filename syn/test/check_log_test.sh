@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # check_log.sh must fail on each line of bad.txt alone, and pass on good.txt.
 cd "$(dirname "$0")" || exit 1
 t=$(mktemp); trap 'rm -f "$t"' EXIT

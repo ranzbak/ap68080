@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; Loops over 512 KB in fast RAM, copyback (T045): a measurement.  It needs DEFS=+define+MEM_AW=24 (tb/build_sim.sh).  Every loop starts with an empty,
 ; clean data cache; the lines that are still dirty at its end are not in its time.  Each loop checks what it did.
 ;   1  read, one long word of each line	2  read, MOVE.L (A0)+		3  read, LOAD (A0)+,E0

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Reads the Quartus reports of syn/quartus/run.sh: a table of the modules and one of every memory of the RTL.
 
     syn/quartus/check.py build/quartus/<top>

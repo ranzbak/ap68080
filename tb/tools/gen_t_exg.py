@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Generate tb/asm/t_exg.s: tb/tools/gen_t_exg.py > tb/asm/t_exg.s   (the same text every time)
 
 One straight line of instructions, more than half of them EXG: all 192 operation words, and what stands next to one uses the registers

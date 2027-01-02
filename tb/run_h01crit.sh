@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # The adversary of the map of marked blocks (T086): its findings at many timings, and random programs.  tb/unit/tb_h01crit.sv, and tb/unit/tb_h01real.sv with the screen unit's
 # own registers: they are the superproject's (public, and not to be kept twice): EAGA=<its rtl/eaga>, found by itself where this folder is its lib/AP68080.
 # Usage: [PART=dir|rnd|real|realrnd|8..13|all] [FIRST=1] [LAST=300] [JOBS=2] tb/run_h01crit.sh [NAME=value ...]

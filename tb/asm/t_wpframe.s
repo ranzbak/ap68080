@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: the frame of a store into a region that DTT1 protects, for the stores whose transfer code is not that of the mode:
 ; MOVES (SSW.TM is the bus's 1 or 5, for every DFC: doc/ISA.md 4.1) and the store of MOVE16 (a long word of its own: C23).
 ; And where there is no memory in the region either: the protection is reported in front of the bus error of the read.

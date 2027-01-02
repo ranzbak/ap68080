@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The back end against tb/unit/backend_model.py: +seeds=<n> programs from +first=<n> (0: the directed one).
 // Checked: every commit (register, value, address update, flags, store address and data, PC), every redirect, the clocks
 // the directed program asks for, memory at the end, how often each noncachable byte was read (once too often is a

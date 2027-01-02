@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // What a program made the core do (doc/VERIFICATION.md section 5): +cov=<file> writes a line for each point reached, once.
 // Part of the lock step build; tb/cov_check.py compares the files with tb/cov_points.txt.  The names are those of the list.
 //   op <word>     executed; opx <word>: ended in an exception            am <n>, fp <n>: operation of an AMMX, FPU instruction

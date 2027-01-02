@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The adversary of EXT_MAP (T086, by its critic): random code, no rules for its registers; the real units' reach; memory and cache compared with a shadow of what has committed.
 // tb/run_unit.sh h01crit [+first=<n>] [+seeds=<n>] [+case=1..7: a finding, the seed moves its timing] [NAME=value ...]; tb/run_h01crit.sh: all of it
 `default_nettype none

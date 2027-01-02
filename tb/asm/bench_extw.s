@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T083: what write-through costs, and what copyback costs beside a unit that wants memory up to date: a measurement.
 ; Stamps are the clocks of a loop.  tag $1xx write-through, $2xx copyback, and with a core that has EXT_WRITER $3xx: copyback asked for, and the unit in use
 ;   1  fill 3 * 48 KB, MOVE.L D0,(A0)+			2  copy 48 KB, MOVE.L (A0)+,(A1)+

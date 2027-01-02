@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080, 68080 integer additions, random: written by tb/tools/gen_x080_rnd.py, whose header is the description.
 ; Only of use in lock step (tb/run_lock.sh).  Without the 68080 part: passes at once.
 	org	0

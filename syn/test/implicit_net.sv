@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Trap V1: the plain name `we` is used in a generate block and declared behind it, so Vivado drives the instance from a new, undriven
 // wire.  The simulators connect it.  The messages it gives are in bad.txt.  (A select, .we(we[g]), or the short form .we is no implicit net.)
 module implicit_net (input logic clk, d, output logic q);

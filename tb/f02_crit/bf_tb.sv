@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Critic's bench of the bit field unit (form c): against the 68020's definition of the instructions, not against the earlier version.  Random and
 // border values, fields in a register and in 1 to 5 bytes of memory, the shortest pause after BFSET and longer ones, rubbish on every input while
 // it does not count, instructions straight behind each other, several BF behind one BFSET.  bf.sh

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: the cache modes of DTT0/1 and ITT0/1 (doc/ISA.md section 4, doc/MEMORY.md sections 2 and 3).
 ; The bench's memory repeats every megabyte, so one long word is reached in every mode at the same time:
 ;   $01xxxxxx  DTT1: noncachable, serialised: what memory holds now, and a change of memory behind the cache

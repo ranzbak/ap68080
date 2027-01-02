@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // ap68080_ammx against ap68040_ammx, which runs on the board: random uops of every kind, one per clock wherever no register
 // is read right behind the uop that writes it.  Stores read their register beside: tb/unit/tb_backend.sv.  The latch q, the mask and the products pass from uop to uop at distance 1.
 // Only operations that the model has; for the others: tb/asm/t_ammx_ops.s, t_x080_ammx.s.  Of BSEL's and PMUL's two uops the first leaves

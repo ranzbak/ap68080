@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The FPU's state frame (FSAVE, FRESTORE) keeps its operands and WBTEMP in the operation's shadow and result registers.
 // This check has registers of its own for them, filled at the trap and by FRESTORE, and compares for as long as the frame can be read.
 // Bound into ap68080_fpu by every build of tb/build_sim.sh, and the property of tb/frame_proof.sh.

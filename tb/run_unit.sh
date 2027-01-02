@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Build and run one unit bench: tb/run_unit.sh <unit> [+plusarg ...] [NAME=value ...]
 #   tb/unit/tb_<unit>.sv    the bench is the top; NAME=value sets its parameters
 #   tb/unit/tb_<unit>.cpp   a C++ main; its line "// top: <module>" names the top (class V<module>), a module

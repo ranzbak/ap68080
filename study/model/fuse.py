@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """E16 (T061): what each kind of fused pair brings to this core (the clocks of T029, skeleton.py), alone and all together, with one pipe
 and with two, and with as many instructions a clock from the decoders as there are pipes, or without that limit.
 Usage: fuse.py <trace>...    Percent fewer clocks than without fusing; behind it pairs per 1000 instructions."""

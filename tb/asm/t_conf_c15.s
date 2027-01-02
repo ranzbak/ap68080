@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; doc/ISA.md C15: operation words the 68080 reuses, one of each group of section 3.  68040: the exception, or what its own instruction
 ; with that word does.  68080: the new instruction.  Every such word on a 68040: t_x080_off; every row with all its cases: t_x080_*.
 	include	"asm/conf.i"

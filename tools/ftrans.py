@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """T072: the microprograms, constants and tables of FSIN, FCOS, FSINCOS and FTAN (rtl/ap68080_ftrans.sv).
 
   tools/ftrans.py           writes rtl/gen/ap68080_ftrans_{prog,rom}.svh and ref/ftrans_rom.h

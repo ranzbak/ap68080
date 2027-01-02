@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The fetch unit's predecoder (block RAM) against the decoder's own table (predec_ref.sv): every operation word in both words of a long
 // word, for the three kinds of core, with random pauses, every output in every clock.  A pipeline of two enabled clocks without a way
 // back, so every operation word once is every case.  +bad: a planted fault must be found.

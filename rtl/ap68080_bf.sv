@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Bit fields (ap68080_units.sv).  Function and flags: ap68040_backend.sv.
 //
 //   BFSET, cond 0   offset and width into registers; the result is the offset in bytes.  cond 1: the result is the byte behind

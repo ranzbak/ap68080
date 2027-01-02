@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // RR and AG: the replay window, the wait for address operands, the address add (doc/ARCHITECTURE.md section 3).
 //
 // Micro-operations enter a window of QD groups and leave it only when they have committed.  Behind RR nothing ever

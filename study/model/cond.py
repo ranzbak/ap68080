@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """E14: what it brings to execute Bcc.S over one instruction as a conditional instruction, as the 68080 does.  Usage: cond.py <trace>
 Speed against single issue at 56.7 MHz.  Such a branch costs its own clock, never a wrong prediction, and leaves the predictor alone.
 Not in it: a clock lost for the instruction that is skipped, and any new wait for the flags."""

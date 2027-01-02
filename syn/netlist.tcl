@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # The core as Vivado builds it, as a functional netlist: started by syn/netlist_regress.sh
 #   vivado -mode batch -source netlist.tcl -tclargs <out dir> <threads> <file list> [NAME=value ...]
 # As in the image: the default strategy, the image's clock as a constraint.  Every module and the top get the prefix n_, so that

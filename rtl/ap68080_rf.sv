@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Register file from distributed RAM: 32 registers, NW write ports, NR asynchronous read ports (doc/ARCHITECTURE.md
 // section 8).  Every write port owns a copy per read port; a table names the port that wrote a register last.
 // A read returns the value a write of the same clock brings.  Two ports writing one register: the higher port wins.

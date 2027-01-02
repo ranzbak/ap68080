@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Legal SystemVerilog that Quartus Prime Standard and Lite 20.1 do not read, written in the older form that they do read.
 
     syn/quartus/convert.py <source> <destination>

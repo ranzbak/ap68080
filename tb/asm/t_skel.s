@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T012: the instruction forms of the skeleton core, with every result in one checksum (d7).
 ;
 ; The body runs six times: twice with the caches off, then with them on, so that it also comes from the instruction cache

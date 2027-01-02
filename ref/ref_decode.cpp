@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Prints for each of the 65536 operation words what the model makes of it in supervisor mode, with extension words of
 // zero: 4, 10 or 11 for that vector, 0 for an instruction.  ref/check_decode.py compares it with tools/isa.py.
 #include "ap68080_ref.h"

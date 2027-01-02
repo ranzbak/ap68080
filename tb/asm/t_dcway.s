@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; The data cache uses all four ways of every set (doc/MEMORY.md section 2): a loop over up to 64 KB does not miss in its second round.
 ; For every step and span: write each line, read it, then the round that counts: write and read it again.  Bus beats are counted by the bench
 ; ($F2D0-$F2DC) and printed: $00MSSPPP, M: 1 write-through, 2 copyback, SS: step / 64, PPP: span in lines, then beats read, beats written.

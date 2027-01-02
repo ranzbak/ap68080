@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: chip RAM up to $7FFFFF (chip8m, $F180 bit 1; doc/MEMORY.md section 1).  The bench's memory of 1 MB is mirrored (bit 2): the addresses count.
 ; assembled with vasmm68k_mot -Fbin -m68040 -no-opt
 ;   1     off: a loop at $240000 is fetched again in every round, and it runs

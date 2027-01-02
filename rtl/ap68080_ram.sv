@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The memories of the core (doc/TRAPS.md V4): nothing else infers a RAM.  Contents start at 0 in simulation and on
 // an FPGA; state that must be known after a reset is swept by the user.
 //   ap68080_lutram   small, written on the clock, read without one

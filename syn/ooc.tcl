@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Out-of-context fit of one module on xc7a100tfgg676-2, full flow to routed.
 # Started by syn/ooc.sh; copied from study/vm/ooc.tcl.
 #   vivado -mode batch -source ooc.tcl -tclargs <out dir> <top> <period ns> <threads> <file list (tcl list)> [NAME=value ...]

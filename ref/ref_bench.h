@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The memory and the test registers of tb/tb_ap68080.sv (its header describes them) for the model alone.
 // One step() of the model counts as one clock.
 #pragma once

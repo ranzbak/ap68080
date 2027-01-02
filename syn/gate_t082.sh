@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T082 on the VM: the core alone with two pipes at 8.815 ns, FPU_BANK=0 (as main), 1 (FP8 to FP31, two operands) and 2 (three operands too).
 # Needs 12 cores and 42 GB, about an hour.  BANKS="0 1": not all of them.
 # Exit 1 if a fit or a check fails, if WNS is under +0.2 ns, if FPU_BANK=0 has more than 150 LUTs more than main (29,207, T081), or another one more than 1,500 more than FPU_BANK=0.

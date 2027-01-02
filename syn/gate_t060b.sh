@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T060b on the VM: the back half (RR to WB, units, data cache) by itself.  Needs 9 cores and 32 GB, under an hour.
 #   old_p1  be_p1       one pipe before the task and now, at 8.815 ns: must not grow
 #   be_p2               two pipes at 7.815 ns: must reach 8.315 ns

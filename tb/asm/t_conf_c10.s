@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; doc/ISA.md C10: MOVEC Rc,Rn in user mode.  68040: privilege violation.  68080: it runs, for the registers this core has.
 ; MOVEC Rn,Rc stays privileged, and in user mode so do the registers that do not exist (4.2: the privilege comes first).
 	include	"asm/conf.i"

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The 64-bit media operations.  Function, sub-operations and registers: ap68040_ammx.sv, whose header is the
 // description; tb/unit/tb_ammx.sv compares the two.  What the AP68040 does not have, by the manual (doc/ISA.md 3.2):
 //

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; FixFPSP [CHECK/S] -- makes the FPSP of 68040.library (the part that calculates FSIN, FCOS, FTAN, FTENTOX, the
 ; logarithms and packed decimal output, which a 68040 leaves to software) right on an FPU with 53 mantissa bits.  The
 ; FPSP counts on 64 bits in some constants.  They are changed in memory; the file on disk stays as it is.

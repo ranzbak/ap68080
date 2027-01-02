@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The FPU and the one before T067 (tb/run_fdiv_old.sh makes tb/unit/fpu53_sh_old.sv from git) with the same inputs (tb_fdiv_pair.cpp).
 `include "syn/fpu53_sh.sv"
 module fdiv_pair (

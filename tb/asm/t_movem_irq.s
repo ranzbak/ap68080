@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T016: a level 2 interrupt 1 to 64 clocks after the instruction before, so in and behind a MOVEM.  The 68040 takes it at a MOVEM's start or
 ; end, never in its middle: when the frame's PC is that of the MOVEM, no register may have changed, and after RTE it runs from its start;
 ; behind it every register is there.  Four forms, caches off and on.  What must be there comes from the same MOVEM without interrupt.

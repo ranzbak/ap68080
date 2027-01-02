@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T081 on the VM: the core alone with two pipes and with one, both at 8.815 ns.  Needs 8 cores and 28 GB, about an hour.
 #   skel2_114  PIPES=2 FUSE=1      skel1_114  PIPES=1
 # Exit 1 if a fit or a check fails, if WNS is under +0.2 ns, or if the core has more than 190 LUTs more than main with T080 (29,045 with two pipes, 24,828 with one).

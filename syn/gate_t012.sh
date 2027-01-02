@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Task T012 on the VM, the clock gate.  Needs 16 cores and 64 GB; the full devices take one to two hours.
 #   skel_113 skel_127 skel_094   the core alone at 8.815, 7.815 and 10.578 ns
 #   full_113 full_120 full_094   the core in a device filled like the final image (IMG LUTs), at 8.815, 8.315 and 10.578 ns

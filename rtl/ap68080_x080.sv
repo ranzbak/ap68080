@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The 68080's integer additions (doc/ISA.md 3.1): what the operation word and the word behind it say that tools/isa.py's table
 // does not.  Combinational, between D1 and R (ap68080_decode.sv).
 //

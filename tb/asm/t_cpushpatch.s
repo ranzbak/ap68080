@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080: one word of a routine that empties the caches under itself is patched shortly before: the word behind CPUSHA BC was ILLEGAL
 ; in memory and becomes NOP.  WHDLoad on the board (Frontier): illegal instruction there.
 ; Test number: 1000 * mode + 100 * kind + place / 2; 9999: another exception, its frame's vector offset in d6, its PC in a6

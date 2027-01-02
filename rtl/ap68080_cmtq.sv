@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Simulation only: the commit port in program order (doc/INTERFACES.md section 3).  A uop whose result comes late waits here,
 // and everything behind it, until its register and the flags it shows are known.  Without one the port is the group in WB.
 `default_nettype none

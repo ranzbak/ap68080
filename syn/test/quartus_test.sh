@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # syn/quartus/run.sh must pass on ap68080_snoop (a block RAM and an MLAB) as it is, and fail on each fault planted in a copy of
 # ap68080_ram.sv.  Four runs of quartus_map, two minutes.
 cd "$(dirname "$0")/../.." || exit 1

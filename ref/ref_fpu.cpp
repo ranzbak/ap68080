@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The FPU of the reference model: MC68040UM section 9, M68000PRM sections 3 and 5, doc/ARCHITECTURE.md section 9.
 // A number is mantissa * 2^(exponent - 16383 - 63) with the exponent field as it is, 0 included (the 68000 family's
 // extended format has no gap between the denormalised numbers and exponent 1).

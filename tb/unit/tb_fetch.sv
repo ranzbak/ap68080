@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The fetch unit against golden streams of tb/unit/fetch_model.py.
 //   +seeds=<n> (25) +seed0=<n> (1) +steps=<n> instructions a seed (5000) +noerr (no bus errors)
 // The bench plays the memory, D2 (redirects for direct branches and returns that fetch did not know) and EX (resolves

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; AP68080 (T086): the map of marked blocks (EXT_MAP; without it there is nothing to test).  tb/unit/tb_extw.sv MAP=1 has the random programs.  +define+EXT_IDLE=12, the bench's default.
 ; $10xxxxxx to $1Fxxxxxx (DTT0) is copyback, $00xxxxxx (DTT1) noncachable: the same 1 MB, what memory holds.  Block n of 64 KB: $11000000 + n * $10000, n = 1 to 15.
 ; "stain" stores a new value at two places of all 15 blocks; "which" gives a bit for each block whose values are in memory: 2 << (n - 1).

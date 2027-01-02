@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // FSIN, FCOS, FSINCOS, FTAN (T072): the sequencer in the FPU, its microprograms and its constants, both in block RAM.
 // tools/ftrans.py makes the contents and explains the method; doc/ARCHITECTURE.md section 9.
 // A word starts one operation of the FPU's pipeline (v ... d) on the working registers behind FP0 to FP7, and one read of the

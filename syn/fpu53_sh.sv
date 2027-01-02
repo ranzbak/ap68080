@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // ap68080_fpu with its surroundings as registers: every input comes from a flip-flop and the operands' ready flags are
 // selected a clock ahead, as in rtl/ap68040_fpif.sv; OREG=1 registers the outputs too.  The fit of this module times
 // the unit's input and output paths, which an out-of-context fit of the bare unit does not.  tb/unit/fpu53.sv

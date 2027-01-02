@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; Data cache misses: a measurement (it checks its sums).  Every loop starts with an empty data cache; stamps are the clocks of the loop.
 ;   tag 1 write-through, 2 copyback: * 256 +
 ;   1  one long word of each line, the next instruction needs it	(512 lines)

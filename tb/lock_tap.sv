@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Lock step: hands every commit of the core in tb_ap68080.sv to the reference model (tb/lockstep.cpp).
 // Built in by LOCK=1 tb/build_sim.sh; doc/INTERFACES.md section 3 is the commit port.
 `timescale 1ns/1ps
