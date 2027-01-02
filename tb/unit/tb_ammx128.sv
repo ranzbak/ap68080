@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The media unit with both forms (rtl/ap68080_ammxv.sv) against a model of its own: whole instructions of 64 and 128 bits in every order, as the
-// uops that the microcode makes of them (plan/in-progress/T087-contract.md), as close together as issue may send them (a reader 2 clocks behind the
+// uops that the microcode makes of them (plan/done/T087-contract.md), as close together as issue may send them (a reader 2 clocks behind the
 // writer, the store of a PKL 1) or with up to 3 empty clocks, in which the inputs are junk.  Stores stay in WB for a while now and then.
 //   1. Apollo's example for each instruction (core/cpu-68080/prm/ammx, knowledge base 3d0baf5), the model against it, too;
 //   2. every operation with 00, 01, 7F, 80, FF in every byte pair, d = a, d = b, a = b, odd pairs, d = 30;

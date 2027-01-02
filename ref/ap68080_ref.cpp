@@ -1719,7 +1719,7 @@ void Ref::ammx() {
 
 //---------------------------------------------------------------------------------------- 68080: AMMX in 128 bits (T087)
 // ammx-format.md of core 13012 and the page of each instruction; the codes: tools/v128.py.  V registers are 16 bytes, byte 0 at the
-// lowest address.  What traps, and what Apollo leaves open: plan/in-progress/T087-design.md section 2.
+// lowest address.  What traps, and what Apollo leaves open: plan/done/T087-design.md section 2.
 void Ref::rd_v(u32 a, u8 *p, int n) {
 	for (int k = std::min(n, 4); n > 0; n -= k, a += k) for (u32 d = rd(a, k), i = k; i--;) *p++ = d >> 8 * i;
 }

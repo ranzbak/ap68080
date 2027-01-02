@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-2.0-or-later
-; Frame of t_path_*.s and t_v128_*.s (T087, plan/in-progress/T087-path.md section 11): the way between data cache and AMMX or FPU.
+; Frame of t_path_*.s and t_v128_*.s (T087, plan/done/T087-path.md section 11): the way between data cache and AMMX or FPU.
 ; W = 8: today's AMMX and FP doubles.  W = 16: the 128-bit form, the same programs.  The program sets W, VEC_AE and VEC_IRQ and includes this.
 ; Expected values come from byte loads and stores only.
 ;   $00xxxxxx (DTT1) not cached: memory itself, and the bench's registers	$02xxxxxx (DTT0) what is tested

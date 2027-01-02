@@ -41,7 +41,7 @@ No decision in this file depends on a difference between the PDF and the PRM pag
 | FP8-FP31 | 80 | `FPU_BANK` only (T082): named by a BANK prefix in front of an FPU instruction, where Apollo's cores before 12969 have E0-E23. Not the same storage as E0-E23 here (section 8, 24). Undefined after power-up; reset does not clear them. No other instruction knows them: FMOVEM, FSAVE and FRESTORE leave them out, so a task switch does not keep them. |
 | ITT0/1, DTT0/1 | 32 | As the 68040 (section 4). |
 | TC, URP, SRP, MMUSR | | Section 4. |
-| V0-V31 | 128 | 128-bit AMMX only, parameter `AMMX128`, in work (T087), section 3.2a. Undefined after power-up; reset does not clear them. |
+| V0-V31 | 128 | 128-bit AMMX only, parameter `AMMX128` (default 0; T087), section 3.2a. Undefined after power-up; reset does not clear them. |
 
 What software can observe of "64-bit data registers": only AMMX instructions and MOVEX/PERM-class moves see
 bits 63-32. So the upper halves live in a register file of their own with one write port, used by the AMMX unit
@@ -152,7 +152,7 @@ set real software uses (survey of released programs in the AP68040's `doc/AMMX.m
 
 ### 3.2a AMMX in 64 and in 128 bits
 
-Status: in work (T087). The core has the instructions behind the parameter `AMMX128`, default 0 (it needs `X080` and `LSW=16`); with 0 their codes are line F, but those of the moves (VMOVE8, VMOVE16 and the others below) stay CAS, CMP2, CHK2
+Status: have (T087). The core has the instructions behind the parameter `AMMX128`, default 0 (it needs `X080` and `LSW=16`); with 0 their codes are line F, but those of the moves (VMOVE8, VMOVE16 and the others below) stay CAS, CMP2, CHK2
 or vector 4, as the end of 3.1 says.
 
 **How a program finds out.** On the bench bit 17 of the long word `$F2E8` is `AMMX128`. That word is the bench's memory, not a register of the core, and the core has no register with such a bit, for Apollo's documents name none for this form. On a
@@ -214,7 +214,7 @@ documented by Apollo, our choice:
 - A = 1 (a B register as base), every `<ea>` mode but 101 and 110, and a third word that is not 1yyy 0000 0000 1xxx: line F. The two modes do the same.
 - After a bus error the instruction starts again from its beginning; no register has changed. Neither one changes the condition codes.
 
-The codes are in `tools/v128.py` and nowhere else; the instructions, their modes, what traps and what Apollo leaves open in `plan/in-progress/T087-design.md` section 2.
+The codes are in `tools/v128.py` and nowhere else; the instructions, their modes, what traps and what Apollo leaves open in `plan/done/T087-design.md` section 2.
 
 ### 3.3 FPU additions of the 68080
 

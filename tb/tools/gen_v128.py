@@ -19,7 +19,7 @@ Code that runs once comes out of a cold instruction cache, and the wait for it h
 distances has its line in the cache before it runs (warm), or runs in a loop.
 Two operands of one instruction, each made by something else a few places in front (T087: STOREMask with an old mask): gen_v128two.py; not by chance.
 
-The model is written from Apollo's pages (ApolloKnowledgeBase 3d0baf5) and plan/in-progress/T087-contract.md, not from ref/ or the RTL:
+The model is written from Apollo's pages (ApolloKnowledgeBase 3d0baf5) and plan/done/T087-contract.md, not from ref/ or the RTL:
 two models that agree are worth more than one that is shared.  Only the opcodes come from the one table, tools/v128.py.
 Failure number: 1 a result, 2 CCR, 3 to 8 the state at the end of a block (V, E, D, A, B, memory), 9 a trap that is wrong, missing or not expected;
 logged: the address behind the call that checks, and what differs; for 9 where a trap is due and its vector.

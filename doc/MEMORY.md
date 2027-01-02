@@ -135,7 +135,7 @@ is used once. Kickstart adds up its ROM that way: 111 ms instead of 960 (M, Kick
   new one leaves the buffer (`we_frz`). A pushed line is clean then: its data is in the frame.
 - A fill with an error is not kept (`nofill`). The load that wanted a good long word of it reads it alone; a copyback store goes to the bus.
 
-**With `LSW=16`** (T087; rules between the parts: `plan/in-progress/T087-contract.md`; bench: `tb/unit/tb_dcw.sv`) the data cache also takes loads and stores of 8 and 16 bytes, at any address, as one access:
+**With `LSW=16`** (T087; rules between the parts: `plan/done/T087-contract.md`; bench: `tb/unit/tb_dcw.sv`) the data cache also takes loads and stores of 8 and 16 bytes, at any address, as one access:
 - The data RAMs are 8 byte lanes a way, each with an address of its own on both ports. Port A reads the first eight bytes of an operand, port B the next eight, or it writes: a pair of long words of a fill, else a store of up
   to 8 bytes. A store of 16 bytes needs both ports, so it writes in a clock without a load. Neither the tag nor the "block is here" bit of a fill is ever set before the data is written; if a load of 16 bytes holds port B
   for too long, it is issued again.

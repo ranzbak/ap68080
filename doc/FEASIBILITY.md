@@ -21,7 +21,7 @@ than today's can.**
   64 bits like the 68080 (your decision D6). The 68040 behaviour and the
   whole test set come from the AP68040. The exceptions are listed one by one in `ISA.md` section 6.
 - **Full AMMX: yes for the 64-bit AMMX**, every documented instruction (`ISA.md` section 2). The 128-bit AMMX is
-  not in any released 68080 and is not documented well enough to build.
+  in no released 68080; since 2 January 2027 this core has it behind `AMMX128`, default off (T087, `ISA.md` 3.2a).
 - **Size:** one pipe is about 7,800 LUTs smaller than today's CPU, two pipes about 3,300 smaller (E, +-3,000).
   Two pipes put the image at about 50,000 LUTs, below today's 53,317; the largest ever built had 56,349 (99.7 % of the slices).
 - **Speed to expect** (model, +-10 %; against today's shipping core): one pipe at 113.44 MHz about 1.7x on
@@ -39,7 +39,7 @@ What you lose against today's core: the MMU (Enforcer, MuForce, virtual memory),
 | 32 KB instruction cache | 32 KB, 64-byte lines, lengths predecoded | as asked | |
 | Pipeline as long as needed | 17 stages | as asked | `ARCHITECTURE.md` section 2 |
 | Full AMMX | all documented 64-bit AMMX | as asked | `ISA.md` section 2 |
-| 128-bit AMMX (part of "full") | not built | dropped | section 4, row N4 |
+| 128-bit AMMX (part of "full") | built, `AMMX128`, default off | done later (T087) | section 4, row N4 |
 | No MMU | none; behaves as a 68EC040 | as asked | `ISA.md` section 4. Decision D3. |
 | FPU | 64-bit precision like the 68080, on the full clock | decided (D6) | The 80-bit FPU reaches 97 MHz, not 113 (M, E8). The 64-bit one is new and not yet measured: task T026. |
 | 68040 instructions | all, 100 % except the MMU and the FPU's precision | as asked | yardstick: the cputest corpus, `VERIFICATION.md` section 2 |
@@ -106,7 +106,7 @@ Kinds of reason: **fit** (physically does not fit), **clock** (misses the clock)
 | N1 | Third pipe, 6 instructions per clock | nobody: speed only, 0 to 3 % | **Not possible: clock and fit.** Window -1.85 ns (M, E6); register file 7,226 LUTs (M, E4); image about 57,200 of 63,400 LUTs (E), above the largest ever built. | **Unclear.** The December 2026 PRM says three pipes from core 11350 on; the core's developer says the third comes in a future core (study E15). | A device twice the size and faster (Kintex-7 class). Wont-fix W301. |
 | N2 | Two pipes at the full 113.44 MHz | speed only: +1.5 to +14 % over one pipe | **Clock, not shown.** Trial margin +0.15 to +0.5 ns, the image costs about 1 ns (M, E10, E11). It fits: image about 50,000 LUTs (E). | Shipped, at 99.3 MHz, not 113 (documented). At 85 MHz our two-pipe trial has +1.1 to +2.1 ns (M); 94.5 and 99 MHz were not fitted. How they reach 99 MHz with two pipes: no MMU, a 64-bit FPU, no trace logic (documented); a pipeline written for this from the start and tuned over more than ten years on one FPGA family; a chipset written by the same team around the CPU (inferred). | Tasks T060 to T062 try it. Fallback: one pipe. **Done, 27 December 2026: runs on the board at 113.44 MHz (T062).** |
 | N3 | 128 KB data cache | speed only, under 3 % of the misses | **Value.** Fits with 2.5 tiles left (E). | Shipped (documented). Their device has about the same block RAM, and their design leaves more of it to the CPU (inferred: ours spends 68.5 of 135 tiles outside the CPU). | Set `DC_KB=128`. Blocked task T047, decision D2. |
-| N4 | 128-bit AMMX, registers V0-V31 | nothing released | **Undocumented.** Encodings exist in a decoder sheet without semantics. | **Not shipped**: beta cores only (documented). | Their documentation. Planned, last: T087. |
+| N4 | 128-bit AMMX, registers V0-V31 | nothing released | **Undocumented.** Encodings exist in a decoder sheet without semantics. | **Not shipped**: beta cores only (documented). | **Done, 2 January 2027** (T087): Apollo described it since; +3,250 LUTs (M). |
 | N5 | 80-bit FPU results (extended precision) | Programs that need more than 53 mantissa bits: some maths packages, `long double`, deep fractal zooms. 68040.library computes FSIN, FETOX... with extended steps and may lose accuracy: task T027 measures it. | **Decided (D6).** 80 bits reach 97 MHz (M, E8) and would run at half the clock. | The same choice: 64 bits, FDIV and FSQRT about 40 (documented). | Today's AP68040 image has the 80-bit FPU. |
 | N6 | FSIN, FCOS, FETOX... executed by the core | speed of these functions; programs that run with no 68040.library | **68040.** A 68040 traps them to the library, with defined frames. | Shipped as built-in microcode, lower precision, destroys a register (documented). | FSIN, FCOS, FSINCOS, FTAN: `FTRANS_HW` (T072). The others: possible behind a parameter, later. |
 | N7 | FP8-FP31, three-operand FPU forms | nothing found | **Undocumented**: encodings are listed, scalar or packed is not stated; the older BANK form has been dropped by Apollo for future cores. FMOVEM and FSAVE (68040) have no place for more registers. | Partly, in newer cores (documented as lists, not as behaviour). | Their documentation. Wont-fix W303. |

@@ -18,7 +18,8 @@ A 68080-compatible CPU core for FPGAs, written in SystemVerilog and free under t
 
 ## Introduction
 
-The AP68080 runs 68040 programs, the 68080's extra integer instructions and its 64-bit AMMX instructions. It is made
+The AP68080 runs 68040 programs, the 68080's extra integer instructions and its 64-bit AMMX instructions; Apollo's new
+128-bit AMMX is an option. It is made
 for Amiga FPGA systems and runs today as the CPU of a Minimig AGA core, at 113.44 MHz on a low-cost Artix-7 board. There it
 starts Kickstart 3.1 and Workbench and runs AMMX demos.
 
@@ -87,8 +88,10 @@ It has never run on Intel hardware. Quartus also gives no timing path from a wri
   on again, for example with the tool type `DCache`.
 - **68080 detection.** Programs that look for a 68080 find it only after `Set68080` has run (after `SetPatch`). This tool is in `amiga_sw/Set68080` of the Minimig repository. It sets the
   68080 bit of AmigaOS and makes the 68080's identification register (PCR) readable.
-- **One AMMX program at a time.** A normal AmigaOS does not save registers E0 to E23 or the upper halves of D0 to D7
-  when it switches tasks.
+- **One AMMX program at a time** of each form. A normal AmigaOS does not save registers E0 to E23, the upper halves of D0 to D7
+  or V0 to V31 when it switches tasks.
+- **Do not mix the 64-bit and the 128-bit AMMX in one program.** It gains nothing, for both use the same circuits, and such a program runs on no Apollo core:
+  each of those has one form or the other. Two programs, one in each form, can run side by side.
 
 ## Known issues
 
@@ -123,13 +126,14 @@ It has never run on Intel hardware. Quartus also gives no timing path from a wri
 | 68080 integer | Bcc.S+/BRA.S+/BSR.S+, DBcc.L, ADDIW.L, CMPIW.L, MOVIW.L, EXTUB.L, EXTUW.L, MOVE16 at any address, the MAC family with two accumulators, MOVEX, PERM, MOVE2, MOVEH, CLR8, CLR16, TOUCH (does nothing), MOVE from SR and MOVEC reads in user mode |
 | 68080 registers | E0 to E23, B0 to B7, D0 to D7 with 64 bits for AMMX, the BANK prefix |
 | AMMX, 64-bit | LOAD(i), STORE(i), STOREM, STOREM3, STOREC, STOREILM, TRANSHI/LO, PACKUSWB, PACK3216, UNPACK1632, PAND, PANDN, POR, PEOR, PAVGB, PADD and PSUB (B, W, USB, USW), PMUL88, PMULA, PMULH, PMULL, BFLYB, BFLYW, PCMPcc, PMIN, PMAX, C2P, BSEL, MINTERM, LSLQ, LSRQ, VPERM (registers) |
+| AMMX, 128-bit | Only with `AMMX128=1`, default off. V0 to V31, 16 bytes in one step to and from the data cache: VLOADM, VSTOREM, STOREMask, VADD, VSUB, VAVG, VMUL, VMULA, the logic, MERGE, PACK, UNPACK, SPLAT, BSEL, C2P, P2C, shifts by one bit, the lists of data and address registers, VMOVE8, VMOVE16 and its masked and counted forms, plain TEX and REX. Made from Apollo's documents of the alpha core 13012, so codes may still change ([doc/ISA.md](doc/ISA.md), section 3.2a) |
 | FPU | The 68040's hardware instructions; also FSIN, FCOS, FSINCOS and FTAN in hardware; the 68080's FMOVERZ, FMOVEURZ, FDBcc.L, and FMOVE.D with a data register |
 
 ### Not built
 
 - MMU
-- 128-bit AMMX (V0 to V31), FP8 to FP31, three-operand FPU instructions
-- TEX, REX, SPLAT, PABS, CLR32, MOVS, MOVZ, MOVZ2, AMMX MOVE16 and Line A instructions
+- The new FPU encoding of Apollo's alpha cores. FP8 to FP31 and three operands in the older encoding are there with `FPU_BANK`
+- TEX with compressed textures, the 64-bit SPLAT, PABS, CLR32, MOVS, MOVZ, MOVZ2, MOVE32 and Line A instructions
 - SAGA: this is a CPU, not a chipset
 
 The full list, with encodings and reasons, is in [doc/ISA.md](doc/ISA.md).
@@ -152,6 +156,9 @@ The full list, with encodings and reasons, is in [doc/ISA.md](doc/ISA.md).
 | `DC_KB` | 64 | Data cache size: 16, 32, 64 or 128 |
 | `FINT_HW`, `FTRANS_HW` | 1 | FINT/FINTRZ and the sine group in hardware; 0: trap, as a 68040 |
 | `FPU_BANK` | 0 | 1: FP8 to FP31 behind a BANK prefix; 2: three operands too, for `maggie.library` 5.0; 0: illegal instruction |
+| `AMMX128` | 0 | 1: the 128-bit AMMX too. Needs `LSW=16` and `X080=1`; 0 costs nothing |
+| `LSW` | 4 | Bytes in one step between the data cache and AMMX or FPU: 4 or 16. 16 also makes 64-bit AMMX faster |
+| `PAIR_V` | 0 | 1: an integer instruction can go beside an AMMX step. Needs `PIPES=2` and `LSW=16` |
 | `PCR_MODE` | 1 | 68080 identification register: 0 never there, 1 after it is unlocked, 2 always |
 
 All parameters are in [doc/INTERFACES.md](doc/INTERFACES.md). `FPU_DIV` and `XC7` exist, but only their defaults work.
@@ -229,7 +236,10 @@ Where the CPU's LUTs go:
 | Bit fields, multiply, divide and other units | 2,624 |
 | Registers, write back, bus and the rest | 1,650 |
 
-Built on its own, the current core needs 28,782 LUTs with two pipes and 24,520 with one. A 128 KB data cache costs 16 more block RAMs.
+Built on its own, the core of 28 December needs 28,782 LUTs with two pipes and 24,520 with one. A 128 KB data cache costs 16 more block RAMs.
+
+**The 128-bit AMMX** (`LSW=16`, `AMMX128=1`) adds 3,250 LUTs, 1,216 flip-flops, 2 block RAMs and 4 DSP blocks: the same core on its own in Vivado, 29,477 LUTs without and 32,727 with it, timing margin the same.
+About 1,800 of them are the 16-byte path to the cache. `PAIR_V` adds 169 more. In the first image of the board's present core (i19t, 2 January 2027, all switches on) the CPU has 32,024 LUTs, the whole image 51,292 LUTs and 96.4 % of the slices.
 
 ## Integration
 
@@ -315,6 +325,7 @@ tb/run_tests.sh t_cache 't_ammx*'        # only some of them
 
 `tb/run_tests.sh` tests two pipes by default; for one, put `DEFS="+define+PIPES=1"` in front of it. `JOBS=<n>` sets how many simulations
 run at once (default 2), `VJ=<n>` how many compile jobs.
+The programs for the 128-bit AMMX (`t_v128_*`) skip themselves without it; with it: `DEFS="+define+LSW=16 +define+AMMX128=1" tb/run_tests.sh`.
 
 Optional:
 

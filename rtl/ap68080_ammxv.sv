@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The media unit with both forms (AMMX128=1, which needs LSW=16): the 64-bit one on E0-E23 and D0-D7, whose operations ap68080_ammx.sv
-// describes, and the 128-bit one on V0-V31 (plan/in-progress/T087-design.md, T087-contract.md).  Adders, multipliers, logic and the byte
+// describes, and the 128-bit one on V0-V31 (plan/done/T087-design.md, T087-contract.md).  Adders, multipliers, logic and the byte
 // network serve both.  ap68080_ammx.sv stays for AMMX128=0; when that is never built again, it goes and this one takes its name.
 //
 // A register has 128 bits, its first byte in memory on top.  The 64-bit form lives in bits 127-64; numbers 0-31 are the wide file, 32-63 V0-V31.
