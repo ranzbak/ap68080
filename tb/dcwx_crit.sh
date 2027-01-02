@@ -25,11 +25,11 @@ shut_send||s/(dw_pend \&\& !shut \&\& !sb\[sr\].loc \&\& hd_ok/(dw_pend \&\& !sb
 regs_unseen||s/wire logic wreg = W16/wire logic wreg = 1'b0/
 regs_names||s/bad <= '1; tw <= 1'b1; sw_ <= 1'b1; acc\[8\] <= 1'b1;//
 snd_own||s/sl\[i\] <= EXT_SOUND \&\& sbv\[i\]/sl[i] <= EXT_SOUND \&\& sbv[i] \&\& !sb[i].wide/
-second_cb||s/if (EXT_MAP \&\& xrun) hcb <= 1'b0;//
+second_cb|+copper|s/if (EXT_MAP \&\& xrun) hcb <= 1'b0;//
 ports_ks||s/raa\[l\] = ld1 || !he.dbl || !dw_pend || shut ?/raa[l] = ld1 || !he.dbl ?/
 L
 else
-	for a in "" "TWO_LN=0" "MAP=0" "SND=0" "PIPES=1" "LWB=0 B2B=0 LONG=0" "LSW=4"; do for m in "+wait=0" "+wait=rand +lno=3" "+slowack=12 +wrack=7 +gap16=5" "+wait=rand +noburst" "+wait=rand +err"; do for s in $(seq "$n"); do
+	for a in "" "TWO_LN=0" "MAP=0" "SND=0" "PIPES=1" "LWB=0 B2B=0 LONG=0" "LSW=4"; do for m in "+wait=0" "+wait=rand +lno=3" "+slowack=12 +wrack=7 +gap16=5" "+wait=rand +noburst" "+wait=rand +err" "+wait=rand +copper"; do for s in $(seq "$n"); do
 		printf '%s\0' "$a $m +n=30000 +seed=$s"; done; done; done | xargs -0 -P "${J:-2}" -I{} bash -c 'one . $1' _ {} | tee build/dcwx.log
 fi
 if grep -q "FAIL\|NOT FOUND\|NO PLACE\|no result" build/dcwx.log && [ "$2" != faults ] || grep -q "NOT FOUND\|NO PLACE\|no result" build/dcwx.log; then echo "CRIT FAIL"; exit 1; fi

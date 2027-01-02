@@ -3,6 +3,8 @@
 // EXT=1: a unit that writes memory: every store into $DFF25E starts a job, which writes into $08000 to $0BFFF, 1 to 16 bytes at a time, every second clock at best.  Memory must be up to date there when it starts;
 //   what is loaded there beside a job is not looked at; what is loaded after it must be new.  SND=1: questions of the sound unit for any line, at any time; the fetch's (if_v) too.
 // CPUSHL, CPUSHP, CPUSHA with wide stores waiting, cut by interrupts; CINVL behind a CPUSHL; an interrupt level that comes and goes (ex_ag).
+// +copper: pictures that no store has named (a Copper's: ext_busy with scr_all) begin beside stores over the end of a line.  Only for those the cache pushes all its lines at a time that no store of the CPU has chosen: between the two
+//   halves of a store too, whose second one is write-through then.  Without it scr_all is 0.
 // The data cache with the bus unit and a memory, against an array of bytes: loads, stores and accesses that do both, of 1, 2, 4, 8 and 16 bytes at every offset of a line (T087, LSW=16; with LSW=4 up to 4 bytes).
 // LSW=<4, 16>  TWO_LN=<0, 1>  LWB=<0, 1>  PIPES=<1, 2>  +n=<random accesses> (40000) +seed=<n> +err (one long word of memory gives a bus error) +dir (the directed part only)
 // and the plusargs of mem_port_model.sv.  +cover: every special case that is counted must have been met
@@ -290,7 +292,7 @@ module tb_dcwx
 	logic [31:0] ev_addr, ev_data; logic [3:0] ev_be;
 	wire dc_rst = rst;
 	ap68080_dcache #(.PIPES(PIPES), .EXT_WRITER(EXT), .EXT_SCREEN(EXT), .EXT_MAP(EXT && MAP), .EXT_SOUND(SND), .EXT_IDLE(10), .LINE_WB(LWB), .LSW(LSW), .TWO_LN(TWO_LN), .BLOCK_ST(BLOCK)) dut (.clk, .rst(dc_rst), .de, .cm, .cm_op('{all: oc.cm == 3'd3, page: oc.cm inside {3'd2, 3'd3}, push: oc.cm != 3'd4, vic: 1'b0, keep: 1'b0}), .cm_addr(28'(full(oc.ea) >> 4)), .rdy, .cm_int(irq), .cm_cut, .cm_wrap(),
-		.mnt, .mnt_a, .d1_v, .d1, .d1_cach, .d1_cb, .d1_wp, .d1_blk, .irq, .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy, .ext_scr(1'b0), .ext_wtb('0), .ext_card(1'b0), .scr_n('0), .scr_all(1'b0),
+		.mnt, .mnt_a, .d1_v, .d1, .d1_cach, .d1_cb, .d1_wp, .d1_blk, .irq, .dw_busy, .dw_bus, .ext_stb, .ext_ln, .ext_busy(ext_busy || pic), .ext_scr(1'b0), .ext_wtb('0), .ext_card(1'b0), .scr_n({6'd0, pic}), .scr_all(pic),
 		.snd_req, .snd_ln, .snd_ok, .wt, .ex_ag, .ld_ex, .ld_wb, .dep_cf, .dep_ov, .wb_slot(), .ld_q, .ld_w, .st_w, .st_be, .ex_w, .ex_rd(), .ex_slow, .ex_st(), .ex_slot(), .ex_flt, .ex_ea(), .ex_size(),
 		.kill, .redir, .we_ld(1'b0), .st_push, .wb_res, .wb_ea, .wb_ssw, .go, .part_next, .solo, .solo3(), .st_cnt(), .clear, .st_ln(), .st_hit(1'b0), .st_new(1'b0), .ex_code(), .st_code(1'b0), .xi_v(), .xi_ln(),
 		.if_v, .if_dc, .if_ln, .if_ok, .flush, .flushed, .dw_pend, .dw_v, .dw, .dw_data, .dw_i, .dw_rdy, .dw_ln, .l_1, .l_v, .l_e, .l_a, .w_end, .mem_lroom, .mem_lno,
@@ -303,6 +305,15 @@ module tb_dcwx
 
 	//---------------------------------------------------------------- what looks at memory
 	logic ext_stb = 1'b0, ext_busy = 1'b0, snd_req = 1'b0, snd_ok, if_v = 1'b0, if_dc = 1'b1, if_ok; logic [21:6] ext_ln = '0; logic [31:6] snd_ln = '0, if_ln = '0;
+	logic pic = 1'b0, pic_x = 1'b0; bit copper; initial copper = $test$plusargs("copper") != 0;
+	int pwait = 0, pleft = 0, n_pic = 0, n_half = 0;      // clocks until it begins, until it ends; pushes for them, ... between the two halves of a copyback store
+	always @(negedge clk) if (!rst && copper) begin
+		if (pleft != 0) begin pleft--; pic = pleft != 0; end
+		else if (pwait != 0) begin pwait--; if (pwait == 0) begin pic = 1'b1; pleft = 30 + rnd(30); end end
+		else if (s1.v && o1.wr && int'(o1.ea[5:0]) + nb(o1) > 64 && a_cb(o1.ea + AW'(nb(o1) - 1)) && !(dut.wt && dut.xok) && rnd(2) == 0) pwait = 1 + rnd(24);
+		if (dut.xrun && !pic_x && pic) begin n_pic++; if (dut.hcb && (dut.part_ok || dut.part_next || dut.hx)) n_half++; end
+		pic_x = dut.xrun;
+	end
 	int jleft = 0, jgap = 0, quiet_ = 0, sgap = 500, igap = 300;
 	logic [AW-1:0] sad = '0, iad = '0; logic [63:0] sch = '0, ich = '0;      // bytes stored since the question
 	function automatic logic [AW-1:0] some_line(); logic [AW-1:0] a; a = near_ + AW'(64 * rnd(3)) - AW'(64); a[5:0] = '0; if (a_reg(a) || tgt(a) || rnd(4) == 0) a = {4'(rnd(2)), 8'(rnd(4) - 1), 6'd0}; return a; endfunction
@@ -513,6 +524,8 @@ module tb_dcwx
 		end
 		$display("%0d jobs, %0d writes, %0d loads beside, %0d behind; %0d CPUSH, %0d cut; %0d sound, %0d fetch, %0d interrupts first", n_job, n_ew, n_loose, n_after, n_cm, n_cut, n_snd, n_if, n_ag);
 		$display("%0d blocks of stores, %0d clocks of a job with the store buffer held for the sound", n_blk, n_shut);
+		if (copper) $display("%0d pushes for a picture, %0d between the halves of a store", n_pic, n_half);
+		if (copper && MAP && n_half == 0) fail("never met: a push between the halves of a store");
 		$display("PASS tb_dcwx: %0d loads, %0d stores, %0d faults, %0d bytes in order on the bus, %0d times everything in front of a register, %0d clocks, sum %016x", n_ld, n_st, n_flt, n_dev, n_reg, $time / 10, sig_);
 		$finish;
 	end
