@@ -239,7 +239,7 @@ Where the CPU's LUTs go:
 Built on its own, the core of 28 December needs 28,782 LUTs with two pipes and 24,520 with one. A 128 KB data cache costs 16 more block RAMs.
 
 **The 128-bit AMMX** (`LSW=16`, `AMMX128=1`) adds 3,250 LUTs, 1,216 flip-flops, 2 block RAMs and 4 DSP blocks: the same core on its own in Vivado, 29,477 LUTs without and 32,727 with it, timing margin the same.
-About 1,800 of them are the 16-byte path to the cache. `PAIR_V` adds 169 more. In the first image of the board's present core (i19t, 2 January 2027, all switches on) the CPU has 32,024 LUTs, the whole image 51,292 LUTs and 96.4 % of the slices.
+About 1,800 of them are the 16-byte path to the cache. `PAIR_V` adds 169 more. In image i19t (2 January 2027, all switches on, runs on the board) the CPU has 32,024 LUTs, the whole image 51,292 LUTs and 96.4 % of the slices.
 
 ## Integration
 

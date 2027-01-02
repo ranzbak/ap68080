@@ -41,7 +41,7 @@ module tb_biu import ap68080_pkg::acc_t; #(parameter bit B2B = 0, LONG = 0);
 			be |= 8'h80 >> (i % 8);
 			if (i % 8 < 4) ie = 3'(i >> 3); else io = 3'(i >> 3);
 		end
-		j.a = '{ln: 26'($urandom), ie: ie, io: io, be: be, su: 1'(rnd(2)), cach: 1'(rnd(2))};
+		j.a = '{ln: 26'($urandom), ie: ie, io: io, be: be, su: 1'(rnd(2)), cach: 1'(rnd(2)), default: '0};
 		j.first = {j.a.ln, 6'(o)};
 		return j;
 	endfunction
