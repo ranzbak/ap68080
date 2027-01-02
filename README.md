@@ -156,7 +156,7 @@ The full list, with encodings and reasons, is in [doc/ISA.md](doc/ISA.md).
 | `DC_KB` | 64 | Data cache size: 16, 32, 64 or 128 |
 | `FINT_HW`, `FTRANS_HW` | 1 | FINT/FINTRZ and the sine group in hardware; 0: trap, as a 68040 |
 | `FPU_BANK` | 0 | 1: FP8 to FP31 behind a BANK prefix; 2: three operands too, for `maggie.library` 5.0; 0: illegal instruction |
-| `AMMX128` | 0 | 1: the 128-bit AMMX too. Needs `LSW=16` and `X080=1`; 0 costs nothing |
+| `AMMX128` | 0 | 1: the 128-bit AMMX too. Needs `LSW=16` and `X080=1`; with 0 the core is the one without it, clock for clock |
 | `LSW` | 4 | Bytes in one step between the data cache and AMMX or FPU: 4 or 16. 16 also makes 64-bit AMMX faster |
 | `PAIR_V` | 0 | 1: an integer instruction can go beside an AMMX step. Needs `PIPES=2` and `LSW=16` |
 | `PCR_MODE` | 1 | 68080 identification register: 0 never there, 1 after it is unlocked, 2 always |
