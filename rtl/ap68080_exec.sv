@@ -23,7 +23,9 @@ module ap68080_exec
 	import ap68040_pkg::*;
 	import ap68080_pkg::ex_t, ap68080_pkg::ee_t, ap68080_pkg::ag_t, ap68080_pkg::late_t, ap68080_pkg::U_FP;
 #(
-	parameter int PIPES = ap68080_pkg::PIPES
+	parameter int PIPES = ap68080_pkg::PIPES,
+	parameter bit PAIR_V = ap68080_pkg::PAIR_V,
+	parameter int LSW   = ap68080_pkg::LSW
 )(
 	input  wire logic                          clk, rst, kill,
 	input  wire logic      [PIPES-1:0]         ag_v,
@@ -51,10 +53,14 @@ module ap68080_exec
 	input  wire logic                          ln_v,        // ... in the next clock (used with one slot only)
 	input  wire logic [4:0]                    ln_d,
 	output logic      [2:0]                    now,         // the tag of a uop that is in EX
-	output logic      [4:0]                    wst_ra,      // DC2: an AMMX register to store
-	input  wire logic [63:0]                   wst_rd,
+	output logic      [5:0]                    wst_ra,      // DC2: an AMMX register to store; LSW=16: WB
+	output logic                               wst_pk,      // ... (WB) not the register, but what PACK has left
+	output logic      [1:0]                    wst_k,       // ... (WB) what the long word of wb_res is followed by: WS_*
+	input  wire logic [63:0]                   wst_rd,      // (LSW=4)
 	output logic      [9:0]                    fst_ra,      // ... an FP register: format, register, long word
 	input  wire logic [31:0]                   fst_rd,
+	input  wire logic [31:0]                   fst_r2,      // ... LSW=16: a double's second long word; and that of the store in WB
+	output logic      [31:0]                   wst_f2,
 	output logic      [4:0]                    fst_rn,      // DC3: this one, for the CHK of its store
 	output logic                               ex_fcp,      // EX has an FCMP or FTST
 	output logic                               ex_fbc,      // ... an FBcc that does not wait
@@ -119,7 +125,7 @@ module ap68080_exec
 			ex_c[p] <= p == 0 ? ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz) : ap68080_alu_pkg::alu_slot1(ap68080_alu_pkg::alu_ctl(x3[p].op, x3[p].sz));
 			ex_x[p] <= '{op: x3[p].op, sz: x3[p].sz, cond: x3[p].cond, ccr_we: x3[p].late ? 5'd0 : x3[p].ccr_we, imm: x3[p].imm[7:0], imm_b: x3[p].imm_b[7:0],
 			             d_v: x3[p].d_v && !x3[p].late, d_reg: x3[p].d_reg, br: x3[p].lb ? BR_NONE : x3[p].br, pred: x3[p].pred, alt: x3[p].alt, fb: x3[p].fb, un: x3[p].un, n: x3[p].n,
-			             late: x3[p].late, l_d: x3[p].late && x3[p].d_v, l_we: x3[p].late ? x3[p].ccr_we : 5'd0, last: x3[p].last, lb: x3[p].lb};
+			             late: x3[p].late, l_d: x3[p].late && x3[p].d_v, l_we: x3[p].late ? x3[p].ccr_we : 5'd0, v: x3[p].v, last: x3[p].last, lb: x3[p].lb};
 		end
 		else if (u_fin) begin
 			if (ex_x[0].br == BR_COND) begin ex_x[0].op <= OP_BCC; ex_x[0].cond <= {3'd0, !u_tk}; end
@@ -133,8 +139,10 @@ module ap68080_exec
 		end
 		// the store of an AMMX register is a MOVE of a constant from here on; the low half of D0-D7 is in the register file
 		if (x2[0].wst) begin
-			x3[0].op <= OP_MOV; x3[0].imm <= x2[0].op == OP_FPU ? fst_rd : x2[0].cond == AM_STH ? wst_rd[63:32] : wst_rd[31:0];
-			x3[0].a_src <= x2[0].op == OP_FPU || x2[0].cond == AM_STH || wst_ra[4:3] != 2'd0 ? OS_IMM : OS_REG; x3[0].a_reg <= x2[0].b_reg;
+			x3[0].op <= OP_MOV;
+			if (LSW == 4 || x2[0].op == OP_FPU) x3[0].imm <= x2[0].op == OP_FPU ? fst_rd : x2[0].cond == AM_STH ? wst_rd[63:32] : wst_rd[31:0];
+			if (LSW == 4) begin x3[0].a_src <= x2[0].op == OP_FPU || x2[0].cond == AM_STH || wst_ra[4:3] != 2'd0 ? OS_IMM : OS_REG; x3[0].a_reg <= x2[0].b_reg; end
+			else if (x2[0].op == OP_FPU) x3[0].a_src <= OS_IMM;
 		end
 		em3 <= em2;
 		u2 <= '{v: d1.upd_v, r: d1.upd_reg, d: d1.upd_val};
@@ -142,7 +150,27 @@ module ap68080_exec
 		if (!ex_w) begin ex_em <= em3; ue.r <= x3[0].swp ? x3[0].a_reg : u3.r; ue.d <= u3.d; ex_swp <= x3[0].swp; end
 	end
 	assign ux = ex_x[0];
-	assign wst_ra = {x2[0].alt[7], x2[0].alt[31:28]};
+	// LSW=16: the register is read in WB, so a store may leave RR 2 clocks behind the step that makes its value.  Only its lower half, if that is in D0-D7,
+	// comes through EX as the operand of the MOVE.  A double: its first long word comes as with LSW=4, the second one beside it
+	generate if (LSW == 16) begin : g_wst
+		logic        am3, amx, fp3, fpx;
+		logic [2:0][31:0] f2;                    // (no enable: a store does not stay in EX)
+		always_ff @(posedge clk) begin
+			am3 <= x2[0].wst && x2[0].op == OP_AM; fp3 <= x2[0].wst && x2[0].op == OP_FPU;
+			amx <= am3; fpx <= fp3;
+			f2  <= {f2[1:0], fst_r2};
+			wst_ra <= {ex_x[0].v, ex_x[0].alt[7], ex_x[0].alt[31:28]};
+			wst_pk <= ex_x[0].alt[21:17] == 5'h03;
+			wst_k  <= amx ? ap68080_pkg::WS_AM : fpx ? ap68080_pkg::WS_FR : ap68080_pkg::WS_FU;
+		end
+		assign wst_f2 = f2[2];
+		wire unused = &{1'b0, wst_rd};
+	end
+	else begin : g_wst
+		assign wst_ra = {1'b0, x2[0].alt[7], x2[0].alt[31:28]};
+		assign {wst_pk, wst_k, wst_f2} = '0;
+		wire unused = &{1'b0, fst_r2};
+	end endgenerate
 	logic cp2, cp3;                              // DC2, DC3: a compare
 	always_ff @(posedge clk) begin
 		cp2 <= v1[0] && x1[0].un == U_FP && x1[0].cond == FC_CHK && x1[0].sz == SZ_W && x1[0].alt[21:19] == 3'b111;
@@ -230,7 +258,7 @@ module ap68080_exec
 			ex_mis[g] = ex_x[g].br != BR_NONE && (taken[g] != ex_x[g].pred || ex_em[g] ||
 				(ex_x[g].br == BR_A && a[g] != ex_x[0].alt) || (g == 0 && ex_x[g].br == BR_B && b[g] != ex_x[0].alt));
 			ex_odd[g] = (ex_x[g].br == BR_A && a[g][0]) || (g == 0 && ex_x[g].br == BR_B && b[g][0]) || (ex_x[g].br == BR_EA && ex_x[0].alt[0]);
-			ex_tgt[g] = ex_x[g].br == BR_A ? a[g] : g == 0 && ex_x[g].br == BR_B ? b[g] : ex_x[0].alt;
+			ex_tgt[g] = ex_x[g].br == BR_A || (PAIR_V && g != 0 && ex_x[g].v) ? a[g] : g == 0 && ex_x[g].br == BR_B ? b[g] : ex_x[0].alt;
 		end
 		// a DBcc whose condition holds leaves its register alone
 		logic [31:0] r;

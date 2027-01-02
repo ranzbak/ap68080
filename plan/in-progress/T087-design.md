@@ -208,7 +208,7 @@ Board, image i13a, RiVA 0.55 unmodified, 640x360, 751 pictures, no sound, no ski
 |---|---:|
 | Register to register; VLOADM and VSTOREM for each register | 1 |
 | Operand in memory with the operation | 1 |
-| Multiply, operand in a register or in memory | 2 |
+| Multiply, BSEL; operand in a register or in memory | 2 |
 | Pair d:d+1 | 2 |
 | PACKUSWB, PACKPIX to memory | 2 |
 | STOREMask | 1, and Dn read from the integer file |
@@ -251,9 +251,7 @@ At once: P1, P2, A, D. Then B, C, P3. Then E, G.
 Points to stop and look: P1 with both ports, out of context (if the tag compare misses 8.8 ns, decide there); an image after P1 to P3; the unit out of context after B (more than 2,600 LUTs of growth is a surprise). If one of them fails, the fallback figures go to Paul: he chooses.
 
 ## 10. Text for the core's documentation
-> **AMMX in 64 and in 128 bits.** The core runs both forms. The 64-bit form, on E0-E23 and D0-D7, is the one that existing programs use (RiVA, mpega.library, DOpus). The 128-bit form, on V0-V31, is Apollo's new one, here as its alpha core 13012 describes it. Apollo removes the 64-bit form from its new cores.
-> **Do not use both in one program.** The two forms share adders, multipliers and the way to the cache, so mixing them gains nothing. Such a program would run on no Apollo core: each has one form or the other. And the 128-bit codes may still change until Apollo releases a core with them.
-> Two programs, one in each form, can run at the same time, and an interrupt may use either one: the registers are separate, and nothing stays in the unit between two instructions. AmigaOS does not save V0-V31 at a task switch, nor E0-E23.
+In `doc/ISA.md` 3.2a since part E: how a program finds out, both forms and why not to mix them, what AmigaOS does not save, the order of a PACK's halves, lists and interrupts (measured), `#imm`.
 
 ## 11. Questions for Paul
 1. **V registers at a task switch under AmigaOS.** Apollo describes nothing for them. Recommended: no hardware for it; programs that run beside others save them with `tc_Switch` and `tc_Launch`; demos that take the machine need nothing.

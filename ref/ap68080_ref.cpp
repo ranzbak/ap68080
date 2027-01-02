@@ -372,10 +372,15 @@ void Ref::store(const Acc &x, u32 d) {
 }
 
 // UM 4.4, 7.4.2: the read may hit the cache, a miss allocates nothing; the write invalidates a line it hits
-void Ref::move16(u32 from, u32 to) {
+void Ref::move16(u32 from, u32 to, bool whole) {
 	if (cfg.x080 && ((from | to) & 15)) {        // 68080: any address (move16.md); all is read before the first write
 		u32 d[4];
 		for (int i = 0; i < 4; i++) d[i] = load({from + 4 * i, 4, dfcode(), true, false, true, 1});
+		if (whole) for (int i = 0; i < 4; i++) {        // VMOVE16 is one store: if a part is protected, nothing is written.  MOVE16 is four, one after the other
+			Acc x{to + 4 * i, 4, dfcode(), false, false, true, 1};
+			mode_of(x, false);
+			if (int n1 = 16 - (x.a & 15); n1 < 4) mode_of(x, false, n1);
+		}
 		for (int i = 0; i < 4; i++) store({to + 4 * i, 4, dfcode(), false, false, true, 1}, d[i]);
 		return;
 	}
@@ -1540,7 +1545,10 @@ const v128::Row *v128_row(int b, int code) {          // b: B and bits 15-12 of 
 }
 
 void Ref::store_q(u32 a, u64 v, int m) {
-	if (m < 0) { wr(a, 4, v >> 32); wr(a + 4, 4, u32(v)); return; }
+	if (m < 0) {
+		if (cfg.lsw16) { u8 b[8]; for (int i = 0; i < 8; i++) b[i] = v >> 8 * (7 - i); wr_v(a, b, 8); return; }
+		wr(a, 4, v >> 32); wr(a + 4, 4, u32(v)); return;
+	}
 	for (int i = 0; i < 2; i++, a += 4) {            // (the core reads and writes all eight bytes, a long word at a time)
 		u32 k = 0;
 		for (int j = 0; j < 4; j++) k = k << 8 | (m & 0x80 >> (4 * i + j) ? 0xFF : 0);
@@ -1715,25 +1723,20 @@ void Ref::ammx() {
 void Ref::rd_v(u32 a, u8 *p, int n) {
 	for (int k = std::min(n, 4); n > 0; n -= k, a += k) for (u32 d = rd(a, k), i = k; i--;) *p++ = d >> 8 * i;
 }
-// bit i of on: byte i is written.  Protection is looked at before the first byte: all bytes or none
+// bit i of on: byte i is written.  Protection is looked at before the first byte, and for all bytes of the operand, written or not: the frame has the
+// first long word that is protected, as the core has it
 void Ref::wr_v(u32 a, const u8 *p, int n, u32 on) {
-	auto each = [&](auto f) {
-		for (int i = 0; i < n;) {
-			int k = n - i >= 4 && (on >> i & 15) == 15 ? 4 : 1;
-			if (on >> i & 1) f(i, k);
-			i += k;
-		}
-	};
-	each([&](int i, int k) {
-		Acc x{a + i, k, dfcode(), false, false, false, 0};
+	for (int i = 0; i < n; i += 4) {
+		Acc x{a + i, 4, dfcode(), false, false, false, 0};
 		mode_of(x, false);
-		if (int n1 = 16 - (x.a & 15); n1 < k) mode_of(x, false, n1);
-	});
-	each([&](int i, int k) {
+		if (int n1 = 16 - (x.a & 15); n1 < 4) mode_of(x, false, n1);
+	}
+	for (int i = 0, k; i < n; i += k) {
+		k = n - i >= 4 && (on >> i & 15) == 15 ? 4 : 1;
 		u32 d = 0;
 		for (int j = 0; j < k; j++) d = d << 8 | p[i + j];
-		wr(a + i, k, d);
-	});
+		if (on >> i & 1) wr(a + i, k, d);
+	}
 }
 
 void Ref::ammx128(u16 x, const v128::Row &t) {
@@ -1915,7 +1918,7 @@ bool Ref::vmove() {
 	const u32 next = dm == 3 ? ad + n : to;
 	if (sm) from = ea(n, ALL).a;
 	if (dm == 3 || dm == 4) ad = next;
-	if (sm && dm && !counted && !t->skip && n == 16) { move16(from, to); return true; }
+	if (sm && dm && !counted && !t->skip && n == 16) { move16(from, to, cfg.ammx128); return true; }
 	Vec v;
 	if (sm) rd_v(from, v.data(), n); else v = vr[aa << 3 | (op & 7)];
 	if (!dm) { vr[bb_ << 3 | dr] = v; return true; }        // (not masked)

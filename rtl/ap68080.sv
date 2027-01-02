@@ -15,6 +15,7 @@ module ap68080
 	parameter bit PAIR_MA  = ap68080_pkg::PAIR_MA,
 	parameter bit PAIR_LU  = ap68080_pkg::PAIR_LU,
 	parameter bit PAIR_UN  = ap68080_pkg::PAIR_UN,
+	parameter bit PAIR_V   = ap68080_pkg::PAIR_V,
 	parameter bit X080     = ap68080_pkg::X080,
 	parameter bit FINT_HW  = ap68080_pkg::FINT_HW,
 	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
@@ -37,6 +38,10 @@ module ap68080
 	parameter bit STORE_B2B = ap68080_pkg::STORE_B2B,
 	parameter bit LINE_WB = ap68080_pkg::LINE_WB,
 	parameter int EXT_IDLE = ap68080_pkg::EXT_IDLE,
+	parameter int LSW      = ap68080_pkg::LSW,
+	parameter bit BLOCK_ST = ap68080_pkg::BLOCK_ST,
+	parameter bit AMMX128  = ap68080_pkg::AMMX128,
+	parameter bit TWO_LN   = ap68080_pkg::TWO_LN,
 	parameter bit XC7      = ap68080_pkg::XC7
 )(
 	input  wire logic         clk, rst_n,
@@ -91,8 +96,10 @@ module ap68080
 );
 	localparam int BANKS = X080 && FINT_HW ? FPU_BANK : 0;     // ap68080_x080.sv works out the destination of every FPU instruction
 `ifndef SYNTHESIS
-	initial if (PIPES > 2 || FPU_DIV != 1 || XC7 || ((EXT_SCREEN || EXT_MAP) && !EXT_WRITER)) $error("ap68080: not implemented yet");
+	initial if (PIPES > 2 || FPU_DIV != 1 || XC7 || ((EXT_SCREEN || EXT_MAP) && !EXT_WRITER) || !(LSW inside {4, 16})) $error("ap68080: not implemented yet");
 `endif
+	if (AMMX128 && !(LSW == 16 && X080)) begin : g_ammx128 $error("ap68080: AMMX128=1 needs LSW=16 and X080=1"); end         // (while it is elaborated, so for synthesis too)
+	if (PAIR_V && !(LSW == 16 && PIPES == 2)) begin : g_pair_v $error("ap68080: PAIR_V=1 needs LSW=16 and PIPES=2"); end
 
 	// reset: one register per part of the core, so that no net crosses the whole of it.  Not to be merged into one
 	logic rst_q;
@@ -126,7 +133,7 @@ module ap68080
 	logic [31:0] dc_addr;
 	logic [31:4] fill_addr;
 	logic [31:16] miss_addr;
-	logic        dc_cach, dc_cb, dc_wp, dc_su, dc_mnt, dc_wt, dm0, dm1, im0, im1, fill_cach, fill_dc, miss_dev, iss_empty, be_empty, empty;
+	logic        dc_cach, dc_cb, dc_wp, dc_blk, dc_su, dc_mnt, dc_wt, dm0, dm1, im0, im1, fill_cach, fill_dc, miss_dev, iss_empty, be_empty, empty;
 	logic [31:0] cacr;
 	/* verilator lint_off UNUSEDSIGNAL */         // (each looks at its own fields)
 	cach_t       dr, cr, mr;
@@ -143,6 +150,7 @@ module ap68080
 		dc_cb    <= (dm0 ? tt[2][5] : dm1 && tt[3][5]) && !(z3ram_rtg && z3ram_ena0 && dc_addr[31:27] == z3ram_base0);
 		if (dc_wt) dc_cb <= 1'b0;                          // (EXT_WRITER: the flip-flop's reset, no LUT in front of it)
 		dc_wp    <= dm0 ? tt[2][2] : dm1 && tt[3][2];
+		dc_blk   <= dr.data && !(dm0 ? tt[2][6:5] == 2'b10 : dm1 && tt[3][6:5] == 2'b10);      // (serialized: long words, as the program has them)
 		fill_cach <= cr.code && cacr[15] && !(im0 ? tt[0][6] : im1 && tt[1][6]);      // (fill_req comes a clock later at the earliest)
 		fill_dc  <= cr.data;
 		miss_dev <= !mr.mem;
@@ -197,14 +205,14 @@ module ap68080
 	logic [31:1] fe_pc, fe_fa;
 	logic [31:6] st_ln;
 	logic [31:0] fill_data;
-	ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB), .BTC_N(BTC_N), .BTC_WAYS(BTC_WAYS), .BHT_N(BHT_N), .RAS_N(RAS_N), .X080(X080), .FPU_BANK(BANKS)) fetch (
+	ap68080_fetch #(.PIPES(PIPES), .IC_KB(IC_KB), .BTC_N(BTC_N), .BTC_WAYS(BTC_WAYS), .BHT_N(BHT_N), .RAS_N(RAS_N), .X080(X080), .FPU_BANK(BANKS), .AMMX128(AMMX128)) fetch (
 		.clk, .rst_n(!rst_f), .d1_v, .d1, .stall, .d1_nop, .ex_v(jump), .exc(hold), .ex_pc(target[31:1]), .res,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .miss_addr, .miss_dev, .empty, .fill_req, .fill_addr, .fill_v, .fill_data, .fill_last, .fill_keep, .fill_bad, .fe_v, .fe_pc, .fe_fa,
 		.inv_v(xh_v || sn_v || iv_v), .inv_all(xh_v ? xh_all : sn_v ? sn_all : iv_all), .inv_addr(xh_v ? xh_ln : sn_v ? sn_addr : iv_addr),
 		.inv_rdy(in_rdy), .inv_done(in_done), .inv_hit, .st_ln, .st_hit, .st_new, .tag_we, .tag_wv, .tag_ln, .fl_on, .fl_kill, .sn_ln, .sn_gone);
-	ap68080_decode #(.PIPES(PIPES), .X080(X080), .FPU_BANK(BANKS)) decode (.clk, .rst(rst_d), .flush(redir || hold), .d1_v, .d1, .stall, .d1_nop, .smode,
+	ap68080_decode #(.PIPES(PIPES), .X080(X080), .FPU_BANK(BANKS), .AMMX128(AMMX128)) decode (.clk, .rst(rst_d), .flush(redir || hold), .d1_v, .d1, .stall, .d1_nop, .smode,
 		.dec_v, .dec_kind, .dec_last, .dec_target, .ras_top, .r_v, .r, .ro, .tg);
-	ap68080_issue #(.PIPES(PIPES), .FUSE(FUSE), .PAIR_ST(PAIR_ST), .PAIR_MA(PAIR_MA), .PAIR_LU(PAIR_LU), .PAIR_UN(PAIR_UN), .X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(BANKS)) issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .ro, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .ix_v, .ix, .room(u_room), .empty(iss_empty), .u_v, .u);
+	ap68080_issue #(.PIPES(PIPES), .FUSE(FUSE), .PAIR_ST(PAIR_ST), .PAIR_MA(PAIR_MA), .PAIR_LU(PAIR_LU), .PAIR_UN(PAIR_UN), .PAIR_V(PAIR_V), .X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(BANKS), .LSW(LSW), .AMMX128(AMMX128)) issue (.clk, .rst(rst_d), .flush(redir), .r_v, .r, .ro, .tg, .hold, .x_v, .x_rt, .x_pc, .stall, .smode, .master, .ix_v, .ix, .room(u_room), .empty(iss_empty), .u_v, .u);
 `ifndef SYNTHESIS
 	ap68080_pkg::commit_t [1:0] cmt;               // for the benches
 	logic trace;                                   // +cmt: every uop that commits
@@ -226,8 +234,8 @@ module ap68080
 	final if (cost_want != 0 && cost_min != cost_want) $display("FAIL: a wrong prediction costs %0d clocks, expected %0d", cost_min, cost_want);
 	always_ff @(posedge clk) if (!rst && |u_v && !u_rdy) begin $display("FAIL: the window has no room for a uop"); $finish; end
 `endif
-	ap68080_backend #(.PIPES(PIPES), .FUSE_ON(FUSE), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LONG_LINE(LONG_LINE), .STORE_B2B(STORE_B2B), .LINE_WB(LINE_WB), .EXT_IDLE(EXT_IDLE), .FPU_ON(FPU), .X080_ON(X080), .FINT_ON(FINT_HW), .FTRANS_ON(FTRANS_HW), .FPU_BANK(BANKS), .PCR_M(PCR_MODE)) backend (.clk, .rst,
-		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_wt, .ext_stb, .ext_busy, .ext_ln(ext_addr), .ext_scr, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .ext_wtb({z3ram_rtg && z3ram_ena0, z3ram_base0}), .dc_de(cacr[31]),
+	ap68080_backend #(.PAIR_V(PAIR_V), .PIPES(PIPES), .FUSE_ON(FUSE), .DC_KB(DC_KB), .SB_N(SB_N), .EXT_WRITER(EXT_WRITER), .EXT_SCREEN(EXT_SCREEN), .EXT_MAP(EXT_MAP), .EXT_SOUND(EXT_SOUND), .LONG_LINE(LONG_LINE), .STORE_B2B(STORE_B2B), .LINE_WB(LINE_WB), .EXT_IDLE(EXT_IDLE), .LSW(LSW), .BLOCK_ST(BLOCK_ST), .AMMX128(AMMX128), .TWO_LN(TWO_LN), .FPU_ON(FPU), .X080_ON(X080), .FINT_ON(FINT_HW), .FTRANS_ON(FTRANS_HW), .FPU_BANK(BANKS), .PCR_M(PCR_MODE)) backend (.clk, .rst,
+		.in_v(u_v), .in_uop(u), .in_rdy(u_rdy), .in_room(u_room), .empty(be_empty), .redir, .jump, .hold, .x_v, .x_rt, .x_pc, .target, .res, .dc_addr, .dc_su, .dc_mnt, .dc_cach, .dc_cb, .dc_wp, .dc_blk, .dc_wt, .ext_stb, .ext_busy, .ext_ln(ext_addr), .ext_scr, .ext_card, .scr_n, .scr_all, .snd_req, .snd_ln, .snd_ok, .ext_wtb({z3ram_rtg && z3ram_ena0, z3ram_base0}), .dc_de(cacr[31]),
 		.w_we(1'b0), .w_wa('0), .w_wd('0), .w_ra('0), .w_rd(),
 		.rst_req, .rst_ack, .st_ln, .st_hit, .st_new, .xi_v, .xi_ln, .xi_busy(xh_v || own_xh), .refetch,
 		.fill_req, .fill_cach, .fill_dc, .fill_addr, .fill_v, .fill_last, .fill_keep, .fill_bad, .fill_data, .fe_v, .fe_pc, .fe_fa,

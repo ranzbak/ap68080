@@ -80,7 +80,8 @@
 //               bit 2 two pipes, bit 3 AMMX, bit 4 FINT, bits 6:5 PCR_MODE //
 //               bit 7 FSIN, FCOS, FSINCOS and FTAN; bits 11:8 PAIR_UN, LU, //
 //               MA, ST; bit 12 EXT_WRITER; bits 14:13 FPU_BANK;            //
-//               bit 15 EXT_SCREEN; bit 16 EXT_MAP                          //
+//               bit 15 EXT_SCREEN; bit 16 EXT_MAP; bit 17 AMMX128;         //
+//               bit 18 LSW = 16; bits 23:19 EXT_IDLE                       //
 //   $F2F4 long  poke data;  $F2F0 long  poke: memory at the written        //
 //               address = the data, behind the core's back (DMA)           //
 //   $F2F8 long  counts the pairs that commit (instructions in slot 1)      //
@@ -119,6 +120,9 @@
 `ifndef PAIR_LU
 `define PAIR_LU 1
 `endif
+`ifndef PAIR_V
+`define PAIR_V 0
+`endif
 `ifndef PAIR_UN
 `define PAIR_UN 1
 `endif
@@ -149,8 +153,11 @@
 `ifndef EXT_MAP
 `define EXT_MAP 0
 `endif
-`ifndef HI1                                      // the memory at $1xxxxxxx; in lock step 0, the reference has none there
+`ifndef HI1                                      // the memory at $1xxxxxxx, repeated; in lock step 0, the reference has none there
 `define HI1 `EXT_MAP
+`endif
+`ifndef CARD                                     // 1: $10000000-$17FFFFFF is the board of the graphics card (z3ram_rtg): always written through
+`define CARD 0
 `endif
 `ifndef LINE_WB
 `define LINE_WB 0
@@ -167,6 +174,12 @@
 `endif
 `ifndef EXT_IDLE
 `define EXT_IDLE 12
+`endif
+`ifndef LSW
+`define LSW 4
+`endif
+`ifndef AMMX128
+`define AMMX128 0
 `endif
 
 // MEM_AW: 2**MEM_AW bytes of memory.  24 for whole programs with their data: the registers are then in the first 64 KB only (and at $0100Fxxx)
@@ -206,13 +219,13 @@ wire   [3:0] ipl_sk = ({ipl_20, ipl_lvl} & ~ipl_lagm) | (ipl_old & ipl_lagm);
 `define CORE ap68080
 `define CMT dut.cmt
 `endif
-`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_SCREEN(`EXT_SCREEN), .EXT_MAP(`EXT_MAP), .EXT_SOUND(`EXT_SOUND), .LONG_LINE(`LONG_LINE), .STORE_B2B(`STORE_B2B), .LINE_WB(`LINE_WB), .EXT_IDLE(`EXT_IDLE)) dut (
+`CORE #(.PIPES(`PIPES), .FUSE(`FUSE), .PAIR_ST(`PAIR_ST), .PAIR_MA(`PAIR_MA), .PAIR_LU(`PAIR_LU), .PAIR_UN(`PAIR_UN), .PAIR_V(`PAIR_V), .X080(`X080), .FINT_HW(`FINT_HW), .FTRANS_HW(`FTRANS_HW), .FPU_BANK(`FPU_BANK), .PCR_MODE(`PCR_MODE), .FPU_DIV(`FPU_DIV), .EXT_WRITER(`EXT_WRITER), .EXT_SCREEN(`EXT_SCREEN), .EXT_MAP(`EXT_MAP), .EXT_SOUND(`EXT_SOUND), .LONG_LINE(`LONG_LINE), .STORE_B2B(`STORE_B2B), .LINE_WB(`LINE_WB), .EXT_IDLE(`EXT_IDLE), .LSW(`LSW), .AMMX128(`AMMX128)) dut (
 	.clk(clk), .rst_n(rst_n), .rst_req(rst_req), .rst_ack(rst_ack),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_instr(), .mem_size(mem_size), .mem_line(mem_line), .mem_blk(mem_blk),
 	.mem_addr(mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc), .mem_cach(),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_rdata(mem_rdata), .mem_berr(mem_berr), .mem_lreq, .mem_lroom, .mem_lno, .mem_wv,
-	.z2ram_ena(1'b0), .z3ram_base0(5'd0), .z3ram_ena0(!amiga), .z3ram_blk(`HI1 ? 16'h0002 : 16'd0), .z3ram_base2(8'd1),
-	.z3ram_ena2(amiga), .ichip_ena(1'b1), .chip8m(chip8m), .slow_cfg(2'd0), .z3ram_rtg(1'b0),
+	.z2ram_ena(1'b0), .z3ram_base0(`CARD ? 5'd2 : 5'd0), .z3ram_ena0(!amiga), .z3ram_blk(`CARD ? 16'(2'(!amiga)) : `HI1 ? 16'h0002 : 16'd0), .z3ram_base2(8'd1),
+	.z3ram_ena2(amiga), .ichip_ena(1'b1), .chip8m(chip8m), .slow_cfg(2'd0), .z3ram_rtg(1'(`CARD)),
 	.snoop_stb(snoop_stb), .snoop_addr(snoop_addr), .ext_stb(pk_ext), .ext_addr(pk_sa[21:6]), .ext_busy(pk_wait != 0 || pk_cnt != 0 || pk_ext || pk_hold), .ext_scr(pk_scr), .ext_card(1'b0), .scr_n(pk_all ? {6'd1, pk_hold} : 7'd2), .scr_all(pk_all), .snd_req(snq), .snd_ln(snl), .snd_ok(sno),
 	.ipl_n(~ipl_sk[2:0]), .ipl_v20(ipl_sk[3]),
 	.cacr_out(), .vbr_out(vbr), .nresetout(nresetout), .cache_maint(),
@@ -220,44 +233,61 @@ wire   [3:0] ipl_sk = ({ipl_20, ipl_lvl} & ~ipl_lagm) | (ipl_old & ipl_lagm);
 );
 
 // +sndq=<n>: a sound unit asks for a line that the CPU has stored into lately, 20 to 20 + n clocks behind the last answer (EXT_SOUND).  At the answer memory must hold what was stored when it asked, or something newer.
-// Only the first megabyte is compared: memory repeats every megabyte, a store through another megabyte ends the comparison with what was stored before.
+// Memory repeats every megabyte: a byte is compared if its last store came through the same one.  Printed at the end: how often a store of 8 or 16 bytes came into the line that is asked for,
+// 0 to 31 clocks in front of the question, and as many behind it.
 logic        snq = 1'b0, sno;
 logic [31:6] snl = '0, rec [8];
 `ifndef NETLIST
 int          sndq = 0, sgap = 1000, ep = 1, n_sq = 0, n_sb = 0, slong = 0, st_ = 0;
 logic  [7:0] shd [1 << 20], sqw [64];
 int          she [1 << 20];
+logic [11:0] shu [1 << 20];
+int          tw [logic [31:6]], ha [32], hb [32];
+function automatic logic smem(input logic [31:0] a); smem = a[31:20] != 12'h00D && a[19:12] != 8'h0F; endfunction
 logic [63:0] sqv = '0;
-initial begin if (!$value$plusargs("sndq=%d", sndq)) sndq = 0; for (int i = 0; i < 8; i++) rec[i] = '0; for (int i = 0; i < (1 << 20); i++) she[i] = 0; end
+initial begin if (!$value$plusargs("sndq=%d", sndq)) sndq = 0; for (int i = 0; i < 8; i++) rec[i] = '0; for (int i = 0; i < (1 << 20); i++) she[i] = 0; for (int i = 0; i < 32; i++) begin ha[i] = 0; hb[i] = 0; end end
 function automatic logic [19:0] six(input logic [31:0] a); six = a[19:0]; endfunction
+logic        ws_ = 1'b0; logic [31:0] wsa = '0; int wsn = 0;       // LSW=16: a store of 8 or 16 bytes has gone into the store buffer: its data come a clock later, and until then these bytes are not compared
 always_ff @(posedge clk) if (sndq != 0) begin
+	ws_ <= rst_n && dut.backend.dcache.st_push && dut.backend.dcache.mw.w != 2'd0; wsa <= dut.backend.dcache.mw.ea; wsn <= dut.backend.dcache.mw.w[1] ? 16 : 8;
+	if (ws_ && smem(wsa)) begin
+		logic [31:6] l1; l1 = 26'((wsa + wsn - 1) >> 6);
+		for (int i = 0; i < wsn; i++) if (dut.backend.dcache.st_be[15 - i]) begin logic [19:0] x; x = six(wsa + i); shd[x] <= dut.backend.dcache.st_w[8 * (15 - i) +: 8]; she[x] <= ep; shu[x] <= wsa[31:20]; end
+		rec[$urandom_range(7)] <= l1; tw[wsa[31:6]] = cycles; tw[l1] = cycles;
+		if (snq && !sno && st_ < 32 && (snl == wsa[31:6] || snl == l1)) hb[st_] <= hb[st_] + 1;
+	end
+	if (dut.backend.dcache.st_push && dut.backend.dcache.mw.w != 2'd0) for (int i = 0; i < (dut.backend.dcache.mw.w[1] ? 16 : 8); i++) begin logic [19:0] x; x = six(dut.backend.dcache.mw.ea + i); she[x] <= 0; end
 	st_ <= snq && !sno ? st_ + 1 : 0; if (st_ > slong) slong <= st_;
-	if (dut.backend.dcache.push && dut.backend.dcache.push_e.a.ln[31:20] == '0 && dut.backend.dcache.push_e.a.ln[19:12] != 8'h0F) begin
+	if (dut.backend.dcache.push && smem({dut.backend.dcache.push_e.a.ln, 6'd0})) begin
 		rec[$urandom_range(7)] <= dut.backend.dcache.push_e.a.ln;
 		for (int l = 0; l < 8; l++) if (dut.backend.dcache.push_e.a.be[l]) begin
 			logic [19:0] x; x = six({dut.backend.dcache.push_e.a.ln, l < 4 ? dut.backend.dcache.push_e.a.ie : dut.backend.dcache.push_e.a.io, 3'(l)});
-			shd[x] <= dut.backend.dcache.push_d[8 * (3 - l % 4) +: 8]; she[x] <= ep;
+			shd[x] <= dut.backend.dcache.push_d[8 * (3 - l % 4) +: 8]; she[x] <= ep; shu[x] <= dut.backend.dcache.push_e.a.ln[31:20];
 		end
 	end
-	if (!rst_n || (dut.backend.dcache.cm && !dut.backend.dcache.cm_op.push) || (ev && ev_err) || (dut.backend.dcache.push && dut.backend.dcache.push_e.a.ln[31:20] != '0) || pk_cnt != 0 || pk_wait != 0) ep <= ep + 1;
+	if (!rst_n || (dut.backend.dcache.cm && !dut.backend.dcache.cm_op.push) || (ev && ev_err) || pk_cnt != 0 || pk_wait != 0) ep <= ep + 1;
 	if (!rst_n) begin snq <= 1'b0; sgap <= 1500; end
 	else if (sgap != 0) sgap <= sgap - 1;
 	else if (!snq && !sno) begin
 		logic [31:6] n; n = rec[$urandom_range(7)];
 		snq <= 1'b1; snl <= n; n_sq <= n_sq + 1;
-		for (int i = 0; i < 64; i++) begin sqw[i] <= shd[six({n, 6'(i)})]; sqv[i] <= she[six({n, 6'(i)})] == ep; end
+		for (int i = 0; i < 64; i++) begin sqw[i] <= shd[six({n, 6'(i)})]; sqv[i] <= she[six({n, 6'(i)})] == ep && shu[six({n, 6'(i)})] == n[31:20]; end
+		if (tw.exists(n) && cycles - tw[n] < 32) ha[cycles - tw[n]] <= ha[cycles - tw[n]] + 1;
 	end
 	else if (snq && sno && !lq_busy) begin
 		snq <= 1'b0; sgap <= 20 + $urandom_range(sndq); if (sqv != '0) n_sb <= n_sb + 1;
 		for (int i = 0; i < 64; i++) begin
 			logic [31:0] ad; logic [7:0] v; ad = {snl, 6'(i)}; v = mem.mem[ad[19:2]][8 * (3 - ad[1:0]) +: 8];
-			if (sqv[i] && she[six(ad)] == ep) begin
+			if (sqv[i] && she[six(ad)] == ep && shu[six(ad)] == ad[31:20]) begin
 				if (v != sqw[i] && v != shd[six(ad)]) begin $display("FAIL: the sound reads %02x at %08x, stored was %02x, now %02x, cycle %0d pc %08x", v, ad, sqw[i], shd[six(ad)], cycles, debug_pc); $finish; end
 			end
 		end
 	end
 end
-final if (sndq != 0) $display("SNDQ %0d questions, %0d lines compared, the longest answer %0d clocks", n_sq, n_sb, slong);
+final if (sndq != 0) begin
+	$display("SNDQ %0d questions, %0d lines compared, the longest answer %0d clocks", n_sq, n_sb, slong);
+	$write("SNDQ wide stores in front"); for (int i = 0; i < 32; i++) $write(" %0d", ha[i]); $write("; behind"); for (int i = 0; i < 32; i++) $write(" %0d", hb[i]); $write("\n");
+end
 `endif
 
 // +cb: dc_cb belongs to the address of the clock before
@@ -282,7 +312,7 @@ logic  [2:0] ev_fc;
 mem_port_model #(.AW(`MEM_AW), .MIRROR01(1), .DEVICE(1)) mem (
 	.clk(clk), .nreset(rst_n),
 	.mem_req(mem_req), .mem_write(mem_write), .mem_line(mem_line), .mem_blk(mem_blk), .mem_size(mem_size),
-	.mem_addr(`HI1 && mem_addr[31:28] == 4'd1 ? {4'd0, mem_addr[27:0]} : mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
+	.mem_addr(`HI1 && mem_addr[31:28] == 4'd1 ? 32'(mem_addr[`MEM_AW-1:0]) : mem_addr), .mem_wdata(mem_wdata), .mem_fc(mem_fc),
 	.mem_ack(mem_ack), .mem_burst(mem_burst), .mem_berr(mem_berr), .mem_rdata(mem_rdata), .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .lq_busy, .ltea_req,
 	.snoop_stb(mem_snoop_stb), .snoop_addr(mem_snoop_addr),
 	.hold(hold), .tea_req(tea_req), .ext_rdata(32'd0),
@@ -550,7 +580,7 @@ logic ctrace;                              // +commits: every micro-operation th
 initial ctrace = $test$plusargs("commits") != 0;
 always_ff @(posedge clk) if (ctrace) for (int p = 0; p < `PIPES; p++) if (`CMT[p].valid)
 	$display("%8d C%0d %08x %04x %s%s%s", cycles, p, `CMT[p].pc, `CMT[p].opw, `CMT[p].reg_we ? $sformatf(" r%0d=%x", `CMT[p].rnum, `CMT[p].val[31:0]) : "",
-	         `CMT[p].upd_we ? $sformatf(" u%0d=%x", `CMT[p].upd_reg, `CMT[p].upd_val) : "", `CMT[p].store ? $sformatf(" st %x", `CMT[p].st_addr) : "");
+	         `CMT[p].upd_we ? $sformatf(" u%0d=%x", `CMT[p].upd_reg, `CMT[p].upd_val) : "", `CMT[p].store ? $sformatf(" st %x %0d:%x", `CMT[p].st_addr, 1 << `CMT[p].st_size, `CMT[p].st_data) : "");
 logic trace;
 always_ff @(posedge clk)
 	if (trace && ev)
@@ -592,7 +622,7 @@ initial begin
 	mem.mem[16'hF160 >> 2] = {cap[15:0], 16'h0000};
 	mem.mem[16'hF170 >> 2] = {15'd0, irq_rand, 16'd0};
 	mem.mem[16'hF174 >> 2] = '0;
-	mem.mem[16'hF2E8 >> 2] = {15'd0, 1'(`EXT_MAP), 1'(`EXT_SCREEN), 2'(`X080 && `FINT_HW ? `FPU_BANK : 0), 1'(`EXT_WRITER), 1'(`PAIR_UN), 1'(`PAIR_LU), 1'(`PAIR_MA), 1'(`PAIR_ST), 1'(`FTRANS_HW), 2'(`PCR_MODE), 1'(`FINT_HW), 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
+	mem.mem[16'hF2E8 >> 2] = {8'd0, 5'(`EXT_IDLE), `LSW == 16, 1'(`AMMX128), 1'(`EXT_MAP), 1'(`EXT_SCREEN), 2'(`X080 && `FINT_HW ? `FPU_BANK : 0), 1'(`EXT_WRITER), 1'(`PAIR_UN), 1'(`PAIR_LU), 1'(`PAIR_MA), 1'(`PAIR_ST), 1'(`FTRANS_HW), 2'(`PCR_MODE), 1'(`FINT_HW), 1'(`X080), `PIPES == 2, 1'b1, 1'b0};
 	repeat (16) @(posedge clk);
 	rst_n = 1'b1;
 	while (result == 0 && cycles < timeout) begin
@@ -625,5 +655,20 @@ initial begin
 	else $display("FAIL %s", prog);
 	$finish;
 end
+
+`ifdef COUNT                                     // PAIR_V, BLOCK_ST: what has happened (with CARD: blocks of the board only)
+int n_pv = 0, n_ps = 0, n_st = 0, n_rf = 0, n_b = 0, n_job [5] = '{default: 0};
+always_ff @(posedge clk) if (rst_n) begin
+	if (dut.backend.agen.rr_go && dut.backend.agen.rr.v[0] && dut.backend.agen.rr.a.wst) n_st <= n_st + 1;
+	if (dut.backend.agen.rr_go && dut.backend.agen.rr.v[1] && (dut.backend.agen.rr.x[0].un == ap68080_pkg::U_AM || dut.backend.agen.rr.a.wst)) begin
+		n_pv <= n_pv + 1; if (dut.backend.agen.rr.a.wst) n_ps <= n_ps + 1;
+	end
+	if (dut.backend.dcache.jon && mem_lno && (!`CARD || mem_addr[31:28] == 4'd1)) n_rf <= n_rf + 1;
+	if (dut.backend.dcache.jon && mem_lroom && (!`CARD || mem_addr[31:28] == 4'd1)) n_b <= n_b + 1;
+	else if (!dut.backend.dcache.jon && n_b != 0) begin n_job[n_b > 4 ? 0 : n_b] <= n_job[n_b > 4 ? 0 : n_b] + 1; n_b <= 0; end
+end
+final $display("COUNT LSW %0d AMMX128 %0d PAIR_V %0d BLOCK_ST %0d card %0d: AMMX beside integer %0d, stores so %0d of %0d; blocks of stores in jobs of 1, 2, 3, 4: %0d %0d %0d %0d (wrong: %0d), refused %0d",
+	dut.LSW, dut.AMMX128, dut.PAIR_V, dut.BLOCK_ST, `CARD, n_pv, n_ps, n_st, n_job[1], n_job[2], n_job[3], n_job[4], n_job[0], n_rf);
+`endif
 
 endmodule

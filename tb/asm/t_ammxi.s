@@ -58,7 +58,11 @@ start:
 	cpusha	bc
 	lea	(files).l,a5
 	moveq	#ninst-1,d5
-	lea	(USTK).l,a0
+	move.l	($F2E8).l,d0
+	btst	#17,d0			; the 128-bit AMMX: without the last file, TRAP64
+	beq.s	.v
+	subq.w	#1,d5
+.v:	lea	(USTK).l,a0
 	move.l	a0,usp
 .l:	move.w	H_NUM(a5),d0
 	mulu.w	#100,d0

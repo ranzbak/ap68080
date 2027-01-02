@@ -84,7 +84,7 @@ Status: **build** = documented well enough, in the plan; **have** = in the core 
 | CLR8, CLR16 | PRM `prm/integer/clr8.md`, DS `decoder/int-0.md` | PRM; address steps from G (`new-instructions-core-12893.md`) | have |
 | MOVS.B/W, MOVZ.B/W at `$0E00`/`$0E40` | DS `decoder/int-0.md` | Names only | trap |
 | MOVE16 (AMMX) (An)+,(Am)+ `$0ED8 $541x` | DS; PRM page `move16.md` | PRM | have. Every other `$0EC0`-`$0EFF` word with `0101 01` in bits 15-10 of the second one: vector 4 (not `$0EFC`, CAS2) |
-| Its other modes and V registers, MOVE8, the .bm/.wm forms, MOVE16C | DS; PRM pages `move16.md`, `move16c.md`, `move16bm-wm.md`, `move16cbm-wm.md` | PRM | with `AMMX128` only, in work (T087); else as below |
+| Its other modes and V registers, MOVE8, the .bm/.wm forms, MOVE16C | DS; PRM pages `move16.md`, `move16c.md`, `move16bm-wm.md`, `move16cbm-wm.md` | PRM | have, with `AMMX128` only (3.2a); else as below |
 | MOVE32 | PRM page `move8-16-32.md` of the older edition | not in the new one | trap |
 | CLR32, MOVE.byte/word/tripple/long, HINT | DS, marked planned | none | trap |
 | RPC `$4E78`, BGND `$4AFA` | DS | none | trap |
@@ -141,8 +141,8 @@ A, B, D extend the register numbers to E0-E23. Operand `<vea>`: PRM `prm/address
 | 2C-2F | PCMPGEB/W, PCMPGTB/W | `prm/ammx/pcmpccb.md`, `pcmpccw.md` | full | have |
 | 30-37 | PMINSB/W, PMINUB/W, PMAXSB/W, PMAXUB/W | `prm/ammx/pminb.md` ... | full | have |
 | 38, 39 | LSLQ, LSRQ | `prm/ammx/lsdq.md` (0 = left) | full; DS has the two the other way round (C22) | have |
-| 3E | TEX | `prm/ammx/tex.md` | part: it reads SAGA texture state | trap (belongs to the SAGA chipset, section 7) |
-| 3F | REX | `prm/ammx/rex.md` | part | trap |
+| 3E | TEX | `prm/ammx/tex.md` | part: it reads SAGA texture state | trap (belongs to the SAGA chipset, section 7); the plain one with `AMMX128`, section 3.2a |
+| 3F | REX | `prm/ammx/rex.md` | part | trap; the plain one with `AMMX128` |
 | - | VPERM #n,a,b,d | `prm/ammx/vperm.md` | full for registers | have, registers. No page gives an encoding for a memory form: not built |
 | | B registers as AMMX address registers | `prm/b-registers.md` | full | have |
 | | FREE codes 0D, 1F, 2B, 3A-3D | DS | - | trap |
@@ -152,16 +152,67 @@ set real software uses (survey of released programs in the AP68040's `doc/AMMX.m
 
 ### 3.2a AMMX in 64 and in 128 bits
 
-Status: in work (T087). The reference model has the 128-bit form (`Config::ammx128`), the core will have it behind the parameter `AMMX128`, default 0; with 0 its codes are line F.
+Status: in work (T087). The core has the instructions behind the parameter `AMMX128`, default 0 (it needs `X080` and `LSW=16`); with 0 their codes are line F, but those of the moves (VMOVE8, VMOVE16 and the others below) stay CAS, CMP2, CHK2
+or vector 4, as the end of 3.1 says.
+
+**How a program finds out.** On the bench bit 17 of the long word `$F2E8` is `AMMX128`. That word is the bench's memory, not a register of the core, and the core has no register with such a bit, for Apollo's documents name none for this form. On a
+board a program runs `VAND V0,V0,V0` (`$FE00 $0048`, which changes nothing) with a line F handler of its own: if the handler runs, the form is not there. Never a move for this: without the form it is a CAS or CMP2, and runs.
 
 **AMMX in 64 and in 128 bits.** The core runs both forms. The 64-bit form, on E0-E23 and D0-D7, is the one that existing programs use (RiVA, mpega.library, DOpus). The 128-bit form, on V0-V31, is
-Apollo's new one, here as its alpha core 13012 describes it. Apollo removes the 64-bit form from its new cores.
+Apollo's new one, here as its documents describe it for the alpha core 13012 (Apollo's own test results there come from core 12991). Apollo has removed the 64-bit form from its new cores.
 
-**Do not use both in one program.** The two forms share adders, multipliers and the way to the cache, so mixing them gains nothing. Such a program would run on no Apollo core: each has one form or
+**Do not use 64-bit and 128-bit AMMX in one program.** The two forms share adders, multipliers and the way to the cache, so mixing them gains nothing. Such a program would run on no Apollo core: each has one form or
 the other. And the 128-bit codes may still change until Apollo releases a core with them.
 
-Two programs, one in each form, can run at the same time, and an interrupt may use either one: the registers are separate, and nothing stays in the unit between two instructions. AmigaOS does not save
-V0-V31 at a task switch, nor E0-E23.
+Two programs, one in each form, can run at the same time, and an interrupt may use either one: the registers are separate, and nothing stays in the unit between two instructions. **AmigaOS does not save
+V0-V31 at a task switch**, nor E0-E23: a program that runs beside others which use them saves its own (`tc_Switch`, `tc_Launch`).
+
+**The order of a PACK's halves is not the same.** What the store gets, from the lowest address on:
+
+| | 64-bit form | 128-bit form |
+|---|---|---|
+| PACKUSWB | the words of b, then those of d | the words of **d, then those of b** |
+| PACK3216, PACKPIX | the pixels of b, then those of d | 2 pixels of d, 2 of b, 2 of d, 2 of b (high halves first) |
+
+So a loop that is rewritten for V registers cannot keep its b and d (`t_v128_ops`, `t_v128_add32`).
+
+**Lists and interrupts.** Each of the six list instructions is one instruction for an interrupt, which waits for the whole list. 32 V registers, measured in simulation at 56.7 MHz (`tb/asm/bench_vlist.s`; what an interrupt costs
+anyway is not in it):
+
+| The 512 bytes | The interrupt waits |
+|---|---|
+| in the data cache | under 1 us |
+| in the DDR3, not in the cache (load) | 5 us |
+| the same, with changed lines that must be written back first | 15 us |
+| in chip RAM (7.03 MB/s), load or store | 72 us |
+
+MOVEM of 15 registers to chip RAM: 9 us. So a program that uses chip RAM and needs short waits moves a few registers at a time.
+
+**A full `#imm`** (8 bytes behind the two words) costs 10 clocks, each time: a constant belongs in a register (`ARCHITECTURE.md`, the table of the 128-bit form).
+
+**Register lists.** After an access error the instruction starts again from its beginning; what gives the address, and A7, still have their old values then. A list that
+is loaded (VLOADM, DATALDM, ADDRLDM) has loaded the other registers in front of the error, as MOVEM does (4.1): a handler sees the new values in them, and the instruction loads them again. Apollo's pages say nothing about it. D8-D31 and B0-B7 are stored at one
+register in 5 clocks (they pass through the integer side), D0-D7, A0-A7 and V registers at one a clock.
+
+**VMOVE8, VMOVE16, VMOVE16.bm, .wm, VMOVE16C and its masked forms** lie between CAS, CMP2 and CHK2; bit 10 of their second word is 1, which these leave 0. Every other word there is what it was. The whole operand is read before the first byte is
+written. Both addresses come from the registers as they were; if both are of the same register, it moves once, for the destination
+(our choice: Apollo's page says nothing about it). So with (An)+ and -(An) of one register the 16 bytes at An go to An - 16, and An ends there. An instruction that is stopped (a bus error, an interrupt) has moved no register. A bus error of the load of VMOVE16
+between two places in memory names the line, as MOVE16's does, all others the long word. VMOVE8 with a V register, and a counted move to one: vector 4.
+
+**A masked store into a write-protected place** (STOREMask, VMOVE16.bm, .wm, VMOVE16C and its masked forms) is an access error as if it wrote all 16 bytes, also if none of the bytes it writes lies there, or if it writes none at
+all. The frame has the first long word of the operand that is protected, size long word, not the first byte written. Nothing has been written. Apollo describes no frame for it. VMOVE16 from memory to memory is one store, too, and has the same frame; MOVE16 between
+any two addresses is four, and those in front of the protected one are done. (`t_v128_wp`) No frame has
+the mask either, that of a bus error (4.1) names a long word and its data only: a handler cannot do what is left of a masked store, for it does not know which bytes of the long word belong to it.
+
+**TEX and REX.** `TEX (An,Ax,Ay*Dm),Dn` reads the byte at An + X + Y x Dm into Dn, `REX Dn,(An,Ax,Ay*Dm)` writes it there. X and Y are the upper words of Ax and Ay; Dm and Dn are data registers, D0-D7 or D8-D31. They run as microcode:
+13 clocks with the byte in the cache (measured), and up to 5 more if Dm or Dn is one of D8-D31. Only this form is built. The forms that read a compressed texture, TEX8.512, TEX16.256 and TEX24.64, are line F: they are marked as not available. Not
+documented by Apollo, our choice:
+
+- TEX keeps bits 31-8 of Dn (and the upper half of D8-D31). `tools/ucode.py`, AM_TEX: one word of its last line clears them instead.
+- X and Y are signed. `tools/ucode.py`, `_tex`: LSR in place of ASR makes them unsigned.
+- All 32 bits of Dm count, and the address is taken modulo 2^32.
+- A = 1 (a B register as base), every `<ea>` mode but 101 and 110, and a third word that is not 1yyy 0000 0000 1xxx: line F. The two modes do the same.
+- After a bus error the instruction starts again from its beginning; no register has changed. Neither one changes the condition codes.
 
 The codes are in `tools/v128.py` and nowhere else; the instructions, their modes, what traps and what Apollo leaves open in `plan/in-progress/T087-design.md` section 2.
 
@@ -213,6 +264,9 @@ boundary (behind a NOP at the latest), the stacked PC is the next instruction's,
 store that fails gets a frame of its own; if there are several, the handler sees them in program order. No load reads the old memory in between. A line that is pushed: SIZE = line,
 TT = TM = 0, PD0 to PD3. An error in the long words of a line that the operand does not need counts only when the program uses them. The core halts on an error in the processing of an
 access error, address error or reset, or on the fetch of its handler's first instruction. C23 in section 6 has the differences from the 68040.
+- *A store that is not on a long word's address* can fail in its second long word when its first one is in memory and a younger store has written over that. The frame has the whole operand, so a handler that does the write again
+  puts the older bytes over the younger ones. With `LSW=4` and 16. (`t_sterr_young`)
+- *The 64-bit STOREM, STOREC and STOREM3* read and write two long words, one after the other. The late error of an earlier store may come between them: the first long word is written then, and RTE starts the instruction again, with the same result.
 
 ### 4.2 Vector and frame in the two modes
 

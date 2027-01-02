@@ -272,6 +272,8 @@ def main():
         x080 = row != 'off'
         dflt = [max(set(c), key=c.count) for c in ([t[4][3][i] for t in tests] for i in range(79 if x080 else 15))]
         s = HEAD % ('AP68080, 68080 integer additions: ' + (row if x080 else 'without them (X080 = 0) a 68040'), x080, load, store)
+        if row == 'ammx_trap':           # the 128-bit AMMX uses some of the free codes: t_v128_trap has them then
+            s = s.replace('\tbne\tpass\n', '\tbne\tpass\n\tmove.l\t($F2E8).l,d0\n\tbtst\t#17,d0\n\tbne\tpass\n', 1)
         s += 'dflt:\n' + words(8, dflt) + '\torg\t$10000\nrecs:\n'
         for i, (name, vec, pc, code, a, b, mi, mo) in enumerate(tests):
             want = b if vec < 0 else a

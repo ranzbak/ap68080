@@ -441,11 +441,11 @@ module ap68080_commit
 			// an exception's routine belongs to the instruction, and a throwaway frame's RTE goes on
 			cmt[p].last = cp_last[p] && !(kill && att && p == (v[PIPES-1] ? PIPES-1 : 0) && (c_exc ? !dbl : c_ux.v && c_ux.k == X_RTE));
 			cmt[p].exc = rtn == R_EXC; cmt[p].vec = dbl ? 8'd2 : rvec;
-			cmt[p].reg_we = v[p] && d_v[p]; cmt[p].rnum = {1'b0, d_reg[p]}; cmt[p].val = {32'd0, wb_res[p]};
+			cmt[p].reg_we = v[p] && d_v[p]; cmt[p].rnum = {1'b0, d_reg[p]}; cmt[p].val = 128'(wb_res[p]);
 			cmt[p].sr = {sr, 3'd0, p == 0 ? ccr_s0 : ccr};
 			if (32'(s_slot) == p) begin
 				cmt[p].upd_we = upd_v; cmt[p].upd_reg = {1'b0, upd_reg}; cmt[p].upd_val = upd_val;
-				cmt[p].store = st; cmt[p].st_addr = s_ea; cmt[p].st_size = s_sz; cmt[p].st_data = {32'd0, wb_res[p]};
+				cmt[p].store = st; cmt[p].st_addr = s_ea; cmt[p].st_size = {1'b0, s_sz}; cmt[p].st_be = '1; cmt[p].st_data = 128'(wb_res[p]);      // (a wide one: ap68080_backend.sv)
 			end
 		end
 	end

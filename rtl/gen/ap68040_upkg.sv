@@ -232,6 +232,11 @@ localparam logic [9:0] UA_M2L_AA = 10'd913;
 localparam logic [9:0] UA_M2S = 10'd918;
 localparam logic [9:0] UA_CLR8 = 10'd923;
 localparam logic [9:0] UA_CLR16 = 10'd927;
+localparam logic [9:0] UA_VMV_M = 10'd933;
+localparam logic [9:0] UA_VMV_R = 10'd937;
+localparam logic [9:0] UA_VMV_8 = 10'd940;
+localparam logic [9:0] UA_AM_TEX = 10'd944;
+localparam logic [9:0] UA_AM_REX = 10'd949;
 // the predecoder table word (tools/ucode.py emit_pdrom)
 typedef struct packed {
 	logic [1:0] kind;

@@ -3,7 +3,8 @@
 `default_nettype none
 module predec_ref import ap68040_pkg::*, ap68040_upkg::*, ap68080_pkg::pdl_t; #(
 	parameter int PIPES = ap68080_pkg::PIPES,
-	parameter bit X080  = ap68080_pkg::X080
+	parameter bit X080  = ap68080_pkg::X080,
+	parameter bit AMMX128 = 1'b0
 )(
 	input  wire logic        clk, en,
 	input  wire logic [15:0] iw,
@@ -81,6 +82,8 @@ always_comb begin
 	d.x0  = ok && (i0 == EM_AX || i0 == EM_PCX);
 	d.x1  = ok && (i1 == EM_AX || i1 == EM_PCX);
 	d.b   = ok ? 3'd1 + {1'b0, ar.nfix} + {1'b0, n} : 3'd1;      // an illegal word: one word, and D2's exception
+	// VMOVE16 and the others from a V register, where CAS and CMP2 have no mode (tools/v128.py)
+	if (AMMX128 && (o[15:3] inside {13'h04C0 >> 3, 13'h0AC0 >> 3, 13'h0CC0 >> 3, 13'h0EC0 >> 3})) d.b = 3'd2;
 	d.l0  = ok ? ea_len(i0, l) : 2'd0;
 	d.l1  = ok ? ea_len(i1, l) : 2'd0;
 	d.br  = o[15:12] == 4'h6 || o[15:7] == 9'b0100_1110_1 || o[15:0] == 16'h4E74 || o[15:0] == 16'h4E75 || o[15:0] == 16'h4E77 ||

@@ -22,6 +22,7 @@
 ;  37  an address, then a driver's screen opens, then its low word alone: a name
 ;  38  a mode, everything off, a driver's screen, the same mode: everything is pushed
 ;  40  scr_all without a picture, beside a job: no push			41  an address, a driver's screen, a mode of size 0: everything is pushed
+;  50  not built with EXT_IDLE=12 (run_tests.sh takes care of it)
 ;  32  names and start by MOVEM, MOVE16, long words over their edges, words, 64-bit stores
 FAILREG	equ	$F100
 DONEREG	equ	$F102
@@ -76,6 +77,11 @@ idle	macro				; the marks have gone: 4096 clocks, then 16384 for the map
 start:	move.l	(OPTS).l,d0
 	btst	#16,d0
 	beq	pass
+	moveq	#0,d6
+	swap	d0
+	lsr.b	#3,d0
+	cmp.b	#12,d0			; (every wait here is for that)
+	need	eq,50
 	move.l	#$100FC020,d0
 	movec	d0,dtt0
 	move.l	#$0000C040,d0
@@ -134,7 +140,7 @@ again:	lea	table(pc),a3
 	bsr	names
 	move.w	#8,(START).l
 	bsr	stain
-	move.l	#0,(WLO).l
+	move.l	#0,(WLO).l		; all writes: the bench counts $11xxxxxx as the first megabyte.  Without that it counts none of them, and 24 has no other check
 	move.l	#$00100000,(WHI).l
 	nop
 	clr.l	(WWR).l
@@ -275,10 +281,17 @@ again:	lea	table(pc),a3
 	bsr	stain
 	jsr	(a4)
 	bsr	which
-	cmp.l	#$0366,d0
+	move.l	#$0366,d1
+	cmp.l	#w5,a4
+	bne.s	.wn
+	btst	#2,(OPTS+1).l		; LSW=16: a 64-bit store into the registers is one store, which is not looked into: everything
+	beq.s	.wn
+	move.l	#$FFFE,d1
+.wn:	cmp.l	d1,d0
 	need	eq,32
 	bra.s	.w
-.we:
+.we:	lea	base(pc),a3		; ... and so it stays until every name, size and step has been written again
+	bsr	names
 
 ; interrupts: d3 clocks after the write of $F148
 	move.l	#START-2,(WLO).l

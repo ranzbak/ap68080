@@ -68,7 +68,7 @@ module tb_backend
 					{u.u.pinc, u.u.upd_v, u.u.upd_reg, u.u.upd_amt} = {v[21][0], v[22][0], v[23][4:0], v[24][7:0]};
 					{u.u.mem, u.u.msz, u.u.d_v, u.u.d_reg, u.u.br} = {v[25][1:0], v[26][1:0], v[27][0], v[28][4:0], v[29][2:0]};
 					{u.u.target, u.u.pred, u.u.b_upd, u.u.a_upd, u.opw} = {v[30], v[31][0], v[32][0], v[33][0], v[34][15:0]};
-					{u.un, u.n, u.late, u.frd, u.wa, u.wb, u.wd, u.wst} = {v[35][2:0], v[36][2:0], v[37][0], v[38][1:0], v[39][5:0], v[40][5:0], v[41][5:0], v[42][0]};
+					{u.un, u.n, u.late, u.frd, u.wa, u.wb, u.wd, u.wst} = {v[35][2:0], v[36][2:0], v[37][0], v[38][1:0], v[39][5], 1'b0, v[39][4:0], v[40][5], 1'b0, v[40][4:0], v[41][5], 1'b0, v[41][4:0], v[42][0]};
 					u.slot = p[0]; u.swp = v[43][0]; u.aq = v[57][0];
 					u.bs = '{v: u.u.br != 3'd0, kind: BR_COND, pred: u.u.pred, known: 1'b0, way: '0, wrong: 1'b0, last: u.u.pc[31:1] + 31'(u.u.ilen) - 31'd1, target: u.u.target[31:1], jc: JC_PC};
 					gu[ng][p] = u;
@@ -103,7 +103,7 @@ module tb_backend
 	logic [31:0] mem_addr, mem_wdata, mem_rdata;
 	logic [2:0] mem_fc;
 	commit_t [1:0] cmt;
-	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB)) dut (.dc_cach(cach), .in_room(), .empty(), .smode(), .master(), .cacr(), .vbr(), .tt(), .dc_su(),
+	ap68080_backend #(.PIPES(PIPES), .DC_KB(DC_KB)) dut (.dc_cach(cach), .dc_blk(1'b1), .in_room(), .empty(), .smode(), .master(), .cacr(), .vbr(), .tt(), .dc_su(),
 		.inv_v(), .inv_all(), .inv_addr(), .inv_rdy(1'b1), .inv_done(1'b1), .fill_dc(1'b1), .st_ln(), .st_new(1'b0), .xi_ln(), .refetch(1'b0), .rst_req(1'b0), .rst_ack(), .ext_stb(1'b0), .ext_ln('0), .ext_busy(1'b0), .ext_scr(1'b0), .ext_wtb('0), .ext_card(1'b0), .scr_n(7'd0), .scr_all(1'b0), .snd_req(1'b0), .snd_ln(26'd0), .snd_ok(), .ipl_v20(1'b0), .dc_wt(), .halted(), .dbg_pc(),
 		.ix_v(), .ix(), .nresetout(), .fill_bad(), .fe_v(1'b0), .fe_pc('0), .fe_fa('0), .*);
 	always_ff @(posedge clk) begin
@@ -275,7 +275,7 @@ module tb_backend
 						q = p + int'(ch);
 						e = ge[k][q];
 						g = {cmt[p].reg_we, cmt[p].rnum[4:0], cmt[p].val[31:0], cmt[p].upd_we, cmt[p].upd_reg[4:0], cmt[p].upd_val,
-						     cmt[p].sr[4:0], cmt[p].store, cmt[p].st_addr, cmt[p].st_size, cmt[p].st_data[31:0], e.taken, e.ea};
+						     cmt[p].sr[4:0], cmt[p].store, cmt[p].st_addr, cmt[p].st_size[1:0], cmt[p].st_data[31:0], e.taken, e.ea};
 						if (!e.we)  begin g.r = e.r; g.v = e.v; end
 						if (!e.uwe) begin g.ur = e.ur; g.uv = e.uv; end
 						if (!e.st)  begin g.sa = e.sa; g.ss = e.ss; g.sd = e.sd; end

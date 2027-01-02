@@ -21,7 +21,7 @@
 //   stores into the lines of the sound must be in memory at rst_ack; +big (MAP=1): two dirty lines in every set, then CPUSHA, a push for the unit that takes one of the two, CPUSHP; +lim=<n> clocks for a program
 // Checked: registers and memory at the end; first of all a line of the card read, changed by the unit and read again; a job waits for the posted store only, however busy the CPU is; that all of this has happened.
 `default_nettype none
-module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bit MAP = 0, parameter bit SOUND = 0, LONG = 0, B2B = 0, LWB = 0);
+module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bit MAP = 0, parameter bit SOUND = 0, LONG = 0, B2B = 0, LWB = 0, parameter int LSW = 4);
 	localparam int AW = 20, HOT = 32'h10000, HC = HOT + 60, HC2 = 32'hF0C0, CB = MAP ? 32'h11000000 : 32'h01000000, SRC = MAP ? 0 : 2;
 	function automatic logic [AW-1:0] ph(input logic [31:0] ad);        // where the address lies in m, b, own
 		ph = ad[AW-1:0];
@@ -39,7 +39,7 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	logic [31:0] mem_addr, mem_wdata, mem_rdata, xfer_addr, ev_addr, ev_data;
 	logic rq = 1'b0, ra_, cinv, big; int gap, lim, rstq, n_rq = 0, n_rqa = 0, n_cinv = 0; logic ext_stb = 1'b0, ext_busy; logic [31:0] ext_addr = '0; logic irq = 1'b0;
 	logic snd_req = 1'b0, snd_ok; logic [31:6] snd_ln = '0; logic [6:0] sn = '0; logic sall = 1'b0;
-	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .LONG_LINE(LONG), .STORE_B2B(B2B), .LINE_WB(LWB), .EXT_IDLE(10)) dut (.clk, .rst_n, .rst_req(rq), .rst_ack(ra_), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
+	ap68080 #(.PIPES(PIPES), .EXT_WRITER(1'b1), .EXT_SCREEN(SCREEN), .EXT_MAP(MAP), .EXT_SOUND(SOUND), .LONG_LINE(LONG), .STORE_B2B(B2B), .LINE_WB(LWB), .EXT_IDLE(10), .LSW(LSW)) dut (.clk, .rst_n, .rst_req(rq), .rst_ack(ra_), .mem_req, .mem_write, .mem_instr(), .mem_size, .mem_line, .mem_blk, .mem_addr, .mem_wdata, .mem_fc, .mem_cach(),
 		.mem_ack, .mem_burst, .mem_rdata, .mem_berr, .mem_lreq, .mem_lroom, .mem_lno, .mem_wv, .z2ram_ena(1'b0), .z3ram_base0(5'b01000), .z3ram_ena0(1'b1), .z3ram_blk(16'd0), .z3ram_base2(CB[31:24]),
 		.z3ram_ena2(1'b1), .ichip_ena(1'b1), .chip8m(1'b0), .slow_cfg(2'd0), .z3ram_rtg(1'b1), .snoop_stb(1'b0), .snoop_addr(32'd0), .ext_stb, .ext_addr(ext_addr[21:6]), .ext_busy, .ext_scr(son), .ext_card(ext_addr[31:24] == 8'h40), .scr_n({sn[6:1], sall ? held : sn[0]}), .scr_all(MAP && sall), .snd_req, .snd_ln, .snd_ok, .ipl_n(irq ? 3'b011 : 3'b111), .ipl_v20(1'b0),
 		.cacr_out(), .vbr_out(), .nresetout(), .cache_maint(), .debug_halted(halted), .debug_pc(), .debug_fe());
@@ -189,12 +189,15 @@ module tb_extw #(parameter int PIPES = 2, parameter bit SCREEN = 0, parameter bi
 	// sh: every store of the CPU into those lines, as it enters the store buffer
 	logic [7:0] sh [1 << AW];
 	always_ff @(posedge clk) if (SOUND && rst_n && dut.backend.dcache.push) begin
-		for (int l = 0; l < 8; l++) if (dut.backend.dcache.push_e.a.be[l]) begin
-			logic [31:0] ad; logic [AW-1:0] p;
-			ad = {dut.backend.dcache.push_e.a.ln, l < 4 ? dut.backend.dcache.push_e.a.ie : dut.backend.dcache.push_e.a.io, 3'(l)};
-			p = ph(ad);
-			if (ad[31:24] == 8'h11 || (!MAP && ad[31:24] inside {8'h01, 8'h40})) sh[p] <= dut.backend.dcache.push_d[8 * (3 - l % 4) +: 8];
-		end
+		// LSW=16: the bytes from o, or 0 in the second line, to t (`be`, ie and io of a second half are those of the first one); no wider store than 4 bytes is in these programs
+		if (LSW == 16 && dut.backend.dcache.push_e.wide) begin errors++; $display("FAIL extw: a wide store, which sh does not know"); end
+		for (int l = 0; l < (LSW == 16 ? 64 : 8); l++)
+			if (LSW == 16 ? l <= dut.backend.dcache.push_e.a.t && (dut.backend.dcache.push_e.a.sec || l >= dut.backend.dcache.push_e.a.o) : dut.backend.dcache.push_e.a.be[l[2:0]]) begin
+				logic [31:0] ad; logic [AW-1:0] p;
+				ad = {dut.backend.dcache.push_e.a.ln, LSW == 16 ? l[5:3] : l < 4 ? dut.backend.dcache.push_e.a.ie : dut.backend.dcache.push_e.a.io, 3'(l)};
+				p = ph(ad);
+				if (ad[31:24] == 8'h11 || (!MAP && ad[31:24] inside {8'h01, 8'h40})) sh[p] <= dut.backend.dcache.push_d[8 * (3 - l % 4) +: 8];
+			end
 	end
 	assign ext_busy = qn != 0 || held;
 	wire [AW-1:0] ra = ph({xfer_addr[31:2], 2'b00});

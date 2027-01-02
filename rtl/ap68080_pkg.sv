@@ -8,6 +8,7 @@ package ap68080_pkg;
 	parameter bit PAIR_MA  = 1'b1;   // ... MOVEA.L Rn,An in slot 0 beside an address
 	parameter bit PAIR_LU  = 1'b1;   // ... the last uop of a MOVE from memory to memory or a PEA in slot 0
 	parameter bit PAIR_UN  = 1'b1;   // ... NEG, NEGX, NOT
+	parameter bit PAIR_V   = 1'b0;   // with LSW=16: an integer instruction without an operand in memory beside an AMMX step
 	parameter bit X080     = 1'b1;   // 68080 instructions
 	parameter bit FINT_HW  = 1'b1;   // FINT and FINTRZ in hardware
 	parameter int FPU_BANK = 0;      // 68080 before core 12969: FP8 to FP31 (E0 to E23) behind a BANK prefix.  1: two operands, 2: and three.  Without X080 or FINT_HW: as 0
@@ -29,7 +30,11 @@ package ap68080_pkg;
 	parameter bit LONG_LINE = 0;     // a cached line is read with one request (mem_blk)
 	parameter bit LINE_WB  = 0;      // the dirty blocks of a line leave in one request (mem_lreq)
 	parameter bit STORE_B2B = 0;     // the bus unit takes the next store while it ends one
+	parameter int LSW      = 4;      // bytes that one step moves between the data cache and the AMMX unit or the FPU: 4, or 16 (plan T087)
+	parameter bit BLOCK_ST = 1;      // with LSW=16 and LINE_WB: stores that are not copyback go to the bus in blocks of 16 bytes, up to four in one job; 0: as long words
+	parameter bit TWO_LN   = 1;      // with LSW=16: a load over the end of a line reads both lines at once (two block RAM tiles); 0: in two passes
 	parameter int EXT_IDLE = 17;     // ... log2 of the clocks after its last use until stores are copyback again: 1.2 ms
+	parameter bit AMMX128  = 1'b0;   // the 128-bit AMMX, V0 to V31 (plan T087); needs LSW=16 and X080.  0: its codes are line F
 	parameter bit XC7      = 1'b0;   // Artix-7 primitives
 
 	// Fetch unit (ap68080_fetch), doc/INTERFACES.md section 2
@@ -192,6 +197,12 @@ package ap68080_pkg;
 		logic [4:0] leg0;                         // EA0 is legal: bit 0 for modes 0 to 6, else bit r of mode 7
 	} pdt_t;
 
+	// a move of the 128-bit AMMX (ap68080_v128.sv): a V register is the source, the destination; 8 bytes; k: counted, the mask (vmove_dec); ill: vector 4;
+	// one: both addresses are of the same register, which moves once, for the destination
+	typedef struct packed {
+		logic       v, ill, rs, rd, b8, one;
+		logic [2:0] k;
+	} mv128_t;
 	// D2 to D3: an instruction, its address fields worked out
 	typedef struct packed {
 		logic [31:0] pc, npc;
@@ -218,6 +229,7 @@ package ap68080_pkg;
 		logic        ba;
 		logic  [4:0] wx, wy;
 		fbank_t      fb;
+		logic        v;            // of the 128-bit AMMX
 `ifndef SYNTHESIS
 		logic [15:0] opc;          // for the commit port: opw, or the prefix in front of it
 `endif
@@ -228,13 +240,25 @@ package ap68080_pkg;
 		lane1_rec.ilen[3:2] = 2'd0; lane1_rec.ext2 = 16'd0; lane1_rec.exc = 8'd0; lane1_rec.mi = 1'b0; lane1_rec.t0 = 1'b0;
 		lane1_rec.ea0.bs = 1'b0; lane1_rec.ea0.is = 1'b0; lane1_rec.ea0.mi = 2'd0; lane1_rec.ea0.od = 32'd0;
 		lane1_rec.ea1.bs = 1'b0; lane1_rec.ea1.is = 1'b0; lane1_rec.ea1.mi = 2'd0; lane1_rec.ea1.od = 32'd0;
-		lane1_rec.rt2 = 10'd0; lane1_rec.po = 1'b0; lane1_rec.wr = 2'd0; lane1_rec.ren = 4'd0; lane1_rec.ba = 1'b0; lane1_rec.wx = 5'd0; lane1_rec.wy = 5'd0; lane1_rec.fb = '0;
+		lane1_rec.rt2 = 10'd0; lane1_rec.po = 1'b0; lane1_rec.wr = 2'd0; lane1_rec.ren = 4'd0; lane1_rec.ba = 1'b0; lane1_rec.wx = 5'd0; lane1_rec.wy = 5'd0; lane1_rec.fb = '0; lane1_rec.v = 1'b0;
 	endfunction
 	// ... and with two decoders, beside it: a direct branch to an odd address; the next instruction comes from decoder 1
 	typedef struct packed {
 		logic        odd, fol;
 	} dord_t;
 
+	// One uop of a register list of the 128-bit AMMX (ap68080_vlist.sv)
+	typedef struct packed {
+		logic        t, lt, last;  // a transfer, the last one: the base moves with it by amt (pinc); the list's last uop
+		logic  [4:0] n;            // the register, in the list's own numbers: V0-V31, D0-D31, A0-A7 and B0-B7
+		logic        low;          // it is in the integer file
+		logic        tmp;          // T<k> instead of it: a load goes there, or a move comes from there
+		logic  [1:0] k;
+		logic        drop;         // what is loaded is not written
+		logic        rs;           // not the transfer yet, but the read of a wide file's register for it, into T5
+		logic  [9:0] off;          // bytes from the base
+		logic [10:0] amt;
+	} vlist_t;
 	// The sequencer of slot 0 to its uop (ap68080_issue.sv to ap68080_iuop.sv)
 	typedef struct packed {
 		logic        s_use1, ptr, ptr1, ind0, ind1;       // memory-indirect addresses: this uop loads a pointer (EA1's); EA0's, EA1's is there
@@ -243,10 +267,12 @@ package ap68080_pkg;
 		logic  [3:0] mv_n;
 		logic  [6:0] mv_off, mv_add;
 		logic [17:0] mv_mask;
+		vlist_t      vl;
 	} iseq_t;
 
 	// Units beside the ALU (ap68080_units.sv).  Their uops stay in EX until the result is there; n is the number of
 	// clocks, N_WAIT if it is not known at issue: then RR waits for the unit.
+	typedef enum logic [1:0] {WS_AM, WS_FR, WS_FU} wst_t;    // LSW=16, a store of 8 bytes: of the AMMX unit, of an FP register, of the FPU's state machine
 	typedef enum logic [2:0] {U_NONE, U_SH, U_MD, U_FP, U_AM, U_CT, U_BF, U_CM} unit_t;
 	localparam logic [2:0] N_WAIT = 3'd7;
 
@@ -254,9 +280,9 @@ package ap68080_pkg;
 	// clocks from EX to the clock in which the result stands in the register and is written: 2 to 4
 	localparam logic [2:0] N_SH = 3'd2, N_ROX = 3'd3, N_AM = 3'd4, N_MUL = 3'd4;
 	localparam logic [2:0] N_ACC = 3'd5;          // MOVEC from or to an accumulator: the MACL right before it has finished
-	typedef struct packed {        // a register of the wide file (AMMX)
+	typedef struct packed {        // a register of the wide file (AMMX); 32 to 63: V0-V31
 		logic        v;
-		logic  [4:0] r;
+		logic  [5:0] r;
 	} wreg_t;
 	// An FPU uop.  ov: it may leave EX at once, for all that can be known at issue.  The registers that it reads (s, d) and writes (t; d without a third operand).
 	// lng: the FPU's state machine does it, nothing goes beside it.  sys: a uop that writes FPCR or takes a state frame
@@ -309,6 +335,8 @@ package ap68080_pkg;
 		logic        late;       // see N_SH
 		logic  [1:0] frd;        // reads X; reads N, Z, V or C
 		wreg_t       wa, wb, wd; // AMMX: registers read and written
+		logic        v;          // AMMX: the 128-bit form
+		logic  [2:0] amt_h;      // bits 10:8 of u.upd_amt (AMMX128)
 		logic        wst;        // stores half of the wide register wb, or a long word of an FP register (OP_FPU): no unit, DC2 reads it
 		freg_t       fp;
 		fbank_t      fb;
@@ -347,6 +375,7 @@ package ap68080_pkg;
 		unit_t       un;
 		logic  [2:0] n;
 		logic        late, wst, swp;
+		logic        v;          // uop_t.v
 		logic        last;       // of its instruction
 		logic        lb;         // slot 1: a Bcc that reads the flags of slot 0.  It is resolved in WB, from the CCR (FUSE)
 	} ex_t;
@@ -369,6 +398,7 @@ package ap68080_pkg;
 		logic        late;       // d_v and ccr_we are 0 then, and these say what the unit writes:
 		logic        l_d;
 		logic  [4:0] l_we;
+		logic        v;          // uop_t.v
 		logic        last;
 		logic        lb;         // (br is BR_NONE then)
 	} ee_t;
@@ -399,7 +429,9 @@ package ap68080_pkg;
 	typedef struct packed {
 		logic [31:0] ea;
 		logic  [2:0] ie;         // bits 5:3 of ea + 4: the double word whose bytes 0 to 3 the access uses
+		logic [13:3] row1, row2; // LSW=16: bits 13:3 of ea + 8, ea + 16; with `part` they stay in ea's line
 		logic  [1:0] size;
+		logic  [1:0] wide;       // LSW=16: 1: 8 bytes, 2: 16; `size` is a long word then.  0: as `size` says
 		logic        rd, wr;
 		logic        su;         // FC2: supervisor data
 		logic        lk;         // part of a locked sequence
@@ -408,7 +440,7 @@ package ap68080_pkg;
 		logic        sxw;        // sign-extend a word load
 		logic        nofw;       // its load cannot take a store's data in EX
 		logic        slot;       // the slot that owns the access
-		logic        part;       // the pass over the second line of an access that crosses lines
+		logic        part;       // the pass over the second line of an access that crosses lines: ea is 4 higher, with LSW=16 64
 		logic        hold;       // first group after a replay: the hold register counts
 		logic        upd_v;
 		logic  [4:0] upd_reg;
@@ -431,6 +463,10 @@ package ap68080_pkg;
 		logic  [0:7] be;
 		logic        su;         // FC2
 		logic        cach;       // the memory port may cache it
+		// LSW=16, inside the data cache only, for operands of 1 to 16 bytes (else 0, and of more than 4 bytes ie, io, be say nothing)
+		logic  [5:0] o, t;       // the operand's address in its (first) line; the last byte in this one
+		logic        sec;        // this is the operand's second line: it begins at byte 0, else at o
+		logic  [3:0] pm;         // the long words of the operand, counted from o, that have a byte in this line
 	} acc_t;
 
 	// Of a store on its way to the bus, for the frame of a bus error (ap68080_werr.sv)
@@ -441,7 +477,7 @@ package ap68080_pkg;
 	} winfo_t;
 
 `ifndef SYNTHESIS
-	// The commit port, one per slot (doc/INTERFACES.md section 3).  Register numbers: bit 5 is the wide file.
+	// The commit port, one per slot (doc/INTERFACES.md section 3).  Register numbers from 32 on: V0 to V31.  Values and store data of up to 8 bytes are in the lower bits.
 	typedef struct packed {
 		logic        valid;
 		logic [31:0] pc;
@@ -450,15 +486,16 @@ package ap68080_pkg;
 		logic        last;       // the last micro-operation of its instruction
 		logic        reg_we;
 		logic  [5:0] rnum;
-		logic [63:0] val;
+		logic [127:0] val;
 		logic        upd_we;     // the address register that (An)+, -(An) or LEA changed
 		logic  [5:0] upd_reg;
 		logic [31:0] upd_val;
 		logic [15:0] sr;
 		logic        store;
 		logic [31:0] st_addr;
-		logic  [1:0] st_size;
-		logic [63:0] st_data;
+		logic  [2:0] st_size;    // log2 of the bytes, 0 to 4
+		logic [15:0] st_be;      // bit 15: the operand's first byte is written, and so on
+		logic [127:0] st_data;
 		logic        exc;
 		logic  [7:0] vec;
 	} commit_t;

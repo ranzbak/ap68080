@@ -21,7 +21,8 @@ module ap68080_decode
 #(
 	parameter int PIPES = ap68080_pkg::PIPES,
 	parameter bit X080  = ap68080_pkg::X080,
-	parameter int FPU_BANK = ap68080_pkg::FPU_BANK
+	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
+	parameter bit AMMX128 = ap68080_pkg::AMMX128
 )(
 	input  wire logic        clk, rst,
 	input  wire logic        flush,               // the back end's redirect
@@ -76,7 +77,7 @@ module ap68080_decode
 	assign dv[0] = d1_v[0] && !stall;
 	assign dq[0] = d1[0];
 	generate for (genvar g = 0; g < PIPES; g++) begin : g_lane
-		ap68080_dlane #(.X080(X080), .FPU_BANK(FPU_BANK), .LONG(g == 0), .AW($bits(pla_t))) dd (.clk, .die, .take(take[g]), .d1(dq[g]), .q_t(q_t[g]), .en(en[g]), .r_a(r_a[g]), .smode,
+		ap68080_dlane #(.X080(X080), .FPU_BANK(FPU_BANK), .AMMX128(AMMX128), .LONG(g == 0), .AW($bits(pla_t))) dd (.clk, .die, .take(take[g]), .d1(dq[g]), .q_t(q_t[g]), .en(en[g]), .r_a(r_a[g]), .smode,
 			.pre(pi[g].v), .ppc(pi[g].pc), .pop(pi[g].op), .pfx(pfx[g]),
 			.ras_top, .r_v(k_v[g]), .r(r[g]), .odd(ro[g].odd), .redo(redo[g]), .k_kind(k_kind[g]), .k_last(k_last[g]), .k_target(k_target[g]), .tg(tg[g]));
 	end

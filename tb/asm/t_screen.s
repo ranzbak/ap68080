@@ -6,7 +6,7 @@
 ;   3  one that names a picture (pic[], pic1[] with a mode on) pushes all dirty lines	4  ... has been done, once		5  stores are write-through then
 ;   6  4096 clocks later they are copyback again						7  while the unit holds, never
 ;   8  with write-through on, a store that names a picture pushes nothing			9  a lapse with the mode on: the address pushes again
-;  10  an interrupt during the push: 1, and memory is right					11  ... its latency
+;  10  an interrupt during the push: 1		18  ... and memory is right					11  ... its latency
 ; 14  a name right before the 4096 clocks are over, at every clock: the unit's hold comes in time
 ;  12  ... taken in front of the store, which has not been done				13  interrupts around a store that names nothing
 ; 15  ... and the handler names a picture: that the store in front of it was asked must not let this one pass
@@ -65,6 +65,11 @@ idle	macro				; copyback again
 start:	move.l	(OPTS).l,d0
 	btst	#15,d0
 	beq	pass
+	moveq	#0,d6
+	swap	d0
+	lsr.b	#3,d0
+	cmp.b	#12,d0			; EXT_IDLE: every wait here is for that (run_tests.sh takes care of it)
+	need	eq,50
 	move.l	#$0200C020,d0
 	movec	d0,dtt0
 	move.l	#$0000C040,d0
@@ -92,6 +97,13 @@ start:	move.l	(OPTS).l,d0
 	bsr	nothing
 	lea	none1(pc),a3
 	bsr	nothing
+	lea	nonew(pc),a3		; 64 bits at once.  LSW=16: nobody takes them apart, so they push everything, whatever they name
+	btst	#2,(OPTS+1).l
+	bne.s	.w16
+	bsr	nothing
+	bra.s	.w
+.w16:	bsr	picture
+.w:
 ; what names a picture
 	bsr	kept
 	moveq	#0,d4
@@ -218,11 +230,13 @@ nexti:	move.w	(a2)+,d3
 	move.w	d3,(IRQIN).l
 	nop
 unitst:	move.w	#$0205,(MODE).l
+.wi:	tst.l	(nirq).l		; (with LINE_WB the push may end before it comes)
+	beq.s	.wi
 	move.w	#$2700,sr
 	cmp.l	#1,(nirq).l
 	need	eq,10
 	bsr	memok
-	need	eq,10
+	need	eq,18
 	bra	nexti
 endi:	move.l	(maxl).l,($F104).l
 	cmp.l	#LIMIT,(maxl).l
@@ -283,7 +297,7 @@ endi:	move.l	(maxl).l,($F104).l
 	clr.l	(flip).l
 pass:	move.w	#$600D,(DONEREG).l
 	bra.s	*
-delays:	dc.w	200,777,3001,9973,20011,30103,41,0
+delays:	dc.w	200,777,1499,3001,5003,9973,20011,30103,41,0
 
 fail:	lsl.w	#8,d6
 	or.w	d6,d7
@@ -389,8 +403,9 @@ memok:	movem.l	d0/a0,-(sp)		; eq: memory has what fill stored
 
 	cnop	0,4
 none0:	dc.l	n4,0
-none:	dc.l	n1,n2,n3,n5,n6,n7,n8,n9,n10,n11,n12,n13,n14,n15,n16,n17,n18,n19,n20,n21,n22,n23,n24,n25,0
-none1:	dc.l	o1,o2,o3,o4,o5,o6,o7,o8,o9,o10,0
+none:	dc.l	n1,n2,n3,n5,n6,n7,n8,n9,n10,n11,n12,n13,n14,n15,n16,n17,n18,n19,n20,n21,n22,n23,0
+none1:	dc.l	o1,o2,o3,o4,o5,o6,o7,o8,o9,0
+nonew:	dc.l	n24,n25,o10,0
 pic:	dc.l	p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22,p23,p24,p25,0
 pic1:	dc.l	n4,q1,q2,q3,q4,q5,q6,q7,q8,q9,q10,q11,q12,0
 

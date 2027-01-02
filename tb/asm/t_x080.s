@@ -5102,6 +5102,9 @@ mc239:	cmp.b	(a1)+,d0
 	bne	fail
 	cmp.l	#BUF+64,a0
 	bne	fail
+	move.l	($F2E8).l,d0
+	btst	#17,d0
+	bne	k128
 	move.w	#243,d7
 	clr.l	(lfn).l
 	move.l	#k0,(lfpc).l
@@ -5130,6 +5133,7 @@ k2n:	cmp.l	#1,(lfn).l
 k3:	dc.w	$0ED8,$5459
 k3n:	cmp.l	#1,(lfn).l
 	bne	fail
+k128:
 	move.l	#$0000C040,d0
 	movec	d0,dtt0
 	clr.l	(ben).l

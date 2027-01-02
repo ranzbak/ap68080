@@ -655,6 +655,7 @@ void Ref::fp_store(u16 x) {
 		if (dq) set_q(ry, u64(w[0]) << 32 | w[1]);
 		else if (e.k == Ea::Reg) set_d(e.reg, n, w[0]);
 		else if (n < 4) wr(addr, n, w[0] & ((1u << 8 * n) - 1));
+		else if (n == 8) store_q(addr, u64(w[0]) << 32 | w[1]);
 		else for (int i = 0; i < n / 4; i++) wr(addr + 4 * i, 4, w[i]);
 	}
 	if (int vec = fp_enabled(exc)) {

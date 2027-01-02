@@ -6,28 +6,42 @@
 `default_nettype none
 module ap68080_predec import ap68080_pkg::pdl_t; #(
 	parameter int PIPES = ap68080_pkg::PIPES,
-	parameter bit X080  = ap68080_pkg::X080
+	parameter bit X080  = ap68080_pkg::X080,
+	parameter bit AMMX128 = ap68080_pkg::AMMX128
 )(
 	input  wire logic        clk, en,
 	input  wire logic [1:0][15:0] iw,
 	output pdl_t             q [2]    // two enabled clocks after iw
 );
-`include "gen/ap68080_predec.svh"
-(* romstyle = "M10K", rom_style = "block" *) logic [PW-1:0] rom [1024];
-initial begin
-	`include "gen/ap68080_predec_rom.svh"
-end
-logic [PW-1:0] r0, r1;
+(* romstyle = "M10K", rom_style = "block" *) logic [35:0] rom [1024];
+logic [35:0] r0, r1;
+logic [8:0]  kn [2], kq [2];          // codes of bits 5:0
+pdl_t        pn [2];
+// with AMMX128 the moves of V registers have a length of their own, so another pair of tables
+generate if (AMMX128) begin : g_t
+	`include "gen/ap68080_predec_v.svh"
+	initial begin
+		`include "gen/ap68080_predec_v_rom.svh"
+	end
+	assign kn[0] = pcol(iw[0][5:0]); assign kn[1] = pcol(iw[1][5:0]);
+	assign pn[0] = ppat(r0, kq[0]);  assign pn[1] = ppat(r1, kq[1]);
+end else begin : g_t
+	`include "gen/ap68080_predec.svh"
+	initial begin
+		`include "gen/ap68080_predec_rom.svh"
+	end
+	assign kn[0] = pcol(iw[0][5:0]); assign kn[1] = pcol(iw[1][5:0]);
+	assign pn[0] = ppat(r0, kq[0]);  assign pn[1] = ppat(r1, kq[1]);
+end endgenerate
 always_ff @(posedge clk) if (en) r0 <= rom[iw[0][15:6]];
 always_ff @(posedge clk) if (en) r1 <= rom[iw[1][15:6]];
 genvar g;
 generate for (g = 0; g < 2; g++) begin : g_w
-	pcol_t         k;
 	logic          amw, no1;          // no1: lane 1 of D2 cannot do it, whatever the table says
 	always_ff @(posedge clk) if (en) begin
-		k   <= pcol(iw[g][5:0]);
+		kq[g] <= kn[g];
 		amw <= iw[g][8];
-		q[g]     <= ppat(g == 0 ? r0 : r1, k);
+		q[g]     <= pn[g];
 		q[g].amw <= amw;
 		if (no1) q[g].one <= 1'b0;
 	end

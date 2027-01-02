@@ -32,6 +32,7 @@ struct Config {
 	bool ftrans_hw = false; // FSIN, FCOS, FSINCOS and FTAN in the core (T072)
 	bool x080 = false;      // the 68080 additions (doc/ISA.md sections 3 and 6)
 	bool ammx128 = false;   // with x080: the 128-bit AMMX, V0-V31, and the moves of 8 and 16 bytes (T087)
+	bool lsw16 = false;     // the core's path of 16 bytes (LSW=16): a store of 8 bytes is one access, all of it or nothing when a part is protected
 	int  fpu_bank = 0;      // FP8 to FP31 behind a BANK prefix (T082): 1 two operands, 2 also three
 	int  pcr_mode = 1;      // MOVEC PCR: 0 never, 1 once PCR_KEY was written to it, 2 always (decision D4, task T043)
 };
@@ -170,7 +171,7 @@ private:
 	int   dfcode() const { return sr & S ? 5 : 1; }
 	u32   rd(u32 a, int n) { return load({a, n, dfcode(), true, false, false, 0}); }
 	void  wr(u32 a, int n, u32 d) { store({a, n, dfcode(), false, false, false, 0}, d); }
-	void  move16(u32 from, u32 to);
+	void  move16(u32 from, u32 to, bool whole = false);
 	void  cache_op();
 	u16   ifetch(u32 a);
 	u16   fetch() { u16 w = ifetch(pc); pc += 2; return w; }

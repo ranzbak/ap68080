@@ -26,10 +26,22 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fetch.sv" -match "*'a'*"
 // The parameters repeat the package's names on purpose: a module's default is the package's value.
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'DC_KB'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'SB_N'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'BLOCK_ST'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'EXT_*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LONG_LINE'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'STORE_B2B'*"
 lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LINE_WB'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'LSW'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'AMMX128'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'PAIR_V'*"
+lint_off -rule VARHIDDEN -file "*/ap68080_*" -match "*'TWO_LN'*"
+// sums whose lower bits only make the carry
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'e8'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'e16'*"
+// the 64-bit unit has 32 registers and no operand of 16 bytes
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'st_ra'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'ldw'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'v_n'*"
 // the counters of a line write are read again in the same clock
 lint_off -rule BLKSEQ -file "*/mem_port_model.sv"
 lint_off -rule PINCONNECTEMPTY -file "*/full.sv" -match "*snd_ok*"      // (no sound unit in that top)
@@ -63,6 +75,10 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_dlane.sv" -match "Bits of signal ar
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_issue.sv" -match "Bits of signal are not used*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_iuop.sv" -match "Bits of signal are not used*"
 lint_off -rule VARHIDDEN -file "*/ap68080_dlane.sv" -match "*'r'*"
+// T087.  The decoder of the 128-bit AMMX takes its table's row, the walker the instruction's record, and read the bits they need.
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_v128.sv" -match "Bits of signal are not used*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_v128.svh" -match "Bits of signal are not used*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_vlist.sv" -match "Bits of signal are not used*"
 // T060.  What only two slots look at, with one of them.
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_issue.sv" -match "*'ro'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_fetch.sv" -match "*'wl1'*"
@@ -88,6 +104,9 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "Bits of signal are not 
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "*'z3ram_rtg'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080.sv" -match "*'inv_hit'*"
 lint_off -rule PINCONNECTEMPTY -file "*/ap68080.sv" -match "*'w_rd'*"
+// (T087: the data cache's hints about time are for LSW=16)
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'dep_*'*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'st_cnt'*"
 // T028.  A late result is handed on whole; T017's state machine waits for u_late; the filler stores no AMMX register.
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_*" -match "*'lw'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_cmtq.sv" -match "*'wl'*"
@@ -95,6 +114,8 @@ lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'u_late'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'opw_n'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx.sv" -match "*'ext_n'*"
 lint_off -rule PINCONNECTEMPTY -file "*/filler.sv" -match "*'st_rd'*"
+lint_off -rule PINCONNECTEMPTY -file "*/filler.sv" -match "*'st_be'*"
+lint_off -rule PINCONNECTEMPTY -file "*/fpu53_sh.sv" -match "*'st_r2'*"
 // Two slots: no units yet (T060).
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'now'*"
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_backend.sv" -match "*'wst_ra'*"
@@ -110,3 +131,12 @@ lint_off -rule PINCONNECTEMPTY -file "*/fetch_fit.sv"
 // The check of what a group of two may be: a function of a whole uop, a string for the message.
 lint_off -rule UNUSEDSIGNAL -file "*/ap68080_agen.sv" -match "*'u'*"
 lint_off -rule BLKSEQ -file "*/ap68080_agen.sv"
+// Of an access, what only the data cache reads (T087).
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_biu.sv" -match "*'a'[16:0]*"
+// A pixel has more bits than a word of 16; what the table of the 128-bit moves does not look at.
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammxv.sv" -match "*'x'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gen/ap68080_v128.svh" -match "*'w2'*"
+// What the benches look at.
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammxv.sv" -match "*'wq_*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammx*.sv" -match "*'vq_*"
+lint_off -rule UNUSEDSIGNAL -file "*/ap68080_ammxv.sv" -match "*'fw*"

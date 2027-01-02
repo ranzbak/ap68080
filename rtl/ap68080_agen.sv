@@ -26,6 +26,9 @@ module ap68080_agen
 	parameter int PIPES = ap68080_pkg::PIPES,
 	parameter bit FUSE  = ap68080_pkg::FUSE,
 	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
+	parameter bit PAIR_V  = ap68080_pkg::PAIR_V,
+	parameter int LSW   = ap68080_pkg::LSW,
+	parameter bit AMMX128 = ap68080_pkg::AMMX128,
 	parameter int QD    = 16
 )(
 	input  wire logic                          clk, rst,
@@ -46,6 +49,9 @@ module ap68080_agen
 	input  wire logic                          go,          // RR may issue
 	input  wire logic                          part_next,   // the replayed group's first pass: its second line
 	input  wire logic                          solo,        // the replayed group runs alone until it has committed
+	input  wire logic                          solo3,       // ... no, only for SOLO clocks
+	input  wire logic                          dep_cf, dep_ov, // LSW=16, the group in WB: its load is issued again, too close behind a store; its load overlaps a store (or it has none)
+	input  wire logic [2:0]                    st_cnt,      // stores in the buffer
 	input  wire logic                          mnt,         // nothing is under way: the long word at mnt_a goes through DC1 to DC3
 	input  wire logic      [31:2]              mnt_a,
 	input  wire logic                          u_fin, u_dk, // a unit's last clock; its uop does not write its register
@@ -98,6 +104,8 @@ module ap68080_agen
 		logic        sfc, dfc;     // MOVES
 		logic        lk, wi, l16;
 		logic  [2:0] slotk;
+		logic        v;              // AMMX128: a wide access has 16 bytes
+		logic  [2:0] amt_h;          // ... bits 10:8 of amt
 		logic        late, res, wst; // res: it takes the units' result bus
 		logic  [1:0] frd;
 		wreg_t       wa, wb, wd;
@@ -118,6 +126,7 @@ module ap68080_agen
 		slot1.ccr_we = {x.ccr_we[4], {4{x.ccr_we[0]}}};
 		slot1.br = v ? x.br : BR_NONE;
 		{slot1.a_sxw, slot1.a_upd, slot1.imm_b, slot1.alt, slot1.fb, slot1.n, slot1.late, slot1.wst, slot1.swp} = '0;
+		slot1.v  = PAIR_V && v && x.v;             // (a branch whose target is operand a: below)
 		slot1.un = ap68080_pkg::U_NONE; slot1.last = 1'b1;
 		slot1.lb = FUSE && v && x.lb;
 	endfunction
@@ -144,7 +153,7 @@ module ap68080_agen
 		                 (in_uop[0].un == U_FP && im.a_src != OS_MEM && im.b_src != OS_MEM),
 		           base: im.base, idx: im.idx, upd_reg: im.upd_reg, scale: im.scale, msz: im.msz,
 		           disp: im.disp, amt: im.upd_amt, rt: in_uop[0].rt, sfc: im.mfc == MFC_SFC, dfc: im.mfc == MFC_DFC, slotk: im.dynk[2:0], lk: im.mlock, wi: im.mwi, l16: im.mlocke && !im.mlock,
-		           late: in_uop[0].late, res: in_uop[0].late && (iu[0].d_v || iu[0].ccr_we != 5'd0), wst: in_uop[0].wst,
+		           v: in_uop[0].v, amt_h: in_uop[0].amt_h, late: in_uop[0].late, res: in_uop[0].late && (iu[0].d_v || iu[0].ccr_we != 5'd0), wst: in_uop[0].wst,
 		           frd: in_uop[0].frd, wa: in_uop[0].wa, wb: in_uop[0].wb, wd: in_uop[0].wd,
 		           fpu: in_uop[0].un == U_FP, fp: in_uop[0].fp};
 		if (PIPES > 1) for (int p = 0; p < PIPES; p++) if (in_v[p] && in_uop[p].aq) begin in_g.a.idx_v = 1'b1; in_g.a.idx = iu[p].a_reg; end
@@ -155,12 +164,15 @@ module ap68080_agen
 			              b_src: iu[p].b_src, b_reg: iu[p].b_reg, b_upd: iu[p].b_upd,
 			              imm: iu[p].imm, imm_b: iu[p].imm_b, d_v: iu[p].d_v, d_reg: iu[p].d_reg,
 			              br: iu[p].br, pred: iu[p].pred, alt: iu[p].target, fb: in_uop[p].fb, un: in_uop[p].un, n: in_uop[p].n,
-			              late: in_uop[p].late, wst: in_uop[p].wst, swp: in_uop[p].swp, last: iu[p].last,
+			              late: in_uop[p].late, wst: in_uop[p].wst, swp: in_uop[p].swp, v: in_uop[p].v, last: iu[p].last,
 			              lb: FUSE && p == 1 && in_uop[p].frd[0] && iu[0].ccr_we[3:0] != 4'd0};
 		end
 		in_g.pc   = iy.pc;
 		in_g.ilen = iy.ilen;
-		if (PIPES > 1 && in_v[PIPES-1] && iu[PIPES-1].br != BR_NONE) in_g.x[0].alt = iu[PIPES-1].target;
+		if (PIPES > 1 && in_v[PIPES-1] && iu[PIPES-1].br != BR_NONE) begin
+			if (PAIR_V && (in_uop[0].un == ap68080_pkg::U_AM || in_uop[0].wst)) begin in_g.x[PIPES-1].v = 1'b1; in_g.x[PIPES-1].a_src = OS_IMM; in_g.x[PIPES-1].imm = iu[PIPES-1].target; end      // (`alt` has the AMMX instruction's words)
+			else in_g.x[0].alt = iu[PIPES-1].target;
+		end
 	end
 
 	//----------------------------------------------------------------------
@@ -170,6 +182,8 @@ module ap68080_agen
 	logic        in_fire, rr_go, rr_take, rr_hold;
 	logic        rr_v;
 	grp_t        rr, win_q;
+	localparam int SOLO = 3;
+	logic [SOLO-2:0] al;                     // solo3: the group that runs alone has left RR 1, 2 ... clocks ago
 	logic        first, alone;               // the next group to leave RR was replayed; it runs alone
 	logic        lbh;                        // the group of the clock before has a late branch
 	logic        blk;                        // the last group is in a unit, or on the way there
@@ -191,7 +205,7 @@ module ap68080_agen
 	always_ff @(posedge clk) begin
 		if (rst) begin
 			wp <= '0; rp <= '0; cp <= '0;
-			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; blk <= 1'b0; lbh <= 1'b0; bad <= 1'b0; empty <= 1'b0; clear <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
+			rr_v <= 1'b0; first <= 1'b0; alone <= 1'b0; al <= '0; blk <= 1'b0; lbh <= 1'b0; bad <= 1'b0; empty <= 1'b0; clear <= 1'b0; in_rdy <= 1'b0; in_room <= 1'b0;
 		end
 		else begin
 			wp <= wp_n;
@@ -210,7 +224,8 @@ module ap68080_agen
 			end
 			if (kill) first <= !redir;
 			else if (rr_go) first <= 1'b0;
-			if (kill || commit) alone <= 1'b0;
+			al <= (SOLO-1)'({al, rr_go && first && solo && solo3}) & {(SOLO-1){!kill}};
+			if (kill || commit || al[SOLO-2]) alone <= 1'b0;
 			else if (rr_go && first) alone <= solo;
 			if (kill || u_fin || u_wake) blk <= 1'b0;
 			else if (rr_go) blk <= rr.a.late ? rr.x[0].n == N_ROX : rr.x[0].n != 3'd0 && !f_left;
@@ -244,25 +259,87 @@ module ap68080_agen
 	logic             far;                       // ... for k = 1 or more
 	logic [2:0]       cn, cx;                    // clocks until NZVC, X can be read
 	logic [3:0]       hv;                        // the AMMX registers written by the last uops: [0] the last clock's
-	logic [3:0][4:0]  hr;
+	logic [3:0][5:0]  hr;
 	logic             l_hold;
 	wire logic [1:0][4:0] rrn = {rr.a.idx, rr.a.base};
 	wire logic [1:0]  rrv = {rr.a.idx_v, rr.a.base_v};
 	wire logic        l_new = rr_go && rr.a.late && rr.x[0].d_v;
 	wire logic [3:0]  l_ix  = {rr.x[0].d_reg[4], rr.x[0].d_reg[2:0]};
+	// LSW=16: a store of D0-D7 takes the lower half from the AMMX unit, too, if the last AMMX step but one or two has made it.  Nothing else can have written Dn
+	// since then: it waits here for its late register (d_v).  Only then: the data register of a 128-bit STOREMask is its mask, and the unit does not give that
+	logic             own_am;
+	always_comb begin
+		own_am = 1'b0;
+		if (LSW == 16) for (int s = 1; s < 3; s++)
+			if (rr.a.wst && rr.a.wb.v && (rr.a.wb.r >> 3) == '0 && hv[s] && hr[s] == rr.a.wb.r) own_am = 1'b1;
+	end
+	// LSW=16: two waits that save an access from being issued again (8 clocks or more).  They change nothing but the time, and end by themselves: both only look at stores that have left RR in the last clocks.
+	// d_hold: a load that was too close behind a store that it needs (dep_cf) waits the next time until the cache can forward: 3 clocks behind a store of 4 bytes or less, 5 behind a wider one.
+	// The addresses of the last DN such loads; one that overlaps no store any more is forgotten.
+	// b_hold: a load takes the ports that stores of 16 bytes leave the buffer by.  It waits while those under way would not find room behind it.
+	localparam int DN = 2, DT = 12;
+	logic             d_hold, b_hold;
+	generate if (LSW == 16) begin : g_wait
+		logic [DN-1:0][DT:0] dep;             // valid, the PC's low bits
+		logic [DN-1:0]       dm;
+		logic                dr;              // the group in RR is one of them
+		logic [6:0]          s_, sw, s16;     // [k]: a store, one of 8 or 16 bytes, one of 16 has left RR k + 1 clocks ago; 5: it enters the buffer now; 6: the data of a wide one come now
+		logic [6:0]          sx;              // ... one over a line's end, in the pass that stores: it takes two entries, and the second one enters now (6): st_cnt has it a clock later
+		logic [1:0]          l_;              // ... a load: 1: it has the ports now
+		logic [2:0]          nf;              // stores under way: the last one of them in EX when this load would have the ports or one clock later
+		logic                p0, p1;          // one leaves the buffer now, in the next clock
+		wire logic           st = rr_go && rr.a.wr;
+		always_comb begin
+			for (int i = 0; i < DN; i++) dm[i] = dep[i] == {1'b1, rr_n.pc[DT:1]};
+			nf = 3'(sx[6]);                   // (counting it in the clocks before, too, changed none of 1,086 loops)
+			for (int k = 1; k < 6; k++) nf += 3'(s_[k]);
+			p0 = st_cnt != 3'(sw[6]) && !l_[1];
+			p1 = st_cnt != 3'(p0) && !l_[0];
+		end
+		assign d_hold = dr && rr.a.rd && (s_[1:0] != '0 || sw[3:0] != '0);
+		assign b_hold = rr.a.rd && s16 != '0 && 4'(st_cnt) + 4'(nf) - 4'(p0) - 4'(p1) > 4'd4;
+		always_ff @(posedge clk) begin
+			if (rr_take) dr <= dm != '0;
+			s_  <= {s_[5:0], st};
+			sw  <= {sw[5:0], st && rr.a.msz == 2'd3};
+			s16 <= {s16[5:0], st && rr.a.msz == 2'd3 && rr.a.v};
+			sx  <= {sx[5:0], st && first && solo3};
+			l_  <= {l_[0], rr_go && rr.a.rd};
+			if (kill) {s_, sw, s16, sx, l_} <= '0;
+			if (kill && !redir && dep_cf) dep <= (DN*(DT+1))'({dep, 1'b1, cp_pc[DT:1]});
+			else if (commit && !dep_ov) for (int i = 0; i < DN; i++) if (dep[i][DT-1:0] == cp_pc[DT:1]) dep[i][DT] <= 1'b0;
+			if (rst) begin dep <= '0; dr <= 1'b0; end
+`ifdef DEPRAND
+			dr <= $urandom_range(1) == 1;
+`endif
+		end
+`ifndef SYNTHESIS
+		int held;
+		always_ff @(posedge clk) begin
+			held <= d_hold || b_hold ? held + 1 : 0;
+			if (!rst && held > 7) begin $display("FAIL: agen: a load waits for stores that are long gone, pc %08x", rr.pc); $finish; end
+		end
+`endif
+	end
+	else begin : g_nowait
+		assign {d_hold, b_hold} = '0;
+	end endgenerate
 	always_comb begin
 		l_hold = (rr.a.frd[0] && cn != 3'd0) || (rr.a.frd[1] && cx != 3'd0) ||
 		         ((rr.a.upd_v || rr.x[0].swp) && wr[0]) || (rr.a.res && ((rr.x[0].n == N_SH && wr[1]) || (rr.x[0].n == N_ROX && wr[2]))) ||
 		         (rr.x[0].n != 3'd0 && !rr.a.late && !f_left && far);               // a unit that stays in EX has the result bus alone
 		for (int p = 0; p < PIPES; p++)
 			if (rr.v[p] &&
-			   ((rr.x[p].a_src == OS_REG && !rr.x[p].a_reg[3] && bx[{rr.x[p].a_reg[4], rr.x[p].a_reg[2:0]}]) ||
+			   ((rr.x[p].a_src == OS_REG && !rr.x[p].a_reg[3] && bx[{rr.x[p].a_reg[4], rr.x[p].a_reg[2:0]}] && !(p == 0 && own_am)) ||
 			    (rr.x[p].b_src == OS_REG && !rr.x[p].b_reg[3] && bx[{rr.x[p].b_reg[4], rr.x[p].b_reg[2:0]}]) ||
 			    (rr.x[p].d_v             && !rr.x[p].d_reg[3] && bx[{rr.x[p].d_reg[4], rr.x[p].d_reg[2:0]}]))) l_hold = 1'b1;
 		for (int k = 0; k < 2; k++) if (rrv[k] && !rrn[k][3] && ba[{rrn[k][4], rrn[k][2:0]}]) l_hold = 1'b1;
 		if (hv[0] && ((rr.a.wa.v && hr[0] == rr.a.wa.r) || (rr.a.wb.v && hr[0] == rr.a.wb.r))) l_hold = 1'b1;
-		for (int s = 1; s < 4; s++) if (rr.a.wst && hv[s] && hr[s] == rr.a.wb.r) l_hold = 1'b1;
+		if (LSW == 4) for (int s = 1; s < 4; s++) if (rr.a.wst && hv[s] && hr[s] == rr.a.wb.r) l_hold = 1'b1;
 	end
+`ifndef SYNTHESIS
+	always_ff @(posedge clk) if (!rst && rr_go && own_am && !(rr.x[0].a_src == OS_REG && rr.x[0].a_reg == 5'(rr.a.wb.r))) begin $display("FAIL: agen: own_am without the register that is stored, pc %08x", rr.pc); $finish; end
+`endif
 	always_ff @(posedge clk) begin
 		logic [3:0] wn;
 		lv <= {lv[5], lv[4:0] & {5{!kill}}, l_new};
@@ -389,7 +466,7 @@ module ap68080_agen
 			.ra(rrn[g]), .q(front[g]));
 	end endgenerate
 	always_comb begin
-		rr_hold = rr.bad || l_hold || f_hold || (lbh && rr.x[0].un != ap68080_pkg::U_NONE);
+		rr_hold = rr.bad || d_hold || b_hold || l_hold || f_hold || (lbh && rr.x[0].un != ap68080_pkg::U_NONE);
 		for (int k = 0; k < 2; k++) begin
 			if (rrv[k] && aq_h[k]) rr_hold = 1'b1;
 			for (int s = 0; s < 4; s++) for (int p = 0; p < 2; p++)
@@ -427,6 +504,7 @@ module ap68080_agen
 	logic [1:0][31:0] ag_o;
 	logic [1:0][1:0]  ag_s;
 	logic [31:0]      ag_disp, ag_udisp;
+	logic [13:0]      ag_d8, ag_d16;         // LSW=16: disp + 8, + 16; the same in the pass over the second line, whose bytes lie there behind the end of the first
 	logic  [5:0]      ag_de;
 	logic  [1:0]      ag_scale;
 	logic             ag_idx_l;
@@ -442,6 +520,7 @@ module ap68080_agen
 	endfunction
 	logic [31:0] b, i, si, ea, upd;
 	logic  [5:0] e4;
+	logic [13:0] e8, e16;
 	always_comb begin
 		b   = fwd(ag_s[0], ag_o[0], d1.upd_val, wb_res, u_res);
 		i   = fwd(ag_s[1], ag_o[1], d1.upd_val, wb_res, u_res);
@@ -449,6 +528,8 @@ module ap68080_agen
 		ea  = b + si + ag_disp;
 		upd = b + si + ag_udisp;
 		e4  = b[5:0] + si[5:0] + ag_de;
+		e8  = b[13:0] + si[13:0] + ag_d8;
+		e16 = b[13:0] + si[13:0] + ag_d16;
 	end
 	always_ff @(posedge clk) begin
 		if (rst || kill) begin
@@ -480,22 +561,28 @@ module ap68080_agen
 		if (rr.a.fp.bc) ag_x[0].imm_b[1:0] <= bsr;
 		if (f_left && ((rr.a.fp.sd && !rr.a.fp.se) || rr.a.fp.cr)) begin ag_x[0].un <= ap68080_pkg::U_NONE; ag_x[0].wst <= 1'b1; end
 		for (int p = 0; p < PIPES; p++)
-			if (rr.x[p].br == BR_COND && rr.x[p].pred) ag_x[0].alt <= rr.pc + {27'd0, rr.ilen, 1'b0};
+			if (rr.x[p].br == BR_COND && rr.x[p].pred) begin
+				if (PAIR_V && p != 0 && rr.x[p].v) ag_x[p].imm <= rr.pc + {27'd0, rr.ilen, 1'b0};
+				else ag_x[0].alt <= rr.pc + {27'd0, rr.ilen, 1'b0};
+			end
 		ag_o <= rrd; ag_s <= rrs;
 		if (rr_aq != '0) begin ag_o[1] <= '0; ag_s[1] <= F_OWN; end
 		ag_scale <= rr.a.scale; ag_idx_l <= rr.a.idx_l;
-		ag_disp  <= (first && part_next) ? disp4 : rr.a.disp ^ {29'd0, {2{tail2}}, 1'b0};
+		ag_disp  <= (first && part_next) ? (LSW == 16 ? rr.a.disp + 32'd64 : disp4) : rr.a.disp ^ {29'd0, {2{tail2}}, 1'b0};
 		ag_de    <= disp4[5:0] ^ {2'd0, {3{tail2}}, 1'b0};
-		ag_udisp <= none ? 32'd0 : rr.a.pinc ? {{24{rr.a.amt[7]}}, rr.a.amt} : rr.a.disp;
+		ag_d8    <= (mnt ? {mnt_a[13:2], 2'b00} : rr.a.disp[13:0]) + 14'd8;       // (a bit field's byte, tail2, is in the first row)
+		ag_d16   <= (mnt ? {mnt_a[13:2], 2'b00} : rr.a.disp[13:0]) + 14'd16;
+		ag_udisp <= none ? 32'd0 : rr.a.pinc ? {AMMX128 ? {{21{rr.a.amt_h[2]}}, rr.a.amt_h} : {24{rr.a.amt[7]}}, rr.a.amt} : rr.a.disp;
 		ag_upd_reg <= rr.a.upd_reg;
-		ag <= '{ea: '0, ie: '0, size: rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W,
+		ag <= '{ea: '0, ie: '0, row1: '0, row2: '0, size: LSW == 16 && rr.a.msz == 2'd3 ? SZ_L : rr.a.rt != RT_HEAD ? rr.a.msz : bf_nb == 3'd1 ? SZ_B : bf_nb[2] ? SZ_L : SZ_W, wide: LSW == 16 && rr.a.msz == 2'd3 && (rr.a.rd || rr.a.wr) ? (rr.a.v ? 2'd2 : 2'd1) : 2'd0,
 		        rd: rr.a.rd && !none, wr: rr.a.wr && !none, su: rr.a.sfc ? sfc2 : rr.a.dfc ? dfc2 : smode, lk: rr.a.lk, wi: rr.a.wi, l16: rr.a.l16, sxw: rr.a.sxw, nofw: rr.a.nofw, slot: rr.a.slot,
 		        part: first && part_next, hold: first, upd_v: rr.a.upd_v, upd_reg: rr.a.upd_reg, upd_val: '0};
 		if (mnt) begin
 			ag_o <= '0; ag_s <= '0; ag_disp <= {mnt_a, 2'b00}; ag_de <= {mnt_a[5:2], 2'b00};
-			ag.size <= SZ_L; ag.part <= 1'b0; ag.hold <= 1'b0;
+			ag.size <= SZ_L; ag.wide <= 2'd0; ag.part <= 1'b0; ag.hold <= 1'b0;
 		end
 		d1 <= ag; d1.ea <= ea; d1.ie <= e4[5:3]; d1.upd_val <= upd;
+		if (LSW == 16) begin d1.row1 <= e8[13:3]; d1.row2 <= e16[13:3]; end
 	end
 
 	//----------------------------------------------------------------------
@@ -596,7 +683,8 @@ module ap68080_agen
 			x = iu[0]; y = iu[PIPES-1];
 			bad_pair = "";
 			for (int p = 0; p < PIPES; p++)
-				if (!iu[p].last || iu[p].exc != 8'd0 || in_uop[p].un != ap68080_pkg::U_NONE || in_uop[p].n != 3'd0 || in_uop[p].late || in_uop[p].wst || in_uop[p].swp ||
+				if (!iu[p].last || iu[p].exc != 8'd0 || in_uop[p].swp || ((in_uop[p].un != ap68080_pkg::U_NONE || in_uop[p].n != 3'd0 || in_uop[p].late || in_uop[p].wst) &&
+				     !(PAIR_V && p == 0 && (in_uop[0].un == ap68080_pkg::U_AM || (in_uop[0].wst && in_uop[0].un == ap68080_pkg::U_NONE)) && !x.d_v && y.mem == M_NONE)) ||
 				    iu[p].op == OP_CHK || iu[p].op == OP_TRAPCC) bad_pair = "a uop that has to come alone";
 			if (!(y.op inside {OP_MOV, OP_ADD, OP_SUB, OP_CMP, OP_AND, OP_OR, OP_EOR, OP_NOT, OP_NEG, OP_CLR, OP_EXT, OP_EXTB, OP_SWAP, OP_BCC, OP_DBCC}) || y.a_sxw || y.a_upd || y.imm_b != '0 ||
 			    y.b_src == OS_IMM || y.br == BR_B || !(y.ccr_we inside {5'd0, 5'h0F, 5'h1F})) bad_pair = "a uop that slot 1 cannot do";

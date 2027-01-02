@@ -2,9 +2,9 @@
 
 ## 1. Top level `ap68080`
 
-Parameters (defaults in brackets): `PIPES` (2), `FUSE` (1), `PAIR_ST` (1), `PAIR_MA` (1), `PAIR_LU` (1), `PAIR_UN` (1; these five for `PIPES=2` only), `X080` (1), `FINT_HW` (1), `FTRANS_HW` (1; FSIN, FCOS, FSINCOS, FTAN), `FPU_BANK` (0; 1: FP8 to FP31 behind a BANK prefix, 2: three operands too; needs `X080` and `FINT_HW`; ISA.md 8.24), `PCR_MODE` (1; ISA.md C11), `DC_KB` (64), `IC_KB` (32),
+Parameters (defaults in brackets): `PIPES` (2), `FUSE` (1), `PAIR_ST` (1), `PAIR_MA` (1), `PAIR_LU` (1), `PAIR_UN` (1; these five for `PIPES=2` only), `PAIR_V` (0; with `PIPES=2` and `LSW=16`), `X080` (1), `FINT_HW` (1), `FTRANS_HW` (1; FSIN, FCOS, FSINCOS, FTAN), `FPU_BANK` (0; 1: FP8 to FP31 behind a BANK prefix, 2: three operands too; needs `X080` and `FINT_HW`; ISA.md 8.24), `PCR_MODE` (1; ISA.md C11), `DC_KB` (64), `IC_KB` (32),
 `FPU_DIV` (1), `FPU` (1; 0 removes the FPU for trial fits only, never for a shipped image), `BTC_N` (1024),
-`BTC_WAYS` (4), `BHT_N` (4096), `RAS_N` (16), `SB_N` (4), `XC7` (0), `EXT_WRITER` (0; 1: the data cache beside a unit that writes behind it, `MEMORY.md` section 4) with `EXT_IDLE` (17) and `EXT_SCREEN` (0; 1: and beside a screen unit, the same section), `EXT_MAP` (0; 1: write-through for their blocks only), `EXT_SOUND` (0; 1: a unit that asks for each line) and `LONG_LINE` (0; 1: a cached line is read with one request, `mem_blk`; `MEMORY.md` section 5) and `STORE_B2B` (0; 1: the bus unit takes the next store while it ends one, the same section) and `LINE_WB` (0; 1: the dirty blocks of a line leave in one job, `mem_lreq`, the same section).
+`BTC_WAYS` (4), `BHT_N` (4096), `RAS_N` (16), `SB_N` (4), `XC7` (0), `EXT_WRITER` (0; 1: the data cache beside a unit that writes behind it, `MEMORY.md` section 4) with `EXT_IDLE` (17) and `EXT_SCREEN` (0; 1: and beside a screen unit, the same section), `EXT_MAP` (0; 1: write-through for their blocks only), `EXT_SOUND` (0; 1: a unit that asks for each line) and `LONG_LINE` (0; 1: a cached line is read with one request, `mem_blk`; `MEMORY.md` section 5) and `STORE_B2B` (0; 1: the bus unit takes the next store while it ends one, the same section) and `LINE_WB` (0; 1: the dirty blocks of a line leave in one job, `mem_lreq`, the same section), and with `LSW=16` `BLOCK_ST` (1; 0: stores of 8 and 16 bytes go to the bus as long words; `MEMORY.md` section 3).
 
 Ports. The memory port is the one today's wrapper already has; the full list with widths is in `MEMORY.md`,
 section 5, and at the top of the superproject's `rtl/soc/ap68040_minimig.sv`.
@@ -102,8 +102,8 @@ Between units and data cache: `dc_do` (a pulse) starts `dc_op` (`dcop_t`: `all`,
 
 ## 3. Commit port (bench only)
 
-`cmt[1:0]`, one `commit_t` (`ap68080_pkg.sv`) per slot: `valid`, `pc`, `opw`, `fused`, `last`, `reg_we`, `rnum`, `val[63:0]`, `sr`,
-`store` with `st_addr`, `st_size` and `st_data`, `exc` with `vec`, and `upd_we`, `upd_reg`, `upd_val`: a uop with (An)+ or
+`cmt[1:0]`, one `commit_t` (`ap68080_pkg.sv`) per slot: `valid`, `pc`, `opw`, `fused`, `last`, `reg_we`, `rnum`, `val[127:0]`, `sr`,
+`store` with `st_addr`, `st_size` (log2 of the bytes), `st_be` and `st_data[127:0]`, `exc` with `vec`, and `upd_we`, `upd_reg`, `upd_val`: a uop with (An)+ or
 -(An) changes a second register. Register numbers have 6 bits; bit 5 is not used (the wide registers: below). `val` is the whole register.
 The reference model compares against exactly these (`VERIFICATION.md` section 3). The port is under
 `` `ifndef SYNTHESIS `` so that it costs nothing in an image.
@@ -159,5 +159,6 @@ the unit's state and does not wait. A divide has `N_WAIT` because it may trap; w
 | compare for CAS, CAS2, CHK2 (in `ap68080_units.sv`) | registered operands (T+1); CAS and CHK2 take the second value from the latch | T+2; `cas2_eq` kept until the next CAS2C | 2 to 3 |
 | FPU (`ap68080_fpu`) through `ap68040_fpif` | `fp_start` (on a clock where the FPU enable is high, if `FPU_DIV` = 2) | `fp_done` | FADD/FSUB/FMUL 5 to 6 for a dependent one, one accepted per clock; FDIV 21, FSQRT 24; others: T026 |
 | `ap68080_ammx` | `sub_n`, `opw_n`, `ext_n` in T; `ex_v` with the uop, registered operands (T+1) | `res` in T+3 | 3, one accepted per clock; a reader of its register not right behind it |
+| `ap68080_ammxv` (`AMMX128=1`) | the same ports; `v_n` in T: a step of the 128-bit form; `ldw_n`, `ldw`: an operand of 8 or 16 bytes | the same; `st_be` in T+2: the bytes that STOREMask writes | the same |
 | `ap68080_biu`, instruction line | `fill_req` (level), `fill_addr[31:4]`, `fill_cach` | `fill_v` with `fill_data` per long word: the 16 bytes at `fill_addr` first, then on, round the line; `fill_last` with the 16th, or the 4th without `fill_cach`; `fill_keep`: the line may be kept | by the memory |
 | `ap68080_biu`, data | `dw_v` (store, taken when `dw_rdy`), `dr_v` (level until `dr_done`) | `dr_beat`, `dr_done` | by the memory |

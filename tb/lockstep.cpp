@@ -4,7 +4,7 @@
 // run.  Sources of commits:
 //   - the core, through tb/lock_tap.sv, which calls lock_* below from tb_ap68080.sv;
 //   - LOCK_SELF: a second instance of the model (tb/run_lock.sh +self), to test the comparison itself.
-// +corrupt=reg|wide|sr|pc|stdata|staddr|fp flips one bit in what the source reported, at the first commit that has such a
+// +corrupt=reg|wide|v|sr|pc|stdata|staddr|fp flips one bit in what the source reported, at the first commit that has such a
 // value from commit +corrupt_at=<n> on (default 100): the run must end in LOCK FAIL there.
 #include "../ref/ref_bench.h"
 #include <algorithm>
@@ -23,7 +23,8 @@ struct Commit {
 	u16  opw = 0, sr = 0;
 	bool reg_we = false, upd_we = false, store = false, exc = false, fp_we = false;
 	int  rnum = 0, upd_reg = 0, st_size = 0, vec = 0, fp_reg = 0;
-	u64  val = 0, st_data = 0;
+	u64  val = 0, val_hi = 0, st_data = 0, st_hi = 0;      // (16 bytes: with the upper halves)
+	u32  st_be = 0xFFFF;            // bit 15: the operand's first byte is written, and so on
 	u32  upd_val = 0, st_addr = 0;
 	FpReg fp;
 	int  last = -1;                 // 1: ends its instruction, 0: does not, -1: the source does not say
@@ -141,8 +142,12 @@ public:
 		cur.sr = c.sr;
 		cur.last = c.last;
 		if (c.upd_we) put(c.upd_reg, c.upd_val);
-		if (c.reg_we) put(c.rnum, c.val);
-		if (c.store) for (int i = 0; i < c.st_size; i++) stores[c.st_addr + i] = c.st_data >> 8 * (c.st_size - 1 - i);
+		if (c.reg_we && c.rnum >= 32) { if (!v_write(c.rnum - 32, c.val_hi, c.val)) return false; }
+		else if (c.reg_we) put(c.rnum, c.val);
+		if (c.store) for (int i = 0; i < c.st_size; i++) if (c.st_be >> (15 - i) & 1) {
+			const int k = c.st_size - 1 - i;       // bytes behind this one
+			stores[c.st_addr + i] = k < 8 ? c.st_data >> 8 * k : c.st_hi >> 8 * (k - 8);
+		}
 		if (c.fp_we && !fp_write(c.fp_reg, c.fp)) return false;
 		if (c.exc) { exc = true; cur.vec = c.vec; if (c.vec == 20 || (c.vec > 24 && c.vec < 32)) { irq = c.vec == 20 ? 4 : c.vec - 24; irq_vec = c.vec; } }
 		return c.last == 1 ? check() : true;
@@ -157,11 +162,18 @@ public:
 	bool wide_write(int n, int we, u64 v) {
 		if (failed || boot) return !failed;
 		if (spoil_now("wide")) { v ^= 0x0000010000000100; spoiled(); }
-		if (n >= 8) wide_push(wd_core[n], n, (we & 2 ? v : wd_core[n].last) >> 32 << 32 | u32(we & 1 ? v : wd_core[n].last));
+		if (n >= 8) wide_push(wd_core[n], n, (we & 2 ? v : u64(wd_core[n].last)) >> 32 << 32 | u32(we & 1 ? v : u64(wd_core[n].last)));
 		else {
 			if (we & 2) wide_push(wd_core[n], n, v >> 32);
 			if (we & 1) wide_push(wd_core[32 + n], 32 + n, u32(v));
 		}
+		return !failed;
+	}
+	// V0-V31: with a commit (rnum 32 to 63) or, if the unit writes them later, by lock_v
+	bool v_write(int n, u64 hi, u64 lo) {
+		if (failed || boot) return !failed;
+		if (spoil_now("v")) { lo ^= 1 << 8; spoiled(); }
+		wide_push(wd_core[40 + n], 40 + n, u128(hi) << 64 | lo);
 		return !failed;
 	}
 	// a long word of the core's memory at the end of a program that has written its caches back
@@ -176,6 +188,7 @@ public:
 		if (!failed) wide_late(0);
 		if (!failed && !corrupt.empty() && !corrupted) { printf("LOCK FAIL: nothing to corrupt from commit %llu on\n", (unsigned long long)corrupt_at); failed = true; }
 		if (!failed && !insns) { puts("LOCK FAIL: no commit seen"); failed = true; }
+		if (n_early) printf("V registers that a VLOADM had loaded before its access error: %llu\n", (unsigned long long)n_early);
 		if (!failed) printf("LOCK PASS %llu instructions, %llu commits\n", (unsigned long long)insns, (unsigned long long)commits);
 		return !failed;
 	}
@@ -229,10 +242,13 @@ private:
 
 	// Registers of the wide file: the values each one takes, one after the other, are compared, whenever they come.  WIDE_LATE:
 	// how many instructions one may be behind (or, as the commit port is, in front)
-	struct WideW { u64 v, insn; u32 pc; };
-	struct WideReg { std::deque<WideW> q; u64 last = 0; } wd_core[40], wd_model[40];
+	using u128 = unsigned __int128;
+	struct WideW { u128 v; u64 insn; u32 pc; };
+	static constexpr int WIDE_N = 72;                       // upper halves of D0-D7, E0-E23, B0-B7, V0-V31
+	struct WideReg { std::deque<WideW> q; u128 last = 0; } wd_core[WIDE_N], wd_model[WIDE_N];
 	static constexpr u64 WIDE_LATE = 32;
-	void wide_push(WideReg &r, int i, u64 v) {
+	std::map<int, u128> early; u32 early_pc = 1; u64 n_early = 0;     // V registers that a VLOADM had loaded before its access error
+	void wide_push(WideReg &r, int i, u128 v) {
 		if (v == r.last) return;
 		r.last = v;
 		r.q.push_back({v, insns, cur.pc});
@@ -241,19 +257,41 @@ private:
 			if (c.front().v != m.front().v) { wide_bad(i, &c.front(), &m.front()); return; }
 	}
 	void wide_bad(int i, const WideW *c, const WideW *m) {
-		char n[24], a[24] = "not written", b[24] = "not written";
-		if (i < 8) snprintf(n, sizeof n, "d%d 63-32", i); else snprintf(n, sizeof n, i < 32 ? "e%d" : "b%d", i < 32 ? i - 8 : i - 32);
-		if (c) snprintf(a, sizeof a, "%llx", (unsigned long long)c->v);
-		if (m) snprintf(b, sizeof b, "%llx", (unsigned long long)m->v);
+		char n[24], a[40] = "not written", b[40] = "not written";
+		if (i < 8) snprintf(n, sizeof n, "d%d 63-32", i); else snprintf(n, sizeof n, i < 32 ? "e%d" : i < 40 ? "b%d" : "v%d", i < 32 ? i - 8 : i < 40 ? i - 32 : i - 40);
+		auto hex = [&](char *t, u128 v) { snprintf(t, 40, i < 40 ? "%llx" : "%016llx%016llx", (unsigned long long)(i < 40 ? v : v >> 64), (unsigned long long)v); };
+		if (c) hex(a, c->v);
+		if (m) hex(b, m->v);
 		bad("  %-14s %18s %18s (pc %08x)\n", n, a, b, (m ? m : c)->pc);
 	}
+	static u128 vreg(const Ref &c, int i) { u128 v = 0; for (u8 b : c.vr[i]) v = v << 8 | b; return v; }
 	void wide_step() {
 		for (int i = 0; i < 8; i++) { wide_push(wd_model[i], i, cpu.w.hi[i]); wide_push(wd_model[32 + i], 32 + i, cpu.w.b[i]); }
 		for (int i = 0; i < 24; i++) wide_push(wd_model[8 + i], 8 + i, cpu.w.e[i]);
+		// VLOADM that ends in an access error has loaded the registers in front of it (doc/ISA.md 3.2a).  The handler sees them: the model takes them over, from a VLOADM
+		// and for its registers only, and when the instruction runs again it must load the same
+		if (exc && cur.vec == 2) {
+			u32 p; int first = 32, last = -1;
+			if ((cur.opw & 0xFE00) == 0xFE00 && LockMem::map(cur.pc + 2, p) && mem.m[p + 1] == 0x43) { first = (cur.opw >> 3 & 16) | mem.m[p] >> 4; last = first + ((cur.opw >> 2 & 16) | (mem.m[p] & 15)); }
+			early.clear(); early_pc = cur.pc;
+			for (int i = 0; i < 32; i++) {
+				WideReg &c = wd_core[40 + i], &m = wd_model[40 + i];
+				if (c.q.empty() || !m.q.empty()) continue;
+				if (i < first || i > last) { wide_bad(40 + i, &c.q.back(), nullptr); return; }
+				early[i] = m.last = c.last; c.q.clear();
+				for (int k = 0; k < 16; k++) cpu.vr[i][k] = u8(c.last >> 8 * (15 - k));
+			}
+			n_early += early.size();
+		}
+		else if (!exc && cur.pc == early_pc) {
+			for (auto &[i, v] : early) if (vreg(cpu, i) != v) { const WideW c{v, insns, cur.pc}, m{vreg(cpu, i), insns, cur.pc}; wide_bad(40 + i, &c, &m); }
+			early.clear();
+		}
+		for (int i = 0; i < 32; i++) wide_push(wd_model[40 + i], 40 + i, vreg(cpu, i));
 		if (!failed) wide_late(WIDE_LATE);
 	}
 	void wide_late(u64 n) {
-		for (int i = 0; i < 40; i++) {
+		for (int i = 0; i < WIDE_N; i++) {
 			if (!wd_core[i].q.empty() && wd_core[i].q.front().insn + n < insns + !n) wide_bad(i, &wd_core[i].q.front(), nullptr);
 			if (!wd_model[i].q.empty() && wd_model[i].q.front().insn + n < insns + !n) wide_bad(i, nullptr, &wd_model[i].q.front());
 		}
@@ -361,6 +399,7 @@ int main(int argc, char **argv) {
 		else if (!strncmp(argv[i], "+fp_bits=", 9)) c.fp_bits = atoi(argv[i] + 9);
 		else if (!strcmp(argv[i], "+x080=0")) c.x080 = false;
 		else if (!strcmp(argv[i], "+ftrans")) c.ftrans_hw = true;
+		else if (!strcmp(argv[i], "+ammx128")) c.ammx128 = true;
 		else if (sscanf(argv[i], "+fpu_bank=%d", &c.fpu_bank) == 1) ;
 		else if (!strncmp(argv[i], "+pcr_mode=", 10)) c.pcr_mode = atoi(argv[i] + 10);
 	}
@@ -403,6 +442,13 @@ int main(int argc, char **argv) {
 		for (int i = 0; i < 8; i++) if (w.hi[i] != was.hi[i] || w.b[i] != was.b[i]) go &= lock.wide_write(i, 3, u64(w.hi[i]) << 32 | w.b[i]);
 		for (int i = 0; i < 24; i++) if (w.e[i] != was.e[i]) go &= lock.wide_write(8 + i, 3, w.e[i]);
 		was = w;
+		static Ref::Vec vwas[32];
+		for (int i = 0; i < 32; i++) if (src.cpu.vr[i] != vwas[i]) {
+			u64 h[2] = {};
+			for (int k = 0; k < 16; k++) h[k / 8] = h[k / 8] << 8 | src.cpu.vr[i][k];
+			go &= lock.v_write(i, h[0], h[1]);
+			vwas[i] = src.cpu.vr[i];
+		}
 		k.reg_we = false;
 		k.exc = s.vec >= 0;
 		k.vec = s.vec;
@@ -418,8 +464,8 @@ int main(int argc, char **argv) {
 //------------------------------------------------------------------------------------------ the core: tb/lock_tap.sv
 static Lock *lock;
 extern "C" {
-void lock_init(const char *image, const char *corrupt, int corrupt_at, int sr_mask, svBit x080, svBit fint_hw, svBit ftrans_hw, int fpu_bank, int pcr_mode, svBit amiga) {
-	Config c{.fp_bits = 53, .fint_hw = bool(fint_hw), .ftrans_hw = bool(ftrans_hw), .x080 = bool(x080), .fpu_bank = fpu_bank, .pcr_mode = pcr_mode};
+void lock_init(const char *image, const char *corrupt, int corrupt_at, int sr_mask, svBit x080, svBit fint_hw, svBit ftrans_hw, int fpu_bank, int pcr_mode, svBit amiga, svBit ammx128, svBit lsw16) {
+	Config c{.fp_bits = 53, .fint_hw = bool(fint_hw), .ftrans_hw = bool(ftrans_hw), .x080 = bool(x080), .ammx128 = bool(ammx128), .lsw16 = bool(lsw16), .fpu_bank = fpu_bank, .pcr_mode = pcr_mode};
 	lock = new Lock(c, u16(sr_mask));
 	lock->corrupt = corrupt;
 	lock->corrupt_at = corrupt_at;
@@ -433,15 +479,16 @@ void lock_end() { lock->end(); }
 void lock_mem(int a, int d) { lock->mem_word(a, d); }
 svBit lock_fp(int reg, int se, long long m) { return lock->fp_write(reg, {u16(se), u64(m)}); }
 svBit lock_wide(int reg, int we, long long v) { return lock->wide_write(reg, we, u64(v)); }
+svBit lock_v(int n, long long hi, long long lo) { return lock->v_write(n, u64(hi), u64(lo)); }
 svBit lock_commit(int pc, int opw, int sr, svBit last_v, svBit last,
-                  svBit reg_we, int rnum, long long val, svBit upd_we, int upd_reg, int upd_val,
-                  svBit store, int st_addr, int st_size, long long st_data,
+                  svBit reg_we, int rnum, long long val, long long val_hi, svBit upd_we, int upd_reg, int upd_val,
+                  svBit store, int st_addr, int st_size, long long st_data, long long st_hi, int st_be,
                   svBit exc, int vec) {
 	Commit k;
 	k.pc = pc, k.opw = opw, k.sr = sr, k.last = last_v ? last : -1;
-	k.reg_we = reg_we, k.rnum = rnum, k.val = val;
+	k.reg_we = reg_we, k.rnum = rnum, k.val = val, k.val_hi = val_hi;
 	k.upd_we = upd_we, k.upd_reg = upd_reg, k.upd_val = upd_val;
-	k.store = store, k.st_addr = st_addr, k.st_size = 1 << st_size, k.st_data = st_data;
+	k.store = store, k.st_addr = st_addr, k.st_size = 1 << st_size, k.st_data = st_data, k.st_hi = st_hi, k.st_be = st_be;
 	k.exc = exc, k.vec = vec;
 	return lock->commit(k);
 }

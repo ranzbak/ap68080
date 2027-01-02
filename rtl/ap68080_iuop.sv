@@ -16,6 +16,8 @@ module ap68080_iuop
 	parameter bit FINT_HW = ap68080_pkg::FINT_HW,
 	parameter bit FTRANS_HW = ap68080_pkg::FTRANS_HW,
 	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
+	parameter int LSW     = ap68080_pkg::LSW,
+	parameter bit AMMX128 = 1'b0,
 	parameter bit S1      = 1'b0,
 	parameter bit VB      = 1'b0       // MOVEA.L Rn,An has Rn as base: beside uop_t.aq the index is not free
 )(
@@ -165,6 +167,8 @@ module ap68080_iuop
 		logic               br_v, pred, known, wrong;
 		ap68080_pkg::brk_t  kind;
 		logic         [1:0] way;
+		logic               vx, vm;               // AMMX128: a step of the 128-bit form; a uop of its register lists
+		ap68080_pkg::vlist_t vl;
 		logic               pgm;                  // MFC_EAP: the operand is in program space
 		logic               off;                  // FMOVE(M): this control register is not in the list
 `ifndef SYNTHESIS
@@ -182,6 +186,12 @@ module ap68080_iuop
 		logic [2:0] crl;
 		logic       acc;
 		logic [4:0] wn;
+		logic       ld, lv, am;               // a list of the 128-bit AMMX
+		opsel_t     tk, t5;
+		ld = h.ext1[1]; lv = h.ext1[0];
+		am = lv || sq.vl.rs || (!sq.vl.low && !(sq.vl.t && (!ld || sq.vl.tmp || sq.vl.drop)));
+		tk = '{v: 1'b1, src: OS_REG, r: R_T0 + {3'd0, sq.vl.k}, mem: 1'b0};
+		t5 = '{v: 1'b1, src: OS_REG, r: R_T0 + 5'd5, mem: 1'b0};
 		wn  = uw.cval[0] ? h.wy : h.wx;
 		acc = X080 && h.opw[15:1] == 15'b0100_1110_0111_101 && h.ext1[11] && h.ext1[3:1] == 3'b110;      // MOVEC, ACC0 or ACC1
 		mn = '0;
@@ -279,6 +289,33 @@ module ap68080_iuop
 `ifndef SYNTHESIS
 		mn.opc = h.opc;
 `endif
+		// the 128-bit AMMX.  A list's word is MOVEM's: V registers go by the unit, one step each, as a single one does; D0-D7 and A0-A7 as MOVEM's do;
+		// what is in the wide file is loaded as the E register of an integer instruction is written, and stored by way of T5
+		if (AMMX128 && !S1 && h.v) begin
+			mn.vm = uw.loop && sq.mv_act;
+			mn.vl = sq.vl;
+			mn.vx = mn.op == OP_AM && uw.cond_inst != 3'd7;
+			if (mn.vx && uw.cval[0]) begin mn.opw[6] = h.opw[7]; mn.ext1[11:8] = h.ext1[15:12]; end
+			if (mn.vm) begin
+				if (!sq.vl.t) mn.oa = tk;
+				else if (!ld) begin
+					if (lv || sq.vl.rs) mn.oa.v = 1'b0;
+					else if (!sq.vl.low) mn.oa = t5;
+				end
+				if (sq.vl.rs) mn.od = t5;
+				else if (sq.vl.t && ld && sq.vl.tmp) mn.od = tk;
+				else if ((!sq.vl.t || ld) && (am || sq.vl.drop)) mn.od.v = 1'b0;
+				if (am) begin
+					mn.op  = OP_AM;
+					mn.cnd = lv ? (ld ? AM_EXM : AM_STL) : sq.vl.rs ? AM_STR : AM_EX1;
+					wn  = h.ext1[7] ? {2'd0, sq.vl.n[2:0]} : sq.vl.n;           // (B0-B7 are 0 to 7 in the wide file)
+					mn.opw = {8'hFE, {2{wn[4]}}, 6'd0};
+					mn.ext1 = {{2{wn[3:0]}}, lv ? h.ext1[7:0] : 8'h81};
+				end
+				if (lv) begin mn.vx = 1'b1; mn.msz = 2'd3; end
+			end
+		end
+		if (AMMX128 && !S1 && mn.op == OP_AM && uw.cval[3]) mn.ext1[5:1] = 5'h03;       // VMOVE8, VMOVE16: the store takes what the unit has, as PACK's does
 		mn.ser = uw.ser || mn.op == OP_SRLOG;
 		mn.words = (mn.op == OP_FPU && uw.br == BR_NONE) || mn.op == OP_AM || mn.op == OP_PERM || (mn.op == OP_MUL && mn.cnd[2]);
 		// the unit
@@ -335,7 +372,7 @@ module ap68080_iuop
 		sx17 = {{15{x[16]}}, x};
 	endfunction
 	function automatic logic [7:0] bytes(input logic [1:0] s, input logic is_sp);
-		bytes = (s == SZ_L) ? 8'd4 : (s == SZ_W || is_sp) ? 8'd2 : 8'd1;
+		bytes = (LSW == 16 && s == 2'd3) ? 8'd8 : (s == SZ_L) ? 8'd4 : (s == SZ_W || is_sp) ? 8'd2 : 8'd1;
 	endfunction
 	uop_t        nu;
 	logic [7:0]  fsz;                             // bytes of an FPU or AMMX operand
@@ -360,6 +397,7 @@ module ap68080_iuop
 		if (m.opw[11:9] == 3'b111) fsz = 8'd8;
 		if (m.opw[15:12] == 4'h0)                 // CLR8, CLR16; MOVE2 (ap68080_x080.sv)
 			fsz = !m.ext1[10] && m.ext1[3] ? (m.opw[6] ? 8'd16 : 8'd8) : {4'd0, m.opw[7], m.opw[6], m.opw[7:6] == 2'd0, 1'b0};
+		if (AMMX128 && m.opw[15:12] == 4'h1) fsz = m.ext1[1] ? 8'd16 : 8'd8;      // VMOVE16, VMOVE8 (ap68080_dlane.sv)
 	end
 	always_comb begin
 		logic [31:0] dsv, x, y;
@@ -386,7 +424,7 @@ module ap68080_iuop
 		// the access's attributes
 		nu.mfc   = m.uw.mfc == MFC_EAP ? MFC_NORM : m.uw.mfc;
 		nu.mprog = m.uw.mfc == MFC_EAP ? m.pgm : m.use_me && (m.me.m == EM_PC16 || (m.me.m == EM_PCX && !m.me.bs && !(m.me.mi != 2'd0 && m.ind)));
-		nu.mlock = m.uw.lock; nu.mlocke = m.uw.locke; nu.mwi = m.uw.wi;
+		nu.mlock = m.uw.lock; nu.mlocke = m.uw.locke && !(AMMX128 && m.vx && m.opw[11:9] != 3'd0); nu.mwi = m.uw.wi;
 		nu.dyn   = m.uw.dyn == 3'd4 ? 3'd0 : m.uw.dyn; nu.dynk = m.uw.dynk;
 		nu.t0cof = m.t0;
 		// displacements
@@ -404,7 +442,7 @@ module ap68080_iuop
 			default:   dsv = {{16{m.uw.cval[15]}}, m.uw.cval};
 		endcase
 		if (S1) dsv = {{28{m.uw.dsel == DS_NQUICK}}, 4'd0} | {28'd0, m.uw.dsel == DS_NQUICK ? 4'd0 - {m.opw[11:9] == 3'd0, m.opw[11:9]} : {m.opw[11:9] == 3'd0, m.opw[11:9]}};
-		amt = bytes(m.msz, m.me.r == 3'd7);
+		amt = m.vx && m.msz == 2'd3 ? 8'd16 : bytes(m.msz, m.me.r == 3'd7);
 		pd  = m.me.m == EM_APD; pi = m.me.m == EM_AIP;
 		// an operand's address
 		if (m.use_me) begin
@@ -496,7 +534,7 @@ module ap68080_iuop
 			endcase
 		endcase
 		if (m.off) begin nu.mem = M_NONE; nu.ag = 1'b0; nu.upd_v = 1'b0; nu.d_v = 1'b0; end
-		if (!S1 && m.mv) begin
+		if (!S1 && m.mv && !m.vm) begin
 			nu.pinc = 1'b0; nu.upd_v = 1'b0; nu.b_upd = 1'b0;
 			if (m.mv1) begin                      // T11 = the address
 				nu.op = OP_MOV; nu.a_src = OS_ZERO; nu.d_v = 1'b0; nu.mem = M_NONE;
@@ -522,6 +560,13 @@ module ap68080_iuop
 				end
 			end
 		end
+		if (m.vm) begin                                  // a list of the 128-bit AMMX
+			nu.pinc = 1'b0; nu.upd_v = 1'b0; nu.a_upd = 1'b0; nu.b_upd = 1'b0; nu.idx_v = 1'b0;
+			nu.base_v = 1'b1; nu.disp = {{22{m.vl.off[9]}}, m.vl.off};
+			if (m.mv_t11) nu.base = R_T0 + 5'd11;
+			if (!m.vl.t || m.vl.rs) begin nu.base_v = 1'b0; nu.ag = 1'b0; nu.mem = M_NONE; end
+			else if (m.vl.lt && (pd || pi)) begin nu.upd_v = 1'b1; nu.upd_reg = m.bre; nu.pinc = 1'b1; nu.upd_amt = m.vl.amt[7:0]; end
+		end
 		if (!S1 && m.ptr) begin                          // load the pointer of a memory-indirect address
 			nu.op = OP_MOV; nu.sz = SZ_L; nu.msz = SZ_L; nu.ccr_we = 5'd0; nu.mem = M_LD;
 			nu.a_src = OS_MEM; nu.a_sxw = 1'b0; nu.b_src = OS_ZERO; nu.a_upd = 1'b0; nu.b_upd = 1'b0;
@@ -535,18 +580,36 @@ module ap68080_iuop
 	end
 	// AMMX: the registers of the wide file (ap68080_ammx.sv reads the same ones)
 	ap68080_pkg::wreg_t am_a, am_b, am_d;
+	logic               v_spl;                   // SPLAT
 	logic               am_pk;
+	generate if (AMMX128 && !S1) begin : g_spl
+		`include "gen/ap68080_v128.svh"
+		wire v128_t t = v128_dec({m.opw[7], m.ext1});
+		assign v_spl = t.kind == VK_SPLAT;
+	end else begin : g_spl
+		assign v_spl = 1'b0;
+	end endgenerate
 	always_comb begin
 		logic [4:0] rv, rd;
 		rv    = {m.opw[8], m.opw[3], m.opw[2:0]};
 		rd    = {m.opw[6], m.ext1[11:8]};
 		am_pk = m.ext1[5:1] == 5'h03 && m.cnd != AM_VPM;
 		am_a  = '{v: m.cnd inside {AM_BS2, AM_MSK, AM_VPM, AM_TR1, AM_TR2} || (m.cnd inside {AM_EX1, AM_BS1} && m.opw[5:3] != 3'd7),
-		          r: m.cnd inside {AM_BS2, AM_MSK} ? rd : m.cnd == AM_VPM ? {m.opw[8], m.ext1[3:0]} : m.cnd == AM_TR2 ? {rv[4:2], 2'b10} : rv};
+		          r: {1'b0, m.cnd inside {AM_BS2, AM_MSK} ? rd : m.cnd == AM_VPM ? {m.opw[8], m.ext1[3:0]} : m.cnd == AM_TR2 ? {rv[4:2], 2'b10} : rv}};
 		am_b  = '{v: !(m.cnd inside {AM_LDH, AM_MRH, AM_MRL, AM_SEC}),
-		          r: m.cnd inside {AM_TR1, AM_TR2} ? {rv[4:2], m.cnd == AM_TR2, 1'b1} : am_pk && m.cnd != AM_STH ? rd : {m.opw[7], m.ext1[15:12]}};
+		          r: {1'b0, m.cnd inside {AM_TR1, AM_TR2} ? {rv[4:2], m.cnd == AM_TR2, 1'b1} : am_pk && m.cnd != AM_STH ? rd : {m.opw[7], m.ext1[15:12]}}};
+		if (LSW == 16 && am_pk) begin           // one step: <PACK> of b, then of d
+			am_a = '{v: m.cnd inside {AM_STH, AM_STR}, r: {1'b0, m.opw[7], m.ext1[15:12]}};
+			am_b = '{v: m.cnd inside {AM_STH, AM_STR}, r: {1'b0, rd}};
+		end
 		am_d  = '{v: m.cnd inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_VPM, AM_SEC} || m.cnd == (m.ext1[5:0] == 6'h2A ? AM_TR1 : AM_TR2),
-		          r: m.cnd == AM_STR ? rv : {rd[4:1], rd[0] || m.cnd == AM_SEC}};
+		          r: {1'b0, m.cnd == AM_STR ? rv : {rd[4:1], rd[0] || m.cnd == AM_SEC}}};
+		if (m.vx) begin                         // the same of ap68080_ammxv.sv; SPLAT, STOREMask: a data register
+			am_a = '{v: m.cnd inside {AM_BS2, AM_MSK, AM_STH, AM_STR} || (m.cnd inside {AM_EX1, AM_BS1} && m.opw[5:4] == 2'd0),
+			         r: {m.cnd != AM_MSK && !v_spl, m.cnd inside {AM_EX1, AM_BS1} ? rv : rd}};
+			am_b = '{v: m.cnd inside {AM_EX1, AM_EXM, AM_BS1, AM_BSM, AM_STH, AM_STR, AM_MSK} || (m.cnd == AM_STL && !am_pk), r: {1'b1, m.opw[7], m.ext1[15:12]}};
+			am_d = '{v: m.cnd inside {AM_EX1, AM_EXM, AM_BS2, AM_STR, AM_SEC}, r: {1'b1, m.cnd == AM_STR ? rv : rd + 5'(m.cnd == AM_SEC)}};
+		end
 	end
 	wire logic odd = m.br_v && m.tg[0] && m.uw.br != BR_NONE;     // a direct branch to an odd address, taken or not
 	// the FPU's: an operation (the fused CHK) that the hardware does, on operands it has the format for; and the CHK of a
@@ -619,10 +682,27 @@ module ap68080_iuop
 		if (!S1 && !m.mv && !m.ptr) begin u.fp = fr; u.fb = m.fb; end
 		// MOVEM's uops and pointers have no unit; a store holds RR until the unit is done: RR must not compare a load with a
 		// store that is still in EX (behind the FPU's stores of a fixed length comes its END, 4 clocks or more)
-		if (!S1 && !m.mv && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE && m.un != U_FP) ? N_WAIT : m.n; end
-		if (!S1 && !m.mv && !m.ptr) begin
+		u.v = m.vx && !m.ptr; u.amt_h = m.vm ? m.vl.amt[10:8] : {3{nu.upd_amt[7]}};
+		if (!S1 && (!m.mv || m.vm) && !m.ptr) begin u.un = m.un; u.n = (nu.mem[1] && m.un != U_NONE && m.un != U_FP) ? N_WAIT : m.n; end
+		if (!S1 && (!m.mv || m.vm) && !m.ptr) begin
 			if (m.un == U_AM) begin u.wa = am_a; u.wb = am_b; u.wd = am_d; end
-			if (m.un == U_AM && m.cnd inside {AM_STH, AM_STL} && !am_pk) begin u.wst = 1'b1; u.un = U_NONE; u.n = 3'd0; end
+			if (LSW == 4 && m.un == U_AM && m.cnd inside {AM_STH, AM_STL} && !am_pk) begin u.wst = 1'b1; u.un = U_NONE; u.n = 3'd0; end
+			if (LSW == 16 && m.un == U_AM) begin
+				// (a number above 7 is no register of the integer file, unless the long word is for that: ext1[7])
+				if (am_a.v && am_a.r[4:3] != 2'd0 && !m.ext1[7]) u.u.a_src = OS_ZERO;
+				if (am_b.v && am_b.r[4:3] != 2'd0 && !m.ext1[7]) u.u.b_src = OS_ZERO;
+				// a store of 8 bytes: the lower half of D0-D7 goes through the ALU, everything else is read in WB
+				if (m.cnd == AM_STL && nu.mem[1]) begin
+					u.wst = 1'b1; u.un = U_NONE; u.n = 3'd0;
+					u.u.a_src = u.u.b_src; u.u.a_reg = nu.b_reg; u.u.b_src = OS_ZERO;
+				end
+			end
+			if (m.vx) begin
+				// of the integer side only what is not in a V register: a data register below 8, a small operand in memory, #imm
+				u.u.d_v = 1'b0; u.u.b_src = OS_ZERO;
+				if (am_a.v ? am_a.r[5:3] != 3'd0 : m.cnd == AM_STL) u.u.a_src = OS_ZERO;
+				if (m.cnd == AM_MSK) begin u.wst = 1'b1; u.n = 3'd0; end        // the store itself, with a step of the unit that is not waited for
+			end
 			if (fm_d) begin u.wst = 1'b1; u.un = U_NONE; u.n = 3'd0; u.u.target[28:23] = {3'd2, mr}; u.u.imm[3:0] = {mw, 2'd0}; end
 			if (fm_l && m.cnd == FC_END) u.n = 3'd0;             // (nothing to wait for, no exception)
 			u.late = u.un inside {U_SH, U_AM, U_MD} && m.op != OP_DIV && !nu.mem[1] && !(nu.d_v && nu.d_reg[3]);

@@ -30,10 +30,13 @@ module ap68080_issue
 	parameter bit PAIR_MA = ap68080_pkg::PAIR_MA,
 	parameter bit PAIR_LU = ap68080_pkg::PAIR_LU,
 	parameter bit PAIR_UN = ap68080_pkg::PAIR_UN,
+	parameter bit PAIR_V   = ap68080_pkg::PAIR_V,
 	parameter bit X080    = ap68080_pkg::X080,
 	parameter bit FINT_HW = ap68080_pkg::FINT_HW,
 	parameter bit FTRANS_HW = ap68080_pkg::FTRANS_HW,
-	parameter int FPU_BANK = ap68080_pkg::FPU_BANK
+	parameter int FPU_BANK = ap68080_pkg::FPU_BANK,
+	parameter int LSW     = ap68080_pkg::LSW,
+	parameter bit AMMX128 = ap68080_pkg::AMMX128
 )(
 	input  wire logic       clk, rst, flush,
 	input  wire logic  [PIPES-1:0] r_v,
@@ -100,6 +103,7 @@ module ap68080_issue
 			logic       s0, s1;                   // may be in slot 0, 1
 			logic       u0, u1, ux, w0, w1;
 			logic [3:0] f0, f1, fx;
+			logic       vs, mm;                   // an AMMX instruction; an operand in memory, or a stack
 			logic       ad, ix, aq, ma, frd, fwr, br; // uses the address stage; ... with an index; ... but is ADDQ or SUBQ #,An; ... or MOVEA.L Rn,An; reads, writes flags; a branch
 			dord_t      o;
 		} pat_t;
@@ -138,6 +142,20 @@ module ap68080_issue
 			p.s0  = ok && (PAIR_ST || t.lu || !st) && !(t.br && (d.pred || !t.cc));
 			p.o   = o;
 			if (x_v) p.o = '0;
+			// an AMMX instruction whose last step may have an integer one beside it: none that writes D0-D7, for that comes late
+			p.mm = m0 || m1 || t.sp;
+			p.vs = 1'b0;
+			if (PAIR_V) begin
+				logic vm;
+				vm = d.ea0.m >= EM_AI && d.ea0.m != EM_IMM && d.ea0.m != EM_NONE;
+				p.vs = !x_v && d.exc == 8'd0 && !d.mi && !d.po && !d.t0 && d.ren == 4'd0 && !d.ba && !o.odd &&
+				       (d.rt inside {UA_AM_ST, UA_AM_PS} || (d.rt inside {UA_AM_R, UA_AM_M, UA_AM_M + 10'd1, UA_AM_BR, UA_AM_BM, UA_AM_2R, UA_AM_2M} && (d.v || d.opw[6] || d.ext1[11])) ||
+				        (d.v && d.rt == UA_AM_SR));
+				if (p.vs) begin
+					p.s0 = 1'b1; p.s1 = 1'b0; p.ad = vm; p.ix = d.ea0.m inside {EM_AX, EM_PCX}; p.aq = 1'b0; p.ma = 1'b0; p.frd = 1'b0; p.fwr = 1'b0; p.br = 1'b0;
+					p.f0 = {1'b1, d.ea0.r}; p.w0 = d.ea0.m inside {EM_AIP, EM_APD}; p.w1 = 1'b0;
+				end
+			end
 			return p;
 		endfunction
 		function automatic logic hit(input logic w, input logic [3:0] f, input pat_t b);      // b uses f, which is written
@@ -162,7 +180,8 @@ module ap68080_issue
 		assign two  = a.ad && b.ad;
 		wire logic flg = a.fwr && b.frd && !(FUSE && b.br && !b.w0);      // (a Bcc may read them, not a DBcc: ex_t.lb)
 		assign pair = &ne && (turn || a.o.fol) && a.s0 && b.s1 && !(two && !(a.ma && !b.ix) && !(b.aq && !a.ix)) && !(a.br && b.br) &&       // rules 2, 3
-		              !hit(a.w0, a.f0, b) && !hit(a.w1, a.f1, b) && !flg;             // rule 4
+		              !hit(a.w0, a.f0, b) && !hit(a.w1, a.f1, b) && !flg &&             // rule 4
+		              !(PAIR_V && a.vs && (b.mm || (b.br && (b.ad || b.w0))));
 		assign pop[0] = h_free && (turn ? pair : have);
 		assign pop[1] = h_free && (turn ? have : pair);
 		always_ff @(posedge clk) begin
@@ -224,6 +243,9 @@ module ap68080_issue
 	(* romstyle = "M10K", rom_style = "block" *) logic [$bits(uword_t)-1:0] urom [1024];
 	initial begin
 		`include "gen/ap68040_ucode_init.svh"
+		if (LSW == 16) begin
+			`include "gen/ap68080_ucode_w.svh"
+		end
 	end
 	logic [$bits(uword_t)-1:0] uw_raw;
 	uword_t      uw;
@@ -248,7 +270,7 @@ module ap68080_issue
 			if (rst || flush) h2_v <= 1'b0;
 		end
 		assign em[1] = emit && uw.last && h2_v;   // (with the last uop of h; one with a partner has no other reason to stay)
-		ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK), .S1(1'b1), .VB(1'b1)) iu (.clk, .rst, .flush, .emit(em[1]), .aq(h2_aq), .mv(1'b0), .rec(h2), .word(w2), .sq('0),
+		ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK), .LSW(LSW), .S1(1'b1), .VB(1'b1)) iu (.clk, .rst, .flush, .emit(em[1]), .aq(h2_aq), .mv(1'b0), .rec(h2), .word(w2), .sq('0),
 			.use0(uses(h2.ea0.m, w2, S_EA0, 1'b1)), .use1(uses(h2.ea1.m, w2, S_EA1, 1'b0)), .h_tg(h_lane ? tgs[0] : tgs[1]), .sp_reg, .m_v(), .u_v(u_v[1]), .u(u[1]));
 	end endgenerate
 
@@ -273,7 +295,7 @@ module ap68080_issue
 	logic        done, jc;
 	logic        ixr;                             // the number has come: it is in the record now, as what the instruction says
 	logic [1:0]  ixk;                             // ... and is that of an 0 AMMX register, 1 An, 2 Bn, 3 none
-	logic        mv_act, mv_copy, mv_t11, mv_one, mv_an;  // MOVEM (below)
+	logic        mv_act, mv_on, mv_copy, mv_t11, mv_one, mv_an;  // MOVEM (below)
 	always_comb begin
 		logic [15:0] x;
 		x = h.ext1;
@@ -323,11 +345,11 @@ module ap68080_issue
 			else if (is_j) ;
 			else if (h.mi && !s_v) ;
 			else if (h.mi && (ptr1 || (s_use0 && h.ea0.mi != 2'd0 && !ind0))) begin emit = 1'b1; ptr = 1'b1; end
-			else if (uw.loop && !mv_act) emit = mv_copy;                        // MOVEM's first clock
+			else if (uw.loop && !mv_on) emit = mv_copy;                         // MOVEM's first clock
 			else begin
 				emit = 1'b1;
 				done = uw.last && !h.po && !(uw.loop && !mv_one);
-				post = uw.last && h.po;                             // (the word stays for a clock, as a jump)
+				post = uw.last && h.po && !(uw.loop && !mv_one);                       // (the word stays for a clock, as a jump)
 				if (!uw.loop && !uw.last) na = upc + 10'd1;
 			end
 		end
@@ -377,6 +399,8 @@ module ap68080_issue
 	logic  [3:0] mv_n;
 	logic  [6:0] mv_off, mv_add;
 	logic        mv_pd, mv_pi, mv_ld, mv_tb, mv_ti;
+	ap68080_pkg::vlist_t vl;                      // the lists of the 128-bit AMMX go the same way, with a walker of their own and no first clock without an address to copy
+	wire logic   mv_go = step && uw.loop && !j_v && !(h.mi && !s_v) && !ptr;
 	always_comb begin
 		logic [3:0] bi;
 		mv_pd = h.ea0.m == EM_APD; mv_pi = h.ea0.m == EM_AIP;
@@ -386,16 +410,17 @@ module ap68080_issue
 		mv_n    = bi ^ {4{mv_pd}};
 		mv_low  = mv_mask & (~mv_mask + 18'd1);
 		mv_rest = mv_mask & ~mv_low;
-		mv_one  = mv_rest == 18'd0;
+		mv_one  = h.v ? vl.last : mv_rest == 18'd0;
 		mv_an   = mv_n == {1'b1, h.ea0.r};
 		mv_add  = (h.sz == SZ_L) ? 7'd4 : 7'd2;
 		mv_copy = !mv_pd && !mv_pi && h.ea0.m != EM_AI;
 		mv_tb   = mv_ld && (h.ea0.m == EM_AI || h.ea0.m == EM_AD16 || (h.ea0.m == EM_AX && !h.ea0.bs)) && h.ext1[{1'b1, h.ea0.r}];
 		mv_ti   = mv_ld && (h.ea0.m == EM_AX || h.ea0.m == EM_PCX) && !h.ea0.is && h.ext1[{h.ea0.xa, h.ea0.xr}] &&
 		          !(mv_tb && {h.ea0.xa, h.ea0.xr} == {1'b1, h.ea0.r});
+		mv_on   = mv_act || (h.v && !mv_copy);
 	end
 	always_ff @(posedge clk) begin
-		if (step && uw.loop && !j_v && !(h.mi && !s_v) && !ptr) begin
+		if (mv_go) begin
 			mv_act  <= 1'b1;
 			mv_mask <= mv_act ? mv_rest : {mv_ti, mv_tb, h.ext1};
 			mv_off  <= mv_act ? mv_off + (mv_pd ? -mv_add : mv_add) : mv_pd ? -mv_add : 7'd0;
@@ -404,11 +429,17 @@ module ap68080_issue
 		if (h_free || flush || rst) mv_act <= 1'b0;
 	end
 
+	generate if (AMMX128) begin : g_vl
+		ap68080_vlist walk (.clk, .load(h_free), .f(first), .h, .step(mv_go && mv_on), .q(vl));
+	end else begin : g_vl
+		assign vl = '0;
+	end endgenerate
+
 	iseq_t sq;
 	logic  m_v;
-	assign sq = '{s_use1: s_use1, ptr: ptr, ptr1: ptr1, ind0: ind0, ind1: ind1, ixr: ixr, mv_act: mv_act, mv_one: mv_one, mv_an: mv_an, mv_ld: mv_ld,
-	              mv_t11: mv_t11, mv_n: mv_n, mv_off: mv_off, mv_add: mv_add, mv_mask: mv_mask};
-	ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK), .VB(PIPES > 1)) iu (.clk, .rst, .flush, .emit, .aq(h_aq), .mv(h_mv), .rec(h), .word(uw), .sq, .use0, .use1,
+	assign sq = '{s_use1: s_use1, ptr: ptr, ptr1: ptr1, ind0: ind0, ind1: ind1, ixr: ixr, mv_act: mv_on, mv_one: mv_one, mv_an: mv_an, mv_ld: mv_ld,
+	              mv_t11: mv_t11 && (mv_act || !AMMX128), mv_n: h.v ? {h.ext1[7], vl.n[2:0]} : mv_n, mv_off: mv_off, mv_add: mv_add, mv_mask: mv_mask, vl: vl};
+	ap68080_iuop #(.X080(X080), .FINT_HW(FINT_HW), .FTRANS_HW(FTRANS_HW), .FPU_BANK(FPU_BANK), .LSW(LSW), .AMMX128(AMMX128), .VB(PIPES > 1)) iu (.clk, .rst, .flush, .emit, .aq(h_aq), .mv(h_mv), .rec(h), .word(uw), .sq, .use0, .use1,
 		.h_tg(tgs[PIPES > 1 && h_lane ? PIPES-1 : 0]), .sp_reg, .m_v, .u_v(u_v[0]), .u(u[0]));
 	assign empty = !h_v && !(|ne) && !m_v;
 endmodule

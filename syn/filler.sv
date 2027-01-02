@@ -12,7 +12,7 @@ module filler #(parameter int BR = 4) (
 		a <= d; b <= {a[18:0], a[31:19]} ^ d; c <= b + a;
 		if (rst) begin a <= '0; b <= '0; c <= '0; end
 	end
-	ap68080_ammx am (.clk, .rst, .sub_n(b[4:1]), .opw_n(c[15:0]), .ext_n(c[31:16]), .st_ra('0), .st_rd(), .ex_v(c[0]), .sub(c[4:1]), .opw(a[15:0]), .ext(b[15:0]), .av(c), .bv(a ^ {b[15:0], b[31:16]}), .res(r));
+	ap68080_ammx am (.clk, .rst, .sub_n(b[4:1]), .opw_n(c[15:0]), .ext_n(c[31:16]), .st_ra('0), .st_pk(1'b0), .st_lo('0), .st_rd(), .st_be(), .v_n(1'b0), .ldw_n(1'b0), .ldw('0), .ex_v(c[0]), .sub(c[4:1]), .opw(a[15:0]), .ext(b[15:0]), .av(c), .bv(a ^ {b[15:0], b[31:16]}), .res(r));
 	logic [31:0] m [BR+1];
 	assign m[0] = r;
 	genvar g;
