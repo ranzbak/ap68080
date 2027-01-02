@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # The critic's bench of T087 (tb/unit/tb_dcwx.sv) in all its forms.  tb/dcwx_crit.sh [seeds (10)] [faults];  J=<n> at a time (2).
 # "faults": planted ones in place of that, each must be found.  Last line: CRIT PASS or CRIT FAIL.
 cd "$(dirname "$0")/.." || exit 1

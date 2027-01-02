@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // For tb_vlistt.cpp: ap68080_vlist with the record it gets from D2, flat.
 `default_nettype none
 module vlistt

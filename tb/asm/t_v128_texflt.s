@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: TEX and REX with a bus error at their byte, traced, and with an interrupt at every clock.  A handler sees the registers as they were in front of the
 ; instruction or as they must be behind it, never anything in between; a TEX whose load failed starts again.
 ; Failure number: 100 x the case + 1 the result without anything	2 no bus error, no trace or no interrupt	3 another result than without it

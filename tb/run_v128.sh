@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Random programs with the 128-bit AMMX (tb/tools/gen_v128.py rand), each in the memory mode of its seed.
 # Usage: tb/run_v128.sh [first seed] [count] [+plusarg ...]     JOBS=<n> (2).  DEFS, SIM: see run_tests.sh.  REF=1: on the reference model.  LOCK=1: in lock step with it.  GEN=mix: gen_v128.py mix.  GEN=two: gen_v128two.py all, seeds 0 to 119 are the whole product.  GEN=two64: all64, 0 to 39, also without AMMX128.  GEN=twotex: TEX and REX, 0 to 15.
 # GEN=card: gen_v128card.py, stores that go out as blocks; with CARD="10000000 1000C020" and +define+CARD=1 in DEFS into the board of the graphics card.

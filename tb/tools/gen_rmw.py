@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The critic's of T087: every instruction that reads and then writes memory, over the ends of lines and of the 16 KB, with the two lines in every state, among wide loads and stores.
 gen_rmw.py SEED > x.s     for tb/run_lock.sh: the model knows what each must do; all of the memory used is read at the end."""
 import random, sys

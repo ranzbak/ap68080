@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // top: v128dec
 // with: ref/ap68080_ref.cpp ref/ref_fpu.cpp
 // The decoder of the 128-bit AMMX (ap68080_v128.sv in ap68080_dlane.sv): every second word behind the operation words $FE00 to $FFFF, against

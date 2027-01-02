@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: loads of W bytes at every offset of a line, with the lines in every state.  Failure number: the turn; logged: state, offset, got, expected.
 ; Turn n: offset n mod 64, state n mod 11, instruction n mod 7, so each offset meets each state, each state each instruction.
 ; The line A holds the first byte, B is the next one.  The states:

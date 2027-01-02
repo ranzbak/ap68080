@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The critic's of T087 C: random code with register lists, STOREMask, the moves, PACK and plain 128-bit steps among integer, FPU and 64-bit AMMX code.
 Each case runs once undisturbed, then again and again with a bus error in one of its long words (loads and stores), an interrupt at some clock, traced, or several of these:
 all registers and the memory must end as without.   gen_vflt.py SEED, run by GEN=vflt tb/run_v128.sh     +cap=1: no bus errors (for the lock step, where the model differs).

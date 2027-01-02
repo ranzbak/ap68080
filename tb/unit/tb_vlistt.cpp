@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // top: vlistt
 // with: ref/ap68080_ref.cpp ref/ref_fpu.cpp
 // The walker of the 128-bit AMMX's register lists (ap68080_vlist.sv) against the reference model.  Its uops run here on registers and a memory: a

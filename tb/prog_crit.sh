@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # The critic's random programs of T087 with LSW=16: gen_own.py (they check themselves), gen_rmw.py (in lock step).  tb/prog_crit.sh <first seed> <number>;  J=<n> at a time.  SW="<defines>".
 # VASM as in build_asm.sh.  Last line: PROG PASS or PROG FAIL.
 cd "$(dirname "$0")/.." || exit 1

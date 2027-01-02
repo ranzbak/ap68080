@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Planted faults of the core's side of the wide path to the data cache (T087, LSW=16): t_lsw, or the program named, must find each (*two_passes: with TWO_LN=0; *_v128: with AMMX128=1).  Works on copies (build/lsw).
 # Not in the list, for no program can show them:
 #   ag.wide not cleared under mnt: a push takes the four bytes at mnt_a only, and those come from the same lanes of a wide access;

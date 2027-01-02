@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: a BANK prefix in front of any instruction of the 128-bit AMMX is not correct (doc/ISA.md section 8, row 11): vector 4, the PC of the prefix, and nothing is done.
 ; All 256 codes behind $FExx and $FFxx with a V register, a0 and (a0)+, and all moves between CAS, CMP2 and CHK2 (the critic's x_bank.s).  For comparison CAS.L.
 ; Failure number: 1 another PC, 2 no trap or another vector, 3 a register or the memory has changed.

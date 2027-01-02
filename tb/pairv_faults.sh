@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Planted faults of the pairs of an AMMX step and an integer instruction (PAIR_V, T087): one of the programs must find each, in lock step with the model.
 # Works on copies (build/pairv).  Usage: tb/pairv_faults.sh [name ...]   J=<n>: so many at a time (2).  XDEFS: more switches.  Last line: FAULTS PASS or FAULTS FAIL.
 # A fault that has no place in the source any more ends the script before anything runs.

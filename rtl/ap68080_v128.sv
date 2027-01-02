@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The 128-bit AMMX in D2 (AMMX128): what the operation word, the word behind it and the mode of <ea> say.  The codes come out of
 // tools/v128.py; the traps are those of plan/in-progress/T087-contract.md.  Beside ap68080_x080 in Q, its answer in R.
 `default_nettype none

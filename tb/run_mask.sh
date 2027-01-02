@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # A data register that AMMX makes and one of the next four instructions uses (STOREMask's mask, STOREM's, VMOVE's count, MOVE, SPLAT): 13,020 combinations (tb/tools/gen_mask.py).
 # DEFS, SIM: see run_tests.sh; needs LSW=16 and AMMX128=1.  The combinations that fail are named.  Last line: MASK PASS or MASK FAIL.
 cd "$(dirname "$0")/.." || exit 1

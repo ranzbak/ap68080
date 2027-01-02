@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: an access error in any long word of a load or store of W bytes, at any address.  Failure number: 1000 x what is wrong + the turn;
 ; logged: case, offset, instruction, number of faults, FA and SSW of the instruction's frame, those of the long word's.
 ; The case, and what may go wrong there:

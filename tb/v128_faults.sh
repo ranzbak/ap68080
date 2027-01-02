@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Planted faults of the 128-bit AMMX and its 16-byte path in the whole core (T087, design section 8.9, path section 11.9): the programs named must find each.
 # (Those inside the unit and the cache alone: ammxv_faults.sh, dcw_faults.sh.)  Works on copies (build/v128f).
 # Usage: tb/v128_faults.sh [name ...]     DEFS: the core's switches, LSW=16 and AMMX128=1 among them.  J=<n>: so many at a time (2).  PLACES=1: only whether each still has its place.

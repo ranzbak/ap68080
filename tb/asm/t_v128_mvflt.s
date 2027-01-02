@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: VMOVE8, VMOVE16 and the masked and counted ones with a bus error in any long word around source and destination, traced, and with an interrupt at every
 ; clock.  What a handler sees: in front of the instruction both address registers as they were, behind it as they must be; nothing in between, also where both
 ; addresses are of one register.  A move whose load failed starts again: all as without the error.  (A store that fails is over: memory is not compared then.)

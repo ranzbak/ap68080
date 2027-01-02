@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Planted faults of the 16-byte path of the data cache (T087, LSW=16), and of CPUSH, CINV, resets and the unit's writes beside it: tb/unit/tb_dcw.sv must find each.  Works on copies (build/dcw), each gone with its verdict.  J=<n>: so many at a time (2).
 # Last line: FAULTS PASS or FAULTS FAIL.
 cd "$(dirname "$0")/.." || exit 1

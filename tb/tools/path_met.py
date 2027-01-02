@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Did the directed cases of t_path_*.s (T087) really come?  Counts them in what the bench prints with +commits +trace.
 
   tb/tools/path_met.py build/<program>.hex < log          log: $(tb/build_sim.sh) +prog=build/<program>.hex +commits +trace ...

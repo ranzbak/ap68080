@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Stores into memory that is written through, as on the graphics card: with BLOCK_ST whole blocks of 16 bytes leave as one, with PAIR_V an integer instruction goes beside each of them (T087).
 Model, checks and failure numbers: gen_v128.py.
 

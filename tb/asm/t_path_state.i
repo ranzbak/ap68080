@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; What the cache holds of two lines, a1 and a2 = a1 + 64, in front of an access to both, which jmp (a5) makes; only the flags N, Z, V, C and a3 (from TAG(a1)) change.
 ; 0 none of them; 1 the first; 2 the second; 3 both; 4 both, in other ways; 5 to 7, 10 one is still coming in; 8 none, the sets full; 9 both, the sets full
 s1:	tst.l	(a1)

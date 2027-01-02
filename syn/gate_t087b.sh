@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # T087 B: the media unit alone, out of context: as it ships (LSW=4), with the wide data path (LSW=16), and with the 128-bit form.
 # The figures with DENSE are the ones to judge the timing by: in the full device the unit has no room around it.
 cd "$(dirname "$0")/.."

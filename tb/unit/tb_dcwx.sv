@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The critic's bench of T087, made from tb_dcw.sv: the same accesses beside everything that looks at or changes memory behind the cache.
 // EXT=1: a unit that writes memory: every store into $DFF25E starts a job, which writes into $08000 to $0BFFF, 1 to 16 bytes at a time, every second clock at best.  Memory must be up to date there when it starts;
 //   what is loaded there beside a job is not looked at; what is loaded after it must be new.  SND=1: questions of the sound unit for any line, at any time; the fetch's (if_v) too.

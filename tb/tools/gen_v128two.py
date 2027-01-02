@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Every operand of every kind of AMMX step (and of the integer code beside it), made by every kind of maker, 1 to 4 places in front; two operands of one step always have
 makers of their own, at two different distances (T087).  Model, checks and failure numbers: gen_v128.py.
 

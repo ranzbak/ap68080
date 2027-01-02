@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: accesses to a line that is on its way, and beside it, while wide loads of other lines keep the cache busy.
 ; Failure number: the turn; logged: access, delay, got, expected.
 ; A byte of the line F is read: it comes in, the 16 bytes that hold this byte first.  Then come 0 to 63 loads of W bytes at any address of

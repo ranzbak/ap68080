@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: a unit beside the CPU writes one long word (ext_stb: the line is dropped, also between the two passes of an access and during a fill) while loads and
 ; stores of W bytes work in the same two lines.  Write-through memory, as the core has it where a unit writes.  Without EXT_WRITER nothing is tested.
 ; By turns: loads over the line's end, of the unit's long word, with stores right beside it; stores over the line's end, with loads of the unit's long word.

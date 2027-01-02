@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: how long the register lists take, and how long they hold an interrupt off (doc/ISA.md 3.2a).  A measurement, no test: for each row it logs
 ; the row, the clocks from its first instruction to the end of a NOP behind it, the most clocks from the interrupt's level to the handler's first instruction,
 ; and the long words that went over the bus.  Row 0 has only NOPs: what an interrupt costs anyway.

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: a store of W bytes over a line's end, 0 to 23 clocks in front of the store that starts the 3D unit or shows a picture, and another one into the same two lines
 ; 0 to 7 clocks behind it.  Memory must have what lies in the blocks that this store names: both lines, or with a border of 64 KB between them only the second one
 ; or only the first (EXT_MAP; without it nothing is tested).

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: a store right behind the step that makes its data.  Failure number: the sequence; logged: gap and filler, 4 x producer + store, got, expected.
 ; 8 producers (9 with W = 16), 4 stores, 0 to 6 clocks between, filled with integer or AMMX instructions: each runs with NOPs between first, then without,
 ; and must store the same.  The register had another value in front of the producer and gets another one right behind the store; in the last four of the 16

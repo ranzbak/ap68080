@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # gen_mask.py <file.s>: D2 written by an integer instruction, a gap, D2 written by AMMX, a gap, D2 used (tb/run_mask.sh; from the critic of T087 B)
 # The number of each combination that fails is logged; <file.s>.names says which it is.
 mk = {'load_small':'$FE14,$0201','bflyb':'$FE00,$321C','paddb':'$FE00,$3210','pmull':'$FE00,$321B','transhi':'$FE04,$0202','unpack1632':'$FE00,$021E','load':'$FE10,$0201','vperm':'$FE3F,$3200,$0123,$4567','minterm':'$FE04,$022A','packreg':'$FE02,$3006','storereg':'$FE02,$3004','bfly_d3':'$FE00,$321C'}

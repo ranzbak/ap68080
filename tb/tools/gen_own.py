@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The critic's: a store of 8 bytes right behind what makes its register, with every kind of instruction between that writes the same one.
 gen_own.py SEED > x.s     each store is repeated when everything is long done; the two must be the same.  Failure number: the snippet."""
 import random, sys

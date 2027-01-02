@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: a row of 16-byte stores with loads right behind: a store leaves the buffer only in a clock without a load, so a load waits while the stores under way would not find room (agen's b_hold).
 ; Without the wait the fifth store finds the buffer full and is issued again, 8 to 10 clocks.  Each row: 64 rounds of \1 stores, \2 clocks, \3 loads, 16 clocks; not more clocks a round than \4,
 ; 3 more than measured.  The last row: a store over a line's end.  Copyback, all in the cache.  Failure: the row's number, from 1; its clocks are logged.  Without the 128-bit form nothing is tested.

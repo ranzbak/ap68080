@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Fit wrapper of the media unit: ap68080_ammx (AMMX128=0) or ap68080_ammxv (1), a register at every port, as in the core
 // (ap68080_units.sv holds the uop of T for T+1, the data cache takes st_rd into st_w).
 `default_nettype none

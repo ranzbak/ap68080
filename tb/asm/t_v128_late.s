@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: a store of D0-D7 from 1 to 8 clocks behind the AMMX step that made the register: the lower half comes from the unit until the integer file has it
 ; (rtl/ap68080_ammxv.sv, r and r4).  Fillers that go alone: integer instructions that need each other, and AMMX steps.  New values in every turn, out of the cache.
 ; Failure number: 1 + the fillers + 16 if they are AMMX steps

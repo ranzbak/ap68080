@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087 (LSW=16): a load of 8 bytes whose halves come from two stores, or from a store and the cache, and the wait for stores that are too near.
 ; Part 1, 400 turns of 3 rounds: one to three stores (MOVE.B, .W, .L, FMOVE.D, STORE), gaps of 0 to 3 clocks between them, 0 to 7 clocks, then FMOVE.D, LOAD or MOVE.L.  Three of four turns have whole
 ; halves only, in any order, also the same half twice; the others anything that lies within 7 bytes.  The operand anywhere in a line or over its end; every fourth turn over the end, with a MOVE.L to the next line's start as the last store.  Copyback; write-through, then the unit behind the cache

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Planted faults that lock step (tb/lock_tap.sv, tb/lockstep.cpp) must see with LSW=16 (T087): a wrong address of a bus error, and a store of 8 bytes that
 # has written its first long word when the second one is protected (the core as it is with LSW=4, the model told that it is LSW=16).
 # Works on copies (build/lockf).  Usage: tb/lock_faults.sh     Last line: FAULTS PASS or FAULTS FAIL.

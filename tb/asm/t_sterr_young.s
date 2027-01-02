@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087, the critic's x_imp.s: a known property (doc/ISA.md, "Bus errors").  A store over a long word's end fails in its second part, a younger one has written over its first byte:
 ; the frame has the whole operand, so the handler's write lies over the younger byte.  A core that does better only changes the number here.
 ; Failure number: 1 another exception, 2 the bytes in memory, 3 not one access error

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: loads and stores of W bytes at a device: every byte on the bus once, lowest address first, none from a wrong path; at a multiple of 4 as long words.
 ; The bench has a device at $00DFF400 that logs its data accesses ($F188, $F300: t_region.s).  Failure number: the case; logged: entries, then the log.
 ;  1-  each instruction at offsets 0 to 15: bytes, order; at 0, 4, 8, 12 exactly W/4 entries		128-  values

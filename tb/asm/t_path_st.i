@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: stores of W bytes at every offset of a line, with the lines in every state.  MODE: DTT0.  Failure number: the turn; logged: state, offset, got, expected, address.
 ; Turn n: offset n mod 64, state n mod 11 (those of t_path_ld.i), instruction n mod 7.  Behind the store its bytes and the ones beside them are read back at
 ; once, then from memory: in write-through mode every time, in copyback mode after a push at every fourth; and everything at the end.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The register lists of the 128-bit AMMX, one transfer a clock: VLOADM, VSTOREM (V registers, 16 bytes), DATALDM, DATASTM (D0 to D31, 4 bytes),
 // ADDRLDM, ADDRSTM (A0 to A7, B0 to B7).  Count + 1 registers from StartReg on, the first at the lowest address, with -(An) too.
 //

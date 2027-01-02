@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: a bus error in any long word of a register list that is loaded (ADDRLDM, DATALDM, VLOADM).  The instruction starts again after the handler, so a base or an
 ; index that is on the list, and A7, must still have their old values then: every register has to end as without the error.
 ; Not for LOCK=1: the model loads no register of a list that fails, the core those in front of the error, as MOVEM does

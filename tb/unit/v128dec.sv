@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-or-later
 // For tb_v128dec.cpp: the predecoder and lane 0 of ap68080_decode as they stand behind one another in the core, an instruction's first
 // words in, its record out, 5 clocks later.  One of 6 words goes through D1 in two parts: give it in two clocks, the second with `part`.
 `default_nettype none

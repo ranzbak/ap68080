@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: every kind of instruction that reads and writes memory in one access, over a line's end, with the lines in every state (t_path_state.i): one of NI instructions,
 ; 5 offsets, 11 states, all combinations; the pair of lines (one ends 16 KB, one 4 KB) and the mode (copyback, write-through) by chance, +cap=<n> gives others.
 ; Expected is what the same instruction does to the same bytes in the middle of a line.  The second operand (CAS2, -(An) of ADDX, MOVE) lies around the end of the line behind.

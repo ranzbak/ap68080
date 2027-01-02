@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: a store of W bytes into the unit's registers with the map of blocks (EXT_MAP; without it nothing is tested): at $DFF24C to $25C, every 4 bytes, the blocks
 ; are written back that W/4 MOVE.L write back.  Random names, two rounds.  The blocks and the two places in each are t_map.s's.  (With EXT_IDLE=12, the bench's default; with the image's 17 it is ten times as long.)
 ; (More blocks are right too: FMOVE.D with a start in it, and with LSW=16 every wide store there, push everything.  t_map 32: exactly these for STORE with LSW=4.)

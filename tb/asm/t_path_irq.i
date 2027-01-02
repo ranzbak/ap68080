@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: an interrupt at every clock of a sequence of loads and stores of W bytes: over line ends, misses, stores behind the step that makes their data, loads of
 ; what has just been stored.  Registers, An and memory as without an interrupt.  The handler uses the same path, by turns with nothing else, CPUSHL of the lines in
 ; use, CPUSHA, and loads that take all four ways of a set in use.

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: STOREMask behind the instruction that makes its mask, with its data register written just before (found by the critic).  All such pairs: tb/run_mask.sh.  Without the 128-bit form nothing is tested.
 	org 0
 	dc.l $0100E000,start

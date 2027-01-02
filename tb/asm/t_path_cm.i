@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: CPUSH, CINV and resets beside loads and stores of W bytes, MOVE16, FMOVEM and FMOVE.D, over the ends of a line, a page and a 16 KB way.
 ; Part 1: a store into two lines A and B that are here or not, behind stores that fill the store buffer or not; right behind it CPUSH or CINV of the line or page of its first
 ;   byte, of its last one, of both, or of all; then, or after memory has been written behind the cache, a load of the same bytes.  Then both lines as the cache and as memory has them.

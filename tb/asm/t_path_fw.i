@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-2.0-only
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; T087: a load behind stores that it overlaps, in every way.  Failure number: the turn; logged: load x 8 + store x 64 + gap, offset of the store, of the load, got, expected.
 ; Each store of 1, 2, 4 and W bytes (with a mask) and FMOVE.D in front of each load of these sizes, 0 to 6 dependent instructions between: 175 sequences (252 with W = 16), 4 rounds (5).
 ; The load lies anywhere from just in front of the store's bytes to just behind them, both anywhere in a line or over its end.  Sometimes an older

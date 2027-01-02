@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Planted faults of the media unit with the 128-bit form (T087): tb/unit/tb_ammx128.sv must find each.  Works on copies (build/ammxv).
 # J=<n>: so many at a time (2).  Last line: FAULTS PASS or FAULTS FAIL.
 cd "$(dirname "$0")/.." || exit 1

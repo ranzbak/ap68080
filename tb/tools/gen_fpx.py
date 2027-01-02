@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The critic's of the merged cache (T087): FPU stores over a line's end, which wait in EX for their conversion, with the lines here, pushed out or asked for just before.
 Read back through the cache and from memory.   gen_fpx.py [SEED (5)] > tb/asm/t_fpx.s     Logged at a failure: case, place.  Finds "xse <= xs3" without "if (!ex_w)" in ap68080_dcache.sv."""
 import random, sys
